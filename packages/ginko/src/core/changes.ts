@@ -48,7 +48,7 @@ const lastOnOrBefore = (year: number, md: string): Day => (md === '02-29' && !is
  * compared as text (`MM-DD`), so a range may cross the turn of the year, and 29 February as `from` means 1 March in a
  * year without it, as `until` the end of February. A yearly change never holds before its `from`.
  */
-export function occurrence(change: Change, day: Day): Time | undefined {
+export function occurrence(change: Pick<Change, 'from' | 'until' | 'yearly'>, day: Day): Time | undefined {
   if (change.until === undefined) return undefined
   const first = { from: change.from, until: change.until }
   if (day <= change.from) return first

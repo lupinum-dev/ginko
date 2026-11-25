@@ -373,7 +373,7 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
         if (args.from !== undefined) {
           if (!('dated' in result)) return { proposal: undefined, rev: result.rev, unchanged: true as const }
           const today = args.timeZone === undefined ? args.from : todayIn(args.timeZone)
-          const first = yearlyDays && occurrence({ from: args.from, until: args.until, yearly: true, set: {} }, today)
+          const first = yearlyDays && occurrence({ from: args.from, until: args.until, yearly: true }, today)
           // `first` carries its year when the next time starts in another calendar year than today (round N8).
           const firstText = (day: string) => (day.slice(0, 4) === today.slice(0, 4) ? dayText(day) : format.date(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
           const days = first && yearlyDays ? (first.from <= today ? t(`dated.liveYearly${yearlyOne}Today`, yearlyDays) : t(`dated.liveYearly${yearlyOne}`, { ...yearlyDays, first: firstText(first.from) }))

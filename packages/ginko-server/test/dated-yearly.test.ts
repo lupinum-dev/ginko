@@ -2,7 +2,7 @@
 // `yearly` and `name`, a row that lives through the years (waits → holds → waits), its runs over three years on a mocked
 // clock, the limits, the other doors, a request that holds both keys, and what the bundle serves. Next to
 // dated-until.test.ts (slice 3), whose rules stay. Each test names the row of the paper's state table or its number.
-import { dayStartIn, type Schema } from '@lupinum/ginko/internal'
+import { dayStartIn, statusOf, type Schema } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
@@ -479,6 +479,19 @@ describe('moving and removing (state table: Tage ändern, Änderung aufheben)', 
       ['2027-10-08', '2027-10-31', true, 'Herbst', true],
       ['2028-06-01', '2028-08-31', true, null, false],
     ])
+  })
+
+  // Round O3, the platform's half (statusOf's own table is in core). Wrong behaviour caught: the editor's entry drops
+  // `yearly`, so a season whose first days lie back reads as an ended one-off change and the pill loses it, or a holding
+  // season reads as coming.
+  it('the editor\'s status names a season\'s next time and leaves out one that holds', async () => {
+    const s = await yearlySetup()
+    await s.season(990, '2026-10-08', '2026-10-31', { name: 'Herbst' })
+    await s.season(900, '2026-12-01', '2027-01-06')
+    const entry = (await s.as.owner.query(api.entries.get, { site: 'restaurant', entry: s.saibling }))!
+    const schema = (await s.t.run((ctx) => ctx.db.get(s.site)))!.schema as Schema
+    expect(statusOf(schema.bricks.menu!, { data: entry.data, state: 'live', changes: entry.changes }, TODAY, schema.week).waiting)
+      .toEqual([{ kind: 'change', from: '2027-12-01', until: '2028-01-06', yearly: true, fields: ['price'], by: people.owner }])
   })
 
   // Round O2: the history says "jedes Jahr" and names a named change. Wrong behaviour caught: a yearly save reads like a

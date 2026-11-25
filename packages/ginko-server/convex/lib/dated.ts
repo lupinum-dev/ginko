@@ -83,7 +83,7 @@ export const isHolding = (r: Dated) => r.until !== undefined && r.holds !== unde
 
 /** The rows as `statusOf` reads them (`StatusInput.changes`). */
 export function statusChanges(rows: readonly Dated[]) {
-  return rows.map((r) => ({ from: r.from, ...(r.until !== undefined ? { until: r.until } : {}), fields: Object.keys(r.fields), ...(r.by ? { by: r.by } : {}), ...(r.stopped ? { stopped: r.stopped } : {}) }))
+  return rows.map((r) => ({ from: r.from, ...(r.until !== undefined ? { until: r.until } : {}), ...(r.yearly ? { yearly: r.yearly } : {}), fields: Object.keys(r.fields), ...(r.by ? { by: r.by } : {}), ...(r.stopped ? { stopped: r.stopped } : {}) }))
 }
 
 /** The first instant of `day` in the site's zone, in ms: when a change of that day starts (`dayStartIn`). */
@@ -100,7 +100,7 @@ const yearAhead = (today: string) => `${Number(today.slice(0, 4)) + 1}${today.sl
  * (round N8). The row keeps the typed days.
  */
 export function savedTime(schema: Schema, from: string, until: string | undefined, yearly: boolean | undefined): { from: string; until: string | undefined } {
-  const time = yearly && until !== undefined ? occurrence({ from, until, yearly: true, set: {} }, todayIn(schema.timeZone)) : undefined
+  const time = yearly && until !== undefined ? occurrence({ from, until, yearly: true }, todayIn(schema.timeZone)) : undefined
   return time ? { from: time.from, until: time.until } : { from, until }
 }
 
