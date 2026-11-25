@@ -10,7 +10,7 @@
 <script setup lang="ts">
 import { api } from '#convex/api'
 import type { Brick, Json, Label as LabelText, Locale } from '@lupinum/ginko'
-import { defaultsFor, isShown, leavesOf, NAME_MAX, nameProblem, readValue, stableJson, taskAsks, taskEnds as endsByThemselves, todayIn, type Schema } from '@lupinum/ginko/internal'
+import { defaultsFor, entryPeriod, isShown, leavesOf, NAME_MAX, nameProblem, readValue, stableJson, taskAsks, taskEnds as endsByThemselves, todayIn, type Schema } from '@lupinum/ginko/internal'
 import { textIn, TRANSLATION, useToday } from '@lupinum/ginko-editor'
 import GinkoField from './fields/GinkoField.vue'
 import LanguageSwitch from './LanguageSwitch.vue'
@@ -228,11 +228,11 @@ const periodLine = computed(() => (sheetPeriod.value ? t('period.week', { days: 
 const movedOn = ref(false)
 /** The line of a form that starts from the earlier week: "Übernommen von der Woche vom 23. bis 29. Nov. …". */
 const copiedLine = computed(() => {
-  const from = props.copyFrom
-  const start = from && repeatsOf(props.brick) ? from.data[repeatsOf(props.brick)!.start] : undefined
-  if (!copied.value || typeof start !== 'string') return ''
-  const end = new Date(Date.parse(`${start}T12:00:00Z`) + 6 * 864e5).toISOString().slice(0, 10)
-  return t(thisPeriod.value ? 'period.copiedThis' : 'period.copiedNext', { days: periodDays({ start, end }, uiLocale.value) })
+  const repeats = repeatsOf(props.brick)
+  // The site's week names the period (P-12), as in the list.
+  const period = props.copyFrom && repeats ? entryPeriod(repeats, props.schema.week, props.copyFrom.data) : undefined
+  if (!copied.value || !period) return ''
+  return t(thisPeriod.value ? 'period.copiedThis' : 'period.copiedNext', { days: periodDays(period, uiLocale.value) })
 })
 /** State C/D, the offline column: the press saves and publishes again, and the button says so. */
 const wentOffline = computed(() => isPeriod.value && !movedOn.value && ((wasOnline.value && props.entry?.state === 'draft') || !!form.periodOffline.value))

@@ -567,6 +567,14 @@ describe('TaskSheet', () => {
       sheet.unmount()
     })
 
+    // P-12. Wrong behaviour caught: the copied week is named by its stored day plus six days, so an entry whose day is
+    // not a Monday is called a week that never was ("25. Nov.–1. Dez."); the site's week rule names it.
+    test('the copied week is named by the site\'s week, not by its stored day plus six days', async () => {
+      const sheet = await periodSheet({ copyFrom: { ...lastWeek, data: { ...lastWeek.data, weekOf: '2026-11-25' } } as Entry })
+      expect(sheet.get('[data-test="period-copied"]').text()).toBe('Aus der Woche vom 23.–29. Nov. übernommen. Ändere, was diese Woche anders ist.')
+      sheet.unmount()
+    })
+
     // State B. Wrong behaviour caught: a week without an earlier one (or copyLast off) shows another week's values.
     test('a missing week without an earlier one starts empty', async () => {
       const sheet = await periodSheet({ copyFrom: null })
