@@ -378,6 +378,7 @@
     "endQuestion": "Terminer cette modification maintenant ? Le site affichera de nouveau la valeur normale. C’est irréversible.",
     "yearly": "Répéter chaque année",
     "yearlyHint": "S’applique chaque année à ces dates.",
+    "alreadyHolds": "Cela s’applique déjà à cette entrée ({values}). Le changement n’affiche rien de nouveau sur le site tant que cela reste ainsi.",
     "yearlyWhileHolding": "Ce changement s’applique en ce moment et revient chaque année. Cela ne peut pas être désactivé maintenant ; vous pouvez l’annuler.",
     "yearlyOnWhileHolding": "Ce changement s’applique en ce moment. S’il revient chaque année ne peut être modifié qu’une fois qu’il est terminé.",
     "yearlyTooLong": "Un changement qui revient chaque année doit durer moins d’un an.",

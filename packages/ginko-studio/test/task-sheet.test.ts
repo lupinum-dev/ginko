@@ -1852,6 +1852,32 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     wrapper.unmount()
   })
 
+  // Round O1(b). Wrong behaviour caught: a season on a dish that is on the menu anyway (no stored `onMenu`, the field's
+  // default is true) is planned without a word, though it changes nothing on the website; or the hint shows for a dish
+  // that is off the menu, or reads a missing value without the default; or it blocks the press.
+  test.each<[string, Record<string, unknown>, boolean, boolean]>([
+    ['no stored value, default true', {}, true, true],
+    ['stored off', { onMenu: false }, true, false],
+    ['stored on', { onMenu: true }, false, true],
+    ['no stored value, no default', {}, false, false],
+  ])('a task with only fixed values, %s: the "already holds" hint shows when every fixed value holds', async (_case, data, withDefault, hint) => {
+    const fields = { ...brick.fields, onMenu: { ...brick.fields.onMenu!, ...(withDefault ? { default: true } : {}) } }
+    const wrapper = mount(TaskSheet, {
+      props: { site: 'cafe', brickKey: 'items', brick: { ...brick, fields }, task: brick.tasks![3]!, main: 'de', locales: ['de'], schema: seasons, entry: { ...stored, data: { ...stored.data, ...data } } as never },
+      global: { stubs: { GinkoField: FieldStub } },
+      attachTo: document.body,
+    })
+    answer({ data: {} })
+    await flushPromises()
+    const text = 'Das gilt für diesen Eintrag schon jetzt (Auf der Karte: ja). Die Änderung ändert auf der Website nichts, solange das so bleibt.'
+    expect(wrapper.text().includes(text)).toBe(hint)
+    await typeSeason(wrapper, inDays(10), inDays(40))
+    await press(wrapper, footer(wrapper)[0]!)
+    await flushPromises()
+    expect(sent().map((s) => [s.fields, s.from, s.until])).toEqual([[{}, inDays(10), inDays(40)]])
+    wrapper.unmount()
+  })
+
   // Round N3. A task's notices are about the fields it shows and the ones it sets. Wrong behaviour caught: the
   // "Saisongericht" sheet hides its own holding season (it shows no field), so nobody sees it and a second one is planned.
   test('a task with only fixed values shows its holding season; "Bearbeiten" fills the days, the switch and the name', async () => {

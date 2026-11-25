@@ -378,6 +378,7 @@
     "endQuestion": "Diese Änderung jetzt beenden? Die Website zeigt dann wieder den normalen Wert. Das lässt sich nicht rückgängig machen.",
     "yearly": "Jedes Jahr wiederholen",
     "yearlyHint": "Gilt jedes Jahr an diesen Tagen.",
+    "alreadyHolds": "Das gilt für diesen Eintrag schon jetzt ({values}). Die Änderung ändert auf der Website nichts, solange das so bleibt.",
     "yearlyWhileHolding": "Diese Änderung gilt gerade und kommt jedes Jahr wieder. Das lässt sich jetzt nicht ausschalten; du kannst sie aufheben.",
     "yearlyOnWhileHolding": "Diese Änderung gilt gerade. Ob sie jedes Jahr wiederkommt, lässt sich erst ändern, wenn sie vorbei ist.",
     "yearlyTooLong": "Eine Änderung, die jedes Jahr wiederkommt, muss kürzer als ein Jahr sein.",

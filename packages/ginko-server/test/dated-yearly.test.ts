@@ -480,6 +480,24 @@ describe('moving and removing (state table: Tage ändern, Änderung aufheben)', 
       ['2028-06-01', '2028-08-31', true, null, false],
     ])
   })
+
+  // Round O1: the editor's "sonst …" is the value the page reads. Wrong behaviour caught: a dish without a stored
+  // `onMenu` reads "sonst leer" although the page shows it (the field's default is true), so the owner believes a
+  // season on a dish that is on the menu anyway changes something.
+  it.each<[string, Record<string, unknown>, boolean, Record<string, unknown>]>([
+    ['a missing value reads as the field\'s default', { onMenu: false }, true, { onMenu: true }],
+    ['a stored value reads as stored', { price: { amount: 990 } }, true, { price: { amount: 1350 } }],
+    ['no default and no value reads as empty', { onMenu: false }, false, { onMenu: null }],
+  ])('the list\'s normal value: %s', async (_case, fields, withDefault, normal) => {
+    const s = await yearlySetup()
+    if (!withDefault) await s.t.run(async (ctx) => {
+      const schema = (await ctx.db.get(s.site))!.schema as Schema
+      delete (schema.bricks.menu!.fields.onMenu as { default?: unknown }).default
+      await ctx.db.patch(s.site, { schema })
+    })
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: s.saibling, baseRev: 1, fields, from: '2028-06-01', until: '2028-08-31' })
+    expect((await s.list()).map((r) => r.normal)).toEqual([normal])
+  })
 })
 
 // Round N1: one rule for an existing row, decided on the row that is written (found by `change` or by the same days).

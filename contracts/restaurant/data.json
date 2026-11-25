@@ -399,6 +399,36 @@
         ],
         "veg": "vegetarian"
       }
+    },
+    {
+      "id": "menu-spargel",
+      "order": 9,
+      "data": {
+        "category": "mains",
+        "name": {
+          "de": "Spargel mit Sauce hollandaise"
+        },
+        "price": {
+          "amount": 1890
+        },
+        "allergens": [
+          "C",
+          "G"
+        ],
+        "veg": "vegetarian",
+        "onMenu": false
+      },
+      "changes": [
+        {
+          "from": "2027-04-15",
+          "until": "2027-06-15",
+          "yearly": true,
+          "name": "Spargelzeit",
+          "set": {
+            "onMenu": true
+          }
+        }
+      ]
     }
   ],
   "events": [

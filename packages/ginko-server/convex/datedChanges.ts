@@ -1,7 +1,7 @@
 // Dated changes (D125–D127): moving one to another day, cancelling it, listing an entry's for the editor, and the run
 // on its day that writes it into the entry. Making one is `entries.save` or `entries.publish` with `from` (entries.ts).
 import type { Brick, Json } from '@lupinum/ginko'
-import { addDays, changeRefusal, dataOn, entryBytes, isDate, todayIn, validate, type Schema, type Time } from '@lupinum/ginko/internal'
+import { addDays, changeRefusal, dataOn, entryBytes, isDate, readValue, todayIn, validate, type Schema, type Time } from '@lupinum/ginko/internal'
 import { ConvexError, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
@@ -209,6 +209,8 @@ export const list = query({
     const schema = actor.site.schema as Schema
     const names = await labeler(ctx, actor)
     const today = todayIn(schema.timeZone)
+    // The normal value is the one the page reads: a missing value is the field's default (round O1).
+    const fields = schema.bricks[entry.brick]?.fields ?? {}
     const out = []
     for (const row of await datedOf(ctx, entry._id)) {
       // A stopped one keeps the days of the time that failed: a yearly one's next time would read as planned (round N7).
@@ -217,7 +219,7 @@ export const list = query({
       out.push({
         id: row._id, from: time?.from ?? row.from, fields: Object.keys(row.fields), values: row.fields, by: row.by ? await names.who(row.by) : null, at: row.at,
         // An exception: its last day, whether it holds now, and the normal values it covers (the hint under the field).
-        ...(time ? { until: time.until, holds: isHolding(row), normal: Object.fromEntries(Object.keys(row.fields).map((root) => [root, (entry.data as Data)[root] ?? null])) } : {}),
+        ...(time ? { until: time.until, holds: isHolding(row), normal: Object.fromEntries(Object.keys(row.fields).map((root) => [root, readValue(fields, entry.data as Data, root)])) } : {}),
         ...labelsOf(row),
         // What `task` lets this person do with it (G7): the editor offers only these steps.
         mayCancel: !(await datedRefusal(ctx, actor, schema, args.task, entry, row, 'cancel')),

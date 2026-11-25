@@ -10,7 +10,7 @@
 <script setup lang="ts">
 import { api } from '#convex/api'
 import type { Brick, Json, Label as LabelText, Locale } from '@lupinum/ginko'
-import { defaultsFor, isShown, leavesOf, NAME_MAX, stableJson, taskAsks, taskEnds as endsByThemselves, todayIn, weeklyTask, type Schema } from '@lupinum/ginko/internal'
+import { defaultsFor, isShown, leavesOf, NAME_MAX, readValue, stableJson, taskAsks, taskEnds as endsByThemselves, todayIn, weeklyTask, type Schema } from '@lupinum/ginko/internal'
 import { textIn, TRANSLATION, useToday } from '@lupinum/ginko-editor'
 import GinkoField from './fields/GinkoField.vue'
 import LanguageSwitch from './LanguageSwitch.vue'
@@ -538,6 +538,17 @@ const todayValues = computed(() => {
   const set = taskSet.value
   return Object.keys(set).length ? changesText(props.brick.fields, Object.keys(set), set, props.main, valueWords.value) : ''
 })
+/**
+ * A task with only fixed values on an entry that already reads them, defaults applied (round O1): its change shows
+ * nothing new on the website, so the sheet says so before the press. The press stays allowed.
+ */
+const alreadyHolds = computed(() => {
+  const set = taskSet.value
+  const entry = props.entry
+  if (!entry || isCreate.value || fields.value.length || !Object.keys(set).length) return ''
+  const holds = Object.keys(set).every((key) => stableJson(readValue(props.brick.fields, entry.data, key)) === stableJson(set[key]))
+  return holds ? t('dated.alreadyHolds', { values: todayValues.value }) : ''
+})
 
 /** A day field shows only in the main language's view: switch there before the focus (H1). */
 async function focusDay(id: string) {
@@ -727,6 +738,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             <div>
               <h2 id="sheet-title" class="text-lg font-semibold">{{ shown(task.label) }}</h2>
               <p v-if="entry && brick.kind === 'collection'" class="mt-0.5 text-sm text-muted-foreground">{{ titleOf(brick, entry.data, main) }}</p>
+              <p v-if="alreadyHolds" class="mt-1 max-w-prose text-sm text-muted-foreground" data-test="already-holds">{{ alreadyHolds }}</p>
             </div>
             <LanguageSwitch v-if="ready && multilingual" class="justify-self-start" :locales="locales" :model-value="lang" :gap="gapIn" @update:model-value="switchLanguage" />
           </div>

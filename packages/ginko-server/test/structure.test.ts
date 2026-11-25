@@ -186,7 +186,7 @@ describe('entries.remove and restore', () => {
 })
 
 describe('entries.move', () => {
-  const MENU = ['menu-saibling', 'menu-frittaten', 'menu-schnitzel', 'menu-risotto', 'menu-dal', 'menu-marillen', 'menu-veltliner', 'menu-topfen']
+  const MENU = ['menu-saibling', 'menu-frittaten', 'menu-schnitzel', 'menu-risotto', 'menu-dal', 'menu-marillen', 'menu-veltliner', 'menu-topfen', 'menu-spargel']
   const menuRows = (s: Awaited<ReturnType<typeof setup>>) => s.t.run(async (ctx) => (await ctx.db.query('entries').collect()).filter((e) => e.site === s.site && e.brick === 'menu').sort((a, b) => a.order - b.order))
   const move = (s: Awaited<ReturnType<typeof setup>>, entry: string, direction: 'up' | 'down', who: 'owner' | 'cook' = 'owner') =>
     s.as[who].mutation(api.entries.move, { site: 'restaurant', opId: opId(), entry, direction })
@@ -225,14 +225,14 @@ describe('entries.move', () => {
     const s = await setup()
     const before = await menuRows(s)
     expect(await move(s, s.entries['menu-saibling']!, 'up')).toEqual({ order: 1, contentRev: 1 })
-    expect(await move(s, s.entries['menu-topfen']!, 'down')).toEqual({ order: 8, contentRev: 1 })
+    expect(await move(s, s.entries['menu-spargel']!, 'down')).toEqual({ order: 9, contentRev: 1 })
     expect(await menuRows(s)).toEqual(before)
   })
 
   it('two moves of different entries at once both apply', async () => {
     const s = await setup()
     await Promise.all([move(s, s.entries['menu-frittaten']!, 'up'), move(s, s.entries['menu-topfen']!, 'up')])
-    expect((await menuRows(s)).map((r) => r._id)).toEqual(['menu-frittaten', 'menu-saibling', 'menu-schnitzel', 'menu-risotto', 'menu-dal', 'menu-marillen', 'menu-topfen', 'menu-veltliner'].map((k) => s.entries[k]))
+    expect((await menuRows(s)).map((r) => r._id)).toEqual(['menu-frittaten', 'menu-saibling', 'menu-schnitzel', 'menu-risotto', 'menu-dal', 'menu-marillen', 'menu-topfen', 'menu-veltliner', 'menu-spargel'].map((k) => s.entries[k]))
   })
 
   it('a removed entry is passed over: the next live one is the neighbour', async () => {

@@ -26,7 +26,8 @@ const first = Math.min(...plans.map((p) => Date.parse(p.data.weekOf)))
 const shift = Math.round((thisMonday.getTime() + 7 * DAY - first) / (7 * DAY)) * 7 * DAY
 const shifted = (date: string) => new Date(Date.parse(date) + shift).toISOString().slice(0, 10)
 for (const p of plans) p.data.weekOf = shifted(p.data.weekOf)
-for (const dish of corpus.menu as { changes?: { from: string }[] }[]) for (const change of dish.changes ?? []) change.from = shifted(change.from)
+// A yearly change keeps its days: it comes back on its next time whatever year the corpus names.
+for (const dish of corpus.menu as { changes?: { from: string; yearly?: true }[] }[]) for (const change of dish.changes ?? []) if (!change.yearly) change.from = shifted(change.from)
 
 const many = process.argv.indexOf('--many')
 if (many !== -1) {

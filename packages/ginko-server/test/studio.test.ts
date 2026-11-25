@@ -382,7 +382,7 @@ describe('sites.translationStatus', () => {
     const status = await s.as.owner.query(api.sites.translationStatus, { site })
     expect(status).toMatchObject({ main: 'de', locales: ['en'] })
     const menu = status.bricks.find((b) => b.brick === 'menu')!.locales.en!
-    expect(menu.missing + menu.outdated + menu.ok).toBe(8)
+    expect(menu.missing + menu.outdated + menu.ok).toBe(9)
     // "Frittatensuppe" has no English name; the print of the schnitzel's English name no longer fits the German one.
     const english = async (key: string) => (await s.as.owner.query(api.entries.get, { site, entry: s.entries[key]! }))!.translation.en
     expect(await english('menu-frittaten')).toEqual({ missing: ['description', 'name'], outdated: [], blocking: ['name'], page: 'shown' })

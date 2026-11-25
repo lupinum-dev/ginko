@@ -13,9 +13,9 @@ const mini = (bricks: Bundle['bricks']): Bundle => ({ ...bundle, bricks })
 describe('query where', () => {
   // Wrong behaviour caught: an operator comparing wrongly (money amount, ISO date, case, array membership).
   it.each([
-    ['plain equality', { category: 'mains' }, ['menu-schnitzel', 'menu-risotto', 'menu-dal']],
-    ['eq / ne', { veg: { ne: 'none' }, category: { eq: 'mains' } }, ['menu-risotto', 'menu-dal']],
-    ['array equality means contains', { allergens: 'G' }, ['menu-saibling', 'menu-schnitzel', 'menu-risotto', 'menu-marillen', 'menu-topfen']],
+    ['plain equality', { category: 'mains' }, ['menu-schnitzel', 'menu-risotto', 'menu-dal', 'menu-spargel']],
+    ['eq / ne', { veg: { ne: 'none' }, category: { eq: 'mains' } }, ['menu-risotto', 'menu-dal', 'menu-spargel']],
+    ['array equality means contains', { allergens: 'G' }, ['menu-saibling', 'menu-schnitzel', 'menu-risotto', 'menu-marillen', 'menu-topfen', 'menu-spargel']],
     ['in', { category: { in: ['soups', 'drinks'] } }, ['menu-frittaten', 'menu-veltliner']],
     ['gte / lt on money', { price: { gte: 1490, lt: 1700 } }, ['menu-risotto', 'menu-dal']],
     ['gt / lte on money', { price: { gt: 1490, lte: 1690 } }, ['menu-risotto']],
@@ -58,7 +58,7 @@ describe('query order', () => {
   it('uses several keys and is stable for equal keys', () => {
     expect(ids(query(bundle, 'menu', { order: 'veg desc, price asc' }, schema).items).slice(0, 3)).toEqual(['menu-frittaten', 'menu-topfen', 'menu-marillen'])
     // equal category keeps the bundle order of the mains
-    expect(ids(query(bundle, 'menu', { where: { category: 'mains' }, order: 'category' }, schema).items)).toEqual(['menu-schnitzel', 'menu-risotto', 'menu-dal'])
+    expect(ids(query(bundle, 'menu', { where: { category: 'mains' }, order: 'category' }, schema).items)).toEqual(['menu-schnitzel', 'menu-risotto', 'menu-dal', 'menu-spargel'])
   })
 
   it('takes the { field, dir } form of a brick order, same result as the string', () => {
@@ -101,7 +101,7 @@ describe('query projection and facets', () => {
   it('facets count over the filtered set before paging, arrays count each value', () => {
     const r = query(bundle, 'menu', { where: { category: 'mains' }, facets: ['veg', 'allergens'], limit: 1 }, schema)
     expect(r.items).toHaveLength(1)
-    expect(r.facets).toEqual({ veg: { none: 1, vegetarian: 1, vegan: 1 }, allergens: { A: 1, C: 1, G: 2 } })
+    expect(r.facets).toEqual({ veg: { none: 1, vegetarian: 2, vegan: 1 }, allergens: { A: 1, C: 2, G: 3 } })
   })
 
   // Wrong behaviour caught: counting in a plain object turned `constructor` into a string and dropped `__proto__`.
@@ -139,7 +139,7 @@ describe('neighbors', () => {
     expect([mid.prev?.id, mid.next?.id]).toEqual(['menu-saibling', 'menu-schnitzel'])
     expect(neighbors(bundle, 'menu', 'menu-saibling').prev).toBeUndefined()
     expect(neighbors(bundle, 'menu', 'menu-saibling').next?.id).toBe('menu-frittaten')
-    expect(neighbors(bundle, 'menu', 'menu-topfen').next).toBeUndefined()
+    expect(neighbors(bundle, 'menu', 'menu-spargel').next).toBeUndefined()
     expect(neighbors(bundle, 'menu', 'nope')).toEqual({})
   })
 

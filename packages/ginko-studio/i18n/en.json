@@ -378,6 +378,7 @@
     "endQuestion": "End this change now? The website then shows the normal value again. This cannot be undone.",
     "yearly": "Repeat every year",
     "yearlyHint": "Holds on these days every year.",
+    "alreadyHolds": "This already holds for this entry ({values}). The change shows nothing new on the website while that stays so.",
     "yearlyWhileHolding": "This change holds now and comes back every year. That cannot be switched off now; you can cancel it.",
     "yearlyOnWhileHolding": "This change is in effect now. Whether it comes back every year can only be changed once it has ended.",
     "yearlyTooLong": "A change that comes back every year must be shorter than a year.",
