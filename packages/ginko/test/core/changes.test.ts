@@ -101,6 +101,27 @@ describe('changeIssues: the check of an entry\'s changes', () => {
     expect(await codes(changes)).toEqual(expected)
   })
 
+  // Round O4: a name is plain text, so it cannot change how the text around it reads. Wrong behaviour caught: a name
+  // with a newline, NUL or a right-to-left override passes and turns the notice around; or letters of another script,
+  // emoji, quotes or markup-like text are refused.
+  it.each<[string, string, string | undefined]>([
+    ['a newline', 'A\nB', 'issues.changeNameControl'],
+    ['a tab', 'A\tB', 'issues.changeNameControl'],
+    ['NUL', 'A\u0000B', 'issues.changeNameControl'],
+    ['a C1 control', 'A\u0085B', 'issues.changeNameControl'],
+    ['a right-to-left override', 'evil‮', 'issues.changeNameControl'],
+    ['a right-to-left mark', '‏Winter', 'issues.changeNameControl'],
+    ['a bidi isolate', '⁦Winter⁩', 'issues.changeNameControl'],
+    ['61 characters', 'x'.repeat(61), 'issues.changeName'],
+    ['Arabic', 'رمضان', undefined],
+    ['Hebrew', 'פסח', undefined],
+    ['emoji, quotes and <b>', '🎄 „Advent“ "<b>"', undefined],
+    ['spaces around it (trimmed)', '  Sommer ', undefined],
+  ])('a change\'s name with %s', async (_, name, key) => {
+    const issues = await check([{ from: '2026-11-01', until: '2026-11-30', name, set: { price: money(1) } }])
+    expect(issues.map((i) => [i.path, i.key])).toEqual(key ? [['$changes.0.name', key]] : [])
+  })
+
   // Wrong behaviour caught: the check looked only at the change's own fields, so a change that shows a required field
   // (showWhen) passed with it empty.
   describe('the whole entry before and after each day', () => {

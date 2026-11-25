@@ -387,6 +387,7 @@
     "name": "Nombre",
     "nameHint": "Por ejemplo: Verano",
     "nameTooLong": "El nombre puede tener como máximo {max} caracteres.",
+    "nameControl": "El nombre contiene caracteres que no están permitidos (caracteres de control).",
     "publishYearly": "Publicar cada año del {day} al {until}",
     "reviewYearly": "Enviar a revisión, cada año del {day} al {until}",
     "waitingYearly": "Cada año del {day} al {until}: {changes}",

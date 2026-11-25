@@ -24,6 +24,19 @@ export interface Change { from: Day; until?: Day; yearly?: true; name?: string; 
 /** The longest name of a change, in characters. */
 export const NAME_MAX = 60
 
+/** What a change's name must not hold: control characters and the marks that turn the text around it (round O4). */
+const NAME_REFUSED = /[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]/u
+
+/**
+ * Why a change's name is refused, or undefined: trimmed, it needs 1 to `NAME_MAX` characters (`length`) of plain text
+ * (`control`). The one check of the files, the platform and the Studio's sheet.
+ */
+export function nameProblem(name: string): 'length' | 'control' | undefined {
+  const trimmed = name.trim()
+  if (!trimmed || trimmed.length > NAME_MAX) return 'length'
+  return NAME_REFUSED.test(trimmed) ? 'control' : undefined
+}
+
 /** One time of a change: its first and its last day. */
 export interface Time { from: Day; until: Day }
 
@@ -268,9 +281,10 @@ export async function changeIssues(schema: Schema, brickKey: string, data: Recor
       ok = false
       add(index, `${at}.yearly`, 'CHANGE', 'issues.changeYearly')
     }
-    if (Object.hasOwn(raw, 'name') && (!ends || typeof raw.name !== 'string' || !raw.name.trim() || raw.name.trim().length > NAME_MAX)) {
+    const nameIs = Object.hasOwn(raw, 'name') ? (!ends || typeof raw.name !== 'string' ? 'length' : nameProblem(raw.name)) : undefined
+    if (nameIs) {
       ok = false
-      add(index, `${at}.name`, 'CHANGE', 'issues.changeName')
+      add(index, `${at}.name`, 'CHANGE', nameIs === 'control' ? 'issues.changeNameControl' : 'issues.changeName')
     }
     if (ends && !isDate(raw.until)) {
       ok = false

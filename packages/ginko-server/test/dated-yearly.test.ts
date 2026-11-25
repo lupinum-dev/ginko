@@ -151,6 +151,9 @@ describe('a yearly save (state table: save, yearly on)', () => {
     ['a start in the past without yearly', { from: '2027-10-07', until: '2027-10-31' }, 'errors.dayBeforeToday'],
     ['a name of 61 characters', { from: '2028-06-01', until: '2028-06-10', name: 'x'.repeat(61) }, 'errors.nameLength'],
     ['an empty name', { from: '2028-06-01', until: '2028-06-10', name: '   ' }, 'errors.nameLength'],
+    // Round O4: control characters and bidi marks would turn the notice and the history around.
+    ['a name with a newline, a tab and NUL', { from: '2028-06-01', until: '2028-06-10', name: 'A\nB\tC\u0000D' }, 'errors.nameControl'],
+    ['a name with a right-to-left override', { from: '2028-06-01', until: '2028-06-10', name: 'D\u202eevil' }, 'errors.nameControl'],
   ])('refuses %s', async (_, args, key) => {
     const s = await yearlySetup()
     const before = await s.stored(s.saibling)
@@ -164,6 +167,14 @@ describe('a yearly save (state table: save, yearly on)', () => {
     const s = await yearlySetup()
     await s.season(990, '2028-06-01', '2028-08-31', { name: '  Sommer ' })
     expect((await s.dated(s.saibling))[0]!.name).toBe('Sommer')
+  })
+
+  // Round O4, the other side. Wrong behaviour caught: the control check refuses letters of another script, emoji,
+  // quotes or markup-like text.
+  it('stores a name in Arabic, with emoji, quotes and <b>, as it is', async () => {
+    const s = await yearlySetup()
+    await s.season(990, '2028-06-01', '2028-08-31', { name: 'رمضان 🎄 „x“ <b>' })
+    expect((await s.dated(s.saibling))[0]!.name).toBe('رمضان 🎄 „x“ <b>')
   })
 })
 

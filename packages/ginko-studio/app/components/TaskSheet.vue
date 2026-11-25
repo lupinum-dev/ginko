@@ -10,7 +10,7 @@
 <script setup lang="ts">
 import { api } from '#convex/api'
 import type { Brick, Json, Label as LabelText, Locale } from '@lupinum/ginko'
-import { defaultsFor, isShown, leavesOf, NAME_MAX, readValue, stableJson, taskAsks, taskEnds as endsByThemselves, todayIn, weeklyTask, type Schema } from '@lupinum/ginko/internal'
+import { defaultsFor, isShown, leavesOf, NAME_MAX, nameProblem, readValue, stableJson, taskAsks, taskEnds as endsByThemselves, todayIn, weeklyTask, type Schema } from '@lupinum/ginko/internal'
 import { textIn, TRANSLATION, useToday } from '@lupinum/ginko-editor'
 import GinkoField from './fields/GinkoField.vue'
 import LanguageSwitch from './LanguageSwitch.vue'
@@ -601,8 +601,10 @@ async function save(step: Step = 'publish') {
       return focusDay('sheet-until')
     }
     const name = asksName.value ? changeName.value.trim() : ''
-    if (name.length > NAME_MAX) {
-      nameError.value = t('dated.nameTooLong', { max: NAME_MAX })
+    // The platform's check (core `nameProblem`, round O4); an empty name is no name.
+    const nameIs = name ? nameProblem(name) : undefined
+    if (nameIs) {
+      nameError.value = nameIs === 'control' ? t('dated.nameControl') : t('dated.nameTooLong', { max: NAME_MAX })
       return focusDay('sheet-name')
     }
     const from = exceptionFrom.value

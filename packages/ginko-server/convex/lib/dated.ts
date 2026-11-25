@@ -3,7 +3,7 @@
 // first minute of its day. The core decides what a change may set and how it is applied (`changeIssues`, `dataOn`); this
 // file holds what the save, the publish, the run on the day and the readers share.
 import type { Json, Label } from '@lupinum/ginko'
-import { addDays, changeIssues, dataOn, dayStartIn, entryBytes, fitsBudget, isDate, labelOf, leapDayAlone, MAX_DATED, NAME_MAX, occurrence, sizeDays, startTie, taskAsks, taskDates, taskEnds, todayIn, yearTooLong, type Change, type ChangeIssue, type Schema, type Task, type Time, type ValidateOptions } from '@lupinum/ginko/internal'
+import { addDays, changeIssues, dataOn, dayStartIn, entryBytes, fitsBudget, isDate, labelOf, leapDayAlone, MAX_DATED, NAME_MAX, nameProblem, occurrence, sizeDays, startTie, taskAsks, taskDates, taskEnds, todayIn, yearTooLong, type Change, type ChangeIssue, type Schema, type Task, type Time, type ValidateOptions } from '@lupinum/ginko/internal'
 import { internal } from '../_generated/api'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
@@ -146,9 +146,11 @@ export function checkLabels(until: string | undefined, yearly: true | undefined,
   if (yearly && until === undefined) fail('INVALID', 'errors.yearlyNeedsUntil')
   if (name === undefined) return undefined
   if (until === undefined) fail('INVALID', 'errors.nameNeedsUntil')
-  const trimmed = name.trim()
-  if (!trimmed || trimmed.length > NAME_MAX) fail('INVALID', 'errors.nameLength', { max: NAME_MAX })
-  return trimmed
+  // One check with the files and the sheet (core `nameProblem`, round O4).
+  const problem = nameProblem(name)
+  if (problem === 'length') fail('INVALID', 'errors.nameLength', { max: NAME_MAX })
+  if (problem === 'control') fail('INVALID', 'errors.nameControl')
+  return name.trim()
 }
 
 /** The task `ref` (`brick.id`) of the schema, or undefined. */

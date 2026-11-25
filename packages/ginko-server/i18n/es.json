@@ -265,6 +265,7 @@
     "yearlyNeedsUntil": "Un cambio que vuelve cada año necesita un último día.",
     "nameNeedsUntil": "Solo un cambio temporal lleva nombre. Indica el último día.",
     "nameLength": "El nombre necesita de 1 a {max} caracteres.",
+    "nameControl": "El nombre contiene caracteres que no están permitidos (caracteres de control).",
     "yearlyWhileHolding": "Este cambio está vigente y vuelve cada año. Eso no se puede desactivar ahora; puedes anularlo.",
     "yearlyOnWhileHolding": "Este cambio está vigente ahora. Si vuelve cada año solo se puede cambiar cuando haya terminado.",
     "taskCannotYearly": "Con esta tarea un cambio no vuelve cada año.",
