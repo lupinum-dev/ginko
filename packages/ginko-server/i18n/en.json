@@ -265,7 +265,7 @@
     "yearlyNeedsUntil": "A change that comes back every year needs a last day.",
     "nameNeedsUntil": "Only a change for certain days gets a name. Give the last day.",
     "nameLength": "The name needs 1 to {max} characters.",
-    "nameControl": "The name contains characters that are not allowed (control characters).",
+    "nameControl": "The name contains invisible characters. Type it instead of pasting it.",
     "yearlyWhileHolding": "This change holds now and comes back every year. That cannot be switched off now; you can remove it.",
     "yearlyOnWhileHolding": "This change is in effect now. Whether it comes back every year can only be changed once it has ended.",
     "taskCannotYearly": "With this task a change does not come back every year.",

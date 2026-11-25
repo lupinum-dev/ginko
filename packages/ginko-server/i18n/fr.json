@@ -265,7 +265,7 @@
     "yearlyNeedsUntil": "Une modification qui revient chaque année a besoin d’un dernier jour.",
     "nameNeedsUntil": "Seule une modification temporaire porte un nom. Indiquez le dernier jour.",
     "nameLength": "Le nom doit compter de 1 à {max} caractères.",
-    "nameControl": "Le nom contient des caractères qui ne sont pas autorisés (caractères de contrôle).",
+    "nameControl": "Le nom contient des caractères invisibles. Saisissez-le au lieu de le coller.",
     "yearlyWhileHolding": "Ce changement s’applique maintenant et revient chaque année. Cela ne peut pas être désactivé maintenant ; vous pouvez l’annuler.",
     "yearlyOnWhileHolding": "Ce changement s’applique en ce moment. S’il revient chaque année ne peut être modifié qu’une fois qu’il est terminé.",
     "taskCannotYearly": "Avec cette tâche, une modification ne revient pas chaque année.",
