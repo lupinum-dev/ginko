@@ -816,3 +816,31 @@ test('an entry of a repeating collection without a week shows the choice, and no
     vi.stubGlobal('useConvexQuery', () => ({ data: ref(undefined), error: ref(undefined) }))
   }
 })
+
+// P-11. Wrong behaviour caught: with this week and next week entered, the sentence says "Öffne ihn" (one entry) while
+// two weeks are meant, so the person does not know which one to open.
+test('an entry without a week when both weeks are entered says to open the week in the list', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-10-15T10:00:00Z'))
+  const weekly = serializeSchema(defineSite({
+    site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
+    pages: { home: { de: '/' } },
+    bricks: { lunch: collection({ label: 'Mittagsmenü', listing: { title: 'weekOf' }, order: { field: 'weekOf', dir: 'desc' }, repeats: { every: 'week', start: 'weekOf', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }, fields: { weekOf: f.date('Woche ab'), note: f.text('Hinweis', { optional: true }) } }) },
+  }))
+  // The running week (12 Oct) and the coming one (19 Oct) have their entries.
+  const week = (id: string, weekOf: string) => ({ _id: id, brick: 'lunch', kind: 'item', order: 0, data: { weekOf }, rev: 1, fieldRevs: {}, lifeRev: 1, prints: {} })
+  vi.stubGlobal('useConvexQuery', () => ({ data: ref([week('w1', '2026-10-12'), week('w2', '2026-10-19')]), error: ref(undefined) }))
+  try {
+    const copy = { _id: 'c1', brick: 'lunch', kind: 'item', order: 0, data: { note: { de: 'Suppe inklusive' } }, rev: 1, fieldRevs: {}, lifeRev: 1, prints: {}, state: 'draft' } as const
+    const wrapper = mount(EntryEditor, {
+      props: { site: { slug: 'restaurant', url: 'https://restaurant.test', previewOrigins: [], schemaRev: 1, contentRev: 1, name: 'Restaurant' }, schema: weekly, brickKey: 'lunch', brick: weekly.bricks.lunch!, entry: copy, canRemove: false },
+      global: { stubs: { EntryFields: true, PreviewPane: true, NuxtLink: true, DatedNotices: true } },
+    })
+    await flushPromises()
+    expect(wrapper.get('[data-test="period-pick"] [role="status"]').text()).toBe('Diese und nächste Woche sind schon eingetragen. Öffne die Woche in der Liste, um sie zu ändern.')
+    wrapper.unmount()
+  } finally {
+    vi.useRealTimers()
+    vi.stubGlobal('useConvexQuery', () => ({ data: ref(undefined), error: ref(undefined) }))
+  }
+})

@@ -1436,7 +1436,7 @@
     "pick": "¿Para qué semana?",
     "pickThis": "Esta semana, {days}",
     "pickNext": "La próxima semana, {days}",
-    "noneFree": "Esta semana y la próxima ya tienen una entrada. Ábrela en la lista para cambiarla."
+    "noneFree": "Esta semana y la próxima ya están registradas. Abre la semana en la lista para cambiarla."
   },
   "today": {
     "verdict": {
