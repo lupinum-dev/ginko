@@ -99,6 +99,11 @@ export function useEntryForm(o: EntryFormOptions) {
   const busy = ref(false)
   /** A period sheet's entry went to the trash meanwhile (the press found it removed): who removed it, if the server says. */
   const periodGone = ref<{ who?: Who } | null>(null)
+  /**
+   * Someone made this period's entry while the sheet showed none, with every value the sheet would send: the sheet took
+   * their entry over, and there is nothing to answer, so no conflict panel (check 2 of round P). Who made it.
+   */
+  const periodTaken = ref<{ entry: string; who?: Who } | null>(null)
   /** The server says the period of a period sheet is over (the press arrived after the week turned): nothing was written. */
   const periodTurned = ref(false)
   /** The period that runs now by the server's refusal (P-7): where "Für die neue Woche übernehmen" moves the input. */
@@ -160,6 +165,7 @@ export function useEntryForm(o: EntryFormOptions) {
     problem.value = ''
     conflict.value = null
     periodGone.value = null
+    periodTaken.value = null
     confirm.value = []
     waiting.value = false
     ready.value = true
@@ -214,6 +220,7 @@ export function useEntryForm(o: EntryFormOptions) {
     problem.value = ''
     conflict.value = null
     periodGone.value = null
+    periodTaken.value = null
     periodOffline.value = ''
     if (e.code === 'CHANGED_SINCE' && o.period && e.key === 'errors.periodTurned') {
       // Checked first: the refusal may carry the earlier week's entry, which is no conflict to merge.
@@ -238,7 +245,13 @@ export function useEntryForm(o: EntryFormOptions) {
       // over; the typed values stay as changes over it (keepMine adopts it).
       const theirs = e.details.data as Data
       seenLifeRev.value = Number(e.details.lifeRev)
-      conflict.value = { fields: changed.value.filter((k) => !same(draft.value[k], theirs[k])), data: theirs, rev: Number(e.details.rev), entry: e.details.entry, ...(e.details.who ? { who: e.details.who as Who } : {}) }
+      const who = e.details.who ? { who: e.details.who as Who } : {}
+      const fields = changed.value.filter((k) => !same(draft.value[k], theirs[k]))
+      conflict.value = { fields, data: theirs, rev: Number(e.details.rev), entry: e.details.entry, ...who }
+      if (!fields.length) {
+        keepMine()
+        periodTaken.value = { entry: e.details.entry, ...who }
+      }
     } else if (e.code === 'CHANGED_SINCE' && e.details?.data) {
       conflict.value = { fields: (e.details.conflicts as string[] | undefined) ?? [], data: e.details.data as Data, rev: Number(e.details.rev), ...(e.details.by ? { by: e.details.by } : {}) }
     } else {
@@ -539,6 +552,7 @@ export function useEntryForm(o: EntryFormOptions) {
     initial.value = {}
     baseRev.value = 0
     periodGone.value = null
+    periodTaken.value = null
     periodTurned.value = false
     turnedTo.value = null
     periodOffline.value = ''
@@ -667,5 +681,5 @@ export function useEntryForm(o: EntryFormOptions) {
     localOffer.value = null
   }
 
-  return { draft, baseline, initial, baseRev, ready, issues, notes, fieldIssues, showFieldErrors, problem, conflict, busy, offline, waiting, unchangedDay, confirm, blockers, isCreate, changed, dirty, created, localOffer, load, setField, flush, save, saveAgain, saveAsNew, restoreAndSave, discard, restoreLocal, dropLocal, keepMine, takeTheirs, listMerge, mergeLists, periodGone, periodTurned, turnedTo, periodOffline, newEntry }
+  return { draft, baseline, initial, baseRev, ready, issues, notes, fieldIssues, showFieldErrors, problem, conflict, busy, offline, waiting, unchangedDay, confirm, blockers, isCreate, changed, dirty, created, localOffer, load, setField, flush, save, saveAgain, saveAsNew, restoreAndSave, discard, restoreLocal, dropLocal, keepMine, takeTheirs, listMerge, mergeLists, periodGone, periodTaken, periodTurned, turnedTo, periodOffline, newEntry }
 }

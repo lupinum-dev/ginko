@@ -242,14 +242,14 @@ const goneLine = computed(() => {
   if (!gone) return ''
   return t(thisPeriod.value ? 'period.removedThis' : 'period.removedNext', { name: gone.who ? whoText(gone.who, t) : t('who.member') })
 })
-/** Someone made this period's entry while the sheet showed none (state A): the conflict panel says who. */
+/** Someone made this period's entry while the sheet showed none (state A): says who, above the conflict panel if any. */
 const takenLine = computed(() => {
-  const c = conflict.value
+  const c = conflict.value?.entry ? conflict.value : form.periodTaken.value
   if (!isPeriod.value || !c?.entry) return ''
   return t(thisPeriod.value ? 'period.takenThis' : 'period.takenNext', { name: c.who ? whoText(c.who, t) : t('who.member') })
 })
 // The sheet now saves over that entry: the page reads it live, so the form follows later changes of it.
-watch(() => conflict.value?.entry, (id) => { if (id) emit('entry', id) })
+watch(() => conflict.value?.entry ?? form.periodTaken.value?.entry, (id) => { if (id) emit('entry', id) })
 /** A refusal the server names keeps its own text; anything else (the connection) says it did not load. */
 const prefillProblem = computed(() => (prefillError.value ? opErrorOf(prefillError.value, t('basics.notLoaded')).message : ''))
 /**

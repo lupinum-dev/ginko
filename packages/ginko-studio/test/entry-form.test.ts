@@ -697,6 +697,19 @@ describe('TaskSheet', () => {
       sheet.unmount()
     })
 
+    // Check 2 of round P: the colleague's entry has every value the sheet would send. Wrong behaviour caught: an empty
+    // conflict panel (a heading with no lines) asks for an answer about nothing.
+    test('someone entered the week with the same values: the sheet says who and takes their entry, with no conflict panel', async () => {
+      const sheet = await periodSheet({ copyFrom: null })
+      await sheet.get('#f-note').setValue('Mit Suppe')
+      refuseNext = { code: 'CHANGED_SINCE', message: 'Für die Woche … gibt es schon einen Eintrag.', details: { entry: 'x9', rev: 3, lifeRev: 2, data: { weekOf: '2026-11-30', note: { de: 'Mit Suppe' } }, who: { email: 'anna@example.com' } } }
+      await press(sheet)
+      expect([sheet.get('[data-test="period-taken"]').text(), sheet.findAll('button').some((b) => b.text() === 'Meine Eingaben behalten'), noteOf(sheet), sheet.emitted('entry')]).toEqual([
+        'anna@example.com hat diese Woche gerade eingetragen.', false, 'Mit Suppe', [['x9']],
+      ])
+      sheet.unmount()
+    })
+
     // P-2. Wrong behaviour caught: every value copied from last week counted as typed, so "Meine Eingaben behalten"
     // put last week's dishes and note over the colleague's new entry (and the copied dishes asked "Noch richtig?"
     // before the first press). Only the one typed day may change.
