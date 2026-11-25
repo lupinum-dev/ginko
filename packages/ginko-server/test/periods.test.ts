@@ -18,9 +18,9 @@ type Person = 'owner' | 'cook'
 type Saved = { entry: Id<'entries'>; rev: number; change?: string; proposal?: Id<'proposals'> }
 type Seen = { entry: Id<'entries'>; rev: number } | null
 
-async function periodSetup(opts: { repeats?: Partial<Repeats>; needsApproval?: boolean; taskFields?: string[]; grants?: string[] } = {}) {
+async function periodSetup(opts: { repeats?: Partial<Repeats>; needsApproval?: boolean; taskFields?: string[]; grants?: string[]; now?: number } = {}) {
   vi.useFakeTimers()
-  vi.setSystemTime(NOW)
+  vi.setSystemTime(opts.now ?? NOW)
   vi.stubEnv('GINKO_MAIL', 'outbox')
   vi.stubEnv('SITE_URL', 'https://ginko.test')
   const s = await setup()
@@ -33,7 +33,8 @@ async function periodSetup(opts: { repeats?: Partial<Repeats>; needsApproval?: b
     schema.bricks.lunch!.tasks = []
     ;(schema.bricks as Record<string, unknown>).weekly = {
       kind: 'collection', label: 'Mittagsmenü',
-      fields: { weekOf: { type: 'date', label: 'Woche ab' }, dish: { type: 'text', label: 'Gericht', max: 80 }, note: { type: 'text', label: 'Hinweis', max: 200, optional: true } },
+      // One language for the test values: `dish: 'Gulasch'` instead of `{ de: 'Gulasch' }`.
+      fields: { weekOf: { type: 'date', label: 'Woche ab' }, dish: { type: 'text', label: 'Gericht', max: 80, translate: false }, note: { type: 'text', label: 'Hinweis', max: 200, optional: true, translate: false } },
       listing: { title: 'weekOf' }, order: { field: 'weekOf', dir: 'desc' }, repeats,
       tasks: [
         { id: 'thisWeek', label: 'Mittagsmenü dieser Woche', kind: 'period', period: 'current', ...(opts.taskFields ? { fields: opts.taskFields } : {}), ...approval },
@@ -264,7 +265,8 @@ describe('rules 1 and 2, number 2: at most one entry per period, the start is fi
     vi.stubEnv('GINKO_LOCAL', '1')
     const result = await call(s).then((r) => r, (e: unknown) => e)
     expect(await perPeriod(s)).toBe(0)
-    expect(says(result, 'errors.periodTaken') || says(result, 'errors.importPeriodTaken') || says(result, 'stale')).toBe(true)
+    // A removal is not undoable at all (SPEC 4.2): that door refuses before rule 1 is asked; `restore` is the way back.
+    expect(says(result, 'errors.periodTaken') || says(result, 'errors.importPeriodTaken') || says(result, 'stale') || says(result, 'errors.changeNotUndoable')).toBe(true)
   })
 
   // Rule 1 counts drafts, planned and online entries, not the trash. Wrong behaviour caught: a week in the trash blocks it.
@@ -387,11 +389,8 @@ describe('rule 8: the reminder', () => {
 
 describe('number 5: the platform reads current and next like a file site', () => {
   it('on every day of the table', async () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(Date.parse('2026-11-20T10:00:00Z'))
-    const s = await periodSetup()
-    vi.setSystemTime(Date.parse('2026-11-20T10:00:00Z'))
-    await renewSession(s.t, 'owner')
+    // The clock starts on the first day of the table: moving it back after setup would end the sessions.
+    const s = await periodSetup({ now: Date.parse('2026-11-20T10:00:00Z') })
     for (const e of bothHomes.entries) await s.create(e.weekOf, e.dish)
     const { periodEntries } = await import('@lupinum/ginko/internal')
     const seen: [string, string | null, string | null][] = []

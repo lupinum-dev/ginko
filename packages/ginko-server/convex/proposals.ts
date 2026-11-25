@@ -9,7 +9,7 @@ import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalAction, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
-import { checkFuture, createAs, publishAs, removeAs, saveAs, unpublishAs } from './entries'
+import { checkFuture, createAs, isPeriodRequest, publishAs, removeAs, saveAs, savePeriodAs, unpublishAs } from './entries'
 import { currentUser, fail, memberOf, type Actor } from './lib/access'
 import { rootOf } from './lib/content'
 import { diffFields } from './lib/diff'
@@ -110,7 +110,9 @@ async function applyNow(ctx: MutationCtx, p: Doc<'proposals'>, approver: string)
   const args = { ...stored, opId: `p-${p._id}` } as never
   try {
     let result: Json
-    switch (p.op) {
+    // A request made through a period task (`repeats`) goes through that door again, which reads its period anew (rule 6).
+    if (isPeriodRequest(stored)) result = await savePeriodAs(ctx, actor, args)
+    else switch (p.op) {
       case 'save': result = await saveAs(ctx, actor, args); break
       case 'create': result = await createAs(ctx, actor, args, copy ? { copy } : {}); break
       case 'remove': result = await removeAs(ctx, actor, args); break

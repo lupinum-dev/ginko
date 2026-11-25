@@ -37,6 +37,11 @@ export interface Actor {
   approvedBy?: string
   /** Set when the assistant asked to "show me first" (`propose: true`, SPEC 16): this call becomes a proposal even where the person could write directly. */
   forceProposal?: boolean
+  /**
+   * Set only by `entries.savePeriod` (rule 3 of `repeats`), after it checked the period task, its fields and its period:
+   * the create, save and publish it runs then accept that task. A direct call with a period task never has it.
+   */
+  periodDoor?: true
 }
 
 /** Step 1: the user must be admin or a member of the site. Unknown site and foreign site look the same. */
@@ -85,6 +90,7 @@ export function authorize(actor: Actor, schema: Schema, need: { task?: string; b
   const task = grantedTask(actor, schema, need.brick, need.task)
   const covers = (held: Task) => (need.fields ?? []).every((f) => held.kind === 'edit' ? held.fields.includes(f) : held.kind !== 'create' || createCovers(schema, need.brick, held, f, need.values))
   if (need.kind === 'edit' && task?.kind === 'create' && createdBy(actor, need.entry)) return
+  if (actor.periodDoor && task?.kind === 'period' && (need.kind === 'create' || need.kind === 'edit')) return
   if (!task || task.kind !== need.kind || !covers(task)) fail('FORBIDDEN', 'errors.notYourTask')
 }
 
@@ -121,6 +127,7 @@ export function taskBrickOf(schema: Schema, ref: string | undefined, entry: Pick
 export function authorizeWriter(actor: Actor, schema: Schema, need: { task?: string; brick: string }) {
   if (actor.role !== 'staff') return
   const task = grantedTask(actor, schema, need.brick, need.task)
+  if (actor.periodDoor && task?.kind === 'period') return
   if (task?.kind !== 'create' && task?.kind !== 'edit') fail('FORBIDDEN', 'errors.notYourTask')
 }
 

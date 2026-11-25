@@ -2,16 +2,17 @@
 // weekly upkeep rule `staleOf`, shown by the Studio (sites.today) and mailed when due (reminders.ts) in the same words.
 // A single's line comes from a status rule of the patterns, by name (`statusRules`).
 import type { Brick, Json } from '@lupinum/ginko'
-import { brickStatus, weekInfo, labelOf, plannedWeeks, staleOf, type Schema, type TodayLine } from '@lupinum/ginko/internal'
+import { brickStatus, weekInfo, labelOf, plannedWeeks, runningPeriod, staleOf, type Schema, type TodayLine } from '@lupinum/ginko/internal'
 import { statusRules } from '@lupinum/ginko/patterns'
 import type { Doc } from '../_generated/dataModel'
 import type { QueryCtx } from '../_generated/server'
 import { t } from './i18n'
+import { periodStartOf, repeatsOf, requestPeriod } from './periods'
 
 export interface BrickState {
   brick: string
   line: TodayLine | null
-  /** The section needs doing: its status is due, or its week is not entered (`staleOf`). */
+  /** The section needs doing: its status is due, its week is not entered (`staleOf`), or its running period has no entry (`repeats`). */
   due: boolean
 }
 
@@ -53,6 +54,16 @@ export async function statesOf(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, ke
       for (const k of planning) live.set(k, (await rowsOf(k)).filter((row) => row.state !== 'draft').map((row) => ({ data: row.data as Record<string, Json> })))
       const week = staleOf(brick, single.data as Record<string, Json>, today, weekInfo(schema.week), plannedWeeks(schema, key, (k) => live.get(k) ?? []))
       stale = week?.current === false
+    }
+    // Rule 4 of `repeats`: due while the running period has no online entry; not for a person whose own request for that
+    // period waits.
+    const repeats = repeatsOf(brick)
+    if (repeats) {
+      const running = runningPeriod(repeats, schema.week, today).start
+      const entered = rows.some((row) => row.state !== 'draft' && periodStartOf(schema, repeats, row) === running)
+      const asked = own !== undefined && (await ctx.db.query('proposals').withIndex('by_site_author_status_decided', (q) => q.eq('site', site._id).eq('author', own).eq('status', 'open')).take(100))
+        .some((p) => p.brick === key && requestPeriod(p.args) === running)
+      stale = stale || (!entered && !asked)
     }
     out.push({ brick: key, line: status.line, due: status.due || stale })
   }
