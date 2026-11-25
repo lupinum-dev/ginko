@@ -1427,7 +1427,10 @@
     "wentOfflineNext": "Next week has been taken offline meanwhile.",
     "removedThis": "{name} has removed this week’s entry.",
     "removedNext": "{name} has removed next week’s entry.",
-    "enterAgain": "Enter it again"
+    "enterAgain": "Enter it again",
+    "pending": "Waiting for approval, sent {when}. If you send again, it replaces your proposal.",
+    "turned": "The week has changed. These inputs were for the week of {from} to {until}.",
+    "takeOver": "Take them over to the new week"
   },
   "today": {
     "verdict": {

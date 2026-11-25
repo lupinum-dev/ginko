@@ -1427,7 +1427,10 @@
     "wentOfflineNext": "La semaine prochaine a été retirée du site entre-temps.",
     "removedThis": "{name} a supprimé l’entrée de cette semaine.",
     "removedNext": "{name} a supprimé l’entrée de la semaine prochaine.",
-    "enterAgain": "Saisir à nouveau"
+    "enterAgain": "Saisir à nouveau",
+    "pending": "En attente de validation, envoyé {when}. Si tu envoies à nouveau, cela remplace ta proposition.",
+    "turned": "La semaine a changé. Ces saisies étaient pour la semaine du {from} au {until}.",
+    "takeOver": "Les reprendre pour la nouvelle semaine"
   },
   "today": {
     "verdict": {

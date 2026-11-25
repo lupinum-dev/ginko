@@ -27,6 +27,8 @@ export interface OpError {
   code: string
   /** Empty for CANCELLED: nothing to show. */
   message: string
+  /** The server's message key (`errors.periodTurned`), where one refusal code covers several cases. */
+  key?: string
   details?: {
     errors?: { path: string; message: string; code: string; key?: string; params?: Described['params'] }[]
     conflicts?: string[]; rev?: number; data?: Record<string, Json>; deleted?: boolean
@@ -59,7 +61,7 @@ export function opErrorOf(error: unknown, fallback?: string): OpError {
   if (e.kind === 'server' && e.code) {
     // The server's error object is Ginko's own contract; Convex hands it over as it was thrown.
     const data: Described & Pick<OpError, 'details'> = e.data && typeof e.data === 'object' ? e.data : {}
-    return { code: e.code, message: messageOf({ ...data, message: e.message }), details: data.details }
+    return { code: e.code, message: messageOf({ ...data, message: e.message }), ...(data.key ? { key: data.key } : {}), details: data.details }
   }
   if (isConvexCallError(error, 'CANCELLED')) return { code: 'CANCELLED', message: '' }
   if (isConvexCallError(error, 'IDENTITY_CHANGED')) return { code: 'IDENTITY_CHANGED', message: t('errors.signedOut') }

@@ -40,7 +40,7 @@ import { shrunkHint, shrunkTexts } from '../utils/shrunk'
 import { refDebounced } from '@vueuse/core'
 import { msToZoned, scheduleProblem, whenFull } from '../utils/when'
 import { whoText } from '../utils/who'
-import { oneStop, periodDays, repeatsOf } from '../utils/periods'
+import { oneStop, periodDays, periodOfTask, repeatsOf } from '../utils/periods'
 import { coveredHint as coveredText, coveredId, datedLine, exceptionText } from '../utils/datedLines'
 import FieldFrame from './fields/FieldFrame.vue'
 import { Input } from '@studio/components/ui/input'
@@ -94,6 +94,8 @@ const ref_ = computed(() => taskRef(props.brickKey, props.task))
 const isPeriod = computed(() => props.task.kind === 'period' && !!props.period)
 /** The period task is for the running period ("diese Woche"), not the next one. */
 const thisPeriod = computed(() => props.task.kind === 'period' && props.task.period === 'current')
+/** The period the sheet works on: the one it opened with, until the person takes the input over to the new one. */
+const sheetPeriod = ref(props.period ? { start: props.period.start, end: props.period.end } : undefined)
 
 // "Gilt ab" (below): declared before the form, whose local copy keeps the day with the input.
 const startsOn = ref('')
@@ -126,7 +128,7 @@ const form = useEntryForm({
   until: untilOn,
   yearly,
   name: changeName,
-  period: () => (isPeriod.value ? { task: ref_.value, start: props.period!.start, end: props.period!.end } : undefined),
+  period: () => (isPeriod.value ? { task: ref_.value, ...sheetPeriod.value! } : undefined),
 })
 const { draft, baseline, initial, ready, issues, problem, conflict, busy, offline, waiting, dirty, localOffer } = form
 /** The form holds the values of an own proposal, not the stored ones. */
@@ -141,7 +143,11 @@ const { data: prefill, error: prefillError } = useConvexQuery(api.tasks.prefill,
 
 // The person's own proposal on the entry through this task (proposals.ownFor): an open one is where the form starts,
 // so sending again replaces it with what they see; a rejected one can be reopened to fix it.
-const ownArgs = () => (props.entry && !isCreate.value && !isPeriod.value ? { site: props.site, entry: props.entry._id } : 'skip' as const)
+// A period sheet asks by its period (state E): the request may be for a period that has no entry yet.
+const ownArgs = () => {
+  if (isPeriod.value) return props.approval ? { site: props.site, task: ref_.value, period: sheetPeriod.value!.start } : 'skip' as const
+  return props.entry && !isCreate.value ? { site: props.site, entry: props.entry._id } : 'skip' as const
+}
 const { data: own, error: ownError } = useConvexQuery(api.proposals.ownFor, ownArgs, { server: false })
 const mine = computed(() => (own.value && own.value.task === ref_.value ? own.value : null))
 /** The proposal's values of this task's fields. */
@@ -196,8 +202,8 @@ watch([prefill, own, ownError], ([p]) => {
 const copied = ref(false)
 /** The period's entry was online when the sheet opened: once it is a draft, someone took it offline meanwhile. */
 const wasOnline = ref(false)
-watch(() => props.copyFrom, (from) => {
-  if (!isPeriod.value || ready.value) return
+watch([() => props.copyFrom, own, ownError], ([from]) => {
+  if (!isPeriod.value || ready.value || (ownArgs() !== 'skip' && own.value === undefined && !ownError.value)) return
   let start: Data
   wasOnline.value = !!props.entry && props.entry.state !== 'draft'
   if (props.entry) start = Object.fromEntries(Object.keys(fields.value).filter((k) => props.entry!.data[k] !== undefined).map((k) => [k, props.entry!.data[k]!]))
@@ -209,10 +215,17 @@ watch(() => props.copyFrom, (from) => {
     copied.value = !!source
   }
   seed.value = start
-  form.load(start)
+  // State E: the person's own waiting request is where the form starts, so a second press replaces it with what they see.
+  const o = mine.value
+  if (o?.status === 'open' && o.fits) {
+    copied.value = false
+    loadProposal(start, o)
+  } else form.load(start)
 }, { immediate: true })
 /** The period line under the title, by its days (decision 4): "Woche vom 30. Nov. bis 6. Dez." */
-const periodLine = computed(() => (props.period ? oneStop(t('period.week', periodDays(props.period, uiLocale.value))) : ''))
+const periodLine = computed(() => (sheetPeriod.value ? oneStop(t('period.week', periodDays(sheetPeriod.value, uiLocale.value))) : ''))
+/** The sheet took its input over to the new period: the entry it opened on belongs to the old one. */
+const movedOn = ref(false)
 /** The line of a form that starts from the earlier week: "Übernommen von der Woche vom 23. bis 29. Nov. …". */
 const copiedLine = computed(() => {
   const from = props.copyFrom
@@ -222,7 +235,7 @@ const copiedLine = computed(() => {
   return oneStop(t(thisPeriod.value ? 'period.copiedThis' : 'period.copiedNext', periodDays({ start, end }, uiLocale.value)))
 })
 /** State C/D, the offline column: the press saves and publishes again, and the button says so. */
-const wentOffline = computed(() => isPeriod.value && wasOnline.value && props.entry?.state === 'draft')
+const wentOffline = computed(() => isPeriod.value && !movedOn.value && wasOnline.value && props.entry?.state === 'draft')
 /** State C/D, the trash column: who removed the entry, and "Neu eintragen" keeps the input for a new one. */
 const goneLine = computed(() => {
   const gone = form.periodGone.value
@@ -312,7 +325,7 @@ watch(mine, (now, before) => {
 const pendingText = computed(() => {
   const o = mine.value
   if (o?.status !== 'open') return ''
-  const key = !o.fits ? 'entry.pendingStale' : form.changed.value.length ? 'entry.pending' : 'entry.pendingSame'
+  const key = !o.fits ? 'entry.pendingStale' : !form.changed.value.length ? 'entry.pendingSame' : isPeriod.value ? 'period.pending' : 'entry.pending'
   return t(key, { when: whenFull(o.createdAt, props.schema.timeZone, format) })
 })
 
@@ -405,6 +418,29 @@ const isYearly = computed(() => asksYearly.value && yearly.value)
 /** A today-only task (`when: { from: '@today', until: '@today' }`): one labelled press sends its fixed values for today. */
 const todayOnly = computed(() => !!when.value && when.value.from === '@today' && !isCreate.value && !removedHere.value)
 const today = useToday(computed(() => props.schema.timeZone))
+// The period turns while the sheet is open (midnight, or the weekend rule): the input was for the week it opened with.
+// The press stays off until the person takes it over to the new week; the server refuses an old week anyway (P1).
+const periodNow = computed(() => {
+  const repeats = repeatsOf(props.brick)
+  return isPeriod.value && repeats && props.task.kind === 'period' ? periodOfTask(props.schema, repeats, props.task, today.value) : undefined
+})
+/** The period the clock gave when the sheet opened or took its input over: a later one means the period turned. */
+const periodAtOpen = ref(periodNow.value?.start)
+const turned = computed(() => isPeriod.value && (form.periodTurned.value || (!!periodNow.value && periodNow.value.start !== periodAtOpen.value)))
+const turnedLine = computed(() => (turned.value && sheetPeriod.value ? oneStop(t('period.turned', periodDays(sheetPeriod.value, uiLocale.value))) : ''))
+/** "Für die neue Woche übernehmen": the input stays, the period line and the press move to the period that runs now. */
+function takeOverPeriod() {
+  const now = periodNow.value
+  if (!now) return
+  sheetPeriod.value = { start: now.start, end: now.end }
+  periodAtOpen.value = now.start
+  movedOn.value = true
+  copied.value = false
+  // The new period's entry (if any) is not known here: the press goes with nothing seen, and an entry made meanwhile
+  // comes back as the conflict of state A, over which the input is kept.
+  form.newEntry()
+  document.getElementById('sheet-primary')?.focus()
+}
 // The field shows on an online entry, and stays while it holds a day (also half typed) when the entry goes offline
 // meanwhile: the day is still sent, and the server's refusal for a draft says why nothing was saved (I2).
 const asksDay = computed(() => taskAsksDay.value && (taskEnds.value || publishStep.value || !!startsOn.value || startsOnBad.value))
@@ -597,7 +633,7 @@ type Step = 'publish' | 'draft' | 'later'
 /** Every save goes through here: the buttons, Enter and Ctrl+S. A conflict answer never saves (I1). */
 async function save(step: Step = 'publish') {
   // The save button is only aria-disabled (below), so a keyboard press still lands here.
-  if (busy.value || !ready.value || removedHere.value) return
+  if (busy.value || !ready.value || removedHere.value || turned.value) return
   laterProblem.value = ''
   // A day typed and not finished is not "today": nothing is saved until it is a day or the field is empty (E1).
   if (asksDay.value && startsOnBad.value && !holdingEdit.value) return focusDay('sheet-starts-on')
@@ -799,7 +835,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <p class="font-semibold text-warning">{{ goneLine }}</p>
               <Button type="button" variant="outline" size="sm" class="justify-self-start" @click="form.newEntry()">{{ t('period.enterAgain') }}</Button>
             </div>
-            <p v-else-if="isPeriod && entry?.state === 'draft' && !wentOffline" class="rounded-md bg-muted px-3 py-2.5 text-sm font-medium" data-test="period-draft">{{ t('period.draft') }}</p>
+            <p v-else-if="isPeriod && !movedOn && entry?.state === 'draft' && !wentOffline" class="rounded-md bg-muted px-3 py-2.5 text-sm font-medium" data-test="period-draft">{{ t('period.draft') }}</p>
+            <div v-if="turnedLine" class="grid gap-2 rounded-md bg-warning/10 px-3 py-2.5" role="status" data-test="period-turned">
+              <p class="font-semibold text-warning">{{ turnedLine }}</p>
+              <Button type="button" variant="outline" size="sm" class="justify-self-start" @click="takeOverPeriod">{{ t('period.takeOver') }}</Button>
+            </div>
             <p v-if="copiedLine" class="rounded-md bg-muted px-3 py-2.5 text-sm" data-test="period-copied">{{ copiedLine }}</p>
             <p v-if="takenLine" class="rounded-md bg-warning/10 px-3 py-2.5 font-semibold text-warning" role="status" data-test="period-taken">{{ takenLine }}</p>
             <LocalDraftOffer v-if="localOffer" :saved-at="localOffer.savedAt" :busy="busy" @restore="form.restoreLocal()" @discard="form.dropLocal()" />
@@ -889,7 +929,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             </div>
             <!-- aria-disabled, not disabled: a disabled button cannot keep the focus, so a keyboard save would drop it to the page top. -->
             <!-- On the publish step only a press on this button publishes (Enter in a field saves a draft, like Ctrl+S); with the time open it plans instead, so there is one primary per state. -->
-            <Button v-if="!restoreOnly" id="sheet-primary" :type="publishStep ? 'button' : 'submit'" class="flex-1" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="primaryDescribedBy" :aria-disabled="busy || !ready || removedHere ? 'true' : undefined" @click="publishStep && save(later ? 'later' : 'publish')">{{ primaryLabel }}</Button>
+            <Button v-if="!restoreOnly" id="sheet-primary" :type="publishStep ? 'button' : 'submit'" class="flex-1" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="primaryDescribedBy" :aria-disabled="busy || !ready || removedHere || turned ? 'true' : undefined" @click="publishStep && save(later ? 'later' : 'publish')">{{ primaryLabel }}</Button>
             <template v-if="publishStep && !restoreOnly && !isPeriod">
               <!-- With a day, Speichern (unpublished) would drop it: the day's button is the one way. -->
               <Button v-if="!dayOn && !taskEnds && !todayOnly" type="button" variant="outline" :aria-disabled="busy || !ready || removedHere ? 'true' : undefined" @click="save('draft')">{{ isCreate ? t('entry.publish.asDraft') : t('entry.save.save') }}</Button>
