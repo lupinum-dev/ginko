@@ -169,6 +169,19 @@ const pickText = (p: FreePeriod) => t(p.which === 'current' ? 'period.pickThis' 
 function start() {
   form.load(props.entry ? { ...props.entry.data } : { ...defaultsFor(fields.value, props.schema.week), ...prefilled.value, ...freeStart() })
 }
+/** A new entry, or one without a week (a copy, P-14): the person picks the week, and nothing is saved without one (P-6). */
+const weekless = computed(() => !!repeats.value && (!props.entry || (props.entry.data as Record<string, unknown>)[repeats.value.start] === undefined))
+/** A problem with the start (missing here, or the server's: the week is taken, no first day) marks the choice. */
+const startIssue = computed(() => (repeats.value ? fieldIssues.value.find((i) => i.path === repeats.value!.start && !i.note) : undefined))
+/** Before any save: true when a week is chosen or none is needed; else the choice says what is missing and nothing is sent. */
+function weekChosen(): boolean {
+  const key = repeats.value?.start
+  if (!key || !weekless.value || draft.value[key] !== undefined) return true
+  const label = shownLabel(props.brick.fields[key]!.label, main.value)
+  form.issues.value = [...form.issues.value.filter((i) => i.path !== key), { path: key, code: 'REQUIRED', message: messageOf({ key: 'issues.fieldMissing', params: { label } }) }]
+  void nextTick(() => document.querySelector<HTMLElement>('[data-test="period-pick"] [role="radio"]')?.focus())
+  return false
+}
 start()
 // The free periods load after the form opened: the first one is where a new entry starts, unless the person typed.
 watch(() => free.value?.[0]?.start, () => { if (!props.entry && !dirty.value) start() })
@@ -429,6 +442,7 @@ const saveLabel = computed(() => (busy.value ? (offline.value ? t('entry.save.wa
 async function save() {
   // The save button is only aria-disabled (below), so a keyboard press still lands here.
   if (busy.value || props.removed || (!dirty.value && props.entry)) return
+  if (!weekChosen()) return
   if (await form.save()) {
     if (!waiting.value) savedOnce.value = true
     if (form.created.value) emit('created', form.created.value)
@@ -563,6 +577,7 @@ function openPublish() {
 
 async function doPublish() {
   publishError.value = ''
+  if (!weekChosen()) return
   let ms: number | undefined
   let from: string | undefined
   if (when.value === 'later' && keepsChanges.value) {
@@ -823,12 +838,13 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
         <p v-if="readOnly" class="rounded-md bg-muted px-3 py-2.5 text-muted-foreground" role="status">{{ readOnlyNote }}</p>
 
         <NavPlace v-if="navTree" :slug="site.slug" :brick-key="brickKey" :entry="entry?._id" :place="place" :language="locale" :new-draft="brick.kind === 'collection'" />
-        <div v-if="repeats && !entry && free" class="grid gap-2" data-test="period-pick">
+        <div v-if="repeats && weekless && (free || startIssue)" class="grid gap-2" data-test="period-pick">
           <p id="period-pick-title" class="font-medium">{{ t('period.pick') }}</p>
-          <p v-if="!free.length" class="rounded-md bg-muted px-3 py-2.5" role="status">{{ t('period.noneFree') }}</p>
-          <RadioGroup v-else :model-value="String(draft[repeats.start] ?? '')" class="flex flex-wrap gap-2" aria-labelledby="period-pick-title" @update:model-value="(start) => setField(repeats!.start, String(start))">
+          <p v-if="!free?.length" class="rounded-md bg-muted px-3 py-2.5" role="status">{{ t('period.noneFree') }}</p>
+          <RadioGroup v-else :model-value="String(draft[repeats.start] ?? '')" class="flex flex-wrap gap-2" aria-labelledby="period-pick-title" :aria-invalid="startIssue ? true : undefined" :aria-describedby="startIssue ? 'period-pick-error' : undefined" @update:model-value="(start) => setField(repeats!.start, String(start))">
             <Label v-for="p in free" :key="p.start" :for="`period-${p.start}`" :class="RADIO_CARD"><RadioGroupItem :id="`period-${p.start}`" :value="p.start" />{{ pickText(p) }}</Label>
           </RadioGroup>
+          <p v-if="startIssue" id="period-pick-error" class="text-sm font-medium text-destructive" role="alert">{{ messageOf(startIssue) }}</p>
         </div>
         <EntryFields v-bind="fieldProps" :entries="mainUngrouped" @update="setField" />
         <template v-if="tabbed">

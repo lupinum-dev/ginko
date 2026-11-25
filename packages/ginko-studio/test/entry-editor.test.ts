@@ -779,3 +779,40 @@ test('a field a holding offer covers says what the website shows until when, rea
     vi.stubGlobal('useConvexQuery', () => ({ data: ref(undefined), error: ref(undefined) }))
   }
 })
+
+// P-6. Wrong behaviour caught: a copy of a week (Duplicate leaves the start out) shows no choice of a week, and a save
+// stores an entry without a week, which no period shows and the editor never asks about again.
+test('an entry of a repeating collection without a week shows the choice, and no save goes out until a week is picked', async () => {
+  const weekly = serializeSchema(defineSite({
+    site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
+    pages: { home: { de: '/' } },
+    bricks: { lunch: collection({ label: 'Mittagsmenü', listing: { title: 'weekOf' }, order: { field: 'weekOf', dir: 'desc' }, repeats: { every: 'week', start: 'weekOf', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }, fields: { weekOf: f.date('Woche ab'), note: f.text('Hinweis', { optional: true }) } }) },
+  }))
+  const saveEntry = vi.fn(async () => ({ rev: 2 }))
+  vi.stubGlobal('useOps', () => ({ opId: () => 'op1', saveEntry }))
+  // No entry of the brick has a week: this week and the next are free.
+  vi.stubGlobal('useConvexQuery', () => ({ data: ref([]), error: ref(undefined) }))
+  try {
+    const copy = { _id: 'c1', brick: 'lunch', kind: 'item', order: 0, data: { note: { de: 'Suppe inklusive' } }, rev: 1, fieldRevs: {}, lifeRev: 1, prints: {}, state: 'draft' } as const
+    const wrapper = mount(EntryEditor, {
+      props: { site: { slug: 'restaurant', url: 'https://restaurant.test', previewOrigins: [], schemaRev: 1, contentRev: 1, name: 'Restaurant' }, schema: weekly, brickKey: 'lunch', brick: weekly.bricks.lunch!, entry: copy, canRemove: false },
+      global: { stubs: { EntryFields: true, PreviewPane: true, NuxtLink: true, DatedNotices: true } },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    const pick = wrapper.get('[data-test="period-pick"]')
+    wrapper.findComponent({ name: 'EntryFields' }).vm.$emit('update', 'note', { de: 'Ohne Suppe' })
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect([saveEntry.mock.calls.length, pick.get('#period-pick-error').text(), pick.get('[role="radiogroup"]').attributes('aria-invalid')]).toEqual([0, '„Woche ab“ fehlt.', 'true'])
+    const first = pick.findAll('[role="radio"]')[0]!
+    await first.trigger('click')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(saveEntry.mock.calls.map((c) => (c as unknown as [{ fields: Record<string, unknown> }])[0].fields)).toEqual([{ weekOf: first.attributes('value'), note: { de: 'Ohne Suppe' } }])
+    wrapper.unmount()
+  } finally {
+    vi.stubGlobal('useOps', () => ({}))
+    vi.stubGlobal('useConvexQuery', () => ({ data: ref(undefined), error: ref(undefined) }))
+  }
+})
