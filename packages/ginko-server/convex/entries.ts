@@ -1257,6 +1257,11 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
   const { params, days } = periodParams(period)
   /** A conflict's details: the row the server found, with the plain days of the period that runs now. */
   const found = (row: Doc<'entries'>) => ({ ...(current(row) as Record<string, Json>), ...days })
+  /** The same with who last wrote the row (made, saved or removed it), for the sheet's "{name} hat diese Woche …". */
+  const foundBy = async (row: Doc<'entries'>) => {
+    const last = await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', row._id)).order('desc').first()
+    return { ...found(row), ...(last ? { who: (await (await labeler(ctx, actor)).who(last.actor)) as Json } : {}) }
+  }
   // The period the sheet showed is over (ruling P1): a press gets the conflict that says so; the yes to a request after
   // its period is over is stale (rule 6).
   if (args.period !== period.start) {
@@ -1271,13 +1276,13 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
     // An entry of a later period is never this task's (number 3); one of an earlier period means the period turned.
     if (start === undefined || start > period.start) fail('FORBIDDEN', 'errors.notYourTask')
     if (start < period.start) fail('CHANGED_SINCE', 'errors.periodTurned', params, found(row))
-    if (row.deletedAt) fail('CHANGED_SINCE', 'errors.periodEntryRemoved', params, found(row))
+    if (row.deletedAt) fail('CHANGED_SINCE', 'errors.periodEntryRemoved', params, await foundBy(row))
     entry = row
   } else {
     const taken = (await rowsOf(ctx, actor.site._id, brickKey)).find((r) => !r.deletedAt && periodStartOf(schema, repeats, r) === period.start)
     // A press gets the conflict (the sheet loads that entry); at the yes of a request there is no sheet, so the request is
     // stale with the sentence of rule 1 (rule 6), which a refusal gives and a conflict does not (`reasonOf`).
-    if (taken) fail(actor.approvedBy ? 'INVALID' : 'CHANGED_SINCE', 'errors.periodTaken', params, found(taken))
+    if (taken) fail(actor.approvedBy ? 'INVALID' : 'CHANGED_SINCE', 'errors.periodTaken', params, actor.approvedBy ? found(taken) : await foundBy(taken))
   }
 
   // A press always puts its period online, so it counts as touching live content.

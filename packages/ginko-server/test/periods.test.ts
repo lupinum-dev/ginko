@@ -134,6 +134,8 @@ describe('rule 3: a period task works on its period only (state table, press)', 
     await s.press('owner', 'thisWeek', { dish: 'Gulasch' })
     const error = await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel' }, null))
     expect([error.code, says(error, 'errors.periodTaken'), (await s.live()).length, ((await s.live())[0]!.data as { dish: string }).dish]).toEqual(['CHANGED_SINCE', true, 1, 'Gulasch'])
+    // The sheet says who: "{name} hat diese Woche gerade eingetragen."
+    expect(error.details?.who).toMatchObject({ kind: 'member' })
   })
 
   // Column "someone else saved" of C and D. Wrong behaviour caught: a press with an old rev overwrites the newer values.
@@ -156,6 +158,8 @@ describe('rule 3: a period task works on its period only (state table, press)', 
     await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: row._id, lifeRev: row.lifeRev })
     const error = await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel' }, seen))
     expect([error.code, says(error, 'errors.periodEntryRemoved'), (await s.live()).length]).toEqual(['CHANGED_SINCE', true, 0])
+    // "{name} hat den Eintrag dieser Woche entfernt."
+    expect(error.details?.who).toMatchObject({ kind: 'member' })
     const again = await s.press('cook', 'thisWeek', { dish: 'Knödel' }, null)
     expect([(await s.live()).map((r) => r._id), (await s.rows()).length]).toEqual([[again.entry], 2])
   })
