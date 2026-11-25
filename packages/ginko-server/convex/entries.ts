@@ -1,7 +1,7 @@
 // Entry operations (SPEC 4.2). `save` is the reference for the shared flow of SPEC 4.1:
 // actor → repeated op → load → may they → precondition → check → write → record op.
 import type { Brick, CollectionBrick, Field, Fields, Json, Label, Locale } from '@lupinum/ginko'
-import { changeRefusal, dataOn, blockedSlugs, effectiveMax, nameBase, nameSource, numberedName, SLUG_PATTERN, entryBytes, fitsBudget, isTranslatable, labelOf as labelIn, leavesOf, listHaystack, listSort, deletesEnded, shownOn, liveFrom, resolveToken, searchable, sha256, slugBases, slugify, sortEntries, SITE_BUDGET, slugKeyOf, todayIn, treeFields, treeOf, uniqueSlug, urlsFor, validate, shownUntil, weeklyTask, withPublishedOn, planDay, entryPeriod, type Period, type Repeats, type Schema, type StoredEntry, type ValidationResult } from '@lupinum/ginko/internal'
+import { changeRefusal, dataOn, isDate, blockedSlugs, effectiveMax, nameBase, nameSource, numberedName, SLUG_PATTERN, entryBytes, fitsBudget, isTranslatable, labelOf as labelIn, leavesOf, listHaystack, listSort, deletesEnded, shownOn, liveFrom, resolveToken, searchable, sha256, slugBases, slugify, sortEntries, SITE_BUDGET, slugKeyOf, todayIn, treeFields, treeOf, uniqueSlug, urlsFor, validate, shownUntil, weeklyTask, withPublishedOn, planDay, entryPeriod, type Period, type Repeats, type Schema, type StoredEntry, type ValidationResult } from '@lupinum/ginko/internal'
 import { paginationOptsValidator } from 'convex/server'
 import { ConvexError, v, type ObjectType } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
@@ -1263,7 +1263,10 @@ export const savePeriod = mutation({ args: savePeriodArgs, handler: async (ctx, 
  */
 type PeriodRequest = ObjectType<typeof savePeriodArgs> & { baseRev?: number }
 
-/** Whether a request's stored arguments came from a period task: its yes runs `savePeriodAs` again. */
+/**
+ * Whether a request's stored arguments came from a period task: its yes runs `savePeriodAs` again. It tells by `period`,
+ * which every press sends too: that holds because only requests store their arguments (a press is never stored).
+ */
 export const isPeriodRequest = (args: unknown): args is PeriodRequest => requestPeriod(args) !== undefined
 
 /** `savePeriod` for an actor already known: the signed-in person, or the author of a request at its yes. */
@@ -1276,6 +1279,7 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
   const schema = actor.site.schema as Schema
   const { brickKey, brick, repeats, task } = periodTaskOf(schema, args.task)
   if (actor.role === 'staff' && !actor.grants.includes(args.task)) fail('FORBIDDEN', 'errors.notYourTask')
+  if (!isDate(args.period)) fail('INVALID', 'errors.dayInvalid')
   // The period gives the start: a call that sends one is refused, the right one too.
   if (Object.hasOwn(args.fields, repeats.start)) fail('INVALID', 'errors.periodStartFixed', undefined, { field: repeats.start })
   const allowed = periodFields(brick, repeats, task)

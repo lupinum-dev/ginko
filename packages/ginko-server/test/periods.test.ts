@@ -194,16 +194,26 @@ describe('rule 3: a period task works on its period only (state table, press)', 
   })
 
   // Ruling P1 after Part A. `seen: null` does not say which week the sheet showed. Wrong behaviour caught: a sheet of
-  // "Diese Woche" with no entry, opened on Sunday evening and pressed after midnight, makes the new week's entry online
-  // with the values typed for the old one.
-  it('a press that saw no entry arrives after the week turned: refused, the new week has no entry', async () => {
-    const s = await periodSetup({ repeats: { early: 'never' } })
-    await s.advanceTo(Date.parse('2026-11-29T20:00:00Z'))
+  // "Diese Woche" with no entry, opened on the last evening and pressed after the week turned (at midnight, or after the
+  // last workday with the weekend rule), makes the new week's entry online with the values typed for the old one.
+  it.each([
+    ['never', 'at midnight on Monday', '2026-11-29T20:00:00Z', at(NEXT) + 1000],
+    ['afterWorkdays', 'after the last workday (Saturday)', '2026-11-27T20:00:00Z', Date.parse('2026-11-28T08:00:00Z')],
+  ] as const)('a press that saw no entry arrives after the week turned (early: %s, %s): refused, the new week has no entry', async (early, _when, opened, pressed) => {
+    const s = await periodSetup({ repeats: { early } })
+    await s.advanceTo(Date.parse(opened))
     const period = s.shown('thisWeek')
-    await s.advanceTo(at(NEXT) + 1000)
+    await s.advanceTo(pressed)
     await renewSession(s.t, 'cook')
     const error = await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel' }, null, period))
-    expect([period, error.code, says(error, 'errors.periodTurned'), await s.live()]).toEqual([THIS, 'CHANGED_SINCE', true, []])
+    expect([period, s.shown('thisWeek'), error.code, says(error, 'errors.periodTurned'), await s.live()]).toEqual([THIS, NEXT, 'CHANGED_SINCE', true, []])
+  })
+
+  // Ruling P1: the period is a day. Wrong behaviour caught: a call with something else reads as "the week turned".
+  it('a press whose period is not a day is refused as such, and nothing is written', async () => {
+    const s = await periodSetup()
+    const error = await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel' }, null, '23.11.2026'))
+    expect([error.code, says(error, 'errors.dayInvalid'), await s.live()]).toEqual(['INVALID', true, []])
   })
 
   // Calendar day "midnight in the site's time zone, not in UTC". Wrong behaviour caught: the week turns at midnight UTC
