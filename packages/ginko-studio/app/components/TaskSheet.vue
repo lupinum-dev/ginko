@@ -432,10 +432,12 @@ const turned = computed(() => isPeriod.value && (form.periodTurned.value || (!!p
 const turnedLine = computed(() => (turned.value && sheetPeriod.value ? t('period.turned', { days: periodDays(sheetPeriod.value, uiLocale.value) }) : ''))
 /** "Für die neue Woche übernehmen": the input stays, the period line and the press move to the period that runs now. */
 function takeOverPeriod() {
-  const now = periodNow.value
+  // The server's word when it refused the press (P-7): this device's clock may be the one that is wrong.
+  const now = form.turnedTo.value ?? periodNow.value
   if (!now) return
   sheetPeriod.value = { start: now.start, end: now.end }
-  periodAtOpen.value = now.start
+  // What this device's clock says now, so its own later turn is still seen.
+  periodAtOpen.value = periodNow.value?.start
   movedOn.value = true
   copied.value = false
   // The new period's entry (if any) is not known here: the press goes with nothing seen, and an entry made meanwhile

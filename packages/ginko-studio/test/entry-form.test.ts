@@ -633,13 +633,17 @@ describe('TaskSheet', () => {
     })
 
     // The same row when the clock of this device did not see it: the server refuses the old week (P1). Wrong behaviour
-    // caught: the refusal, which carries last week's entry, opens the conflict panel as if someone had changed it.
-    test('the server says the week turned: the sheet says so, with no conflict panel', async () => {
+    // caught: the refusal, which carries last week's entry, opens the conflict panel as if someone had changed it; or
+    // (P-7) taking the input over reads the new week from this device's clock, which did not turn.
+    test('the server says the week turned: the sheet says so, with no conflict panel, and takes the input to the server\'s week', async () => {
       const sheet = await periodSheet({ data: lastWeek.data, entry: { state: 'live' } })
-      refuseNext = { code: 'CHANGED_SINCE', key: 'errors.periodTurned', message: 'Die Woche hat gewechselt.', details: { entry: 'l1', rev: 5, data: lastWeek.data } }
+      refuseNext = { code: 'CHANGED_SINCE', key: 'errors.periodTurned', message: 'Die Woche hat gewechselt.', details: { entry: 'l1', rev: 5, lifeRev: 1, data: lastWeek.data, period: { start: '2026-12-07', end: '2026-12-13' } } }
       await sheet.get('#f-note').setValue('Ohne Suppe')
       await press(sheet)
       expect([sheet.find('[data-test="period-turned"]').exists(), sheet.findAll('button').some((b) => b.text() === 'Meine Eingaben behalten')]).toEqual([true, false])
+      await sheet.findAll('button').find((b) => b.text() === 'Für die neue Woche übernehmen')!.trigger('click')
+      await press(sheet)
+      expect([sheet.get('[data-test="period-line"]').text(), calls]).toEqual(['Woche vom 7.–13. Dez.', [['period', { task: 'lunch.thisWeek', period: '2026-12-07', fields: expect.objectContaining({ note: { de: 'Ohne Suppe' } }), seen: null }]]])
       sheet.unmount()
     })
 

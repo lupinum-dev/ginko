@@ -101,6 +101,8 @@ export function useEntryForm(o: EntryFormOptions) {
   const periodGone = ref<{ who?: Who } | null>(null)
   /** The server says the period of a period sheet is over (the press arrived after the week turned): nothing was written. */
   const periodTurned = ref(false)
+  /** The period that runs now by the server's refusal (P-7): where "Für die neue Woche übernehmen" moves the input. */
+  const turnedTo = ref<{ start: string; end: string } | null>(null)
   /** A period sheet's entry was taken offline meanwhile (P-4): the server's sentence with who did it; nothing was written. */
   const periodOffline = ref('')
   /**
@@ -216,6 +218,8 @@ export function useEntryForm(o: EntryFormOptions) {
     if (e.code === 'CHANGED_SINCE' && o.period && e.key === 'errors.periodTurned') {
       // Checked first: the refusal may carry the earlier week's entry, which is no conflict to merge.
       periodTurned.value = true
+      const now = e.details?.period as { start?: unknown; end?: unknown } | undefined
+      turnedTo.value = typeof now?.start === 'string' && typeof now.end === 'string' ? { start: now.start, end: now.end } : null
     } else if (e.code === 'CHANGED_SINCE' && o.period && e.key === 'errors.periodOffline') {
       // State D, its offline column (P-4): nothing was written. The sheet shows the week offline and who took it; the
       // next press saves and puts it online again. No field conflicts, so no conflict panel.
@@ -536,6 +540,7 @@ export function useEntryForm(o: EntryFormOptions) {
     baseRev.value = 0
     periodGone.value = null
     periodTurned.value = false
+    turnedTo.value = null
     periodOffline.value = ''
     problem.value = ''
   }
@@ -662,5 +667,5 @@ export function useEntryForm(o: EntryFormOptions) {
     localOffer.value = null
   }
 
-  return { draft, baseline, initial, baseRev, ready, issues, notes, fieldIssues, showFieldErrors, problem, conflict, busy, offline, waiting, unchangedDay, confirm, blockers, isCreate, changed, dirty, created, localOffer, load, setField, flush, save, saveAgain, saveAsNew, restoreAndSave, discard, restoreLocal, dropLocal, keepMine, takeTheirs, listMerge, mergeLists, periodGone, periodTurned, periodOffline, newEntry }
+  return { draft, baseline, initial, baseRev, ready, issues, notes, fieldIssues, showFieldErrors, problem, conflict, busy, offline, waiting, unchangedDay, confirm, blockers, isCreate, changed, dirty, created, localOffer, load, setField, flush, save, saveAgain, saveAsNew, restoreAndSave, discard, restoreLocal, dropLocal, keepMine, takeTheirs, listMerge, mergeLists, periodGone, periodTurned, turnedTo, periodOffline, newEntry }
 }
