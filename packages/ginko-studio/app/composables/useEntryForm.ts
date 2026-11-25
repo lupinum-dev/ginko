@@ -437,14 +437,17 @@ export function useEntryForm(o: EntryFormOptions) {
 
   /**
    * Brings the removed entry back (with the remove right) and saves the input onto it. False when the
-   * restore went to approval or failed: the entry stays removed, the input stays in the form.
+   * restore went to approval or failed: the entry stays removed, the input stays in the form. `keep` restores only, with
+   * that toast: a sheet with days saves through its own step, which a save of the form alone would skip (round O5).
    */
-  async function restoreAndSave(lifeRev: number, task?: string): Promise<boolean> {
+  async function restoreAndSave(lifeRev: number, task?: string, keep?: { toast: string }): Promise<boolean> {
     const entry = o.entry()
-    if (!entry || busy.value || !(await ops.restoreEntry(entry._id, lifeRev, task))) return false
+    if (!entry || busy.value) return false
+    // With `keep` the toast is about the input, so it leaves out when the entry is back on the website.
+    if (!(await (keep ? ops.restoreEntry(entry._id, lifeRev, task, keep.toast, true) : ops.restoreEntry(entry._id, lifeRev, task)))) return false
     // Convex applies the restored entry to the live list before the mutation resolves; let the form see it.
     await nextTick()
-    return dirty.value ? save() : true
+    return !keep && dirty.value ? save() : true
   }
 
   /** Drops the person's input (an explicit "Verwerfen"): the form shows what it opened with, and no local copy stays. */

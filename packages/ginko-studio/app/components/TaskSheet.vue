@@ -674,12 +674,25 @@ const keepMine = () => afterMerge(form.keepMine())
 const keepBoth = () => afterMerge(form.mergeLists())
 // Someone removed the entry (N1): bring it back and save the input, or drop it.
 const removedHere = computed(() => !isCreate.value && !!props.removed && !!props.entry)
+/**
+ * A sheet whose save has a day (round O5): its days, switch and name go through its own step, which the banner cannot
+ * take. So it offers only "Wiederherstellen" and "Verwerfen"; a restore saves nothing, and the form comes back with the
+ * typed days and its own button.
+ */
+const restoreOnly = computed(() => removedHere.value && !!when.value)
 async function restoreRemoved(lifeRev: number) {
   const typed = dirty.value
-  const ok = await form.restoreAndSave(lifeRev, props.removeTask ? taskRef(props.brickKey, props.removeTask) : undefined)
+  const task = props.removeTask ? taskRef(props.brickKey, props.removeTask) : undefined
+  if (restoreOnly.value) {
+    await form.restoreAndSave(lifeRev, task, { toast: t('entry.gone.restoredNotSaved') })
+    return
+  }
+  const ok = await form.restoreAndSave(lifeRev, task)
   // Without input the sheet stays open on the restored entry; with input it closes like after Speichern.
   if (typed) await finish(ok)
 }
+// The banner's button is gone once the entry is back: the focus goes to the button that saves the days.
+watch(removedHere, (now, was) => { if (was && !now && when.value) nextTick(() => document.getElementById('sheet-primary')?.focus()) })
 /** Closed while a save is on its way: the save goes on, and a failure still says so (finish). */
 function leaveWhileSaving() {
   leftWhileSaving = true
@@ -761,7 +774,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             <EntryGoneBanner
               v-if="removedHere && entry"
               :site="site" :brick-key="brickKey" :entry="entry" :dirty="dirty" :busy="busy" :may-restore="!!mayRestore"
-              @restore="restoreRemoved" @discard="discardAndClose"
+              :restore-only="restoreOnly" @restore="restoreRemoved" @discard="discardAndClose"
             />
             <LocalDraftOffer v-if="localOffer" :saved-at="localOffer.savedAt" :busy="busy" @restore="form.restoreLocal()" @discard="form.dropLocal()" />
             <ConflictPanel
@@ -860,8 +873,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             </div>
             <!-- aria-disabled, not disabled: a disabled button cannot keep the focus, so a keyboard save would drop it to the page top. -->
             <!-- On the publish step only a press on this button publishes (Enter in a field saves a draft, like Ctrl+S); with the time open it plans instead, so there is one primary per state. -->
-            <Button id="sheet-primary" :type="publishStep ? 'button' : 'submit'" class="flex-1" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="primaryDescribedBy" :aria-disabled="busy || !ready || removedHere ? 'true' : undefined" @click="publishStep && save(later ? 'later' : 'publish')">{{ primaryLabel }}</Button>
-            <template v-if="publishStep">
+            <Button v-if="!restoreOnly" id="sheet-primary" :type="publishStep ? 'button' : 'submit'" class="flex-1" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="primaryDescribedBy" :aria-disabled="busy || !ready || removedHere ? 'true' : undefined" @click="publishStep && save(later ? 'later' : 'publish')">{{ primaryLabel }}</Button>
+            <template v-if="publishStep && !restoreOnly">
               <!-- With a day, Speichern (unpublished) would drop it: the day's button is the one way. -->
               <Button v-if="!dayOn && !taskEnds && !todayOnly" type="button" variant="outline" :aria-disabled="busy || !ready || removedHere ? 'true' : undefined" @click="save('draft')">{{ isCreate ? t('entry.publish.asDraft') : t('entry.save.save') }}</Button>
               <Button v-if="laterOffered" type="button" variant="outline" :aria-expanded="later" @click="toggleLater">{{ t('entry.publish.laterOpen') }}</Button>

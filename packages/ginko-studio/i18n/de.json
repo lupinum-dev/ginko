@@ -270,6 +270,7 @@
       "textClean": "Jemand hat diesen Eintrag entfernt.",
       "restoreAndSave": "Wiederherstellen und speichern",
       "restore": "Wiederherstellen",
+      "restoredNotSaved": "Wiederhergestellt. Deine Änderung ist noch nicht gespeichert; sie steht wieder im Formular.",
       "saveAsNew": "Als neuen Eintrag speichern",
       "discard": "Verwerfen",
       "noRights": "Deine Änderungen bleiben auf diesem Gerät. Bitte die Inhaber der Website, den Eintrag wiederherzustellen, und öffne ihn dann wieder."

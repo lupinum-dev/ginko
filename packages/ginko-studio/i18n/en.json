@@ -270,6 +270,7 @@
       "textClean": "Someone removed this entry.",
       "restoreAndSave": "Restore and save",
       "restore": "Restore",
+      "restoredNotSaved": "Restored. Your change is not saved yet; it is back in the form.",
       "saveAsNew": "Save as new entry",
       "discard": "Discard",
       "noRights": "Your changes stay on this device. Ask the owner to restore the entry, then open it again."

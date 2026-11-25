@@ -270,6 +270,7 @@
       "textClean": "Alguien eliminó esta entrada.",
       "restoreAndSave": "Restaurar y guardar",
       "restore": "Restaurar",
+      "restoredNotSaved": "Restaurado. Tu cambio aún no está guardado; vuelve a estar en el formulario.",
       "saveAsNew": "Guardar como entrada nueva",
       "discard": "Descartar",
       "noRights": "Tus cambios se quedan en este dispositivo. Pide al propietario que restaure la entrada y vuelve a abrirla."

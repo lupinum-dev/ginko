@@ -22,7 +22,7 @@ vi.stubGlobal('useConvexAuth', () => ({ user: ref({ id: 'u1' }) }))
 vi.stubGlobal('useConvexConnectionState', () => ({ isConnected: ref(true) }))
 vi.stubGlobal('useConvex', () => ({ query: async () => null }))
 // The writes record what the form sends.
-const ops = { opId: () => crypto.randomUUID(), createEntry: vi.fn(async () => ({ entry: 'new1' })), saveEntry: vi.fn(async () => ({ rev: 2 })) }
+const ops = { opId: () => crypto.randomUUID(), createEntry: vi.fn(async () => ({ entry: 'new1' })), saveEntry: vi.fn(async () => ({ rev: 2 })), restoreEntry: vi.fn(async () => true) }
 vi.stubGlobal('useOps', () => ops)
 
 /**
@@ -114,6 +114,7 @@ afterEach(() => {
   toasts.length = 0
   ops.createEntry.mockClear()
   ops.saveEntry.mockClear()
+  ops.restoreEntry.mockClear()
 })
 
 // Wrong behaviour caught (J4): a failed refresh of the prefill, long after the form loaded, replaced every field with
@@ -1877,6 +1878,48 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     await press(wrapper, footer(wrapper)[0]!)
     await flushPromises()
     expect(sent().map((s) => [s.fields, s.from, s.until])).toEqual([[{}, inDays(10), inDays(40)]])
+    wrapper.unmount()
+  })
+
+  // Round O5. The input of a dated sheet holds days, which a save of the form alone does not send. Wrong behaviour
+  // caught: the removed entry's sheet offers "Wiederherstellen und speichern" that saves nothing (or sends the values
+  // without their days), or bare "Veröffentlichen" and "Speichern" that do nothing; or a restore loses the typed days.
+  test.each([['a task with only fixed values', 3], ['a season price', 0]] as const)('%s, entry removed while the days are typed: only "Wiederherstellen" and "Verwerfen"; a restore saves nothing and keeps the days', async (_case, task) => {
+    localStorage.clear()
+    const wrapper = mountTask(task)
+    await (task === 0 ? ready(wrapper) : (answer({ data: {} }), flushPromises()))
+    await typeSeason(wrapper, inDays(10), inDays(40))
+    await wrapper.setProps({ removed: true, mayRestore: true })
+    await flushPromises()
+    const buttons = () => wrapper.findAll('button').map((b) => b.text()).filter(Boolean)
+    expect(buttons()).toEqual([catalog.entry.gone.restore, catalog.entry.gone.discard, catalog.entry.cancel])
+    await wrapper.findAll('button').find((b) => b.text() === catalog.entry.gone.restore)!.trigger('click')
+    await flushPromises()
+    expect([ops.restoreEntry.mock.calls.map((c) => (c as unknown[])[3]), ops.saveEntry.mock.calls.length]).toEqual([[catalog.entry.gone.restoredNotSaved], 0])
+    await wrapper.setProps({ removed: false })
+    await flushPromises()
+    expect([value(wrapper, '#sheet-starts-on'), value(wrapper, '#sheet-until'), checked(wrapper), footer(wrapper)[0]]).toEqual([inDays(10), inDays(40), 'true', `Jedes Jahr ${short(inDays(10))} bis ${short(inDays(40))} veröffentlichen`])
+    wrapper.unmount()
+  })
+
+  // Round O5, the Keep. Wrong behaviour caught: the restore-only mode reaches a sheet without days, whose banner
+  // button then restores without saving the typed value.
+  test('a sheet without days, entry removed: "Wiederherstellen und speichern" restores and saves the input', async () => {
+    localStorage.clear()
+    const task = { id: 'price', label: 'Preis ändern', kind: 'edit' as const, fields: ['price'], pick: true }
+    const wrapper = mount(TaskSheet, {
+      props: { site: 'cafe', brickKey: 'items', brick: { ...brick, tasks: [task] }, task, main: 'de', locales: ['de'], schema: seasons, entry: stored as never },
+      global: { stubs: { GinkoField: FieldStub } },
+      attachTo: document.body,
+    })
+    await ready(wrapper)
+    await wrapper.setProps({ removed: true, mayRestore: true })
+    await flushPromises()
+    // Convex shows the restored entry before the restore resolves (useEntryForm.restoreAndSave).
+    ops.restoreEntry.mockImplementationOnce(async () => { await wrapper.setProps({ removed: false }); return true })
+    await wrapper.findAll('button').find((b) => b.text() === catalog.entry.gone.restoreAndSave)!.trigger('click')
+    await flushPromises()
+    expect([ops.restoreEntry.mock.calls.length, sent().map((s) => s.fields)]).toEqual([1, [{ price: '9,90' }]])
     wrapper.unmount()
   })
 

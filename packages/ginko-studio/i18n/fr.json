@@ -270,6 +270,7 @@
       "textClean": "Quelqu’un a supprimé cette entrée.",
       "restoreAndSave": "Restaurer et enregistrer",
       "restore": "Restaurer",
+      "restoredNotSaved": "Restauré. Votre modification n’est pas encore enregistrée ; elle est de nouveau dans le formulaire.",
       "saveAsNew": "Enregistrer comme nouvelle entrée",
       "discard": "Abandonner",
       "noRights": "Vos modifications restent sur cet appareil. Demandez au propriétaire de restaurer l’entrée, puis rouvrez-la."
