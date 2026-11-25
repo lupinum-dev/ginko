@@ -1,7 +1,7 @@
 // One entry per period on the platform (checkpoint 3, slice 5): rules 1 to 8 of the paper, numbers 2, 3 and 5, on a fake
 // clock. The brick `weekly` of the restaurant repeats every week (Monday to Friday, `early: 'afterWorkdays'`); the cook
 // holds "Mittagsmenü dieser Woche" (`weekly.thisWeek`). Each test names the rule, number or row of the state table.
-import { dayStartIn, type Repeats, type Schema } from '@lupinum/ginko/internal'
+import { dayStartIn, nextPeriod, runningPeriod, todayIn, type Repeats, type Schema } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
@@ -52,9 +52,18 @@ async function periodSetup(opts: { repeats?: Partial<Repeats>; needsApproval?: b
   const history = () => s.t.run(async (ctx) => (await ctx.db.query('changes').collect()).filter((c) => c.brick === 'weekly'))
   const outbox = () => s.t.run((ctx) => ctx.db.query('outbox').collect())
   const proposals = () => s.t.run(async (ctx) => (await ctx.db.query('proposals').collect()).filter((p) => p.brick === 'weekly'))
-  /** A press on the primary button of a period task: what the sheet saw (`seen`) goes with the values. */
-  const press = (person: Person, task: 'thisWeek' | 'nextWeek', fields: Record<string, unknown>, seen: Seen = null) =>
-    s.as[person].mutation(api.entries.savePeriod, { site: 'restaurant', opId: opId(), task: `weekly.${task}`, fields, seen }) as Promise<Saved>
+  /** The first day of the period a sheet of `task` shows when it opens now. */
+  const shown = (task: 'thisWeek' | 'nextWeek') => {
+    const week = { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] } as const
+    const today = todayIn('Europe/Vienna')
+    return (task === 'thisWeek' ? runningPeriod(repeats, week, today) : nextPeriod(repeats, week, today)).start
+  }
+  /**
+   * A press on the primary button of a period task: the period the sheet showed (`period`, by default the one it shows
+   * now) and what it saw (`seen`) go with the values.
+   */
+  const press = (person: Person, task: 'thisWeek' | 'nextWeek', fields: Record<string, unknown>, seen: Seen = null, period = shown(task)) =>
+    s.as[person].mutation(api.entries.savePeriod, { site: 'restaurant', opId: opId(), task: `weekly.${task}`, period, fields, seen }) as Promise<Saved>
   /** The owner makes an entry in the full editor (live with `publish: {}`). */
   const create = (weekOf: string, dish = 'Gulasch', publish: boolean = true) =>
     s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'weekly', data: { weekOf, dish }, ...(publish ? { publish: {} } : {}) }) as Promise<{ entry: Id<'entries'> }>
@@ -64,7 +73,7 @@ async function periodSetup(opts: { repeats?: Partial<Repeats>; needsApproval?: b
     vi.advanceTimersByTime(Math.max(0, time - Date.now()))
     await s.t.finishInProgressScheduledFunctions()
   }
-  return { ...s, rows, live, byStart, history, outbox, proposals, press, create, seenOf, advanceTo }
+  return { ...s, rows, live, byStart, history, outbox, proposals, shown, press, create, seenOf, advanceTo }
 }
 type S = Awaited<ReturnType<typeof periodSetup>>
 
@@ -180,8 +189,21 @@ describe('rule 3: a period task works on its period only (state table, press)', 
     await renewSession(s.t, 'cook')
     await renewSession(s.t, 'owner')
     const rev = (await s.byStart(THIS))!.rev
-    const error = await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel' }, seen))
+    const error = await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel' }, seen, THIS))
     expect([error.code, says(error, 'errors.periodTurned'), (await s.byStart(THIS))!.rev, await s.byStart(NEXT)]).toEqual(['CHANGED_SINCE', true, rev, undefined])
+  })
+
+  // Ruling P1 after Part A. `seen: null` does not say which week the sheet showed. Wrong behaviour caught: a sheet of
+  // "Diese Woche" with no entry, opened on Sunday evening and pressed after midnight, makes the new week's entry online
+  // with the values typed for the old one.
+  it('a press that saw no entry arrives after the week turned: refused, the new week has no entry', async () => {
+    const s = await periodSetup({ repeats: { early: 'never' } })
+    await s.advanceTo(Date.parse('2026-11-29T20:00:00Z'))
+    const period = s.shown('thisWeek')
+    await s.advanceTo(at(NEXT) + 1000)
+    await renewSession(s.t, 'cook')
+    const error = await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel' }, null, period))
+    expect([period, error.code, says(error, 'errors.periodTurned'), await s.live()]).toEqual([THIS, 'CHANGED_SINCE', true, []])
   })
 
   // Calendar day "midnight in the site's time zone, not in UTC". Wrong behaviour caught: the week turns at midnight UTC

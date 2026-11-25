@@ -1244,6 +1244,11 @@ const savePeriodArgs = {
   opId: v.string(),
   /** The period task (`brick.id`, a task with `period: 'current' | 'next'`). */
   task: v.string(),
+  /**
+   * The first day of the period the sheet showed (`YYYY-MM-DD`). When the task's period at the time of the save is
+   * another (the period turned while the sheet was open), nothing is written (ruling P1 after Part A).
+   */
+  period: v.string(),
   /** Root field → value in storage format. Never the start: the period gives it. */
   fields: v.record(v.string(), v.any()),
   /** What the sheet showed: the period's entry and its rev, or null for none. Anything else found writes nothing. */
@@ -1253,10 +1258,10 @@ const savePeriodArgs = {
 export const savePeriod = mutation({ args: savePeriodArgs, handler: async (ctx, args) => savePeriodAs(ctx, await actorFor(ctx, args.site), args) })
 
 /**
- * A request made through a period task (state E): the press's arguments plus the first day of its period (`period`),
- * so the yes can tell that the period is over (rule 6), and `baseRev`, the rev the freshness check of a request reads.
+ * The press's arguments; a request made through a period task (state E) stores them as they are, with `baseRev`, the
+ * rev the freshness check of a request reads. Its `period` lets the yes tell that the period is over (rule 6).
  */
-type PeriodRequest = ObjectType<typeof savePeriodArgs> & { period?: string; baseRev?: number }
+type PeriodRequest = ObjectType<typeof savePeriodArgs> & { baseRev?: number }
 
 /** Whether a request's stored arguments came from a period task: its yes runs `savePeriodAs` again. */
 export const isPeriodRequest = (args: unknown): args is PeriodRequest => requestPeriod(args) !== undefined
@@ -1278,8 +1283,12 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
   // Read at the time of the save, so a sheet opened before midnight (or before the weekend rule) cannot write the old week.
   const period = periodOfTask(schema, repeats, task)
   const params = { from: period.start, until: period.end }
-  // Rule 6: the yes to a request after its period is over.
-  if (args.period !== undefined && args.period !== period.start) fail('INVALID', 'history.staleTimeGone')
+  // The period the sheet showed is over (ruling P1): a press gets the conflict that says so; the yes to a request after
+  // its period is over is stale (rule 6).
+  if (args.period !== period.start) {
+    if (actor.approvedBy) fail('INVALID', 'history.staleTimeGone')
+    fail('CHANGED_SINCE', 'errors.periodTurned', params)
+  }
 
   let entry: Doc<'entries'> | undefined
   if (args.seen) {
@@ -1324,7 +1333,7 @@ async function askForPeriod(ctx: MutationCtx, actor: Actor, p: { args: PeriodReq
   }
   const roots = Object.keys(p.args.fields)
   const pick = (d: Data) => Object.fromEntries(roots.filter((r) => d[r] !== undefined).map((r) => [r, d[r]!]))
-  const request: PeriodRequest = { ...p.args, period: p.period.start, ...(p.args.seen ? { baseRev: p.args.seen.rev } : {}) }
+  const request: PeriodRequest = { ...p.args, ...(p.args.seen ? { baseRev: p.args.seen.rev } : {}) }
   if (!p.entry) {
     return await propose(ctx, actor, {
       op: 'create', brick: p.brickKey, args: request as unknown as Json, base: {}, after: data as Json,
