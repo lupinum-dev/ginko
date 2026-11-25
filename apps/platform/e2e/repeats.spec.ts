@@ -35,27 +35,42 @@ test('1. the cook enters this week from last week\'s copy; the owner says yes; t
   await expect(sheet.locator('[data-test="period-line"]')).toHaveText(PERIOD_LINE)
   await expect(sheet.locator('[data-test="period-copied"]')).toContainText(/^Aus der Woche vom .+ übernommen\. Ändere, was diese Woche anders ist\.$/)
   await expect(day(cook.page, 'Montag').getByLabel('Gericht')).not.toHaveValue('')
+  // Monday stays last week's dish: the page must show it beside the typed Tuesday.
+  const monday = await day(cook.page, 'Montag').getByLabel('Gericht').inputValue()
   await setDish(cook.page, 'Dienstag', 'Rindsgulasch mit Semmelknödel')
   await sheet.getByRole('button', { name: 'Für diese Woche zur Prüfung senden', exact: true }).click()
   await expect(toast(cook.page)).toContainText(/Die Woche vom .+ ist zur Freigabe gesendet\./)
   await cook.context.close()
 
   const owner = await pageAs(browser, 'owner', viewport, baseURL)
-  await owner.page.goto('/s/restaurant/review', { waitUntil: 'networkidle' })
-  const row = owner.page.locator('main ul[aria-label] > li[data-proposal]').filter({ hasText: /Mittagsmenü/ }).first()
-  const toggle = row.getByRole('button').first()
-  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
-  await owner.page.getByTestId('proposal-open').or(row).getByRole('button', { name: 'Freigeben', exact: true }).first().click()
-  await expect(toast(owner.page)).toContainText('Freigegeben')
+  await approveLunch(owner.page)
   await openQuick(owner.page)
   await expect(owner.page.locator('section[aria-labelledby="b-lunch"] [data-test="status"]')).toHaveText('Diese Woche ist online.')
   await owner.context.close()
 
-  // The site shows the running week from the platform (the bundle on its next read).
-  const site = await browser.newPage()
-  await expect.poll(async () => { await site.goto(`${SITE}/mittagsmenue`); return site.getByText('Rindsgulasch mit Semmelknödel', { exact: true }).count() }, { timeout: 60_000 }).toBeGreaterThan(0)
-  await site.close()
+  // The site shows the running week from the platform (the bundle on its next read): the copied Monday and the typed
+  // Tuesday.
+  await expect.poll(() => dishesOnSite(browser, [monday, 'Rindsgulasch mit Semmelknödel']), { timeout: 60_000 }).toEqual([true, true])
 })
+
+/** The owner says yes to the cook's lunch request on Prüfen. */
+async function approveLunch(page: Page) {
+  await page.goto('/s/restaurant/review', { waitUntil: 'networkidle' })
+  const row = page.locator('main ul[aria-label] > li[data-proposal]').filter({ hasText: /Mittagsmenü/ }).first()
+  const toggle = row.getByRole('button').first()
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+  await page.getByTestId('proposal-open').or(row).getByRole('button', { name: 'Freigeben', exact: true }).first().click()
+  await expect(toast(page)).toContainText('Freigegeben')
+}
+
+/** Whether each dish is drawn on the site's lunch page. */
+async function dishesOnSite(browser: Browser, dishes: string[]) {
+  const site = await browser.newPage()
+  await site.goto(`${SITE}/mittagsmenue`)
+  const shown = await Promise.all(dishes.map(async (dish) => (await site.getByText(dish, { exact: true }).count()) > 0))
+  await site.close()
+  return shown
+}
 
 /** How often `text` is drawn on the site's lunch page (the page payload carries next week too, so the HTML is no proof). */
 async function shownOnSite(browser: Browser, text: string) {
@@ -103,7 +118,7 @@ test('2. the owner enters next week ahead; the running week on the page does not
 })
 
 // Browser test 3. Wrong behaviour caught: two people pressing at once make two entries of one week, or the second
-// person's typed values are lost.
+// person's typed values are lost (also after "Meine Eingaben behalten" and the press: the week shows them).
 test('3. two people enter the same week: one entry, and the second keeps the typed values in the conflict panel', async ({ browser, viewport, baseURL }) => {
   const owner = await pageAs(browser, 'owner', viewport, baseURL)
   const cook = await pageAs(browser, 'cook', viewport, baseURL)
@@ -117,10 +132,19 @@ test('3. two people enter the same week: one entry, and the second keeps the typ
   await sheetOf(cook.page).getByRole('button', { name: 'Für diese Woche zur Prüfung senden', exact: true }).click()
   await expect(sheetOf(cook.page).locator('[data-test="period-taken"]')).toHaveText(/hat diese Woche gerade eingetragen\.$/)
   await expect(day(cook.page, 'Dienstag').getByLabel('Gericht')).toHaveValue('Kaspressknödelsuppe')
-  await expect(sheetOf(cook.page).getByRole('button', { name: 'Meine Eingaben behalten' })).toBeVisible()
   await expect(owner.page.locator('section[aria-labelledby="b-lunch"] [data-test="status"]')).toHaveText('Diese Woche ist online.')
-  await owner.context.close()
+  const week = await sheetOf(cook.page).locator('[data-test="period-line"]').innerText()
+  await sheetOf(cook.page).getByRole('button', { name: 'Meine Eingaben behalten' }).click()
+  await sheetOf(cook.page).getByRole('button', { name: 'Für diese Woche zur Prüfung senden', exact: true }).click()
+  await expect(toast(cook.page)).toContainText(/Die Woche vom .+ ist zur Freigabe gesendet\./)
   await cook.context.close()
+
+  // One entry of the week, and after the yes it has the cook's Tuesday.
+  await approveLunch(owner.page)
+  await owner.page.goto('/s/restaurant/all/lunch', { waitUntil: 'networkidle' })
+  await expect(owner.page.locator('main ol > li').filter({ has: owner.page.getByRole('link', { name: week, exact: true }) })).toHaveCount(1)
+  await owner.context.close()
+  await expect.poll(() => dishesOnSite(browser, ['Kaspressknödelsuppe']), { timeout: 60_000 }).toEqual([true])
 })
 
 // Browser test 4. Wrong behaviour caught: the grant for this week opens a door to next week's entry (a Today button,
