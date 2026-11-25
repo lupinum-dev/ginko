@@ -166,7 +166,7 @@ describe('failed calls', () => {
   // work" and logs an error; or a server refusal loses its code, text or field errors on the way to the form.
   test.each([
     ['server INVALID', normalizeConvexError(new ConvexError({ code: 'INVALID', key: 'errors.pleaseCheckMarkedFields', message: 'Bitte prüfe die markierten Felder.', details: { errors } }), { functionName: 'entries:save' }),
-      { code: 'INVALID', message: 'Please check the marked fields.', details: { errors } }],
+      { code: 'INVALID', message: 'Please check the marked fields.', key: 'errors.pleaseCheckMarkedFields', details: { errors } }],
     ['CANCELLED', new ConvexCallError({ kind: 'unknown', code: 'CANCELLED', message: 'Convex mutation cancelled: its owning scope was disposed.', functionName: 'entries:save', outcome: 'not-sent' }),
       { code: 'CANCELLED', message: '' }],
     ['IDENTITY_CHANGED', new ConvexCallError({ kind: 'authentication', code: 'IDENTITY_CHANGED', message: 'The signed-in user changed.', functionName: 'entries:save', outcome: 'unknown' }),
