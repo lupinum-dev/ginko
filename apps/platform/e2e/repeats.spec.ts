@@ -66,21 +66,40 @@ async function shownOnSite(browser: Browser, text: string) {
   return count
 }
 
-// Browser test 2. Wrong behaviour caught: entering next week moves the running week on the page, or Today does not
-// say that next week is entered.
-test('2. the owner enters next week ahead; the running week on the page does not change', async ({ browser, viewport, baseURL }) => {
+/** The owner enters next week from Today ("Nächste Woche eintragen") with `dish` on Monday, online at once. */
+async function enterNextWeek(page: Page, dish: string) {
+  await openQuick(page)
+  await page.getByRole('button', { name: 'Nächste Woche eintragen' }).click()
+  const sheet = sheetOf(page)
+  await expect(sheet.locator('[data-test="period-line"]')).toHaveText(PERIOD_LINE)
+  await setDish(page, 'Montag', dish)
+  await sheet.getByRole('button', { name: 'Für nächste Woche veröffentlichen', exact: true }).click()
+  await expect(toast(page)).toContainText(/Für die Woche vom .+ veröffentlicht\./)
+}
+
+// Browser test 2. Wrong behaviour caught: entering next week moves the running week on the page; Today does not say
+// that next week is entered; the list names a week by its first day, sorts it below an older one or calls an ended
+// week online; "Neu" offers the week that has an entry now.
+test('2. the owner enters next week ahead; the running week on the page does not change; the list shows the coming week', async ({ browser, viewport, baseURL }) => {
   const before = await shownOnSite(browser, 'Spargelcremesuppe mit Bärlauch')
   const owner = await pageAs(browser, 'owner', viewport, baseURL)
-  await openQuick(owner.page)
-  await owner.page.getByRole('button', { name: 'Nächste Woche eintragen' }).click()
-  const sheet = sheetOf(owner.page)
-  await expect(sheet.locator('[data-test="period-line"]')).toHaveText(PERIOD_LINE)
-  await setDish(owner.page, 'Montag', 'Spargelcremesuppe mit Bärlauch')
-  await sheet.getByRole('button', { name: 'Für nächste Woche veröffentlichen', exact: true }).click()
-  await expect(toast(owner.page)).toContainText(/Für die Woche vom .+ veröffentlicht\./)
+  await enterNextWeek(owner.page, 'Spargelcremesuppe mit Bärlauch')
   await expect(owner.page.locator('section[aria-labelledby="b-lunch"] [data-test="status"]')).toHaveText('Diese Woche fehlt noch. Nächste Woche ist eingetragen.')
-  await owner.context.close()
   expect([before, await shownOnSite(browser, 'Spargelcremesuppe mit Bärlauch')]).toEqual([0, 0])
+
+  // The list: newest first, each row named by its week; the seed's newest entry (last week) is over.
+  await owner.page.goto('/s/restaurant/all/lunch', { waitUntil: 'networkidle' })
+  const rows = owner.page.locator('main ol > li')
+  await expect(rows.first().getByRole('link')).toHaveText(PERIOD_LINE)
+  await expect(rows.first()).not.toContainText('vorbei')
+  await expect(rows.nth(1)).toContainText('vorbei')
+  // "Neu" offers the free week only: this week, since next week has its entry now.
+  await owner.page.getByRole('link', { name: 'Neu', exact: true }).click()
+  const pick = owner.page.locator('[data-test="period-pick"]')
+  await expect(pick.getByRole('radio')).toHaveCount(1)
+  await expect(pick).toContainText(/Diese Woche, \d{1,2}\./)
+  await expect(pick).not.toContainText('Nächste Woche')
+  await owner.context.close()
 })
 
 // Browser test 3. Wrong behaviour caught: two people pressing at once make two entries of one week, or the second
@@ -102,4 +121,42 @@ test('3. two people enter the same week: one entry, and the second keeps the typ
   await expect(owner.page.locator('section[aria-labelledby="b-lunch"] [data-test="status"]')).toHaveText('Diese Woche ist online.')
   await owner.context.close()
   await cook.context.close()
+})
+
+// Browser test 4. Wrong behaviour caught: the grant for this week opens a door to next week's entry (a Today button,
+// "Neu" in the list, or a form on the entry). The direct server calls are refused in the server tests (periods.test.ts,
+// "number 3 and the bold rows").
+test('4. a person with only "Mittagsmenü dieser Woche" is not offered next week\'s entry', async ({ browser, viewport, baseURL }) => {
+  const owner = await pageAs(browser, 'owner', viewport, baseURL)
+  await enterNextWeek(owner.page, 'Kürbisrisotto')
+  await owner.context.close()
+
+  const cook = await pageAs(browser, 'cook', viewport, baseURL)
+  await openQuick(cook.page)
+  await expect(cook.page.getByRole('button', { name: 'Mittagsmenü dieser Woche' })).toBeVisible()
+  await expect(cook.page.getByRole('button', { name: 'Nächste Woche eintragen' })).toHaveCount(0)
+  await cook.page.goto('/s/restaurant/all/lunch', { waitUntil: 'networkidle' })
+  await expect(cook.page.getByRole('link', { name: 'Neu', exact: true })).toHaveCount(0)
+  await cook.page.locator('main ol > li').first().getByRole('link').click()
+  await expect(cook.page.getByRole('status').filter({ hasText: 'Diesen Eintrag kannst du nicht ändern.' })).toBeVisible()
+  await expect(cook.page.getByRole('button', { name: /veröffentlichen|Speichern/ })).toHaveCount(0)
+  await cook.context.close()
+})
+
+// Browser test 5. Wrong behaviour caught: Today does not call the empty running week due, or still calls it due once
+// the week is online.
+test('5. the empty running week is due on Today; once it is online it is not', async ({ browser, viewport, baseURL }) => {
+  const owner = await pageAs(browser, 'owner', viewport, baseURL)
+  await openQuick(owner.page)
+  const status = owner.page.locator('section[aria-labelledby="b-lunch"] [data-test="status"]')
+  const dueLink = owner.page.locator('[data-test="verdict"] a[href="#b-lunch"]')
+  await expect(status).toHaveText('Diese Woche fehlt noch.')
+  await expect(dueLink).toHaveCount(1)
+  await owner.page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
+  await setDish(owner.page, 'Montag', 'Frittatensuppe')
+  await sheetOf(owner.page).getByRole('button', { name: 'Für diese Woche veröffentlichen', exact: true }).click()
+  await expect(toast(owner.page)).toContainText(/Für die Woche vom .+ veröffentlicht\./)
+  await expect(status).toHaveText('Diese Woche ist online.')
+  await expect(dueLink).toHaveCount(0)
+  await owner.context.close()
 })

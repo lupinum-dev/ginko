@@ -1430,7 +1430,11 @@
     "enterAgain": "Registrar de nuevo",
     "pending": "Esperando aprobación, enviado {when}. Si vuelves a enviar, sustituye tu propuesta.",
     "turned": "La semana ha cambiado. Estos datos eran para la semana del {from} al {until}.",
-    "takeOver": "Pasarlos a la nueva semana"
+    "takeOver": "Pasarlos a la nueva semana",
+    "pick": "¿Para qué semana?",
+    "pickThis": "Esta semana, del {from} al {until}",
+    "pickNext": "La próxima semana, del {from} al {until}",
+    "noneFree": "Esta semana y la próxima ya tienen una entrada. Ábrela en la lista para cambiarla."
   },
   "today": {
     "verdict": {

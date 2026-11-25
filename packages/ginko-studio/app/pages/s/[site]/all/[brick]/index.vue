@@ -2,7 +2,9 @@
 <script setup lang="ts">
 import { ChevronDownIcon, ChevronUpIcon, PlusIcon } from '@lucide/vue'
 import { api } from '#convex/api'
-import { shownUntil, statusOf, treeOf, type EntryStatus } from '@lupinum/ginko/internal'
+import { entryPeriod, shownUntil, statusOf, treeOf, type EntryStatus } from '@lupinum/ginko/internal'
+import { oneStop, periodDays, repeatsOf } from '../../../../../utils/periods'
+import { useFreePeriods } from '../../../../../composables/useFreePeriods'
 import { formatDay, languageName, listingDetail } from '../../../../../utils/content'
 import type { ListSort } from '../../../../../components/SavedViews.vue'
 import { whenText } from '../../../../../utils/when'
@@ -63,7 +65,16 @@ const tree = computed(() => !!brick.value && !!treeOf(brick.value) && !narrowed.
 const treeLanguage = computed(() => s.schema.value?.locales.find((l) => l === uiLocale.value) ?? s.main.value)
 const canCreate = computed(() => !!access.value && (access.value.all || !!access.value.create))
 
-const rowTitle = (row: Row) => row.title ?? (brick.value ? shown(brick.value.label) : '')
+// A repeating collection names each entry by its period ("Woche vom 23. bis 29. Nov."), never by its first day.
+const repeats = computed(() => repeatsOf(brick.value))
+const rowTitle = (row: Row) => {
+  const period = repeats.value && s.schema.value ? entryPeriod(repeats.value, s.schema.value.week, row.dates as Record<string, unknown>) : undefined
+  if (period) return oneStop(t('period.week', periodDays(period, uiLocale.value)))
+  return row.title ?? (brick.value ? shown(brick.value.label) : '')
+}
+// "Neu" offers a free period (the running or the coming one without an entry); with none it says why instead.
+const free = useFreePeriods({ site: () => s.slug.value, schema: () => s.schema.value, key: () => key.value, today: () => s.today.value })
+const noneFree = computed(() => !!free.value && !free.value.length)
 
 /** The one status of a row (D113), on the site's day: the same `statusOf` the server's readers ask. */
 function rowStatus(row: Row): EntryStatus | undefined {
@@ -97,6 +108,8 @@ function status(row: Row): string {
     return planned ? t('site.status.onlineFrom', { when: whenText(planned.at, site.timeZone, format) }) : t('site.status.draft')
   }
   if (st.now === 'ended') {
+    // A period that is over is "vorbei", like a date range that ended.
+    if (repeats.value) return t('site.status.ended')
     const until = shownUntil(b, row.dates, site.week)
     return b.kind === 'collection' && b.showUntil && b.fields[b.showUntil.field]?.type === 'daterange' ? t('site.status.ended') : t('site.status.expired', { date: formatDay(until ?? '', format) })
   }
@@ -137,7 +150,11 @@ const ops = useOps(s.slug)
       <!-- The title row of StudioPage (AllShell already pads the cell). -->
       <header class="mb-5 flex flex-wrap items-start gap-x-4 gap-y-3">
         <h1 class="min-w-0 flex-1">{{ shownLabel(brick.label, s.main.value) }}</h1>
-        <Button v-if="canCreate" as-child><NuxtLink :to="`/s/${s.slug.value}/all/${key}/new`"><PlusIcon aria-hidden="true" />{{ t('site.all.new') }}</NuxtLink></Button>
+        <template v-if="canCreate && noneFree">
+          <Button type="button" aria-disabled="true" aria-describedby="none-free"><PlusIcon aria-hidden="true" />{{ t('site.all.new') }}</Button>
+          <p id="none-free" class="basis-full text-sm text-muted-foreground" data-test="none-free">{{ t('period.noneFree') }}</p>
+        </template>
+        <Button v-else-if="canCreate" as-child><NuxtLink :to="`/s/${s.slug.value}/all/${key}/new`"><PlusIcon aria-hidden="true" />{{ t('site.all.new') }}</NuxtLink></Button>
       </header>
       <!-- While the shown page is not the answer to the current arguments (loading, or that answer failed), it can be an
            empty search: the box stays (it may hold the focus) and no empty state shows. -->

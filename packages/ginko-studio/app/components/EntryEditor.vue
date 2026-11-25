@@ -5,7 +5,7 @@
      away and the form and the preview share the panel. -->
 <script setup lang="ts">
 import type { Brick, CollectionBrick, Fields, Json, Label as LabelText, Locale } from '@lupinum/ginko'
-import { SITE_BUDGET, defaultsFor, entryBytes, isShown, ordered, routeUrls, slugKeyOf, textIn, todayIn, treeFields, treeOf, untranslatedMode, urlsFor, shownUntil, statusOf, type Place, type Schema } from '@lupinum/ginko/internal'
+import { SITE_BUDGET, defaultsFor, entryBytes, entryPeriod, isShown, ordered, routeUrls, slugKeyOf, textIn, todayIn, treeFields, treeOf, untranslatedMode, urlsFor, shownUntil, statusOf, type Place, type Schema } from '@lupinum/ginko/internal'
 import type { Entry } from '../composables/useSiteData'
 import { api } from '#convex/api'
 import { draftSlugs, formatDay, hasTranslation, hidesUntranslated, languageName, leafTranslation, leafValue, missingNote, pageOf, previewFileIds, publishQuestion, taskRef, titleOf, translationLines, type Data, type Task } from '../utils/content'
@@ -17,7 +17,12 @@ import { isModKey } from '../utils/keys'
 import { shrunkHint, shrunkTexts } from '../utils/shrunk'
 import { isProposal, opErrorOf } from '../composables/useOps'
 import { messageOf } from '../utils/messageOf'
-import { TRANSLATION } from '@lupinum/ginko-editor'
+import { TRANSLATION, useToday } from '@lupinum/ginko-editor'
+import { RadioGroup, RadioGroupItem } from '@studio/components/ui/radio-group'
+import { Label } from '@studio/components/ui/label'
+import { RADIO_CARD } from './fields/sizes'
+import { oneStop, periodDays, repeatsOf, type FreePeriod } from '../utils/periods'
+import { useFreePeriods } from '../composables/useFreePeriods'
 import { SLUG_CHANGE } from '../utils/slugChange'
 import { EllipsisIcon, EyeIcon, EyeOffIcon } from '@lucide/vue'
 import WhyNotPublic from './WhyNotPublic.vue'
@@ -153,10 +158,20 @@ const prefilled = computed<Record<string, Json>>(() => {
   return Object.fromEntries(Object.entries(values).filter(([key]) => key in fields.value))
 })
 
+// A repeating collection (`repeats`): the start is never a field. An entry names its period in the title; a new one
+// takes a free period (the running or the coming one without an entry, rule 2), the first by default.
+const repeats = computed(() => repeatsOf(props.brick))
+const today = useToday(() => props.schema.timeZone)
+const free = useFreePeriods({ site: () => props.site.slug, schema: () => props.schema, key: () => props.brickKey, today: () => today.value })
+const freeStart = () => (repeats.value && free.value?.[0] ? { [repeats.value.start]: free.value[0].start } : {})
+/** "Diese Woche, 23. bis 29. Nov." for the choice of a new entry. */
+const pickText = (p: FreePeriod) => oneStop(t(p.which === 'current' ? 'period.pickThis' : 'period.pickNext', periodDays(p, uiLocale.value)))
 function start() {
-  form.load(props.entry ? { ...props.entry.data } : { ...defaultsFor(fields.value, props.schema.week), ...prefilled.value })
+  form.load(props.entry ? { ...props.entry.data } : { ...defaultsFor(fields.value, props.schema.week), ...prefilled.value, ...freeStart() })
 }
 start()
+// The free periods load after the form opened: the first one is where a new entry starts, unless the person typed.
+watch(() => free.value?.[0]?.start, () => { if (!props.entry && !dirty.value) start() })
 // The prefill arrives after the form opened: it fills the new form unless the person has typed already.
 watch(prefilled, () => { if (!props.entry && !dirty.value) start() })
 // Another entry opened, or a language switch with nothing unsaved: start from the stored state.
@@ -257,6 +272,8 @@ const readOnlyNote = computed(() => props.tasks?.held?.some((task) => task.kind 
   : t('entry.readOnly', { area: shown(props.brick.label), tasks: (props.tasks?.held ?? []).map((task) => shown(task.label)).join(', ') }))
 const title = computed(() => {
   if (props.brick.kind === 'single') return shown(props.brick.label)
+  const period = props.entry && repeats.value ? entryPeriod(repeats.value, props.schema.week, props.entry.data as Record<string, unknown>) : undefined
+  if (period) return oneStop(t('period.week', periodDays(period, uiLocale.value)))
   if (props.entry) return titleOf(props.brick, props.entry.data, main.value)
   return createTask.value ? shown(createTask.value.label) : t('entry.newIn', { brick: shown(props.brick.label) })
 })
@@ -351,7 +368,8 @@ useCrumbs(() => [
 watch(issues, (list) => { if (list.length) nextTick(() => formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()) })
 
 // Field groups (display only). Phones always show headings; tabs need room.
-const grouped = computed(() => groupFields(fields.value))
+// The start of a repeating collection is not shown: the title or the choice of a free period stands for it.
+const grouped = computed(() => groupFields(repeats.value ? Object.fromEntries(Object.entries(fields.value).filter(([key]) => key !== repeats.value!.start)) : fields.value))
 const visibleGroups = computed(() => grouped.value.groups.filter((g) => g.fields.some(([, f]) => isShown(f, draft.value))))
 /**
  * What the right column shows besides the status: the address (slug), the first picture outside a group (the cover),
@@ -805,6 +823,13 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
         <p v-if="readOnly" class="rounded-md bg-muted px-3 py-2.5 text-muted-foreground" role="status">{{ readOnlyNote }}</p>
 
         <NavPlace v-if="navTree" :slug="site.slug" :brick-key="brickKey" :entry="entry?._id" :place="place" :language="locale" :new-draft="brick.kind === 'collection'" />
+        <div v-if="repeats && !entry && free" class="grid gap-2" data-test="period-pick">
+          <p id="period-pick-title" class="font-medium">{{ t('period.pick') }}</p>
+          <p v-if="!free.length" class="rounded-md bg-muted px-3 py-2.5" role="status">{{ t('period.noneFree') }}</p>
+          <RadioGroup v-else :model-value="String(draft[repeats.start] ?? '')" class="flex flex-wrap gap-2" aria-labelledby="period-pick-title" @update:model-value="(start) => setField(repeats!.start, String(start))">
+            <Label v-for="p in free" :key="p.start" :for="`period-${p.start}`" :class="RADIO_CARD"><RadioGroupItem :id="`period-${p.start}`" :value="p.start" />{{ pickText(p) }}</Label>
+          </RadioGroup>
+        </div>
         <EntryFields v-bind="fieldProps" :entries="mainUngrouped" @update="setField" />
         <template v-if="tabbed">
           <Tabs v-if="mainGroups.length" v-model="activeTab">

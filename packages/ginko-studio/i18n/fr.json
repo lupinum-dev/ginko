@@ -1430,7 +1430,11 @@
     "enterAgain": "Saisir à nouveau",
     "pending": "En attente de validation, envoyé {when}. Si tu envoies à nouveau, cela remplace ta proposition.",
     "turned": "La semaine a changé. Ces saisies étaient pour la semaine du {from} au {until}.",
-    "takeOver": "Les reprendre pour la nouvelle semaine"
+    "takeOver": "Les reprendre pour la nouvelle semaine",
+    "pick": "Pour quelle semaine ?",
+    "pickThis": "Cette semaine, du {from} au {until}",
+    "pickNext": "La semaine prochaine, du {from} au {until}",
+    "noneFree": "Cette semaine et la semaine prochaine ont déjà une entrée. Ouvre-la dans la liste pour la modifier."
   },
   "today": {
     "verdict": {

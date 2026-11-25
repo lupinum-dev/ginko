@@ -1430,7 +1430,11 @@
     "enterAgain": "Neu eintragen",
     "pending": "Wartet auf Freigabe, gesendet {when}. Wenn du wieder sendest, ersetzt das deinen Vorschlag.",
     "turned": "Die Woche hat gewechselt. Diese Eingaben waren für die Woche vom {from} bis {until}.",
-    "takeOver": "Für die neue Woche übernehmen"
+    "takeOver": "Für die neue Woche übernehmen",
+    "pick": "Für welche Woche?",
+    "pickThis": "Diese Woche, {from} bis {until}",
+    "pickNext": "Nächste Woche, {from} bis {until}",
+    "noneFree": "Diese und nächste Woche haben schon einen Eintrag. Öffne ihn in der Liste, um ihn zu ändern."
   },
   "today": {
     "verdict": {

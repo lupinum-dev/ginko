@@ -3,10 +3,12 @@
 // the same functions the server reads at the press, so the sheet and the server name the same week.
 import type { Brick } from '@lupinum/ginko'
 import { entryPeriod, nextPeriod, runningPeriod, type Period, type Repeats, type Schema } from '@lupinum/ginko/internal'
-import type { Entry } from '../composables/useSiteData'
 import type { Task } from './content'
 
 export type PeriodTask = Extract<Task, { kind: 'period' }>
+
+/** What these rules read of an entry: a live row of the Studio (`Entry`) has it, so does a test's row. */
+export type PeriodRow = { data: unknown; state?: string; deleted?: unknown }
 
 /** The `repeats` of a brick, or undefined for a single and a collection without it. */
 export const repeatsOf = (brick: Brick | undefined): Repeats | undefined => (brick?.kind === 'collection' ? brick.repeats : undefined)
@@ -16,22 +18,36 @@ export const periodOfTask = (schema: Schema, repeats: Repeats, task: PeriodTask,
   task.period === 'current' ? runningPeriod(repeats, schema.week, today) : nextPeriod(repeats, schema.week, today)
 
 /** The first day of the period an entry falls in (by "contains", as the server counts). */
-export const startOf = (schema: Schema, repeats: Repeats, entry: Pick<Entry, 'data'>): string | undefined =>
+export const startOf = (schema: Schema, repeats: Repeats, entry: Pick<PeriodRow, 'data'>): string | undefined =>
   entryPeriod(repeats, schema.week, entry.data as Record<string, unknown>)?.start
 
 /** The entry of `period` among the brick's live entries (drafts, planned and online; the trash is not in the list). */
-export const entryIn = (schema: Schema, repeats: Repeats, entries: readonly Entry[], period: Period): Entry | undefined =>
+export const entryIn = <E extends PeriodRow>(schema: Schema, repeats: Repeats, entries: readonly E[], period: Period): E | undefined =>
   entries.find((e) => !e.deleted && startOf(schema, repeats, e) === period.start)
 
 /** The newest entry before `period` that a new period copies from (`copyLast`), drafts left out. */
-export function earlierOf(schema: Schema, repeats: Repeats, entries: readonly Entry[], period: Period): Entry | undefined {
-  let best: { entry: Entry; start: string } | undefined
+export function earlierOf<E extends PeriodRow>(schema: Schema, repeats: Repeats, entries: readonly E[], period: Period): E | undefined {
+  let best: { entry: E; start: string } | undefined
   for (const entry of entries) {
     const start = startOf(schema, repeats, entry)
     if (entry.deleted || entry.state === 'draft' || !start || start >= period.start) continue
     if (!best || start > best.start) best = { entry, start }
   }
   return best?.entry
+}
+
+/** A period "Neu" offers, and whether it is the running one or the one after it. */
+export type FreePeriod = Period & { which: 'current' | 'next' }
+
+/**
+ * The periods "Neu" in the full editor offers (rule 2): the running and the coming one, each only while it has no
+ * entry among `entries` (drafts, planned and online; the trash does not count). Empty when both have one.
+ */
+export function freePeriods(schema: Schema, repeats: Repeats, entries: readonly PeriodRow[], today: string): FreePeriod[] {
+  const running = runningPeriod(repeats, schema.week, today)
+  const next = nextPeriod(repeats, schema.week, today)
+  const both: FreePeriod[] = [{ ...running, which: 'current' }, ...(next.start === running.start ? [] : [{ ...next, which: 'next' as const }])]
+  return both.filter((p) => !entryIn(schema, repeats, entries, p))
 }
 
 /**

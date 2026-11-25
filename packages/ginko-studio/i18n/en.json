@@ -1430,7 +1430,11 @@
     "enterAgain": "Enter it again",
     "pending": "Waiting for approval, sent {when}. If you send again, it replaces your proposal.",
     "turned": "The week has changed. These inputs were for the week of {from} to {until}.",
-    "takeOver": "Take them over to the new week"
+    "takeOver": "Take them over to the new week",
+    "pick": "Which week?",
+    "pickThis": "This week, {from} to {until}",
+    "pickNext": "Next week, {from} to {until}",
+    "noneFree": "This week and next week already have an entry. Open it in the list to change it."
   },
   "today": {
     "verdict": {
