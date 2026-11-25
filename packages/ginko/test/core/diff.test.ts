@@ -299,6 +299,39 @@ describe('diffSchema: rejected changes (SPEC 2.4)', () => {
   })
 })
 
+// P-5. Wrong behaviour caught: a release adds `repeats` to a collection whose entries may share a week or have no start,
+// moves the field every entry's week is stored in, or lowers `keep` (old weeks go to the trash) without a line that
+// says so; or a brick that is new in the release may not have `repeats`.
+describe('diffSchema: repeats (P-5)', () => {
+  const repeats = (s: Schema) => node(s, 'bricks.lunch.repeats')
+  it.each<[string, ((s: Schema) => void) | undefined, (s: Schema) => void, string[][], string[][]]>([
+    ['the same repeats', undefined, () => {}, [], []],
+    ['repeats added to a collection that exists', undefined, (s) => { node(s, 'bricks.events').repeats = { ...repeats(s), start: 'when' } }, [], [
+      ['repeatsAdded', '“events”: `repeats` cannot be added to a collection that exists: its entries may share a week or have no start.', 'Make a new brick.'],
+    ]],
+    ['repeats.start changed', undefined, (s) => { repeats(s).start = 'note' }, [], [
+      ['repeatsStartChanged', "“lunch”: `repeats.start` cannot change: every entry's week is stored in that field.", 'Keep the property.'],
+    ]],
+    ['keep lowered', undefined, (s) => { repeats(s).keep = 4 }, [['repeatsKeepLowered', 'Entries whose week ended more than 4 weeks ago go to the trash at the next daily run.']], []],
+    ['keep from all to a number', (s) => { repeats(s).keep = 'all' }, (s) => { repeats(s).keep = 12 }, [['repeatsKeepLowered', 'Entries whose week ended more than 12 weeks ago go to the trash at the next daily run.']], []],
+    ['keep raised', undefined, (s) => { repeats(s).keep = 20 }, [['repeats', 'repeats changed.']], []],
+    ['early, copyLast and remind changed', undefined, (s) => { Object.assign(repeats(s), { early: 'never', copyLast: false, remind: false }) }, [['repeats', 'repeats changed.']], []],
+    ['repeats removed', undefined, (s) => { delete node(s, 'bricks.lunch').repeats }, [['repeats', 'repeats changed.']], []],
+    ['a new brick with repeats', undefined, (s) => { s.bricks.weekly = structuredClone(s.bricks.lunch!) }, [], []],
+  ])('%s', (_, before, mutate, lines, refused) => {
+    const prod = base()
+    before?.(prod)
+    const next = structuredClone(prod)
+    mutate(next)
+    const { changes, rejected } = diffSchema(prod, next)
+    const en = (c: { key?: string; params?: Record<string, unknown> }) => coreMessage('en', c.key!, c.params as never)
+    expect([
+      changes.filter((c) => c.path.includes('.repeats')).map((c) => [c.kind, en(c)]),
+      rejected.map((r) => [r.kind, en(r), coreMessage('en', r.fixMsg!.key)]),
+    ]).toEqual([lines, refused])
+  })
+})
+
 describe('diffSchema: a removed row', () => {
   // Wrong: the refusal names a fix the developer cannot follow (keep a workday the restaurant no longer opens on).
   it('is refused with one sentence that shows the retired line to write', () => {

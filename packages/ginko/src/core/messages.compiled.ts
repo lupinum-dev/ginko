@@ -1228,6 +1228,30 @@ export const compiled: Record<string, MessageTree> = {
     "“: max kann nicht kleiner werden."
    ],
    "maxRaised": "max erhöht.",
+   "repeatsAdded": [
+    "„",
+    [
+     "a",
+     "at"
+    ],
+    "“: `repeats` kann nicht zu einer bestehenden Sammlung hinzukommen: ihre Einträge können sich eine Woche teilen oder keinen Start haben."
+   ],
+   "repeatsStartChanged": [
+    "„",
+    [
+     "a",
+     "at"
+    ],
+    "“: `repeats.start` kann sich nicht ändern: Die Woche jedes Eintrags steht in diesem Feld."
+   ],
+   "repeatsKeepLowered": [
+    "Einträge, deren Woche vor mehr als ",
+    [
+     "a",
+     "keep"
+    ],
+    " Wochen endete, kommen beim nächsten täglichen Lauf in den Papierkorb."
+   ],
    "routeAdded": "Detailseiten neu.",
    "routeAddedLocale": "Adresse für die neue Sprache.",
    "routeChanged": [
@@ -1478,6 +1502,7 @@ export const compiled: Record<string, MessageTree> = {
     "keepProperty": "Eigenschaft beibehalten.",
     "keepMax": "max beibehalten.",
     "keepRoute": "Route beibehalten.",
+    "newBrick": "Einen neuen Baustein anlegen.",
     "defaultMigrationOrOptional": "`default` angeben, eine Migration schreiben oder das Feld optional machen.",
     "keepDefinition": "Definition unverändert lassen; nur Texte dürfen sich ändern.",
     "keepDefault": "default beibehalten.",
@@ -2760,6 +2785,30 @@ export const compiled: Record<string, MessageTree> = {
     "”: max cannot be lowered."
    ],
    "maxRaised": "max raised.",
+   "repeatsAdded": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: `repeats` cannot be added to a collection that exists: its entries may share a week or have no start."
+   ],
+   "repeatsStartChanged": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: `repeats.start` cannot change: every entry's week is stored in that field."
+   ],
+   "repeatsKeepLowered": [
+    "Entries whose week ended more than ",
+    [
+     "a",
+     "keep"
+    ],
+    " weeks ago go to the trash at the next daily run."
+   ],
    "routeAdded": "New detail pages.",
    "routeAddedLocale": "Address for the new language.",
    "routeChanged": [
@@ -3010,6 +3059,7 @@ export const compiled: Record<string, MessageTree> = {
     "keepProperty": "Keep the property.",
     "keepMax": "Keep max.",
     "keepRoute": "Keep the route.",
+    "newBrick": "Make a new brick.",
     "defaultMigrationOrOptional": "Set a `default`, write a migration or make the field optional.",
     "keepDefinition": "Leave the definition as it is; only texts may change.",
     "keepDefault": "Keep the default.",
@@ -4294,6 +4344,30 @@ export const compiled: Record<string, MessageTree> = {
     "”: max no se puede reducir."
    ],
    "maxRaised": "max aumentado.",
+   "repeatsAdded": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: no se puede añadir `repeats` a una colección que ya existe: sus entradas pueden compartir una semana o no tener inicio."
+   ],
+   "repeatsStartChanged": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: `repeats.start` no puede cambiar: la semana de cada entrada se guarda en ese campo."
+   ],
+   "repeatsKeepLowered": [
+    "Las entradas cuya semana terminó hace más de ",
+    [
+     "a",
+     "keep"
+    ],
+    " semanas van a la papelera en la próxima ejecución diaria."
+   ],
    "routeAdded": "Páginas de detalle nuevas.",
    "routeAddedLocale": "Dirección para el idioma nuevo.",
    "routeChanged": [
@@ -4544,6 +4618,7 @@ export const compiled: Record<string, MessageTree> = {
     "keepProperty": "Conserva la propiedad.",
     "keepMax": "Conserva max.",
     "keepRoute": "Conserva la dirección (route).",
+    "newBrick": "Crea un bloque nuevo.",
     "defaultMigrationOrOptional": "Define un valor `default`, escribe una migración o haz el campo opcional.",
     "keepDefinition": "Deja la definición como está; solo pueden cambiar los textos.",
     "keepDefault": "Conserva el valor predeterminado.",
@@ -5827,6 +5902,30 @@ export const compiled: Record<string, MessageTree> = {
     " » : max ne peut pas être abaissé."
    ],
    "maxRaised": "max a été relevé.",
+   "repeatsAdded": [
+    "« ",
+    [
+     "a",
+     "at"
+    ],
+    " » : `repeats` ne peut pas être ajouté à une collection existante : ses entrées peuvent partager une semaine ou ne pas avoir de début."
+   ],
+   "repeatsStartChanged": [
+    "« ",
+    [
+     "a",
+     "at"
+    ],
+    " » : `repeats.start` ne peut pas changer : la semaine de chaque entrée est enregistrée dans ce champ."
+   ],
+   "repeatsKeepLowered": [
+    "Les entrées dont la semaine s’est terminée il y a plus de ",
+    [
+     "a",
+     "keep"
+    ],
+    " semaines vont à la corbeille lors du prochain passage quotidien."
+   ],
    "routeAdded": "Nouvelles pages de détail.",
    "routeAddedLocale": "Adresse pour la nouvelle langue.",
    "routeChanged": [
@@ -6077,6 +6176,7 @@ export const compiled: Record<string, MessageTree> = {
     "keepProperty": "Conservez la propriété.",
     "keepMax": "Conservez max.",
     "keepRoute": "Conservez l’adresse (route).",
+    "newBrick": "Créez un nouveau bloc.",
     "defaultMigrationOrOptional": "Définissez une valeur `default`, écrivez une migration ou rendez le champ facultatif.",
     "keepDefinition": "Laissez la définition telle quelle ; seuls les textes peuvent changer.",
     "keepDefault": "Conservez la valeur par défaut.",
@@ -7361,6 +7461,30 @@ export const compiled: Record<string, MessageTree> = {
     "”: max non può essere abbassato."
    ],
    "maxRaised": "max è stato alzato.",
+   "repeatsAdded": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: `repeats` non si può aggiungere a una raccolta che esiste già: le sue voci possono condividere una settimana o non avere un inizio."
+   ],
+   "repeatsStartChanged": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: `repeats.start` non può cambiare: la settimana di ogni voce è salvata in quel campo."
+   ],
+   "repeatsKeepLowered": [
+    "Le voci la cui settimana è finita più di ",
+    [
+     "a",
+     "keep"
+    ],
+    " settimane fa vanno nel cestino alla prossima esecuzione giornaliera."
+   ],
    "routeAdded": "Nuove pagine di dettaglio.",
    "routeAddedLocale": "Indirizzo per la nuova lingua.",
    "routeChanged": [
@@ -7611,6 +7735,7 @@ export const compiled: Record<string, MessageTree> = {
     "keepProperty": "Mantieni la proprietà.",
     "keepMax": "Mantieni max.",
     "keepRoute": "Mantieni l’indirizzo (route).",
+    "newBrick": "Crea un nuovo blocco.",
     "defaultMigrationOrOptional": "Imposta un valore `default`, scrivi una migrazione o rendi il campo facoltativo.",
     "keepDefinition": "Lascia la definizione com’è; possono cambiare solo i testi.",
     "keepDefault": "Mantieni il valore predefinito.",
@@ -9080,6 +9205,30 @@ export const compiled: Record<string, MessageTree> = {
     "»: لا يمكن خفض max."
    ],
    "maxRaised": "تم رفع max.",
+   "repeatsAdded": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "»: لا يمكن إضافة `repeats` إلى مجموعة موجودة: قد تشترك مدخلاتها في أسبوع واحد أو تكون بلا بداية."
+   ],
+   "repeatsStartChanged": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "»: لا يمكن تغيير `repeats.start`: أسبوع كل مدخل محفوظ في هذا الحقل."
+   ],
+   "repeatsKeepLowered": [
+    "المدخلات التي انتهى أسبوعها قبل أكثر من ",
+    [
+     "a",
+     "keep"
+    ],
+    " أسابيع تنتقل إلى سلة المحذوفات في التشغيل اليومي التالي."
+   ],
    "routeAdded": "صفحات تفاصيل جديدة.",
    "routeAddedLocale": "عنوان للغة الجديدة.",
    "routeChanged": [
@@ -9330,6 +9479,7 @@ export const compiled: Record<string, MessageTree> = {
     "keepProperty": "أبقِ الخاصية.",
     "keepMax": "أبقِ max.",
     "keepRoute": "أبقِ العنوان (route).",
+    "newBrick": "أنشئ كتلة جديدة.",
     "defaultMigrationOrOptional": "عيّن قيمة `default` أو اكتب ترحيلًا أو اجعل الحقل اختياريًّا.",
     "keepDefinition": "اترك التعريف كما هو؛ يمكن تغيير النصوص فقط.",
     "keepDefault": "أبقِ القيمة الافتراضية.",
