@@ -101,6 +101,13 @@ export function useEntryForm(o: EntryFormOptions) {
   const periodGone = ref<{ who?: Who } | null>(null)
   /** The server says the period of a period sheet is over (the press arrived after the week turned): nothing was written. */
   const periodTurned = ref(false)
+  /** A period sheet's entry was taken offline meanwhile (P-4): the server's sentence with who did it; nothing was written. */
+  const periodOffline = ref('')
+  /**
+   * The life state (`lifeRev`) of the period's entry as the sheet shows it, sent with every press (P-4): the page's live
+   * entry, or a newer one a refusal named before the page has it.
+   */
+  const seenLifeRev = ref<number>()
   /** The last save went to approval (SPEC 17): the input stays, nothing changed on the website, so no new rev. Cleared by the next edit. */
   const waiting = ref(false)
   /**
@@ -138,6 +145,8 @@ export function useEntryForm(o: EntryFormOptions) {
     if (entry) handedNotes.delete(entry._id)
     notes.value = entry && handed?.rev === entry.rev ? handed.notes : entry !== undefined && entry._id === loadedId.value ? notes.value : []
     loadedId.value = entry?._id
+    seenLifeRev.value = entry?.lifeRev
+    periodOffline.value = ''
     draft.value = copy(start)
     // A period form with no entry compares with what it opened with (last week's copy or the defaults): only what the
     // person types is theirs, in the conflict panel and its answers (P-2). A restored local copy differs from it.
@@ -155,6 +164,10 @@ export function useEntryForm(o: EntryFormOptions) {
     if (mounted) localOffer.value = offerOf(localKey.value)
   }
 
+  // The page reads the period's entry live: a newer life state (an unpublish, a publish) is what the sheet shows now.
+  watch(() => o.entry(), (entry) => {
+    if (entry && entry._id === loadedId.value && !(entry.lifeRev < (seenLifeRev.value ?? 0))) seenLifeRev.value = entry.lifeRev
+  })
   const changed = computed(() => changedRoots(baseline.value, draft.value).filter((k) => keys().includes(k)))
   // The days, the switch and the name of a task sheet as the form loaded them or last handed them in. Typed over, they
   // are input like a changed field: the one flag below decides the local copy and every "leave without saving?" (N4).
@@ -199,9 +212,15 @@ export function useEntryForm(o: EntryFormOptions) {
     problem.value = ''
     conflict.value = null
     periodGone.value = null
+    periodOffline.value = ''
     if (e.code === 'CHANGED_SINCE' && o.period && e.key === 'errors.periodTurned') {
       // Checked first: the refusal may carry the earlier week's entry, which is no conflict to merge.
       periodTurned.value = true
+    } else if (e.code === 'CHANGED_SINCE' && o.period && e.key === 'errors.periodOffline') {
+      // State D, its offline column (P-4): nothing was written. The sheet shows the week offline and who took it; the
+      // next press saves and puts it online again. No field conflicts, so no conflict panel.
+      seenLifeRev.value = Number(e.details?.lifeRev)
+      periodOffline.value = e.message
     } else if (e.code === 'CHANGED_SINCE' && o.period && loadedId.value && e.details?.deleted) {
       // State C/D, the trash column: nothing was written; "Neu eintragen" (newEntry) makes the press a new one.
       periodGone.value = e.details.who ? { who: e.details.who as Who } : {}
@@ -214,6 +233,7 @@ export function useEntryForm(o: EntryFormOptions) {
       // A period sheet that saw no entry, and someone made it meanwhile (state A): their entry is now the one to save
       // over; the typed values stay as changes over it (keepMine adopts it).
       const theirs = e.details.data as Data
+      seenLifeRev.value = Number(e.details.lifeRev)
       conflict.value = { fields: changed.value.filter((k) => !same(draft.value[k], theirs[k])), data: theirs, rev: Number(e.details.rev), entry: e.details.entry, ...(e.details.who ? { who: e.details.who as Who } : {}) }
     } else if (e.code === 'CHANGED_SINCE' && e.details?.data) {
       conflict.value = { fields: (e.details.conflicts as string[] | undefined) ?? [], data: e.details.data as Data, rev: Number(e.details.rev), ...(e.details.by ? { by: e.details.by } : {}) }
@@ -298,7 +318,8 @@ export function useEntryForm(o: EntryFormOptions) {
         // One press puts the period online (rule 3): a new entry with every value shown, or the changed fields of the
         // entry the sheet saw; a draft is published even without a change (state C).
         const entry = o.entry()
-        const seen = loadedId.value ? { entry: loadedId.value, rev } : null
+        // `lifeRev` is unknown only for an entry this sheet's own press made, which is online: the server checks drafts only.
+        const seen = loadedId.value ? { entry: loadedId.value, rev, lifeRev: seenLifeRev.value ?? 0 } : null
         const draftShown = !!seen && entry?._id === seen.entry && entry.state === 'draft'
         const roots = seen ? changedRoots(baseline.value, submitted).filter((k) => keys().includes(k)) : keys().filter((k) => submitted[k] !== undefined)
         if (seen && !roots.length && !draftShown) return true
@@ -515,6 +536,7 @@ export function useEntryForm(o: EntryFormOptions) {
     baseRev.value = 0
     periodGone.value = null
     periodTurned.value = false
+    periodOffline.value = ''
     problem.value = ''
   }
 
@@ -640,5 +662,5 @@ export function useEntryForm(o: EntryFormOptions) {
     localOffer.value = null
   }
 
-  return { draft, baseline, initial, baseRev, ready, issues, notes, fieldIssues, showFieldErrors, problem, conflict, busy, offline, waiting, unchangedDay, confirm, blockers, isCreate, changed, dirty, created, localOffer, load, setField, flush, save, saveAgain, saveAsNew, restoreAndSave, discard, restoreLocal, dropLocal, keepMine, takeTheirs, listMerge, mergeLists, periodGone, periodTurned, newEntry }
+  return { draft, baseline, initial, baseRev, ready, issues, notes, fieldIssues, showFieldErrors, problem, conflict, busy, offline, waiting, unchangedDay, confirm, blockers, isCreate, changed, dirty, created, localOffer, load, setField, flush, save, saveAgain, saveAsNew, restoreAndSave, discard, restoreLocal, dropLocal, keepMine, takeTheirs, listMerge, mergeLists, periodGone, periodTurned, periodOffline, newEntry }
 }

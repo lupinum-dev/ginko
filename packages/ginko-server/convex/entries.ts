@@ -1207,6 +1207,9 @@ export async function createAs(ctx: MutationCtx, actor: Actor, args: ObjectType<
 
 // ---- One entry per period (`repeats`, rule 3): a period task names no entry; the server finds or makes it. ----
 
+/** A person in a sentence ("{who} hat …"), as the Studio writes them; none for the reader, the platform or a nameless member. */
+const nameOf = (who: Who) => ('email' in who ? (who.name ? `${who.name} (${who.email})` : who.email) : 'name' in who && who.name ? who.name : undefined)
+
 const savePeriodArgs = {
   site: v.string(),
   opId: v.string(),
@@ -1219,8 +1222,11 @@ const savePeriodArgs = {
   period: v.string(),
   /** Root field → value in storage format. Never the start: the period gives it. */
   fields: v.record(v.string(), v.any()),
-  /** What the sheet showed: the period's entry and its rev, or null for none. Anything else found writes nothing. */
-  seen: v.union(v.null(), v.object({ entry: v.string(), rev: v.number() })),
+  /**
+   * What the sheet showed: the period's entry with its rev and its life state (`lifeRev`), or null for none. Anything
+   * else found writes nothing (P-4: an unpublish moves no field rev, so only `lifeRev` tells that it went offline).
+   */
+  seen: v.union(v.null(), v.object({ entry: v.string(), rev: v.number(), lifeRev: v.number() })),
 }
 
 export const savePeriod = mutation({ args: savePeriodArgs, handler: async (ctx, args) => savePeriodAs(ctx, await actorFor(ctx, args.site), args) })
@@ -1255,12 +1261,16 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
   // Read at the time of the save, so a sheet opened before midnight (or before the weekend rule) cannot write the old week.
   const period = periodOfTask(schema, repeats, task)
   const { params, days } = periodParams(period)
-  /** A conflict's details: the row the server found, with the plain days of the period that runs now. */
-  const found = (row: Doc<'entries'>) => ({ ...(current(row) as Record<string, Json>), ...days })
+  /** A conflict's details: the row the server found with its life state (the sheet's next `seen`), and the plain days of the period that runs now. */
+  const found = (row: Doc<'entries'>) => ({ ...(current(row) as Record<string, Json>), lifeRev: row.lifeRev, ...days })
   /** The same with who last wrote the row (made, saved or removed it), for the sheet's "{name} hat diese Woche …". */
-  const foundBy = async (row: Doc<'entries'>) => {
+  const lastBy = async (row: Doc<'entries'>) => {
     const last = await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', row._id)).order('desc').first()
-    return { ...found(row), ...(last ? { who: (await (await labeler(ctx, actor)).who(last.actor)) as Json } : {}) }
+    return last ? await (await labeler(ctx, actor)).who(last.actor) : undefined
+  }
+  const foundBy = async (row: Doc<'entries'>) => {
+    const who = await lastBy(row)
+    return { ...found(row), ...(who ? { who: who as Json } : {}) }
   }
   // The period the sheet showed is over (ruling P1): a press gets the conflict that says so; the yes to a request after
   // its period is over is stale (rule 6).
@@ -1277,6 +1287,13 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
     if (start === undefined || start > period.start) fail('FORBIDDEN', 'errors.notYourTask')
     if (start < period.start) fail('CHANGED_SINCE', 'errors.periodTurned', params, found(row))
     if (row.deletedAt) fail('CHANGED_SINCE', 'errors.periodEntryRemoved', params, await foundBy(row))
+    // Taken offline since the sheet showed it (P-4): the press would put the week online again unseen. One that went
+    // online meanwhile is what the press wanted; at the yes of a request the person who says yes decides.
+    if (!actor.approvedBy && stateOf(row) === 'draft' && row.lifeRev !== args.seen.lifeRev) {
+      const who = await lastBy(row)
+      const name = who ? nameOf(who) : undefined
+      fail('CHANGED_SINCE', 'errors.periodOffline', { named: name ? 'yes' : 'no', who: name ?? '' }, { ...found(row), ...(who ? { who: who as Json } : {}) })
+    }
     entry = row
   } else {
     const taken = (await rowsOf(ctx, actor.site._id, brickKey)).find((r) => !r.deletedAt && periodStartOf(schema, repeats, r) === period.start)

@@ -235,7 +235,7 @@ const copiedLine = computed(() => {
   return t(thisPeriod.value ? 'period.copiedThis' : 'period.copiedNext', { days: periodDays({ start, end }, uiLocale.value) })
 })
 /** State C/D, the offline column: the press saves and publishes again, and the button says so. */
-const wentOffline = computed(() => isPeriod.value && !movedOn.value && wasOnline.value && props.entry?.state === 'draft')
+const wentOffline = computed(() => isPeriod.value && !movedOn.value && ((wasOnline.value && props.entry?.state === 'draft') || !!form.periodOffline.value))
 /** State C/D, the trash column: who removed the entry, and "Neu eintragen" keeps the input for a new one. */
 const goneLine = computed(() => {
   const gone = form.periodGone.value
@@ -832,7 +832,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               :site="site" :brick-key="brickKey" :entry="entry" :dirty="dirty" :busy="busy" :may-restore="!!mayRestore"
               :restore-only="restoreOnly" @restore="restoreRemoved" @discard="discardAndClose"
             />
-            <p v-if="wentOffline" class="rounded-md bg-warning/10 px-3 py-2.5 font-semibold text-warning" role="status" data-test="period-offline">{{ t(thisPeriod ? 'period.wentOfflineThis' : 'period.wentOfflineNext') }}</p>
+            <p v-if="wentOffline" class="rounded-md bg-warning/10 px-3 py-2.5 font-semibold text-warning" role="status" data-test="period-offline">{{ form.periodOffline.value || t(thisPeriod ? 'period.wentOfflineThis' : 'period.wentOfflineNext') }}</p>
             <div v-if="goneLine" class="grid gap-2 rounded-md bg-warning/10 px-3 py-2.5" role="status" data-test="period-gone">
               <p class="font-semibold text-warning">{{ goneLine }}</p>
               <Button type="button" variant="outline" size="sm" class="justify-self-start" @click="form.newEntry()">{{ t('period.enterAgain') }}</Button>

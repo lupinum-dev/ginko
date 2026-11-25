@@ -223,6 +223,7 @@
     "notAPeriodTask": "This task does not cover a week.",
     "periodTaken": "There is already an entry for the week from {from, date, ::MMMd} to {until, date, ::MMMd}.",
     "periodEntryRemoved": "This week's entry was removed meanwhile. Enter the week again if it is still missing.",
+    "periodOffline": "{named, select, yes {{who} took this week offline.} other {This week was taken offline.}}",
     "periodTurned": "The week has changed. These inputs were for another week; open the task again.",
     "ownForShape": "Name either an entry, or a task with the first day of its period.",
     "periodStartFixed": "The first day of an entry's week stays fixed. Make a new entry for another week.",

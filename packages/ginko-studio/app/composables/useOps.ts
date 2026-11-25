@@ -403,7 +403,7 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
      * One press of a period task (`repeats`, rule 3): the server finds or makes the period's entry and puts it online, or
      * makes a request. The message names the week by its days. `seen`: the entry the sheet showed and its rev, or null.
      */
-    async savePeriod(args: { task: string; period: string; end: string; fields: Record<string, Json | null>; seen: { entry: string; rev: number } | null; op: string }) {
+    async savePeriod(args: { task: string; period: string; end: string; fields: Record<string, Json | null>; seen: { entry: string; rev: number; lifeRev: number } | null; op: string }) {
       try {
         const result = await savePeriod.mutate({ site: site.value, opId: args.op, task: args.task, period: args.period, fields: args.fields, seen: args.seen })
         const days = { days: periodDays({ start: args.period, end: args.end }, language.value) }

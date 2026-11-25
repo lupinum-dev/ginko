@@ -16,7 +16,7 @@ const NEXT = '2026-11-30'
 
 type Person = 'owner' | 'cook'
 type Saved = { entry: Id<'entries'>; rev: number; change?: string; proposal?: Id<'proposals'> }
-type Seen = { entry: Id<'entries'>; rev: number } | null
+type Seen = { entry: Id<'entries'>; rev: number; lifeRev: number } | null
 
 async function periodSetup(opts: { repeats?: Partial<Repeats>; needsApproval?: boolean; taskFields?: string[]; grants?: string[]; now?: number } = {}) {
   vi.useFakeTimers()
@@ -68,7 +68,7 @@ async function periodSetup(opts: { repeats?: Partial<Repeats>; needsApproval?: b
   /** The owner makes an entry in the full editor (live with `publish: {}`). */
   const create = (weekOf: string, dish = 'Gulasch', publish: boolean = true) =>
     s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'weekly', data: { weekOf, dish }, ...(publish ? { publish: {} } : {}) }) as Promise<{ entry: Id<'entries'> }>
-  const seenOf = async (start: string): Promise<Seen> => { const e = await byStart(start); return e ? { entry: e._id, rev: e.rev } : null }
+  const seenOf = async (start: string): Promise<Seen> => { const e = await byStart(start); return e ? { entry: e._id, rev: e.rev, lifeRev: e.lifeRev } : null }
   /** Moves the clock to `time` (never back) and lets the runs that came due finish. */
   const advanceTo = async (time: number) => {
     vi.advanceTimersByTime(Math.max(0, time - Date.now()))
@@ -113,6 +113,32 @@ describe('rule 3: a period task works on its period only (state table, press)', 
     const s = await periodSetup()
     await s.create(THIS, 'Gulasch', publish)
     await s.press('cook', 'thisWeek', { dish: 'Knödel' }, await s.seenOf(THIS))
+    expect((await s.live()).map((r) => [(r.data as { dish: string }).dish, r.state ?? 'live'])).toEqual([['Knödel', 'live']])
+  })
+
+  // State D, its column "offline meanwhile" (P-4). Wrong behaviour caught: an unpublish moves no field rev, so the press
+  // of a sheet that still showed the week online saved it and put it back online unseen.
+  it('the entry was taken offline meanwhile: the press writes nothing and says who; a press that saw it offline saves and publishes', async () => {
+    const s = await periodSetup()
+    await s.create(THIS, 'Gulasch')
+    const seen = (await s.seenOf(THIS))!
+    await s.as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry: seen.entry, lifeRev: seen.lifeRev })
+    const offline = (await s.byStart(THIS))!
+    const error = await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel' }, seen))
+    expect([error.code, says(error, 'errors.periodOffline'), error.details?.lifeRev, await s.byStart(THIS)]).toEqual(['CHANGED_SINCE', true, offline.lifeRev, offline])
+    expect(error.details?.who).toMatchObject({ kind: 'member' })
+    await s.press('cook', 'thisWeek', { dish: 'Knödel' }, { ...seen, lifeRev: offline.lifeRev })
+    expect((await s.live()).map((r) => [(r.data as { dish: string }).dish, r.state ?? 'live'])).toEqual([['Knödel', 'live']])
+  })
+
+  // State C, its column "online meanwhile". Wrong behaviour caught: any other life state refuses the press, also the one
+  // it wanted (the week online).
+  it('a draft that went online meanwhile: the press saves it, no conflict', async () => {
+    const s = await periodSetup()
+    await s.create(THIS, 'Gulasch', false)
+    const seen = (await s.seenOf(THIS))!
+    await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: seen.entry, lifeRev: seen.lifeRev })
+    await s.press('cook', 'thisWeek', { dish: 'Knödel' }, seen)
     expect((await s.live()).map((r) => [(r.data as { dish: string }).dish, r.state ?? 'live'])).toEqual([['Knödel', 'live']])
   })
 
@@ -239,7 +265,7 @@ describe('number 3 and the bold rows: a person with other rights on an entry tha
     ['save', (s, e) => s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'weekly.thisWeek', entry: e._id, baseRev: e.rev, fields: { dish: 'Knödel' } })],
     ['publish', (s, e) => s.as.cook.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), task: 'weekly.thisWeek', entry: e._id, lifeRev: e.lifeRev })],
     ['remove', (s, e) => s.as.cook.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), task: 'weekly.thisWeek', entry: e._id, lifeRev: e.lifeRev })],
-    ['the period task with its id', (s, e) => s.press('cook', 'thisWeek', { dish: 'Knödel' }, { entry: e._id, rev: e.rev })],
+    ['the period task with its id', (s, e) => s.press('cook', 'thisWeek', { dish: 'Knödel' }, { entry: e._id, rev: e.rev, lifeRev: e.lifeRev })],
   ])('the holder of only thisWeek cannot %s next week\'s entry', async (_, call) => {
     const s = await periodSetup({ grants: ['weekly.thisWeek'] })
     await s.create(NEXT, 'Gulasch', false)
@@ -263,10 +289,10 @@ describe('number 3 and the bold rows: a person with other rights on an entry tha
     const made = await s.press('cook', 'nextWeek', { dish: 'Gulasch' })
     await s.advanceTo(at('2026-11-28') + 1000)
     await renewSession(s.t, 'cook')
-    const rev = (await s.byStart(NEXT))!.rev
+    const { rev, lifeRev } = (await s.byStart(NEXT))!
     await s.press('cook', 'nextWeek', { dish: 'Knödel' })
     expect([(await s.byStart(NEXT))!.rev, ((await s.byStart('2026-12-07'))!.data as { dish: string }).dish, made.entry]).toEqual([rev, 'Knödel', (await s.byStart(NEXT))!._id])
-    expect(await errorOf(s.press('cook', 'nextWeek', { dish: 'Schnitzel' }, { entry: made.entry, rev }))).toMatchObject({ code: 'CHANGED_SINCE' })
+    expect(await errorOf(s.press('cook', 'nextWeek', { dish: 'Schnitzel' }, { entry: made.entry, rev, lifeRev }))).toMatchObject({ code: 'CHANGED_SINCE' })
   })
 })
 
@@ -387,6 +413,19 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     await s.press('cook', 'thisWeek', { dish: 'Knödel' })
     const open = (await s.proposals()).filter((p) => p.status === 'open')
     expect([open.length, JSON.stringify(open[0]!.args).includes('Knödel'), (await s.live()).length]).toEqual([1, true, 0])
+  })
+
+  // State E, the yes after the week was taken offline (P-4). Wrong behaviour caught: the yes is refused like a press,
+  // though the person who says yes decides; or the request stores another shape of what the sheet saw.
+  it('the yes to a request on an online week that went offline since saves and publishes it', async () => {
+    const s = await periodSetup({ needsApproval: true })
+    await s.create(THIS, 'Gulasch')
+    const seen = (await s.seenOf(THIS))!
+    const asked = await s.press('cook', 'thisWeek', { dish: 'Knödel' }, seen)
+    expect((await s.proposals())[0]!.args).toMatchObject({ seen })
+    await s.as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry: seen.entry, lifeRev: seen.lifeRev })
+    await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! })
+    expect((await s.live()).map((r) => [(r.data as { dish: string }).dish, r.state ?? 'live'])).toEqual([['Knödel', 'live']])
   })
 
   // State E, open. Wrong behaviour caught: the sheet of a period task finds no waiting request (it has no entry to ask

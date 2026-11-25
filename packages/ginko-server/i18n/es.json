@@ -223,6 +223,7 @@
     "notAPeriodTask": "Esta tarea no corresponde a una semana.",
     "periodTaken": "Ya hay una entrada para la semana del {from, date, ::MMMd} al {until, date, ::MMMd}.",
     "periodEntryRemoved": "La entrada de esta semana se eliminó entretanto. Vuelve a introducir la semana si todavía falta.",
+    "periodOffline": "{named, select, yes {{who} ha retirado esta semana de la web.} other {Esta semana se ha retirado de la web.}}",
     "periodTurned": "La semana ha cambiado. Estos datos eran para otra semana; vuelve a abrir la tarea.",
     "ownForShape": "Indica una entrada o bien una tarea con el primer día de su periodo.",
     "periodStartFixed": "El primer día de la semana de una entrada no cambia. Crea una entrada nueva para otra semana.",

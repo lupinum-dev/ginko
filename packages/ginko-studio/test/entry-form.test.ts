@@ -664,7 +664,7 @@ describe('TaskSheet', () => {
       const draft = await periodSheet({ data: lastWeek.data, entry: { state: 'draft' } })
       expect(draft.get('[data-test="period-draft"]').text()).toBe('Entwurf, noch nicht auf der Website')
       await press(draft)
-      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: {}, seen: { entry: 'l1', rev: 5 } }]])
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: {}, seen: { entry: 'l1', rev: 5, lifeRev: 1 } }]])
       draft.unmount()
       calls.length = 0
       const online = await periodSheet({ data: lastWeek.data, entry: { state: 'live' } })
@@ -674,7 +674,7 @@ describe('TaskSheet', () => {
       await flushPromises()
       expect(calls).toEqual([])
       await press(online)
-      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: { note: { de: 'Ohne Suppe' } }, seen: { entry: 'l1', rev: 5 } }]])
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: { note: { de: 'Ohne Suppe' } }, seen: { entry: 'l1', rev: 5, lifeRev: 1 } }]])
       online.unmount()
     })
 
@@ -683,13 +683,13 @@ describe('TaskSheet', () => {
     test('someone entered the week meanwhile: the sheet says who, keeps the input, and the next press saves over that entry', async () => {
       const sheet = await periodSheet({ copyFrom: null })
       await sheet.get('#f-note').setValue('Mit Salat')
-      refuseNext = { code: 'CHANGED_SINCE', message: 'Für die Woche … gibt es schon einen Eintrag.', details: { entry: 'x9', rev: 3, data: { weekOf: '2026-11-30', note: { de: 'Mit Suppe' } }, who: { email: 'anna@example.com' } } }
+      refuseNext = { code: 'CHANGED_SINCE', message: 'Für die Woche … gibt es schon einen Eintrag.', details: { entry: 'x9', rev: 3, lifeRev: 2, data: { weekOf: '2026-11-30', note: { de: 'Mit Suppe' } }, who: { email: 'anna@example.com' } } }
       await press(sheet)
       expect([sheet.get('[data-test="period-taken"]').text(), noteOf(sheet), sheet.emitted('entry')]).toEqual(['anna@example.com hat diese Woche gerade eingetragen.', 'Mit Salat', [['x9']]])
       const keep = sheet.findAll('button').find((b) => b.text() === 'Meine Eingaben behalten')!
       await keep.trigger('click')
       await press(sheet)
-      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: expect.objectContaining({ note: { de: 'Mit Salat' } }), seen: { entry: 'x9', rev: 3 } }]])
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: expect.objectContaining({ note: { de: 'Mit Salat' } }), seen: { entry: 'x9', rev: 3, lifeRev: 2 } }]])
       sheet.unmount()
     })
 
@@ -705,12 +705,12 @@ describe('TaskSheet', () => {
       await tuesday.find('input').setValue('Kaspressknödel')
       await tuesday.findAll('button').find((b) => b.text() === 'Ja, stimmt')!.trigger('click')
       const theirs = { weekOf: '2026-11-30', note: { de: 'Mit Salat' }, days: week('Gulasch', 'Knödel', 'Risotto', 'Forelle', 'Palatschinken') }
-      refuseNext = { code: 'CHANGED_SINCE', message: 'Für die Woche … gibt es schon einen Eintrag.', details: { entry: 'x9', rev: 3, data: theirs } }
+      refuseNext = { code: 'CHANGED_SINCE', message: 'Für die Woche … gibt es schon einen Eintrag.', details: { entry: 'x9', rev: 3, lifeRev: 2, data: theirs } }
       await press(sheet)
       await sheet.findAll('button').find((b) => b.text() === 'Meine Eingaben behalten')!.trigger('click')
       calls.length = 0
       await press(sheet)
-      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', seen: { entry: 'x9', rev: 3 }, fields: { days: week('Gulasch', 'Kaspressknödel', 'Risotto', 'Forelle', 'Palatschinken') } }]])
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', seen: { entry: 'x9', rev: 3, lifeRev: 2 }, fields: { days: week('Gulasch', 'Kaspressknödel', 'Risotto', 'Forelle', 'Palatschinken') } }]])
       sheet.unmount()
     })
 
@@ -718,12 +718,27 @@ describe('TaskSheet', () => {
     // without putting it back online.
     test('the week went offline meanwhile: the sheet says so and the press publishes it again', async () => {
       const sheet = await periodSheet({ data: lastWeek.data, entry: { state: 'live' } })
-      await sheet.setProps({ entry: { ...(sheet.props('entry') as Entry), state: 'draft' } })
+      await sheet.setProps({ entry: { ...(sheet.props('entry') as Entry), state: 'draft', lifeRev: 2 } })
       expect([sheet.get('[data-test="period-offline"]').text(), sheet.get('#sheet-primary').text(), sheet.find('[data-test="period-draft"]').exists()]).toEqual([
         'Diese Woche ist inzwischen offline.', 'Für diese Woche wieder veröffentlichen', false,
       ])
       await press(sheet)
-      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: {}, seen: { entry: 'l1', rev: 5 } }]])
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: {}, seen: { entry: 'l1', rev: 5, lifeRev: 2 } }]])
+      sheet.unmount()
+    })
+
+    // The same column when the press arrives before the page saw the unpublish (P-4, check 2). Wrong behaviour caught:
+    // the refusal opens an empty conflict panel, or the next press sends the old life state again and is refused again.
+    test('a press refused because the week went offline: the sheet shows it offline with who, and the next press publishes it again', async () => {
+      const sheet = await periodSheet({ data: lastWeek.data, entry: { state: 'live' } })
+      await sheet.get('#f-note').setValue('Ohne Suppe')
+      refuseNext = { code: 'CHANGED_SINCE', key: 'errors.periodOffline', message: 'anna@example.com hat diese Woche offline genommen.', details: { entry: 'l1', rev: 5, lifeRev: 2, data: lastWeek.data, who: { email: 'anna@example.com' } } }
+      await press(sheet)
+      expect([sheet.get('[data-test="period-offline"]').text(), sheet.get('#sheet-primary').text(), sheet.findAll('button').some((b) => b.text() === 'Meine Eingaben behalten'), noteOf(sheet), calls]).toEqual([
+        'anna@example.com hat diese Woche offline genommen.', 'Für diese Woche wieder veröffentlichen', false, 'Ohne Suppe', [],
+      ])
+      await press(sheet)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: { note: { de: 'Ohne Suppe' } }, seen: { entry: 'l1', rev: 5, lifeRev: 2 } }]])
       sheet.unmount()
     })
 
