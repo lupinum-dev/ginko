@@ -251,9 +251,11 @@ async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<typeof 
   // The task's fixed values come with it, so its rights cover them (they were checked against `set` above).
   authorize(actor, schema, { task: args.task, brick: taskBrick, kind: 'edit', fields: roots.filter((r) => !Object.hasOwn(fixed, r)), entry })
   refuseOtherWeek(schema, args.task, taskBrick, args.fields)
-  // Rule 2 of `repeats`: the start of an entry that exists is fixed, for every door and for a dated change.
+  // Rule 2 of `repeats`: the start of an entry that exists is fixed once it is set, for every door and for a dated
+  // change. A draft saved without one may still get it (rule 1 then counts it, refuseSecondPlan).
   const repeats = repeatsOf(brick)
-  if (repeats && Object.hasOwn(args.fields, repeats.start) && !same(args.fields[repeats.start], (entry.data as Data)[repeats.start])) fail('INVALID', 'errors.periodStartFixed', undefined, { field: repeats.start })
+  const stored = repeats ? (entry.data as Data)[repeats.start] : undefined
+  if (repeats && stored !== undefined && Object.hasOwn(args.fields, repeats.start) && !same(args.fields[repeats.start], stored)) fail('INVALID', 'errors.periodStartFixed', undefined, { field: repeats.start })
 
   if (entry.deletedAt) fail('CHANGED_SINCE', 'errors.thisEntryDeletedSince', undefined, current(entry))
   // A base above the entry's revision was never read, so it cannot vouch for anything.
