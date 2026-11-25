@@ -618,6 +618,9 @@ describe('TaskSheet', () => {
         expect([sheet.get('[data-test="period-turned"]').text(), sheet.get('#sheet-primary').attributes('aria-disabled')]).toEqual([
           'Die Woche hat gewechselt. Diese Eingaben waren für die Woche vom 30. Nov.\u2009–\u20096. Dez. gedacht.Für die neue Woche übernehmen', 'true',
         ])
+        // P-10: the inactive press says why (a screen reader hears the turned line with it).
+        const why = sheet.get('#sheet-primary').attributes('aria-describedby')!.split(' ').map((id) => document.getElementById(id)?.textContent)
+        expect(why).toContain('Die Woche hat gewechselt. Diese Eingaben waren für die Woche vom 30. Nov.\u2009–\u20096. Dez. gedacht.')
         await press(sheet)
         expect(calls).toEqual([])
         await sheet.findAll('button').find((b) => b.text() === 'Für die neue Woche übernehmen')!.trigger('click')
@@ -756,6 +759,19 @@ describe('TaskSheet', () => {
       ])
       await press(sheet)
       expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: { note: { de: 'Ohne Suppe' } }, seen: { entry: 'l1', rev: 5, lifeRev: 2 } }]])
+      sheet.unmount()
+    })
+
+    // P-10. Wrong behaviour caught: after "Neu eintragen" on a draft that went to the trash, the sheet still says it
+    // edits a draft, and the focus stays on the button that is gone, so a keyboard user lands at the top of the page.
+    test('"Neu eintragen" on a removed draft: the draft line goes, and the focus is in the first field', async () => {
+      const sheet = await periodSheet({ data: lastWeek.data, entry: { state: 'draft' } })
+      refuseNext = { code: 'CHANGED_SINCE', message: 'Der Eintrag dieser Woche wurde inzwischen entfernt.', details: { entry: 'l1', rev: 5, deleted: true, data: lastWeek.data } }
+      await press(sheet)
+      await sheet.findAll('button').find((b) => b.text() === 'Neu eintragen')!.trigger('click')
+      await flushPromises()
+      const focused = document.activeElement
+      expect([sheet.find('[data-test="period-draft"]').exists(), sheet.get('[data-test="sheet-fields"]').element.contains(focused), focused?.tagName]).toEqual([false, true, 'INPUT'])
       sheet.unmount()
     })
 

@@ -224,7 +224,7 @@ watch([() => props.copyFrom, own, ownError], ([from]) => {
 }, { immediate: true })
 /** The period line under the title, by its days (decision 4): "Woche vom 30. Nov. bis 6. Dez." */
 const periodLine = computed(() => (sheetPeriod.value ? t('period.week', { days: periodDays(sheetPeriod.value, uiLocale.value) }) : ''))
-/** The sheet took its input over to the new period: the entry it opened on belongs to the old one. */
+/** The sheet no longer edits the entry it opened on: its input went to the new period, or to a new entry after "Neu eintragen". */
 const movedOn = ref(false)
 /** The line of a form that starts from the earlier week: "Übernommen von der Woche vom 23. bis 29. Nov. …". */
 const copiedLine = computed(() => {
@@ -445,6 +445,12 @@ function takeOverPeriod() {
   form.newEntry()
   document.getElementById('sheet-primary')?.focus()
 }
+/** "Neu eintragen" after the week's entry went to the trash: the press makes a new entry, and the focus goes to the first field (P-10). */
+function enterAgain() {
+  form.newEntry()
+  movedOn.value = true
+  nextTick(() => dialog.value?.querySelector<HTMLElement>('[data-test="sheet-fields"] :is(input, textarea, select, [contenteditable="true"]):not([type="hidden"]):not([disabled])')?.focus())
+}
 // The field shows on an online entry, and stays while it holds a day (also half typed) when the entry goes offline
 // meanwhile: the day is still sent, and the server's refusal for a draft says why nothing was saved (I2).
 const asksDay = computed(() => taskAsksDay.value && (taskEnds.value || publishStep.value || !!startsOn.value || startsOnBad.value))
@@ -588,7 +594,7 @@ const secondChange = computed(() => {
 })
 /** A press that changed nothing in a sheet without "Gilt ab" (today only, a holding exception): said by the button (L8). */
 const unchangedHere = computed(() => unchangedDay.value && (todayOnly.value || !!holdingEdit.value))
-const primaryDescribedBy = computed(() => [shrunk.value.length ? 'sheet-shrunk' : '', unchangedHere.value ? 'sheet-unchanged' : ''].filter(Boolean).join(' ') || undefined)
+const primaryDescribedBy = computed(() => [turnedLine.value ? 'period-turned-line' : '', shrunk.value.length ? 'sheet-shrunk' : '', unchangedHere.value ? 'sheet-unchanged' : ''].filter(Boolean).join(' ') || undefined)
 /** A today-only task: the values it sets, as the notices write them ("Nur heute: Aus"). */
 const taskSet = computed(() => ((props.task.kind === 'edit' ? props.task.set : undefined) ?? {}) as Data)
 const todayValues = computed(() => {
@@ -837,11 +843,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             <p v-if="wentOffline" class="rounded-md bg-warning/10 px-3 py-2.5 font-semibold text-warning" role="status" data-test="period-offline">{{ form.periodOffline.value || t(thisPeriod ? 'period.wentOfflineThis' : 'period.wentOfflineNext') }}</p>
             <div v-if="goneLine" class="grid gap-2 rounded-md bg-warning/10 px-3 py-2.5" role="status" data-test="period-gone">
               <p class="font-semibold text-warning">{{ goneLine }}</p>
-              <Button type="button" variant="outline" size="sm" class="justify-self-start" @click="form.newEntry()">{{ t('period.enterAgain') }}</Button>
+              <Button type="button" variant="outline" size="sm" class="justify-self-start" @click="enterAgain">{{ t('period.enterAgain') }}</Button>
             </div>
             <p v-else-if="isPeriod && !movedOn && entry?.state === 'draft' && !wentOffline" class="rounded-md bg-muted px-3 py-2.5 text-sm font-medium" data-test="period-draft">{{ t('period.draft') }}</p>
             <div v-if="turnedLine" class="grid gap-2 rounded-md bg-warning/10 px-3 py-2.5" role="status" data-test="period-turned">
-              <p class="font-semibold text-warning">{{ turnedLine }}</p>
+              <p id="period-turned-line" class="font-semibold text-warning">{{ turnedLine }}</p>
               <Button type="button" variant="outline" size="sm" class="justify-self-start" @click="takeOverPeriod">{{ t('period.takeOver') }}</Button>
             </div>
             <p v-if="copiedLine" class="rounded-md bg-muted px-3 py-2.5 text-sm" data-test="period-copied">{{ copiedLine }}</p>
