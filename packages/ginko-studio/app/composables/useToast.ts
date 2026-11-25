@@ -11,10 +11,14 @@ const TOAST_ID = 'ginko-toast'
 const DURATION = 8000
 const DURATION_WITH_ACTION = 20_000
 
+/** A sentence whose last word is a short form ("6. Jan.") ends with one full stop, not two; an ellipsis stays. */
+const oneFullStop = (text: string) => text.replace(/(?<!\.)\.\.$/, '.')
+
 export function useToast() {
-  const show = (text: string, options: { tone?: Toast['tone']; action?: ToastAction } = {}) => {
+  const show = (raw: string, options: { tone?: Toast['tone']; action?: ToastAction } = {}) => {
     // No text, no message: a call the person's own action stopped (OpError CANCELLED) has nothing to say.
-    if (!text) return
+    if (!raw) return
+    const text = oneFullStop(raw)
     const { action } = options
     let running = false
     const send = options.tone === 'err' ? toast.error : toast.success

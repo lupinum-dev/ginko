@@ -380,7 +380,7 @@
     "yearly": "Jedes Jahr wiederholen",
     "yearlyHint": "Gilt jedes Jahr an diesen Tagen.",
     "alreadyHolds": "Das gilt für diesen Eintrag schon jetzt ({values}). Die Änderung ändert auf der Website nichts, solange das so bleibt.",
-    "yearlyWhileHolding": "Diese Änderung gilt gerade und kommt jedes Jahr wieder. Das lässt sich jetzt nicht ausschalten; du kannst sie aufheben.",
+    "yearlyWhileHolding": "Diese Änderung gilt gerade und kommt jedes Jahr wieder. Das lässt sich jetzt nicht ausschalten; aufheben kannst du sie unter „{area}“.",
     "yearlyOnWhileHolding": "Diese Änderung gilt gerade. Ob sie jedes Jahr wiederkommt, lässt sich erst ändern, wenn sie vorbei ist.",
     "yearlyTooLong": "Eine Änderung, die jedes Jahr wiederkommt, muss kürzer als ein Jahr sein.",
     "yearlyLeapDay": "Den 29. Februar gibt es nicht jedes Jahr. Wähle weitere Tage dazu oder schalte „Jedes Jahr wiederholen“ aus.",

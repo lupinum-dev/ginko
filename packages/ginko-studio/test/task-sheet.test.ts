@@ -1793,6 +1793,9 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
 
   // Row "same start again", holds. Wrong behaviour caught: the switch of a holding season can be switched off (the paper
   // keeps it: no "only this year"), with no word why; or the save sends a one-off change.
+  // Round O6: the sentence names where the change can be cancelled, by the label the navigation shows (the sheet has no
+  // "Änderung aufheben").
+  const LOCKED = 'Diese Änderung gilt gerade und kommt jedes Jahr wieder. Das lässt sich jetzt nicht ausschalten; aufheben kannst du sie unter „Inhalte“.'
   test('"Bearbeiten" on a holding season: the switch stays on, a sentence says why; the save keeps yearly', async () => {
     datedRows.value = [row({ id: 'd2', from: inDays(-5), until: inDays(20), holds: true })]
     const wrapper = mountTask(0)
@@ -1800,7 +1803,7 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     await flushPromises()
     await wrapper.findAll('button').find((b) => b.text() === 'Bearbeiten')!.trigger('click')
     await flushPromises()
-    expect([checked(wrapper), wrapper.get('#sheet-yearly').attributes('disabled') !== undefined, wrapper.text().includes(catalog.dated.yearlyWhileHolding), value(wrapper, '#sheet-name')]).toEqual(['true', true, true, 'Sommer'])
+    expect([checked(wrapper), wrapper.get('#sheet-yearly').attributes('disabled') !== undefined, wrapper.text().includes(LOCKED), value(wrapper, '#sheet-name')]).toEqual(['true', true, true, 'Sommer'])
     await wrapper.get('#sheet-until').setValue(inDays(30))
     await press(wrapper, footer(wrapper)[0]!)
     await flushPromises()
