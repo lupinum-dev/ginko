@@ -5,9 +5,8 @@ import { labelOf } from './labels.ts'
 import { bare, DEFAULT_LOCALE, msg, type CoreKey, type Described, type Msg } from './messages.ts'
 import { roundedMb, type UploadType } from './uploads.ts'
 import { SLUG_PATTERN } from './slug.ts'
-import { weekStartField } from './stale.ts'
 import { isPeriodStart } from './periods.ts'
-import { startOfWeek, weekInfo, type SiteWeek } from './time.ts'
+import type { SiteWeek } from './time.ts'
 import type { Brick, Field, FileField, Fields, Issue, Json, Locale, MarkdownField, Schema } from './types.ts'
 
 /**
@@ -115,8 +114,8 @@ export async function validate(schema: Schema, brickKey: string, data: unknown, 
 interface RuleIssue { issue: Issue; touches: string[] }
 
 /**
- * The rules that span fields of a brick: times in order (`after`); the field that holds a week start
- * (`weekStartField`) holds the first day of a week of the site (a week stored as a Thursday never shows).
+ * The rules that span fields of a brick: times in order (`after`); the start of an entry of a brick with `repeats`
+ * holds the first day of a week of the site (a week stored as a Thursday never shows).
  */
 function ruleIssues(schema: Schema, brick: Brick, data: unknown): RuleIssue[] {
   if (!isRecord(data)) return []
@@ -128,11 +127,6 @@ function ruleIssues(schema: Schema, brick: Brick, data: unknown): RuleIssue[] {
     const rows = data[name]
     if (field.type !== 'rows' || !isRecord(rows)) continue
     for (const [key, row] of Object.entries(rows)) if (isRecord(row)) out.push(...timeOrderIssues(field.of, row, `${name}.${key}.`, main))
-  }
-  const week = weekStartField(brick)
-  const start = week ? data[week] : undefined
-  if (week && isDate(start) && startOfWeek(start, weekInfo(schema.week)) !== start) {
-    out.push({ issue: issue(week, 'NOT_WEEK_START', 'notWeekStart', { label: shown(brick.fields[week]!, main) }), touches: [week] })
   }
   // A brick with `repeats` (slice 5): the start of an entry is the first day of its period (only weeks are built, so the
   // week's sentence says it).

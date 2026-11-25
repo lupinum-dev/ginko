@@ -409,7 +409,7 @@ describe('import of a backup made before a row was retired', () => {
     const day = (dish: string) => ({ dish: { de: dish }, allergens: [] })
     const days = { mo: day('Suppe'), tu: day('Gulasch'), we: day('Strudel'), th: day('Knödel'), fr: day('Fisch'), sa: day('Alt') }
     const result = await s.t.mutation(internal.seed.importExport, {
-      site: 'restaurant', files: [], entries: [{ id: 'plan-kw50', brick: 'lunchPlans', kind: 'item', order: 2, data: { weekOf: '2026-12-07', days }, prints: {}, rev: 1 }],
+      site: 'restaurant', files: [], entries: [{ id: 'plan-kw50', brick: 'lunch', kind: 'item', order: 2, data: { weekOf: '2026-12-07', days }, prints: {}, rev: 1 }],
     })
     expect([result.warnings, result.firstWarning]).toEqual([1, expect.objectContaining({ id: 'plan-kw50', path: 'days.sa', key: 'issues.unknownRow' })])
     const [, id] = result.ids[0]!

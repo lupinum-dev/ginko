@@ -180,5 +180,5 @@ it('a bootstrapped site takes its first release through the CLI path', async () 
   expect(outcome).toMatchObject({ deploy: true, schemaRev: 2 })
   const site = (await s.t.run((ctx) => ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'linde')).unique()))!
   const singles = (await s.t.run((ctx) => ctx.db.query('entries').collect())).filter((e) => e.site === site._id).map((e) => e.brick).sort()
-  expect(singles).toEqual(['contact', 'gallery', 'hours', 'legal', 'lunch', 'seo'])
+  expect(singles).toEqual(['contact', 'gallery', 'hours', 'legal', 'seo'])
 })

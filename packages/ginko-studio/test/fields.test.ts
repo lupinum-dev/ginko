@@ -411,30 +411,6 @@ describe('choices', () => {
   })
 })
 
-describe('week fields', () => {
-  // Wrong behaviour caught: "Nächste Woche planen" offered this week (which hides the main menu), and a week picked as
-  // a Thursday was stored as one, so it never showed.
-  test('a planned week offers next week and the week after, and a picked Thursday becomes its Monday', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-10-14T10:00:00Z'))
-    try {
-      const value = shallowRef<Json | undefined>(undefined)
-      const wrapper = mount(defineComponent({
-        setup: () => () => h(GinkoFieldDate, { id: 'f-week', modelValue: value.value, invalid: false, weeks: [1, 2], 'onUpdate:modelValue': (v: Json | undefined) => { value.value = v } }),
-      }), { global: { provide: { 'ginko:week': ref({ firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }) } } })
-      expect(wrapper.findAll('button').map((b) => b.text())).toEqual(['Nächste Woche', 'Übernächste Woche'])
-      await wrapper.findAll('button')[1]!.trigger('click')
-      expect(value.value).toBe('2026-10-26')
-      await wrapper.get('input').setValue('2026-10-22')
-      await wrapper.get('input').trigger('blur')
-      expect(value.value).toBe('2026-10-19')
-      expect((wrapper.get('input').element as HTMLInputElement).value).toBe('2026-10-19')
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-})
-
 describe('a period field', () => {
   // Wrong behaviour caught: a period with only its end typed was sent as { from: '', to } and refused as "no valid
   // period", so a draft could not keep it (F13).

@@ -1,14 +1,14 @@
 // Entry operations (SPEC 4.2). `save` is the reference for the shared flow of SPEC 4.1:
 // actor → repeated op → load → may they → precondition → check → write → record op.
 import type { Brick, CollectionBrick, Field, Fields, Json, Label, Locale } from '@lupinum/ginko'
-import { changeRefusal, dataOn, isDate, blockedSlugs, effectiveMax, nameBase, nameSource, numberedName, SLUG_PATTERN, entryBytes, fitsBudget, isTranslatable, labelOf as labelIn, leavesOf, listHaystack, listSort, deletesEnded, shownOn, liveFrom, resolveToken, searchable, sha256, slugBases, slugify, sortEntries, SITE_BUDGET, slugKeyOf, todayIn, treeFields, treeOf, uniqueSlug, urlsFor, validate, shownUntil, weeklyTask, withPublishedOn, planDay, entryPeriod, type Period, type Repeats, type Schema, type StoredEntry, type ValidationResult } from '@lupinum/ginko/internal'
+import { changeRefusal, dataOn, isDate, blockedSlugs, effectiveMax, nameBase, nameSource, numberedName, SLUG_PATTERN, entryBytes, fitsBudget, isTranslatable, labelOf as labelIn, leavesOf, listHaystack, listSort, deletesEnded, shownOn, searchable, sha256, slugBases, slugify, sortEntries, SITE_BUDGET, slugKeyOf, todayIn, treeFields, treeOf, uniqueSlug, urlsFor, validate, shownUntil, withPublishedOn, planDay, entryPeriod, type Period, type Repeats, type Schema, type StoredEntry, type ValidationResult } from '@lupinum/ginko/internal'
 import { paginationOptsValidator } from 'convex/server'
 import { ConvexError, v, type ObjectType } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import type { StopReason } from './schema'
 import { internal } from './_generated/api'
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
-import { actorFor, authorize, authorizeWriter, byOf, checkRev, createdBy, entryOf, fail, idempotent, SYSTEM, taskBrickOf, type Actor, type By } from './lib/access'
+import { actorFor, authorize, authorizeWriter, byOf, checkRev, createdBy, entryOf, fail, idempotent, SYSTEM, type Actor, type By } from './lib/access'
 import { periodFields, periodOfTask, periodParams, periodStartOf, periodTaskOf, repeatsOf, requestPeriod } from './lib/periods'
 import { fieldLabelAt, fileIdsOf, mergeField, newOrder, nextPrints, refIdsIn, rootOf, treesOf, withoutLocale, type Data, type Prints } from './lib/content'
 import { labeler, type Who } from './lib/names'
@@ -154,41 +154,22 @@ function saveMsg(schema: Schema, brick: Schema['bricks'][string], entry: Doc<'en
 }
 
 /**
- * The weekly task (`weeklyTask`, "this week's lunch") always covers the current week: a week start it writes must be
- * today's work week in the site's time zone. Checked on every save, so a proposal made last week and approved after
- * the week changed goes stale instead of moving the website's week.
+ * Rule 1 of `repeats`: a brick with `repeats` holds at most one entry per period, counted over drafts, planned and online
+ * entries; the trash does not count. Checked on every write that can put an entry on a period: create, save, restore,
+ * revert and undo. `self` is the entry being written, `changed` its changed fields (a write that keeps the start is not
+ * checked). A create or save is refused at the start field, so the Studio's form shows it there; a restore or undo has
+ * no form, so its message says it (`whole`).
  */
-function refuseOtherWeek(schema: Schema, task: string | undefined, taskBrick: string, fields: Record<string, unknown>) {
-  const brick = Object.hasOwn(schema.bricks, taskBrick) ? schema.bricks[taskBrick] : undefined
-  const weekly = brick ? weeklyTask(brick) : undefined
-  if (!weekly || task !== `${taskBrick}.${weekly.task.id}` || !Object.hasOwn(fields, weekly.field)) return
-  if (fields[weekly.field] !== resolveToken('@workWeek', schema.timeZone, schema.week)) fail('INVALID', 'errors.weeklyTaskThisWeek', undefined, { field: weekly.field })
-}
-
-/**
- * A collection that plans a single ahead (`plans`) holds one entry per week: a second plan for the same week would
- * never show (the site takes the first). Checked on every write that can put a plan on a week: create, save, restore
- * and undo. `self` is the entry being written, `changed` its changed fields (a write that keeps the week is not
- * checked); the trash does not count. A create or save is refused at the week field, so the Studio's form shows it
- * there; a restore or undo has no form, so its message says it (`whole`).
- */
-async function refuseSecondPlan(ctx: QueryCtx, actor: Actor, brickKey: string, brick: Brick, data: Data, o: { self?: Id<'entries'>; changed?: readonly string[]; whole?: boolean } = {}) {
-  // A brick with `repeats` holds one entry per period (rule 1), counted over drafts, planned and online entries.
+async function refuseSecondEntry(ctx: QueryCtx, actor: Actor, brickKey: string, brick: Brick, data: Data, o: { self?: Id<'entries'>; changed?: readonly string[]; whole?: boolean } = {}) {
   const repeats = repeatsOf(brick)
-  const field = repeats?.start ?? (brick.kind === 'collection' ? brick.plans?.field : undefined)
-  if (!field || data[field] === undefined || (o.changed && !o.changed.includes(field))) return
-  const rows = await rowsOf(ctx, actor.site._id, brickKey)
-  if (repeats) {
-    const schema = actor.site.schema as Schema
-    const period = entryPeriod(repeats, schema.week, data)
-    if (!period || !rows.some((r) => r._id !== o.self && !r.deletedAt && periodStartOf(schema, repeats, r) === period.start)) return
-    const { params, days } = periodParams(period)
-    const issue = { path: field, code: 'periodTaken', key: 'errors.periodTaken', params, message: t(DEFAULT_LOCALE, 'errors.periodTaken', params) }
-    fail('INVALID', o.whole ? 'errors.periodTaken' : 'errors.pleaseCheckMarkedFields', o.whole ? params : undefined, { errors: [issue], ...days })
-  }
-  if (!rows.some((r) => r._id !== o.self && !r.deletedAt && same((r.data as Data)[field], data[field]))) return
-  const issue = { path: field, code: 'weekAlreadyPlanned', key: 'errors.weekAlreadyPlanned', message: t(DEFAULT_LOCALE, 'errors.weekAlreadyPlanned') }
-  fail('INVALID', o.whole ? 'errors.weekAlreadyPlanned' : 'errors.pleaseCheckMarkedFields', undefined, { errors: [issue] })
+  const field = repeats?.start
+  if (!repeats || !field || data[field] === undefined || (o.changed && !o.changed.includes(field))) return
+  const schema = actor.site.schema as Schema
+  const period = entryPeriod(repeats, schema.week, data)
+  if (!period || !(await rowsOf(ctx, actor.site._id, brickKey)).some((r) => r._id !== o.self && !r.deletedAt && periodStartOf(schema, repeats, r) === period.start)) return
+  const { params, days } = periodParams(period)
+  const issue = { path: field, code: 'periodTaken', key: 'errors.periodTaken', params, message: t(DEFAULT_LOCALE, 'errors.periodTaken', params) }
+  fail('INVALID', o.whole ? 'errors.periodTaken' : 'errors.pleaseCheckMarkedFields', o.whole ? params : undefined, { errors: [issue], ...days })
 }
 
 /**
@@ -246,13 +227,11 @@ async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<typeof 
   for (const leaf of confirm) liveField(brick, rootOf(leaf))
   // Confirmed leaves count like a change of their root field: rights and conflicts (SPEC 3).
   const roots = [...new Set([...Object.keys(args.fields), ...confirm.map(rootOf)])]
-  // A planned week is edited with the weekly task of the single it stands in for (`taskBrickOf`).
-  const taskBrick = taskBrickOf(schema, args.task, entry)
+  const taskBrick = entry.brick
   // The task's fixed values come with it, so its rights cover them (they were checked against `set` above).
   authorize(actor, schema, { task: args.task, brick: taskBrick, kind: 'edit', fields: roots.filter((r) => !Object.hasOwn(fixed, r)), entry })
-  refuseOtherWeek(schema, args.task, taskBrick, args.fields)
   // Rule 2 of `repeats`: the start of an entry that exists is fixed once it is set, for every door and for a dated
-  // change. A draft saved without one may still get it (rule 1 then counts it, refuseSecondPlan).
+  // change. A draft saved without one may still get it (rule 1 then counts it, refuseSecondEntry).
   const repeats = repeatsOf(brick)
   const stored = repeats ? (entry.data as Data)[repeats.start] : undefined
   if (repeats && stored !== undefined && Object.hasOwn(args.fields, repeats.start) && !same(args.fields[repeats.start], stored)) fail('INVALID', 'errors.periodStartFixed', undefined, { field: repeats.start })
@@ -325,7 +304,7 @@ async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<typeof 
   // A planned draft goes online at its time without a person: a save that leaves it failing the full check is refused
   // now, not stopped then (D101). The person fills the field or cancels the plan first.
   if (stateOf(entry) === 'draft' && entry.publishAt !== undefined) refuseOnlineErrors(await onlineErrors(ctx, actor.site._id, schema, { brick: entry.brick, data }, planDay(schema, entry.publishAt)))
-  await refuseSecondPlan(ctx, actor, entry.brick, brick, data, { self: entry._id, changed })
+  await refuseSecondEntry(ctx, actor, entry.brick, brick, data, { self: entry._id, changed })
   await checkNewFiles(ctx, actor.site._id, brick.fields, before, data)
   // A draft and unpublished changes are not online yet: their links are checked when they go live. A planned draft's new
   // links are checked now against its time (D106), so the plan does not stop at night for a link this save added.
@@ -361,9 +340,7 @@ async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<typeof 
   if (held && lateDay === undefined) await dropPendingRoots(ctx, schema, held, changed)
   // What the other languages show now (the Studio's message after saving); a draft is not on the website.
   const translation = stateOf(entry) === 'draft' ? [] : translationNotes(schema, entry.brick, { _id: entry._id, data, prints }, before, changed, locale)
-  // A week planned ahead shows later than "in about a minute": the Studio says from when.
-  const from = stateOf(entry) === 'live' ? liveFrom(schema, entry.brick, data, todayIn(schema.timeZone)) : undefined
-  return { entry: entry._id, rev: written.rev, contentRev: written.contentRev, change: written.change, warnings: warnings as unknown as Json, translation, ...(from ? { liveFrom: from } : {}) }
+  return { entry: entry._id, rev: written.rev, contentRev: written.contentRev, change: written.change, warnings: warnings as unknown as Json, translation }
 }
 
 /**
@@ -607,7 +584,7 @@ async function pendingPlan(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>
   const live = entry.data as Data
   const { errors } = await validate(schema, entry.brick, data, { mode: 'patch', changed: new Set(roots), ...(await lookupsFor(ctx, actor.site._id, brick.fields, data)) })
   if (errors.length) fail('INVALID', 'errors.pleaseCheckMarkedFields', undefined, { errors: errors as unknown as Json })
-  await refuseSecondPlan(ctx, actor, entry.brick, brick, data, { self: entry._id, changed: roots })
+  await refuseSecondEntry(ctx, actor, entry.brick, brick, data, { self: entry._id, changed: roots })
   await checkNewFiles(ctx, actor.site._id, brick.fields, live, data)
   await checkNewLinks(ctx, actor.site, [{ entry, fields: brick.fields, before: live, after: data }])
   // A foreign address made while saving goes online now: still free, or the next free one.
@@ -672,7 +649,7 @@ async function publishPending(ctx: MutationCtx, actor: Actor, entry: Doc<'entrie
   const held = await pendingOf(ctx, entry._id)
   if (!held) fail('INVALID', 'errors.entryAlreadyOnline', undefined, lifeStateOf(entry))
   // Publishing puts every waiting field online: the person needs the right to change each of them, as for a save.
-  authorize(actor, schema, { task: args.task, brick: taskBrickOf(schema, args.task, entry), kind: 'edit', fields: Object.keys(held.fields), entry })
+  authorize(actor, schema, { task: args.task, brick: entry.brick, kind: 'edit', fields: Object.keys(held.fields), entry })
   if (args.rev !== undefined && args.rev !== entry.rev) fail('CHANGED_SINCE', 'errors.entryChangedMeanwhile', undefined, lifeStateOf(entry))
   if (args.at !== undefined) fail('INVALID', 'errors.liveTakesDay')
   const lateDay = args.from !== undefined && actor.approvedBy !== undefined && args.from <= todayIn(schema.timeZone)
@@ -739,7 +716,7 @@ export async function discardAs(ctx: MutationCtx, actor: Actor, args: ObjectType
     const held = await pendingOf(ctx, entry._id)
     if (!held) fail('INVALID', 'errors.noUnpublishedChanges')
     const roots = Object.keys(held.fields)
-    authorize(actor, schema, { task: args.task, brick: taskBrickOf(schema, args.task, entry), kind: 'edit', fields: roots, entry })
+    authorize(actor, schema, { task: args.task, brick: entry.brick, kind: 'edit', fields: roots, entry })
     if (args.rev !== undefined && args.rev !== entry.rev) fail('CHANGED_SINCE', 'errors.someoneChangedMeanwhile', undefined, current(entry))
     await dropPending(ctx, held)
     // Open forms that show the unpublished values see a conflict, as after a save.
@@ -768,7 +745,7 @@ export async function undoAs(ctx: MutationCtx, actor: Actor, args: ObjectType<ty
     const schema = actor.site.schema as Schema
     const brick = brickOf(schema, entry)
     const roots = change.fields ?? []
-    const taskBrick = taskBrickOf(schema, args.task, entry)
+    const taskBrick = entry.brick
     authorize(actor, schema, { task: args.task, brick: taskBrick, kind: 'edit', fields: roots, entry })
     refuseDirectWrite(actor, taskBrick, args.task)
     await refuseAgentUndo(ctx, actor, entry)
@@ -800,7 +777,7 @@ export async function undoAs(ctx: MutationCtx, actor: Actor, args: ObjectType<ty
     // An undo of a planned draft is held to the full check, as a save is (D101).
     if (stateOf(entry) === 'draft' && entry.publishAt !== undefined) refuseOnlineErrors(await onlineErrors(ctx, actor.site._id, schema, { brick: entry.brick, data }, planDay(schema, entry.publishAt)))
     // Moving a plan back to a week that was planned again since would hide one of the two.
-    await refuseSecondPlan(ctx, actor, entry.brick, brick, data, { self: entry._id, changed: roots, whole: true })
+    await refuseSecondEntry(ctx, actor, entry.brick, brick, data, { self: entry._id, changed: roots, whole: true })
     await checkNewFiles(ctx, actor.site._id, brick.fields, entry.data as Data, data)
     if (stateOf(entry) === 'live') await checkNewLinks(ctx, actor.site, [{ entry, fields: brick.fields, before: entry.data as Data, after: data }])
     else if (entry.publishAt !== undefined) await checkNewLinks(ctx, actor.site, [{ entry, fields: brick.fields, before: entry.data as Data, after: data }], entry.publishAt)
@@ -869,32 +846,23 @@ function revertFields(brick: Brick | undefined, touched: string[], data: Data, n
   return fields
 }
 
-/**
- * What a revert through `task` writes: `revertFields`, minus the week a weekly task is fixed to. Through the weekly task
- * the version's values come back for this week: the task always covers it (`refuseOtherWeek`). `revert` saves exactly
- * these and `versionAt` shows exactly these, so the preview never promises a week change the save will not make.
- */
-function revertWrites(schema: Schema, entry: Doc<'entries'>, touched: string[], data: Data, now: Data, task: string | undefined): Record<string, Json> {
+/** What a revert writes (`revertFields`): `revert` saves exactly these and `versionAt` shows exactly these. */
+function revertWrites(schema: Schema, entry: Doc<'entries'>, touched: string[], data: Data, now: Data): Record<string, Json> {
   const brick = Object.hasOwn(schema.bricks, entry.brick) ? schema.bricks[entry.brick] : undefined
-  const fields = revertFields(brick, touched, data, now)
-  const taskBrick = taskBrickOf(schema, task, entry)
-  const weekly = Object.hasOwn(schema.bricks, taskBrick) ? weeklyTask(schema.bricks[taskBrick]!) : undefined
-  if (weekly && task === `${taskBrick}.${weekly.task.id}`) delete fields[weekly.field]
-  return fields
+  return revertFields(brick, touched, data, now)
 }
 
 /**
  * The entry right after a change (`data`; `fields` names the ones a later change touched), plus `diff`: what going
  * back to it changes, field by field, with now as `before` and that version as `after`. Empty: it is the current
  * version. One answer for the Studio (`versionAt`, shown before the person confirms) and the agent door
- * (`ginko_version_at`), for an actor already known (SPEC 16). With the `task` the revert will use, the diff leaves out
- * what that task keeps (the week of the weekly task, `revertWrites`).
+ * (`ginko_version_at`), for an actor already known (SPEC 16).
  */
 export async function versionAtAs(ctx: QueryCtx, actor: Actor, args: { entry: string; change: string; task?: string | undefined }) {
   const { entry, change, data, touched, now } = await versionOf(ctx, actor, args.entry, args.change)
   const schema = actor.site.schema as Schema
   const brick = Object.hasOwn(schema.bricks, entry.brick) ? schema.bricks[entry.brick] : undefined
-  const fields = revertWrites(schema, entry, touched, data, now, args.task)
+  const fields = revertWrites(schema, entry, touched, data, now)
   const pick = (from: Data) => Object.fromEntries(Object.keys(fields).filter((root) => from[root] !== undefined).map((root) => [root, from[root]!]))
   return { entry: entry._id, change: change._id, at: change.at, data, fields: touched, diff: diffFields(brick?.fields, pick(now), pick(data), schema.locales[0]!, schema.week) }
 }
@@ -919,7 +887,7 @@ export async function revertAs(ctx: MutationCtx, actor: Actor, args: ObjectType<
     if (entry.deletedAt) fail('INVALID', 'errors.entryDeletedRestoreFirst')
     const schema = actor.site.schema as Schema
     const brick = brickOf(schema, entry)
-    const fields = revertWrites(schema, entry, touched, data, now, args.task)
+    const fields = revertWrites(schema, entry, touched, data, now)
     if (!Object.keys(fields).length) {
       const unchanged: Unchanged = { entry: entry._id, rev: entry.rev, contentRev: actor.site.contentRev, warnings: [] }
       return unchanged
@@ -1169,7 +1137,7 @@ export async function createAs(ctx: MutationCtx, actor: Actor, args: ObjectType<
     // warnings. Online at once or planned, it is checked in full.
     const { errors, warnings } = await validate(schema, args.brick, withPublishedOn(schema, args.brick, data, planDay(schema, at)), { mode: draft && at === undefined ? 'draft' : 'create', ...(await lookupsFor(ctx, actor.site._id, brick.fields, data)) })
     if (errors.length) fail('INVALID', 'errors.pleaseCheckMarkedFields', undefined, { errors: errors as unknown as Json })
-    await refuseSecondPlan(ctx, actor, args.brick, brick, data)
+    await refuseSecondEntry(ctx, actor, args.brick, brick, data)
 
     const rows = await rowsOf(ctx, actor.site._id, args.brick)
     const removing = roomPlan(actor, brick, rows)
@@ -1232,9 +1200,7 @@ export async function createAs(ctx: MutationCtx, actor: Actor, args: ObjectType<
 
     // What the other languages show of the new entry (the Studio's message after saving); a draft is not on the website.
     const translation = draft ? [] : translationNotes(schema, args.brick, { _id: entry, data, prints }, {}, Object.keys(brick.fields))
-    // A new planned week shows from its first day; the Studio says from when.
-    const from = draft ? undefined : liveFrom(schema, args.brick, data, todayIn(schema.timeZone))
-    return { entry, rev: 1, contentRev: c.contentRev, state: draft ? 'draft' : 'live', ...(at === undefined ? {} : { publishAt: at }), translation, ...(from ? { liveFrom: from } : {}), warnings: warnings as unknown as Json }
+    return { entry, rev: 1, contentRev: c.contentRev, state: draft ? 'draft' : 'live', ...(at === undefined ? {} : { publishAt: at }), translation, warnings: warnings as unknown as Json }
   }
   return opts.inner ? await run() : await idempotent(ctx, actor, args, run)
 }
@@ -1471,7 +1437,7 @@ export const restore = mutation({
       const live = rows.filter((r) => !r.deletedAt).length
       if (brick.max !== undefined && live >= brick.max) fail('INVALID', 'errors.collectionFull', { max: brick.max }, { max: brick.max })
       // A plan whose week was planned again while it was in the trash would hide one of the two.
-      await refuseSecondPlan(ctx, actor, entry.brick, brick, entry.data as Data, { whole: true })
+      await refuseSecondEntry(ctx, actor, entry.brick, brick, entry.data as Data, { whole: true })
       const c = countersOf(actor.site)
       if (c.entryCount >= BUDGET.entries) fail('TOO_LARGE', 'errors.siteEntryLimitReached')
       // The trash does not count toward the site's budget, so a restore needs room for the entry again.

@@ -329,40 +329,39 @@ describe('rejecting and withdrawing', () => {
 })
 
 describe('the author follows up on their own proposal', () => {
-  /** The cook's note on this week's lunch, through the weekly task (it needs approval in the restaurant). */
-  const cookNote = (s: Setup, de: string) =>
-    s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'lunch.lunchWeek', entry: s.entries.lunch!, baseRev: 1, fields: { note: { de } } }) as Promise<Proposed>
+  /** The cook's price of the Frittatensuppe, through a task that needs approval. */
+  const cookNote = (s: Setup, amount: number) => s.cookPrice(s.frittaten, amount) as Promise<Proposed>
 
-  // Wrong behaviour caught: sending the week again left two open proposals of the cook for the same week, and approving
+  // Wrong behaviour caught: sending the price again left two open proposals of the cook for the same entry, and approving
   // one made the other stale.
   it('a second save through the same task replaces the author\'s open proposal on that entry, and only that one', async () => {
     const s = await approvalSetup()
-    const first = await cookNote(s, 'Suppe inklusive')
+    const first = await cookNote(s, 450)
     const other = (await s.cookPrice(s.saibling, 1450)) as Proposed
-    const second = await cookNote(s, 'Suppe und Salat inklusive')
+    const second = await cookNote(s, 470)
     expect(await s.proposalRow(first.proposal)).toMatchObject({ status: 'withdrawn', decidedBy: people.cook })
     expect([(await s.proposalRow(second.proposal))!.status, (await s.proposalRow(other.proposal))!.status]).toEqual(['open', 'open'])
   })
 
-  // Wrong behaviour caught: after sending, the cook's sheet showed the old week, so he thought nothing was saved; a
+  // Wrong behaviour caught: after sending, the cook's sheet showed the old value, so he thought nothing was saved; a
   // rejection was a dead end; an old rejection stayed on top of Verlauf after he sent the fix or the owner changed it.
   it('ownFor gives the open proposal, then the rejection with its reason, until a newer proposal or a change of those fields', async () => {
     const s = await approvalSetup()
-    const own = () => s.as.cook.query(api.proposals.ownFor, { site: 'restaurant', entry: s.entries.lunch! })
+    const own = () => s.as.cook.query(api.proposals.ownFor, { site: 'restaurant', entry: s.frittaten })
     const rejected = async () => (await s.as.cook.query(api.proposals.mine, { site: 'restaurant' })).rejected.map((p) => p.proposal)
-    const first = await cookNote(s, 'Suppe inklusive')
-    expect(await own()).toMatchObject({ proposal: first.proposal, status: 'open', task: 'lunch.lunchWeek', fields: { note: { de: 'Suppe inklusive' } } })
+    const first = await cookNote(s, 450)
+    expect(await own()).toMatchObject({ proposal: first.proposal, status: 'open', task: 'menu.price', fields: { price: { amount: 450 } } })
     await s.as.owner.mutation(api.proposals.reject, { proposal: first.proposal, reason: 'Bitte mit Preis.' })
     expect(await own()).toMatchObject({ proposal: first.proposal, status: 'rejected', reason: 'Bitte mit Preis.', decidedBy: { kind: 'member' } })
     expect(await rejected()).toEqual([first.proposal])
 
-    const second = await cookNote(s, 'Suppe inklusive, 12 Euro')
+    const second = await cookNote(s, 520)
     expect(await own()).toMatchObject({ proposal: second.proposal, status: 'open' })
     expect(await rejected()).toEqual([])
 
     await s.as.owner.mutation(api.proposals.reject, { proposal: second.proposal, reason: 'Zu teuer.' })
     expect(await rejected()).toEqual([second.proposal])
-    await s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: s.entries.lunch!, baseRev: 1, fields: { note: { de: 'Suppe inklusive, 11 Euro' } } })
+    await s.ownerPrice(s.frittaten, 490)
     expect(await own()).toBeNull()
     expect(await rejected()).toEqual([])
   })
@@ -371,30 +370,30 @@ describe('the author follows up on their own proposal', () => {
   // sending it again proposed the old value over the newer one with a fresh base, which no longer goes stale.
   it('ownFor says when an open proposal no longer fits', async () => {
     const s = await approvalSetup()
-    const own = () => s.as.cook.query(api.proposals.ownFor, { site: 'restaurant', entry: s.entries.lunch! })
-    await cookNote(s, 'Suppe inklusive')
+    const own = () => s.as.cook.query(api.proposals.ownFor, { site: 'restaurant', entry: s.frittaten })
+    await cookNote(s, 450)
     expect(await own()).toMatchObject({ status: 'open', fits: true })
-    await s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: s.entries.lunch!, baseRev: 1, fields: { note: { de: 'Suppe und Salat inklusive' } } })
+    await s.ownerPrice(s.frittaten, 490)
     expect(await own()).toMatchObject({ status: 'open', fits: false })
   })
 
-  // Wrong behaviour caught: the cook was never told that his week was not approved, and found out from the website.
+  // Wrong behaviour caught: the cook was never told that his price was not approved, and found out from the website.
   it('a rejection mails the author at once with the reason and a link that reopens the proposal', async () => {
     const s = await approvalSetup()
-    const { proposal } = await cookNote(s, 'Suppe inklusive')
+    const { proposal } = await cookNote(s, 450)
     await s.as.owner.mutation(api.proposals.reject, { proposal, reason: 'Bitte mit Preis.' })
     const mails = (await s.rows('outbox')).filter((m) => m.to === 'koch@example.com')
     expect(mails).toHaveLength(1)
     expect(mails[0]!.subject).toContain('Nicht freigegeben')
     expect(mails[0]!.text).toContain('„Bitte mit Preis.“')
-    expect(mails[0]!.text).toContain(`https://ginko.test/s/restaurant?task=lunch.lunchWeek&reopen=${proposal}`)
+    expect(mails[0]!.text).toContain(`https://ginko.test/s/restaurant?task=menu.price&reopen=${proposal}`)
   })
 
   // Wrong behaviour caught: the mail about an assistant's rejected proposal linked to a sheet that cannot reopen it
   // (the Studio follows up only on its own proposals), so "Korrigieren" opened the stored values.
   it('the mail about an assistant\'s rejected proposal links to Verlauf', async () => {
     const s = await approvalSetup()
-    const { proposal } = await cookNote(s, 'Suppe inklusive')
+    const { proposal } = await cookNote(s, 450)
     await s.t.run((ctx) => ctx.db.patch(proposal, { via: 'agent' }))
     await s.as.owner.mutation(api.proposals.reject, { proposal, reason: 'Bitte mit Preis.' })
     const [mail] = (await s.rows('outbox')).filter((m) => m.to === 'koch@example.com')

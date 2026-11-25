@@ -7,7 +7,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { actorFor, currentUser, fail, memberOf, type Actor } from './lib/access'
 import { NAME_MAX, SLUG } from './lib/input'
 import { secret } from './release'
-import { isReminded, reminderBricks } from './lib/reminders'
+import { isReminded, reminderReach } from './lib/reminders'
 import { statesOf } from './lib/status'
 import { isFetchableSiteUrl } from './lib/siteUrl'
 import { leafStatus } from './lib/translation'
@@ -19,7 +19,7 @@ import type { Data } from './lib/content'
 /**
  * The sites the signed-in user may open, with their role. Admins see every site. A site being deleted is listed for
  * owners and admins only (they can cancel), marked `deleting`. `weekly`: the weekly reminder can mail this person about
- * the site, for a weekly task or a status line (reminders.ts; it mails members only). The order is the database's; the Studio sorts by name.
+ * the site, for a period reminder or a status line (reminders.ts; it mails members only). The order is the database's; the Studio sorts by name.
  */
 export const mine = query({
   args: {},
@@ -28,7 +28,7 @@ export const mine = query({
     const memberships = await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', user.id)).collect()
     const row = (site: Doc<'sites'>, role: 'admin' | Doc<'memberships'>['role']) => {
       const member = memberships.find((m) => m.site === site._id)
-      const weekly = !!member && reminderBricks(site.schema as Schema).some(({ refs }) => isReminded(member, refs))
+      const weekly = !!member && reminderReach(site.schema as Schema).some((refs) => isReminded(member, refs))
       return { slug: site.slug, name: site.name, url: site.url, role, deleting: !!site.deleting, weekly }
     }
     const admin = await ctx.db.query('admins').withIndex('by_user', (q) => q.eq('user', user.id)).unique()

@@ -33,12 +33,10 @@ export type StoppedRow = FunctionReturnType<typeof api.entries.stoppedPlans>[num
 export interface Split { buttons: Task[]; more: Task[] }
 
 /**
- * The brick whose card a plan brick `key` sits in: the single a collection `plans` (lunchPlans → lunch), or the single
- * whose status rule follows this collection (`status: { rule, plans: key }`, hourPlans → hours).
+ * The brick whose card a plan brick `key` sits in: the single whose status rule follows this collection
+ * (`status: { rule, plans: key }`, hourPlans → hours).
  */
 export function planOwner(schema: Schema, key: string): string | undefined {
-  const brick = schema.bricks[key]
-  if (brick?.kind === 'collection' && brick.plans) return brick.plans.brick
   return Object.entries(schema.bricks).find(([, b]) => b.kind === 'single' && b.status?.plans === key)?.[0]
 }
 

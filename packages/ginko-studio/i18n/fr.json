@@ -150,7 +150,6 @@
       "outdated": "Là où le texte en {main} a changé, le site web en {lang} affiche encore l’ancienne traduction."
     },
     "twin": "« {title} » existe déjà. L’enregistrement en crée un second.",
-    "weekFixed": "Cette tâche couvre toujours la semaine en cours.",
     "saveContinues": "Enregistrement en cours. Si vous êtes hors ligne, il est enregistré dès que la connexion revient.",
     "notSaved": "Non enregistré : {reason}",
     "notSavedReopen": "Non enregistré. Rouvrez la tâche.",
@@ -299,8 +298,6 @@
       "near": "Cette entrée utilise {used} sur {limit}.",
       "over": "Cette entrée est trop volumineuse : {used} sur {limit}. Raccourcissez-la d’environ {over} pour l’enregistrer."
     },
-    "oldWeek": "C’est toujours la semaine du {date}. Vérifiez chaque jour avant d’enregistrer.",
-    "copyThisWeek": "Copier depuis cette semaine",
     "pending": "En attente d’approbation, envoyée le {when}. L’enregistrement remplace votre proposition.",
     "pendingStale": "Votre proposition (envoyée le {when}) ne convient plus : quelqu’un a modifié cela depuis. Vous voyez ici l’état actuel.",
     "pendingSame": "En attente d’approbation, envoyée le {when}. Votre saisie correspond de nouveau au site web : pour abandonner la proposition, retirez-la.",
@@ -455,8 +452,6 @@
       "dayDone": "<task>{field} {date}</task> est rempli.",
       "flagText": "« {text} »",
       "clearToday": "Effacer",
-      "notFilled": "Pas encore rempli",
-      "plannedWeek": "{label} {date}, planifié à l’avance",
       "nothingNow": "Rien de saisi pour le moment.",
       "removeNamed": "Supprimer {title}",
       "allIn": "Tout voir dans « {brick} »",
@@ -991,9 +986,6 @@
       "whatChanged": "Qu’est-ce qui a changé ?"
     },
     "date": {
-      "thisWeek": "Cette semaine",
-      "nextWeek": "Semaine prochaine",
-      "weekAfterNext": "Dans deux semaines",
       "today": "Aujourd’hui",
       "tomorrow": "Demain"
     },
@@ -1414,10 +1406,6 @@
     "signInHint": "Déconnectez-vous ici, ou sur tous les autres appareils où vous êtes encore connecté."
   },
   "today": {
-    "week": {
-      "stored": "{label} {date}",
-      "stale": "{week}, pas encore pour cette semaine"
-    },
     "verdict": {
       "none": "Rien ne vous attend aujourd’hui.",
       "some": "{count, plural, one {Une chose vous attend aujourd’hui.} other {# choses vous attendent aujourd’hui.}}",

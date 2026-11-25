@@ -149,11 +149,12 @@ describe('agent door', () => {
   // the other days, or the answer does not say which row is missing.
   it('a lunch week with only Monday is refused with the missing-row sentence, and nothing is stored', async () => {
     const s = await setup()
-    const before = (await s.t.run((ctx) => ctx.db.get(s.entries.lunch!)))!
-    const refused = await call(s, await keyOf(s, 'owner'), 'task_lunch_lunchWeek', { publish: true, days: { mo: { dish: 'Kürbissuppe', allergens: [] } } })
+    const week = s.entries['week-2026-10-12']!
+    const before = (await s.t.run((ctx) => ctx.db.get(week)))!
+    const refused = await call(s, await keyOf(s, 'owner'), 'ginko_write', { brick: 'lunch', entry: week, fields: { days: { mo: { dish: 'Kürbissuppe', allergens: [] } } } })
     expect(refused.isError).toBe(true)
     expect(refused.text).toContain('days.tu: “Tage”: the row “tu” is missing.')
-    const after = (await s.t.run((ctx) => ctx.db.get(s.entries.lunch!)))!
+    const after = (await s.t.run((ctx) => ctx.db.get(week)))!
     expect([after.rev, after.data]).toEqual([before.rev, before.data])
   })
 
@@ -280,7 +281,7 @@ describe('agent door: tool catalog', () => {
     const found = await call(s, key, 'ginko_search', { query: 'KUERBISCREMESUPPE' })
     expect(found.isError).toBe(false)
     expect(found.data).toHaveLength(1)
-    expect(found.data[0]).toMatchObject({ brick: 'lunch', entry: s.entries.lunch })
+    expect(found.data[0]).toMatchObject({ brick: 'lunch', entry: s.entries['week-2026-10-05'] })
     expect(found.data[0].snippet).toContain('Kürbiscremesuppe mit Kernöl')
     expect((await call(s, key, 'ginko_search', { query: 'Kuerbiscremesuppe', brick: 'events' })).data).toEqual([])
   })
@@ -426,39 +427,21 @@ describe('agent door: tool catalog', () => {
     expect((await entryRow(s, entry))!.data.price).toEqual({ amount: 2500 })
   })
 
-  // Wrong behaviour caught: a preview made for one actor and a revert made by another disagreed. A staff agent reverts
-  // through the weekly task, which keeps this week; an owner or admin reverts in full, as the Studio does, week included.
-  describe('ginko_version_at and ginko_revert agree per actor', () => {
-    const lunchChanges = async () => {
-      vi.setSystemTime(new Date('2026-10-16T08:00:00Z'))
-      const s = await setup()
-      const lunch = s.entries.lunch!
-      const first = await s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: lunch, baseRev: 1, fields: { note: { de: 'Alt' } } }) as { change: Id<'changes'>; rev: number }
-      vi.setSystemTime(new Date('2026-10-17T06:00:00Z'))
-      await s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'lunch.lunchWeek', entry: lunch, baseRev: first.rev, fields: { weekOf: '2026-10-19', note: { de: 'Neu' } } })
-      return { s, lunch, first }
-    }
-
-    it('the cook\'s revert proposal writes exactly the fields of the cook\'s preview, without the week', async () => {
-      const { s, lunch, first } = await lunchChanges()
-      const cook = await keyOf(s, 'cook')
-      const diff = (await call(s, cook, 'ginko_version_at', { entry: lunch, change: first.change })).data.diff as { field: string }[]
-      expect(diff.map((d) => d.field)).toEqual(['note'])
-      const done = await call(s, cook, 'ginko_revert', { entry: lunch, change: first.change })
-      expect(done.isError).toBe(false)
-      const proposals = await s.t.run((ctx) => ctx.db.query('proposals').collect())
-      expect(proposals.map((p) => Object.keys(p.args.fields as object))).toEqual([diff.map((d) => d.field)])
-    })
-
-    it('the owner\'s preview includes the week and the owner\'s revert sets it back', async () => {
-      const { s, lunch, first } = await lunchChanges()
-      const owner = await keyOf(s, 'owner')
-      const diff = (await call(s, owner, 'ginko_version_at', { entry: lunch, change: first.change })).data.diff as { field: string }[]
-      expect(diff.map((d) => d.field).sort()).toEqual(['note', 'weekOf'])
-      expect((await call(s, owner, 'ginko_revert', { entry: lunch, change: first.change })).isError).toBe(false)
-      const data = (await entryRow(s, lunch))!.data
-      expect([data.weekOf, data.note]).toEqual(['2026-10-05', { de: 'Alt' }])
-    })
+  // Wrong behaviour caught: the agent's preview (ginko_version_at) and its revert disagreed, so a staff key wrote
+  // other fields than it showed.
+  it('a staff key\'s revert writes exactly the fields of its preview', async () => {
+    vi.setSystemTime(new Date('2026-10-16T08:00:00Z'))
+    const s = await setup()
+    const dish = s.entries['menu-saibling']!
+    const first = await s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: dish, baseRev: 1, fields: { description: { de: 'Alt' }, price: { amount: 1400 } } }) as { change: Id<'changes'>; rev: number }
+    vi.setSystemTime(new Date('2026-10-17T06:00:00Z'))
+    await s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: dish, baseRev: first.rev, fields: { description: { de: 'Neu' }, price: { amount: 1500 } } })
+    const cook = await keyOf(s, 'cook')
+    const diff = (await call(s, cook, 'ginko_version_at', { entry: dish, change: first.change })).data.diff as { field: string }[]
+    expect(diff.map((d) => d.field).sort()).toEqual(['description', 'price'])
+    expect((await call(s, cook, 'ginko_revert', { entry: dish, change: first.change })).isError).toBe(false)
+    const data = (await entryRow(s, dish))!.data
+    expect([(data.description as { de: string }).de, data.price]).toEqual(['Alt', { amount: 1400 }])
   })
 
   it('with review on, ginko_undo cannot take back a live save past the review', async () => {

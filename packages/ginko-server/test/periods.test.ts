@@ -29,8 +29,9 @@ async function periodSetup(opts: { repeats?: Partial<Repeats>; needsApproval?: b
   await s.t.run(async (ctx) => {
     const schema = (await ctx.db.get(s.site))!.schema as Schema
     schema.week = { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }
-    // The demo's old weekly lunch (a single with `@workWeek`) has its own reminder; only `weekly` counts here.
+    // The demo's lunch has `repeats` and its own reminder too; only `weekly` counts here.
     schema.bricks.lunch!.tasks = []
+    Object.assign(schema.bricks.lunch!, { repeats: { ...(schema.bricks.lunch as { repeats: Repeats }).repeats, remind: false } })
     ;(schema.bricks as Record<string, unknown>).weekly = {
       kind: 'collection', label: 'Mittagsmenü',
       // One language for the test values: `dish: 'Gulasch'` instead of `{ de: 'Gulasch' }`.

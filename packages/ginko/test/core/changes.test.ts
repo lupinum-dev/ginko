@@ -161,7 +161,7 @@ describe('changeIssues: the check of an entry\'s changes', () => {
         end: f.time('Ende', { after: 'start' }),
         weekOf: f.date('Woche'),
       },
-      tasks: [{ id: 'week', label: 'Woche', kind: 'edit', fields: ['weekOf'], prefill: { weekOf: '@workWeek' } }],
+      tasks: [{ id: 'week', label: 'Woche', kind: 'edit', fields: ['weekOf'] }],
     })
     const notices = schema({ bricks: { dishes, practice, notice } })
     const base: Record<string, Json> = { title: 'Kurz', price: money(100), showNote: false, start: '10:00', end: '11:30', weekOf: '2026-10-05' }
@@ -176,7 +176,6 @@ describe('changeIssues: the check of an entry\'s changes', () => {
       ['5 the stored problem\'s field with another wrong value', long, [{ from: day1, set: { title: 'Noch ein zu langer Titel' } }], [[0, day1, 'title', 'TOO_LONG']]],
       ['6 a required field filled, then cleared on a later day', { ...base, showNote: true }, [{ from: day1, set: { note: 'x' } }, { from: day2, set: { note: null } }], [[1, day2, 'note', 'REQUIRED']]],
       ['7 one change that shows a field and fills it', base, [{ from: day1, set: { showNote: true, note: 'x' } }], []],
-      ['10 a week that does not start on the site\'s first day', base, [{ from: day1, set: { weekOf: '2026-10-07' } }], [[0, day1, 'weekOf', 'NOT_WEEK_START']]],
     ])('%s', async (_, data, changes, expected) => {
       expect((await changeIssues(notices, 'notice', data, changes)).map((i) => [i.change, i.from, i.path, i.code])).toEqual(expected)
     })

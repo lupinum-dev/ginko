@@ -59,7 +59,6 @@ export function defOf(brick: Brick, more: { item?: Label } = {}): BrickDef {
     ...(showUntil ? { showUntil } : {}),
     ...(brick.untranslated ? { untranslated: brick.untranslated } : {}),
     ...(brick.publishedOn ? { publishedOn: brick.publishedOn } : {}),
-    ...(brick.plans ? { plans: brick.plans } : {}),
     ...(line ? { status: line } : {}),
   }
 }

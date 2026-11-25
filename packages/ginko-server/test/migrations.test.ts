@@ -27,6 +27,16 @@ async function oneStep(t: Backend) {
   await t.finishInProgressScheduledFunctions()
 }
 
+/** The cook asks for a new description of `entry`: a request, because "Gericht bearbeiten" needs approval here. */
+async function cookAsks(s: Awaited<ReturnType<typeof setup>>, entry: Id<'entries'>) {
+  await s.t.run(async (ctx) => {
+    const schema = structuredClone((await ctx.db.get(s.site))!.schema) as Schema
+    for (const task of schema.bricks.menu!.tasks ?? []) if (task.id === 'edit') Object.assign(task, { needsApproval: true })
+    await ctx.db.patch(s.site, { schema })
+  })
+  return (await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.edit', entry, baseRev: 1, fields: { description: { de: 'Neu' } } }) as { proposal: Id<'proposals'> }).proposal
+}
+
 describe('migrations.runPending', () => {
   // Wrong behaviour caught: after a deploy a migration never starts, the chain stops after the first page or the first
   // migration, or a deployment with old rows keeps them (budget counters off, `orderRevs` left on the site row).
@@ -124,7 +134,7 @@ describe('2026-11-25-dated-changes (D130)', () => {
     const s = await setup()
     const { schnitzel, saibling, risotto, contact } = { schnitzel: s.entries['menu-schnitzel']!, saibling: s.entries['menu-saibling']!, risotto: s.entries['menu-risotto']!, contact: s.entries.contact! }
     const later = Date.parse('2026-10-20T08:00:00Z')
-    const proposal = (await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'lunch.lunchWeek', entry: s.entries.lunch!, baseRev: 1, fields: { note: { de: 'Neu' } } }) as { proposal: Id<'proposals'> }).proposal
+    const proposal = await cookAsks(s, s.entries['menu-frittaten']!)
     const before = (await s.t.run((ctx) => ctx.db.get(s.site)))!
     await s.t.run(async (ctx) => {
       const site = (await ctx.db.get(s.site))!
@@ -150,7 +160,7 @@ describe('2026-11-25-dated-changes (D130)', () => {
       }
       await timed(risotto, 'menu', { price: { amount: 1500 } }, later)
       await timed(contact, 'contact', { city: 'Graz' }, Date.now() - 60_000)
-      await ctx.db.patch(proposal, { status: 'scheduled', at: later, decidedBy: people.owner, decidedAt: Date.now(), job: await ctx.scheduler.runAt(later, internal.entries.publishDue, { entry: s.entries.lunch!, at: later }) })
+      await ctx.db.patch(proposal, { status: 'scheduled', at: later, decidedBy: people.owner, decidedAt: Date.now(), job: await ctx.scheduler.runAt(later, internal.entries.publishDue, { entry: s.entries['menu-frittaten']!, at: later }) })
     })
 
     await runThisOne(s)
@@ -229,10 +239,9 @@ describe('2026-11-25-dated-changes (D130)', () => {
   it('opens a request approved for a time with a history line, and leaves a release member alone', async () => {
     vi.useFakeTimers()
     const s = await setup()
-    const lunch = s.entries.lunch!
+    const dish = s.entries['menu-frittaten']!
     const later = Date.parse('2026-10-20T08:00:00Z')
-    const ask = async () => (await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'lunch.lunchWeek', entry: lunch, baseRev: 1, fields: { note: { de: 'Neu' } } }) as { proposal: Id<'proposals'> }).proposal
-    const single = await ask()
+    const single = await cookAsks(s, dish)
     const member = await s.t.run(async (ctx) => {
       const release = await ctx.db.insert('releases', { site: s.site, name: 'Herbst', at: later, status: 'scheduled', createdBy: people.owner, createdAt: 0, decidedBy: people.owner, decidedAt: 0 })
       const p = (await ctx.db.get(single))!
@@ -245,11 +254,11 @@ describe('2026-11-25-dated-changes (D130)', () => {
     const after = await s.t.run(async (ctx) => ({
       single: (await ctx.db.get(single))!,
       member: (await ctx.db.get(member))!,
-      lines: (await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', lunch)).collect()).filter((c) => c.kind === 'requestReopened'),
+      lines: (await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', dish)).collect()).filter((c) => c.kind === 'requestReopened'),
     }))
     expect([after.single.status, after.member.status, after.member.at]).toEqual(['open', 'scheduled', later])
     expect(after.lines).toMatchObject([{ actor: 'system', msg: { key: 'history.requestReopened', params: { at: later } } }])
-    expect(after.lines[0]!.sentence).toBe('Anfrage zu „Mittagsmenü“ wieder offen: Sie war für 20. Okt., 10:00 freigegeben. Wer freigeben darf, entscheidet sie neu.')
+    expect(after.lines[0]!.sentence).toBe('Anfrage zu „Frittatensuppe“ wieder offen: Sie war für 20. Okt., 10:00 freigegeben. Wer freigeben darf, entscheidet sie neu.')
   })
 
   // A3. Wrong behaviour caught: a time whose day had come (also one that passed between the deploy and the step) left

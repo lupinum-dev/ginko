@@ -195,7 +195,7 @@ export function keptChanges(changes: readonly Change[] | undefined, day: Day): C
 
 /**
  * The live fields of a brick that a change may never set (D119): the fields that say when an entry shows
- * (`publishedOn`, `showUntil`, the week of `plans`) or where (the slug, the fields of a navigation tree). They cannot
+ * (`publishedOn`, `showUntil`, the start of a brick with `repeats`) or where (the slug, the fields of a navigation tree). They cannot
  * themselves depend on a day.
  */
 export function fixedFields(brick: Brick): Set<string> {
@@ -205,7 +205,7 @@ export function fixedFields(brick: Brick): Set<string> {
   if (brick.kind === 'collection') {
     if (brick.publishedOn) out.add(brick.publishedOn)
     if (brick.showUntil) out.add(brick.showUntil.field)
-    if (brick.plans) out.add(brick.plans.field)
+    if (brick.repeats) out.add(brick.repeats.start)
     if (brick.tree) for (const name of treeFields(brick.tree)) out.add(name)
   }
   return out

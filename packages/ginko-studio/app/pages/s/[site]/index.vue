@@ -4,7 +4,6 @@
      writes. Generic: nothing here knows the restaurant. -->
 <script setup lang="ts">
 import { provide } from 'vue'
-import { resolveToken, weekInfo, weeklyTask, workWeekOf } from '@lupinum/ginko/internal'
 import type { Entry } from '../../../composables/useSiteData'
 import { useTodayAreas, type TodayFlag } from '../../../composables/useTodayAreas'
 import { taskRef, titleOf, type Task } from '../../../utils/content'
@@ -25,7 +24,7 @@ const s = await useSiteData()
 useHead(() => ({ title: t('site.title.quick', { site: s.site.value?.name ?? t('site.fallback.site') }) }))
 const ops = useOps(s.slug)
 const areas = useTodayAreas(s)
-const { sections, cards, views, entriesOf, singleOf, plannedNow, ownRead, ownLine, ownWhen, fixTask, waiting, verdict, loadError } = areas
+const { sections, cards, views, entriesOf, singleOf, ownRead, ownLine, ownWhen, fixTask, waiting, verdict, loadError } = areas
 
 // An owner or admin without quick tasks has nothing to do here: Content is the place.
 watchEffect(() => {
@@ -47,18 +46,6 @@ const existing = computed(() => {
   if (!brick || !twinRead.data.value) return undefined
   return twinRead.data.value.filter((e) => e.until === undefined || e.until >= s.today.value).map((e) => e.title ?? shownLabel(brick.label, s.main.value))
 })
-/** A new planned week starts from the entry the website shows this week: the week planned for it, else the single when it is this week's. */
-const copyFrom = computed(() => {
-  const o = open.value
-  const schema = s.schema.value
-  const brick = o && schema ? schema.bricks[o.key] : undefined
-  if (!o || o.task.kind !== 'create' || brick?.kind !== 'collection' || !brick.plans) return undefined
-  const plan = plannedNow(brick.plans.brick)
-  if (plan) return plan.entry._id
-  const single = singleOf(brick.plans.brick)
-  const weekly = weeklyTask(schema!.bricks[brick.plans.brick]!)
-  return single && weekly && single.data[weekly.field] === workWeekOf(s.today.value, weekInfo(schema!.week)) ? single._id : undefined
-})
 const picking = ref<{ key: string; task: Task } | null>(null)
 // The pick list groups by a choice field and shows prices, so it reads the entries of its one brick while open: slim
 // rows (titles, choices, prices), not whole entries; the sheet that edits the pick reads it whole.
@@ -73,21 +60,6 @@ watch([open, picking], ([sheet, pick]) => {
   nextTick(() => { if (button.isConnected) button.focus() })
 })
 
-/**
- * "Nächste Woche planen" when that week is planned already: the person's task `edit` on that plan. A second plan for
- * the same week would never show (the server refuses it).
- */
-function planOfWeek(key: string, task: Task): { task: Task; entry: Entry } | undefined {
-  const schema = s.schema.value!
-  const brick = schema.bricks[key]!
-  if (task.kind !== 'create' || brick.kind !== 'collection' || !brick.plans) return undefined
-  const token = task.prefill?.[brick.plans.field]
-  const week = typeof token === 'string' ? resolveToken(token, schema.timeZone, schema.week) : undefined
-  const edit = sections.value.find((x) => x.key === key)?.tasks.find((t) => t.id === 'edit')
-  const entry = week && entriesOf(key).find((e) => e.state !== 'draft' && e.data[brick.plans!.field] === week)
-  return edit && entry ? { task: edit, entry } : undefined
-}
-
 /** Remembers what started a sheet: the given element (the "⋯" trigger of a menu item), else the focused one. */
 function launchedFrom(el?: HTMLElement) {
   if (el) launcher = el
@@ -97,18 +69,6 @@ function launchedFrom(el?: HTMLElement) {
 function start(key: string, task: Task, from?: HTMLElement) {
   launchedFrom(from)
   const brick = s.schema.value!.bricks[key]!
-  const planned = planOfWeek(key, task)
-  if (planned) {
-    open.value = { key, task: planned.task, entryId: planned.entry._id }
-    return
-  }
-  // "This week" while a planned week covers it: the same task edits that planned week (the one the website shows),
-  // not the single's own fields, which would save without showing anywhere. The server allows it with this task.
-  const plan = task.kind === 'edit' && brick.kind === 'single' ? plannedNow(key, task) : undefined
-  if (plan) {
-    open.value = { key, task, entryId: plan.entry._id }
-    return
-  }
   if (task.kind === 'remove' || (task.kind === 'edit' && brick.kind === 'collection')) {
     picking.value = { key, task }
     return
@@ -295,7 +255,6 @@ provide(TODAY, reactive({
       :removed="openRemoved"
       :may-restore="s.isManager.value || !!sections.find((x) => x.key === open!.key)?.remove"
       :existing="existing"
-      :copy-from="copyFrom"
       :reopen="open.reopen"
       :approval="!s.isManager.value && open.task.needsApproval === true"
       @close="open = null"

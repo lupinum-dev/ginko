@@ -1,8 +1,8 @@
-// The status lines of the Today page (UI.md 3, `status` on a brick): computed here with core `brickStatus` and the
-// weekly upkeep rule `staleOf`, shown by the Studio (sites.today) and mailed when due (reminders.ts) in the same words.
+// The status lines of the Today page (UI.md 3, `status` on a brick): computed here with core `brickStatus` and rule 4
+// of `repeats`, shown by the Studio (sites.today) and mailed when due (reminders.ts) in the same words.
 // A single's line comes from a status rule of the patterns, by name (`statusRules`).
 import type { Brick, Json } from '@lupinum/ginko'
-import { brickStatus, weekInfo, labelOf, plannedWeeks, runningPeriod, staleOf, type Schema, type TodayLine } from '@lupinum/ginko/internal'
+import { brickStatus, labelOf, runningPeriod, type Schema, type TodayLine } from '@lupinum/ginko/internal'
 import { statusRules } from '@lupinum/ginko/patterns'
 import type { Doc } from '../_generated/dataModel'
 import type { QueryCtx } from '../_generated/server'
@@ -12,7 +12,7 @@ import { periodStartOf, repeatsOf, requestPeriod } from './periods'
 export interface BrickState {
   brick: string
   line: TodayLine | null
-  /** The section needs doing: its status is due, its week is not entered (`staleOf`), or its running period has no entry (`repeats`). */
+  /** The section needs doing: its status is due, or its running period has no entry (`repeats`). */
   due: boolean
 }
 
@@ -46,15 +46,7 @@ export async function statesOf(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, ke
       for (const row of await rowsOf(link)) if (row.state !== 'draft') plans.push({ _id: row._id, ...(row.data as Record<string, Json>) })
     }
     const status = brickStatus(brick, rows.map((row) => ({ data: row.data as Record<string, Json>, ...(row.state ? { state: row.state } : {}), ...(row.publishAt !== undefined ? { publishAt: row.publishAt } : {}) })), { today, locales: schema.locales, schema, plans }, statusRules)
-    let stale = false
-    if (single) {
-      // Weeks planned ahead count as entered (the rule of the Studio and the reminder): live entries of the planning collections.
-      const planning = Object.entries(schema.bricks).filter(([, b]) => b.kind === 'collection' && !b.retired && b.plans?.brick === key).map(([k]) => k)
-      const live = new Map<string, { data: Record<string, Json> }[]>()
-      for (const k of planning) live.set(k, (await rowsOf(k)).filter((row) => row.state !== 'draft').map((row) => ({ data: row.data as Record<string, Json> })))
-      const week = staleOf(brick, single.data as Record<string, Json>, today, weekInfo(schema.week), plannedWeeks(schema, key, (k) => live.get(k) ?? []))
-      stale = week?.current === false
-    }
+    let missing = false
     // Rule 4 of `repeats`: due while the running period has no online entry; not for a person whose own request for that
     // period waits.
     const repeats = repeatsOf(brick)
@@ -63,9 +55,9 @@ export async function statesOf(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, ke
       const entered = rows.some((row) => row.state !== 'draft' && periodStartOf(schema, repeats, row) === running)
       const asked = own !== undefined && (await ctx.db.query('proposals').withIndex('by_site_author_status_decided', (q) => q.eq('site', site._id).eq('author', own).eq('status', 'open')).take(100))
         .some((p) => p.brick === key && requestPeriod(p.args) === running)
-      stale = stale || (!entered && !asked)
+      missing = !entered && !asked
     }
-    out.push({ brick: key, line: status.line, due: status.due || stale })
+    out.push({ brick: key, line: status.line, due: status.due || missing })
   }
   return out
 }

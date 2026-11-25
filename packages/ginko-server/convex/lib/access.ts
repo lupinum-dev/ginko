@@ -1,7 +1,7 @@
 // Steps 1, 2 and 4 of the shared write flow (SPEC 4.1): who, repeated op, may they.
 // Every write operation goes through `beginOp` and ends with `finishOp`.
 import type { Json, Task } from '@lupinum/ginko'
-import { plansThisWeek, sha256, stableJson, todayIn, weekInfo, workWeekOf, type Schema } from '@lupinum/ginko/internal'
+import { sha256, stableJson, type Schema } from '@lupinum/ginko/internal'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { ActionCtx, MutationCtx, QueryCtx } from '../_generated/server'
 import { auth } from '../auth'
@@ -107,18 +107,6 @@ function createCovers(schema: Schema, brickKey: string, task: Extract<Task, { ki
 /** Whether `actor` created this entry. Entries made before `createdBy` existed, and by owners or admins, have none. */
 export const createdBy = (actor: Actor, entry: Pick<Doc<'entries'>, 'createdBy'> | null | undefined): boolean =>
   entry?.createdBy !== undefined && entry.createdBy === actor.user.id
-
-/**
- * The brick whose tasks cover a write to `entry` with the task `ref`: the entry's own brick, or the single a live
- * planned week stands in for this week (`plansThisWeek`), so "this week's lunch" fills the week the website shows.
- */
-export function taskBrickOf(schema: Schema, ref: string | undefined, entry: Pick<Doc<'entries'>, 'brick' | 'data' | 'state'>): string {
-  const [taskBrick, taskId] = (ref ?? '').split('.')
-  if (!taskBrick || taskBrick === entry.brick || entry.state === 'draft' || !Object.hasOwn(schema.bricks, taskBrick)) return entry.brick
-  const task = schema.bricks[taskBrick]!.tasks?.find((t) => t.id === taskId)
-  const thisWeek = workWeekOf(todayIn(schema.timeZone), weekInfo(schema.week))
-  return task && plansThisWeek(schema, taskBrick, task, entry.brick, entry.data as Record<string, Json>, thisWeek) ? taskBrick : entry.brick
-}
 
 /**
  * Like `authorize` for operations that belong to no single task (publish, unpublish, SPEC 15):

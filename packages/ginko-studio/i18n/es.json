@@ -150,7 +150,6 @@
       "outdated": "Donde cambió el texto en {main}, el sitio web en {lang} todavía muestra la traducción anterior."
     },
     "twin": "“{title}” ya existe. Al guardar se crea una segunda entrada.",
-    "weekFixed": "Esta tarea siempre cubre la semana en curso.",
     "saveContinues": "Todavía guardando. Si no tienes conexión, se guardará en cuanto vuelva.",
     "notSaved": "Sin guardar: {reason}",
     "notSavedReopen": "Sin guardar. Abre la tarea de nuevo.",
@@ -299,8 +298,6 @@
       "near": "Esta entrada ocupa {used} de {limit}.",
       "over": "Esta entrada es demasiado grande: {used} de {limit}. Acórtala unos {over} para poder guardarla."
     },
-    "oldWeek": "Esta sigue siendo la semana del {date}. Revisa cada día antes de guardar.",
-    "copyThisWeek": "Copiar de esta semana",
     "pending": "Esperando aprobación, enviado el {when}. Si guardas, sustituyes tu propuesta.",
     "pendingStale": "Tu propuesta (enviada el {when}) ya no encaja: alguien lo ha cambiado desde entonces. Aquí ves el estado actual.",
     "pendingSame": "Esperando aprobación, enviado el {when}. Lo que has puesto vuelve a coincidir con la web: para descartar la propuesta, retírala.",
@@ -455,8 +452,6 @@
       "dayDone": "<task>{field} {date}</task> está completado.",
       "flagText": "“{text}”",
       "clearToday": "Quitar",
-      "notFilled": "Aún sin completar",
-      "plannedWeek": "{label} {date}, planificado con antelación",
       "nothingNow": "No hay nada introducido por ahora.",
       "removeNamed": "Eliminar {title}",
       "allIn": "Ver todo en “{brick}”",
@@ -991,9 +986,6 @@
       "whatChanged": "¿Qué ha cambiado?"
     },
     "date": {
-      "thisWeek": "Esta semana",
-      "nextWeek": "La semana que viene",
-      "weekAfterNext": "Dentro de dos semanas",
       "today": "Hoy",
       "tomorrow": "Mañana"
     },
@@ -1414,10 +1406,6 @@
     "signInHint": "Cierra la sesión aquí o en todos los demás dispositivos donde sigas conectado."
   },
   "today": {
-    "week": {
-      "stored": "{label} {date}",
-      "stale": "{week}, aún no para esta semana"
-    },
     "verdict": {
       "none": "Hoy nada te necesita.",
       "some": "{count, plural, one {Hoy te espera una cosa.} other {Hoy te esperan # cosas.}}",

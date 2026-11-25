@@ -59,7 +59,7 @@ const WINDOW = 7
  * drafts count only for the drafts line). A single with `status: { rule }` asks the rule of that name in `rules`, with
  * `site.plans`: the live entries of the collection its status names. Due: entries end within 7 days, entries miss the
  * `missing` field, the next entry starts within 7 days with a required text empty in a site language, or the rule says
- * so. The weekly upkeep rule (`staleOf`) is the caller's: it needs the other bricks.
+ * so.
  */
 export function brickStatus<R extends StatusRules>(
   brick: Brick,

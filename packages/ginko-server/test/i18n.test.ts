@@ -60,7 +60,8 @@ describe('mail', () => {
   it('sends the reminder in the language of its recipient', async () => {
     const s = await setup()
     await s.t.run(async (ctx) => {
-      for (const e of await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'lunchPlans')).collect()) await ctx.db.delete(e._id)
+      // Without the lunch week of the coming Monday, its reminder is due.
+      for (const e of await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'lunch')).collect()) if ((e.data as { weekOf?: string }).weekOf === '2026-10-12') await ctx.db.delete(e._id)
     })
     await s.as.cook.mutation(api.account.setLocale, { locale: 'en' })
     await s.t.mutation(internal.reminders.sweep, { now: Date.parse('2026-10-11T15:30:00Z') })
@@ -74,7 +75,8 @@ describe('mail', () => {
   it('without a choice, mail follows the language the Studio last showed; a choice wins and only a choice is the setting', async () => {
     const s = await setup()
     await s.t.run(async (ctx) => {
-      for (const e of await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'lunchPlans')).collect()) await ctx.db.delete(e._id)
+      // Without the lunch week of the coming Monday, its reminder is due.
+      for (const e of await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'lunch')).collect()) if ((e.data as { weekOf?: string }).weekOf === '2026-10-12') await ctx.db.delete(e._id)
     })
     await s.as.owner.mutation(api.account.sawLocale, { locale: 'en' })
     await s.as.cook.mutation(api.account.sawLocale, { locale: 'en' })

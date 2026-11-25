@@ -178,8 +178,6 @@ describe('shownOn: dates are inclusive in the site time zone (SPEC 2.1)', () => 
     { name: 'an active notice that ends today is visible', brick: 'notices', data: { until: '2026-10-08' }, visible: true },
     { name: 'an active notice that ended yesterday is hidden', brick: 'notices', data: { until: '2026-10-07' }, visible: false },
     { name: 'an active notice that ends tomorrow is visible', brick: 'notices', data: { until: '2026-10-09' }, visible: true },
-    { name: 'with days, an entry stays that many days after its date', brick: 'lunchPlans', data: { weekOf: '2026-10-02' }, visible: true },
-    { name: 'with days, it is hidden the day after', brick: 'lunchPlans', data: { weekOf: '2026-10-01' }, visible: false },
     { name: 'an event that ends today is visible', brick: 'events', data: { when: { from: '2026-10-01', to: '2026-10-08' } }, visible: true },
     { name: 'an event that ended yesterday is hidden', brick: 'events', data: { when: { from: '2026-10-01', to: '2026-10-07' } }, visible: false },
     { name: 'an event without dates stays visible', brick: 'events', data: {}, visible: true },

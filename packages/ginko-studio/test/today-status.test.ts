@@ -32,7 +32,7 @@ const schema = serializeSchema(defineSite({
     lunch: single({
       label: 'Mittagsmenü',
       fields: { week: f.date('Woche ab'), dishes: f.text('Gerichte') },
-      tasks: [{ id: 'week', label: 'Mittagsmenü dieser Woche', kind: 'edit', fields: ['week', 'dishes'], prefill: { week: '@workWeek' } }],
+      tasks: [{ id: 'week', label: 'Mittagsmenü dieser Woche', kind: 'edit', fields: ['week', 'dishes'] }],
     }),
   },
 }))
@@ -122,18 +122,6 @@ test.each([[true], [false]])('a card fills only its first task; due: %s shows as
   expect(events.findAll('[data-slot="badge"]').some((b) => b.text() === 'Fällig')).toBe(due)
   expect(section(wrapper, 'hours').get('button[data-slot="button"]').attributes('data-variant')).toBe('default')
   wrapper.unmount()
-})
-
-// Wrong behaviour caught: after the cook sent this week's lunch for approval, the area still says "Fällig", so they do
-// the week a second time and a competing proposal waits.
-test.each([[false], [true]])('own weekly proposal waiting: %s takes "Fällig" away', async (sent) => {
-  states = [{ brick: 'lunch', line: null, due: true }]
-  ownOpen = sent ? [{ proposal: 'p1', task: 'lunch.week', via: 'ui', sentence: 'Mittagsmenü geändert', msg: null, createdAt: Date.UTC(2026, 9, 15, 9) }] : []
-  const wrapper = await page()
-  const lunch = section(wrapper, 'lunch')
-  expect(lunch.find('[data-slot="badge"]').exists()).toBe(!sent)
-  wrapper.unmount()
-  ownOpen = []
 })
 
 // Wrong behaviour caught: staff see a tile about proposals they cannot approve, or managers see "0 waiting".

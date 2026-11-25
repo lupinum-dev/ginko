@@ -1,10 +1,9 @@
-// The weekly reminder (SPEC 10): content that is out of date for the coming week (`staleOf`, the rule
-// the Studio shows too), and the due status lines of the Today page (lib/status.ts) in the Studio's words, go out in
+// The weekly reminder (SPEC 10): the due status lines of the Today page (lib/status.ts) in the Studio's words go out in
 // one mail per person and site, each brick once per person and week, on the day before the site's week starts (Sunday
 // for Monday-first weeks), between 17:00 and 18:00 in the site's time zone. A brick with `repeats` (rule 8) is named in
 // the same mail at its own day and hour (`remind`), once per person and period, while the coming period has no entry.
 import { startOfWeek, type Json } from '@lupinum/ginko'
-import { addDays, dayStartIn, weekInfo, labelOf, periodOf, plannedWeeks, staleOf, todayIn, workWeekOf, type Schema } from '@lupinum/ginko/internal'
+import { addDays, dayStartIn, weekInfo, labelOf, periodOf, todayIn, workWeekOf, type Schema } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import { components } from './_generated/api'
 import type { Doc } from './_generated/dataModel'
@@ -73,16 +72,9 @@ async function remindSite(ctx: MutationCtx, site: Doc<'sites'>, schema: Schema, 
   const info = weekOfSite(schema)
   const week = workWeekOf(coming, info)
   const members = await ctx.db.query('memberships').withIndex('by_site', (q) => q.eq('site', site._id)).collect()
-  // Live entries of the collections that plan weeks ahead (no drafts, nothing deleted), read once per site.
-  const live = new Map<string, { data: Record<string, Json> }[]>()
-  for (const [key, brick] of Object.entries(schema.bricks)) {
-    if (brick.kind !== 'collection' || !brick.plans) continue
-    const rows = await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id).eq('brick', key)).collect()
-    live.set(key, rows.filter((r) => !r.deletedAt && r.state !== 'draft').map((r) => ({ data: r.data as Record<string, Json> })))
-  }
   const bricks = when.weekly ? reminderBricks(schema) : []
-  // Status lines are asked for the coming week's first day, like the weekly rule.
-  const states = new Map((await statesOf(ctx, site, bricks.filter((b) => !b.weekly).map((b) => b.key), coming)).map((s) => [s.brick, s]))
+  // Status lines are asked for the coming week's first day.
+  const states = new Map((await statesOf(ctx, site, bricks.map((b) => b.key), coming)).map((s) => [s.brick, s]))
   // What is due now, per brick: the words of its mail line in a reader's language, and the week its `reminders` row names.
   const due: { key: string; refs: string[]; week: string; line: (locale: string) => string }[] = []
   for (const { key, start } of when.periods) {
@@ -95,22 +87,14 @@ async function remindSite(ctx: MutationCtx, site: Doc<'sites'>, schema: Schema, 
     const refs = (brick.tasks ?? []).filter((task) => task.kind === 'period').map((task) => `${key}.${task.id}`)
     due.push({ key, refs, week: start, line: (locale) => t(locale, 'mail.weekly.item', { brick: labelOf(brick.label, locale, schema.locales[0]!), line: t(locale, 'mail.weekly.week') }) })
   }
-  for (const { key, brick, weekly, refs } of bricks) {
+  for (const { key, brick, refs } of bricks) {
     const label = (locale: string) => labelOf(brick.label, locale, schema.locales[0]!)
-    if (weekly) {
-      const entry = await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id).eq('brick', key)).first()
-      if (!entry || entry.deletedAt) continue
-      const state = staleOf(brick, entry.data, coming, info, plannedWeeks(schema, key, (k) => live.get(k) ?? []))
-      if (!state || state.current) continue
-      due.push({ key, refs, week, line: (locale) => t(locale, 'mail.weekly.item', { brick: label(locale), line: t(locale, 'mail.weekly.week') }) })
-    } else {
-      const state = states.get(key)
-      const line = state?.due && state.line ? state.line : undefined
-      if (!line) continue
-      // The line is about the coming day, which the Today page's words call "today"; the mail names it tomorrow.
-      const words = (locale: string) => line.kind === 'rule' && line.rule === 'opening-hours' && 'unknown' in line.today ? t(locale, 'mail.weekly.hoursUnknown') : statusText(locale, schema, brick, line)
-      due.push({ key, refs, week, line: (locale) => t(locale, 'mail.weekly.item', { brick: label(locale), line: words(locale) }) })
-    }
+    const state = states.get(key)
+    const line = state?.due && state.line ? state.line : undefined
+    if (!line) continue
+    // The line is about the coming day, which the Today page's words call "today"; the mail names it tomorrow.
+    const words = (locale: string) => line.kind === 'rule' && line.rule === 'opening-hours' && 'unknown' in line.today ? t(locale, 'mail.weekly.hoursUnknown') : statusText(locale, schema, brick, line)
+    due.push({ key, refs, week, line: (locale) => t(locale, 'mail.weekly.item', { brick: label(locale), line: words(locale) }) })
   }
   if (!due.length) return 0
   let sent = 0

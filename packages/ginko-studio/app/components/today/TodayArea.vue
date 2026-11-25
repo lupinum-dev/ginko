@@ -41,7 +41,7 @@ const calmOnPhone = computed(() => !props.view.due && mainVariant.value === 'def
 const day = (date: string) => format.date(date, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 const hasState = computed(() => {
   const v = props.view
-  return !!((v.status && !v.flagIsHours) || v.statusPending || v.flag || v.week || v.waiting.length || v.rejected.length)
+  return !!((v.status && !v.flagIsHours) || v.statusPending || v.flag || v.waiting.length || v.rejected.length)
 })
 
 // A task started from "⋯": the menu must not take the focus back while the sheet opens; the sheet gives it to the
@@ -83,14 +83,6 @@ function menuClosed(event: Event) {
       </p>
       <Button type="button" variant="outline" size="sm" class="max-sm:min-h-12" :disabled="ctx.lifting" @click="ctx.lift(view.flag, sec.key)">{{ t('site.quick.clearToday') }}</Button>
     </div>
-
-    <template v-if="view.week">
-      <!-- Not current but not due: the person's own week waits for approval (the line under it says so). -->
-      <p v-if="view.week.current || !view.due" class="text-[13px] leading-[1.45] text-muted-foreground">{{ view.week.text }}</p>
-      <p v-else class="flex items-start gap-1.5 text-[13px] leading-[1.45] font-semibold text-warning">
-        <CircleAlertIcon class="mt-px size-4 flex-none" aria-hidden="true" /><span>{{ view.week.text }}</span>
-      </p>
-    </template>
 
     <p v-for="p in view.waiting" :key="p.proposal" class="flex gap-1.5 text-[13px] text-muted-foreground" data-test="own-waiting">
       <ClockIcon class="mt-0.5 size-3.5 flex-none" aria-hidden="true" /><span class="min-w-0 [overflow-wrap:anywhere]">{{ ownLine(p) }} · {{ t('site.quick.waiting', { when: ownWhen(p.createdAt) }) }}</span>

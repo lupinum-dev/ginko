@@ -1,5 +1,5 @@
 <!-- One area card of Today: the brick's heading (with "Fällig" beside it, never inside, so the heading keeps its
-     name), its lede and section, then one sub-section per plan brick that plans it (lunchPlans in Mittagsmenü).
+     name), its lede and section, then one sub-section per plan brick that plans it (hourPlans in Öffnungszeiten).
      An open day's hours card is tinted (the green surface says "for your information") and shows the times large. -->
 <script setup lang="ts">
 import { computed, inject } from 'vue'

@@ -434,7 +434,7 @@ describe('devPush on a fresh local backend', () => {
     const schema = { ...copy(await storedSchema(s)), site: 'neu', name: 'Neue Seite' }
     expect(await s.t.mutation(internal.release.devPush, { site: 'neu', schema })).toMatchObject({ schemaRev: 1, warnings: [] })
     const created = await s.t.run((ctx) => ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'neu')).unique())
-    expect(created).toMatchObject({ name: 'Neue Seite', schemaRev: 1, entryCount: 6 })
+    expect(created).toMatchObject({ name: 'Neue Seite', schemaRev: 1, entryCount: 5 })
   })
 
   it('creates one entry for every single brick, so the owner can save the hours at once', async () => {
@@ -445,8 +445,8 @@ describe('devPush on a fresh local backend', () => {
     const site = (await s.t.run((ctx) => ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'neu')).unique()))!
     await s.t.run((ctx) => ctx.db.insert('memberships', { site: site._id, user: people.owner, role: 'owner', grants: [] }))
     const singles = (await s.t.run((ctx) => ctx.db.query('entries').collect())).filter((e) => e.site === site._id)
-    expect(singles.map((e) => e.brick).sort()).toEqual(['contact', 'gallery', 'hours', 'legal', 'lunch', 'seo'])
-    expect(site.entryCount).toBe(6)
+    expect(singles.map((e) => e.brick).sort()).toEqual(['contact', 'gallery', 'hours', 'legal', 'seo'])
+    expect(site.entryCount).toBe(5)
     const hours = singles.find((e) => e.brick === 'hours')!
     expect(await s.as.owner.mutation(api.entries.save, { publish: true, site: 'neu', opId: opId(), entry: hours._id, baseRev: 1, fields: { closedNote: { de: 'Betriebsurlaub' } }, sentence: 'Hinweis gesetzt' }))
       .toMatchObject({ rev: 2 })
@@ -464,7 +464,6 @@ describe('a site changes its workdays (f.rows)', () => {
     const schema = copy(await storedSchema(s))
     schema.week = { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th'] }
     schema.retired['lunch.days.fr'] = { drop: true }
-    schema.retired['lunchPlans.days.fr'] = { drop: true }
     expect(await release(s, { schema })).toEqual({ schemaRev: 2, contentRev: 2 })
     expect(await daysOf(s, 'lunch')).toEqual(['mo', 'th', 'tu', 'we'])
   })
@@ -473,7 +472,6 @@ describe('a site changes its workdays (f.rows)', () => {
     const s = await setup()
     const schema = copy(await storedSchema(s))
     schema.week = { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th'] }
-    schema.retired['lunchPlans.days.fr'] = { drop: true }
     expect(await errorOf(release(s, { schema }))).toMatchObject({
       code: 'SCHEMA_REJECTED',
       details: { rejected: [expect.objectContaining({ path: 'lunch.days', kind: 'rowRemoved', fix: expect.stringContaining("retired: { 'lunch.days.fr': { drop: true } }") })] },

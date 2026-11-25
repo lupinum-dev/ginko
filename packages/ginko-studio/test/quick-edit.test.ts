@@ -261,36 +261,6 @@ describe('the pick list reads `listing`', () => {
   })
 })
 
-describe('planning a week ahead (lunchPlans)', () => {
-  const lunch = { _id: 'lunch1', brick: 'lunch', kind: 'single', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { weekOf: '2026-10-12', days: [] } }
-  const plan = { _id: 'p19', brick: 'lunchPlans', kind: 'item', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { weekOf: '2026-10-19' } }
-  // Wrong behaviour caught: with next week already planned, "Nächste Woche planen" opened an empty new week, which saved
-  // a second plan for the same week that the website never showed, and gave no way to the plan that was there. Without
-  // a plan, the new week had no way to start from this week's days.
-  test.each([
-    ['next week planned', [lunch, plan], 'lunchPlans.edit on p19, copy from -'],
-    ['next week not planned', [lunch], 'lunchPlans.planNext on -, copy from lunch1'],
-  ])('"Nächste Woche planen", %s: opens %s', async (_name, entries, opened) => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-10-15T10:00:00Z'))
-    schema = serializeSchema(restaurant)
-    listed = entries
-    try {
-      const sheet = { props: ['brickKey', 'task', 'entry', 'copyFrom'], template: '<p data-test="sheet">{{ brickKey }}.{{ task.id }} on {{ entry?._id ?? "-" }}, copy from {{ copyFrom ?? "-" }}</p>' }
-      const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(QuickPage) }) }), {
-        global: { stubs: { TaskSheet: sheet, PickSheet: true, I18nT: true, NuxtLink: true } },
-      })
-      await flushPromises()
-      await wrapper.findAll('button').find((b) => b.text() === 'Nächste Woche planen')!.trigger('click')
-      expect(wrapper.get('[data-test="sheet"]').text()).toBe(opened)
-      wrapper.unmount()
-    } finally {
-      schema = notices
-      vi.useRealTimers()
-    }
-  })
-})
-
 // Wrong behaviour caught: a rare task started from the "⋯" menu left the focus on <body> when its sheet closed, so
 // keyboard users started over at the top of the page.
 test('a task from the "⋯" menu gives the focus back to the menu button when its sheet closes', async () => {
@@ -321,9 +291,9 @@ test('a task from the "⋯" menu gives the focus back to the menu button when it
 })
 
 describe('own proposals on Schnell ändern', () => {
-  const lunch = { _id: 'lunch1', brick: 'lunch', kind: 'single', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { weekOf: '2026-10-12', days: [] } }
+  const hours = { _id: 'hours1', brick: 'hours', kind: 'single', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: {} }
   const proposal = (over: Record<string, unknown>) => ({
-    proposal: 'p1', op: 'save', brick: 'lunch', entry: 'lunch1', task: 'lunch.lunchWeek', via: 'ui', sentence: 'Hinweis von „Mittagsmenü“ geändert', msg: null, status: 'open',
+    proposal: 'p1', op: 'save', brick: 'hours', entry: 'hours1', task: 'hours.closedToday', via: 'ui', sentence: 'Hinweis von „Öffnungszeiten“ geändert', msg: null, status: 'open',
     createdAt: Date.UTC(2026, 9, 15, 8), decidedAt: null, decidedBy: null, reason: null, ...over,
   })
   const sheet = { props: ['brickKey', 'task', 'entry', 'reopen'], template: '<p data-test="sheet">{{ brickKey }}.{{ task.id }} on {{ entry?._id }}, reopen {{ reopen }}</p>' }
@@ -335,28 +305,28 @@ describe('own proposals on Schnell ändern', () => {
     return wrapper
   }
 
-  // Wrong behaviour caught: after sending, the cook's card still showed only the old week, so he thought nothing was
-  // saved; a rejection was never shown to him, and fixing it meant typing the whole week again.
+  // Wrong behaviour caught: after sending, the cook's card still showed only the old values, so he thought nothing was
+  // saved; a rejection was never shown to him, and fixing it meant typing everything again.
   test('a waiting proposal says so; a rejection shows the reason, and Korrigieren opens the task on it', async () => {
     schema = serializeSchema(restaurant)
-    listed = [lunch]
+    listed = [hours]
     own = { open: [proposal({ proposal: 'p2', brick: 'menu', entry: 'm1', task: 'menu.price', sentence: 'Preis von „Saibling“ geändert' })], rejected: [proposal({ status: 'rejected', reason: 'Bitte mit Preis.' })], notLive: [] }
     try {
       const wrapper = await page()
       expect(wrapper.get('[data-test="own-waiting"]').text()).toBe('Preis von „Saibling“ geändert · Wartet auf Freigabe, eingereicht 15.10.2026, 10:00.')
       const rejected = wrapper.get('li[data-test="own-rejected"]')
       expect(rejected.text()).toContain('Nicht freigegeben: „Bitte mit Preis.“')
-      // The tile has the action; the lunch card keeps a note of it.
-      expect(wrapper.get('section[aria-labelledby="b-lunch"] [data-test="own-rejected-note"]').text()).toBe('Hinweis von „Mittagsmenü“ geändert · Nicht freigegeben, siehe oben.')
+      // The tile has the action; the hours card keeps a note of it.
+      expect(wrapper.get('section[aria-labelledby="b-hours"] [data-test="own-rejected-note"]').text()).toBe('Hinweis von „Öffnungszeiten“ geändert · Nicht freigegeben, siehe oben.')
       await rejected.get('button').trigger('click')
-      expect(wrapper.get('[data-test="sheet"]').text()).toBe('lunch.lunchWeek on lunch1, reopen p1')
+      expect(wrapper.get('[data-test="sheet"]').text()).toBe('hours.closedToday on hours1, reopen p1')
       wrapper.unmount()
 
       // The link from Verlauf or the rejection mail opens it at once, and only once.
-      route.query = { task: 'lunch.lunchWeek', reopen: 'p1' }
+      route.query = { task: 'hours.closedToday', reopen: 'p1' }
       navigated.length = 0
       const linked = await page()
-      expect(linked.get('[data-test="sheet"]').text()).toBe('lunch.lunchWeek on lunch1, reopen p1')
+      expect(linked.get('[data-test="sheet"]').text()).toBe('hours.closedToday on hours1, reopen p1')
       expect(navigated).toEqual([{ path: '/s/restaurant', query: {} }])
       linked.unmount()
     } finally {

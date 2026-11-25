@@ -124,7 +124,7 @@ export function editorEntry(row: Doc<'entries'>, held?: Pending | null, user?: s
  * change; a sheet that edits the entry reads it whole (entries.get).
  */
 export function slimEntry(brick: Brick, row: Doc<'entries'>, held?: Pending | null, user?: string, dated?: readonly Dated[]) {
-  const dates = new Set([brick.kind === 'collection' ? brick.plans?.field : undefined, brick.kind === 'collection' ? brick.showUntil?.field : undefined])
+  const dates = new Set([brick.kind === 'collection' ? brick.repeats?.start : undefined, brick.kind === 'collection' ? brick.showUntil?.field : undefined])
   const small = new Set(['text', 'longtext', 'choice', 'money', 'boolean'])
   const keep = (key: string) => dates.has(key) || small.has(brick.fields[key]?.type ?? '')
   const entry = editorEntry(row, held, user, dated)

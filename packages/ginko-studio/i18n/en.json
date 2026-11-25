@@ -150,7 +150,6 @@
       "outdated": "Where the {main} text changed, the {lang} website still shows the old translation."
     },
     "twin": "“{title}” already exists. Saving creates a second one.",
-    "weekFixed": "This task always covers the current week.",
     "saveContinues": "Still saving. If you are offline, it is saved as soon as the connection is back.",
     "notSaved": "Not saved: {reason}",
     "notSavedReopen": "Not saved. Please open the task again.",
@@ -299,8 +298,6 @@
       "near": "This entry uses {used} of {limit}.",
       "over": "This entry is too large: {used} of {limit}. Shorten it by about {over} to save it."
     },
-    "oldWeek": "This is still the week of {date}. Check every day before you save.",
-    "copyThisWeek": "Copy from this week",
     "pending": "Waiting for approval, sent {when}. Saving replaces your proposal.",
     "pendingStale": "Your proposal (sent {when}) no longer fits: someone has changed this since. This shows the current state.",
     "pendingSame": "Waiting for approval, sent {when}. Your input matches the website again: to drop the proposal, withdraw it.",
@@ -455,8 +452,6 @@
       "dayDone": "<task>{field} {date}</task> is filled in.",
       "flagText": "“{text}”",
       "clearToday": "Clear",
-      "notFilled": "Not filled in yet",
-      "plannedWeek": "{label} {date}, planned ahead",
       "nothingNow": "Nothing entered right now.",
       "removeNamed": "Remove {title}",
       "allIn": "See all in “{brick}”",
@@ -991,9 +986,6 @@
       "whatChanged": "What changed?"
     },
     "date": {
-      "thisWeek": "This week",
-      "nextWeek": "Next week",
-      "weekAfterNext": "Week after next",
       "today": "Today",
       "tomorrow": "Tomorrow"
     },
@@ -1414,10 +1406,6 @@
     "signInHint": "Sign out here, or on every other device where you are still signed in."
   },
   "today": {
-    "week": {
-      "stored": "{label} {date}",
-      "stale": "{week}, not yet for this week"
-    },
     "verdict": {
       "none": "Nothing needs you today.",
       "some": "{count, plural, one {One thing needs you today.} other {# things need you today.}}",

@@ -62,8 +62,6 @@ describe('sites.today', () => {
       { brick: 'events', line: { kind: 'age', title: 'Neu', date: '2026-10-02', weeks: 0 }, due: false }],
     ['drafts without a status: drafts and scheduled', { bricks: { events: { drafts: true } }, entries: ['events', [event('Ball', '2026-11-01'), { ...event('Entwurf', '2026-12-01'), state: 'draft' }, { ...event('Geplant', '2026-12-02'), state: 'draft', publishAt: Date.parse('2026-10-20T08:00:00Z') }]] },
       { brick: 'events', line: { kind: 'drafts', drafts: 1, scheduled: 1 }, due: false }],
-    ['week stale: the lunch week of the coming Monday is not entered', { now: '2026-10-12T10:00:00Z', bricks: {}, entries: ['lunchPlans', []] },
-      { brick: 'lunch', line: null, due: true }],
   ])('%s', async (_name, given, expected) => {
     if (given.now) vi.setSystemTime(Date.parse(given.now))
     const s = await setup()

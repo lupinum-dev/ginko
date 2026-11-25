@@ -40,7 +40,7 @@ describe('changes.get diff', () => {
 
   it('a rows field shows its changed rows by row key', async () => {
     const s = await setup()
-    const entry = s.entries.lunch!
+    const entry = s.entries['week-2026-10-12']!
     const days = ((await s.t.run((ctx) => ctx.db.get(entry)))!.data as { days: Record<string, Record<string, Json>> }).days
     const next = { ...days, mo: { ...days.mo!, price: { amount: 1200 } } }
     const diff = await diffOf(s, await save(s, entry, { days: next }))
@@ -61,7 +61,7 @@ describe('changes.list filters', () => {
     const s = await setup()
     const saibling = await save(s, s.entries['menu-saibling']!, { price: { amount: 1450 } })
     const frittaten = await save(s, s.entries['menu-frittaten']!, { price: { amount: 900 } })
-    await save(s, s.entries.lunch!, { note: { de: 'Heute Suppe' } })
+    await save(s, s.entries['week-2026-10-12']!, { note: { de: 'Heute Suppe' } })
     const ids = async (extra: { entry?: string; brick?: string }) =>
       ((await s.as.owner.query(api.changes.list, { site: 'restaurant', paginationOpts: firstPage, ...extra })).page as { _id: string }[]).map((c) => c._id)
     expect(await ids({})).toHaveLength(3)
@@ -276,7 +276,7 @@ describe('history messages', () => {
   // Beilagensalat.“ geändert"), while the Studio names the same entry by its week.
   it('a planned week is named by its week, as the Studio names it', async () => {
     const s = await setup()
-    const entry = s.entries['plan-kw42']!
+    const entry = s.entries['week-2026-10-12']!
     const days = ((await s.t.run((ctx) => ctx.db.get(entry)))!.data as { days: Record<string, Record<string, Json>> }).days
     const change = await save(s, entry, { days: { ...days, mo: { ...days.mo!, price: { amount: 1190 } } } })
     expect((await changeRows(s)).find((r) => r._id === change)).toMatchObject({ sentence: 'Tage von „Woche ab 12.10.2026“ geändert' })

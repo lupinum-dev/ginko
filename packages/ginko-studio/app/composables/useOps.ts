@@ -140,12 +140,11 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
   )
   /**
    * When a write shows on the website: "in about a minute", or the day the server names, so nobody takes it for live
-   * now: `liveFrom` for a week planned ahead, `from` for a dated change (D125).
+   * now: `from` for a dated change (D125).
    */
   const liveText = (result: unknown) => {
-    const day = (key: string) => (typeof result === 'object' && result !== null && key in result ? (result as Record<string, unknown>)[key] : undefined)
-    const from = [day('liveFrom'), day('from')].find((d): d is string => typeof d === 'string')
-    return from ? t('ops.liveFrom', { date: dayText(from) }) : t('ops.liveHint')
+    const from = typeof result === 'object' && result !== null && 'from' in result ? result.from : undefined
+    return typeof from === 'string' ? t('ops.liveFrom', { date: dayText(from) }) : t('ops.liveHint')
   }
 
   /** `text` and a sentence per picture that came back from the Files trash with the old version. */

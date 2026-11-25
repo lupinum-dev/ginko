@@ -35,7 +35,7 @@ async function approve() {
   busy.value = true
   error.value = ''
   try {
-    const result = await approveMutation.mutate({ proposal: props.proposal.proposal }) as { status: string; change?: string | null; liveFrom?: string; reason?: string; reasonMsg?: { key: string; params?: Record<string, unknown> } | null }
+    const result = await approveMutation.mutate({ proposal: props.proposal.proposal }) as { status: string; change?: string | null; reason?: string; reasonMsg?: { key: string; params?: Record<string, unknown> } | null }
     if (result.status === 'stale') show(result.reason ? textOf(result.reasonMsg, result.reason) : t('review.stale'), { tone: 'err' })
     else {
       const change = result.change

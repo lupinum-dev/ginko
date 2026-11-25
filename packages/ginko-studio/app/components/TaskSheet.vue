@@ -10,7 +10,7 @@
 <script setup lang="ts">
 import { api } from '#convex/api'
 import type { Brick, Json, Label as LabelText, Locale } from '@lupinum/ginko'
-import { defaultsFor, isShown, leavesOf, NAME_MAX, nameProblem, readValue, stableJson, taskAsks, taskEnds as endsByThemselves, todayIn, weeklyTask, type Schema } from '@lupinum/ginko/internal'
+import { defaultsFor, isShown, leavesOf, NAME_MAX, nameProblem, readValue, stableJson, taskAsks, taskEnds as endsByThemselves, todayIn, type Schema } from '@lupinum/ginko/internal'
 import { textIn, TRANSLATION, useToday } from '@lupinum/ginko-editor'
 import GinkoField from './fields/GinkoField.vue'
 import LanguageSwitch from './LanguageSwitch.vue'
@@ -28,7 +28,7 @@ import { XIcon } from '@lucide/vue'
 import { ConfigProvider, injectConfigProviderContext } from 'reka-ui'
 import { PROBLEM, SHEET_DIALOG } from '../utils/sheetDialog'
 import type { Entry } from '../composables/useSiteData'
-import { changesText, valuesText, formatDay, hasTranslation, hidesUntranslated, languageName, leafTranslation, leafValue, taskFields, taskRef, taskTouches, titleOf, weekShortcuts, type Data, type Task } from '../utils/content'
+import { changesText, valuesText, formatDay, hasTranslation, hidesUntranslated, languageName, leafTranslation, leafValue, taskFields, taskRef, taskTouches, titleOf, type Data, type Task } from '../utils/content'
 import { shownLabel } from '../utils/labels'
 import { planOwner } from '../utils/today'
 import { opErrorOf } from '../composables/useOps'
@@ -64,8 +64,6 @@ const props = defineProps<{
   existing?: string[]
   /** The site's schema, so ref fields can list the entries they point to. */
   schema: Schema
-  /** A create task that plans a week ahead: the entry the website shows this week, to start from ("Von dieser Woche übernehmen"). */
-  copyFrom?: string
   /** Opened to fix this rejected own proposal ("Korrigieren"): the form starts from its values. */
   reopen?: string
   /** The person is staff and the task needs approval (SPEC 17): what goes live waits for a yes, so the primary button sends it for review. */
@@ -84,12 +82,6 @@ const fields = computed(() => taskFields(props.brick, props.task))
 const touched = computed(() => taskTouches(props.brick, props.task))
 const isCreate = computed(() => props.task.kind === 'create')
 const ref_ = computed(() => taskRef(props.brickKey, props.task))
-/** The weekly task ("Mittagsmenü dieser Woche") always covers this week: its week is shown, not asked (the server holds it to that). */
-const fixedWeek = computed(() => {
-  const weekly = weeklyTask(props.brick)
-  return weekly?.task.id === props.task.id ? weekly.field : undefined
-})
-const dayText = (value: Json | undefined) => (typeof value === 'string' ? formatDay(value, format) : '–')
 
 // "Gilt ab" (below): declared before the form, whose local copy keeps the day with the input.
 const startsOn = ref('')
@@ -125,18 +117,6 @@ const form = useEntryForm({
 const { draft, baseline, initial, ready, issues, problem, conflict, busy, offline, waiting, dirty, localOffer } = form
 /** The form holds the values of an own proposal, not the stored ones. */
 const fromProposal = ref(false)
-/** The week an own proposal the form started from was made for, when it sent one (the weekly task keeps this week). */
-const proposalWeek = ref<Json>()
-/**
- * The weekly task opened on days of an older week: the stored ones, or those of an own proposal made in an older week
- * and still waiting. A rushed save would publish them as this week's.
- */
-const oldWeek = computed(() => {
-  const key = fixedWeek.value
-  if (!key || !ready.value) return undefined
-  const source = (fromProposal.value ? proposalWeek.value : undefined) ?? props.entry?.data[key]
-  return typeof source === 'string' && source !== draft.value[key] ? source : undefined
-})
 
 // Prefill (SPEC 2.7): stored values of the task's fields, then the task's preset, resolved on the server. It seeds
 // the form once, so it is asked for only until the form has loaded: a later run (every save on the site starts one)
@@ -150,9 +130,9 @@ const { data: prefill, error: prefillError } = useConvexQuery(api.tasks.prefill,
 const ownArgs = () => (props.entry && !isCreate.value ? { site: props.site, entry: props.entry._id } : 'skip' as const)
 const { data: own, error: ownError } = useConvexQuery(api.proposals.ownFor, ownArgs, { server: false })
 const mine = computed(() => (own.value && own.value.task === ref_.value ? own.value : null))
-/** The proposal's values of this task's fields; the weekly task keeps this week. */
+/** The proposal's values of this task's fields. */
 const proposedValues = (o: NonNullable<typeof mine.value>): Data =>
-  Object.fromEntries(Object.entries(o.fields as Data).filter(([k]) => Object.hasOwn(fields.value, k) && k !== fixedWeek.value))
+  Object.fromEntries(Object.entries(o.fields as Data).filter(([k]) => Object.hasOwn(fields.value, k)))
 /** Starts the form from an own proposal's values over `start`. */
 function loadProposal(start: Data, o: NonNullable<typeof mine.value>) {
   // A dated request keeps its day: sending it again replaces it with a request for that day, not for now (I2). Set
@@ -163,7 +143,6 @@ function loadProposal(start: Data, o: NonNullable<typeof mine.value>) {
   if (o.name) changeName.value = o.name
   form.load({ ...start, ...proposedValues(o) })
   fromProposal.value = true
-  proposalWeek.value = fixedWeek.value ? (o.fields as Data)[fixedWeek.value] : undefined
 }
 
 // The values the form started from (the prefill, plus the schema defaults of a new entry). The prefill query is skipped
@@ -282,31 +261,6 @@ function reopenOwn() {
   loadProposal(startValues(), mine.value)
 }
 
-// "Von dieser Woche übernehmen": a new planned week starts from this week's days and note, its own week stays. The
-// copied values are the form's start, so a dish changed without its allergens asks "Noch richtig?" like an edit does.
-const convex = useConvex()
-const copying = ref(false)
-const copied = ref(false)
-async function copyThisWeek() {
-  const plans = props.brick.kind === 'collection' ? props.brick.plans : undefined
-  const weekly = plans && Object.hasOwn(props.schema.bricks, plans.brick) ? weeklyTask(props.schema.bricks[plans.brick]!) : undefined
-  if (!props.copyFrom || !plans || !weekly || weekly.task.kind !== 'edit') return
-  copying.value = true
-  try {
-    // Slim rows have no lists: the source is read whole.
-    const source = await convex.query(api.entries.get, { site: props.site, entry: props.copyFrom })
-    if (!source || source.deleted) return
-    const keys = weekly.task.fields.filter((k) => k !== weekly.field && k !== plans.field && Object.hasOwn(fields.value, k))
-    const week: Data = {}
-    for (const k of keys) if (source.data[k] !== undefined) week[k] = source.data[k]
-    form.load({ ...draft.value, ...week })
-    copied.value = true
-  } catch (e) {
-    problem.value = opErrorOf(e).message
-  } finally {
-    copying.value = false
-  }
-}
 
 /** A new entry with the same name as one that is already there (e.g. a second "Heute ausgebucht"). */
 const twin = computed(() => {
@@ -803,24 +757,14 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <p v-if="todayValues" class="font-semibold" data-test="today-values">{{ t('dated.todayOnlyValues', { changes: todayValues }) }}</p>
               <p data-test="today-only">{{ t('dated.todayOnly') }}</p>
             </template>
-            <p v-if="oldWeek" class="rounded-md bg-warning/10 px-3 py-2.5 font-semibold text-warning">{{ t('entry.oldWeek', { date: formatDay(oldWeek, format) }) }}</p>
-            <!-- Like "Deinen Vorschlag wieder öffnen" above, it replaces the form's values: offered only before anything is typed. -->
-            <Button v-if="isCreate && copyFrom && !copied && !dirty" type="button" variant="outline" class="justify-self-start" :disabled="copying" @click="copyThisWeek">{{ t('entry.copyThisWeek') }}</Button>
             <p v-if="foreign" class="text-sm text-muted-foreground">{{ t('entry.foreignHint') }}</p>
             <div class="contents" :inert="datedSaving" :aria-busy="datedSaving || undefined" data-test="sheet-fields">
               <template v-for="(field, key) in shownFields" :key="`${lang}:${key}`">
-                <div v-if="key === fixedWeek" class="grid gap-1" data-slot="field" data-test="fixed-week">
-                  <p class="text-sm font-medium">{{ shown(field.label) }}</p>
-                  <p class="font-semibold">{{ dayText(draft[key]) }}</p>
-                  <p class="text-sm text-muted-foreground">{{ t('entry.weekFixed') }}</p>
-                </div>
                 <GinkoField
-                  v-else
                   v-show="isShown(field, draft)"
                   :field="field"
                   :model-value="draft[key]"
                   :baseline="isCreate ? initial[key] : baseline[key]"
-                  :weeks="weekShortcuts(brick, String(key))"
                   :path="String(key)"
                   :locale="lang"
                   :locales="locales"

@@ -43,8 +43,8 @@ export interface SiteInput {
   languages?: Partial<Record<Locale, string>>
   /**
    * The site's week: the day the calendar week starts on and the workdays, by day key (`mo` to `su`), e.g.
-   * `{ firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }`. Weeks start on `firstDay` (the calendar, planned
-   * weeks, `@workWeek`); after the workday that comes last in the week, the coming week counts; rows of `'workdays'` are
+   * `{ firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }`. Weeks start on `firstDay` (the calendar, the periods
+   * of `repeats`); after the workday that comes last in the week, the coming week counts; rows of `'workdays'` are
    * these days. The language of the site does not decide it.
    */
   week: SiteWeek
@@ -210,8 +210,6 @@ export function collection<const F extends Fields, const R extends Record<Locale
   untranslated?: 'fallback' | 'hide'
   /** The date field that holds the day an entry was published, such as the date a post shows. */
   publishedOn?: FieldsOfType<F, 'date'>
-  /** Entries plan weeks of the single brick `brick`; `field` (a date field of this collection) holds the first day of the week (`week.firstDay`). */
-  plans?: { brick: string; field: FieldsOfType<F, 'date'> }
   /** The status line on the Studio's Today page (see `CollectionStatus`). */
   status?: CollectionStatus<FieldsOfType<F, 'date' | 'daterange'>, keyof F & string>
 }): CollectionBrick<F, R> & (P extends Repeats ? { repeats: Repeats } : unknown) {

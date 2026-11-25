@@ -2,7 +2,6 @@ import { effectiveMax, effectiveMin, effectiveProfile, isTable, isTranslatable, 
 import { isCurrency, isLocale, labelProblem, MAX_LOCALES } from './labels.ts'
 import { sha256, stableJson } from './sha256.ts'
 import { formatMb, limitOf } from './uploads.ts'
-import { weeklyTask } from './stale.ts'
 import { DAY_KEYS } from './time.ts'
 import { CALENDAR_NAMES, holidaysOf, STORED_HOLIDAYS } from './holidays.ts'
 import { componentProblems, type ComponentDef, type ComponentRegistry } from './components.ts'
@@ -28,9 +27,9 @@ export const SCHEMA_KEYS = new Set(['format', 'site', 'name', 'url', 'timeZone',
 export const COMPONENT_KEYS = new Set(['kind', 'label', 'describe', 'props', 'slots', 'children', 'parents', 'editor', 'open'])
 // `drafts` is no option since 0.13 (every collection keeps changes until they are published), but schemas released
 // before carry it: it stays known, so they still pass checkSchema and diffSchema, and nothing reads it.
-export const BRICK_KEYS = new Set(['pos', 'kind', 'source', 'label', 'describe', 'fields', 'body', 'preview', 'layout', 'tasks', 'max', 'order', 'listing', 'tree', 'route', 'showUntil', 'untranslated', 'publishedOn', 'plans', 'repeats', 'timeline', 'drafts', 'status', 'retired'])
+export const BRICK_KEYS = new Set(['pos', 'kind', 'source', 'label', 'describe', 'fields', 'body', 'preview', 'layout', 'tasks', 'max', 'order', 'listing', 'tree', 'route', 'showUntil', 'untranslated', 'publishedOn', 'repeats', 'timeline', 'drafts', 'status', 'retired'])
 /** `planned` was a brick key before dated changes (D129): checkSchema tells a schema that still has it how to move. */
-const BRICK_KEYS_AND_PLANNED = new Set([...BRICK_KEYS, 'planned'])
+const BRICK_KEYS_AND_PLANNED = new Set([...BRICK_KEYS, 'planned', 'plans'])
 export const FIELD_KEYS = new Set(['pos', 'type', 'label', 'hint', 'unit', 'optional', 'default', 'translate', 'retired', 'max', 'min', 'step', 'format', 'currency', 'from', 'accept', 'maxBytes', 'options', 'of', 'itemLabel', 'unique', 'rows', 'profile', 'to', 'multiple', 'showWhen', 'askAgainWhen', 'group', 'after', 'aspect'])
 
 export const SCHEMA_LIMITS = { bytes: 256 * 1024, bricks: 30, fieldsPerBrick: 60 } as const
@@ -425,7 +424,9 @@ function schemaProblems(schema: Schema, rules: StatusRules): string[] {
         const field = Object.hasOwn(brick.fields, name) ? brick.fields[name] : undefined
         const path = `${key}.${task.id}.prefill.${name}`
         const token = isPrefillToken(value)
-        if (!field) problems.push(`${path}: the field is missing.`)
+        const week = value === '@workWeek' ? 'current' : value === '@nextWorkWeek' ? 'next' : undefined
+        if (week) problems.push(`${path}: the token “${value}” is gone. Make the brick a collection with \`repeats: { every: 'week', start: '${name}', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }\` and write this task as \`{ id: '${task.id}', label, period: '${week}' }\`.`)
+        else if (!field) problems.push(`${path}: the field is missing.`)
         else if (!token && field.type === 'date' && typeof value === 'string' && value.startsWith('@')) problems.push(`${path}: unknown token “${value}” (known: ${PREFILL_TOKENS.join(', ')}).`)
         else if (!token) for (const p of checkValueIn(schema, field, value, path)) problems.push(`${p.path}: ${coreMessage('en', p.key, p.params)}`)
         else if (field.type !== 'date') problems.push(`${path}: “${value}” needs a date field.`)
@@ -440,7 +441,7 @@ function schemaProblems(schema: Schema, rules: StatusRules): string[] {
     if (Object.hasOwn(brick, 'planned')) problems.push(`${key}.planned: a planned change is a dated change now. Remove planned and its two fields, and write \`timeline: { public: ['<field>'] }\` on the brick and \`when: { from: 'ask' }\` on the task that changes the field.`)
     if (brick.timeline !== undefined) problems.push(...timelineProblems(key, brick, schema))
     if (brick.status !== undefined) problems.push(...statusProblems(key, brick, schema, rules))
-    if (brick.kind === 'single' && 'plans' in brick) problems.push(`${key}: plans are only allowed for collections.`)
+    if (Object.hasOwn(brick, 'plans')) problems.push(`${key}.plans: a brick that plans the weeks of another is gone. Keep every week in one collection with \`repeats: { every: 'week', start: '<date field>', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }\` and the tasks \`{ id: 'thisWeek', label, period: 'current' }\` and \`{ id: 'nextWeek', label, period: 'next' }\`; remove plans and the single it planned.`)
     if (brick.kind === 'single' && 'publishedOn' in brick) problems.push(`${key}: publishedOn is only allowed for collections.`)
     if (brick.kind === 'collection') {
       if (brick.repeats !== undefined) problems.push(...repeatsProblems(key, brick))
@@ -451,7 +452,6 @@ function schemaProblems(schema: Schema, rules: StatusRules): string[] {
       else if (brick.untranslated === undefined && Array.isArray(schema.locales) && schema.locales.length > 1) {
         problems.push(`${key}: untranslated is missing. The site has more than one language, so say what an entry does in a language it has no text in: 'hide' leaves it out there, 'fallback' shows the main language.`)
       }
-      if (brick.plans !== undefined) problems.push(...plansProblems(key, brick.plans, brick.fields, schema))
       if (brick.publishedOn !== undefined) {
         const field = typeof brick.publishedOn === 'string' ? brick.fields[brick.publishedOn] : undefined
         if (field?.type !== 'date' || field.retired) problems.push(`${key}.publishedOn: “${String(brick.publishedOn)}” is no date field of the brick. Name the date field that holds the day an entry was published, such as 'date'.`)
@@ -793,25 +793,6 @@ function periodTaskProblems(key: string, task: Extract<Task, { kind: 'period' }>
   if (!repeats) problems.push(`${path}: a task with period needs repeats on its brick.`)
   if (task.period !== 'current' && task.period !== 'next') problems.push(`${path}.period must be “current” or “next”.`)
   if (repeats && task.fields?.includes(repeats.start)) problems.push(`${path}.fields: “${repeats.start}” is the start of the period; a period task never asks it.`)
-  return problems
-}
-
-/** A collection that plans weeks of a single brick: the target must have a weekly task, the field must be a date here. */
-function plansProblems(key: string, plans: unknown, fields: Fields, schema: Schema): string[] {
-  if (typeof plans !== 'object' || plans === null || Array.isArray(plans)) return [`${key}: plans must be an object with brick and field.`]
-  const { brick, field } = plans as { brick?: unknown; field?: unknown }
-  const problems: string[] = []
-  const target = typeof brick === 'string' && Object.hasOwn(schema.bricks, brick) ? schema.bricks[brick] : undefined
-  if (!target) problems.push(`${key}: plans names the brick “${String(brick)}”, which does not exist.`)
-  else if (target.kind !== 'single') problems.push(`${key}: plans needs a single brick, “${String(brick)}” is a collection.`)
-  else if (!weeklyTask(target)) problems.push(`${key}: plans: “${String(brick)}” has no weekly task (an edit task with @workWeek).`)
-  if (typeof field !== 'string' || !Object.hasOwn(fields, field) || fields[field]?.type !== 'date') problems.push(`${key}: plans needs a date field for the week start.`)
-  // The weekly task edits a planned week in place of the single, so the week needs every field the task edits.
-  const weekly = target?.kind === 'single' ? weeklyTask(target) : undefined
-  const task = weekly?.task.kind === 'edit' ? weekly.task : undefined
-  for (const f of task?.fields ?? []) {
-    if (!Object.hasOwn(fields, f) || fields[f]!.type !== target!.fields[f]?.type) problems.push(`${key}: plans: the weekly task of “${String(brick)}” edits “${f}”, so this collection needs “${f}” of the same type.`)
-  }
   return problems
 }
 

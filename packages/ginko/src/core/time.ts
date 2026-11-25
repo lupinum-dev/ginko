@@ -118,19 +118,8 @@ export function workWeekOf(date: string, week: WeekInfo): string {
   return placeInWeek(isoDay(date), week) > lastWorkday ? addDays(own, 7) : own
 }
 
-/**
- * The first day on which `weekStart` is the work week (`workWeekOf`): the day a week planned ahead starts to show.
- * Monday-first with Saturday and Sunday off: the Saturday before.
- */
-export function firstDayShown(weekStart: string, week: WeekInfo): string {
-  for (let day = addDays(weekStart, -6); day < weekStart; day = addDays(day, 1)) if (workWeekOf(day, week) === weekStart) return day
-  return weekStart
-}
-
 export function resolveToken(token: string, timeZone: string, week: SiteWeek, now: Date = new Date()): string | undefined {
   const today = todayIn(timeZone, now)
   if (token === '@today') return today
-  if (token === '@workWeek') return workWeekOf(today, weekInfo(week))
-  if (token === '@nextWorkWeek') return addDays(workWeekOf(today, weekInfo(week)), 7)
   return undefined
 }

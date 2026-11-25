@@ -5,7 +5,7 @@ import { addDays, changeRefusal, dataOn, entryBytes, isDate, readValue, todayIn,
 import { ConvexError, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
-import { actorFor, authorize, byOf, entryOf, fail, idempotent, SYSTEM, taskBrickOf, type Actor } from './lib/access'
+import { actorFor, authorize, byOf, entryOf, fail, idempotent, SYSTEM, type Actor } from './lib/access'
 import type { Data, Prints } from './lib/content'
 import { asChanges, changeOf, checkDay, checkUntil, datedOf, dayStart, dropDated, endOf, fieldNames, insertWaiting, isHolding, isRowOf, newIssues, planDated, refuseTaskWithoutDay, scheduleRun, startsOn, syncDatedRefs, taskOf, taskSet, timeOf, touchesPublic, writeDated, type Dated } from './lib/dated'
 import { msg, recorded } from './lib/history'
@@ -52,7 +52,7 @@ function mayChange(actor: Actor, schema: Schema, task: string | undefined, entry
   refuseTaskWithoutDay(schema, task, days ?? { from: row.from, until: row.until, ...(row.yearly ? { yearly: row.yearly } : {}) })
   // The task's fixed values (`set`) come with it, so its rights cover them.
   const fixed = taskSet(schema, task)
-  authorize(actor, schema, { task, brick: taskBrickOf(schema, task, entry), kind: 'edit', fields: Object.keys(row.fields).filter((root) => !Object.hasOwn(fixed, root)), entry })
+  authorize(actor, schema, { task, brick: entry.brick, kind: 'edit', fields: Object.keys(row.fields).filter((root) => !Object.hasOwn(fixed, root)), entry })
 }
 
 /**
@@ -66,7 +66,7 @@ async function datedRefusal(ctx: QueryCtx, actor: Actor, schema: Schema, task: s
   try {
     mayChange(actor, schema, task, entry, row, step === 'cancel' ? undefined : step.move)
     if (step !== 'cancel' && entry.deletedAt) fail('NOT_FOUND', 'errors.datedNotFound')
-    if ((step !== 'cancel' || row.by !== actor.user.id || row.shared) && await needsProposal(ctx, actor, 'save', task, taskBrickOf(schema, task, entry), entry)) fail('FORBIDDEN', 'errors.needsApprovalProposeAgain')
+    if ((step !== 'cancel' || row.by !== actor.user.id || row.shared) && await needsProposal(ctx, actor, 'save', task, entry.brick, entry)) fail('FORBIDDEN', 'errors.needsApprovalProposeAgain')
     return undefined
   } catch (error) {
     if (error instanceof ConvexError) return error as ConvexError<Json>
