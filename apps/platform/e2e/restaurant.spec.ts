@@ -1,5 +1,5 @@
 // The restaurant jobs of UI.md 9, as the owner (Wirtin) and the cook (Koch) do them, at 390 and 1440 px.
-import { addDays, todayIn, weekInfo, workWeekOf } from '@lupinum/ginko/internal'
+import { addDays, todayIn } from '@lupinum/ginko/internal'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { STATE } from './global-setup'
 import { codeFor, onlinePrice, openQuick, resetContent, serverDir } from './local'
@@ -68,23 +68,22 @@ test.describe('Wirtin', () => {
     await expect(page.getByText(/Geschlossen am .+ ist eingetragen\./)).toHaveCount(0)
   })
 
-  test('3. the weekly lunch starts this Monday from last week, and a new dish asks for its allergens', async ({ page }) => {
+  test('3. this week\'s lunch starts from last week, and a changed dish asks for its allergens', async ({ page }) => {
     await openQuick(page)
     await page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
     const sheet = page.getByRole('dialog')
-    // The weekly task always covers this week: the week is shown, not asked.
-    const monday = new Date(`${workWeekOf(today(), weekInfo({ firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }))}T12:00:00Z`).toLocaleDateString('de', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' })
-    await expect(sheet.locator('[data-test="fixed-week"]')).toContainText(monday)
+    // The period task names its week by its days and never asks for it.
+    await expect(sheet.locator('[data-test="period-line"]')).toHaveText(/^Woche vom /)
     await expect(sheet.locator('input[type="date"]')).toHaveCount(0)
     const tuesday = sheet.locator('li', { has: page.getByRole('heading', { name: 'Dienstag' }) })
     await tuesday.getByLabel('Gericht').fill('Rindsgulasch mit Semmelknödel')
     await expect(tuesday.getByText('Sind die Allergene noch richtig?')).toBeVisible()
-    await sheet.getByRole('button', { name: 'Veröffentlichen', exact: true }).click()
+    await sheet.getByRole('button', { name: 'Für diese Woche veröffentlichen', exact: true }).click()
     await expect(sheet.getByText(/Bitte bestätige bei „Dienstag“/)).toBeVisible()
     await tuesday.getByRole('button', { name: 'Ja, stimmt' }).click()
-    await sheet.getByRole('button', { name: 'Veröffentlichen', exact: true }).click()
-    await expect(toast(page)).toContainText('Veröffentlicht')
-    await expect(page.getByText(/noch nicht für diese Woche/)).toHaveCount(0)
+    await sheet.getByRole('button', { name: 'Für diese Woche veröffentlichen', exact: true }).click()
+    await expect(page.locator('[data-sonner-toast]')).toContainText(/Für die Woche vom .+ veröffentlicht\./)
+    await expect(page.locator('section[aria-labelledby="b-lunch"] [data-test="status"]')).toHaveText('Diese Woche ist online.')
   })
 
   test('6. a new dish needs its allergens; "Keine" is a valid answer', async ({ page }) => {
@@ -306,7 +305,9 @@ test.describe('Übersetzen (Phase 11)', () => {
   test.use(asOwner)
 
   test('17. a changed German dish asks to check its English translation, and "Englisch stimmt noch" confirms it', async ({ page }) => {
+    // The week before last (newest first): its Monday has an English text (contracts/restaurant/data.json).
     await page.goto('/s/restaurant/all/lunch', { waitUntil: 'networkidle' })
+    await page.getByRole('main').getByRole('link', { name: /Woche (ab|vom)/ }).nth(1).click()
     const monday = page.locator('li', { has: page.getByRole('heading', { name: 'Montag' }) })
     await monday.getByLabel('Gericht').fill('Kürbiscremesuppe mit Kernöl und Croutons')
     await monday.getByRole('button', { name: 'Ja, stimmt' }).click()
