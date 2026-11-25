@@ -185,13 +185,13 @@ describe('shiftDates', () => {
       notices: { fields: { until: { type: 'date' } } },
       lunch: { status: { next: 'week' }, fields: { week: { type: 'date' } } },
       sessions: { fields: { date: { type: 'date' }, from: { type: 'time' } } },
-      // The gastro lunch brick: no status or expiry, but a weekly task, so a new site opens with a current week.
-      lunchWeek: { fields: { weekOf: { type: 'date' } }, tasks: [{ id: 'lunchWeek', kind: 'edit', prefill: { weekOf: '@workWeek' } }] },
+      // A brick with repeats: only its start moves (not another date field), so a new site opens with a current week.
+      lunchWeek: { repeats: { start: 'weekOf' }, fields: { weekOf: { type: 'date' }, served: { type: 'date' } } },
       menu: { fields: { since: { type: 'date' } }, tasks: [{ id: 'dish', kind: 'create', prefill: { since: '@today' } }] },
     },
   }
 
-  it('manifestOf picks the date fields of bricks that expire, show a next date, have a weekly task, and sessions', () => {
+  it('manifestOf picks the date fields of bricks that expire, show a next date, repeat, and sessions', () => {
     // Wrong behaviour caught: posts (a publication date) or a brick shown always would move too; the lunch week
     // would stay in the template's past week.
     expect(manifestOf(site)).toEqual({ locales: ['en'], shift: { events: ['when', 'day'], lunch: ['week'], sessions: ['date'], lunchWeek: ['weekOf'] } })

@@ -190,6 +190,19 @@ export type Repeating<P> = P extends Repeats ? { repeats: Repeats } : unknown
 /** The fields of a brick plus the added ones. Without added fields TypeScript infers `G` as all `Fields`: then it is `F`. */
 type Merge<F, G> = Fields extends G ? F : { [K in keyof F | keyof G]: K extends keyof G ? G[K] : K extends keyof F ? F[K] : never }
 
+/** What `extend` may change on a collection. */
+type CollectionChange<F extends Fields, G extends Fields> = {
+  label?: Label
+  describe?: Label
+  item?: Label
+  preview?: string
+  fields?: G
+  tasks?: readonly TaskInput<Merge<F, G>>[]
+  status?: CollectionStatusInput<DateKey<Merge<F, G>>, keyof Merge<F, G> & string>
+  listing?: ListingInput<Merge<F, G>>
+  untranslated?: 'fallback' | 'hide'
+}
+
 /**
  * A ready-made brick with your changes: another label or word for one entry, the page its preview opens (`preview`),
  * more fields, other tasks, another line on Today; for a collection also how its entries appear in lists (`listing`) and
@@ -207,20 +220,9 @@ export function extend<const F extends Fields, const G extends Fields = {}>(
   brick: SingleDef<F>,
   change: { label?: Label; describe?: Label; item?: Label; preview?: string; fields?: G; tasks?: readonly TaskInput<Merge<F, G>>[]; status?: SingleStatusInput },
 ): SingleDef<Merge<F, G>>
-export function extend<const F extends Fields, const G extends Fields = {}>(
-  brick: CollectionDef<F>,
-  change: {
-    label?: Label
-    describe?: Label
-    item?: Label
-    preview?: string
-    fields?: G
-    tasks?: readonly TaskInput<Merge<F, G>>[]
-    status?: CollectionStatusInput<DateKey<Merge<F, G>>, keyof Merge<F, G> & string>
-    listing?: ListingInput<Merge<F, G>>
-    untranslated?: 'fallback' | 'hide'
-  },
-): CollectionDef<Merge<F, G>>
+// A brick with `repeats` stays one: the page then reads `current` and `next` of it.
+export function extend<const F extends Fields, const G extends Fields = {}>(brick: CollectionDef<F> & { repeats: Repeats }, change: CollectionChange<F, G>): CollectionDef<Merge<F, G>> & { repeats: Repeats }
+export function extend<const F extends Fields, const G extends Fields = {}>(brick: CollectionDef<F>, change: CollectionChange<F, G>): CollectionDef<Merge<F, G>>
 export function extend(brick: BrickDef, change: { label?: Label; describe?: Label; item?: Label; preview?: string; fields?: Fields; tasks?: readonly TaskInput[]; status?: object; listing?: CollectionListing; untranslated?: 'fallback' | 'hide' }): BrickDef {
   if (typeof brick === 'function') throw new Error('extend: the first argument is a function. Call it: `extend(posts({ authors: \'people\' }), { … })`.')
   if ((brick as { [DEF]?: true })[DEF] !== true) throw new Error('extend: the first argument is a brick made with `single` or `collection` of \'@lupinum/ginko\', such as a brick of \'@lupinum/ginko/patterns\'.')

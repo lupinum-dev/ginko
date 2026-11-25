@@ -85,8 +85,10 @@ createServer((req, res) => {
     // `proto`: a brick key `__proto__`, as a broken platform could send it (break-it 9).
     if (mode === 'proto') return res.end(readFileSync(file, 'utf8').replace(/"bricks":\s*\{/, '"bricks":{"__proto__":{"kind":"single","data":{},"fallback":[]},'))
     const bundle = JSON.parse(readFileSync(file, 'utf8'))
-    // The lunch week is always the current one, as the owner would keep it (the corpus week is 2026-10-05).
-    if (bundle.bricks.lunch?.data?.weekOf) bundle.bricks.lunch.data.weekOf = workWeekOf(todayIn('Europe/Vienna'), weekInfo({ firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }))
+    // The newest lunch week is always the running one and the next a week before, as the owner would keep them (the
+    // corpus weeks are 2026-10-12 and 2026-10-05, newest first). The running week turns to the coming one after Friday.
+    const running = workWeekOf(todayIn('Europe/Vienna'), weekInfo({ firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }))
+    bundle.bricks.lunch?.items?.forEach((item, i) => { item.data.weekOf = addDays(running, -7 * i) })
     if (match[1] === 'restaurant') {
       const today = todayIn('Europe/Vienna')
       const data = (brick, id) => bundle.bricks[brick].items.find((item) => item.id === id).data

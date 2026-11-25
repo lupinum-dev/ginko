@@ -6,6 +6,7 @@
 // Where a brick lives and its address are not taken over: they are facts of the site file (`studio`, `entries`).
 import type { StatusRuleName } from '../patterns/rules.ts'
 import type { Brick, CollectionBrick, Fields, Label, SingleBrick, Task } from '../core/types.ts'
+import type { Repeats } from '../core/periods.ts'
 import { DEF, type BrickDef, type CollectionDef, type CollectionStatusInput, type SingleDef, type TaskInput } from './bricks.ts'
 
 /** The written task for a stored task: its id, label, kind and fields are stated, so nothing is made up from a default. */
@@ -21,6 +22,7 @@ function taskOf(task: Task, collection: boolean): TaskInput {
 
 /** The brick `brick` in the written form. `item` is the word for one entry, for the standard tasks of a site that changes the brick with `extend`. */
 export function defOf<const F extends Fields>(brick: SingleBrick<F>): SingleDef<F>
+export function defOf<const F extends Fields>(brick: CollectionBrick<F> & { repeats: Repeats }, more?: { item?: Label }): CollectionDef<F> & { repeats: Repeats }
 export function defOf<const F extends Fields>(brick: CollectionBrick<F>, more?: { item?: Label }): CollectionDef<F>
 export function defOf(brick: Brick, more: { item?: Label } = {}): BrickDef {
   const common = {

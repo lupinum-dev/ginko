@@ -7,26 +7,26 @@ const langOf = useGinkoLang()
 
 const { lang, labels, today } = useSite()
 const { t, format, language } = useI18n()
-const { lunch, current, todayKey, days } = useLunchWeek()
+const { week, todayKey, days } = useLunchWeek()
 const { ctx } = useHours()
 // Closed today (the owner's closure, a holiday, the rest day): today's dish is not served, the same rule as the Heute board.
 const closed = computed(() => todayState(ctx.value, today.value).kind !== 'open')
 </script>
 
 <template>
-  <div v-if="current">
-    <p class="week">{{ t('weekOf', { date: format.date(lunch.data.weekOf, { day: 'numeric', month: 'long' }) }) }}. {{ t('lunchHint') }}.</p>
+  <div v-if="week">
+    <p class="week">{{ t('weekOf', { date: format.date(week.data.weekOf, { day: 'numeric', month: 'long' }) }) }}. {{ t('lunchHint') }}.</p>
     <ol class="days">
       <li v-for="d in days" :key="d.day" :class="{ today: d.day === todayKey, closed: d.day === todayKey && closed }" data-test="lunch" :aria-current="d.day === todayKey ? 'date' : undefined">
         <span class="day">{{ labels.weekdays[d.day] }}<span v-if="d.day === todayKey" class="tag">{{ closed ? t('closedToday') : t('today') }}</span></span>
-        <span class="dish" :lang="langOf(lunch, `days.${d.day}.dish`)">{{ d.dish }}</span>
+        <span class="dish" :lang="langOf(week, `days.${d.day}.dish`)">{{ d.dish }}</span>
         <span class="meta">
           <Allergens :codes="d.allergens" />
           <span v-if="d.price" class="price">{{ formatMoney(d.price, language) }}</span>
         </span>
       </li>
     </ol>
-    <p v-if="lunch.data.note" class="note" :lang="langOf(lunch, 'note')">{{ lunch.data.note }}</p>
+    <p v-if="week.data.note" class="note" :lang="langOf(week, 'note')">{{ week.data.note }}</p>
     <p class="print-link"><NuxtLink :to="lunchPrintPath(lang)">{{ t('printLink') }}</NuxtLink></p>
     <AllergenKey :codes="days.flatMap((d) => d.allergens)" />
   </div>

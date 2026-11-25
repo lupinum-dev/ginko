@@ -124,55 +124,34 @@ function lunchDays<A extends AllergenSet>(allergens: A | undefined) {
 }
 
 /**
- * This week's lunch. `weekOf`: the start value of the week on the platform (a Monday). `needsApproval`: the week a
- * staff member enters waits for the owner's yes.
+ * The lunch menu, one entry per week (`repeats`): `current` on the page is the running week, `next` the coming one. A
+ * week shows from its first day and is over after its last; after the last workday the coming week is the running one.
+ * The form of a missing week starts from the week before. 12 past weeks stay; older ones go to the trash by themselves.
+ * The mail goes out at 17:00 the day before a week that has no menu. `needsApproval`: a week a staff member enters
+ * waits for the owner's yes.
  */
-export function lunch<const A extends AllergenSet = 'EU'>(opts: { weekOf?: string; allergens?: A; needsApproval?: boolean } = {}) {
-  return defOf(storedLunch(opts))
+export function lunch<const A extends AllergenSet = 'EU'>(opts: { allergens?: A; needsApproval?: boolean } = {}) {
+  return defOf(storedLunch(opts), { item: both('Woche', 'a week') })
 }
 
-function storedLunch<const A extends AllergenSet>(opts: { weekOf?: string; allergens?: A; needsApproval?: boolean }) {
-  return single({
-    label: both('Mittagsmenü', 'Lunch menu'),
-    fields: {
-      weekOf: f.date(both('Woche ab', 'Week starting'), opts.weekOf ? { default: opts.weekOf } : {}),
-      days: lunchDays(opts.allergens),
-      note: f.text(both('Hinweis', 'Note'), { max: 200, optional: true }),
-      // Many houses also hand out the week as a PDF; replacing it in the Files library updates every link.
-      pdf: f.file(both('Mittagsmenü als PDF', 'Lunch menu as PDF'), { accept: ['pdf'], maxBytes: 5 * 1024 * 1024, optional: true }),
-    },
-    tasks: [
-      { id: 'lunchWeek', label: both('Mittagsmenü dieser Woche', 'This week’s lunch menu'), kind: 'edit', fields: ['weekOf', 'days', 'note'], prefill: { weekOf: '@workWeek' }, ...(opts.needsApproval ? { needsApproval: true } : {}) },
-    ],
-  })
-}
-
-/** Lunch weeks planned ahead (at most 3). Nested lists are not allowed, so planned weeks are entries, not a list on `lunch`. A week shows from its first day (see `lunchWeekOn`). */
-/** `lunchBrick` is the key the site gives the `lunch()` brick; a planned week there counts as entered for it. */
-export function lunchPlans<const A extends AllergenSet = 'EU'>(opts: { allergens?: A; lunchBrick?: string } = {}) {
-  return defOf(storedLunchPlans(opts), { item: both('Woche', 'a week') })
-}
-
-function storedLunchPlans<const A extends AllergenSet>(opts: { allergens?: A; lunchBrick?: string }) {
-  const lunchBrick = opts.lunchBrick ?? 'lunch'
+function storedLunch<const A extends AllergenSet>(opts: { allergens?: A; needsApproval?: boolean }) {
+  const approval = opts.needsApproval ? { needsApproval: true } : {}
   return collection({
-    label: both('Mittagsmenü vorausplanen', 'Plan the lunch menu ahead'),
+    label: both('Mittagsmenü', 'Lunch menu'),
     listing: { title: 'weekOf' },
     untranslated: 'fallback',
     fields: {
       weekOf: f.date(both('Woche ab', 'Week starting')),
       days: lunchDays(opts.allergens),
       note: f.text(both('Hinweis', 'Note'), { max: 200, optional: true }),
+      // Many houses also hand out the week as a PDF; replacing it in the Files library updates every link.
+      pdf: f.file(both('Mittagsmenü als PDF', 'Lunch menu as PDF'), { accept: ['pdf'], maxBytes: 5 * 1024 * 1024, optional: true }),
     },
-    max: 3,
-    order: { field: 'weekOf', dir: 'asc' },
-    // A planned week is over on its last day and then removed, so the owner never clears old weeks by hand.
-    showUntil: { field: 'weekOf', plusDays: 6, thenDelete: true },
-    plans: { brick: lunchBrick, field: 'weekOf' },
+    order: { field: 'weekOf', dir: 'desc' },
+    repeats: { every: 'week', start: 'weekOf', early: 'afterWorkdays', copyLast: true, keep: 12, remind: { daysBefore: 1, at: '17:00' } },
     tasks: [
-      { id: 'planNext', label: both('Nächste Woche planen', 'Plan next week'), kind: 'create', prefill: { weekOf: '@nextWorkWeek' } },
-      { id: 'edit', label: both('Geplante Woche bearbeiten', 'Edit a planned week'), kind: 'edit', pick: true, fields: ['weekOf', 'days', 'note'] },
-      { id: 'remove', label: both('Geplante Woche entfernen', 'Remove a planned week'), kind: 'remove' },
+      { id: 'thisWeek', label: both('Mittagsmenü dieser Woche', 'This week’s lunch menu'), kind: 'period', period: 'current', fields: ['days', 'note'], ...approval },
+      { id: 'nextWeek', label: both('Nächste Woche eintragen', 'Enter next week'), kind: 'period', period: 'next', fields: ['days', 'note'], ...approval },
     ],
   })
 }

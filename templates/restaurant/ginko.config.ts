@@ -20,7 +20,7 @@ export default defineSite({
   locales,
   languages: { en: 'en-GB', de: 'de-AT', it: 'it-IT' },
   currency: 'EUR',
-  // The site's week: the lunch week starts on this day, and the opening hours list it first.
+  // The site's week: a lunch week starts on this day, and the opening hours list it first.
   week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   pages: {
     home: localized('/'),
@@ -73,9 +73,9 @@ export default defineSite({
     hourPlans: hourPlans(),
     // The menu: one file per dish with category, price, allergens (EU letters A–R) and vegetarian or vegan.
     menu: extend(menu(), { preview: 'menu' }),
-    // This week's lunch, Monday to Friday. In the Studio the cook enters the week and the owner approves it.
-    // `weekOf`: the start value of the lunch week on the platform (a Monday); the weekly task sets the current week.
-    lunch: extend(lunch({ weekOf: '2026-10-12', needsApproval: true }), { preview: 'lunch' }),
+    // The lunch menu, one file per week in content/lunch/ (`weekOf` is the week's Monday), Monday to Friday. The page
+    // shows the running week. In the Studio the cook enters the week and the owner approves it.
+    lunch: extend(lunch({ needsApproval: true }), { preview: 'lunch' }),
     // Wine evenings, cooking classes and the like. An event leaves the site after its last day.
     events: events(),
     // Photos of the house, the food and the garden.

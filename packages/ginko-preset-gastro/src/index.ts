@@ -1,6 +1,6 @@
 // The public surface, listed on purpose: everything not named here is internal and may change in any release.
 // Every name below is described in the README.
-export { allergensEU, events, isLunchPlaceholder, gallery, hourPlans, hours, lunch, lunchPlans, menu, menuCategories, notices, type MenuCategory } from './bricks.ts'
+export { allergensEU, events, isLunchPlaceholder, gallery, hourPlans, hours, lunch, menu, menuCategories, notices, type MenuCategory } from './bricks.ts'
 export { allergenNames, weekdayNames } from './names.ts'
 export {
   closedOnClosure, hoursOn, noticesOn, spansOf, spansText, timesOf, todayState, upcomingClosures, upcomingHolidayClosures, upcomingPlans, weekdayOf, weekFor,
@@ -8,6 +8,5 @@ export {
   type TodayState, type Weekday, type WeekHours,
 } from './hours.ts'
 export type { HolidayCalendar, HolidaysOption } from './holidays.ts'
-export { lunchWeekOn, type LunchWeekData } from './lunch.ts'
 export { dishOn } from './menu.ts'
 export { eventJsonLd, restaurantJsonLd, type EventJsonLdInput, type JsonLdMenuSection, type RestaurantJsonLdInput } from './jsonld.ts'

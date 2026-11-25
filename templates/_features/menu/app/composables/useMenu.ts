@@ -1,4 +1,4 @@
-import { allergensEU, dishOn, lunchWeekOn, menuCategories } from '@lupinum/ginko-preset-gastro'
+import { allergensEU, dishOn, menuCategories } from '@lupinum/ginko-preset-gastro'
 import { hoursOn, weekdayOf } from '@lupinum/ginko/patterns'
 
 /** The 14 EU allergen letters (`allergensEU` of the gastro preset): the menu texts name each of them. */
@@ -49,15 +49,14 @@ export function useMenu() {
 }
 
 /**
- * The lunch week to show today (`lunchWeekOn`: this work week; at the weekend the coming one), each day with its date
+ * The lunch week to show today (`current` of the lunch collection: this week; after the last workday the coming one), each day with its date
  * and whether the place is closed that day (by the opening hours, so a rest day never shows a dish), or nothing.
  */
 export function useLunch() {
   const lunch = useGinko('lunch')
   const today = useGinkoToday()
   const { ctx } = useHours()
-  const siteWeek = useGinkoWeek()
-  const week = computed(() => lunchWeekOn(lunch.value, [], today.value, siteWeek))
+  const week = computed(() => lunch.value.current)
   const days = computed(() => {
     const current = week.value
     if (!current) return []

@@ -12,7 +12,7 @@ const corpus = JSON.parse(readFileSync(new URL(`../contracts/${site}/data.json`,
 const peopleBySite: Record<string, { email: string; role: 'owner' | 'staff'; grants: string[] }[]> = {
   restaurant: [
     { email: 'wirtin@example.test', role: 'owner', grants: [] },
-    { email: 'koch@example.test', role: 'staff', grants: ['menu.edit', 'menu.price', 'menu.add', 'menu.remove', 'lunch.lunchWeek'] },
+    { email: 'koch@example.test', role: 'staff', grants: ['menu.edit', 'menu.price', 'menu.add', 'menu.remove', 'lunch.thisWeek'] },
   ],
   industrie: [
     { email: 'marketing@example.test', role: 'owner', grants: [] },

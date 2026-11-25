@@ -11,7 +11,7 @@ definePageMeta({ layout: 'print', path: '/mittagsmenue/drucken', i18n: { paths: 
 const { lang, labels } = useSite()
 const { t, format, language } = useI18n()
 const path = useGinkoPath()
-const { lunch, current, days } = useLunchWeek()
+const { week, days } = useLunchWeek()
 const contact = useGinko('contact')
 const print = () => window.print()
 
@@ -19,11 +19,13 @@ useSeoMeta({ title: () => `${t('printTitle')} | ${siteName}`, robots: 'noindex, 
 
 // The 5 lunch days from the week start, e.g. "12. bis 16. Oktober 2026".
 const range = computed(() => {
-  const [y, m, d] = lunch.value.data.weekOf.split('-').map(Number) as [number, number, number]
+  if (!week.value) return ''
+  const weekOf = week.value.data.weekOf
+  const [y, m, d] = weekOf.split('-').map(Number) as [number, number, number]
   const friday = new Date(Date.UTC(y, m - 1, d + 4)).toISOString().slice(0, 10)
-  const sameMonth = lunch.value.data.weekOf.slice(0, 7) === friday.slice(0, 7)
+  const sameMonth = weekOf.slice(0, 7) === friday.slice(0, 7)
   return t('weekRange', {
-    from: sameMonth ? `${Number(lunch.value.data.weekOf.slice(8))}${lang.value === 'de' ? '.' : ''}` : format.date(lunch.value.data.weekOf, { day: 'numeric', month: 'long' }),
+    from: sameMonth ? `${Number(weekOf.slice(8))}${lang.value === 'de' ? '.' : ''}` : format.date(weekOf, { day: 'numeric', month: 'long' }),
     to: format.date(friday, { day: 'numeric', month: 'long', year: 'numeric' }),
   })
 })
@@ -33,7 +35,7 @@ const range = computed(() => {
   <div class="sheet">
     <div class="screen-only bar">
       <NuxtLink :to="path('lunch')">{{ t('backToLunch') }}</NuxtLink>
-      <button v-if="current" type="button" class="button" data-test="print-button" @click="print">{{ t('print') }}</button>
+      <button v-if="week" type="button" class="button" data-test="print-button" @click="print">{{ t('print') }}</button>
     </div>
 
     <header class="head">
@@ -43,20 +45,20 @@ const range = computed(() => {
 
     <main>
       <h1>{{ t('lunchWeek') }}</h1>
-      <template v-if="current">
+      <template v-if="week">
         <p class="range" data-test="print-week">{{ range }}</p>
         <p class="hint">{{ t('lunchHint') }}</p>
         <ol class="days">
           <li v-for="d in days" :key="d.day" data-test="print-day">
             <span class="day">{{ labels.weekdays[d.day] }}</span>
-            <span class="dish" :lang="langOf(lunch, `days.${d.day}.dish`)">{{ d.dish }}</span>
+            <span class="dish" :lang="langOf(week, `days.${d.day}.dish`)">{{ d.dish }}</span>
             <span class="meta">
               <span v-if="d.allergens.length" class="letters">{{ [...d.allergens].sort().join(' ') }}</span>
               <span v-if="d.price" class="price">{{ formatMoney(d.price, language) }}</span>
             </span>
           </li>
         </ol>
-        <p v-if="lunch.data.note" class="note" :lang="langOf(lunch, 'note')">{{ lunch.data.note }}</p>
+        <p v-if="week.data.note" class="note" :lang="langOf(week, 'note')">{{ week.data.note }}</p>
         <AllergenKey class="key" :codes="days.flatMap((d) => d.allergens)" />
       </template>
       <p v-else class="pending">{{ t('lunchPending') }}</p>
