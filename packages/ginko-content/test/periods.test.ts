@@ -19,7 +19,7 @@ const schema = serializeSchema(defineSite({
       label: 'Mittagsmenü', source: 'files', listing: { title: 'weekOf' }, order: { field: 'weekOf', dir: 'desc' },
       fields: { weekOf: f.date('Woche ab'), dish: f.text('Gericht', { max: 80 }) },
       repeats: bothHomes.repeats,
-    } as Parameters<typeof collection>[0]),
+    }),
   },
 }))
 

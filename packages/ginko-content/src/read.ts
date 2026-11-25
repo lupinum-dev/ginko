@@ -5,7 +5,7 @@ import type {
   Brick, Field, Fields, Json, Locale, MarkdownTree,
 } from '@lupinum/ginko'
 import {
-  changeIssues, coreMessage, dataOn, effectiveProfile, ENTRY_NAME_RULE, isException, keptChanges, type Change, imageInfo, imageSizeProps, isEntryName, isTranslatable, printOf, sha256, slugKeyOf, routeUrls, wallClockIn, urlClashes, validate, isDate, type FileInfo, type Schema, type StoredEntry,
+  changeIssues, coreMessage, dataOn, effectiveProfile, entryPeriod, runningPeriod, ENTRY_NAME_RULE, isException, keptChanges, type Change, imageInfo, imageSizeProps, isEntryName, isTranslatable, printOf, sha256, slugKeyOf, routeUrls, wallClockIn, urlClashes, validate, isDate, type FileInfo, type Schema, type StoredEntry,
 } from '@lupinum/ginko/internal'
 import { load as loadYaml } from 'js-yaml'
 import { cellValue, parseCsv, type CsvRow } from './csv.ts'
@@ -538,6 +538,9 @@ export async function readContent(contentDir: string, publicDir: string, schema:
 
     const slugKey = slugKeyOf(brick)
     const slugOwner = new Map<string, string>()
+    // A brick with `repeats` has at most one entry per period (rule 1): the first day of a period → the file that has it.
+    const repeats = brick.kind === 'collection' ? brick.repeats : undefined
+    const periodOwner = new Map<string, string>()
     for (const [name, group] of sorted) {
       if (group.main === undefined) {
         for (const src of Object.values(group.translations)) errors.push({ file: src.rel, message: `“${src.rel}” has no main-language file.`, ...(src.csv ? { line: src.csv.row.line } : {}) })
@@ -636,6 +639,13 @@ export async function readContent(contentDir: string, publicDir: string, schema:
         errors.push({ file: rels[clash.locale] ?? mainRel, path: slugKey, message: `Slug “${clash.slug}” is already taken by “${slugOwner.get(clash.key)}”.` })
         continue
       }
+      // validate refused a start that is no first day of a period, so every entry here has its period.
+      const period = repeats ? entryPeriod(repeats, schema.week, data) : undefined
+      const periodTaken = period && periodOwner.get(period.start)
+      if (repeats && period && periodTaken) {
+        errors.push({ file: mainRel, path: repeats.start, message: `For the week from ${period.start} to ${period.end} there is already an entry (${periodTaken}).` })
+        continue
+      }
 
       // Values are validated above; they come from JSON-like YAML and parsed Markdown. The bundle is the bundle of the
       // build's day (D120): a change without an end whose day has come is in the values, the others wait (only
@@ -659,6 +669,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       }
       urlOwners.push({ id, urls })
       for (const t of taken) slugOwner.set(t.key, id)
+      if (period) periodOwner.set(period.start, mainRel)
       // Checked above like an online entry; a planned one stays out until its `$publishAt`.
       if (mainView.planned) { leftOut.add(id); continue }
       // Only an entry that is read in tells about its changes: one held back or refused above prints no value.
@@ -832,6 +843,16 @@ export async function readContent(contentDir: string, publicDir: string, schema:
         if (draft) leftOut.add(entry.id)
         return !draft
       })
+    }
+  }
+
+  // A file site has no reminder: the build says when the running period of a repeating brick has no entry online.
+  for (const [key, brick] of Object.entries(schema.bricks)) {
+    if (brick.source !== 'files' || brick.kind !== 'collection' || !brick.repeats) continue
+    const repeats = brick.repeats
+    const running = runningPeriod(repeats, schema.week, today)
+    if (!(entries[key] ?? []).some((entry) => entryPeriod(repeats, schema.week, entry.data)?.start === running.start)) {
+      warnings.push({ file: key, path: repeats.start, message: `The week from ${running.start} to ${running.end} has no entry yet.` })
     }
   }
 
