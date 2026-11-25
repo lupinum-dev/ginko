@@ -3,7 +3,7 @@
 // same operation again as the author, with the approver named in the change row, so there is one
 // write path. A change that no longer fits (revision moved on) becomes `stale` and writes nothing.
 import type { Json } from '@lupinum/ginko'
-import { todayIn, type Schema } from '@lupinum/ginko/internal'
+import { isDate, todayIn, type Schema } from '@lupinum/ginko/internal'
 import { paginationOptsValidator } from 'convex/server'
 import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api'
@@ -366,17 +366,27 @@ async function followUp(ctx: QueryCtx, recent: Doc<'proposals'>[], entry: Id<'en
 }
 
 /**
- * The signed-in person's own proposal for an entry that a task sheet starts from (`followUp`): the fields it sent,
- * and for a rejection who rejected it and why. `fits` is false for an open one whose fields someone changed since
- * (`staleReason`): the sheet then starts from the stored values, so sending again does not bring the old ones back
- * with a fresh base. `null` when there is nothing to follow up.
+ * The signed-in person's own proposal that a task sheet starts from: for an entry (`followUp`), or for a period task by
+ * the first day of the period the sheet shows (state E of `repeats`, which may have no entry yet). It gives the fields
+ * it sent, and for a rejection who rejected it and why. `fits` is false for an open one whose fields someone changed
+ * since (`staleReason`): the sheet then starts from the stored values, so sending again does not bring the old ones
+ * back with a fresh base. `null` when there is nothing to follow up.
  */
 export const ownFor = query({
-  args: { site: v.string(), entry: v.string() },
+  // Exactly one of `entry` or `task` with `period`; both or neither is refused.
+  args: { site: v.string(), entry: v.optional(v.string()), task: v.optional(v.string()), period: v.optional(v.string()) },
   handler: async (ctx, args) => {
+    const byEntry = args.entry !== undefined
+    const byPeriod = args.task !== undefined && args.period !== undefined
+    if (byEntry === byPeriod || (!byPeriod && (args.task !== undefined || args.period !== undefined))) fail('INVALID', 'errors.ownForShape')
+    if (byPeriod && !isDate(args.period!)) fail('INVALID', 'errors.dayInvalid')
     const actor = await siteActor(ctx, args.site)
-    const entry = ctx.db.normalizeId('entries', args.entry)
-    const p = entry ? await followUp(ctx, await ownDocs(ctx, actor), entry) : null
+    const recent = await ownDocs(ctx, actor)
+    const entry = byEntry ? ctx.db.normalizeId('entries', args.entry!) : null
+    // A period request: only the open one (a press replaces it, so there is at most one per task and period).
+    const p = byPeriod
+      ? recent.find((r) => r.status === 'open' && isPeriodRequest(r.args) && r.args.task === args.task && r.args.period === args.period) ?? null
+      : entry ? await followUp(ctx, recent, entry) : null
     if (!p) return null
     const names = await labeler(ctx, actor)
     const sent = p.args as { fields?: Record<string, Json>; from?: string; until?: string; yearly?: true; name?: string }

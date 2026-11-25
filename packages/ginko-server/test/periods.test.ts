@@ -389,6 +389,25 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     expect([open.length, JSON.stringify(open[0]!.args).includes('Knödel'), (await s.live()).length]).toEqual([1, true, 0])
   })
 
+  // State E, open. Wrong behaviour caught: the sheet of a period task finds no waiting request (it has no entry to ask
+  // by), or finds another person's, so the cook sees someone else's values as his own.
+  it('ownFor by task and period gives the person\'s own open request for that period, never another person\'s', async () => {
+    const s = await periodSetup({ needsApproval: true })
+    const own = (person: Person, period: string) => s.as[person].query(api.proposals.ownFor, { site: 'restaurant', task: 'weekly.thisWeek', period })
+    const asked = await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
+    expect(await own('cook', THIS)).toMatchObject({ proposal: asked.proposal, status: 'open', task: 'weekly.thisWeek', fields: { dish: 'Gulasch' } })
+    expect([await own('owner', THIS), await own('cook', NEXT)]).toEqual([null, null])
+  })
+
+  // The call's shape (lead ruling for B3). Wrong behaviour caught: a call with both or neither answers something.
+  it('ownFor takes exactly one of { entry } or { task, period }; every other shape is refused', async () => {
+    const s = await periodSetup({ needsApproval: true })
+    const entry = (await s.create(THIS)).entry
+    const shapes = [{}, { entry, task: 'weekly.thisWeek', period: THIS }, { entry, period: THIS }, { task: 'weekly.thisWeek' }, { period: THIS }, { task: 'weekly.thisWeek', period: '23.11.2026' }]
+    const codes = await Promise.all(shapes.map(async (shape) => (await errorOf(s.as.cook.query(api.proposals.ownFor, { site: 'restaurant', ...shape }))).code))
+    expect(codes).toEqual(shapes.map(() => 'INVALID'))
+  })
+
   // Rule 6. Wrong behaviour caught: a yes after the week is over puts last week's menu online as an entry.
   it('the yes after the period is over changes nothing and marks the request stale', async () => {
     const s = await periodSetup({ needsApproval: true })

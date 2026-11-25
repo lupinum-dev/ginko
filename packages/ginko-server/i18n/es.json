@@ -224,6 +224,7 @@
     "periodTaken": "Ya hay una entrada para la semana del {from, date, ::MMMd} al {until, date, ::MMMd}.",
     "periodEntryRemoved": "La entrada de esta semana se eliminó entretanto. Vuelve a introducir la semana si todavía falta.",
     "periodTurned": "La semana ha cambiado. Estos datos eran para otra semana; vuelve a abrir la tarea.",
+    "ownForShape": "Indica una entrada o bien una tarea con el primer día de su periodo.",
     "periodStartFixed": "El primer día de la semana de una entrada no cambia. Crea una entrada nueva para otra semana.",
     "importPeriodTaken": "La importación tiene dos entradas para la semana del {from, date, ::MMMd} al {until, date, ::MMMd} ({first} y {second}).",
     "unknownBrickDidYouMean": "El bloque “{brick}” no existe. ¿Quería decir “{suggestion}”?",
