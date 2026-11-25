@@ -1,7 +1,7 @@
 // Entry operations (SPEC 4.2). `save` is the reference for the shared flow of SPEC 4.1:
 // actor → repeated op → load → may they → precondition → check → write → record op.
 import type { Brick, CollectionBrick, Field, Fields, Json, Label, Locale } from '@lupinum/ginko'
-import { changeRefusal, dataOn, isDate, blockedSlugs, effectiveMax, nameBase, nameSource, numberedName, SLUG_PATTERN, entryBytes, fitsBudget, isTranslatable, labelOf as labelIn, leavesOf, listHaystack, listSort, deletesEnded, shownOn, searchable, sha256, slugBases, slugify, sortEntries, SITE_BUDGET, slugKeyOf, todayIn, treeFields, treeOf, uniqueSlug, urlsFor, validate, shownUntil, withPublishedOn, planDay, entryPeriod, type Period, type Repeats, type Schema, type StoredEntry, type ValidationResult } from '@lupinum/ginko/internal'
+import { changeRefusal, dataOn, isDate, blockedSlugs, effectiveMax, nameBase, nameSource, numberedName, SLUG_PATTERN, entryBytes, fitsBudget, isTranslatable, labelOf as labelIn, leavesOf, listHaystack, listSort, deletesEnded, shownOn, searchable, sha256, slugBases, slugify, sortEntries, SITE_BUDGET, slugKeyOf, todayIn, treeFields, treeOf, uniqueSlug, urlsFor, validate, shownUntil, withPublishedOn, planDay, entryPeriod, isPeriodStart, type Period, type Repeats, type Schema, type StoredEntry, type ValidationResult } from '@lupinum/ginko/internal'
 import { paginationOptsValidator } from 'convex/server'
 import { ConvexError, v, type ObjectType } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
@@ -744,7 +744,10 @@ export async function undoAs(ctx: MutationCtx, actor: Actor, args: ObjectType<ty
     const entry = await entryOf(ctx, actor, change.entry)
     const schema = actor.site.schema as Schema
     const brick = brickOf(schema, entry)
-    const roots = change.fields ?? []
+    // A start that is set stays (P-15): the undo leaves it out and does the rest.
+    const start = repeatsOf(brick)?.start
+    const roots = (change.fields ?? []).filter((root) => root !== start || (entry.data as Data)[root] === undefined)
+    if (!roots.length) fail('NOT_UNDOABLE', 'errors.changeNotUndoable')
     const taskBrick = entry.brick
     authorize(actor, schema, { task: args.task, brick: taskBrick, kind: 'edit', fields: roots, entry })
     refuseDirectWrite(actor, taskBrick, args.task)
@@ -830,7 +833,7 @@ async function versionOf(ctx: QueryCtx, actor: Actor, entryId: string, changeId:
 
 /**
  * What going back to `data` writes: the touched fields whose value differs from now (`null` removes one), without
- * the address (it is fixed), fields the schema no longer has, and a navigation tree's place fields: a move changes
+ * the address (it is fixed), a period's start that is set (P-15: it is fixed too), fields the schema no longer has, and a navigation tree's place fields: a move changes
  * several pages at once, so only the tree moves a page (navigation.move); one page's old place would split a section
  * or nest a page inside its own subpages.
  */
@@ -838,9 +841,10 @@ function revertFields(brick: Brick | undefined, touched: string[], data: Data, n
   const fields: Record<string, Json> = {}
   const tree = brick && treeOf(brick)
   const place = tree ? new Set(treeFields(tree)) : undefined
+  const start = repeatsOf(brick)?.start
   for (const root of touched) {
     const field = brick && Object.hasOwn(brick.fields, root) ? brick.fields[root] : undefined
-    if (!field || field.retired || field.type === 'slug' || place?.has(root)) continue
+    if (!field || field.retired || field.type === 'slug' || place?.has(root) || (root === start && now[root] !== undefined)) continue
     if (!same(data[root], now[root])) fields[root] = data[root] ?? null
   }
   return fields
@@ -1253,7 +1257,8 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
   const schema = actor.site.schema as Schema
   const { brickKey, brick, repeats, task } = periodTaskOf(schema, args.task)
   if (actor.role === 'staff' && !actor.grants.includes(args.task)) fail('FORBIDDEN', 'errors.notYourTask')
-  if (!isDate(args.period)) fail('INVALID', 'errors.dayInvalid')
+  // A day inside a week is a bad call, not a turned week (P-13): only a period's first day can be one the sheet showed.
+  if (!isDate(args.period) || !isPeriodStart(schema.week, args.period)) fail('INVALID', 'errors.dayInvalid')
   // The period gives the start: a call that sends one is refused, the right one too.
   if (Object.hasOwn(args.fields, repeats.start)) fail('INVALID', 'errors.periodStartFixed', undefined, { field: repeats.start })
   const allowed = periodFields(brick, repeats, task)
@@ -1381,11 +1386,13 @@ function withCopySuffix(field: Field, value: Json, main: string): Json {
  * slug is made from.
  */
 function copyOf(brick: CollectionBrick, data: Data, opId: string, main: string): Data {
+  // A period's start stays behind (P-14): the copy is a draft without a week, and the editor asks for one.
+  const start = brick.repeats?.start
   const slugSources = new Set(Object.values(brick.fields).flatMap((field) => (field.type === 'slug' && !field.retired ? [field.from] : [])))
   const label = brick.listing.title
   const out: Data = {}
   for (const [name, field] of Object.entries(brick.fields)) {
-    if (field.retired || field.type === 'slug' || data[name] === undefined) continue
+    if (field.retired || field.type === 'slug' || name === start || data[name] === undefined) continue
     const value = withNewRowIds(field, data[name]!, name, opId)
     const marked = (name === label && (field.type === 'text' || field.type === 'longtext')) || (field.type === 'text' && slugSources.has(name))
     out[name] = marked ? withCopySuffix(field, value, main) : value

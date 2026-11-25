@@ -240,11 +240,16 @@ describe('rule 3: a period task works on its period only (state table, press)', 
     expect([period, s.shown('thisWeek'), error.code, says(error, 'errors.periodTurned'), await s.live()]).toEqual([THIS, NEXT, 'CHANGED_SINCE', true, []])
   })
 
-  // Ruling P1: the period is a day. Wrong behaviour caught: a call with something else reads as "the week turned".
-  it('a press whose period is not a day is refused as such, and nothing is written', async () => {
+  // Ruling P1 and P-13: the period is the first day of a week. Wrong behaviour caught: a call with something else (not a
+  // day, or a day inside a week) reads as "the week turned"; the first day of another week still does.
+  it.each([
+    ['not a day', '23.11.2026', 'INVALID', 'errors.dayInvalid'],
+    ['a day that is no first day of a week', '2026-11-25', 'INVALID', 'errors.dayInvalid'],
+    ['the first day of another week', '2026-11-16', 'CHANGED_SINCE', 'errors.periodTurned'],
+  ])('a press whose period is %s is refused as such, and nothing is written', async (_, period, code, key) => {
     const s = await periodSetup()
-    const error = await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel' }, null, '23.11.2026'))
-    expect([error.code, says(error, 'errors.dayInvalid'), await s.live()]).toEqual(['INVALID', true, []])
+    const error = await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel' }, null, period))
+    expect([error.code, says(error, key), await s.live()]).toEqual([code, true, []])
   })
 
   // Calendar day "midnight in the site's time zone, not in UTC". Wrong behaviour caught: the week turns at midnight UTC
@@ -364,6 +369,31 @@ describe('rules 1 and 2, number 2: at most one entry per period, the start is fi
     vi.stubEnv('GINKO_LOCAL', '1')
     const result = await call(s).then((r) => r, (e: unknown) => e)
     expect([await perPeriod(s), says(result, key)]).toEqual([0, true])
+  })
+
+  // P-14. Wrong behaviour caught: Duplicate copies the week, so the copy is refused as a second entry of that week.
+  it('Duplicate of a week makes a draft without a week, with the other values', async () => {
+    const s = await periodSetup()
+    const { entry } = await s.create(THIS, 'Gulasch')
+    const copy = await s.as.owner.mutation(api.entries.duplicate, { site: 'restaurant', opId: opId(), entry }) as { entry: Id<'entries'> }
+    const row = (await s.rows()).find((r) => r._id === copy.entry)!
+    expect([row.state, row.data]).toEqual(['draft', { dish: 'Gulasch' }])
+  })
+
+  // P-15. Wrong behaviour caught: undo takes the week off an entry whose start a save set (the entry leaves its period),
+  // and a revert to a version before the start is refused as a whole instead of doing the rest.
+  it.each<[string, (s: S, entry: Id<'entries'>, made: string, saved: string) => Promise<unknown>]>([
+    ['undo of the save that set it', (s, _entry, _made, saved) => s.as.owner.mutation(api.entries.undo, { site: 'restaurant', opId: opId(), change: saved })],
+    ['a revert to the version before it', (s, entry, made) => s.as.owner.mutation(api.entries.revert, { site: 'restaurant', opId: opId(), entry, change: made })],
+  ])('%s keeps the start and changes the rest', async (_, back) => {
+    const s = await periodSetup()
+    const { entry } = await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'weekly', data: { dish: 'Gulasch' } }) as { entry: Id<'entries'> }
+    const made = (await s.history()).at(-1)!._id
+    const draft = (await s.rows()).find((r) => r._id === entry)!
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry, baseRev: draft.rev, fields: { weekOf: THIS, dish: 'Knödel' } })
+    const saved = (await s.history()).at(-1)!._id
+    await back(s, entry, made, saved)
+    expect((await s.rows()).find((r) => r._id === entry)!.data).toEqual({ weekOf: THIS, dish: 'Gulasch' })
   })
 
   // Rule 1 counts drafts, planned and online entries, not the trash. Wrong behaviour caught: a week in the trash blocks it.
