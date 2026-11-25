@@ -1875,7 +1875,7 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     })
     answer({ data: {} })
     await flushPromises()
-    const text = 'Das gilt für diesen Eintrag schon jetzt (Auf der Karte: ja). Die Änderung ändert auf der Website nichts, solange das so bleibt.'
+    const text = 'Das gilt für diesen Eintrag schon jetzt (Auf der Karte: ja). Auf der Website ändert sich dadurch nichts, solange das so bleibt.'
     expect(wrapper.text().includes(text)).toBe(hint)
     await typeSeason(wrapper, inDays(10), inDays(40))
     await press(wrapper, footer(wrapper)[0]!)
