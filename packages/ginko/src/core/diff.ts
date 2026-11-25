@@ -168,8 +168,10 @@ function diffBrick(key: string, before: Brick, after: Brick, newFills: Set<strin
   if (before.kind === 'collection' && after.kind === 'collection' && stableJson(before.tree ?? null) !== stableJson(after.tree ?? null)) ok(`${key}.tree`, 'text', msg('diff.textChanged'))
   if ((before.preview ?? null) !== (after.preview ?? null)) ok(`${key}.preview`, 'text', msg('diff.textChanged'))
   if (before.kind === 'collection' && after.kind === 'collection') {
-    if (after.max < before.max) no(`${key}.max`, 'maxLowered', msg('diff.maxLowered', { at: key }), fx('keepMax'))
-    else if (after.max > before.max) ok(`${key}.max`, 'maxRaised', msg('diff.maxRaised'))
+    // A brick with `repeats` has no max (one entry per period): no limit to lower.
+    const [was, now] = [before.max ?? Infinity, after.max ?? Infinity]
+    if (now < was) no(`${key}.max`, 'maxLowered', msg('diff.maxLowered', { at: key }), fx('keepMax'))
+    else if (now > was) ok(`${key}.max`, 'maxRaised', msg('diff.maxRaised'))
     if (stableJson(before.route ?? null) !== stableJson(after.route ?? null)) {
       if (!before.route) ok(`${key}.route`, 'routeAdded', msg('diff.routeAdded'))
       else if (onlyNewLocalesAdded(before.route, after.route, newLocales)) ok(`${key}.route`, 'routeAdded', msg('diff.routeAddedLocale'))

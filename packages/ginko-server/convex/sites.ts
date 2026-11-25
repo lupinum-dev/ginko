@@ -316,7 +316,7 @@ export const translationStatus = query({
     for (const [key, def] of ordered(schema.bricks)) {
       if (def.retired || !opens(key, def.tasks)) continue
       const rows = (await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', actor.site._id).eq('brick', key)).collect())
-        .filter((row) => !row.deletedAt && statusOfRow(def, row, undefined, today).now === 'online')
+        .filter((row) => !row.deletedAt && statusOfRow(def, row, undefined, today, schema.week).now === 'online')
       const locales: Record<string, { missing: number; outdated: number; ok: number }> = {}
       for (const locale of foreign) locales[locale] = { missing: 0, outdated: 0, ok: 0 }
       for (const row of rows) {
@@ -366,7 +366,7 @@ export const areas = query({
         const at = row.contentAt ?? row._creationTime
         if (changedAt === null || at > changedAt) changedAt = at
         // One status for the entry (D113); an entry that ended can still have unpublished changes, and counts in both.
-        const status = statusOfRow(def, row, held.get(row._id), today)
+        const status = statusOfRow(def, row, held.get(row._id), today, schema.week)
         if (status.now === 'draft') { drafts += 1; continue }
         if (status.waiting.some((w) => w.kind === 'unpublished')) changes += 1
         if (status.now === 'ended') { ended += 1; continue }

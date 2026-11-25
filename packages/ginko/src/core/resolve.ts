@@ -1,5 +1,6 @@
 import { effectiveAlt, isTranslatable, rowKeysOf, slugKeyOf, startValue } from './fields.ts'
 import { addDays, type SiteWeek } from './time.ts'
+import { entryPeriod } from './periods.ts'
 import { sha256, stableJson } from './sha256.ts'
 import { resolveRouteLinks } from './links.ts'
 import { resolveFileRefs } from './file-refs.ts'
@@ -250,8 +251,8 @@ export function defaultsFor(fields: Fields, week: SiteWeek): Record<string, Json
 }
 
 /** Whether an entry is shown on `today`: the one end rule for listings, detail pages, URL maps and the sitemap. Dates inclusive, in the site's time zone. */
-export function shownOn(brick: Brick, data: Record<string, unknown>, today: string): boolean {
-  const last = shownUntil(brick, data)
+export function shownOn(brick: Brick, data: Record<string, unknown>, today: string, week: SiteWeek): boolean {
+  const last = shownUntil(brick, data, week)
   return last === undefined || last >= today
 }
 
@@ -263,16 +264,18 @@ export function shownOn(brick: Brick, data: Record<string, unknown>, today: stri
 export function shownBundle(bundle: Bundle, schema: Schema, today: string): Bundle {
   const bricks = Object.fromEntries(Object.entries(bundle.bricks).map(([key, value]) => {
     const def = schema.bricks[key]
-    return [key, value.kind === 'collection' && def ? { ...value, items: value.items.filter((item) => shownOn(def, item.data, today)) } : value]
+    return [key, value.kind === 'collection' && def ? { ...value, items: value.items.filter((item) => shownOn(def, item.data, today, schema.week)) } : value]
   }))
   return { ...bundle, bricks }
 }
 
 /**
  * The last day an entry is shown under `showUntil`: the date, or the end `to` of a daterange, plus `plusDays`.
- * `undefined` when the entry has no end: the brick has no `showUntil`, or the field is empty.
+ * `undefined` when the entry has no end: the brick has no `showUntil`, or the field is empty. An entry of a brick with
+ * `repeats` ends with its period (rule 5 of slice 5): the last day of the week that contains its start (`entryPeriod`).
  */
-export function shownUntil(brick: Brick, data: Record<string, unknown>): string | undefined {
+export function shownUntil(brick: Brick, data: Record<string, unknown>, week: SiteWeek): string | undefined {
+  if (brick.kind === 'collection' && brick.repeats) return entryPeriod(brick.repeats, week, data)?.end
   const rule = brick.kind === 'collection' ? brick.showUntil : undefined
   if (!rule) return undefined
   const value = data[rule.field]
@@ -375,7 +378,7 @@ export function buildBundle(input: BuildBundleInput): Bundle {
     for (const entry of sortEntries(brick, stored, { locale, main })) {
       const r = resolveEntry(schema, key, entry, ctx)
       // An entry outside its life is not in what a page gets, in files and on the platform alike (D111).
-      const ended = !shownOn(brick, r.data, input.today)
+      const ended = !shownOn(brick, r.data, input.today, schema.week)
       if (r.hidden || (ended && !input.keepEnded)) continue
       const item: BundleItem = { id: entry.id, data: r.data, fallback: r.fallback }
       // `data` holds the fields only; a file entry's old paths forward to its page in this language.
@@ -415,7 +418,7 @@ export function upcomingOf(schema: Schema, key: string, entry: StoredEntry, ctx:
   const brick = schema.bricks[key]!
   const shown = brick.timeline?.public
   if (!shown?.length || !entry.changes?.length) return undefined
-  const last = shownUntil(brick, entry.data)
+  const last = shownUntil(brick, entry.data, schema.week)
   const out: Upcoming[] = []
   for (const { change, from, until } of waitingChanges(entry.changes, today)) {
     if (last !== undefined && from > last) continue

@@ -3,7 +3,7 @@
 // the core read are all tested against this one table. Monday-first site, Monday to Friday, `early: 'afterWorkdays'`.
 import type { Repeats } from '../../src/core/index.ts'
 
-export const repeats: Repeats = { every: 'week', start: 'weekOf', early: 'afterWorkdays', copyLast: true, keep: 12, remind: { daysBefore: 1, at: '17:00' } }
+export const repeats = { every: 'week', start: 'weekOf', early: 'afterWorkdays', copyLast: true, keep: 12, remind: { daysBefore: 1, at: '17:00' } } as const satisfies Repeats
 
 /** The entries, by id, with the first day of their week and their dish. All online. */
 export const entries = [

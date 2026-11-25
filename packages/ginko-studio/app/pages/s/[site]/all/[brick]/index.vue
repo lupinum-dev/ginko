@@ -68,14 +68,15 @@ const rowTitle = (row: Row) => row.title ?? (brick.value ? shown(brick.value.lab
 /** The one status of a row (D113), on the site's day: the same `statusOf` the server's readers ask. */
 function rowStatus(row: Row): EntryStatus | undefined {
   const b = brick.value
-  if (!b) return undefined
+  const site = s.schema.value
+  if (!b || !site) return undefined
   return statusOf(b, {
     data: row.dates,
     state: row.state ?? 'live',
     ...(row.publishAt === undefined ? {} : { publishAt: row.publishAt }),
     ...(row.pending ? { unpublished: row.pending } : {}),
     ...(row.changes ? { changes: row.changes } : {}),
-  }, s.today.value)
+  }, s.today.value, site.week)
 }
 
 /**
@@ -96,7 +97,7 @@ function status(row: Row): string {
     return planned ? t('site.status.onlineFrom', { when: whenText(planned.at, site.timeZone, format) }) : t('site.status.draft')
   }
   if (st.now === 'ended') {
-    const until = shownUntil(b, row.dates)
+    const until = shownUntil(b, row.dates, site.week)
     return b.kind === 'collection' && b.showUntil && b.fields[b.showUntil.field]?.type === 'daterange' ? t('site.status.ended') : t('site.status.expired', { date: formatDay(until ?? '', format) })
   }
   if (st.waiting.some((w) => w.kind === 'unpublished')) return t('entry.status.changes')

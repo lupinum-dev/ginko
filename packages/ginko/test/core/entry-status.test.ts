@@ -37,6 +37,6 @@ describe('statusOf', () => {
     ['a planned draft lists its dated change after its plan', events, { data: {}, state: 'draft', publishAt: AT, changes: [{ from: '2026-11-01', fields: ['price'], by: 'u2' }] },
       { now: 'draft', waiting: [{ kind: 'planned', at: AT }, { kind: 'change', from: '2026-11-01', fields: ['price'], by: 'u2' }] }],
   ])('%s', (_, brick, entry, expected) => {
-    expect(statusOf(brick, entry, TODAY)).toEqual(expected)
+    expect(statusOf(brick, entry, TODAY, { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] })).toEqual(expected)
   })
 })

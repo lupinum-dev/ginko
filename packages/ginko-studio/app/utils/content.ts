@@ -391,7 +391,7 @@ export function pageOf(
 ): { path: string; online: boolean } | undefined {
   const path = urlsFor(schema, key, brick, { id: entry._id, data: entry.data, prints: entry.prints })[locale]
   if (!path) return undefined
-  return { path, online: site.released && statusOf(brick, { data: entry.data, state: entry.state ?? 'live' }, site.today).now === 'online' }
+  return { path, online: site.released && statusOf(brick, { data: entry.data, state: entry.state ?? 'live' }, site.today, schema.week).now === 'online' }
 }
 
 /** The language names the translation notes use: the foreign one (`lang`) and the main one, in the Studio's language. */

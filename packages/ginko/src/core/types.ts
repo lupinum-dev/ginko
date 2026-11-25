@@ -3,6 +3,7 @@ import type { MarkdownProfile } from './markdown.ts'
 import type { ValueInput } from './fields.ts'
 import type { Msg } from './messages.ts'
 import type { SiteWeek } from './time.ts'
+import type { Repeats } from './periods.ts'
 import type { StoredHolidays } from './holidays.ts'
 // The schema as plain data. This is what `ginko.config.ts` describes, what
 // `ginko release` sends, and what the platform stores. SPEC.md part 2.
@@ -142,6 +143,14 @@ export type Task<F extends Fields = Fields> =
   | { id: string; label: Label; kind: 'edit'; fields: readonly (keyof F & string)[]; pick?: boolean; prefill?: Prefill<F>; needsApproval?: boolean; when?: TaskWhen; set?: TaskSet<F> }
   | { id: string; label: Label; kind: 'create'; fields?: readonly (keyof F & string)[]; prefill?: Prefill<F>; needsApproval?: boolean }
   | { id: string; label: Label; kind: 'remove'; needsApproval?: boolean }
+  | PeriodTask<F>
+
+/**
+ * A task of a collection with `repeats` (slice 5) that works on the entry of one period: `'current'` the running one,
+ * `'next'` the one after it. It names no entry: the server finds the entry of that period or makes it. `fields`: what it
+ * asks, all but the start without it. Authored as `{ id, label, period }`; `collection()` stores it with `kind: 'period'`.
+ */
+export type PeriodTask<F extends Fields = Fields> = { id: string; label: Label; kind: 'period'; period: 'current' | 'next'; fields?: readonly (keyof F & string)[]; needsApproval?: boolean }
 
 /**
  * From when, and until when, the values of an edit task hold (D123, slice 3): `{ from: 'now' }` (the default when absent)
@@ -249,7 +258,10 @@ export interface CollectionBrick<F extends Fields = Fields, R extends Partial<Re
    * that a change may set. Every other waiting value stays on the server (D121).
    */
   timeline?: BrickTimeline
-  max: number
+  /** At most this many entries. Required, except on a brick with `repeats` (one entry per period, `keep`), which has none. */
+  max?: number
+  /** At most one entry per period, such as a lunch menu per week (slice 5, `Repeats`). Not with `max`, `showUntil` or `tree`. */
+  repeats?: Repeats
   /** `manual`: the owner sorts the entries. Else by a field, ascending unless `dir: 'desc'`. */
   order: 'manual' | { field: string; dir?: 'asc' | 'desc' }
   /** How an entry appears in lists (see `CollectionListing`). */

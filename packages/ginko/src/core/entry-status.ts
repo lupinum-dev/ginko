@@ -3,6 +3,7 @@
 // disagree. It returns data; the reader words it in its own language.
 import { shownOn, shownUntil } from './resolve.ts'
 import type { Brick, Json } from './types.ts'
+import type { SiteWeek } from './time.ts'
 
 /** A moment in ms since the epoch. */
 export type Time = number
@@ -49,7 +50,7 @@ export interface StatusInput {
  * and `stopped` of its own. The dated changes follow in the order of their days, in every state (D124): a waiting one
  * as `change`, one that stopped on its day as `stopped` with the `change` it was.
  */
-export function statusOf(brick: Brick, entry: StatusInput, today: Day): EntryStatus {
+export function statusOf(brick: Brick, entry: StatusInput, today: Day, week: SiteWeek): EntryStatus {
   const waiting: Waiting[] = []
   if (entry.state === 'draft') {
     if (entry.publishAt !== undefined) waiting.push({ kind: 'planned', at: entry.publishAt, ...(entry.publishBy ? { by: entry.publishBy } : {}) })
@@ -59,8 +60,8 @@ export function statusOf(brick: Brick, entry: StatusInput, today: Day): EntrySta
   }
   if (entry.unpublished) waiting.push({ kind: 'unpublished', ...(entry.unpublished.by ? { by: entry.unpublished.by } : {}), since: entry.unpublished.since })
   waiting.push(...changesOf(entry))
-  if (!shownOn(brick, entry.data, today)) return { now: 'ended', waiting }
-  const on = shownUntil(brick, entry.data)
+  if (!shownOn(brick, entry.data, today, week)) return { now: 'ended', waiting }
+  const on = shownUntil(brick, entry.data, week)
   if (on !== undefined) waiting.push({ kind: 'ends', on })
   return { now: 'online', waiting }
 }

@@ -11,6 +11,7 @@ import { DEF, type BrickDef, type CollectionDef, type CollectionStatusInput, typ
 /** The written task for a stored task: its id, label, kind and fields are stated, so nothing is made up from a default. */
 function taskOf(task: Task, collection: boolean): TaskInput {
   const more = { ...('prefill' in task && task.prefill ? { prefill: task.prefill } : {}), ...(task.needsApproval ? { needsApproval: true } : {}) }
+  if (task.kind === 'period') return { id: task.id, label: task.label, period: task.period, ...(task.fields ? { fields: task.fields } : {}), ...more }
   if (task.kind === 'remove') return { id: task.id, label: task.label, kind: 'remove', ...more }
   if (task.kind === 'create') return { id: task.id, label: task.label, kind: 'add', ...(task.fields ? { fields: task.fields } : {}), ...more }
   // The written form asks "which entry" before every edit of a collection; a stored task without `pick` would change.
@@ -48,7 +49,8 @@ export function defOf(brick: Brick, more: { item?: Label } = {}): BrickDef {
     ...common,
     kind: 'collection',
     ...(more.item !== undefined ? { item: more.item } : {}),
-    max: brick.max,
+    ...(brick.max !== undefined ? { max: brick.max } : {}),
+    ...(brick.repeats ? { repeats: brick.repeats } : {}),
     order: brick.order,
     listing: brick.listing,
     ...(brick.tree ? { tree: brick.tree } : {}),

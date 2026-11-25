@@ -48,7 +48,7 @@ export function publicness(site: Doc<'sites'>, key: string, row: Doc<'entries'>,
     return done()
   }
   // One status for the entry (D113): a draft names its plan; an entry that ended is not visible.
-  const status = statusOfRow(brick, row, undefined, todayIn(zone))
+  const status = statusOfRow(brick, row, undefined, todayIn(zone), schema.week)
   const planned = status.waiting.find((w) => w.kind === 'planned')
   if (status.now === 'draft') {
     reasons.push(planned

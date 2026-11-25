@@ -63,6 +63,7 @@ const EXCEPTIONS: Exception[] = [
   { file: 'packages/ginko/src/core/index.ts', term: 'plans', until: 'cp3', reason: PLANS },
   { file: 'packages/ginko/src/core/index.ts', term: 'weekly', until: 'cp3', reason: WEEKLY },
   { file: 'packages/ginko/src/core/index.ts', term: 'work week', until: 'cp3', reason: WORK_WEEK },
+  { file: 'packages/ginko/src/core/periods.ts', term: 'work week', until: 'cp3', reason: `${WORK_WEEK}: the running period asks it, so the weekend rule is written once` },
   { file: 'packages/ginko/src/core/schema.ts', term: 'holidays', until: 'cp3', reason: CALENDAR },
   { file: 'packages/ginko/src/core/schema.ts', term: 'plans', until: 'cp3', reason: PLANS },
   { file: 'packages/ginko/src/core/schema.ts', term: 'weekly', until: 'cp3', reason: WEEKLY },

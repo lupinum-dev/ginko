@@ -241,7 +241,7 @@ export async function checkImport(schema: Schema, entries: ExportEntry[]): Promi
   }
   for (const [brick, count] of liveIn) {
     const def = Object.hasOwn(schema.bricks, brick) ? schema.bricks[brick]! : undefined
-    if (def?.kind === 'collection' && count > def.max) problems.push(`The collection “${brick}” has ${count} entries; it takes at most ${def.max}.`)
+    if (def?.kind === 'collection' && def.max !== undefined && count > def.max) problems.push(`The collection “${brick}” has ${count} entries; it takes at most ${def.max}.`)
   }
   const addresses = entries.flatMap((entry) => {
     const def = Object.hasOwn(schema.bricks, entry.brick) ? schema.bricks[entry.brick]! : undefined

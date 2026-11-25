@@ -1,7 +1,7 @@
 // What the Studio's pages read of entries (sites.meta has no entries): a list row with what a list shows, and the
 // entry an editor opens. Each page subscribes only to the rows it shows, so a save elsewhere sends it little or nothing.
 import type { Brick, Locale } from '@lupinum/ginko'
-import { entryTitle, labelOf, statusOf, type EntryStatus, type Schema } from '@lupinum/ginko/internal'
+import { entryTitle, labelOf, statusOf, type EntryStatus, type Schema, type SiteWeek } from '@lupinum/ginko/internal'
 import type { Doc } from '../_generated/dataModel'
 import type { Data } from './content'
 import { leafStatus, type LeafStatus } from './translation'
@@ -13,7 +13,7 @@ import { statusChanges, type Dated } from './dated'
  * changes and dated changes (D124), on the site's day `today`. The server's readers ask this; the Studio asks `statusOf`
  * with the same input.
  */
-export function statusOfRow(brick: Brick, row: Doc<'entries'>, held: Pending | null | undefined, today: string, dated?: readonly Dated[]): EntryStatus {
+export function statusOfRow(brick: Brick, row: Doc<'entries'>, held: Pending | null | undefined, today: string, week: SiteWeek, dated?: readonly Dated[]): EntryStatus {
   return statusOf(brick, {
     data: row.data as Data,
     state: row.state ?? 'live',
@@ -22,7 +22,7 @@ export function statusOfRow(brick: Brick, row: Doc<'entries'>, held: Pending | n
     ...(row.stopped === undefined ? {} : { stopped: row.stopped }),
     ...(held ? { unpublished: { by: held.by, since: held.since } } : {}),
     ...(dated?.length ? { changes: statusChanges(dated) } : {}),
-  }, today)
+  }, today, week)
 }
 
 /**

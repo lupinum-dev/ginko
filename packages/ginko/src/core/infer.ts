@@ -109,7 +109,13 @@ export type ItemOf<F extends Fields, Routed extends boolean = boolean> = {
   url: string
 } : unknown)
 
+/** A brick with `repeats`: the online entry of the running period and of the one after it, each absent when none. */
+export interface PeriodEntriesOf<I> {
+  current?: I
+  next?: I
+}
+
 export type BrickValue<B> =
   B extends SingleBrick<infer F> ? { data: DataOf<F>; fallback: string[]; upcoming?: UpcomingOf<F>[]; holding?: HoldingOf<F>[] }
-  : B extends CollectionBrick<infer F, infer R> ? { items: ItemOf<F, undefined extends R ? false : true>[] }
+  : B extends CollectionBrick<infer F, infer R> ? { items: ItemOf<F, undefined extends R ? false : true>[] } & (B extends { repeats: object } ? PeriodEntriesOf<ItemOf<F, undefined extends R ? false : true>> : unknown)
   : never

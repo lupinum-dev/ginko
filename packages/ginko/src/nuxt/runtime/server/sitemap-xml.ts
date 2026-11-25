@@ -87,7 +87,7 @@ function entryGroups(site: Schema, bundles: Partial<Record<Locale, Bundle>>, tod
       const value = bundle.bricks[key]
       if (!isRoutedCollection(brick) || value?.kind !== 'collection') continue
       for (const item of value.items) {
-        if (!item.urls || !shownOn(brick, item.data, today)) continue
+        if (!item.urls || !shownOn(brick, item.data, today, site.week)) continue
         const id = `${key}/${item.id}`
         const group = groups.get(id) ?? { urls: {}, alternates: true }
         // The locale copies of one entry share a time; the latest wins if they ever differ.

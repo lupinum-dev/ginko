@@ -107,7 +107,7 @@ function site(over: Record<string, unknown> = {}, extra: SiteInput['bricks'] = {
         repeats: repeats(),
         tasks: [{ id: 'thisWeek', label: 'Mittagsmenü dieser Woche', period: 'current' }, { id: 'nextWeek', label: 'Nächste Woche eintragen', period: 'next' }],
         ...over,
-      } as Parameters<typeof collection>[0]),
+      } as unknown as Parameters<typeof collection>[0]),
       ...extra,
     },
   })
@@ -157,7 +157,7 @@ describe('the schema key repeats', () => {
 describe('a write gives the first day of a period (validate)', () => {
   // Wrong behaviour caught: a week saved as a Wednesday is stored, and two entries could then fall into one period.
   it.each([['a Monday', '2026-11-23', []], ['a Wednesday', '2026-11-25', [['weekOf', 'NOT_PERIOD_START']]]] as const)('%s', async (_, weekOf, expected) => {
-    const result = await validate(schemaOf(), 'lunch', { weekOf, dish: 'Gulasch' }, { mode: 'create' })
+    const result = await validate(schemaOf(), 'lunch', { weekOf, dish: { de: 'Gulasch' } }, { mode: 'create' })
     expect(result.errors.map((e) => [e.path, e.code])).toEqual(expected)
   })
 })

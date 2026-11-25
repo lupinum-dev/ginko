@@ -311,7 +311,7 @@ const timeZone = computed(() => props.schema.timeZone)
 const offlineable = computed(() => props.brick.kind === 'collection')
 const state = computed(() => props.entry?.state ?? 'live')
 // A stored entry asks the one status (D113); a new entry of a collection starts as a draft.
-const isDraft = computed(() => (props.entry ? statusOf(props.brick, { data: props.entry.data, state: state.value }, todayIn(timeZone.value)).now === 'draft' : offlineable.value))
+const isDraft = computed(() => (props.entry ? statusOf(props.brick, { data: props.entry.data, state: state.value }, todayIn(timeZone.value), props.schema.week).now === 'draft' : offlineable.value))
 /**
  * Save without publishing: on every live entry and single, Speichern keeps the changes unpublished; Veröffentlichen
  * puts them live (now, or from a later day as a dated change), Verwerfen goes back to the version on the website.
@@ -322,7 +322,7 @@ const keepsChanges = computed(() => !!props.entry && state.value === 'live')
 const scheduledAt = computed(() => (state.value === 'live' ? undefined : props.entry?.publishAt))
 /** The first change waiting for a later day (D125): the badge names its day, the notices above the form say the rest. */
 const nextChange = computed(() => {
-  const next = props.entry && state.value === 'live' ? statusOf(props.brick, { data: props.entry.data, state: 'live', ...(props.entry.changes ? { changes: props.entry.changes } : {}) }, todayIn(timeZone.value)).waiting.find((w) => w.kind === 'change') : undefined
+  const next = props.entry && state.value === 'live' ? statusOf(props.brick, { data: props.entry.data, state: 'live', ...(props.entry.changes ? { changes: props.entry.changes } : {}) }, todayIn(timeZone.value), props.schema.week).waiting.find((w) => w.kind === 'change') : undefined
   return next?.kind === 'change' ? next : undefined
 })
 /** "Veröffentlichen …": a draft, or unpublished changes (saved, or typed and saved on the way). */
@@ -671,8 +671,8 @@ const previewUrls = computed(() => {
 const previewNotice = computed(() => {
   // The preview shows the entry as if it were online: it ended when `statusOf` of the typed values says so (D113).
   const data = { ...props.entry?.data, ...typed.value }
-  const last = shownUntil(props.brick, data)
-  if (last && statusOf(props.brick, { data, state: 'live' }, todayIn(timeZone.value)).now === 'ended') return t('entry.preview.ended', { date: formatDay(last, format) })
+  const last = shownUntil(props.brick, data, props.schema.week)
+  if (last && statusOf(props.brick, { data, state: 'live' }, todayIn(timeZone.value), props.schema.week).now === 'ended') return t('entry.preview.ended', { date: formatDay(last, format) })
   const urls = previewUrls.value
   if (!urls) return undefined
   if (previewWaitsFor.value) return t('entry.preview.needsTitle', { field: previewWaitsFor.value })

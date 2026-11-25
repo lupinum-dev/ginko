@@ -53,7 +53,7 @@ export function weekStartField(brick: { fields: Record<string, { type: string }>
   const weekly = weeklyTask(brick)
   if (weekly) return weekly.field
   for (const task of brick.tasks ?? []) {
-    if (task.kind === 'remove') continue
+    if (task.kind === 'remove' || task.kind === 'period') continue
     for (const [field, token] of Object.entries(task.prefill ?? {})) {
       if ((token === '@workWeek' || token === '@nextWorkWeek') && brick.fields[field]?.type === 'date') return field
     }

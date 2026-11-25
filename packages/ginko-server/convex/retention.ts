@@ -82,7 +82,7 @@ export const daily = internalMutation({
           const rows = await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id).eq('brick', key)).collect()
           // Drafts are left alone: nobody has published them yet (SPEC 15).
           const expired = rows.filter((row) => {
-            const until = shownUntil(brick, row.data)
+            const until = shownUntil(brick, row.data, schema.week)
             return !row.deletedAt && row.state !== 'draft' && until !== undefined && until < expiredSince
           })
           for (const row of expired.slice(0, left)) {

@@ -171,7 +171,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     const expired = rows.filter((r) => r.timing.dim)
     const showExpired = expiredShown.has(sec.key)
     const open = showExpired || expanded.has(sec.key) || current.length <= LONG
-    const endOf = (r: Row) => shownUntil(sec.brick, r.e.data) ?? ''
+    const endOf = (r: Row) => shownUntil(sec.brick, r.e.data, s.schema.value!.week) ?? ''
     const latest = new Set(expired.toSorted((a, b) => endOf(b).localeCompare(endOf(a))).slice(0, LISTED))
     const shown = current.slice(0, open ? LISTED : COLLAPSED)
     return [sec.key, {
@@ -212,7 +212,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     const vis = brick.showUntil
     if (!vis) return { text: '', dim: false }
     const today = s.today.value
-    const until = shownUntil(brick, entry.data)
+    const until = shownUntil(brick, entry.data, s.schema.value!.week)
     if (!until) return { text: t('site.status.noEnd'), dim: false }
     const visible = until >= today
     if (brick.fields[vis.field]?.type === 'daterange') return { text: displayValue({ type: 'daterange', label: '' }, entry.data[vis.field], s.main.value, { t, format, currency: s.schema.value!.currency }), dim: !visible }

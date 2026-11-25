@@ -1087,11 +1087,13 @@ async function foreignSlugs(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'
  */
 function roomPlan(actor: Actor, brick: CollectionBrick, rows: Doc<'entries'>[]): Doc<'entries'>[] {
   const live = rows.filter((r) => !r.deletedAt)
-  if (live.length < brick.max) return []
+  // A brick with `repeats` has no max: one entry per period (rule 1) is its limit.
+  if (brick.max === undefined || live.length < brick.max) return []
   const need = live.length - brick.max + 1
-  const today = todayIn((actor.site.schema as Schema).timeZone)
+  const schema = actor.site.schema as Schema
+  const today = todayIn(schema.timeZone)
   // A draft is never expired: it is not published yet (SPEC 15). It still takes a place in `max`.
-  const expired = deletesEnded(brick) ? live.filter((r) => r.state !== 'draft' && !shownOn(brick as Brick, r.data, today)) : []
+  const expired = deletesEnded(brick) ? live.filter((r) => r.state !== 'draft' && !shownOn(brick as Brick, r.data, today, schema.week)) : []
   if (expired.length < need) fail('INVALID', 'errors.collectionFull', { max: brick.max }, { max: brick.max })
   return expired.slice(0, need)
 }
@@ -1322,7 +1324,7 @@ export const restore = mutation({
 
       const rows = await rowsOf(ctx, actor.site._id, entry.brick)
       const live = rows.filter((r) => !r.deletedAt).length
-      if (live >= brick.max) fail('INVALID', 'errors.collectionFull', { max: brick.max }, { max: brick.max })
+      if (brick.max !== undefined && live >= brick.max) fail('INVALID', 'errors.collectionFull', { max: brick.max }, { max: brick.max })
       // A plan whose week was planned again while it was in the trash would hide one of the two.
       await refuseSecondPlan(ctx, actor, entry.brick, brick, entry.data as Data, { whole: true })
       const c = countersOf(actor.site)
@@ -1934,7 +1936,7 @@ export const titles = query({
     const brick = Object.hasOwn(schema.bricks, args.brick) ? schema.bricks[args.brick] : undefined
     if (!brick) fail('INVALID', 'errors.brickNoLongerEditable')
     return (await liveRowsOf(ctx, actor.site._id, args.brick, brick)).map((row) => {
-      const until = shownUntil(brick, row.data as Data)
+      const until = shownUntil(brick, row.data as Data, schema.week)
       return {
         _id: row._id,
         title: titleOf(schema, brick, row.data as Data, args.language),

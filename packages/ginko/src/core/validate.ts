@@ -6,6 +6,7 @@ import { bare, DEFAULT_LOCALE, msg, type CoreKey, type Described, type Msg } fro
 import { roundedMb, type UploadType } from './uploads.ts'
 import { SLUG_PATTERN } from './slug.ts'
 import { weekStartField } from './stale.ts'
+import { isPeriodStart } from './periods.ts'
 import { startOfWeek, weekInfo, type SiteWeek } from './time.ts'
 import type { Brick, Field, FileField, Fields, Issue, Json, Locale, MarkdownField, Schema } from './types.ts'
 
@@ -132,6 +133,13 @@ function ruleIssues(schema: Schema, brick: Brick, data: unknown): RuleIssue[] {
   const start = week ? data[week] : undefined
   if (week && isDate(start) && startOfWeek(start, weekInfo(schema.week)) !== start) {
     out.push({ issue: issue(week, 'NOT_WEEK_START', 'notWeekStart', { label: shown(brick.fields[week]!, main) }), touches: [week] })
+  }
+  // A brick with `repeats` (slice 5): the start of an entry is the first day of its period (only weeks are built, so the
+  // week's sentence says it).
+  const repeats = brick.kind === 'collection' ? brick.repeats : undefined
+  const begins = repeats ? data[repeats.start] : undefined
+  if (repeats && isDate(begins) && !isPeriodStart(schema.week, begins)) {
+    out.push({ issue: issue(repeats.start, 'NOT_PERIOD_START', 'notWeekStart', { label: shown(brick.fields[repeats.start]!, main) }), touches: [repeats.start] })
   }
   return out
 }

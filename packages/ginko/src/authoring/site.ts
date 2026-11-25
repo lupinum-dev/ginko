@@ -2,6 +2,7 @@
 // who edits them (`studio`). It returns the site in its stored form (core/site.ts: `SiteInput`), so the schema, the
 // checks, the CLI and the Nuxt module read one form only. Every brick is written with `single` or `collection` (the
 // patterns and the presets are made that way); a brick in the stored form is refused with a sentence.
+import type { Repeats } from '../core/periods.ts'
 import type { RouteTemplate, SiteInput } from '../core/site.ts'
 import { trimDashes } from '../core/slug.ts'
 import type { Brick, CollectionBrick, Label, Locale, SingleBrick, Task } from '../core/types.ts'
@@ -25,7 +26,7 @@ type WithEntryPage<B> = { [K in keyof B]: B[K] extends { kind: 'collection'; fie
 /** The stored-form brick a brick of the config becomes; `R` says that the site's `entries` has a line for it. */
 type Compiled<X, R> =
   X extends SingleDef<infer F> ? SingleBrick<F>
-  : X extends CollectionDef<infer F> ? CollectionBrick<F, R extends undefined ? undefined : Record<Locale, RouteTemplate>>
+  : X extends CollectionDef<infer F> ? CollectionBrick<F, R extends undefined ? undefined : Record<Locale, RouteTemplate>> & (X extends { repeats: Repeats } ? { repeats: Repeats } : unknown)
   : X
 type CompiledBricks<B, E> = { [K in keyof B]: Compiled<B[K], K extends keyof E ? (E[K] extends null ? undefined : true) : undefined> }
 
@@ -201,7 +202,8 @@ function compileBrick(key: string, brick: BrickDef, label: Label, item: Label | 
   return {
     kind: 'collection',
     ...common,
-    max: brick.max ?? 500,
+    // A brick with `repeats` holds one entry per period and has no max (`checkSchema` refuses one beside it).
+    ...(brick.repeats ? { repeats: brick.repeats, ...(brick.max !== undefined ? { max: brick.max } : {}) } : { max: brick.max ?? 500 }),
     order: brick.order ?? 'manual',
     // Required by type; a config without it reaches `checkSite`, which says what to write.
     listing: brick.listing,
@@ -233,6 +235,11 @@ function compileTask(key: string, input: TaskInput, brick: BrickDef, editable: r
   const set = task.set !== undefined && kind === 'edit' ? { set: task.set as Extract<Task, { kind: 'edit' }>['set'] } : {}
   // The stored prefill is JSON (`serializeSchema` checks it against the fields).
   const prefill = task.prefill ? { prefill: task.prefill as Extract<Task, { kind: 'edit' }>['prefill'] } : {}
+  // A period task (`repeats`, slice 5) names its period; the server finds or makes the entry of it.
+  if (task.period !== undefined) {
+    if (task.kind !== undefined || task.prefill !== undefined || task.when !== undefined || task.set !== undefined) problems.push(`${key}.tasks.${task.id}: a task with period takes only label, fields and needsApproval.`)
+    return { id: task.id, label, kind: 'period', period: task.period, ...(task.fields ? { fields: task.fields } : {}), ...approval }
+  }
   if (kind === 'remove') return { id: task.id, label, kind, ...approval }
   if (kind === 'create') return { id: task.id, label, kind, ...(task.fields ? { fields: task.fields } : {}), ...prefill, ...approval }
   // An edit task on a collection first asks which entry.

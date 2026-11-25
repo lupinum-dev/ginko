@@ -454,7 +454,7 @@ export const importExport = internalMutation({
       const def = schema.bricks[brick]!
       if (def.kind !== 'collection') continue
       const stored = await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', site._id).eq('brick', brick).eq('deletedAt', undefined)).collect()
-      if (stored.length + count > def.max) problems.push({ code: 'INVALID', key: 'errors.importCollectionTooFull', params: { brick, count: stored.length + count, max: def.max } })
+      if (def.max !== undefined && stored.length + count > def.max) problems.push({ code: 'INVALID', key: 'errors.importCollectionTooFull', params: { brick, count: stored.length + count, max: def.max } })
     }
     const addresses = rows.flatMap(({ row, data }) => {
       const def = schema.bricks[row.brick]!

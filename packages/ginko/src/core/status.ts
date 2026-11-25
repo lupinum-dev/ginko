@@ -87,9 +87,9 @@ export function brickStatus<R extends StatusRules>(
     return answer ? { line: { kind: 'rule', rule: status.rule, today: answer.line } as RuleLine<R>, due: answer.due } : { line: null, due: false }
   }
   if ('count' in status) {
-    const online = live.filter((e) => shownOn(brick, e.data, today))
+    const online = live.filter((e) => shownOn(brick, e.data, today, site.schema.week))
     const ending = online.filter((e) => {
-      const until = shownUntil(brick, e.data)
+      const until = shownUntil(brick, e.data, site.schema.week)
       return until !== undefined && until < soon
     }).length
     return { line: { kind: 'count', ending, online: online.length }, due: ending > 0 }

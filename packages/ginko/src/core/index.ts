@@ -21,6 +21,7 @@ export { todayIn, wallClockIn, zonedDateTime, startOfWeek, workWeekOf, firstDayS
 export { statusOf, type EntryStatus, type Waiting, type StatusInput, type StopReason } from './entry-status.ts'
 export { brickStatus, type RuleField, type RuleLine, type StatusEntry, type StatusLine, type StatusRule, type StatusRules } from './status.ts'
 export { createAsks, liveFrom, plannedWeeks, plansThisWeek, staleOf, weekStartField, weeklyTask, type WeekState } from './stale.ts'
+export { entryPeriod, isPeriodStart, nextPeriod, periodEntries, periodOf, runningPeriod, type Period, type Repeats } from './periods.ts'
 export { sha256, stableJson } from './sha256.ts'
 export { calendarOfCountry, holidaysOf, CALENDAR_NAMES, STORED_HOLIDAYS, type Holiday, type HolidayCalendar, type HolidayCalendarName, type HolidaysOption, type StoredHolidays } from './holidays.ts'
 export { leavesOf, carryPrints, type Prints } from './prints.ts'
