@@ -20,6 +20,8 @@ export interface TodayContext {
   isTimed: (brick: Brick) => boolean
   /** Starts a task; `launcher` gets the focus back when its sheet closes (else the focused element). */
   start: (key: string, task: Task, launcher?: HTMLElement) => void
+  /** The task's button waits (a week's task, while the entries load). */
+  waits: (task: Task) => boolean
   /** Opens a listed entry in the task's sheet. */
   openRow: (key: string, task: Task, entryId: string) => void
   remove: (key: string, entry: Entry, task: Task) => void

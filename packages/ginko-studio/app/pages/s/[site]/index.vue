@@ -77,7 +77,11 @@ function launchedFrom(el?: HTMLElement) {
   else if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) launcher = document.activeElement
 }
 
+/** A week's task waits for the entries: before them its sheet would open as an empty week without last week's copy. */
+const waits = (task: Task) => task.kind === 'period' && areas.shownRead.data.value === undefined
+
 function start(key: string, task: Task, from?: HTMLElement) {
+  if (waits(task)) return
   launchedFrom(from)
   const brick = s.schema.value!.bricks[key]!
   const repeats = repeatsOf(brick)
@@ -238,7 +242,7 @@ function stoppedChangeId(row: object): string | undefined {
 provide(TODAY, reactive({
   slug: s.slug, main: s.main, isManager: s.isManager, today: s.today, timeZone: computed(() => s.schema.value?.timeZone ?? 'UTC'),
   removing, lifting, entriesOf, isTimed: areas.isTimed,
-  start, openRow, remove: removeEntry, lift, showExpired: areas.showExpired, expand: areas.expand,
+  start, waits, openRow, remove: removeEntry, lift, showExpired: areas.showExpired, expand: areas.expand,
 }))
 </script>
 

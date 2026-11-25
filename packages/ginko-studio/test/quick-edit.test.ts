@@ -397,3 +397,29 @@ test('a drafts collection lists its drafts apart from what is on the website, st
     schema = notices
   }
 })
+
+// Wrong behaviour caught (P-8): a week's button worked before the entries had loaded, so the sheet opened as an empty
+// week: no copy of last week, and the week's own entry came back only as a conflict at the press.
+test.each([
+  ['while the entries load', undefined, true],
+  ['once they are in', [], false],
+])('a period task\'s button waits for the entries (%s)', async (_name, entries, waits) => {
+  schema = serializeSchema(restaurant)
+  listed = entries as never
+  try {
+    const sheet = { props: ['task'], template: '<p data-test="sheet">{{ task.id }}</p>' }
+    const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(QuickPage) }) }), {
+      global: { stubs: { TaskSheet: sheet, PickSheet: true, I18nT: true, NuxtLink: true } },
+    })
+    await flushPromises()
+    const button = wrapper.findAll('section[aria-labelledby="b-lunch"] button').find((b) => b.text() === 'Mittagsmenü dieser Woche')!
+    expect(button.attributes('disabled') !== undefined).toBe(waits)
+    await button.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-test="sheet"]').exists()).toBe(!waits)
+    wrapper.unmount()
+  } finally {
+    schema = notices
+    listed = [notice('e1', 'Heute geschlossen'), notice('e2', 'Neue Karte')]
+  }
+})
