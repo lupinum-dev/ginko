@@ -1406,9 +1406,9 @@
     "signInHint": "Sign out here, or on every other device where you are still signed in."
   },
   "period": {
-    "week": "Week of {from} to {until}",
-    "copiedThis": "Copied from the week of {from} to {until}. Change what is different this week.",
-    "copiedNext": "Copied from the week of {from} to {until}. Change what is different next week.",
+    "week": "Week of {days}",
+    "copiedThis": "Copied from the week of {days}: change what is different this week.",
+    "copiedNext": "Copied from the week of {days}: change what is different next week.",
     "draft": "Draft, not on the website yet",
     "publishThis": "Publish for this week",
     "publishNext": "Publish for next week",
@@ -1416,8 +1416,8 @@
     "sendNext": "Send next week for review",
     "takenThis": "{name} has just entered this week.",
     "takenNext": "{name} has just entered next week.",
-    "published": "Published for the week of {from} to {until}.",
-    "sent": "The week of {from} to {until} is sent for approval. The owner decides.",
+    "published": "The week of {days} is published.",
+    "sent": "The week of {days} is sent for approval. The owner decides.",
     "thisMissing": "This week is still missing.",
     "thisOnline": "This week is online.",
     "nextEntered": "Next week is entered.",
@@ -1429,11 +1429,11 @@
     "removedNext": "{name} has removed next week’s entry.",
     "enterAgain": "Enter it again",
     "pending": "Waiting for approval, sent {when}. If you send again, it replaces your proposal.",
-    "turned": "The week has changed. These inputs were for the week of {from} to {until}.",
+    "turned": "The week has changed. You typed these for the week of {days}, not for the new one.",
     "takeOver": "Take them over to the new week",
     "pick": "Which week?",
-    "pickThis": "This week, {from} to {until}",
-    "pickNext": "Next week, {from} to {until}",
+    "pickThis": "This week, {days}",
+    "pickNext": "Next week, {days}",
     "noneFree": "This week and next week already have an entry. Open it in the list to change it."
   },
   "today": {

@@ -21,7 +21,7 @@ import { TRANSLATION, useToday } from '@lupinum/ginko-editor'
 import { RadioGroup, RadioGroupItem } from '@studio/components/ui/radio-group'
 import { Label } from '@studio/components/ui/label'
 import { RADIO_CARD } from './fields/sizes'
-import { oneStop, periodDays, repeatsOf, type FreePeriod } from '../utils/periods'
+import { periodDays, repeatsOf, type FreePeriod } from '../utils/periods'
 import { useFreePeriods } from '../composables/useFreePeriods'
 import { SLUG_CHANGE } from '../utils/slugChange'
 import { EllipsisIcon, EyeIcon, EyeOffIcon } from '@lucide/vue'
@@ -165,7 +165,7 @@ const today = useToday(() => props.schema.timeZone)
 const free = useFreePeriods({ site: () => props.site.slug, schema: () => props.schema, key: () => props.brickKey, today: () => today.value })
 const freeStart = () => (repeats.value && free.value?.[0] ? { [repeats.value.start]: free.value[0].start } : {})
 /** "Diese Woche, 23. bis 29. Nov." for the choice of a new entry. */
-const pickText = (p: FreePeriod) => oneStop(t(p.which === 'current' ? 'period.pickThis' : 'period.pickNext', periodDays(p, uiLocale.value)))
+const pickText = (p: FreePeriod) => t(p.which === 'current' ? 'period.pickThis' : 'period.pickNext', { days: periodDays(p, uiLocale.value) })
 function start() {
   form.load(props.entry ? { ...props.entry.data } : { ...defaultsFor(fields.value, props.schema.week), ...prefilled.value, ...freeStart() })
 }
@@ -273,7 +273,7 @@ const readOnlyNote = computed(() => props.tasks?.held?.some((task) => task.kind 
 const title = computed(() => {
   if (props.brick.kind === 'single') return shown(props.brick.label)
   const period = props.entry && repeats.value ? entryPeriod(repeats.value, props.schema.week, props.entry.data as Record<string, unknown>) : undefined
-  if (period) return oneStop(t('period.week', periodDays(period, uiLocale.value)))
+  if (period) return t('period.week', { days: periodDays(period, uiLocale.value) })
   if (props.entry) return titleOf(props.brick, props.entry.data, main.value)
   return createTask.value ? shown(createTask.value.label) : t('entry.newIn', { brick: shown(props.brick.label) })
 })

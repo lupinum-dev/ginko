@@ -406,7 +406,7 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
     async savePeriod(args: { task: string; period: string; end: string; fields: Record<string, Json | null>; seen: { entry: string; rev: number } | null; op: string }) {
       try {
         const result = await savePeriod.mutate({ site: site.value, opId: args.op, task: args.task, period: args.period, fields: args.fields, seen: args.seen })
-        const days = periodDays({ start: args.period, end: args.end }, language.value)
+        const days = { days: periodDays({ start: args.period, end: args.end }, language.value) }
         if (isProposal(result)) {
           show(t('period.sent', days))
           return { proposal: result.proposal }

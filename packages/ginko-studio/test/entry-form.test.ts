@@ -557,7 +557,7 @@ describe('TaskSheet', () => {
     test('a missing week starts from last week, says so, closes without asking, and one press sends it', async () => {
       const sheet = await periodSheet()
       expect([noteOf(sheet), sheet.get('[data-test="period-line"]').text(), sheet.get('[data-test="period-copied"]').text(), sheet.get('#sheet-primary').text()]).toEqual([
-        'Suppe inklusive', 'Woche vom 30. Nov. bis 6. Dez.', 'Übernommen von der Woche vom 23. bis 29. Nov. Ändere, was diese Woche anders ist.', 'Für diese Woche veröffentlichen',
+        'Suppe inklusive', 'Woche vom 30. Nov.\u2009–\u20096. Dez.', 'Aus der Woche vom 23.–29. Nov. übernommen. Ändere, was diese Woche anders ist.', 'Für diese Woche veröffentlichen',
       ])
       expect(sheet.find('#f-weekOf').exists()).toBe(false)
       await sheet.get('button[aria-label="Schließen"]').trigger('click')
@@ -598,13 +598,13 @@ describe('TaskSheet', () => {
         document.dispatchEvent(new Event('visibilitychange'))
         await flushPromises()
         expect([sheet.get('[data-test="period-turned"]').text(), sheet.get('#sheet-primary').attributes('aria-disabled')]).toEqual([
-          'Die Woche hat gewechselt. Diese Eingaben waren für die Woche vom 30. Nov. bis 6. Dez.Für die neue Woche übernehmen', 'true',
+          'Die Woche hat gewechselt. Diese Eingaben waren für die Woche vom 30. Nov.\u2009–\u20096. Dez. gedacht.Für die neue Woche übernehmen', 'true',
         ])
         await press(sheet)
         expect(calls).toEqual([])
         await sheet.findAll('button').find((b) => b.text() === 'Für die neue Woche übernehmen')!.trigger('click')
         expect([sheet.get('[data-test="period-line"]').text(), noteOf(sheet), sheet.find('[data-test="period-turned"]').exists(), sheet.get('#sheet-primary').attributes('aria-disabled')]).toEqual([
-          'Woche vom 7. bis 13. Dez.', 'Mit Salat', false, undefined,
+          'Woche vom 7.–13. Dez.', 'Mit Salat', false, undefined,
         ])
         await press(sheet)
         expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-12-07', fields: expect.objectContaining({ note: { de: 'Mit Salat' } }), seen: null }]])

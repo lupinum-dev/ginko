@@ -82,7 +82,7 @@ test.describe('Wirtin', () => {
     await expect(sheet.getByText(/Bitte bestätige bei „Dienstag“/)).toBeVisible()
     await tuesday.getByRole('button', { name: 'Ja, stimmt' }).click()
     await sheet.getByRole('button', { name: 'Für diese Woche veröffentlichen', exact: true }).click()
-    await expect(page.locator('[data-sonner-toast]')).toContainText(/Für die Woche vom .+ veröffentlicht\./)
+    await expect(page.locator('[data-sonner-toast]')).toContainText(/Die Woche vom .+ ist veröffentlicht\./)
     await expect(page.locator('section[aria-labelledby="b-lunch"] [data-test="status"]')).toHaveText('Diese Woche ist online.')
   })
 

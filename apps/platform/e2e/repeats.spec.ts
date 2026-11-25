@@ -11,8 +11,8 @@ test.beforeEach(() => resetContent())
 const sheetOf = (page: Page) => page.getByRole('dialog')
 const toast = (page: Page) => page.locator('[data-sonner-toast]')
 const day = (page: Page, name: string) => sheetOf(page).locator('li', { has: page.getByRole('heading', { name }) })
-/** The period line of the sheet: "Woche vom 30. Nov. bis 6. Dez.", never an ISO day or a week number. */
-const PERIOD_LINE = /^Woche vom \d{1,2}\.( [A-ZÄÖÜa-zäöü]+\.?)? bis \d{1,2}\. [A-ZÄÖÜa-zäöü]+\.?$/
+/** The period line of the sheet: "Woche vom 30. Nov. – 6. Dez." or "Woche vom 23.–29. Nov.", never an ISO day or a week number. */
+const PERIOD_LINE = /^Woche vom \d{1,2}\.( [A-ZÄÖÜa-zäöü]+\.?)?\s?–\s?\d{1,2}\. [A-ZÄÖÜa-zäöü]+\.?$/
 
 async function pageAs(browser: Browser, who: 'owner' | 'cook', viewport: { width: number; height: number } | null, baseURL: string | undefined) {
   const context = await browser.newContext({ baseURL, locale: 'de-DE', viewport: viewport ?? undefined, storageState: STATE[who] })
@@ -33,7 +33,7 @@ test('1. the cook enters this week from last week\'s copy; the owner says yes; t
   await cook.page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
   const sheet = sheetOf(cook.page)
   await expect(sheet.locator('[data-test="period-line"]')).toHaveText(PERIOD_LINE)
-  await expect(sheet.locator('[data-test="period-copied"]')).toContainText('Übernommen von der Woche vom')
+  await expect(sheet.locator('[data-test="period-copied"]')).toContainText(/^Aus der Woche vom .+ übernommen\. Ändere, was diese Woche anders ist\.$/)
   await expect(day(cook.page, 'Montag').getByLabel('Gericht')).not.toHaveValue('')
   await setDish(cook.page, 'Dienstag', 'Rindsgulasch mit Semmelknödel')
   await sheet.getByRole('button', { name: 'Für diese Woche zur Prüfung senden', exact: true }).click()
@@ -74,7 +74,7 @@ async function enterNextWeek(page: Page, dish: string) {
   await expect(sheet.locator('[data-test="period-line"]')).toHaveText(PERIOD_LINE)
   await setDish(page, 'Montag', dish)
   await sheet.getByRole('button', { name: 'Für nächste Woche veröffentlichen', exact: true }).click()
-  await expect(toast(page)).toContainText(/Für die Woche vom .+ veröffentlicht\./)
+  await expect(toast(page)).toContainText(/Die Woche vom .+ ist veröffentlicht\./)
 }
 
 // Browser test 2. Wrong behaviour caught: entering next week moves the running week on the page; Today does not say
@@ -113,7 +113,7 @@ test('3. two people enter the same week: one entry, and the second keeps the typ
   await cook.page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
   await setDish(cook.page, 'Dienstag', 'Kaspressknödelsuppe')
   await sheetOf(owner.page).getByRole('button', { name: 'Für diese Woche veröffentlichen', exact: true }).click()
-  await expect(toast(owner.page)).toContainText(/Für die Woche vom .+ veröffentlicht\./)
+  await expect(toast(owner.page)).toContainText(/Die Woche vom .+ ist veröffentlicht\./)
   await sheetOf(cook.page).getByRole('button', { name: 'Für diese Woche zur Prüfung senden', exact: true }).click()
   await expect(sheetOf(cook.page).locator('[data-test="period-taken"]')).toHaveText(/hat diese Woche gerade eingetragen\.$/)
   await expect(day(cook.page, 'Dienstag').getByLabel('Gericht')).toHaveValue('Kaspressknödelsuppe')
@@ -155,7 +155,7 @@ test('5. the empty running week is due on Today; once it is online it is not', a
   await owner.page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
   await setDish(owner.page, 'Montag', 'Frittatensuppe')
   await sheetOf(owner.page).getByRole('button', { name: 'Für diese Woche veröffentlichen', exact: true }).click()
-  await expect(toast(owner.page)).toContainText(/Für die Woche vom .+ veröffentlicht\./)
+  await expect(toast(owner.page)).toContainText(/Die Woche vom .+ ist veröffentlicht\./)
   await expect(status).toHaveText('Diese Woche ist online.')
   await expect(dueLink).toHaveCount(0)
   await owner.context.close()

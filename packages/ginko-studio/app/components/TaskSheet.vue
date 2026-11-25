@@ -40,7 +40,7 @@ import { shrunkHint, shrunkTexts } from '../utils/shrunk'
 import { refDebounced } from '@vueuse/core'
 import { msToZoned, scheduleProblem, whenFull } from '../utils/when'
 import { whoText } from '../utils/who'
-import { oneStop, periodDays, periodOfTask, repeatsOf } from '../utils/periods'
+import { periodDays, periodOfTask, repeatsOf } from '../utils/periods'
 import { coveredHint as coveredText, coveredId, datedLine, exceptionText } from '../utils/datedLines'
 import FieldFrame from './fields/FieldFrame.vue'
 import { Input } from '@studio/components/ui/input'
@@ -223,7 +223,7 @@ watch([() => props.copyFrom, own, ownError], ([from]) => {
   } else form.load(start)
 }, { immediate: true })
 /** The period line under the title, by its days (decision 4): "Woche vom 30. Nov. bis 6. Dez." */
-const periodLine = computed(() => (sheetPeriod.value ? oneStop(t('period.week', periodDays(sheetPeriod.value, uiLocale.value))) : ''))
+const periodLine = computed(() => (sheetPeriod.value ? t('period.week', { days: periodDays(sheetPeriod.value, uiLocale.value) }) : ''))
 /** The sheet took its input over to the new period: the entry it opened on belongs to the old one. */
 const movedOn = ref(false)
 /** The line of a form that starts from the earlier week: "Übernommen von der Woche vom 23. bis 29. Nov. …". */
@@ -232,7 +232,7 @@ const copiedLine = computed(() => {
   const start = from && repeatsOf(props.brick) ? from.data[repeatsOf(props.brick)!.start] : undefined
   if (!copied.value || typeof start !== 'string') return ''
   const end = new Date(Date.parse(`${start}T12:00:00Z`) + 6 * 864e5).toISOString().slice(0, 10)
-  return oneStop(t(thisPeriod.value ? 'period.copiedThis' : 'period.copiedNext', periodDays({ start, end }, uiLocale.value)))
+  return t(thisPeriod.value ? 'period.copiedThis' : 'period.copiedNext', { days: periodDays({ start, end }, uiLocale.value) })
 })
 /** State C/D, the offline column: the press saves and publishes again, and the button says so. */
 const wentOffline = computed(() => isPeriod.value && !movedOn.value && wasOnline.value && props.entry?.state === 'draft')
@@ -427,7 +427,7 @@ const periodNow = computed(() => {
 /** The period the clock gave when the sheet opened or took its input over: a later one means the period turned. */
 const periodAtOpen = ref(periodNow.value?.start)
 const turned = computed(() => isPeriod.value && (form.periodTurned.value || (!!periodNow.value && periodNow.value.start !== periodAtOpen.value)))
-const turnedLine = computed(() => (turned.value && sheetPeriod.value ? oneStop(t('period.turned', periodDays(sheetPeriod.value, uiLocale.value))) : ''))
+const turnedLine = computed(() => (turned.value && sheetPeriod.value ? t('period.turned', { days: periodDays(sheetPeriod.value, uiLocale.value) }) : ''))
 /** "Für die neue Woche übernehmen": the input stays, the period line and the press move to the period that runs now. */
 function takeOverPeriod() {
   const now = periodNow.value

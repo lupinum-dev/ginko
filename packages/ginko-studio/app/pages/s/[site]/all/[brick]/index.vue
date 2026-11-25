@@ -3,7 +3,7 @@
 import { ChevronDownIcon, ChevronUpIcon, PlusIcon } from '@lucide/vue'
 import { api } from '#convex/api'
 import { entryPeriod, shownUntil, statusOf, treeOf, type EntryStatus } from '@lupinum/ginko/internal'
-import { oneStop, periodDays, repeatsOf } from '../../../../../utils/periods'
+import { periodDays, repeatsOf } from '../../../../../utils/periods'
 import { useFreePeriods } from '../../../../../composables/useFreePeriods'
 import { formatDay, languageName, listingDetail } from '../../../../../utils/content'
 import type { ListSort } from '../../../../../components/SavedViews.vue'
@@ -69,7 +69,7 @@ const canCreate = computed(() => !!access.value && (access.value.all || !!access
 const repeats = computed(() => repeatsOf(brick.value))
 const rowTitle = (row: Row) => {
   const period = repeats.value && s.schema.value ? entryPeriod(repeats.value, s.schema.value.week, row.dates as Record<string, unknown>) : undefined
-  if (period) return oneStop(t('period.week', periodDays(period, uiLocale.value)))
+  if (period) return t('period.week', { days: periodDays(period, uiLocale.value) })
   return row.title ?? (brick.value ? shown(brick.value.label) : '')
 }
 // "Neu" offers a free period (the running or the coming one without an entry); with none it says why instead.

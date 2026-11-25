@@ -1406,9 +1406,9 @@
     "signInHint": "Hier abmelden, oder auf allen anderen Geräten, auf denen du noch angemeldet bist."
   },
   "period": {
-    "week": "Woche vom {from} bis {until}",
-    "copiedThis": "Übernommen von der Woche vom {from} bis {until}. Ändere, was diese Woche anders ist.",
-    "copiedNext": "Übernommen von der Woche vom {from} bis {until}. Ändere, was nächste Woche anders ist.",
+    "week": "Woche vom {days}",
+    "copiedThis": "Aus der Woche vom {days} übernommen. Ändere, was diese Woche anders ist.",
+    "copiedNext": "Aus der Woche vom {days} übernommen. Ändere, was nächste Woche anders ist.",
     "draft": "Entwurf, noch nicht auf der Website",
     "publishThis": "Für diese Woche veröffentlichen",
     "publishNext": "Für nächste Woche veröffentlichen",
@@ -1416,8 +1416,8 @@
     "sendNext": "Für nächste Woche zur Prüfung senden",
     "takenThis": "{name} hat diese Woche gerade eingetragen.",
     "takenNext": "{name} hat nächste Woche gerade eingetragen.",
-    "published": "Für die Woche vom {from} bis {until} veröffentlicht.",
-    "sent": "Die Woche vom {from} bis {until} ist zur Freigabe gesendet. Die Inhaberin oder der Inhaber entscheidet.",
+    "published": "Die Woche vom {days} ist veröffentlicht.",
+    "sent": "Die Woche vom {days} ist zur Freigabe gesendet. Die Inhaberin oder der Inhaber entscheidet.",
     "thisMissing": "Diese Woche fehlt noch.",
     "thisOnline": "Diese Woche ist online.",
     "nextEntered": "Nächste Woche ist eingetragen.",
@@ -1429,11 +1429,11 @@
     "removedNext": "{name} hat den Eintrag der nächsten Woche entfernt.",
     "enterAgain": "Neu eintragen",
     "pending": "Wartet auf Freigabe, gesendet {when}. Wenn du wieder sendest, ersetzt das deinen Vorschlag.",
-    "turned": "Die Woche hat gewechselt. Diese Eingaben waren für die Woche vom {from} bis {until}.",
+    "turned": "Die Woche hat gewechselt. Diese Eingaben waren für die Woche vom {days} gedacht.",
     "takeOver": "Für die neue Woche übernehmen",
     "pick": "Für welche Woche?",
-    "pickThis": "Diese Woche, {from} bis {until}",
-    "pickNext": "Nächste Woche, {from} bis {until}",
+    "pickThis": "Diese Woche, {days}",
+    "pickNext": "Nächste Woche, {days}",
     "noneFree": "Diese und nächste Woche haben schon einen Eintrag. Öffne ihn in der Liste, um ihn zu ändern."
   },
   "today": {

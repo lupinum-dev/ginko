@@ -51,21 +51,10 @@ export function freePeriods(schema: Schema, repeats: Repeats, entries: readonly 
 }
 
 /**
- * A period's first and last day for a sentence, never as an ISO day or a week number (decision 4): "30. Nov." and
- * "6. Dez."; within one month the first day drops its month ("23." bis "29. Nov."). In the language's own order: the day
- * keeps the mark that follows it where the day comes first (German "23."), else it stands alone (English "23").
+ * A period's days for a sentence, never as an ISO day or a week number (decision 4): the language's own date range
+ * ("23.–29. Nov.", "Nov 30 – Dec 6"). The texts never put it right before a full stop, as it may end with one.
  */
-export function periodDays(period: Period, locale: string): { from: string; until: string } {
-  const long = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })
+export function periodDays(period: Pick<Period, 'start' | 'end'>, locale: string): string {
   const at = (day: string) => new Date(`${day}T12:00:00Z`)
-  const dayOnly = (day: string) => {
-    const parts = long.formatToParts(at(day))
-    const i = parts.findIndex((p) => p.type === 'day')
-    return i === 0 && parts[1]?.type === 'literal' ? `${parts[0]!.value}${parts[1].value.trim()}` : parts[i]!.value
-  }
-  const sameMonth = period.start.slice(0, 7) === period.end.slice(0, 7)
-  return { from: sameMonth ? dayOnly(period.start) : long.format(at(period.start)), until: long.format(at(period.end)) }
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).formatRange(at(period.start), at(period.end))
 }
-
-/** A sentence whose value ends with a full stop ("bis 29. Nov.") gets no second one; an ellipsis stays. */
-export const oneStop = (text: string) => text.replace(/(?<!\.)\.\.(?!\.)/g, '.')

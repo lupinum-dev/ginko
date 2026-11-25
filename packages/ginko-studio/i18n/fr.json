@@ -1406,9 +1406,9 @@
     "signInHint": "Déconnectez-vous ici, ou sur tous les autres appareils où vous êtes encore connecté."
   },
   "period": {
-    "week": "Semaine du {from} au {until}",
-    "copiedThis": "Repris de la semaine du {from} au {until}. Modifiez ce qui change cette semaine.",
-    "copiedNext": "Repris de la semaine du {from} au {until}. Modifiez ce qui change la semaine prochaine.",
+    "week": "Semaine du {days}",
+    "copiedThis": "Repris de la semaine du {days} : modifiez ce qui change cette semaine.",
+    "copiedNext": "Repris de la semaine du {days} : modifiez ce qui change la semaine prochaine.",
     "draft": "Brouillon, pas encore sur le site",
     "publishThis": "Publier pour cette semaine",
     "publishNext": "Publier pour la semaine prochaine",
@@ -1416,8 +1416,8 @@
     "sendNext": "Envoyer la semaine prochaine pour validation",
     "takenThis": "{name} vient de saisir cette semaine.",
     "takenNext": "{name} vient de saisir la semaine prochaine.",
-    "published": "Publié pour la semaine du {from} au {until}.",
-    "sent": "La semaine du {from} au {until} est envoyée pour approbation. Le propriétaire décide.",
+    "published": "La semaine du {days} est publiée.",
+    "sent": "La semaine du {days} est envoyée pour approbation. Le propriétaire décide.",
     "thisMissing": "Cette semaine manque encore.",
     "thisOnline": "Cette semaine est en ligne.",
     "nextEntered": "La semaine prochaine est saisie.",
@@ -1428,13 +1428,13 @@
     "removedThis": "{name} a supprimé l’entrée de cette semaine.",
     "removedNext": "{name} a supprimé l’entrée de la semaine prochaine.",
     "enterAgain": "Saisir à nouveau",
-    "pending": "En attente de validation, envoyé {when}. Si tu envoies à nouveau, cela remplace ta proposition.",
-    "turned": "La semaine a changé. Ces saisies étaient pour la semaine du {from} au {until}.",
+    "pending": "En attente d’approbation, envoyée le {when}. Si vous envoyez à nouveau, cela remplace votre proposition.",
+    "turned": "La semaine a changé. Vous avez saisi ceci pour la semaine du {days}, pas pour la nouvelle.",
     "takeOver": "Les reprendre pour la nouvelle semaine",
     "pick": "Pour quelle semaine ?",
-    "pickThis": "Cette semaine, du {from} au {until}",
-    "pickNext": "La semaine prochaine, du {from} au {until}",
-    "noneFree": "Cette semaine et la semaine prochaine ont déjà une entrée. Ouvre-la dans la liste pour la modifier."
+    "pickThis": "Cette semaine, {days}",
+    "pickNext": "La semaine prochaine, {days}",
+    "noneFree": "Cette semaine et la semaine prochaine ont déjà une entrée. Ouvrez-la dans la liste pour la modifier."
   },
   "today": {
     "verdict": {
