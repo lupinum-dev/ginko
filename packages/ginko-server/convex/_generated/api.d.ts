@@ -43,6 +43,7 @@ import type * as lib_list from "../lib/list.js";
 import type * as lib_migrations from "../lib/migrations.js";
 import type * as lib_names from "../lib/names.js";
 import type * as lib_pending from "../lib/pending.js";
+import type * as lib_periods from "../lib/periods.js";
 import type * as lib_policy from "../lib/policy.js";
 import type * as lib_publicness from "../lib/publicness.js";
 import type * as lib_reminders from "../lib/reminders.js";
@@ -122,6 +123,7 @@ declare const fullApi: ApiFromModules<{
   "lib/migrations": typeof lib_migrations;
   "lib/names": typeof lib_names;
   "lib/pending": typeof lib_pending;
+  "lib/periods": typeof lib_periods;
   "lib/policy": typeof lib_policy;
   "lib/publicness": typeof lib_publicness;
   "lib/reminders": typeof lib_reminders;
