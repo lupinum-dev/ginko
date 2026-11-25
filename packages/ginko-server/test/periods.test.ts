@@ -106,6 +106,17 @@ describe('rule 3: a period task works on its period only (state table, press)', 
     expect((await s.live()).map((r) => [(r.data as { dish: string }).dish, r.state ?? 'live'])).toEqual([['Knödel', 'live']])
   })
 
+  // State D through nextWeek: the owner corrects next week's menu. Wrong behaviour caught: the press writes the running
+  // week, or makes a second entry of the coming one.
+  it('nextWeek with the coming week\'s entry saves that entry and never touches the running one', async () => {
+    const s = await periodSetup()
+    await s.create(THIS, 'Gulasch')
+    await s.create(NEXT, 'Knödel')
+    const running = (await s.byStart(THIS))!
+    await s.press('owner', 'nextWeek', { dish: 'Schnitzel' }, await s.seenOf(NEXT))
+    expect([(await s.live()).length, ((await s.byStart(NEXT))!.data as { dish: string }).dish, (await s.byStart(THIS))!.rev]).toEqual([2, 'Schnitzel', running.rev])
+  })
+
   // Column "someone else made or saved the entry meanwhile" of A, and the event "the entry exists already". Wrong
   // behaviour caught: two people pressing in state A make two entries, or the second press overwrites the first.
   it('someone else made the entry meanwhile: the press writes nothing and says so', async () => {
@@ -224,16 +235,41 @@ describe('number 3 and the bold rows: a person with other rights on an entry tha
 
 describe('rules 1 and 2, number 2: at most one entry per period, the start is fixed', () => {
   // Number 2: every door of rule 1. Wrong behaviour caught: some door lets a second entry of one week through.
-  it.each<[string, (s: S) => Promise<unknown>]>([
-    ['create with the start of a taken period', async (s) => { await s.create(THIS); return s.create(THIS, 'Knödel', false) }],
-    ['create as a draft beside a draft', async (s) => { await s.create(THIS, 'Gulasch', false); return s.create(THIS, 'Knödel', false) }],
+  // Each row names the refusal that stops it: rule 1's own sentence, or an earlier one of that door.
+  it.each<[string, (s: S) => Promise<unknown>, string]>([
+    ['create with the start of a taken period', async (s) => { await s.create(THIS); return s.create(THIS, 'Knödel', false) }, 'errors.periodTaken'],
+    ['create as a draft beside a draft', async (s) => { await s.create(THIS, 'Gulasch', false); return s.create(THIS, 'Knödel', false) }, 'errors.periodTaken'],
     ['restore while the period got a new entry', async (s) => {
       await s.create(THIS)
       const e = (await s.byStart(THIS))!
       await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: e._id, lifeRev: e.lifeRev })
       await s.create(THIS, 'Knödel')
       return s.as.owner.mutation(api.entries.restore, { site: 'restaurant', opId: opId(), entry: e._id, lifeRev: e.lifeRev + 1 })
-    }],
+    }, 'errors.periodTaken'],
+    // A history door. A revert writes only fields a later change touched, and no change touches the start (rule 2), so it
+    // cannot move a week; what is left is a revert of an entry removed while its period got a new entry.
+    ['revert of an entry that was removed while the period got a new entry', async (s) => {
+      await s.create(THIS)
+      const e = (await s.byStart(THIS))!
+      const made = (await s.history()).at(-1)!
+      await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: e._id, baseRev: e.rev, fields: { dish: 'Knödel' }, publish: true })
+      const now = (await s.byStart(THIS))!
+      await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: now._id, lifeRev: now.lifeRev })
+      await s.create(THIS, 'Schnitzel')
+      return s.as.owner.mutation(api.entries.revert, { site: 'restaurant', opId: opId(), entry: e._id, change: made._id })
+    }, 'errors.entryDeletedRestoreFirst'],
+    // The other history door: undo of a save of an entry that was removed while the period got a new entry.
+    ['undo of a save after the entry was removed and the period got a new entry', async (s) => {
+      await s.create(THIS)
+      const e = (await s.byStart(THIS))!
+      await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: e._id, baseRev: e.rev, fields: { dish: 'Knödel' }, publish: true })
+      const saved = (await s.history()).at(-1)!
+      const now = (await s.byStart(THIS))!
+      await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: now._id, lifeRev: now.lifeRev })
+      await s.create(THIS, 'Schnitzel')
+      return s.as.owner.mutation(api.entries.undo, { site: 'restaurant', opId: opId(), change: saved._id })
+    }, 'errors.entryDeletedSince'],
+    // A removal is not undoable at all (SPEC 4.2): that door refuses before rule 1 is asked; `restore` is the way back.
     ['undo of the removal while the period got a new entry', async (s) => {
       await s.create(THIS)
       const e = (await s.byStart(THIS))!
@@ -241,7 +277,7 @@ describe('rules 1 and 2, number 2: at most one entry per period, the start is fi
       const removal = (await s.history()).at(-1)!
       await s.create(THIS, 'Knödel')
       return s.as.owner.mutation(api.entries.undo, { site: 'restaurant', opId: opId(), change: removal._id })
-    }],
+    }, 'errors.changeNotUndoable'],
     ['the yes to a request made while the period was free', async (s) => {
       await s.t.run(async (ctx) => { const m = (await ctx.db.query('memberships').collect()).find((x) => x.user === people.cook)!; await ctx.db.patch(m._id, { grants: ['weekly.thisWeek'] }) })
       await s.t.run(async (ctx) => {
@@ -253,20 +289,18 @@ describe('rules 1 and 2, number 2: at most one entry per period, the start is fi
       const asked = await s.press('cook', 'thisWeek', { dish: 'Knödel' })
       await s.create(THIS)
       return s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! })
-    }],
+    }, 'errors.periodTaken'],
     ['the import with two entries of one period', (s) => s.t.mutation(internal.seed.importExport, {
       site: 'restaurant', files: [], entries: [
         { id: 'a', brick: 'weekly', kind: 'item', order: 1, prints: {}, rev: 1, data: { weekOf: THIS, dish: 'Gulasch' } },
         { id: 'b', brick: 'weekly', kind: 'item', order: 2, prints: {}, rev: 1, data: { weekOf: THIS, dish: 'Knödel' } },
       ],
-    })],
-  ])('%s', async (_, call) => {
+    }), 'errors.importPeriodTaken'],
+  ])('%s', async (_, call, key) => {
     const s = await periodSetup()
     vi.stubEnv('GINKO_LOCAL', '1')
     const result = await call(s).then((r) => r, (e: unknown) => e)
-    expect(await perPeriod(s)).toBe(0)
-    // A removal is not undoable at all (SPEC 4.2): that door refuses before rule 1 is asked; `restore` is the way back.
-    expect(says(result, 'errors.periodTaken') || says(result, 'errors.importPeriodTaken') || says(result, 'stale') || says(result, 'errors.changeNotUndoable')).toBe(true)
+    expect([await perPeriod(s), says(result, key)]).toEqual([0, true])
   })
 
   // Rule 1 counts drafts, planned and online entries, not the trash. Wrong behaviour caught: a week in the trash blocks it.
@@ -379,6 +413,18 @@ describe('rule 8: the reminder', () => {
     const s = await periodSetup()
     await enter(s)
     expect(await s.t.mutation(internal.reminders.sweep, { now: SUNDAY_17 })).toEqual({ sent: 0 })
+  })
+
+  // The day and the hour are the site's, not UTC's. Wrong behaviour caught: the mail goes at 17:00 UTC (18:00 in Vienna),
+  // at any hour of the right day, or at 17:00 of another day.
+  it.each([
+    ['the right day at 16:00', SUNDAY_17 - 60 * 60 * 1000],
+    ['the right day at 18:00 (17:00 UTC)', SUNDAY_17 + 60 * 60 * 1000],
+    ['the right hour on Saturday', SUNDAY_17 - 24 * 60 * 60 * 1000],
+    ['the right hour on Monday', SUNDAY_17 + 24 * 60 * 60 * 1000],
+  ])('sends nothing at %s', async (_, now) => {
+    const s = await periodSetup()
+    expect(await s.t.mutation(internal.reminders.sweep, { now })).toEqual({ sent: 0 })
   })
 
   it('sends nothing with remind: false', async () => {

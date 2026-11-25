@@ -1282,7 +1282,9 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
     entry = row
   } else {
     const found = (await rowsOf(ctx, actor.site._id, brickKey)).find((r) => !r.deletedAt && periodStartOf(schema, repeats, r) === period.start)
-    if (found) fail('CHANGED_SINCE', 'errors.periodTaken', params, current(found))
+    // A press gets the conflict (the sheet loads that entry); at the yes of a request there is no sheet, so the request is
+    // stale with the sentence of rule 1 (rule 6), which a refusal gives and a conflict does not (`reasonOf`).
+    if (found) fail(actor.approvedBy ? 'INVALID' : 'CHANGED_SINCE', 'errors.periodTaken', params, current(found))
   }
 
   // A press always puts its period online, so it counts as touching live content.

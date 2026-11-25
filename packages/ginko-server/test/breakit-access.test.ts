@@ -63,6 +63,7 @@ const publicCalls: Call[] = [
   { fn: 'changes.list', kind: 'query', args: () => ({ ...SITE, paginationOpts: firstPage }) },
   { fn: 'changes.get', kind: 'query', args: () => ({ ...SITE, change: 'x' }) },
   { fn: 'entries.save', kind: 'mutation', args: (s) => ({ ...SITE, opId: opId(), entry: s.entries['menu-saibling'], baseRev: 1, fields: { price: { amount: 1 } } }) },
+  { fn: 'entries.savePeriod', kind: 'mutation', args: () => ({ ...SITE, opId: opId(), task: 'lunch.lunchWeek', fields: {}, seen: null }) },
   { fn: 'entries.undo', kind: 'mutation', args: () => ({ ...SITE, opId: opId(), change: 'x' }) },
   { fn: 'entries.versionAt', kind: 'query', args: (s) => ({ ...SITE, entry: s.entries['menu-saibling'], change: 'x' }) },
   { fn: 'entries.revert', kind: 'mutation', args: (s) => ({ ...SITE, opId: opId(), entry: s.entries['menu-saibling'], change: 'x' }) },
