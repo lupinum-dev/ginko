@@ -25,7 +25,7 @@ export interface Change { from: Day; until?: Day; yearly?: true; name?: string; 
 export const NAME_MAX = 60
 
 /** What a change's name must not hold: control characters and the marks that turn the text around it (round O4). */
-const NAME_REFUSED = /[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]/u
+const NAME_REFUSED = /[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u
 
 /**
  * Why a change's name is refused, or undefined: trimmed, it needs 1 to `NAME_MAX` characters (`length`) of plain text

@@ -112,6 +112,7 @@ describe('changeIssues: the check of an entry\'s changes', () => {
     ['a right-to-left override', 'evil‮', 'issues.changeNameControl'],
     ['a right-to-left mark', '‏Winter', 'issues.changeNameControl'],
     ['a bidi isolate', '⁦Winter⁩', 'issues.changeNameControl'],
+    ['an Arabic letter mark', 'رمضان\u061C', 'issues.changeNameControl'],
     ['61 characters', 'x'.repeat(61), 'issues.changeName'],
     ['Arabic', 'رمضان', undefined],
     ['Hebrew', 'פסח', undefined],
