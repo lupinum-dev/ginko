@@ -9,7 +9,7 @@ import type { StopReason } from './schema'
 import { internal } from './_generated/api'
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { actorFor, authorize, authorizeWriter, byOf, checkRev, createdBy, entryOf, fail, idempotent, SYSTEM, taskBrickOf, type Actor, type By } from './lib/access'
-import { periodFields, periodOfTask, periodStartOf, periodTaskOf, repeatsOf, requestPeriod } from './lib/periods'
+import { periodFields, periodOfTask, periodParams, periodStartOf, periodTaskOf, repeatsOf, requestPeriod } from './lib/periods'
 import { fieldLabelAt, fileIdsOf, mergeField, newOrder, nextPrints, refIdsIn, rootOf, treesOf, withoutLocale, type Data, type Prints } from './lib/content'
 import { labeler, type Who } from './lib/names'
 import { historyText, msg, recorded, undoBlockOf, type HistoryMsg, type Recorded } from './lib/history'
@@ -182,9 +182,9 @@ async function refuseSecondPlan(ctx: QueryCtx, actor: Actor, brickKey: string, b
     const schema = actor.site.schema as Schema
     const period = entryPeriod(repeats, schema.week, data)
     if (!period || !rows.some((r) => r._id !== o.self && !r.deletedAt && periodStartOf(schema, repeats, r) === period.start)) return
-    const params = { from: period.start, until: period.end }
+    const { params, days } = periodParams(period)
     const issue = { path: field, code: 'periodTaken', key: 'errors.periodTaken', params, message: t(DEFAULT_LOCALE, 'errors.periodTaken', params) }
-    fail('INVALID', o.whole ? 'errors.periodTaken' : 'errors.pleaseCheckMarkedFields', o.whole ? params : undefined, { errors: [issue] })
+    fail('INVALID', o.whole ? 'errors.periodTaken' : 'errors.pleaseCheckMarkedFields', o.whole ? params : undefined, { errors: [issue], ...days })
   }
   if (!rows.some((r) => r._id !== o.self && !r.deletedAt && same((r.data as Data)[field], data[field]))) return
   const issue = { path: field, code: 'weekAlreadyPlanned', key: 'errors.weekAlreadyPlanned', message: t(DEFAULT_LOCALE, 'errors.weekAlreadyPlanned') }
@@ -1286,12 +1286,14 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
   if (Object.keys(args.fields).some((key) => !allowed.includes(key))) fail('FORBIDDEN', 'errors.notYourTask')
   // Read at the time of the save, so a sheet opened before midnight (or before the weekend rule) cannot write the old week.
   const period = periodOfTask(schema, repeats, task)
-  const params = { from: period.start, until: period.end }
+  const { params, days } = periodParams(period)
+  /** A conflict's details: the row the server found, with the plain days of the period that runs now. */
+  const found = (row: Doc<'entries'>) => ({ ...(current(row) as Record<string, Json>), ...days })
   // The period the sheet showed is over (ruling P1): a press gets the conflict that says so; the yes to a request after
   // its period is over is stale (rule 6).
   if (args.period !== period.start) {
     if (actor.approvedBy) fail('INVALID', 'history.staleTimeGone')
-    fail('CHANGED_SINCE', 'errors.periodTurned', params)
+    fail('CHANGED_SINCE', 'errors.periodTurned', params, days)
   }
 
   let entry: Doc<'entries'> | undefined
@@ -1300,14 +1302,14 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
     const start = row.brick === brickKey ? periodStartOf(schema, repeats, row) : undefined
     // An entry of a later period is never this task's (number 3); one of an earlier period means the period turned.
     if (start === undefined || start > period.start) fail('FORBIDDEN', 'errors.notYourTask')
-    if (start < period.start) fail('CHANGED_SINCE', 'errors.periodTurned', params, current(row))
-    if (row.deletedAt) fail('CHANGED_SINCE', 'errors.periodEntryRemoved', params, current(row))
+    if (start < period.start) fail('CHANGED_SINCE', 'errors.periodTurned', params, found(row))
+    if (row.deletedAt) fail('CHANGED_SINCE', 'errors.periodEntryRemoved', params, found(row))
     entry = row
   } else {
-    const found = (await rowsOf(ctx, actor.site._id, brickKey)).find((r) => !r.deletedAt && periodStartOf(schema, repeats, r) === period.start)
+    const taken = (await rowsOf(ctx, actor.site._id, brickKey)).find((r) => !r.deletedAt && periodStartOf(schema, repeats, r) === period.start)
     // A press gets the conflict (the sheet loads that entry); at the yes of a request there is no sheet, so the request is
     // stale with the sentence of rule 1 (rule 6), which a refusal gives and a conflict does not (`reasonOf`).
-    if (found) fail(actor.approvedBy ? 'INVALID' : 'CHANGED_SINCE', 'errors.periodTaken', params, current(found))
+    if (taken) fail(actor.approvedBy ? 'INVALID' : 'CHANGED_SINCE', 'errors.periodTaken', params, found(taken))
   }
 
   // A press always puts its period online, so it counts as touching live content.

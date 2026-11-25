@@ -394,6 +394,17 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     expect([(await s.live()).length, (await s.proposals())[0]!.status]).toEqual([0, 'stale'])
   })
 
+  // Rule 6, the history line a person reads (round O follow-up 4). Wrong behaviour caught: the stale request names the
+  // week by ISO days ("vom 2026-11-23 bis 2026-11-29").
+  it('the yes to a request whose week got an entry meanwhile is stale, and its reason names the week by its days', async () => {
+    const s = await periodSetup({ needsApproval: true })
+    const asked = await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
+    await s.create(THIS, 'Knödel')
+    await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! }).catch((e: unknown) => e)
+    const row = (await s.proposals())[0]!
+    expect([row.status, row.reason]).toEqual(['stale', 'Für die Woche vom 23. Nov. bis 29. Nov. gibt es schon einen Eintrag. Bitte schlage die Änderung neu vor.'])
+  })
+
   // Rule 4 on the platform's Today: due while the running week has no online entry; not for the cook whose request waits.
   it('Today: due without an online entry of the running week; entered with one; not due for the person whose request waits', async () => {
     const s = await periodSetup({ needsApproval: true })

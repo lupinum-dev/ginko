@@ -25,6 +25,17 @@ export function periodOfTask(schema: Schema, repeats: Repeats, task: PeriodTask)
   return task.period === 'current' ? runningPeriod(repeats, schema.week, today) : nextPeriod(repeats, schema.week, today)
 }
 
+/**
+ * The days of a period as the params of a sentence a person reads ("vom 30. Nov. bis 6. Dez.", `{from, date, ::MMMd}`):
+ * noon UTC of each day, as `errors.datedSameStart` passes its day, so the day reads the same in the German text of
+ * `fail`, in the Studio and in the history, for every site zone from UTC-11 to UTC+11. `days` keeps the plain days
+ * (`YYYY-MM-DD`) for an error's details, where the Studio words the period itself.
+ */
+export function periodParams(period: Period): { params: { from: number; until: number }; days: { period: { start: string; end: string } } } {
+  const noon = (day: string) => Date.parse(`${day}T12:00:00Z`)
+  return { params: { from: noon(period.start), until: noon(period.end) }, days: { period: { start: period.start, end: period.end } } }
+}
+
 /** The first day of the period an entry falls in (by "contains", so a later change of `week.firstDay` keeps it). */
 export const periodStartOf = (schema: Schema, repeats: Repeats, entry: Pick<Doc<'entries'>, 'data'>): string | undefined =>
   entryPeriod(repeats, schema.week, entry.data as Record<string, unknown>)?.start

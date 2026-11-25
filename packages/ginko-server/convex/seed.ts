@@ -21,6 +21,7 @@ import { cleanName, kindOf, WRONG_TYPE } from './lib/files'
 import { deleteStorage } from './lib/library'
 import { dropTrees, putTrees } from './lib/trees'
 import { datedOf, insertWaiting } from './lib/dated'
+import { periodParams } from './lib/periods'
 import { BUDGET, same, sizeText, syncEntryRefs, uploadIdsOf } from './lib/write'
 import { stopReason } from './schema'
 
@@ -465,7 +466,7 @@ export const importExport = internalMutation({
         if (!period) continue
         const first = owners.get(period.start)
         if (first === undefined) owners.set(period.start, e.id)
-        else problems.push({ code: 'INVALID', key: 'errors.importPeriodTaken', params: { from: period.start, until: period.end, first, second: e.id } })
+        else problems.push({ code: 'INVALID', key: 'errors.importPeriodTaken', params: { ...periodParams(period).params, first, second: e.id } })
       }
     }
     const addresses = rows.flatMap(({ row, data }) => {
