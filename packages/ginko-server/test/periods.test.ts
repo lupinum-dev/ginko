@@ -1,0 +1,407 @@
+// One entry per period on the platform (checkpoint 3, slice 5): rules 1 to 8 of the paper, numbers 2, 3 and 5, on a fake
+// clock. The brick `weekly` of the restaurant repeats every week (Monday to Friday, `early: 'afterWorkdays'`); the cook
+// holds "Mittagsmenü dieser Woche" (`weekly.thisWeek`). Each test names the rule, number or row of the state table.
+import { dayStartIn, type Repeats, type Schema } from '@lupinum/ginko/internal'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api, internal } from '../convex/_generated/api'
+import type { Id } from '../convex/_generated/dataModel'
+import * as bothHomes from '../../ginko/test/fixtures/both-homes-weekly'
+import { errorOf, opId, people, renewSession, setup } from './setup'
+
+/** Wednesday 25 November 2026, 11:00 in Vienna: the running week is 23 to 29 November, the next 30 November to 6 December. */
+const NOW = Date.parse('2026-11-25T10:00:00Z')
+const at = (day: string) => dayStartIn(day, 'Europe/Vienna')
+const THIS = '2026-11-23'
+const NEXT = '2026-11-30'
+
+type Person = 'owner' | 'cook'
+type Saved = { entry: Id<'entries'>; rev: number; change?: string; proposal?: Id<'proposals'> }
+type Seen = { entry: Id<'entries'>; rev: number } | null
+
+async function periodSetup(opts: { repeats?: Partial<Repeats>; needsApproval?: boolean; taskFields?: string[]; grants?: string[] } = {}) {
+  vi.useFakeTimers()
+  vi.setSystemTime(NOW)
+  vi.stubEnv('GINKO_MAIL', 'outbox')
+  vi.stubEnv('SITE_URL', 'https://ginko.test')
+  const s = await setup()
+  const repeats: Repeats = { every: 'week', start: 'weekOf', early: 'afterWorkdays', copyLast: true, keep: 12, remind: { daysBefore: 1, at: '17:00' }, ...opts.repeats }
+  const approval = opts.needsApproval ? { needsApproval: true } : {}
+  await s.t.run(async (ctx) => {
+    const schema = (await ctx.db.get(s.site))!.schema as Schema
+    schema.week = { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }
+    // The demo's old weekly lunch (a single with `@workWeek`) has its own reminder; only `weekly` counts here.
+    schema.bricks.lunch!.tasks = []
+    ;(schema.bricks as Record<string, unknown>).weekly = {
+      kind: 'collection', label: 'Mittagsmenü',
+      fields: { weekOf: { type: 'date', label: 'Woche ab' }, dish: { type: 'text', label: 'Gericht', max: 80 }, note: { type: 'text', label: 'Hinweis', max: 200, optional: true } },
+      listing: { title: 'weekOf' }, order: { field: 'weekOf', dir: 'desc' }, repeats,
+      tasks: [
+        { id: 'thisWeek', label: 'Mittagsmenü dieser Woche', kind: 'period', period: 'current', ...(opts.taskFields ? { fields: opts.taskFields } : {}), ...approval },
+        { id: 'nextWeek', label: 'Nächste Woche eintragen', kind: 'period', period: 'next', ...approval },
+        { id: 'edit', label: 'Bearbeiten', kind: 'edit', fields: ['dish', 'note'] },
+      ],
+    }
+    await ctx.db.patch(s.site, { schema })
+    const cook = (await ctx.db.query('memberships').collect()).find((m) => m.user === people.cook)!
+    await ctx.db.patch(cook._id, { grants: opts.grants ?? [...cook.grants, 'weekly.thisWeek'] })
+  })
+  const rows = () => s.t.run(async (ctx) => (await ctx.db.query('entries').collect()).filter((e) => e.brick === 'weekly'))
+  const live = async () => (await rows()).filter((e) => !e.deletedAt)
+  const byStart = async (start: string) => (await live()).find((e) => (e.data as { weekOf?: string }).weekOf === start)
+  const history = () => s.t.run(async (ctx) => (await ctx.db.query('changes').collect()).filter((c) => c.brick === 'weekly'))
+  const outbox = () => s.t.run((ctx) => ctx.db.query('outbox').collect())
+  const proposals = () => s.t.run(async (ctx) => (await ctx.db.query('proposals').collect()).filter((p) => p.brick === 'weekly'))
+  /** A press on the primary button of a period task: what the sheet saw (`seen`) goes with the values. */
+  const press = (person: Person, task: 'thisWeek' | 'nextWeek', fields: Record<string, unknown>, seen: Seen = null) =>
+    s.as[person].mutation(api.entries.savePeriod, { site: 'restaurant', opId: opId(), task: `weekly.${task}`, fields, seen }) as Promise<Saved>
+  /** The owner makes an entry in the full editor (live with `publish: {}`). */
+  const create = (weekOf: string, dish = 'Gulasch', publish: boolean = true) =>
+    s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'weekly', data: { weekOf, dish }, ...(publish ? { publish: {} } : {}) }) as Promise<{ entry: Id<'entries'> }>
+  const seenOf = async (start: string): Promise<Seen> => { const e = await byStart(start); return e ? { entry: e._id, rev: e.rev } : null }
+  /** Moves the clock to `time` (never back) and lets the runs that came due finish. */
+  const advanceTo = async (time: number) => {
+    vi.advanceTimersByTime(Math.max(0, time - Date.now()))
+    await s.t.finishInProgressScheduledFunctions()
+  }
+  return { ...s, rows, live, byStart, history, outbox, proposals, press, create, seenOf, advanceTo }
+}
+type S = Awaited<ReturnType<typeof periodSetup>>
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+})
+
+/** Entries per week start among drafts, planned and online entries (not the trash): number 2 wants at most 1 each. */
+const perPeriod = async (s: S) => {
+  const count: Record<string, number> = {}
+  for (const e of await s.live()) { const start = (e.data as { weekOf: string }).weekOf; count[start] = (count[start] ?? 0) + 1 }
+  return Object.values(count).filter((n) => n > 1).length
+}
+const says = (error: unknown, key: string) => JSON.stringify(error).includes(key)
+
+describe('rule 3: a period task works on its period only (state table, press)', () => {
+  // States A and B, press. Wrong behaviour caught: the press makes no entry, makes it for another week, leaves it a draft.
+  it.each([['thisWeek', THIS], ['nextWeek', NEXT]] as const)('%s with no entry makes one entry of its period, online', async (task, start) => {
+    const s = await periodSetup({ grants: ['weekly.thisWeek', 'weekly.nextWeek'] })
+    const saved = await s.press('cook', task, { dish: 'Gulasch' })
+    const rows = await s.live()
+    expect(rows.map((r) => [r._id, (r.data as { weekOf: string }).weekOf, r.state ?? 'live'])).toEqual([[saved.entry, start, 'live']])
+  })
+
+  // State D, press. Wrong behaviour caught: a second entry, or the change stays unpublished.
+  it('with the online entry it saves that entry, online at once', async () => {
+    const s = await periodSetup()
+    await s.create(THIS, 'Gulasch')
+    await s.press('cook', 'thisWeek', { dish: 'Knödel' }, await s.seenOf(THIS))
+    expect((await s.live()).map((r) => [(r.data as { dish: string }).dish, r.state ?? 'live'])).toEqual([['Knödel', 'live']])
+  })
+
+  // State C, press, and its column "offline meanwhile". Wrong behaviour caught: the draft is saved but stays off the page.
+  it.each([['a draft', false]] as const)('with %s it saves and publishes that entry', async (_, publish) => {
+    const s = await periodSetup()
+    await s.create(THIS, 'Gulasch', publish)
+    await s.press('cook', 'thisWeek', { dish: 'Knödel' }, await s.seenOf(THIS))
+    expect((await s.live()).map((r) => [(r.data as { dish: string }).dish, r.state ?? 'live'])).toEqual([['Knödel', 'live']])
+  })
+
+  // Column "someone else made or saved the entry meanwhile" of A, and the event "the entry exists already". Wrong
+  // behaviour caught: two people pressing in state A make two entries, or the second press overwrites the first.
+  it('someone else made the entry meanwhile: the press writes nothing and says so', async () => {
+    const s = await periodSetup()
+    await s.press('owner', 'thisWeek', { dish: 'Gulasch' })
+    const error = await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel' }, null))
+    expect([error.code, says(error, 'errors.periodTaken'), (await s.live()).length, ((await s.live())[0]!.data as { dish: string }).dish]).toEqual(['CHANGED_SINCE', true, 1, 'Gulasch'])
+  })
+
+  // Column "someone else saved" of C and D. Wrong behaviour caught: a press with an old rev overwrites the newer values.
+  it('someone else saved the entry meanwhile: the standard conflict, nothing written', async () => {
+    const s = await periodSetup()
+    await s.create(THIS, 'Gulasch')
+    const seen = await s.seenOf(THIS)
+    await s.press('owner', 'thisWeek', { dish: 'Schnitzel' }, seen)
+    const error = await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel' }, seen))
+    expect([error.code, ((await s.byStart(THIS))!.data as { dish: string }).dish]).toEqual(['CHANGED_SINCE', 'Schnitzel'])
+  })
+
+  // Column "to the trash meanwhile" of C and D. Wrong behaviour caught: the press brings back a removed entry, or makes a
+  // new one the person did not choose ("Neu eintragen" is a second press with `seen: null`).
+  it('the entry went to the trash meanwhile: the press is refused; a second press with nothing seen makes a new one', async () => {
+    const s = await periodSetup()
+    await s.create(THIS, 'Gulasch')
+    const seen = await s.seenOf(THIS)
+    const row = (await s.byStart(THIS))!
+    await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: row._id, lifeRev: row.lifeRev })
+    const error = await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel' }, seen))
+    expect([error.code, says(error, 'errors.periodEntryRemoved'), (await s.live()).length]).toEqual(['CHANGED_SINCE', true, 0])
+    const again = await s.press('cook', 'thisWeek', { dish: 'Knödel' }, null)
+    expect([(await s.live()).map((r) => r._id), (await s.rows()).length]).toEqual([[again.entry], 2])
+  })
+
+  // Another door, a part left out. Wrong behaviour caught: a direct call moves the week, writes a field the task does not
+  // hold, or reaches an entry of another week by its id.
+  it.each<[string, (s: S) => Promise<unknown>]>([
+    ['another start in the fields', (s) => s.press('cook', 'thisWeek', { weekOf: NEXT, dish: 'Knödel' })],
+    ['the start of this week in the fields', (s) => s.press('cook', 'thisWeek', { weekOf: THIS, dish: 'Knödel' })],
+    ['an entry id of another period', async (s) => { await s.create(NEXT); return s.press('cook', 'thisWeek', { dish: 'Knödel' }, await s.seenOf(NEXT)) }],
+  ])('refuses %s and writes nothing', async (_, call) => {
+    const s = await periodSetup()
+    const before = JSON.stringify((await s.live()).map((r) => [r._id, r.rev]))
+    await errorOf(call(s))
+    expect(await s.byStart(THIS)).toBeUndefined()
+    expect(JSON.stringify((await s.live()).filter((r) => (r.data as { weekOf: string }).weekOf !== NEXT || before.includes(r._id)).map((r) => [r._id, r.rev]))).toBe(before)
+  })
+
+  it('refuses a field outside the task\'s fields', async () => {
+    const s = await periodSetup({ taskFields: ['dish'] })
+    expect(await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel', note: 'Mit Salat' }))).toMatchObject({ code: 'FORBIDDEN' })
+    expect(await s.live()).toEqual([])
+  })
+
+  // The event "the period turns while the sheet is open". Wrong behaviour caught: a press after midnight on Monday saves
+  // last week's sheet into the new week, or into the old entry.
+  it('a press that saw last week\'s entry arrives after the week turned: refused, nothing written', async () => {
+    const s = await periodSetup({ repeats: { early: 'never' } })
+    await s.create(THIS, 'Gulasch')
+    const seen = await s.seenOf(THIS)
+    await s.advanceTo(at(NEXT) + 1000)
+    await renewSession(s.t, 'cook')
+    await renewSession(s.t, 'owner')
+    const rev = (await s.byStart(THIS))!.rev
+    const error = await errorOf(s.press('cook', 'thisWeek', { dish: 'Knödel' }, seen))
+    expect([error.code, says(error, 'errors.periodTurned'), (await s.byStart(THIS))!.rev, await s.byStart(NEXT)]).toEqual(['CHANGED_SINCE', true, rev, undefined])
+  })
+
+  // Calendar day "midnight in the site's time zone, not in UTC". Wrong behaviour caught: the week turns at midnight UTC
+  // (01:00 in Vienna), so a press at 00:30 on Monday in Vienna lands in the week that is over.
+  it.each([['23:30 on Sunday in Vienna', '2026-11-29T22:30:00Z', THIS], ['00:30 on Monday in Vienna (23:30 UTC on Sunday)', '2026-11-29T23:30:00Z', NEXT]])('a press at %s', async (_, time, start) => {
+    const s = await periodSetup({ repeats: { early: 'never' } })
+    await s.advanceTo(Date.parse(time))
+    await renewSession(s.t, 'cook')
+    await s.press('cook', 'thisWeek', { dish: 'Knödel' })
+    expect((await s.live()).map((r) => (r.data as { weekOf: string }).weekOf)).toEqual([start])
+  })
+})
+
+describe('number 3 and the bold rows: a person with other rights on an entry that exists', () => {
+  // Number 3 (writes by a holder of only a period task to an entry outside its period = 0), row "the holder of only
+  // thisWeek on the coming week's entry". Wrong behaviour caught: the task's grant opens another door to next week.
+  it.each<[string, (s: S, e: { _id: Id<'entries'>; rev: number; lifeRev: number }) => Promise<unknown>]>([
+    ['save', (s, e) => s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'weekly.thisWeek', entry: e._id, baseRev: e.rev, fields: { dish: 'Knödel' } })],
+    ['publish', (s, e) => s.as.cook.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), task: 'weekly.thisWeek', entry: e._id, lifeRev: e.lifeRev })],
+    ['remove', (s, e) => s.as.cook.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), task: 'weekly.thisWeek', entry: e._id, lifeRev: e.lifeRev })],
+    ['the period task with its id', (s, e) => s.press('cook', 'thisWeek', { dish: 'Knödel' }, { entry: e._id, rev: e.rev })],
+  ])('the holder of only thisWeek cannot %s next week\'s entry', async (_, call) => {
+    const s = await periodSetup({ grants: ['weekly.thisWeek'] })
+    await s.create(NEXT, 'Gulasch', false)
+    const e = (await s.byStart(NEXT))!
+    await errorOf(call(s, e))
+    expect(await s.byStart(NEXT)).toMatchObject({ rev: e.rev, lifeRev: e.lifeRev, data: { dish: 'Gulasch' } })
+  })
+
+  it('the holder of only thisWeek cannot restore an entry of another week from the trash', async () => {
+    const s = await periodSetup({ grants: ['weekly.thisWeek'] })
+    await s.create(NEXT, 'Gulasch')
+    const e = (await s.byStart(NEXT))!
+    await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: e._id, lifeRev: e.lifeRev })
+    expect(await errorOf(s.as.cook.mutation(api.entries.restore, { site: 'restaurant', opId: opId(), task: 'weekly.thisWeek', entry: e._id, lifeRev: e.lifeRev + 1 }))).toMatchObject({ code: 'FORBIDDEN' })
+  })
+
+  // Row "the holder of only nextWeek after the week turned". Wrong behaviour caught: the task still opens (and changes)
+  // the entry it made last week, which is now the running week.
+  it('the holder of only nextWeek after the week turned works on the new coming week; the running entry stays', async () => {
+    const s = await periodSetup({ grants: ['weekly.nextWeek'] })
+    const made = await s.press('cook', 'nextWeek', { dish: 'Gulasch' })
+    await s.advanceTo(at('2026-11-28') + 1000)
+    await renewSession(s.t, 'cook')
+    const rev = (await s.byStart(NEXT))!.rev
+    await s.press('cook', 'nextWeek', { dish: 'Knödel' })
+    expect([(await s.byStart(NEXT))!.rev, ((await s.byStart('2026-12-07'))!.data as { dish: string }).dish, made.entry]).toEqual([rev, 'Knödel', (await s.byStart(NEXT))!._id])
+    expect(await errorOf(s.press('cook', 'nextWeek', { dish: 'Schnitzel' }, { entry: made.entry, rev }))).toMatchObject({ code: 'CHANGED_SINCE' })
+  })
+})
+
+describe('rules 1 and 2, number 2: at most one entry per period, the start is fixed', () => {
+  // Number 2: every door of rule 1. Wrong behaviour caught: some door lets a second entry of one week through.
+  it.each<[string, (s: S) => Promise<unknown>]>([
+    ['create with the start of a taken period', async (s) => { await s.create(THIS); return s.create(THIS, 'Knödel', false) }],
+    ['create as a draft beside a draft', async (s) => { await s.create(THIS, 'Gulasch', false); return s.create(THIS, 'Knödel', false) }],
+    ['restore while the period got a new entry', async (s) => {
+      await s.create(THIS)
+      const e = (await s.byStart(THIS))!
+      await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: e._id, lifeRev: e.lifeRev })
+      await s.create(THIS, 'Knödel')
+      return s.as.owner.mutation(api.entries.restore, { site: 'restaurant', opId: opId(), entry: e._id, lifeRev: e.lifeRev + 1 })
+    }],
+    ['undo of the removal while the period got a new entry', async (s) => {
+      await s.create(THIS)
+      const e = (await s.byStart(THIS))!
+      await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: e._id, lifeRev: e.lifeRev })
+      const removal = (await s.history()).at(-1)!
+      await s.create(THIS, 'Knödel')
+      return s.as.owner.mutation(api.entries.undo, { site: 'restaurant', opId: opId(), change: removal._id })
+    }],
+    ['the yes to a request made while the period was free', async (s) => {
+      await s.t.run(async (ctx) => { const m = (await ctx.db.query('memberships').collect()).find((x) => x.user === people.cook)!; await ctx.db.patch(m._id, { grants: ['weekly.thisWeek'] }) })
+      await s.t.run(async (ctx) => {
+        const schema = (await ctx.db.get(s.site))!.schema as Schema
+        const tasks = schema.bricks.weekly!.tasks as { id: string; needsApproval?: boolean }[]
+        tasks[0]!.needsApproval = true
+        await ctx.db.patch(s.site, { schema })
+      })
+      const asked = await s.press('cook', 'thisWeek', { dish: 'Knödel' })
+      await s.create(THIS)
+      return s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! })
+    }],
+    ['the import with two entries of one period', (s) => s.t.mutation(internal.seed.importExport, {
+      site: 'restaurant', files: [], entries: [
+        { id: 'a', brick: 'weekly', kind: 'item', order: 1, prints: {}, rev: 1, data: { weekOf: THIS, dish: 'Gulasch' } },
+        { id: 'b', brick: 'weekly', kind: 'item', order: 2, prints: {}, rev: 1, data: { weekOf: THIS, dish: 'Knödel' } },
+      ],
+    })],
+  ])('%s', async (_, call) => {
+    const s = await periodSetup()
+    vi.stubEnv('GINKO_LOCAL', '1')
+    const result = await call(s).then((r) => r, (e: unknown) => e)
+    expect(await perPeriod(s)).toBe(0)
+    expect(says(result, 'errors.periodTaken') || says(result, 'errors.importPeriodTaken') || says(result, 'stale')).toBe(true)
+  })
+
+  // Rule 1 counts drafts, planned and online entries, not the trash. Wrong behaviour caught: a week in the trash blocks it.
+  it('an entry in the trash does not take its period', async () => {
+    const s = await periodSetup()
+    await s.create(THIS)
+    const e = (await s.byStart(THIS))!
+    await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: e._id, lifeRev: e.lifeRev })
+    await s.create(THIS, 'Knödel')
+    expect((await s.live()).length).toBe(1)
+  })
+
+  // Another door: a create with a day that is no period start.
+  it('refuses a create whose start is no first day of a week', async () => {
+    const s = await periodSetup()
+    expect(says(await errorOf(s.create('2026-11-25')), 'NOT_PERIOD_START')).toBe(true)
+    expect(await s.live()).toEqual([])
+  })
+
+  // Rule 2. Wrong behaviour caught: an editor save, a revert to another version or a dated change moves an entry's week.
+  it.each<[string, (s: S, e: { _id: Id<'entries'>; rev: number }) => Promise<unknown>]>([
+    ['a save of the start', (s, e) => s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: e._id, baseRev: e.rev, fields: { weekOf: NEXT } })],
+    ['a dated change of the start', (s, e) => s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: e._id, baseRev: e.rev, fields: { weekOf: NEXT }, from: '2026-11-27' })],
+  ])('refuses %s', async (_, call) => {
+    const s = await periodSetup()
+    await s.create(THIS)
+    const e = (await s.byStart(THIS))!
+    const error = await errorOf(call(s, e))
+    expect([says(error, 'errors.periodStartFixed'), (await s.byStart(THIS))!.rev]).toEqual([true, e.rev])
+  })
+
+  // Row "a dated change on a field of a period entry": works as for every entry (slices 3 and 4 behave as now).
+  it('a dated change of another field works as on every entry', async () => {
+    const s = await periodSetup()
+    await s.create(THIS)
+    const e = (await s.byStart(THIS))!
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: e._id, baseRev: e.rev, fields: { dish: 'Knödel' }, from: '2026-11-27' })
+    expect(await s.t.run(async (ctx) => (await ctx.db.query('datedChanges').collect()).filter((r) => r.entry === e._id).length)).toBe(1)
+  })
+})
+
+describe('rules 4 to 6: a request, due and a stale yes', () => {
+  // State E, press. Wrong behaviour caught: each press of the cook adds a request, so the owner says yes to old values.
+  it('a second press replaces the person\'s own waiting request', async () => {
+    const s = await periodSetup({ needsApproval: true })
+    await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
+    await s.press('cook', 'thisWeek', { dish: 'Knödel' })
+    const open = (await s.proposals()).filter((p) => p.status === 'open')
+    expect([open.length, JSON.stringify(open[0]!.args).includes('Knödel'), (await s.live()).length]).toEqual([1, true, 0])
+  })
+
+  // Rule 6. Wrong behaviour caught: a yes after the week is over puts last week's menu online as an entry.
+  it('the yes after the period is over changes nothing and marks the request stale', async () => {
+    const s = await periodSetup({ needsApproval: true })
+    const asked = await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
+    await s.advanceTo(at('2026-12-01') + 1000)
+    await renewSession(s.t, 'owner')
+    await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! }).catch((e: unknown) => e)
+    expect([(await s.live()).length, (await s.proposals())[0]!.status]).toEqual([0, 'stale'])
+  })
+
+  // Rule 4 on the platform's Today: due while the running week has no online entry; not for the cook whose request waits.
+  it('Today: due without an online entry of the running week; entered with one; not due for the person whose request waits', async () => {
+    const s = await periodSetup({ needsApproval: true })
+    const dueFor = async (person: Person) => {
+      const today = await s.as[person].query(api.sites.today, { site: 'restaurant' }) as { brick: string; due: boolean }[]
+      return today.find((x) => x.brick === 'weekly')?.due ?? false
+    }
+    expect(await dueFor('owner')).toBe(true)
+    await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
+    expect([await dueFor('cook'), await dueFor('owner')]).toEqual([false, true])
+    await s.create(THIS, 'Gulasch')
+    expect(await dueFor('owner')).toBe(false)
+  })
+})
+
+describe('rule 7: kept (the daily retention run)', () => {
+  // Wrong behaviour caught: old weeks stay forever, or a week is removed while it is still within `keep`.
+  // Today (25 November) the past weeks are 16 November (one back), 9 November (two back) and 2 November (three back).
+  it.each<[string, Repeats['keep'], string[]]>([
+    ['keep 2', 2, ['2026-11-02']],
+    ['keep all', 'all', []],
+  ])('%s: weeks that ended more than keep periods ago go to the trash, with a history line', async (_, keep, trashed) => {
+    const s = await periodSetup({ repeats: { keep } })
+    for (const start of ['2026-11-02', '2026-11-09', '2026-11-16', THIS]) await s.create(start)
+    await s.t.mutation(internal.retention.daily, {})
+    expect((await s.rows()).filter((e) => e.deletedAt).map((e) => (e.data as { weekOf: string }).weekOf)).toEqual(trashed)
+    if (trashed.length) expect((await s.history()).at(-1)).toMatchObject({ actor: 'system', msg: { key: 'history.periodKept' } })
+  })
+})
+
+describe('rule 8: the reminder', () => {
+  /** Sunday 29 November 2026, 17:00 in Vienna: one day before the coming week (30 November). */
+  const SUNDAY_17 = Date.parse('2026-11-29T16:00:00Z')
+
+  // Wrong behaviour caught: no mail for an empty coming week, a mail though it is entered or planned, mail at another
+  // hour, to people without the task, or twice.
+  it('mails the owner and the holders of a period task once, when the coming week has no entry', async () => {
+    const s = await periodSetup()
+    expect(await s.t.mutation(internal.reminders.sweep, { now: SUNDAY_17 - 60 * 60 * 1000 })).toEqual({ sent: 0 })
+    expect(await s.t.mutation(internal.reminders.sweep, { now: SUNDAY_17 })).toEqual({ sent: 2 })
+    expect(await s.t.mutation(internal.reminders.sweep, { now: SUNDAY_17 + 5 * 60 * 1000 })).toEqual({ sent: 0 })
+    expect((await s.outbox()).map((m) => m.to).sort()).toEqual(['koch@example.com', 'wirtin@example.com'])
+  })
+
+  it.each<[string, (s: S) => Promise<unknown>]>([
+    ['the coming week is online', (s) => s.create(NEXT)],
+    ['the coming week is planned to go online by its start', (s) => s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'weekly', data: { weekOf: NEXT, dish: 'Gulasch' }, publish: { at: at(NEXT) } })],
+  ])('sends nothing when %s', async (_, enter) => {
+    const s = await periodSetup()
+    await enter(s)
+    expect(await s.t.mutation(internal.reminders.sweep, { now: SUNDAY_17 })).toEqual({ sent: 0 })
+  })
+
+  it('sends nothing with remind: false', async () => {
+    const s = await periodSetup({ repeats: { remind: false } })
+    expect(await s.t.mutation(internal.reminders.sweep, { now: SUNDAY_17 })).toEqual({ sent: 0 })
+  })
+})
+
+describe('number 5: the platform reads current and next like a file site', () => {
+  it('on every day of the table', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(Date.parse('2026-11-20T10:00:00Z'))
+    const s = await periodSetup()
+    vi.setSystemTime(Date.parse('2026-11-20T10:00:00Z'))
+    await renewSession(s.t, 'owner')
+    for (const e of bothHomes.entries) await s.create(e.weekOf, e.dish)
+    const { periodEntries } = await import('@lupinum/ginko/internal')
+    const seen: [string, string | null, string | null][] = []
+    for (const [day] of bothHomes.days) {
+      await s.advanceTo(at(day) + 1000)
+      const bundle = JSON.parse(await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).text()) as { bricks: { weekly: { items: { data: { weekOf: string } }[] } } }
+      const got = periodEntries(bothHomes.repeats, { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, day, bundle.bricks.weekly.items)
+      const name = (item: { data: { weekOf: string } } | undefined) => bothHomes.entries.find((e) => e.weekOf === item?.data.weekOf)?.id ?? null
+      seen.push([day, name(got.current), name(got.next)])
+    }
+    expect(seen).toEqual(bothHomes.days)
+  })
+})
