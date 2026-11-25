@@ -3,7 +3,7 @@
 // (status line, today flag, own proposals, timed rows) as one `View`, "Wartet auf dich" and the verdict line.
 // The sheets and the writes stay on the page. Generic: nothing here knows the restaurant.
 import type { Brick, CollectionBrick, Field, Json } from '@lupinum/ginko'
-import { nextPeriod, runningPeriod, shownUntil, type TodayLine } from '@lupinum/ginko/internal'
+import { dayStartIn, nextPeriod, runningPeriod, shownUntil, type TodayLine } from '@lupinum/ginko/internal'
 import { textIn } from '@lupinum/ginko-editor'
 import { api } from '#convex/api'
 import type { Entry } from './useSiteData'
@@ -280,9 +280,15 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
       const schema = s.schema.value
       // sites.today leaves out a brick that has no line and is not due: once it has answered, no row means not due.
       if (!schema || statusRead.data.value === undefined || shownRead.data.value === undefined) return undefined
-      const entered = (period: { start: string; end: string }) => { const e = entryIn(schema, repeats, entriesOf(sec.key), period); return !!e && e.state !== 'draft' }
-      const parts = [t(entered(runningPeriod(repeats, schema.week, s.today.value)) ? 'period.thisOnline' : 'period.thisMissing')]
-      if (entered(nextPeriod(repeats, schema.week, s.today.value))) parts.push(t('period.nextEntered'))
+      const entryOf = (period: { start: string; end: string }) => entryIn(schema, repeats, entriesOf(sec.key), period)
+      // This week: online, or entered as a draft (planned or not) that is not online yet (P-9).
+      const now = entryOf(runningPeriod(repeats, schema.week, s.today.value))
+      const parts = [t(!now ? 'period.thisMissing' : now.state === 'draft' ? 'period.thisNotOnline' : 'period.thisOnline')]
+      // Next week: entered when it is online or planned to go online by its first day; else a draft (P-9).
+      const next = nextPeriod(repeats, schema.week, s.today.value)
+      const coming = entryOf(next)
+      const plannedByStart = coming?.publishAt !== undefined && coming.publishAt <= dayStartIn(next.start, schema.timeZone)
+      if (coming) parts.push(t(coming.state !== 'draft' || plannedByStart ? 'period.nextEntered' : 'period.nextDraft'))
       return { text: parts.join(' '), due: !!state?.due, hours: false }
     }
     const line = state?.line
