@@ -444,6 +444,19 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
   })
 })
 
+describe('the Studio list (paper, "List")', () => {
+  // Wrong behaviour caught: the rows lack their start, so the Studio cannot name a row by its week or mark an ended
+  // week "vorbei" (its statusOf reads the row's `dates`), and an older week sorts above a newer one.
+  it('lists newest first, and every row carries its start', async () => {
+    const s = await periodSetup()
+    await s.create('2026-11-16')
+    await s.create(NEXT)
+    await s.create(THIS)
+    const page = await s.as.owner.query(api.entries.list, { site: 'restaurant', brick: 'weekly', limit: 10 }) as { rows: { dates: Record<string, unknown> }[] }
+    expect(page.rows.map((r) => r.dates.weekOf)).toEqual([NEXT, THIS, '2026-11-16'])
+  })
+})
+
 describe('rule 7: kept (the daily retention run)', () => {
   // Wrong behaviour caught: old weeks stay forever, or a week is removed while it is still within `keep`.
   // Today (25 November) the past weeks are 16 November (one back), 9 November (two back) and 2 November (three back).

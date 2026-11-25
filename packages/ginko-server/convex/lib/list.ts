@@ -32,6 +32,8 @@ export function statusOfRow(brick: Brick, row: Doc<'entries'>, held: Pending | n
 function shownKeys(brick: Brick): string[] {
   const keys = new Set<string>()
   if (brick.kind === 'collection' && brick.showUntil) keys.add(brick.showUntil.field)
+  // The period's first day: the row's name in the Studio ("Woche vom …") and when it is over ("vorbei").
+  if (brick.kind === 'collection' && brick.repeats) keys.add(brick.repeats.start)
   if (brick.kind === 'collection' && brick.listing.detail !== undefined) keys.add(brick.listing.detail)
   return [...keys]
 }
