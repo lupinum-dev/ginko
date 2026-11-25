@@ -161,7 +161,7 @@ function loadProposal(start: Data, o: NonNullable<typeof mine.value>) {
   if (o.until) untilOn.value = o.until
   if (o.yearly) yearly.value = true
   if (o.name) changeName.value = o.name
-  form.load({ ...start, ...proposedValues(o) })
+  form.load({ ...start, ...proposedValues(o) }, start)
   fromProposal.value = true
 }
 

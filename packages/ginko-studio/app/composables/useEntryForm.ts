@@ -127,8 +127,11 @@ export function useEntryForm(o: EntryFormOptions) {
   const keys = () => Object.keys(o.fields())
   const storedOf = (data: Data) => Object.fromEntries(keys().map((k) => [k, data[k]])) as Data
 
-  /** Starts the form: `start` are the values shown (prefill or stored). */
-  function load(start: Data) {
+  /**
+   * Starts the form: `start` are the values shown (prefill or stored). `opened` (a period form: the copy or the defaults
+   * under an own waiting request) is what input is measured against when there is no entry.
+   */
+  function load(start: Data, opened: Data = start) {
     const entry = o.entry()
     // The same entry again (a language switch) keeps its notes; a just created one takes those of its create.
     const handed = entry ? handedNotes.get(entry._id) : undefined
@@ -136,7 +139,9 @@ export function useEntryForm(o: EntryFormOptions) {
     notes.value = entry && handed?.rev === entry.rev ? handed.notes : entry !== undefined && entry._id === loadedId.value ? notes.value : []
     loadedId.value = entry?._id
     draft.value = copy(start)
-    baseline.value = entry ? copy(storedOf(entry.data)) : {}
+    // A period form with no entry compares with what it opened with (last week's copy or the defaults): only what the
+    // person types is theirs, in the conflict panel and its answers (P-2). A restored local copy differs from it.
+    baseline.value = entry ? copy(storedOf(entry.data)) : o.period ? copy(storedOf(opened)) : {}
     initial.value = copy(start)
     settleExtras()
     baseRev.value = entry?.rev ?? 0
@@ -505,7 +510,7 @@ export function useEntryForm(o: EntryFormOptions) {
    */
   function newEntry() {
     loadedId.value = undefined
-    baseline.value = {}
+    // The baseline stays: what the person typed over it is still the input (P-2).
     initial.value = {}
     baseRev.value = 0
     periodGone.value = null

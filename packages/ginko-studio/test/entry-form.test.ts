@@ -693,6 +693,27 @@ describe('TaskSheet', () => {
       sheet.unmount()
     })
 
+    // P-2. Wrong behaviour caught: every value copied from last week counted as typed, so "Meine Eingaben behalten"
+    // put last week's dishes and note over the colleague's new entry (and the copied dishes asked "Noch richtig?"
+    // before the first press). Only the one typed day may change.
+    test('copied values are not input: "Meine Eingaben behalten" over a colleague\'s entry changes only the typed day', async () => {
+      const dish = (de: string) => ({ dish: { de }, price: { amount: 1200 }, allergens: [] })
+      const week = (...d: string[]) => Object.fromEntries(['mo', 'tu', 'we', 'th', 'fr'].map((k, i) => [k, dish(d[i]!)]))
+      const copy = { ...lastWeek, data: { weekOf: '2026-11-23', note: { de: 'Suppe inklusive' }, days: week('Kürbissuppe', 'Tafelspitz', 'Linsen', 'Fisch', 'Strudel') } } as Entry
+      const sheet = await periodSheet({ copyFrom: copy })
+      const tuesday = sheet.findAll('li').find((li) => li.find('h3').exists() && li.find('h3').text() === 'Dienstag')!
+      await tuesday.find('input').setValue('Kaspressknödel')
+      await tuesday.findAll('button').find((b) => b.text() === 'Ja, stimmt')!.trigger('click')
+      const theirs = { weekOf: '2026-11-30', note: { de: 'Mit Salat' }, days: week('Gulasch', 'Knödel', 'Risotto', 'Forelle', 'Palatschinken') }
+      refuseNext = { code: 'CHANGED_SINCE', message: 'Für die Woche … gibt es schon einen Eintrag.', details: { entry: 'x9', rev: 3, data: theirs } }
+      await press(sheet)
+      await sheet.findAll('button').find((b) => b.text() === 'Meine Eingaben behalten')!.trigger('click')
+      calls.length = 0
+      await press(sheet)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', seen: { entry: 'x9', rev: 3 }, fields: { days: week('Gulasch', 'Kaspressknödel', 'Risotto', 'Forelle', 'Palatschinken') } }]])
+      sheet.unmount()
+    })
+
     // State C/D, the offline column. Wrong behaviour caught: the sheet still says the week is online, or the press saves
     // without putting it back online.
     test('the week went offline meanwhile: the sheet says so and the press publishes it again', async () => {
