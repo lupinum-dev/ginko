@@ -1405,6 +1405,30 @@
     "signIn": "Anmeldung",
     "signInHint": "Hier abmelden, oder auf allen anderen Geräten, auf denen du noch angemeldet bist."
   },
+  "period": {
+    "week": "Woche vom {from} bis {until}",
+    "copiedThis": "Übernommen von der Woche vom {from} bis {until}. Ändere, was diese Woche anders ist.",
+    "copiedNext": "Übernommen von der Woche vom {from} bis {until}. Ändere, was nächste Woche anders ist.",
+    "draft": "Entwurf, noch nicht auf der Website",
+    "publishThis": "Für diese Woche veröffentlichen",
+    "publishNext": "Für nächste Woche veröffentlichen",
+    "sendThis": "Für diese Woche zur Prüfung senden",
+    "sendNext": "Für nächste Woche zur Prüfung senden",
+    "takenThis": "{name} hat diese Woche gerade eingetragen.",
+    "takenNext": "{name} hat nächste Woche gerade eingetragen.",
+    "published": "Für die Woche vom {from} bis {until} veröffentlicht.",
+    "sent": "Die Woche vom {from} bis {until} ist zur Freigabe gesendet. Die Inhaberin oder der Inhaber entscheidet.",
+    "thisMissing": "Diese Woche fehlt noch.",
+    "thisOnline": "Diese Woche ist online.",
+    "nextEntered": "Nächste Woche ist eingetragen.",
+    "republishThis": "Für diese Woche wieder veröffentlichen",
+    "republishNext": "Für nächste Woche wieder veröffentlichen",
+    "wentOfflineThis": "Diese Woche ist inzwischen offline.",
+    "wentOfflineNext": "Nächste Woche ist inzwischen offline.",
+    "removedThis": "{name} hat den Eintrag dieser Woche entfernt.",
+    "removedNext": "{name} hat den Eintrag der nächsten Woche entfernt.",
+    "enterAgain": "Neu eintragen"
+  },
   "today": {
     "verdict": {
       "none": "Heute braucht dich nichts.",

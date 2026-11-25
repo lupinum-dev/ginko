@@ -93,7 +93,9 @@ export function changedRoots(before: Data, after: Data): string[] {
  * The fields a task shows: `edit` its fields; `create` every live field it asks for (`createAsks`: its `fields`, else all but the slug).
  */
 export function taskFields(brick: Brick, task: Task): Fields {
-  const keys = task.kind === 'edit' ? task.fields : ordered(brick.fields).map(([k]) => k)
+  // A period task writes its `fields`, by default every field but the start, which its period gives (`repeats`, rule 3).
+  const start = brick.kind === 'collection' ? brick.repeats?.start : undefined
+  const keys = task.kind === 'edit' ? task.fields : task.kind === 'period' && task.fields ? task.fields : ordered(brick.fields).map(([k]) => k).filter((k) => task.kind !== 'period' || k !== start)
   const out: Fields = {}
   for (const key of keys) {
     const field = brick.fields[key]

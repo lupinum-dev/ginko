@@ -61,6 +61,11 @@ export interface EntryFormOptions {
   /** "Jedes Jahr wiederholen" and "Name" of the form (slice 4): kept and brought back with the days. */
   yearly?: Ref<boolean>
   name?: Ref<string>
+  /**
+   * A period task's sheet (`repeats`): every save is `entries.savePeriod` for this task and the period the sheet shows,
+   * with what the sheet saw (the entry it loaded and its rev, or none). The local copy is kept per brick and period.
+   */
+  period?: () => { task: string; start: string; end: string } | undefined
 }
 
 /**
@@ -90,8 +95,10 @@ export function useEntryForm(o: EntryFormOptions) {
   const fieldIssues = computed<FieldIssue[]>(() => [...issues.value, ...notes.value.map((n) => ({ ...n, note: true as const }))])
   const problem = ref('')
   /** Fields someone saved after the person's base: their values, the entry's rev, and who did it when the server says. */
-  const conflict = ref<{ fields: string[]; data: Data; rev: number; by?: Record<string, Who> } | null>(null)
+  const conflict = ref<{ fields: string[]; data: Data; rev: number; by?: Record<string, Who>; entry?: string; who?: Who } | null>(null)
   const busy = ref(false)
+  /** A period sheet's entry went to the trash meanwhile (the press found it removed): who removed it, if the server says. */
+  const periodGone = ref<{ who?: Who } | null>(null)
   /** The last save went to approval (SPEC 17): the input stays, nothing changed on the website, so no new rev. Cleared by the next edit. */
   const waiting = ref(false)
   /**
@@ -134,6 +141,7 @@ export function useEntryForm(o: EntryFormOptions) {
     issues.value = []
     problem.value = ''
     conflict.value = null
+    periodGone.value = null
     confirm.value = []
     waiting.value = false
     ready.value = true
@@ -183,11 +191,20 @@ export function useEntryForm(o: EntryFormOptions) {
     notes.value = []
     problem.value = ''
     conflict.value = null
-    if (e.code === 'INVALID' && e.details?.errors) {
+    periodGone.value = null
+    if (e.code === 'CHANGED_SINCE' && o.period && loadedId.value && e.details?.deleted) {
+      // State C/D, the trash column: nothing was written; "Neu eintragen" (newEntry) makes the press a new one.
+      periodGone.value = e.details.who ? { who: e.details.who as Who } : {}
+    } else if (e.code === 'INVALID' && e.details?.errors) {
       issues.value = e.details.errors
       problem.value = e.message
     } else if (e.code === 'CHANGED_SINCE' && e.details?.deleted) {
       problem.value = t('ops.entryGone')
+    } else if (e.code === 'CHANGED_SINCE' && e.details?.data && o.period && !loadedId.value && typeof e.details.entry === 'string') {
+      // A period sheet that saw no entry, and someone made it meanwhile (state A): their entry is now the one to save
+      // over; the typed values stay as changes over it (keepMine adopts it).
+      const theirs = e.details.data as Data
+      conflict.value = { fields: changed.value.filter((k) => !same(draft.value[k], theirs[k])), data: theirs, rev: Number(e.details.rev), entry: e.details.entry, ...(e.details.who ? { who: e.details.who as Who } : {}) }
     } else if (e.code === 'CHANGED_SINCE' && e.details?.data) {
       conflict.value = { fields: (e.details.conflicts as string[] | undefined) ?? [], data: e.details.data as Data, rev: Number(e.details.rev), ...(e.details.by ? { by: e.details.by } : {}) }
     } else {
@@ -266,7 +283,30 @@ export function useEntryForm(o: EntryFormOptions) {
     try {
       // What is sent: edits made while the call runs stay unsaved (and dirty), never marked as saved.
       const submitted = copy(draft.value)
-      if (isCreate.value || asNew) {
+      const period = asNew ? undefined : o.period?.()
+      if (period) {
+        // One press puts the period online (rule 3): a new entry with every value shown, or the changed fields of the
+        // entry the sheet saw; a draft is published even without a change (state C).
+        const entry = o.entry()
+        const seen = loadedId.value ? { entry: loadedId.value, rev } : null
+        const draftShown = !!seen && entry?._id === seen.entry && entry.state === 'draft'
+        const roots = seen ? changedRoots(baseline.value, submitted).filter((k) => keys().includes(k)) : keys().filter((k) => submitted[k] !== undefined)
+        if (seen && !roots.length && !draftShown) return true
+        const fields = Object.fromEntries(roots.map((k) => [k, submitted[k] ?? null]))
+        const sent = { task: period.task, period: period.start, fields, seen }
+        const result = await ops.savePeriod({ ...sent, end: period.end, op: opFor(sent) })
+        if (result.proposal !== undefined) waiting.value = true
+        else {
+          if (!seen && result.entry !== undefined) {
+            created.value = result.entry
+            loadedId.value = result.entry
+          }
+          if (result.rev !== undefined) baseRev.value = result.rev
+          baseline.value = copy(storedOf({ ...baseline.value, ...submitted }))
+        }
+        initial.value = submitted
+        settleExtras()
+      } else if (isCreate.value || asNew) {
         const fields = o.brick().fields
         // A copy keeps only live fields and no address: the removed entry still holds its addresses.
         const data = asNew ? Object.fromEntries(Object.entries(submitted).filter(([k]) => fields[k] && !fields[k].retired && fields[k].type !== 'slug')) : submitted
@@ -348,7 +388,8 @@ export function useEntryForm(o: EntryFormOptions) {
    */
   function reconcile() {
     const entry = o.entry()
-    if (!entry || !ready.value || busy.value) return
+    // Only the entry the form loaded (a period sheet's entry can appear or change while it shows another state).
+    if (!entry || entry._id !== loadedId.value || !ready.value || busy.value) return
     const touched = changed.value
     const nextDraft = { ...draft.value }
     const nextBase = { ...baseline.value }
@@ -382,6 +423,7 @@ export function useEntryForm(o: EntryFormOptions) {
     baseline.value = copy(theirs)
     draft.value = copy({ ...theirs, ...mine } as Data)
     baseRev.value = c.rev
+    if (c.entry) loadedId.value = c.entry
     conflict.value = null
     return true
   }
@@ -418,6 +460,7 @@ export function useEntryForm(o: EntryFormOptions) {
     baseline.value = copy(theirs)
     draft.value = copy({ ...theirs, ...mine, ...merged } as Data)
     baseRev.value = c.rev
+    if (c.entry) loadedId.value = c.entry
     conflict.value = null
     return true
   }
@@ -432,6 +475,7 @@ export function useEntryForm(o: EntryFormOptions) {
     baseline.value = copy(theirs)
     initial.value = copy(theirs)
     baseRev.value = c.rev
+    if (c.entry) loadedId.value = c.entry
     conflict.value = null
   }
 
@@ -450,6 +494,19 @@ export function useEntryForm(o: EntryFormOptions) {
     return !keep && dirty.value ? save() : true
   }
 
+  /**
+   * "Neu eintragen" after the period's entry went to the trash: the form forgets that entry and keeps the input, so the
+   * next press makes a new entry of the period (state A or B, `seen: null`).
+   */
+  function newEntry() {
+    loadedId.value = undefined
+    baseline.value = {}
+    initial.value = {}
+    baseRev.value = 0
+    periodGone.value = null
+    problem.value = ''
+  }
+
   /** Drops the person's input (an explicit "Verwerfen"): the form shows what it opened with, and no local copy stays. */
   function discard() {
     draft.value = copy(initial.value)
@@ -464,6 +521,8 @@ export function useEntryForm(o: EntryFormOptions) {
     const user = auth.user.value?.id
     if (!user || !ready.value) return undefined
     const task = o.task?.()
+    const period = o.period?.()
+    if (period) return localDraftKey(o.site.value, user, `period:${o.brickKey()}:${period.start}`)
     return localDraftKey(o.site.value, user, loadedId.value ?? (task ? `task:${task}` : `new:${o.brickKey()}`))
   })
   const same = (a: Json | undefined, b: Json | undefined) => stableJson(a ?? null) === stableJson(b ?? null)
@@ -570,5 +629,5 @@ export function useEntryForm(o: EntryFormOptions) {
     localOffer.value = null
   }
 
-  return { draft, baseline, initial, baseRev, ready, issues, notes, fieldIssues, showFieldErrors, problem, conflict, busy, offline, waiting, unchangedDay, confirm, blockers, isCreate, changed, dirty, created, localOffer, load, setField, flush, save, saveAgain, saveAsNew, restoreAndSave, discard, restoreLocal, dropLocal, keepMine, takeTheirs, listMerge, mergeLists }
+  return { draft, baseline, initial, baseRev, ready, issues, notes, fieldIssues, showFieldErrors, problem, conflict, busy, offline, waiting, unchangedDay, confirm, blockers, isCreate, changed, dirty, created, localOffer, load, setField, flush, save, saveAgain, saveAsNew, restoreAndSave, discard, restoreLocal, dropLocal, keepMine, takeTheirs, listMerge, mergeLists, periodGone, newEntry }
 }

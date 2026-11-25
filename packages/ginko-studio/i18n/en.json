@@ -1405,6 +1405,30 @@
     "signIn": "Sign-in",
     "signInHint": "Sign out here, or on every other device where you are still signed in."
   },
+  "period": {
+    "week": "Week of {from} to {until}",
+    "copiedThis": "Copied from the week of {from} to {until}. Change what is different this week.",
+    "copiedNext": "Copied from the week of {from} to {until}. Change what is different next week.",
+    "draft": "Draft, not on the website yet",
+    "publishThis": "Publish for this week",
+    "publishNext": "Publish for next week",
+    "sendThis": "Send this week for review",
+    "sendNext": "Send next week for review",
+    "takenThis": "{name} has just entered this week.",
+    "takenNext": "{name} has just entered next week.",
+    "published": "Published for the week of {from} to {until}.",
+    "sent": "The week of {from} to {until} is sent for approval. The owner decides.",
+    "thisMissing": "This week is still missing.",
+    "thisOnline": "This week is online.",
+    "nextEntered": "Next week is entered.",
+    "republishThis": "Publish for this week again",
+    "republishNext": "Publish for next week again",
+    "wentOfflineThis": "This week has been taken offline meanwhile.",
+    "wentOfflineNext": "Next week has been taken offline meanwhile.",
+    "removedThis": "{name} has removed this week’s entry.",
+    "removedNext": "{name} has removed next week’s entry.",
+    "enterAgain": "Enter it again"
+  },
   "today": {
     "verdict": {
       "none": "Nothing needs you today.",

@@ -8,6 +8,7 @@ import type { InjectionKey } from 'vue'
 import type { Json } from '@lupinum/ginko'
 import { occurrence, todayIn, type Place } from '@lupinum/ginko/internal'
 import { dayWords, whenText } from '../utils/when'
+import { periodDays } from '../utils/periods'
 import { translationNote } from '../utils/content'
 import { UploadError } from './useUpload'
 import { messageOf, type Described } from '../utils/messageOf'
@@ -112,6 +113,7 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
   const { t, format, locale: language } = useI18n()
   const save = useConvexMutation(api.entries.save)
   const create = useConvexMutation(api.entries.create)
+  const savePeriod = useConvexMutation(api.entries.savePeriod)
   const revert = useConvexMutation(api.entries.revert)
   const purge = useConvexMutation(api.entries.purge)
   const cancelDated = useConvexMutation(api.datedChanges.cancel)
@@ -391,6 +393,24 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
         const text = args.draft ? t('ops.draftSaved') : [args.publish ? t('ops.published') : t('ops.saved'), liveText(result), noteOf('translation' in result ? result.translation : undefined, args.main)].filter(Boolean).join(' ')
         show(text, change ? { action: { label: t('ops.undo'), run: () => undoChange(change, args.task) } } : {})
         return { proposal: undefined, rev: result.rev, warnings: warningsOf(result) }
+      } catch (error) {
+        throw opErrorOf(error)
+      }
+    },
+    /**
+     * One press of a period task (`repeats`, rule 3): the server finds or makes the period's entry and puts it online, or
+     * makes a request. The message names the week by its days. `seen`: the entry the sheet showed and its rev, or null.
+     */
+    async savePeriod(args: { task: string; period: string; end: string; fields: Record<string, Json | null>; seen: { entry: string; rev: number } | null; op: string }) {
+      try {
+        const result = await savePeriod.mutate({ site: site.value, opId: args.op, task: args.task, period: args.period, fields: args.fields, seen: args.seen })
+        const days = periodDays({ start: args.period, end: args.end }, language.value)
+        if (isProposal(result)) {
+          show(t('period.sent', days))
+          return { proposal: result.proposal }
+        }
+        show(t('period.published', days))
+        return { proposal: undefined, entry: 'entry' in result ? (result.entry as string) : undefined, rev: 'rev' in result ? (result.rev as number) : undefined }
       } catch (error) {
         throw opErrorOf(error)
       }

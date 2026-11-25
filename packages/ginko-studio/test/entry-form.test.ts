@@ -60,6 +60,18 @@ vi.stubGlobal('useOps', () => ({
     warnNext = undefined
     return { entry: 'e2', rev: 1, warnings }
   },
+  savePeriod: async (args: { task: string; period: string; fields: unknown; seen: unknown; op: string }) => {
+    sentOps.push(args.op)
+    const refused = refuseNext
+    refuseNext = undefined
+    if (refused) throw refused
+    calls.push(['period', { task: args.task, period: args.period, fields: args.fields, seen: args.seen }])
+    if (proposeNext) {
+      proposeNext = false
+      return { proposal: 'p9' }
+    }
+    return { entry: 'w1', rev: 1 }
+  },
   restoreEntry: async (entry: string, lifeRev: number) => {
     calls.push(['restore', entry, lifeRev])
     // Convex applies the restored entry to the live list before the mutation resolves.
@@ -410,7 +422,7 @@ describe('TaskSheet', () => {
    * A sheet of the restaurant: `task` of `brickKey`, on `data` as the stored entry (none for a create task); the
    * server's prefill is `prefill`, and other queries answer from `answers` by function name.
    */
-  async function sheetOf(o: { brickKey: string; task: string; data?: Record<string, unknown>; prefill: Record<string, unknown>; answers?: Record<string, unknown>; reopen?: string }) {
+  async function sheetOf(o: { brickKey: string; task: string; data?: Record<string, unknown>; prefill: Record<string, unknown>; answers?: Record<string, unknown>; reopen?: string; props?: Record<string, unknown>; entry?: Partial<Entry> }) {
     const { serializeSchema } = await import('@lupinum/ginko/internal')
     const { default: restaurant } = await import('../../../sites/restaurant/ginko.config.ts')
     const { useI18n } = await import('#imports')
@@ -430,9 +442,9 @@ describe('TaskSheet', () => {
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
     const schema = serializeSchema(restaurant)
     const brick = schema.bricks[o.brickKey]!
-    const entry = o.data ? { ...stored, _id: 'l1', brick: o.brickKey, kind: brick.kind === 'single' ? 'single' : 'item', data: o.data } as Entry : undefined
+    const entry = o.data ? { ...stored, _id: 'l1', brick: o.brickKey, kind: brick.kind === 'single' ? 'single' : 'item', data: o.data, ...o.entry } as Entry : undefined
     const sheet = mount(TaskSheet, {
-      props: { site: 'restaurant', brickKey: o.brickKey, brick, task: brick.tasks!.find((t) => t.id === o.task)!, entry, main: 'de', locales: ['de', 'en'], schema, reopen: o.reopen },
+      props: { site: 'restaurant', brickKey: o.brickKey, brick, task: brick.tasks!.find((t) => t.id === o.task)!, entry, main: 'de', locales: ['de', 'en'], schema, reopen: o.reopen, ...o.props },
       // The site's week, as layouts/site.vue provides it: rows of workdays follow it.
       global: { provide: { 'ginko:week': vue.ref(schema.week) } },
       attachTo: document.body,
@@ -527,5 +539,114 @@ describe('TaskSheet', () => {
     await sheet.get('#f-name').setValue('Schnitzel')
     expect(offered(sheet, 'Deinen Vorschlag wieder öffnen')).toBe(false)
     sheet.unmount()
+  })
+
+  describe('a period task (repeats)', () => {
+    /** The week of 30 Nov to 6 Dec 2026 and the one before it, as the page reads them when the sheet opens. */
+    const week = { start: '2026-11-30', end: '2026-12-06' }
+    const lastWeek = { ...stored, _id: 'w0', brick: 'lunch', data: { weekOf: '2026-11-23', note: { de: 'Suppe inklusive' } } } as Entry
+    const periodSheet = (o: { task?: string; data?: Record<string, unknown>; entry?: Partial<Entry>; copyFrom?: Entry | null; approval?: boolean } = {}) => sheetOf({
+      brickKey: 'lunch', task: o.task ?? 'thisWeek', data: o.data, entry: o.entry, prefill: {},
+      props: { period: week, copyFrom: o.copyFrom === undefined ? lastWeek : o.copyFrom, approval: o.approval },
+    })
+    const noteOf = (sheet: Awaited<ReturnType<typeof sheetOf>>) => (sheet.get('#f-note').element as HTMLInputElement).value
+    const press = async (sheet: Awaited<ReturnType<typeof sheetOf>>) => { await sheet.get('#sheet-primary').trigger('click'); await flushPromises() }
+
+    // State A. Wrong behaviour caught: the copied week counts as typed input (closing asks, a local copy is written), or
+    // the line names the week by ISO days, or the press makes the entry without the copied values.
+    test('a missing week starts from last week, says so, closes without asking, and one press sends it', async () => {
+      const sheet = await periodSheet()
+      expect([noteOf(sheet), sheet.get('[data-test="period-line"]').text(), sheet.get('[data-test="period-copied"]').text(), sheet.get('#sheet-primary').text()]).toEqual([
+        'Suppe inklusive', 'Woche vom 30. Nov. bis 6. Dez.', 'Übernommen von der Woche vom 23. bis 29. Nov. Ändere, was diese Woche anders ist.', 'Für diese Woche veröffentlichen',
+      ])
+      expect(sheet.find('#f-weekOf').exists()).toBe(false)
+      await sheet.get('button[aria-label="Schließen"]').trigger('click')
+      expect([sheet.emitted('close')?.length, localStorage.length]).toEqual([1, 0])
+      await press(sheet)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: expect.objectContaining({ note: { de: 'Suppe inklusive' } }), seen: null }]])
+      sheet.unmount()
+    })
+
+    // State B. Wrong behaviour caught: a week without an earlier one (or copyLast off) shows another week's values.
+    test('a missing week without an earlier one starts empty', async () => {
+      const sheet = await periodSheet({ copyFrom: null })
+      expect([noteOf(sheet), sheet.find('[data-test="period-copied"]').exists()]).toEqual(['', false])
+      sheet.unmount()
+    })
+
+    // States C and D. Wrong behaviour caught: a press on a draft without a change does nothing (it stays off the
+    // website), or a press on an online entry sends fields nobody changed, or Enter in a field puts the week online.
+    test('a draft is published by the press; an online entry sends only what changed, and Enter publishes nothing', async () => {
+      const draft = await periodSheet({ data: lastWeek.data, entry: { state: 'draft' } })
+      expect(draft.get('[data-test="period-draft"]').text()).toBe('Entwurf, noch nicht auf der Website')
+      await press(draft)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: {}, seen: { entry: 'l1', rev: 5 } }]])
+      draft.unmount()
+      calls.length = 0
+      const online = await periodSheet({ data: lastWeek.data, entry: { state: 'live' } })
+      await online.get('#f-note').setValue('Ohne Suppe')
+      await online.get('#f-note').trigger('keydown', { key: 'Enter' })
+      await online.get('form').trigger('submit')
+      await flushPromises()
+      expect(calls).toEqual([])
+      await press(online)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: { note: { de: 'Ohne Suppe' } }, seen: { entry: 'l1', rev: 5 } }]])
+      online.unmount()
+    })
+
+    // Column "someone else made the entry meanwhile" of A. Wrong behaviour caught: the second person's input is lost, or
+    // the next press makes a second entry instead of saving over the one that is there now.
+    test('someone entered the week meanwhile: the sheet says who, keeps the input, and the next press saves over that entry', async () => {
+      const sheet = await periodSheet({ copyFrom: null })
+      await sheet.get('#f-note').setValue('Mit Salat')
+      refuseNext = { code: 'CHANGED_SINCE', message: 'Für die Woche … gibt es schon einen Eintrag.', details: { entry: 'x9', rev: 3, data: { weekOf: '2026-11-30', note: { de: 'Mit Suppe' } }, who: { email: 'anna@example.com' } } }
+      await press(sheet)
+      expect([sheet.get('[data-test="period-taken"]').text(), noteOf(sheet), sheet.emitted('entry')]).toEqual(['anna@example.com hat diese Woche gerade eingetragen.', 'Mit Salat', [['x9']]])
+      const keep = sheet.findAll('button').find((b) => b.text() === 'Meine Eingaben behalten')!
+      await keep.trigger('click')
+      await press(sheet)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: expect.objectContaining({ note: { de: 'Mit Salat' } }), seen: { entry: 'x9', rev: 3 } }]])
+      sheet.unmount()
+    })
+
+    // State C/D, the offline column. Wrong behaviour caught: the sheet still says the week is online, or the press saves
+    // without putting it back online.
+    test('the week went offline meanwhile: the sheet says so and the press publishes it again', async () => {
+      const sheet = await periodSheet({ data: lastWeek.data, entry: { state: 'live' } })
+      await sheet.setProps({ entry: { ...(sheet.props('entry') as Entry), state: 'draft' } })
+      expect([sheet.get('[data-test="period-offline"]').text(), sheet.get('#sheet-primary').text(), sheet.find('[data-test="period-draft"]').exists()]).toEqual([
+        'Diese Woche ist inzwischen offline.', 'Für diese Woche wieder veröffentlichen', false,
+      ])
+      await press(sheet)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: {}, seen: { entry: 'l1', rev: 5 } }]])
+      sheet.unmount()
+    })
+
+    // State C/D, the trash column. Wrong behaviour caught: the press brings back the removed entry, the input is lost, or
+    // "Neu eintragen" sends the old entry again instead of making a new one.
+    test('the week went to the trash meanwhile: the sheet says who, and "Neu eintragen" makes a new entry with the input', async () => {
+      const sheet = await periodSheet({ data: lastWeek.data, entry: { state: 'live' } })
+      await sheet.get('#f-note').setValue('Mit Salat')
+      refuseNext = { code: 'CHANGED_SINCE', message: 'Der Eintrag dieser Woche wurde inzwischen entfernt.', details: { entry: 'l1', rev: 5, deleted: true, data: lastWeek.data, who: { email: 'anna@example.com' } } }
+      await press(sheet)
+      expect([sheet.get('[data-test="period-gone"] p').text(), noteOf(sheet), calls]).toEqual(['anna@example.com hat den Eintrag dieser Woche entfernt.', 'Mit Salat', []])
+      await sheet.findAll('button').find((b) => b.text() === 'Neu eintragen')!.trigger('click')
+      await press(sheet)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: expect.objectContaining({ note: { de: 'Mit Salat' } }), seen: null }]])
+      sheet.unmount()
+    })
+
+    // Wrong behaviour caught: a button that does not say which week it puts online, or that promises the website to a
+    // person whose press only sends a request.
+    test.each([
+      ['thisWeek', false, 'Für diese Woche veröffentlichen'],
+      ['nextWeek', false, 'Für nächste Woche veröffentlichen'],
+      ['thisWeek', true, 'Für diese Woche zur Prüfung senden'],
+      ['nextWeek', true, 'Für nächste Woche zur Prüfung senden'],
+    ])('the button of %s (approval %s) says "%s"', async (task, approval, label) => {
+      const sheet = await periodSheet({ task, approval, copyFrom: null })
+      expect(sheet.get('#sheet-primary').text()).toBe(label)
+      sheet.unmount()
+    })
   })
 })

@@ -3,7 +3,7 @@
 // (status line, today flag, own proposals, timed rows) as one `View`, "Wartet auf dich" and the verdict line.
 // The sheets and the writes stay on the page. Generic: nothing here knows the restaurant.
 import type { Brick, CollectionBrick, Field, Json } from '@lupinum/ginko'
-import { shownUntil, type TodayLine } from '@lupinum/ginko/internal'
+import { nextPeriod, runningPeriod, shownUntil, type TodayLine } from '@lupinum/ginko/internal'
 import { textIn } from '@lupinum/ginko-editor'
 import { api } from '#convex/api'
 import type { Entry } from './useSiteData'
@@ -14,6 +14,7 @@ import { displayValue, formatDay, taskRef, titleOf, type Task } from '../utils/c
 import { shownLabel } from '../utils/labels'
 import { cardsOf, rowFlags, verdictCount, waitingOf, type OwnRow, type Split } from '../utils/today'
 import { whenFull } from '../utils/when'
+import { entryIn, repeatsOf } from '../utils/periods'
 
 export interface Section {
   key: string
@@ -272,6 +273,18 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
   /** A section's status line: words, and whether it is due. */
   function statusOf(sec: Section): View['status'] {
     const state = stateOf(sec.key)
+    // A brick with `repeats`: this week missing or online, and the coming week once it is entered (paper "The Studio").
+    // Due comes from the server (rule 4: not for a person whose own request for this week waits).
+    const repeats = repeatsOf(sec.brick)
+    if (repeats) {
+      const schema = s.schema.value
+      // sites.today leaves out a brick that has no line and is not due: once it has answered, no row means not due.
+      if (!schema || statusRead.data.value === undefined || shownRead.data.value === undefined) return undefined
+      const entered = (period: { start: string; end: string }) => { const e = entryIn(schema, repeats, entriesOf(sec.key), period); return !!e && e.state !== 'draft' }
+      const parts = [t(entered(runningPeriod(repeats, schema.week, s.today.value)) ? 'period.thisOnline' : 'period.thisMissing')]
+      if (entered(nextPeriod(repeats, schema.week, s.today.value))) parts.push(t('period.nextEntered'))
+      return { text: parts.join(' '), due: !!state?.due, hours: false }
+    }
     const line = state?.line
     const text = line ? statusText(sec.brick, line, !!listings.value[sec.key]?.more) : null
     if (!text) return undefined

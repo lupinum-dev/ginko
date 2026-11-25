@@ -1405,6 +1405,30 @@
     "signIn": "Inicio de sesión",
     "signInHint": "Cierra la sesión aquí o en todos los demás dispositivos donde sigas conectado."
   },
+  "period": {
+    "week": "Semana del {from} al {until}",
+    "copiedThis": "Copiado de la semana del {from} al {until}. Cambia lo que sea distinto esta semana.",
+    "copiedNext": "Copiado de la semana del {from} al {until}. Cambia lo que sea distinto la próxima semana.",
+    "draft": "Borrador, aún no está en la web",
+    "publishThis": "Publicar para esta semana",
+    "publishNext": "Publicar para la próxima semana",
+    "sendThis": "Enviar esta semana a revisión",
+    "sendNext": "Enviar la próxima semana a revisión",
+    "takenThis": "{name} acaba de registrar esta semana.",
+    "takenNext": "{name} acaba de registrar la próxima semana.",
+    "published": "Publicado para la semana del {from} al {until}.",
+    "sent": "La semana del {from} al {until} se ha enviado para aprobación. Decide el propietario.",
+    "thisMissing": "Aún falta esta semana.",
+    "thisOnline": "Esta semana está en la web.",
+    "nextEntered": "La próxima semana ya está registrada.",
+    "republishThis": "Volver a publicar para esta semana",
+    "republishNext": "Volver a publicar para la próxima semana",
+    "wentOfflineThis": "Esta semana se ha retirado de la web entretanto.",
+    "wentOfflineNext": "La próxima semana se ha retirado de la web entretanto.",
+    "removedThis": "{name} ha eliminado la entrada de esta semana.",
+    "removedNext": "{name} ha eliminado la entrada de la próxima semana.",
+    "enterAgain": "Registrar de nuevo"
+  },
   "today": {
     "verdict": {
       "none": "Hoy nada te necesita.",

@@ -1405,6 +1405,30 @@
     "signIn": "Connexion",
     "signInHint": "Déconnectez-vous ici, ou sur tous les autres appareils où vous êtes encore connecté."
   },
+  "period": {
+    "week": "Semaine du {from} au {until}",
+    "copiedThis": "Repris de la semaine du {from} au {until}. Modifiez ce qui change cette semaine.",
+    "copiedNext": "Repris de la semaine du {from} au {until}. Modifiez ce qui change la semaine prochaine.",
+    "draft": "Brouillon, pas encore sur le site",
+    "publishThis": "Publier pour cette semaine",
+    "publishNext": "Publier pour la semaine prochaine",
+    "sendThis": "Envoyer cette semaine pour validation",
+    "sendNext": "Envoyer la semaine prochaine pour validation",
+    "takenThis": "{name} vient de saisir cette semaine.",
+    "takenNext": "{name} vient de saisir la semaine prochaine.",
+    "published": "Publié pour la semaine du {from} au {until}.",
+    "sent": "La semaine du {from} au {until} est envoyée pour approbation. Le propriétaire décide.",
+    "thisMissing": "Cette semaine manque encore.",
+    "thisOnline": "Cette semaine est en ligne.",
+    "nextEntered": "La semaine prochaine est saisie.",
+    "republishThis": "Republier pour cette semaine",
+    "republishNext": "Republier pour la semaine prochaine",
+    "wentOfflineThis": "Cette semaine a été retirée du site entre-temps.",
+    "wentOfflineNext": "La semaine prochaine a été retirée du site entre-temps.",
+    "removedThis": "{name} a supprimé l’entrée de cette semaine.",
+    "removedNext": "{name} a supprimé l’entrée de la semaine prochaine.",
+    "enterAgain": "Saisir à nouveau"
+  },
   "today": {
     "verdict": {
       "none": "Rien ne vous attend aujourd’hui.",

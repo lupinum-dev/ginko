@@ -16,6 +16,7 @@ import TodayCard from '../../../components/today/TodayCard.vue'
 import TodayVerdict from '../../../components/today/TodayVerdict.vue'
 import TodayWaiting, { type Tile } from '../../../components/today/TodayWaiting.vue'
 import { TODAY } from '../../../components/today/context'
+import { earlierOf, entryIn, periodOfTask, repeatsOf } from '../../../utils/periods'
 
 definePageMeta({ layout: 'site' })
 
@@ -31,14 +32,24 @@ watchEffect(() => {
   if (s.schema.value && !sections.value.length && s.isManager.value) navigateTo(`/s/${s.slug.value}/all`, { replace: true })
 })
 
-// The open sheet: a task, and for edit tasks the entry; `reopen` is a rejected own proposal it starts from.
-const open = ref<{ key: string; task: Task; entryId?: string; reopen?: string } | null>(null)
+// The open sheet: a task, and for edit tasks the entry; `reopen` is a rejected own proposal it starts from. A period task
+// (`repeats`) carries its period, the entry it found there, and the earlier entry a new period copies (`copyId`, null for
+// none); `adopted`: the sheet took over the entry someone made meanwhile and stays open while it loads.
+const open = ref<{ key: string; task: Task; entryId?: string; reopen?: string; period?: { start: string; end: string }; copyId?: string | null; adopted?: boolean } | null>(null)
 /** The open task's entry, live: the sheet sees changes others save meanwhile, and keeps it when someone removes it (N1). */
 const openRead = useConvexQuery(api.entries.get, () => (open.value?.entryId ? { site: s.slug.value, entry: open.value.entryId } : 'skip'))
 const { entry: openEntry, removed: openRemoved } = useKeptEntry(
   () => open.value?.entryId,
   () => { const e = openRead.data.value; return e && !e.deleted && e._id === open.value?.entryId ? e : undefined },
 )
+/** The earlier entry a new period starts from, whole (the Today list holds slim rows). */
+const copyRead = useConvexQuery(api.entries.get, () => (open.value?.copyId ? { site: s.slug.value, entry: open.value.copyId } : 'skip'))
+const copyEntry = computed(() => {
+  // No copy (another task, an entry exists, no earlier one): null; still loading: undefined, and the sheet waits.
+  if (!open.value?.copyId) return null
+  const e = copyRead.data.value
+  return e && !e.deleted && e._id === open.value?.copyId ? e : undefined
+})
 /** A create task points out a new entry that is already there (same title, still on the website). */
 const twinRead = useConvexQuery(api.entries.titles, () => (open.value?.task.kind === 'create' && s.schema.value?.bricks[open.value.key]?.kind === 'collection' ? { site: s.slug.value, brick: open.value.key, language: locale.value } : 'skip'))
 const existing = computed(() => {
@@ -69,6 +80,15 @@ function launchedFrom(el?: HTMLElement) {
 function start(key: string, task: Task, from?: HTMLElement) {
   launchedFrom(from)
   const brick = s.schema.value!.bricks[key]!
+  const repeats = repeatsOf(brick)
+  if (task.kind === 'period' && repeats) {
+    // The period as the server will read it at the press; its entry, else the newest earlier one to copy.
+    const schema = s.schema.value!
+    const period = periodOfTask(schema, repeats, task, s.today.value)
+    const entry = entryIn(schema, repeats, entriesOf(key), period)
+    open.value = { key, task, period, entryId: entry?._id, copyId: entry || !repeats.copyLast ? null : earlierOf(schema, repeats, entriesOf(key), period)?._id ?? null }
+    return
+  }
   if (task.kind === 'remove' || (task.kind === 'edit' && brick.kind === 'collection')) {
     picking.value = { key, task }
     return
@@ -242,7 +262,7 @@ provide(TODAY, reactive({
 
     <!-- An edit task opens once its entry is here, so the form starts from the stored values. -->
     <TaskSheet
-      v-if="open && s.schema.value && (!open.entryId || openEntry)"
+      v-if="open && s.schema.value && (!open.entryId || openEntry || open.adopted) && copyEntry !== undefined"
       :site="s.slug.value"
       :brick-key="open.key"
       :brick="s.schema.value.bricks[open.key]!"
@@ -257,6 +277,9 @@ provide(TODAY, reactive({
       :existing="existing"
       :reopen="open.reopen"
       :approval="!s.isManager.value && open.task.needsApproval === true"
+      :period="open.period"
+      :copy-from="copyEntry"
+      @entry="(id) => { if (open) Object.assign(open, { entryId: id, adopted: true }) }"
       @close="open = null"
     />
     <EntryRemoveDialog
