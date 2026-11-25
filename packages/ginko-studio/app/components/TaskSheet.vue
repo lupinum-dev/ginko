@@ -383,6 +383,8 @@ async function finish(ok: boolean) {
 // The publish step (TEMPLATES 7.3): a create task asks what happens to the new entry; an edit of a live entry whether
 // the change goes online now or waits unpublished. Only the Veröffentlichen button publishes.
 const publishStep = computed(() => isCreate.value || (!!props.entry && props.entry.state !== 'draft'))
+/** Only a press on the primary button writes: Enter and Ctrl+S save a draft instead, or (a period sheet, P-1) nothing. */
+const pressOnly = computed(() => publishStep.value || isPeriod.value)
 // A planned week or hours from a date take effect on their own date: "Später veröffentlichen" would be a second time. A
 // plan is a collection that plans a single (`plans`) or that a single's status rule reads (`status: { rule, plans }`).
 const laterOffered = computed(() => isCreate.value && props.brick.kind === 'collection' && planOwner(props.schema, props.brickKey) === undefined)
@@ -703,7 +705,7 @@ function onFormKey(event: KeyboardEvent) {
   // Asked "Änderungen verwerfen?": saving is the clear answer, so the question goes and the save runs.
   confirmClose.value = false
   // On the publish step the key keeps the entry off the website: nobody publishes by pressing Ctrl+S.
-  save(publishStep.value ? 'draft' : 'publish')
+  save(pressOnly.value ? 'draft' : 'publish')
 }
 // A conflict answer only merges (I1): while the conflict was open, the entry may have gone online or offline and the
 // day may have changed, so a remembered step or day could put the input online unasked. The person then presses the
@@ -800,7 +802,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 <template>
   <dialog ref="dialog" :class="SHEET_DIALOG" aria-labelledby="sheet-title" @cancel="onCancel" @close="onBrowserClose">
     <ConfigProvider :teleport-to="dialog ?? undefined" :use-id="reka.useId">
-      <form class="grid h-[inherit] max-h-[inherit] grid-rows-[auto_1fr_auto]" novalidate @submit.prevent="save(publishStep ? 'draft' : 'publish')" @keydown="onFormKey">
+      <form class="grid h-[inherit] max-h-[inherit] grid-rows-[auto_1fr_auto]" novalidate @submit.prevent="save(pressOnly ? 'draft' : 'publish')" @keydown="onFormKey">
         <header class="flex items-start justify-between gap-3 border-b bg-card pt-4 pb-3 pr-3 pl-5">
           <div class="grid min-w-0 gap-2">
             <div>
@@ -929,7 +931,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             </div>
             <!-- aria-disabled, not disabled: a disabled button cannot keep the focus, so a keyboard save would drop it to the page top. -->
             <!-- On the publish step only a press on this button publishes (Enter in a field saves a draft, like Ctrl+S); with the time open it plans instead, so there is one primary per state. -->
-            <Button v-if="!restoreOnly" id="sheet-primary" :type="publishStep ? 'button' : 'submit'" class="flex-1" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="primaryDescribedBy" :aria-disabled="busy || !ready || removedHere || turned ? 'true' : undefined" @click="publishStep && save(later ? 'later' : 'publish')">{{ primaryLabel }}</Button>
+            <Button v-if="!restoreOnly" id="sheet-primary" :type="pressOnly ? 'button' : 'submit'" class="flex-1" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="primaryDescribedBy" :aria-disabled="busy || !ready || removedHere || turned ? 'true' : undefined" @click="pressOnly && save(later ? 'later' : 'publish')">{{ primaryLabel }}</Button>
             <template v-if="publishStep && !restoreOnly && !isPeriod">
               <!-- With a day, Speichern (unpublished) would drop it: the day's button is the one way. -->
               <Button v-if="!dayOn && !taskEnds && !todayOnly" type="button" variant="outline" :aria-disabled="busy || !ready || removedHere ? 'true' : undefined" @click="save('draft')">{{ isCreate ? t('entry.publish.asDraft') : t('entry.save.save') }}</Button>

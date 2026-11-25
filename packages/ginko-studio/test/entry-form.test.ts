@@ -574,6 +574,24 @@ describe('TaskSheet', () => {
       sheet.unmount()
     })
 
+    // P-1. Wrong behaviour caught: with no entry (last week's copy) or a draft, Enter in a field or Ctrl+S put the week
+    // online, so a half-checked copy went to the website. Only the button that names the week writes.
+    test.each([
+      ['A, no entry: the copy of last week', {}],
+      ['C, a draft', { data: lastWeek.data, entry: { state: 'draft' as const } }],
+    ])('state %s: Enter and Ctrl+S write nothing; the button does', async (_, o) => {
+      const sheet = await periodSheet(o)
+      await sheet.get('#f-note').setValue('Ohne Suppe')
+      await sheet.get('#f-note').trigger('keydown', { key: 'Enter' })
+      await sheet.get('form').trigger('submit')
+      await sheet.get('form').trigger('keydown', { key: 's', ctrlKey: true })
+      await flushPromises()
+      expect(calls).toEqual([])
+      await press(sheet)
+      expect(calls).toHaveLength(1)
+      sheet.unmount()
+    })
+
     // State E. Wrong behaviour caught: the cook's sheet opens on last week's copy instead of his waiting request, so a
     // second press replaces his request with values he did not mean; or the line does not say that it waits.
     test('a waiting own request for the week is where the sheet starts; the next press replaces it', async () => {
