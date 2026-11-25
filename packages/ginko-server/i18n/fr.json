@@ -359,6 +359,8 @@
     "datedSavedUntil": "« {title} » : {fields} du {day, date, ::MMMMd} au {until, date, ::MMMMd}",
     "datedProposalUntil": "Modifier {fields} de « {title} » du {day, date, ::MMMMd} au {until, date, ::MMMMd}",
     "datedMovedUntil": "« {title} » : la modification temporaire ({fields}) vaut maintenant du {day, date, ::MMMMd} au {until, date, ::MMMMd}",
+    "datedSavedYearly": "« {title} » : {what} chaque année du {day, date, ::MMMMd} au {until, date, ::MMMMd}",
+    "datedMovedYearly": "« {title} » : {what} vaut maintenant chaque année du {day, date, ::MMMMd} au {until, date, ::MMMMd}",
     "datedStarted": "« {title} » : {fields} s’applique maintenant jusqu’au {until, date, ::MMMMd}, comme prévu",
     "datedEnded": "« {title} » : modification temporaire ({fields}) du {day, date, ::MMMMd} au {until, date, ::MMMMd} terminée ; le site affiche à nouveau la valeur normale",
     "datedEndedNow": "« {title} » : modification temporaire ({fields}) terminée plus tôt ; le site affiche à nouveau la valeur normale",

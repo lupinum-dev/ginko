@@ -147,7 +147,10 @@ async function moveException(ctx: MutationCtx, actor: Actor, schema: Schema, ent
   const into = holding ? undefined : rows.find((r) => isRowOf(r, from, until))
   const plan = await planDated(ctx, actor.site, entry, from, row.fields as Record<string, Json>, rows, { until, same: into ?? row, ...labelsOf(row) })
   const title = entryLabel(schema, entry.brick, entry.data as Data)
-  const history = recorded(msg('history.datedMovedUntil', { title, fields: fieldNames(schema, entry.brick, Object.keys(row.fields)), day: dayStart(from, schema.timeZone), until: dayStart(until, schema.timeZone) }), schema)
+  // A yearly change says "jedes Jahr"; a named one is named by its name (round O2). The one-off key keeps `fields`.
+  const what = row.name ?? fieldNames(schema, entry.brick, Object.keys(row.fields))
+  const days = { day: dayStart(from, schema.timeZone), until: dayStart(until, schema.timeZone) }
+  const history = recorded(row.yearly ? msg('history.datedMovedYearly', { title, what, ...days }) : msg('history.datedMovedUntil', { title, fields: what, ...days }), schema)
   if (into) await dropDated(ctx, row)
   // writeDated moves the row's days and its run; a waiting row moved to today holds at once (planDated checked it like
   // a start run).

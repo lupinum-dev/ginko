@@ -481,6 +481,27 @@ describe('moving and removing (state table: Tage ändern, Änderung aufheben)', 
     ])
   })
 
+  // Round O2: the history says "jedes Jahr" and names a named change. Wrong behaviour caught: a yearly save reads like a
+  // one-off change, three saves that stop and restart a season read the same, or a named change is listed by its fields.
+  it.each<[string, (s: Awaited<ReturnType<typeof yearlySetup>>) => Promise<unknown>, string]>([
+    ['a yearly, named save', (s) => s.season(990, '2028-06-01', '2028-08-31', { name: 'Sommer' }), '„Gebeizter Saibling“: Sommer jedes Jahr vom 1. Juni bis 31. August'],
+    ['a yearly save without a name', (s) => s.season(990, '2028-06-01', '2028-08-31'), '„Gebeizter Saibling“: Preis jedes Jahr vom 1. Juni bis 31. August'],
+    ['a named one-off save', (s) => s.offer(700, '2027-11-01', '2027-11-05', { name: 'Probewoche' }), '„Gebeizter Saibling“: Probewoche vom 1. November bis 5. November'],
+    ['a one-off save without a name', (s) => s.offer(700, '2027-11-01', '2027-11-05'), '„Gebeizter Saibling“: Preis vom 1. November bis 5. November'],
+    ['"Tage ändern" on a season', async (s) => {
+      await s.season(990, '2028-06-01', '2028-08-31', { name: 'Sommer' })
+      await s.as.owner.mutation(api.datedChanges.setDay, { site: 'restaurant', opId: opId(), change: (await s.dated(s.saibling))[0]!._id, from: '2028-06-02', until: '2028-08-30' })
+    }, '„Gebeizter Saibling“: Sommer gilt jetzt jedes Jahr vom 2. Juni bis 30. August'],
+    ['"Tage ändern" on a named one-off change', async (s) => {
+      await s.offer(700, '2027-11-01', '2027-11-05', { name: 'Probewoche' })
+      await s.as.owner.mutation(api.datedChanges.setDay, { site: 'restaurant', opId: opId(), change: (await s.dated(s.saibling))[0]!._id, from: '2027-11-02', until: '2027-11-06' })
+    }, '„Gebeizter Saibling“: befristete Änderung (Probewoche) gilt jetzt vom 2. November bis 6. November'],
+  ])('the history line of %s', async (_case, step, sentence) => {
+    const s = await yearlySetup()
+    await step(s)
+    expect((await s.history(s.saibling)).at(-1)!.sentence).toBe(sentence)
+  })
+
   // Round O1: the editor's "sonst …" is the value the page reads. Wrong behaviour caught: a dish without a stored
   // `onMenu` reads "sonst leer" although the page shows it (the field's default is true), so the owner believes a
   // season on a dish that is on the menu anyway changes something.

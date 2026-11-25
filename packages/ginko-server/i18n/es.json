@@ -359,6 +359,8 @@
     "datedSavedUntil": "“{title}”: {fields} del {day, date, ::MMMMd} al {until, date, ::MMMMd}",
     "datedProposalUntil": "Cambiar {fields} de “{title}” del {day, date, ::MMMMd} al {until, date, ::MMMMd}",
     "datedMovedUntil": "“{title}”: el cambio temporal ({fields}) vale ahora del {day, date, ::MMMMd} al {until, date, ::MMMMd}",
+    "datedSavedYearly": "“{title}”: {what} cada año del {day, date, ::MMMMd} al {until, date, ::MMMMd}",
+    "datedMovedYearly": "“{title}”: {what} vale ahora cada año del {day, date, ::MMMMd} al {until, date, ::MMMMd}",
     "datedStarted": "“{title}”: {fields} vale ahora hasta el {until, date, ::MMMMd}, como estaba planificado",
     "datedEnded": "“{title}”: cambio temporal ({fields}) del {day, date, ::MMMMd} al {until, date, ::MMMMd} terminado; la web vuelve a mostrar el valor normal",
     "datedEndedNow": "“{title}”: cambio temporal ({fields}) terminado antes de tiempo; la web vuelve a mostrar el valor normal",

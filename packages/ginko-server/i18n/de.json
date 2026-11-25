@@ -359,6 +359,8 @@
     "datedSavedUntil": "„{title}“: {fields} vom {day, date, ::MMMMd} bis {until, date, ::MMMMd}",
     "datedProposalUntil": "„{title}“: {fields} vom {day, date, ::MMMMd} bis {until, date, ::MMMMd} ändern",
     "datedMovedUntil": "„{title}“: befristete Änderung ({fields}) gilt jetzt vom {day, date, ::MMMMd} bis {until, date, ::MMMMd}",
+    "datedSavedYearly": "„{title}“: {what} jedes Jahr vom {day, date, ::MMMMd} bis {until, date, ::MMMMd}",
+    "datedMovedYearly": "„{title}“: {what} gilt jetzt jedes Jahr vom {day, date, ::MMMMd} bis {until, date, ::MMMMd}",
     "datedStarted": "„{title}“: {fields} gilt jetzt bis {until, date, ::MMMMd}, wie geplant",
     "datedEnded": "„{title}“: befristete Änderung ({fields}) vom {day, date, ::MMMMd} bis {until, date, ::MMMMd} beendet; die Website zeigt wieder den normalen Wert",
     "datedEndedNow": "„{title}“: befristete Änderung ({fields}) vorzeitig beendet; die Website zeigt wieder den normalen Wert",

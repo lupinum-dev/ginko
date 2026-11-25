@@ -418,7 +418,7 @@ async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, 
   const kept = plan.same?.stopped ? Object.keys(plan.fields) : plan.roots.filter((r) => Object.hasOwn(plan.fields, r))
   const removed = Object.keys(plan.same?.fields ?? {}).filter((r) => !Object.hasOwn(plan.fields, r))
   const lines: DatedLine[] = []
-  if (kept.length) lines.push({ kind: 'dated', history: recorded(msg(until !== undefined ? 'history.datedSavedUntil' : 'history.datedSaved', { ...words, fields: fieldNames(schema, entry.brick, kept) }), schema) })
+  if (kept.length) lines.push({ kind: 'dated', history: recorded(savedLine(words, fieldNames(schema, entry.brick, kept), until !== undefined, plan), schema) })
   if (removed.length) lines.push({ kind: 'datedCancelled', history: recorded(msg('history.datedCancelled', { ...words, fields: fieldNames(schema, entry.brick, removed) }), schema) })
   const written = await writeDated(ctx, actor, entry, plan, {}, lines, args.opId)
   return { entry: entry._id, rev: entry.rev, contentRev: written.contentRev, change: written.change, warnings: [], dated: written.dated ?? null, from: plan.time.from, ...(plan.time.until !== undefined ? { until: plan.time.until } : {}) }
@@ -428,6 +428,16 @@ async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, 
  * The words of a dated save's history line and request: the fields it keeps in the change, not those it gave with their
  * online value; and the last day of an exception (`until`, as the first instant of that day).
  */
+/**
+ * The history line of a dated save: a yearly one says "jedes Jahr", and a named change with an end is named by its
+ * name instead of its fields (round O2). The one-off key keeps its `fields` param, so lines stored before still read.
+ */
+function savedLine(words: ReturnType<typeof datedWords>, fields: Label, ends: boolean, plan: Pick<DatedPlan, 'yearly' | 'name'>) {
+  if (!ends) return msg('history.datedSaved', { ...words, fields })
+  if (plan.yearly) return msg('history.datedSavedYearly', { title: words.title, what: plan.name ?? fields, day: words.day, until: words.until! })
+  return msg('history.datedSavedUntil', { ...words, fields: plan.name ?? fields })
+}
+
 function datedWords(schema: Schema, entry: Doc<'entries'>, plan: DatedPlan) {
   const kept = plan.roots.filter((r) => Object.hasOwn(plan.fields, r))
   return {
