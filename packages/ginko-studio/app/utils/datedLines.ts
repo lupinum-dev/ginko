@@ -28,7 +28,9 @@ export function exceptionText(c: ExceptionNotice, changes: string | null, normal
   const name = c.name ?? ''
   // `changes` null: the change sets the sheet's task's own values, which its title says; its name and days say the rest
   // (round Q-17, `dated.days`).
-  const say = (key: string, params: Record<string, string>) => t(`dated.${changes === null ? 'days.' : ''}${key}${name ? 'Named' : ''}`, params)
+  const named = name ? 'Named' : ''
+  const say = (key: 'waitingOn' | 'waitingUntil' | 'waitingYearly' | 'waitingYearlyOn' | 'holding' | 'holdingPlain', params: Record<string, string>) =>
+    t(changes === null && key !== 'holdingPlain' ? `dated.days.${key}${named}` : `dated.${key}${named}`, params)
   if (!c.holds) {
     // One day is named once: "am 24. Dez." (round N8).
     const one = c.from === c.until
