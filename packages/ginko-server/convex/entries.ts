@@ -99,14 +99,14 @@ const saveArgs = {
    */
   from: v.optional(v.string()),
   /**
-   * With `from`: the last day of an exception (slice 3). The fields lie over the entry's from `from` (today at the
+   * With `from`: the last day of an exception. The fields lie over the entry's from `from` (today at the
    * earliest) to `until` and are never written into it; the same two days join their row.
    */
   until: v.optional(v.string()),
   /** With `until`: the holding exception this save edits (its end and values may change, its start may not). */
   change: v.optional(v.string()),
   /**
-   * With `until`: the exception comes back every year on the same days (slice 4). `from` may then lie up to a year
+   * With `until`: the exception comes back every year on the same days. `from` may then lie up to a year
    * back; days whose time has passed this year wait for next year.
    */
   yearly: v.optional(v.literal(true)),
@@ -191,18 +191,18 @@ async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<typeof 
   const schema = actor.site.schema as Schema
   const today = todayIn(schema.timeZone)
   // A task with an end saves only with both days, whoever calls it: its values lie over the entry for those days and
-  // never go into it (number 2), also when a caller leaves the days out and the task's `set` would be merged below.
+  // never go into it, also when a caller leaves the days out and the task's `set` would be merged below.
   if (taskHasEnd(schema, input.task)) refuseTaskWithoutDay(schema, input.task, { from: input.from, until: input.until, yearly: input.yearly, name: input.name })
-  // `yearly` and a name belong to a dated save with an end (slice 4).
+  // `yearly` and a name belong to a dated save with an end.
   if (input.from === undefined) checkLabels(input.until, input.yearly, input.name)
   // A yes on or after the day of a dated save writes online at once what the run on that day would have written (D127):
   // the values onto the online entry, as a save with `publish: true`, while unpublished changes of its fields keep
   // waiting, as the run leaves them. An exception is never written into the entry: a yes after its end comes too late
-  // (stale), a yes inside its days lets it hold from today. A yearly one keeps its days: it comes back (slice 4).
+  // (stale), a yes inside its days lets it hold from today. A yearly one keeps its days: it comes back.
   if (actor.approvedBy !== undefined && input.until !== undefined && input.until < today && !input.yearly) fail('INVALID', 'history.staleTimeGone')
   const lateDay = input.from !== undefined && input.until === undefined && actor.approvedBy !== undefined && input.from <= today ? input.from : undefined
-  // A request that edits a holding offer (`change`) keeps its start, which is fixed (decision 4); only a new offer holds
-  // from today (round L3).
+  // A request that edits a holding offer (`change`) keeps its start, which is fixed; only a new offer holds
+  // from today.
   const editsHolding = input.change !== undefined && await holdingRow(ctx, input.change)
   const lateOffer = input.from !== undefined && input.until !== undefined && actor.approvedBy !== undefined && input.from < today && !editsHolding && !input.yearly
   const { from: _from, ...rest } = input
@@ -221,7 +221,7 @@ async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<typeof 
   for (const key of Object.keys(args.fields)) {
     if (liveField(brick, key).type === 'slug') fail('INVALID', 'errors.addressFixed', undefined, { field: key })
   }
-  // A late yes writes what the run would, so it refuses what the run would stop (G3): a field a change may no longer
+  // A late yes writes what the run would, so it refuses what the run would stop: a field a change may no longer
   // set (it became fixed, or got text per language) since the request.
   if (lateDay !== undefined) refuseUndatable(schema, entry, brick, Object.keys(args.fields))
   for (const leaf of confirm) liveField(brick, rootOf(leaf))
@@ -293,7 +293,7 @@ async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<typeof 
 
   const { errors, warnings } = await check()
   if (errors.length) fail('INVALID', 'errors.pleaseCheckMarkedFields', undefined, { errors: errors as unknown as Json })
-  // While an exception holds, the website shows its values over the normal ones (slice 3): the save must fit what the
+  // While an exception holds, the website shows its values over the normal ones: the save must fit what the
   // website shows today too, not only the stored values.
   const holding = (await datedOf(ctx, entry._id)).filter(isHolding)
   if (holding.length) {
@@ -352,20 +352,20 @@ async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, 
   const { until, yearly } = args
   // The main language is the whole value on a site where a change may hold text (one language, D119).
   if (args.publish || (args.locale !== undefined && args.locale !== schema.locales[0]) || args.confirm?.length) fail('INVALID', 'errors.datedNotWith')
-  // An offer cannot fall back to a save without a day (its task has an end): its refusal says to publish first (L10).
+  // An offer cannot fall back to a save without a day (its task has an end): its refusal says to publish first.
   if (stateOf(entry) !== 'live') fail('INVALID', until !== undefined ? 'errors.exceptionOnlyOnline' : 'errors.datedOnlyOnline')
   const name = checkLabels(until, yearly, args.name)
   const rows = await datedOf(ctx, entry._id)
-  // "Bearbeiten" on an exception edits that row: its end and values may change (decision 4). A holding one's start may
-  // not; a waiting one is edited while the save keeps its start, and another start is a second exception (H1.4, L7). A
-  // yearly row is edited by the days of its time of today, and cannot stop coming back while it holds (slice 4,
-  // decision 2: no "only this year").
+  // "Bearbeiten" on an exception edits that row: its end and values may change. A holding one's start may
+  // not; a waiting one is edited while the save keeps its start, and another start is a second exception. A
+  // yearly row is edited by the days of its time of today, and cannot stop coming back while it holds (there is
+  // no "only this year").
   const named = until !== undefined && args.change !== undefined ? rows.find((r) => r._id === args.change && r.until !== undefined) : undefined
   const holdingNamed = named !== undefined && isHolding(named)
   if (holdingNamed && from !== (timeOf(named, todayIn(schema.timeZone)) ?? named).from) fail('INVALID', 'errors.holdingFromFixed')
   const edited = named && (holdingNamed || startsOn(named, from)) ? named : undefined
   const editsHolding = edited !== undefined && isHolding(edited)
-  // The row this save writes, however it was found: its rights and its name are decided on it (round N1).
+  // The row this save writes, however it was found: its rights and its name are decided on it.
   const joined = edited ?? rows.find((r) => isRowOf(r, from, until))
   const rowName = rowLabels(schema, args.task, joined, yearly, name)
   if (!editsHolding) checkDay(schema, from, { exception: until !== undefined, yearly, approved: actor.approvedBy !== undefined })
@@ -373,7 +373,7 @@ async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, 
   refuseTaskWithoutDay(schema, args.task, { from, until, yearly, name })
   if (args.change === undefined) refuseDoneToday(schema, args.task, entry, rows)
   // A value is given as for a save of the entry; its other parts are those it has on that day.
-  // Read at the time of today for a yearly one whose first day lies back (round N8, `savedTime`).
+  // Read at the time of today for a yearly one whose first day lies back (`savedTime`).
   const before = dataOn(entry.data as Data, asChanges(baseRows(rows.filter((r) => r._id !== joined?._id), until)), savedTime(schema, from, until, yearly).from)
   const set: Record<string, Json> = {}
   for (const [key, value] of Object.entries(args.fields)) set[key] = value === null ? null : (mergeField(brick.fields[key]!, before[key], value as Json, args.locale as Locale | undefined) ?? null)
@@ -393,8 +393,8 @@ async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, 
     })
   }
   // The history names the fields the save keeps in the change and, as a cancel, those it takes out (given their value of
-  // the day before); a save that leaves nothing takes the change of that day away (G8). A stopped change the save starts
-  // again is saved as a whole: every field left in it (H2).
+  // the day before); a save that leaves nothing takes the change of that day away. A stopped change the save starts
+  // again is saved as a whole: every field left in it.
   const kept = plan.same?.stopped ? Object.keys(plan.fields) : plan.roots.filter((r) => Object.hasOwn(plan.fields, r))
   const removed = Object.keys(plan.same?.fields ?? {}).filter((r) => !Object.hasOwn(plan.fields, r))
   const lines: DatedLine[] = []
@@ -405,7 +405,7 @@ async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, 
 }
 
 /**
- * Rule 3 of slice 6: a today-only press that only fixes values (`set`, no field to ask), whose values all hold today
+ * A today-only press that only fixes values (`set`, no field to ask), whose values all hold today
  * already, by a change that holds or the normal values, does nothing the website would show: it is refused, whoever made
  * what holds ("Heute geschlossen" on a closed day, "Gericht heute aus" on a dish that is out). Today does not offer such
  * a task. A save that edits a row (a new reason) is not a press; the caller skips the check for it.
@@ -421,12 +421,8 @@ function refuseDoneToday(schema: Schema, ref: string | undefined, entry: Doc<'en
 }
 
 /**
- * The words of a dated save's history line and request: the fields it keeps in the change, not those it gave with their
- * online value; and the last day of an exception (`until`, as the first instant of that day).
- */
-/**
  * The history line of a dated save: a yearly one says "jedes Jahr", and a named change with an end is named by its
- * name instead of its fields (round O2). The one-off key keeps its `fields` param, so lines stored before still read.
+ * name instead of its fields. The one-off key keeps its `fields` param, so lines stored before still read.
  */
 function savedLine(words: ReturnType<typeof datedWords>, fields: Label, ends: boolean, plan: Pick<DatedPlan, 'yearly' | 'name'>) {
   if (!ends) return msg('history.datedSaved', { ...words, fields })
@@ -434,6 +430,10 @@ function savedLine(words: ReturnType<typeof datedWords>, fields: Label, ends: bo
   return msg('history.datedSavedUntil', { ...words, fields: plan.name ?? fields })
 }
 
+/**
+ * The words of a dated save's history line and request: the fields it keeps in the change, not those it gave with their
+ * online value; and the last day of an exception (`until`, as the first instant of that day).
+ */
 function datedWords(schema: Schema, entry: Doc<'entries'>, plan: DatedPlan) {
   const kept = plan.roots.filter((r) => Object.hasOwn(plan.fields, r))
   return {
@@ -672,7 +672,7 @@ async function publishPending(ctx: MutationCtx, actor: Actor, entry: Doc<'entrie
   const lateDay = args.from !== undefined && actor.approvedBy !== undefined && args.from <= todayIn(schema.timeZone)
   if (args.from !== undefined && !lateDay) return await publishPendingDated(ctx, actor, entry, held, args, args.from)
   const late = lateDay
-  // As a late yes of a save (G3): the run would stop a field a change may no longer set.
+  // As a late yes of a save: the run would stop a field a change may no longer set.
   if (late) refuseUndatable(schema, entry, brickOf(schema, entry), Object.keys(held.fields))
   const plan = await pendingPlan(ctx, actor, entry, held)
   const title = labelOf(schema, entry.brick, entry.data as Data)
@@ -761,7 +761,7 @@ export async function undoAs(ctx: MutationCtx, actor: Actor, args: ObjectType<ty
     const entry = await entryOf(ctx, actor, change.entry)
     const schema = actor.site.schema as Schema
     const brick = brickOf(schema, entry)
-    // A start that is set stays (P-15): the undo leaves it out and does the rest.
+    // A start that is set stays: the undo leaves it out and does the rest.
     const start = repeatsOf(brick)?.start
     const roots = (change.fields ?? []).filter((root) => root !== start || (entry.data as Data)[root] === undefined)
     if (!roots.length) fail('NOT_UNDOABLE', 'errors.changeNotUndoable')
@@ -850,7 +850,7 @@ async function versionOf(ctx: QueryCtx, actor: Actor, entryId: string, changeId:
 
 /**
  * What going back to `data` writes: the touched fields whose value differs from now (`null` removes one), without
- * the address (it is fixed), a period's start that is set (P-15: it is fixed too), fields the schema no longer has, and a navigation tree's place fields: a move changes
+ * the address (it is fixed), a period's start that is set (it is fixed too), fields the schema no longer has, and a navigation tree's place fields: a move changes
  * several pages at once, so only the tree moves a page (navigation.move); one page's old place would split a section
  * or nest a page inside its own subpages.
  */
@@ -1238,14 +1238,14 @@ const savePeriodArgs = {
   task: v.string(),
   /**
    * The first day of the period the sheet showed (`YYYY-MM-DD`). When the task's period at the time of the save is
-   * another (the period turned while the sheet was open), nothing is written (ruling P1 after Part A).
+   * another (the period turned while the sheet was open), nothing is written.
    */
   period: v.string(),
   /** Root field → value in storage format. Never the start: the period gives it. */
   fields: v.record(v.string(), v.any()),
   /**
    * What the sheet showed: the period's entry with its rev and its life state (`lifeRev`), or null for none. Anything
-   * else found writes nothing (P-4: an unpublish moves no field rev, so only `lifeRev` tells that it went offline).
+   * else found writes nothing (an unpublish moves no field rev, so only `lifeRev` tells that it went offline).
    */
   seen: v.union(v.null(), v.object({ entry: v.string(), rev: v.number(), lifeRev: v.number() })),
 }
@@ -1274,7 +1274,7 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
   const schema = actor.site.schema as Schema
   const { brickKey, brick, repeats, task } = periodTaskOf(schema, args.task)
   if (actor.role === 'staff' && !actor.grants.includes(args.task)) fail('FORBIDDEN', 'errors.notYourTask')
-  // A day inside a week is a bad call, not a turned week (P-13): only a period's first day can be one the sheet showed.
+  // A day inside a week is a bad call, not a turned week: only a period's first day can be one the sheet showed.
   if (!isDate(args.period) || !isPeriodStart(schema.week, args.period)) fail('INVALID', 'errors.dayInvalid')
   // The period gives the start: a call that sends one is refused, the right one too.
   if (Object.hasOwn(args.fields, repeats.start)) fail('INVALID', 'errors.periodStartFixed', undefined, { field: repeats.start })
@@ -1294,7 +1294,7 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
     const who = await lastBy(row)
     return { ...found(row), ...(who ? { who: who as Json } : {}) }
   }
-  // The period the sheet showed is over (ruling P1): a press gets the conflict that says so; the yes to a request after
+  // The period the sheet showed is over: a press gets the conflict that says so; the yes to a request after
   // its period is over is stale (rule 6).
   if (args.period !== period.start) {
     if (actor.approvedBy) fail('INVALID', 'history.staleTimeGone')
@@ -1305,11 +1305,11 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
   if (args.seen) {
     const row = await entryOf(ctx, actor, args.seen.entry)
     const start = row.brick === brickKey ? periodStartOf(schema, repeats, row) : undefined
-    // An entry of a later period is never this task's (number 3); one of an earlier period means the period turned.
+    // An entry of a later period is never this task's; one of an earlier period means the period turned.
     if (start === undefined || start > period.start) fail('FORBIDDEN', 'errors.notYourTask')
     if (start < period.start) fail('CHANGED_SINCE', 'errors.periodTurned', params, found(row))
     if (row.deletedAt) fail('CHANGED_SINCE', 'errors.periodEntryRemoved', params, await foundBy(row))
-    // Taken offline since the sheet showed it (P-4): the press would put the week online again unseen. One that went
+    // Taken offline since the sheet showed it: the press would put the week online again unseen. One that went
     // online meanwhile is what the press wanted; at the yes of a request the person who says yes decides.
     if (!actor.approvedBy && stateOf(row) === 'draft' && row.lifeRev !== args.seen.lifeRev) {
       const who = await lastBy(row)
@@ -1403,7 +1403,7 @@ function withCopySuffix(field: Field, value: Json, main: string): Json {
  * slug is made from.
  */
 function copyOf(brick: CollectionBrick, data: Data, opId: string, main: string): Data {
-  // A period's start stays behind (P-14): the copy is a draft without a week, and the editor asks for one.
+  // A period's start stays behind: the copy is a draft without a week, and the editor asks for one.
   const start = brick.repeats?.start
   const slugSources = new Set(Object.values(brick.fields).flatMap((field) => (field.type === 'slug' && !field.retired ? [field.from] : [])))
   const label = brick.listing.title
@@ -1681,7 +1681,7 @@ export async function publishAs(ctx: MutationCtx, actor: Actor, args: ObjectType
     const schema = actor.site.schema as Schema
     // A single is always live: publishing it means its unpublished changes.
     brickOf(schema, entry)
-    // A publish has no end: through a task with an end it would put the values into the entry for good (number 2).
+    // A publish has no end: through a task with an end it would put the values into the entry for good.
     if (taskHasEnd(schema, args.task)) fail('FORBIDDEN', 'errors.taskNeedsDays')
     authorizeWriter(actor, schema, { task: args.task, brick: entry.brick })
     if (entry.deletedAt || entry.lifeRev !== args.lifeRev) fail('CHANGED_SINCE', 'errors.entryChangedMeanwhile', undefined, lifeStateOf(entry))
@@ -2056,7 +2056,7 @@ export const list = query({
 
 /**
  * One entry for an editor, with its translation gaps; `null` when no such entry of this site exists. A removed entry
- * comes back with `deleted: true`, so a form open on it keeps the person's input (N1).
+ * comes back with `deleted: true`, so a form open on it keeps the person's input.
  */
 export const get = query({
   args: { site: v.string(), entry: v.string() },
@@ -2126,7 +2126,7 @@ export const ofBricks = query({
       for (const row of await liveRowsOf(ctx, actor.site._id, key, brick)) {
         const pending = held.get(row._id)
         const base = args.slim && brick.kind === 'collection' ? slimEntry(brick, row, pending, actor.user.id, dated.get(row._id)) : editorEntry(row, pending, actor.user.id, dated.get(row._id))
-        // The changes with an end that hold today, with their values: Today's lines and row badges (slice 6). `data`
+        // The changes with an end that hold today, with their values: Today's lines and row badges. `data`
         // stays the normal values; nothing that waits is sent.
         const holding = await heldToday(ctx, actor, schema, row, dated.get(row._id) ?? [], today)
         const entry = holding.length ? { ...base, holding } : base

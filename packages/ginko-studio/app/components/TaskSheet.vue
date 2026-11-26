@@ -5,7 +5,7 @@
      ends in a publish step (TEMPLATES 7.3): Veröffentlichen, Als Entwurf speichern, Später veröffentlichen. An edit of a
      live entry offers Veröffentlichen (only its fields go online) and Speichern (they wait unpublished, SPEC 15). A task
      with `when: { from: 'ask' }` adds "Gilt ab" under its fields: a day makes the save a dated change (D125, D131).
-     With `until: 'ask'` it adds "Gilt bis" too, and every save is an exception for those days (slice 3); a task with
+     With `until: 'ask'` it adds "Gilt bis" too, and every save is an exception for those days; a task with
      `when: { from: '@today', until: '@today' }` shows no field, only its fixed values and one button for today. -->
 <script setup lang="ts">
 import { api } from '#convex/api'
@@ -85,7 +85,7 @@ provideSiteRefs(() => props.site, () => props.schema, () => props.main)
 const factUses = useFactUses(() => props.site, () => props.schema, () => props.brickKey)
 const factQuotes = (key: string) => factUses.quotes()?.[key]
 const fields = computed(() => taskFields(props.brick, props.task))
-/** The fields the task's dated notices are about: those it shows and those it sets (round N3). */
+/** The fields the task's dated notices are about: those it shows and those it sets. */
 const touched = computed(() => taskTouches(props.brick, props.task))
 const isCreate = computed(() => props.task.kind === 'create')
 const ref_ = computed(() => taskRef(props.brickKey, props.task))
@@ -100,10 +100,10 @@ const sheetPeriod = ref(props.period ? { start: props.period.start, end: props.p
 const startsOn = ref('')
 /** The day field holds a date typed by keyboard and not finished (StartsOnField): no save until it is a day or empty. */
 const startsOnBad = ref(false)
-/** "Gilt bis" of a task that asks both days (slice 3), with its own "not finished" state. */
+/** "Gilt bis" of a task that asks both days, with its own "not finished" state. */
 const untilOn = ref('')
 const untilBad = ref(false)
-/** "Jedes Jahr wiederholen" and "Name" of a task that asks for them (slice 4), kept in the local copy with the days. */
+/** "Jedes Jahr wiederholen" and "Name" of a task that asks for them, kept in the local copy with the days. */
 const yearly = ref(false)
 const changeName = ref('')
 const form = useEntryForm({
@@ -154,8 +154,8 @@ const proposedValues = (o: NonNullable<typeof mine.value>): Data =>
   Object.fromEntries(Object.entries(o.fields as Data).filter(([k]) => Object.hasOwn(fields.value, k)))
 /** Starts the form from an own proposal's values over `start`. */
 function loadProposal(start: Data, o: NonNullable<typeof mine.value>) {
-  // A dated request keeps its day: sending it again replaces it with a request for that day, not for now (I2). Set
-  // before the load, so the form counts them as where it started, not as input (N4).
+  // A dated request keeps its day: sending it again replaces it with a request for that day, not for now. Set
+  // before the load, so the form counts them as where it started, not as input.
   if (o.from) startsOn.value = o.from
   if (o.until) untilOn.value = o.until
   if (o.yearly) yearly.value = true
@@ -221,14 +221,14 @@ watch([() => props.copyFrom, own, ownError], ([from]) => {
     loadProposal(start, o)
   } else form.load(start)
 }, { immediate: true })
-/** The period line under the title, by its days (decision 4): "Woche vom 30. Nov. bis 6. Dez." */
+/** The period line under the title, by its days: "Woche vom 30. Nov. bis 6. Dez." */
 const periodLine = computed(() => (sheetPeriod.value ? t('period.week', { days: periodDays(sheetPeriod.value, uiLocale.value) }) : ''))
 /** The sheet no longer edits the entry it opened on: its input went to the new period, or to a new entry after "Neu eintragen". */
 const movedOn = ref(false)
 /** The line of a form that starts from the earlier week: "Übernommen von der Woche vom 23. bis 29. Nov. …". */
 const copiedLine = computed(() => {
   const repeats = repeatsOf(props.brick)
-  // The site's week names the period (P-12), as in the list.
+  // The site's week names the period, as in the list.
   const period = props.copyFrom && repeats ? entryPeriod(repeats, props.schema.week, props.copyFrom.data) : undefined
   if (!copied.value || !period) return ''
   return t(thisPeriod.value ? 'period.copiedThis' : 'period.copiedNext', { days: periodDays(period, uiLocale.value) })
@@ -382,7 +382,7 @@ async function finish(ok: boolean) {
 // The publish step (TEMPLATES 7.3): a create task asks what happens to the new entry; an edit of a live entry whether
 // the change goes online now or waits unpublished. Only the Veröffentlichen button publishes.
 const publishStep = computed(() => isCreate.value || (!!props.entry && props.entry.state !== 'draft'))
-/** Only a press on the primary button writes: Enter and Ctrl+S save a draft instead, or (a period sheet, P-1) nothing. */
+/** Only a press on the primary button writes: Enter and Ctrl+S save a draft instead, or (a period sheet) nothing. */
 const pressOnly = computed(() => publishStep.value || isPeriod.value)
 // A new entry of a collection may go online later ("Später veröffentlichen").
 const laterOffered = computed(() => isCreate.value && props.brick.kind === 'collection')
@@ -406,13 +406,13 @@ function toggleLater() {
 const taskAsksDay = computed(() => props.task.kind === 'edit' && props.task.when?.from === 'ask' && !isCreate.value && !removedHere.value)
 const when = computed(() => (props.task.kind === 'edit' ? props.task.when : undefined))
 /**
- * The task asks both days (`when.until: 'ask'`, slice 3): every save is an exception for those days, never a new normal
+ * The task asks both days (`when.until: 'ask'`): every save is an exception for those days, never a new normal
  * value. Its day fields stay also on an entry that went offline: the save is still an exception, which the server refuses.
  */
 const taskEnds = computed(() => taskAsksDay.value && endsByThemselves(props.task))
-/** What the task asks besides both days (slice 4): "Jedes Jahr wiederholen" and a name. */
+/** What the task asks besides both days: "Jedes Jahr wiederholen" and a name. */
 const asksYearly = computed(() => taskEnds.value && taskAsks(props.task).yearly)
-/** A today-only task may ask a name too (slice 6): the reason of "Heute geschlossen". */
+/** A today-only task may ask a name too: the reason of "Heute geschlossen". */
 const asksName = computed(() => (taskEnds.value || todayOnly.value) && taskAsks(props.task).name)
 /** The switch is on, where the task asks for it: the days come back every year. */
 const isYearly = computed(() => asksYearly.value && yearly.value)
@@ -420,7 +420,7 @@ const isYearly = computed(() => asksYearly.value && yearly.value)
 const todayOnly = computed(() => !!when.value && when.value.from === '@today' && !isCreate.value && !removedHere.value)
 const today = useToday(computed(() => props.schema.timeZone))
 // The period turns while the sheet is open (midnight, or the weekend rule): the input was for the week it opened with.
-// The press stays off until the person takes it over to the new week; the server refuses an old week anyway (P1).
+// The press stays off until the person takes it over to the new week; the server refuses an old week anyway.
 const periodNow = computed(() => {
   const repeats = repeatsOf(props.brick)
   return isPeriod.value && repeats && props.task.kind === 'period' ? periodOfTask(props.schema, repeats, props.task, today.value) : undefined
@@ -431,7 +431,7 @@ const turned = computed(() => isPeriod.value && (form.periodTurned.value || (!!p
 const turnedLine = computed(() => (turned.value && sheetPeriod.value ? t('period.turned', { days: periodDays(sheetPeriod.value, uiLocale.value) }) : ''))
 /** "Für die neue Woche übernehmen": the input stays, the period line and the press move to the period that runs now. */
 function takeOverPeriod() {
-  // The server's word when it refused the press (P-7): this device's clock may be the one that is wrong.
+  // The server's word when it refused the press: this device's clock may be the one that is wrong.
   const now = form.turnedTo.value ?? periodNow.value
   if (!now) return
   sheetPeriod.value = { start: now.start, end: now.end }
@@ -444,14 +444,14 @@ function takeOverPeriod() {
   form.newEntry()
   document.getElementById('sheet-primary')?.focus()
 }
-/** "Neu eintragen" after the week's entry went to the trash: the press makes a new entry, and the focus goes to the first field (P-10). */
+/** "Neu eintragen" after the week's entry went to the trash: the press makes a new entry, and the focus goes to the first field. */
 function enterAgain() {
   form.newEntry()
   movedOn.value = true
   nextTick(() => dialog.value?.querySelector<HTMLElement>('[data-test="sheet-fields"] :is(input, textarea, select, [contenteditable="true"]):not([type="hidden"]):not([disabled])')?.focus())
 }
 // The field shows on an online entry, and stays while it holds a day (also half typed) when the entry goes offline
-// meanwhile: the day is still sent, and the server's refusal for a draft says why nothing was saved (I2).
+// meanwhile: the day is still sent, and the server's refusal for a draft says why nothing was saved.
 const asksDay = computed(() => taskAsksDay.value && (taskEnds.value || publishStep.value || !!startsOn.value || startsOnBad.value))
 const startsOnError = ref('')
 watch([startsOn, yearly], () => { startsOnError.value = '' })
@@ -459,14 +459,14 @@ const untilError = ref('')
 watch([startsOn, untilOn, yearly], () => { untilError.value = '' })
 const nameError = ref('')
 watch(changeName, () => { nameError.value = '' })
-// "Es ist noch nichts geändert" (E6) under the day field until the day or a value changes.
+// "Es ist noch nichts geändert" under the day field until the day or a value changes.
 const { unchangedDay } = form
 // By content: a save puts an equal copy into the draft, which is no change.
 watch(() => `${startsOn.value}\u0000${stableJson(draft.value)}`, () => { unchangedDay.value = false })
 const dayOn = computed(() => (taskAsksDay.value && startsOn.value ? startsOn.value : undefined))
 /**
- * A save with a day is on its way (E8): the form goes back to the entry when it lands, so input typed meanwhile would
- * be lost. The fields and the day are inert until then. Set by that save itself, so nothing typed meanwhile ends it (H1).
+ * A save with a day is on its way: the form goes back to the entry when it lands, so input typed meanwhile would
+ * be lost. The fields and the day are inert until then. Set by that save itself, so nothing typed meanwhile ends it.
  */
 const datedSaving = ref(false)
 const shortDay = (day: string) => format.date(day, { weekday: 'short', day: 'numeric', month: 'short' })
@@ -477,7 +477,7 @@ const exceptionFrom = computed(() => holdingEdit.value?.from ?? (startsOn.value 
 /**
  * Why the days of an exception cannot be sent yet (the press names it at its field): "Gilt ab" half typed or before
  * today; "Gilt bis" half typed, empty, before "Gilt ab", or before today (a holding exception, whose start passed).
- * With "Jedes Jahr wiederholen" (slice 4) "Gilt ab" may lie up to a year back and "Gilt bis" in the past (the change
+ * With "Jedes Jahr wiederholen" "Gilt ab" may lie up to a year back and "Gilt bis" in the past (the change
  * then waits for next year), and the days must be shorter than a year. The server checks the same.
  */
 const daysProblem = computed(() => {
@@ -509,8 +509,8 @@ function exceptionLabel({ from, until }: { from: string; until: string }) {
 }
 /**
  * The primary button says what it sends: a day sends a change of that day, also when the entry went offline meanwhile
- * (the server refuses it then and says why, J2). A task with an end sends only values for certain days, also while its
- * days are not valid yet: it never names a change for good (L6).
+ * (the server refuses it then and says why). A task with an end sends only values for certain days, also while its
+ * days are not valid yet: it never names a change for good.
  */
 const primaryLabel = computed(() => {
   if (busy.value) return offline.value ? t('entry.save.waiting') : t('entry.save.saving')
@@ -524,9 +524,9 @@ const primaryLabel = computed(() => {
   return later.value ? t('entry.publish.schedule') : t('entry.publish.go')
 })
 // Changes of the form's fields that wait for a later day (datedChanges.list): one notice each, so nobody plans over one
-// without knowing. "Bearbeiten" (E3) puts its day and values into the form; cancelling or moving one is done in Alles
+// without knowing. "Bearbeiten" puts its day and values into the form; cancelling or moving one is done in Alles
 // bearbeiten.
-// A draft too: an entry taken offline keeps its changes, which then go into the draft on their day (D126, E4).
+// A draft too: an entry taken offline keeps its changes, which then go into the draft on their day (D126).
 const datedArgs = () => (props.entry && !isCreate.value ? { site: props.site, entry: props.entry._id } : 'skip' as const)
 const { data: dated } = useConvexQuery(api.datedChanges.list, datedArgs, { server: false })
 const valueWords = computed(() => ({ t, format, currency: props.schema.currency }))
@@ -534,7 +534,7 @@ const waitingNotices = computed(() => (dated.value ?? []).filter((c) => !c.stopp
   const ours = c.fields.filter((k) => Object.hasOwn(touched.value, k))
   if (!ours.length) return []
   const values = c.values as Data
-  // A change that sets this task's own values is named by its name and days only (round Q-17).
+  // A change that sets this task's own values is named by its name and days only.
   const changes = onlyFixes.value && sameValues(taskSet.value, values) ? null : changesText(touched.value, ours, values, props.main, valueWords.value)
   const holds = c.holds === true
   let text: string
@@ -553,9 +553,9 @@ const lineOf = (n: Notice) => datedLine(waitingNotices.value, n, valueWords.valu
 const coveredHint = (key: string) => coveredText(waitingNotices.value, key, touched.value, props.main, valueWords.value)
 /**
  * "Bearbeiten" on a notice of the kind the task makes (an exception for a task that asks both days, else a change
- * without an end): its days and values go into the form. A holding exception keeps its start (decision 4).
+ * without an end): its days and values go into the form. A holding exception keeps its start.
  */
-// A season only through a task that asks `yearly`, as the server rules (round N1).
+// A season only through a task that asks `yearly`, as the server rules.
 const mayEdit = (n: Notice) => asksDay.value && !foreign.value && (n.until !== undefined) === taskEnds.value && (!n.yearly || asksYearly.value)
 /** The waiting change "Bearbeiten" filled the form from: saved on its day, it is replaced (every field of it is sent). */
 const editing = ref<{ id: string; fields: string[] }>()
@@ -566,7 +566,7 @@ function editChange(n: Notice) {
     yearly.value = n.yearly
     changeName.value = n.name ?? ''
   }
-  // Only the fields the form shows take values; the ones the task sets it sends anyway (round N3).
+  // Only the fields the form shows take values; the ones the task sets it sends anyway.
   const shownKeys = n.fields.filter((key) => Object.hasOwn(fields.value, key))
   for (const key of shownKeys) form.setField(key, n.values[key] ?? undefined)
   editing.value = { id: n.id, fields: shownKeys }
@@ -574,7 +574,7 @@ function editChange(n: Notice) {
 }
 /**
  * The change being edited, by its row, while it still waits or holds: cancelled, gone online, ended or stopped
- * meanwhile, it counts no more (I2), also when someone plans another change on the same day (J3). Its days are the row's.
+ * meanwhile, it counts no more, also when someone plans another change on the same day. Its days are the row's.
  */
 const edited = computed(() => {
   const row = editing.value && waitingNotices.value.find((n) => n.id === editing.value!.id)
@@ -583,8 +583,8 @@ const edited = computed(() => {
 /** A holding exception being edited: "Gilt ab" is fixed and shown as text; the save edits that row (`change`). */
 const holdingEdit = computed(() => (edited.value?.holds ? edited.value : undefined))
 /**
- * After "Bearbeiten", another start plans a second change; the one being edited stays (H1). An exception keeps being
- * the one edited while its start stays (an empty "Gilt ab" is today), whatever its end (L7).
+ * After "Bearbeiten", another start plans a second change; the one being edited stays. An exception keeps being
+ * the one edited while its start stays (an empty "Gilt ab" is today), whatever its end.
  */
 const secondChange = computed(() => {
   const was = edited.value
@@ -592,14 +592,14 @@ const secondChange = computed(() => {
   const from = taskEnds.value ? exceptionFrom.value : startsOn.value
   return from && from !== was.from ? t('dated.secondChange', { day: format.date(was.from, { weekday: 'long', day: 'numeric', month: 'long' }) }) : ''
 })
-/** A press that changed nothing in a sheet without "Gilt ab" (today only, a holding exception): said by the button (L8). */
+/** A press that changed nothing in a sheet without "Gilt ab" (today only, a holding exception): said by the button. */
 const unchangedHere = computed(() => unchangedDay.value && (todayOnly.value || !!holdingEdit.value))
 const primaryDescribedBy = computed(() => [turnedLine.value ? 'period-turned-line' : '', shrunk.value.length ? 'sheet-shrunk' : '', unchangedHere.value ? 'sheet-unchanged' : ''].filter(Boolean).join(' ') || undefined)
 /** A today-only task: the values it sets, as the notices write them ("Nur heute: Aus"). */
 const taskSet = computed(() => ((props.task.kind === 'edit' ? props.task.set : undefined) ?? {}) as Data)
 /**
  * A task that only fixes values ("Heute geschlossen", "Saisongericht"): its title says the values, so the sheet names
- * none ("Nur heute.", a change of the same values by name and days), and its name line is a short reason (Q-17, Q-18).
+ * none ("Nur heute.", a change of the same values by name and days), and its name line is a short reason.
  */
 const onlyFixes = computed(() => !fields.value.length && Object.keys(taskSet.value).length > 0)
 const todayValues = computed(() => {
@@ -607,7 +607,7 @@ const todayValues = computed(() => {
   return Object.keys(set).length ? changesText(props.brick.fields, Object.keys(set), set, props.main, valueWords.value) : ''
 })
 /**
- * A task with only fixed values on an entry that already reads them, defaults applied (round O1): its change shows
+ * A task with only fixed values on an entry that already reads them, defaults applied: its change shows
  * nothing new on the website, so the sheet says so before the press. The press stays allowed.
  */
 const alreadyHolds = computed(() => {
@@ -618,15 +618,15 @@ const alreadyHolds = computed(() => {
   return holds ? t('dated.alreadyHolds') : ''
 })
 
-/** A day field shows only in the main language's view: switch there before the focus (H1). */
+/** A day field shows only in the main language's view: switch there before the focus. */
 async function focusDay(id: string) {
   await switchLanguage(props.main)
   return nextTick(() => document.getElementById(id)?.focus())
 }
 /**
  * The save of a change with a day (`from`), and for an exception its end (`extra`): the fields and days are inert while
- * it is on its way (E8); a save that changed nothing for those days keeps the form open and says so under the day.
- * `same`: the fields of the change being edited, sent even when equal to the stored value, so it is replaced (E3).
+ * it is on its way; a save that changed nothing for those days keeps the form open and says so under the day.
+ * `same`: the fields of the change being edited, sent even when equal to the stored value, so it is replaced.
  */
 async function sendDated(from: string, same?: readonly string[], extra?: DatedExtra) {
   let ok: boolean
@@ -647,7 +647,7 @@ async function sendDated(from: string, same?: readonly string[], extra?: DatedEx
 type Step = 'publish' | 'draft' | 'later'
 /**
  * The name the save sends, trimmed (empty is no name), or false after showing the platform's refusal of it (core
- * `nameProblem`, round O4) with the focus on the field.
+ * `nameProblem`) with the focus on the field.
  */
 function checkedName(): string | false {
   const name = asksName.value ? changeName.value.trim() : ''
@@ -657,12 +657,12 @@ function checkedName(): string | false {
   void focusDay('sheet-name')
   return false
 }
-/** Every save goes through here: the buttons, Enter and Ctrl+S. A conflict answer never saves (I1). */
+/** Every save goes through here: the buttons, Enter and Ctrl+S. A conflict answer never saves. */
 async function save(step: Step = 'publish') {
   // The save button is only aria-disabled (below), so a keyboard press still lands here.
   if (busy.value || !ready.value || removedHere.value || turned.value) return
   laterProblem.value = ''
-  // A day typed and not finished is not "today": nothing is saved until it is a day or the field is empty (E1).
+  // A day typed and not finished is not "today": nothing is saved until it is a day or the field is empty.
   if (asksDay.value && startsOnBad.value && !holdingEdit.value) return focusDay('sheet-starts-on')
   // Enter in a field and Ctrl+S never publish (below), and a change for other days is a publish: the button does it.
   if ((taskEnds.value || todayOnly.value || isPeriod.value) && step === 'draft') return document.getElementById('sheet-primary')?.focus()
@@ -672,7 +672,7 @@ async function save(step: Step = 'publish') {
     return sendDated(today.value, undefined, { until: today.value, empty: true, ...(name ? { name } : {}) })
   }
   if (taskEnds.value) {
-    // An exception (slice 3): "Gilt ab" empty is today, never before; "Gilt bis" is required, not before it nor today.
+    // An exception: "Gilt ab" empty is today, never before; "Gilt bis" is required, not before it nor today.
     const problem = daysProblem.value
     if (problem === 'startsPast') startsOnError.value = messageOf({ key: 'errors.dayBeforeToday' })
     if (problem === 'startsTooFarBack') startsOnError.value = t('dated.startsTooFarBack')
@@ -687,7 +687,7 @@ async function save(step: Step = 'publish') {
     const name = checkedName()
     if (name === false) return
     const from = exceptionFrom.value
-    // "Bearbeiten" edits that exception while its start stays (L7): its values are all sent, so it is replaced.
+    // "Bearbeiten" edits that exception while its start stays: its values are all sent, so it is replaced.
     const was = edited.value?.until !== undefined && edited.value.from === from ? edited.value : undefined
     // A task whose fixed values (`set`) are the change has nothing to type: its days alone are a save, as for today only.
     const empty = Object.keys(taskSet.value).length > 0
@@ -731,10 +731,10 @@ function onFormKey(event: KeyboardEvent) {
   // On the publish step the key keeps the entry off the website: nobody publishes by pressing Ctrl+S.
   save(pressOnly.value ? 'draft' : 'publish')
 }
-// A conflict answer only merges (I1): while the conflict was open, the entry may have gone online or offline and the
+// A conflict answer only merges: while the conflict was open, the entry may have gone online or offline and the
 // day may have changed, so a remembered step or day could put the input online unasked. The person then presses the
 // button that says what it does now. The line "not saved yet" stays until the next save, and takes the focus: on the
-// primary button the next Enter could publish a draft someone published meanwhile (J1).
+// primary button the next Enter could publish a draft someone published meanwhile.
 const merged = ref(false)
 /** Whether the entry was online (`publishStep`) when the last save was sent: the line says when that changed since. */
 let onlineAtSave: boolean | undefined
@@ -751,10 +751,10 @@ function afterMerge(ok: boolean) {
 }
 const keepMine = () => afterMerge(form.keepMine())
 const keepBoth = () => afterMerge(form.mergeLists())
-// Someone removed the entry (N1): bring it back and save the input, or drop it.
+// Someone removed the entry: bring it back and save the input, or drop it.
 const removedHere = computed(() => !isCreate.value && !!props.removed && !!props.entry && !isPeriod.value)
 /**
- * A sheet whose save has a day (round O5): its days, switch and name go through its own step, which the banner cannot
+ * A sheet whose save has a day: its days, switch and name go through its own step, which the banner cannot
  * take. So it offers only "Wiederherstellen" and "Verwerfen"; a restore saves nothing, and the form comes back with the
  * typed days and its own button.
  */
@@ -921,8 +921,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               </div>
               <StartsOnField v-else-if="asksDay && !foreign" id="sheet-starts-on" v-model="startsOn" v-model:bad="startsOnBad" optional :hint="taskEnds ? t(isYearly ? 'dated.yearlyHint' : 'dated.startsOnHintToday') : undefined" :earliest="taskEnds ? earliestStart(today, isYearly) : undefined" :time-zone="schema.timeZone" :error="startsOnError" :status="unchangedDay ? t('dated.nothingChanged') : secondChange" />
               <StartsOnField v-if="asksDay && taskEnds && !foreign" id="sheet-until" v-model="untilOn" v-model:bad="untilBad" :label="t('dated.until')" :earliest="startsOn || earliestStart(today, isYearly)" :latest="isYearly ? latestYearlyUntil(exceptionFrom) : undefined" :time-zone="schema.timeZone" :error="untilError" />
-              <!-- Slice 4: under "Gilt bis", in this order. While the edited row holds, `yearly` stays as it is both ways
-                   (decision 2, round N1); the sentence says why for a yearly row only (the one-off case has none yet). -->
+              <!-- Under "Gilt bis", in this order. While the edited row holds, `yearly` stays as it is both ways;
+                   the sentence says why for a yearly row only (the one-off case has none yet). -->
               <FieldFrame v-if="asksDay && asksYearly && !foreign" id="sheet-yearly" inline :label="t('dated.yearly')" :hint="holdingEdit ? (holdingEdit.yearly ? t('dated.yearlyWhileHolding', { area: t('nav.all') }) : t('dated.yearlyOnWhileHolding')) : undefined">
                 <template #default="{ describedBy }">
                   <Switch id="sheet-yearly" v-model="yearly" :disabled="holdingEdit !== undefined" :aria-describedby="describedBy" />
