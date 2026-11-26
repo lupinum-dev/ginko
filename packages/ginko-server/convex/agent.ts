@@ -582,7 +582,7 @@ async function translateThroughDoor(ctx: MutationCtx, actor: Actor, input: Recor
   const label = `Translation (${locale}): ${roots.map((k) => labelIn(brick.fields[k]!.label, main, main)).join(', ')}`
   const result = await saveAs(ctx, actor, {
     site: actor.site.slug, opId, task: taskFor(actor, entry.brick, 'edit', roots, entry), entry: entry._id, baseRev: entry.rev, fields, locale,
-    ...(confirm.length ? { confirm: confirm as string[] } : {}), sentence: label, ...(publishArg(input.publish) ? { publish: true as const } : {}),
+    ...(confirm.length ? { confirm: confirm as string[] } : {}), ...(publishArg(input.publish) ? { publish: true as const } : {}),
   })
   return savedAs(result, label)
 }
