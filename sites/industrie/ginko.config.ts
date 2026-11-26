@@ -53,12 +53,12 @@ export default defineSite({
           },
           max: 20, default: [],
         }),
-        // A single day, today or later; the website lists a later one with the exceptions ahead.
-        closedOn: f.date('Geschlossen am', { optional: true, hint: 'Ein einzelner Tag. Für mehrere Tage nimm „Betriebsferien eintragen“.' }),
-        closedNote: f.text('Hinweis zur Schließung', { max: 140, optional: true }),
+        // "Heute geschlossen" sets it for today as a dated change; its name is the reason the website shows.
+        closed: f.boolean('Geschlossen', { optional: true, default: false }),
       },
+      timeline: { public: ['closed'] },
       tasks: [
-        { id: 'closedToday', label: 'Heute geschlossen', fields: ['closedOn', 'closedNote'], prefill: { closedOn: '@today' } },
+        { id: 'closedToday', label: 'Heute geschlossen', fields: [], set: { closed: true }, when: { from: '@today', until: '@today', name: 'ask' } },
         { id: 'holiday', label: 'Betriebsferien eintragen', fields: ['exceptions'] },
       ],
     }),

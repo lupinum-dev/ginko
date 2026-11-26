@@ -1,4 +1,4 @@
-<!-- The weekly reception hours, today's row marked, plus the exceptions and a "Geschlossen am" day in the next 60 days. -->
+<!-- The weekly reception hours, today's row marked, plus the exceptions in the next 60 days. -->
 <script setup lang="ts">
 import { exceptionsAhead, timesOf, weekdayKeys, weekdayOf, type Exception } from '../utils/site'
 
@@ -9,7 +9,7 @@ const { lang, labels, today } = useSite()
 const hours = useGinko('hours')
 // Monday first, as the site's week starts.
 const week = computed(() => weekdayKeys.map((day) => ({ day, ...hours.value.data.week[day] })))
-const ahead = computed(() => exceptionsAhead(hours.value.data as unknown as { exceptions: Exception[]; closedOn?: string; closedNote?: string }, today.value, 60))
+const ahead = computed(() => exceptionsAhead(hours.value.data as unknown as { exceptions: Exception[] }, today.value, 60))
 const todayKey = computed(() => weekdayOf(today.value))
 </script>
 
