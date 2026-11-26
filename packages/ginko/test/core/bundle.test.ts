@@ -336,7 +336,8 @@ describe('applyDefaults (SPEC 8): the site fills what its config knows and the b
     const upcoming = [{ data: { closed: true }, from: '2026-10-20', until: '2026-10-22', name: 'Betriebsurlaub' }]
     const holding = [{ data: { closed: true }, from: '2026-10-08', until: '2026-10-08', name: 'Krankheit', normal: { closed: null } }]
     const out = applyDefaults(bundle({ hours: { kind: 'single', data: { closed: true }, fallback: [], upcoming, holding } }), schema)
-    expect(out.bricks.hours).toMatchObject({ upcoming, holding })
+    // Round Q-4: `closed` was not stored, so its normal value is the default, as in `data` without the change.
+    expect(out.bricks.hours).toMatchObject({ upcoming, holding: [{ ...holding[0], normal: { closed: false } }] })
   })
 })
 

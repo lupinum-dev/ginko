@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { statusRules } from '@lupinum/ginko/patterns'
 import {
-  addDays, buildBundle, changeIssues, checkSchema, collection, dataOn, defineSite, f, keptChanges, occurrence, serializeSchema,
+  addDays, applyDefaults, buildBundle, changeIssues, checkSchema, collection, dataOn, defineSite, f, keptChanges, occurrence, serializeSchema,
   servedBundle, single, valuesOn, type Change, type Json, type Schema, type SiteInput,
 } from '../../src/core/index.ts'
 import * as written from '../../src/index.ts'
@@ -651,22 +651,24 @@ describe('valuesOn: the values of another day from today\'s bundle (slice 6)', (
   })
   const withOpening = () => schema({ bricks: { dishes, practice, opening } })
   const stored: Record<string, Json> = { week: 1, closed: false, note: de('heute') }
-  /** The item a page gets on `today` for an entry whose changes were made before `today` (the server wrote the due ones in). */
-  const itemOn = (changes: Change[], today: string) => {
+  type Opening = Extract<ReturnType<typeof buildBundle>['bricks'][string], { kind: 'single' }>
+  /** The item a page gets on `today` for an entry whose changes were made before `today` (the server wrote the due ones
+   *  in), after the site runtime's `applyDefaults`. */
+  const itemOn = (changes: Change[], today: string, data: Record<string, Json> = stored) => {
     const bundle = buildBundle({
       schema: withOpening(), requestedLocale: 'de', files: () => undefined, schemaRev: 1, contentRev: 1, generatedAt: `${today}T10:00:00Z`, today,
       entries: {
         dishes: [], practice: [{ id: 'practice', data: { price: money(9000), room: de('A') } }],
-        opening: [{ id: 'opening', data: dataOn(stored, changes.filter((c) => c.until === undefined), today), changes: keptChanges(changes, today) }],
+        opening: [{ id: 'opening', data: dataOn(data, changes.filter((c) => c.until === undefined), today), changes: keptChanges(changes, today) }],
       },
     })
-    return bundle.bricks.opening as Extract<typeof bundle.bricks[string], { kind: 'single' }>
+    return applyDefaults(bundle, withOpening()).bricks.opening as Opening
   }
   /** What the page shows on `day` once that day has come: the values of that day with no change left. */
-  const shownOn = (changes: Change[], day: string) => buildBundle({
+  const shownOn = (changes: Change[], day: string, data: Record<string, Json> = stored) => (applyDefaults(buildBundle({
     schema: withOpening(), requestedLocale: 'de', files: () => undefined, schemaRev: 1, contentRev: 1, generatedAt: `${day}T10:00:00Z`, today: day,
-    entries: { dishes: [], practice: [{ id: 'practice', data: { price: money(9000), room: de('A') } }], opening: [{ id: 'opening', data: dataOn(stored, changes, day) }] },
-  }).bricks.opening as { data: Record<string, unknown> }
+    entries: { dishes: [], practice: [{ id: 'practice', data: { price: money(9000), room: de('A') } }], opening: [{ id: 'opening', data: dataOn(data, changes, day) }] },
+  }), withOpening()).bricks.opening as { data: Record<string, unknown> })
 
   // The fixture of number 1: a week for good, a yearly season across New Year, a one-time season inside it, a closure
   // and a closure for today only. A change of a field outside timeline.public never reaches the page.
@@ -744,15 +746,18 @@ describe('valuesOn: the values of another day from today\'s bundle (slice 6)', (
   })
 
   // Number 1 of the paper: one answer in both forms. For each of the next 400 days, the values a page reads ahead from
-  // today's bundle equal what the page shows once that day has come (the server's values of the day). Read from two
-  // days: before the season and inside it (the season then is in holding). Differences: 0.
-  it.each([TODAY, '2027-02-10'])('number 1: read on %s, 400 days, differences 0', (today) => {
-    const item = itemOn(changes, today)
+  // today's bundle equal what the page shows once that day has come. Both sides are what a page gets (after
+  // `applyDefaults`); "then" is core `dataOn` of that day (no start runs, no stopped rows: the server's path is the
+  // both-homes test). Read from two days, before the season and inside it (the season then is in holding), and once more
+  // with `closed` left out of the stored data (round Q-4: its default must come back after a change). Differences: 0.
+  const { closed: _closed, ...withoutClosed } = stored
+  it.each([[TODAY, stored], ['2027-02-10', stored], [TODAY, withoutClosed], ['2027-02-10', withoutClosed]] as const)('number 1: read on %s, 400 days, differences 0 (%o)', (today, data) => {
+    const item = itemOn(changes, today, data)
     const differences: string[] = []
     for (let i = 0; i < 400; i++) {
       const day = addDays(today, i)
-      const ahead = pick(valuesOn(item, day)?.data ?? {})
-      const then = pick(shownOn(changes, day).data)
+      const ahead = pick(valuesOn(item, day).data)
+      const then = pick(shownOn(changes, day, data).data)
       if (JSON.stringify(ahead) !== JSON.stringify(then)) differences.push(`${day} ${JSON.stringify(ahead)} ${JSON.stringify(then)}`)
     }
     expect(differences).toEqual([])
