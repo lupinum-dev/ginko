@@ -268,7 +268,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     }
   }
   /** A section's status line: words, and whether it is due. */
-  function statusOf(sec: Section): View['status'] {
+  function sectionStatus(sec: Section): View['status'] {
     const state = stateOf(sec.key)
     // A brick with `repeats`: this week missing or online, and the coming week once it is entered (paper "The Studio").
     // Due comes from the server (rule 4: not for a person whose own request for this week waits).
@@ -339,7 +339,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     const held = heldOf(sec)
     // A status line that a line of a change already says ("Heute geschlossen" and "Heute geschlossen · Krankheit") is
     // not said twice.
-    const said = statusOf(sec)
+    const said = sectionStatus(sec)
     const status = said && held.some((h) => h.text === said.text || h.text.startsWith(`${said.text} · `)) ? undefined : said
     const own = ownOf(sec.key)
     return [sec.key, {
@@ -380,7 +380,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
   return {
     isTimed, withTasks, shownBricks, shownRead, entriesOf, singleOf,
     sections, views, listings, rowTarget, showExpired, expand, timing,
-    statusRead, stateOf, isDue, statusOf, reviewRead,
+    statusRead, stateOf, isDue, sectionStatus, reviewRead,
     ownRead, ownOf, ownLine, ownWhen, fixTask,
     openable, createTaskOf, localRows,
     waiting, dueKeys, ready, loadError, verdict,
