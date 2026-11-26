@@ -157,10 +157,10 @@
     "readOnlyOthers": "Vous ne pouvez pas modifier cette entrée : ici, vous ne modifiez que les entrées que vous avez ajoutées vous-même. Si quelque chose doit être modifié ici, demandez à la personne qui vous a invité.",
     "status": {
       "online": "En ligne",
-      "onlineFrom": "En ligne à partir du {when}",
+      "onlineFrom": "Prévu pour le {when}",
       "draft": "Brouillon",
       "changes": "Modifications non publiées",
-      "changesFrom": "Modifications en ligne à partir du {when}"
+      "changesFrom": "Modifications à partir du {when}"
     },
     "save": {
       "waiting": "En attente de connexion…",
@@ -204,12 +204,12 @@
       "whenOnline": "Quand « {title} » doit-il passer en ligne ?",
       "whenOnlineUntitled": "Quand l’entrée doit-elle passer en ligne ?",
       "now": "Maintenant",
-      "later": "En ligne à partir de…",
+      "later": "Un jour…",
       "dateTime": "Date et heure",
       "siteZone": "Heure du site web ({zone}), pas celle de votre appareil.",
       "publishNow": "Publier maintenant",
       "schedule": "Planifier",
-      "clearSchedule": "Supprimer la planification",
+      "clearSchedule": "Annuler le plan",
       "futureTime": "Choisissez une heure dans le futur.",
       "timeTwice": "Cette heure se produit deux fois ce jour-là, car les horloges reculent. Laquelle voulez-vous dire ?",
       "timeTwiceFirst": "La première fois ({time})",
@@ -482,7 +482,7 @@
       "nothingNow": "Rien de saisi pour le moment.",
       "removeNamed": "Supprimer {title}",
       "allIn": "Tout voir dans « {brick} »",
-      "showExpired": "Afficher les entrées expirées ({count})",
+      "showExpired": "Afficher les entrées terminées ({count})",
       "waiting": "En attente d’approbation, envoyée le {when}.",
       "rejected": "Non approuvé : « {reason} »",
       "fix": "Corriger",
@@ -1120,9 +1120,9 @@
     "undone": "Annulé.",
     "pictureBackFromTrash": "L’image « {name} » était dans la corbeille des fichiers et est de retour.",
     "published": "Publié.",
-    "scheduled": "Planifié : en ligne à partir du {time}.",
+    "scheduled": "Prévu pour le {time}.",
     "unpublished": "Mis hors ligne. Plus sur le site web dans environ une minute.",
-    "scheduleCleared": "Planification supprimée. L’entrée reste un brouillon.",
+    "scheduleCleared": "De nouveau un brouillon.",
     "created": "Créé.",
     "removed": "Maintenant dans la corbeille.",
     "removedNamed": "« {title} » est maintenant dans la corbeille.",
@@ -1154,7 +1154,7 @@
     "changesSaved": "Enregistré. Pas encore sur le site : publiez les modifications quand elles sont prêtes.",
     "savedLikeLive": "Enregistré. Cela correspond de nouveau à la version du site.",
     "changesPublished": "Modifications publiées.",
-    "changesScheduled": "Programmé : modifications en ligne à partir du {time}.",
+    "changesScheduled": "Modifications à partir du {time}.",
     "changesDiscarded": "Modifications abandonnées. La version du site s’applique de nouveau."
   },
   "review": {

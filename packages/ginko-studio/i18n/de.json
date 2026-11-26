@@ -157,10 +157,10 @@
     "readOnlyOthers": "Diesen Eintrag kannst du nicht ändern: Hier änderst du nur Einträge, die du selbst angelegt hast. Muss hier etwas geändert werden, frag die Person, die dich eingeladen hat.",
     "status": {
       "online": "Online",
-      "onlineFrom": "Online ab {when}",
+      "onlineFrom": "Geplant für {when}",
       "draft": "Entwurf",
-      "changes": "Unveröffentlichte Änderungen",
-      "changesFrom": "Änderungen online ab {when}"
+      "changes": "Änderungen nicht veröffentlicht",
+      "changesFrom": "Änderungen ab {when}"
     },
     "save": {
       "waiting": "Wartet auf Verbindung …",
@@ -204,12 +204,12 @@
       "whenOnline": "Wann soll „{title}“ online gehen?",
       "whenOnlineUntitled": "Wann soll der Eintrag online gehen?",
       "now": "Jetzt",
-      "later": "Online ab …",
+      "later": "An einem Tag …",
       "dateTime": "Datum und Uhrzeit",
       "siteZone": "Uhrzeit der Website ({zone}), nicht die deines Geräts.",
       "publishNow": "Jetzt veröffentlichen",
       "schedule": "Planen",
-      "clearSchedule": "Zeitplan aufheben",
+      "clearSchedule": "Plan aufheben",
       "futureTime": "Bitte einen Zeitpunkt in der Zukunft wählen.",
       "timeTwice": "Diese Uhrzeit gibt es an diesem Tag zweimal, weil die Uhr zurückgestellt wird. Welche ist gemeint?",
       "timeTwiceFirst": "Das erste Mal ({time})",
@@ -224,7 +224,7 @@
       "laterDay": "Ab einem späteren Tag"
     },
     "unpublish": {
-      "button": "Zurückziehen",
+      "button": "Offline nehmen",
       "warning": "„{title}“ verschwindet von der Website und wird wieder ein Entwurf."
     },
     "preview": {
@@ -482,7 +482,7 @@
       "nothingNow": "Gerade nichts eingetragen.",
       "removeNamed": "{title} entfernen",
       "allIn": "Alle in „{brick}“ ansehen",
-      "showExpired": "Abgelaufene anzeigen ({count})",
+      "showExpired": "Beendete anzeigen ({count})",
       "waiting": "Wartet auf Freigabe, eingereicht {when}.",
       "rejected": "Nicht freigegeben: „{reason}“",
       "fix": "Korrigieren",
@@ -1120,9 +1120,9 @@
     "undone": "Rückgängig gemacht.",
     "pictureBackFromTrash": "Das Bild „{name}“ war im Papierkorb der Dateibibliothek und ist wieder da.",
     "published": "Veröffentlicht.",
-    "scheduled": "Geplant: online ab {time}.",
-    "unpublished": "Zurückgezogen. In etwa einer Minute nicht mehr auf der Website.",
-    "scheduleCleared": "Zeitplan aufgehoben. Der Eintrag bleibt ein Entwurf.",
+    "scheduled": "Geplant für {time}.",
+    "unpublished": "Offline genommen. In etwa einer Minute nicht mehr auf der Website.",
+    "scheduleCleared": "Wieder ein Entwurf.",
     "created": "Angelegt.",
     "removed": "Liegt jetzt im Papierkorb.",
     "removedNamed": "„{title}“ liegt jetzt im Papierkorb.",
@@ -1154,7 +1154,7 @@
     "changesSaved": "Gespeichert. Noch nicht auf der Website: Veröffentliche die Änderungen, wenn sie fertig sind.",
     "savedLikeLive": "Gespeichert. Es gleicht wieder der Fassung auf der Website.",
     "changesPublished": "Änderungen veröffentlicht.",
-    "changesScheduled": "Geplant: Änderungen online ab {time}.",
+    "changesScheduled": "Änderungen ab {time}.",
     "changesDiscarded": "Änderungen verworfen. Es gilt wieder die Fassung auf der Website."
   },
   "review": {

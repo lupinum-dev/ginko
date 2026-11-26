@@ -157,10 +157,10 @@
     "readOnlyOthers": "No puedes cambiar esta entrada: aquí solo cambias las entradas que añadiste tú. Si hay que cambiar algo aquí, pregunta a la persona que te invitó.",
     "status": {
       "online": "En línea",
-      "onlineFrom": "En línea a partir del {when}",
+      "onlineFrom": "Planificado para el {when}",
       "draft": "Borrador",
-      "changes": "Cambios sin publicar",
-      "changesFrom": "Cambios en línea desde {when}"
+      "changes": "Cambios no publicados",
+      "changesFrom": "Cambios desde el {when}"
     },
     "save": {
       "waiting": "Esperando conexión…",
@@ -204,12 +204,12 @@
       "whenOnline": "¿Cuándo debe publicarse “{title}”?",
       "whenOnlineUntitled": "¿Cuándo debe publicarse la entrada?",
       "now": "Ahora",
-      "later": "En línea a partir de…",
+      "later": "Un día…",
       "dateTime": "Fecha y hora",
       "siteZone": "Hora del sitio web ({zone}), no la hora de tu dispositivo.",
       "publishNow": "Publicar ahora",
       "schedule": "Programar",
-      "clearSchedule": "Quitar programación",
+      "clearSchedule": "Cancelar el plan",
       "futureTime": "Elige una hora en el futuro.",
       "timeTwice": "Esta hora existe dos veces ese día porque se atrasa el reloj. ¿Cuál quieres decir?",
       "timeTwiceFirst": "La primera vez ({time})",
@@ -482,7 +482,7 @@
       "nothingNow": "No hay nada introducido por ahora.",
       "removeNamed": "Eliminar {title}",
       "allIn": "Ver todo en “{brick}”",
-      "showExpired": "Mostrar entradas caducadas ({count})",
+      "showExpired": "Mostrar entradas terminadas ({count})",
       "waiting": "Esperando aprobación, enviado el {when}.",
       "rejected": "No aprobado: “{reason}”",
       "fix": "Corregir",
@@ -1120,9 +1120,9 @@
     "undone": "Deshecho.",
     "pictureBackFromTrash": "La imagen “{name}” estaba en la papelera de archivos y ha vuelto.",
     "published": "Publicado.",
-    "scheduled": "Programado: en línea a partir del {time}.",
+    "scheduled": "Planificado para el {time}.",
     "unpublished": "Quitado de la web. Dejará de estar en el sitio web en aproximadamente un minuto.",
-    "scheduleCleared": "Programación quitada. La entrada sigue como borrador.",
+    "scheduleCleared": "De nuevo un borrador.",
     "created": "Creado.",
     "removed": "Ahora está en la papelera.",
     "removedNamed": "“{title}” está ahora en la papelera.",
@@ -1154,7 +1154,7 @@
     "changesSaved": "Guardado. Aún no está en el sitio web: publica los cambios cuando estén listos.",
     "savedLikeLive": "Guardado. Vuelve a coincidir con la versión del sitio web.",
     "changesPublished": "Cambios publicados.",
-    "changesScheduled": "Programado: cambios en línea desde {time}.",
+    "changesScheduled": "Cambios desde el {time}.",
     "changesDiscarded": "Cambios descartados. Vuelve a valer la versión del sitio web."
   },
   "review": {

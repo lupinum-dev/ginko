@@ -640,11 +640,11 @@ describe('the footer of a live entry with unpublished changes', () => {
   // a single (Startseite, Preise) has no Veröffentlichen, or a single offers to go offline.
   test.each([
     { name: 'live, nothing waiting', key: 'blog', entry: entryOf(), status: 'Online', save: 'Speichern', publish: false, discard: false, unpublish: true },
-    { name: 'live with unpublished changes', key: 'blog', entry: entryOf({ pending: { since: at, at, fields: ['title'] } }), status: 'Unveröffentlichte Änderungen', save: 'Speichern', publish: 'Veröffentlichen …', discard: true, unpublish: true },
-    { name: 'a change waiting for a later day', key: 'blog', entry: entryOf({ changes: [{ from: '2099-03-05', fields: ['title'] }] }), status: 'Änderungen online ab Do., 5. März', save: 'Speichern', publish: false, discard: false, unpublish: true },
+    { name: 'live with unpublished changes', key: 'blog', entry: entryOf({ pending: { since: at, at, fields: ['title'] } }), status: 'Änderungen nicht veröffentlicht', save: 'Speichern', publish: 'Veröffentlichen …', discard: true, unpublish: true },
+    { name: 'a change waiting for a later day', key: 'blog', entry: entryOf({ changes: [{ from: '2099-03-05', fields: ['title'] }] }), status: 'Änderungen ab Do., 5. März', save: 'Speichern', publish: false, discard: false, unpublish: true },
     { name: 'a draft', key: 'blog', entry: entryOf({ state: 'draft' }), status: 'Entwurf', save: 'Entwurf speichern', publish: 'Veröffentlichen …', discard: false, unpublish: false },
     { name: 'a single, nothing waiting', key: 'contact', entry: entryOf({ brick: 'contact', kind: 'single' }), status: 'Online', save: 'Speichern', publish: false, discard: false, unpublish: false },
-    { name: 'a single with unpublished changes', key: 'contact', entry: entryOf({ brick: 'contact', kind: 'single', pending: { since: at, at, fields: ['title'] } }), status: 'Unveröffentlichte Änderungen', save: 'Speichern', publish: 'Veröffentlichen …', discard: true, unpublish: false },
+    { name: 'a single with unpublished changes', key: 'contact', entry: entryOf({ brick: 'contact', kind: 'single', pending: { since: at, at, fields: ['title'] } }), status: 'Änderungen nicht veröffentlicht', save: 'Speichern', publish: 'Veröffentlichen …', discard: true, unpublish: false },
   ])('$name', async ({ key, entry, status, save, publish, discard, unpublish }) => {
     const s = key === 'contact' ? withSingle : schema
     const wrapper = mount(EntryEditor, { props: { site, schema: s, brickKey: key, brick: s.bricks[key]!, entry, canRemove: false }, global: { stubs } })
@@ -654,7 +654,7 @@ describe('the footer of a live entry with unpublished changes', () => {
     if (publish) expect(buttons(wrapper)).toContain(publish)
     else expect(buttons(wrapper).some((b) => b.startsWith('Veröffentlichen') || b.startsWith('Zeitplan'))).toBe(false)
     expect(buttons(wrapper).includes('Änderungen verwerfen …')).toBe(discard)
-    expect(buttons(wrapper).includes('Zurückziehen')).toBe(unpublish)
+    expect(buttons(wrapper).includes('Offline nehmen')).toBe(unpublish)
   })
 
   // Wrong behaviour caught (D116): a publish of a draft refused for an empty required field says so only in the panel,
