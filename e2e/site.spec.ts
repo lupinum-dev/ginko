@@ -1,6 +1,7 @@
 // The restaurant site against the platform contract (SPEC 8): content, revision proof, 503 rule.
 import { expect, test } from '@playwright/test'
 import { todayIn } from '../packages/ginko/src/core/index.ts'
+import { shiftedDay } from './corpus.mjs'
 
 const platform = `http://localhost:${process.env.FAKE_PLATFORM_PORT ?? 3999}`
 test.afterEach(async ({ request }) => { await request.get(`${platform}/__control?mode=ok`) })
@@ -170,12 +171,15 @@ test('a German-only event has no English page and no English alternate', async (
 // Wrong behaviour caught: the stored start time is not shown (or shown in the wrong format or shifted by the
 // site time zone), or an event without a time gets a stray time.
 test('an event shows its start time in the page language, one without a time shows the date only', async ({ page }) => {
+  // The corpus has the Weinabend on 2026-10-16; the fake platform moves it with today (e2e/corpus.mjs).
+  const day = new Date(`${shiftedDay('2026-10-16')}T12:00:00Z`)
+  const dayIn = (locale: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(day)
   await page.goto('/veranstaltungen')
   const list = page.locator('.event')
-  await expect(list.filter({ hasText: 'Weinabend' }).locator('.meta')).toContainText('16. Oktober 2026, 19:00 Uhr')
+  await expect(list.filter({ hasText: 'Weinabend' }).locator('.meta')).toContainText(`${dayIn('de-AT')}, 19:00 Uhr`)
   await expect(list.filter({ hasText: 'Martini' }).locator('.meta')).not.toContainText(/\d:\d\d/)
   await page.goto('/en/events/wine-evening-ebner')
-  await expect(page.locator('.when')).toHaveText('16 October 2026, 7:00 pm')
+  await expect(page.locator('.when')).toHaveText(`${dayIn('en-GB')}, 7:00 pm`)
 })
 
 // Wrong behaviour caught: a 404 said its canonical address was the missing URL and linked hreflang

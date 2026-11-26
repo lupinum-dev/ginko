@@ -3,7 +3,7 @@
 // first minute of its day. The core decides what a change may set and how it is applied (`changeIssues`, `dataOn`); this
 // file holds what the save, the publish, the run on the day and the readers share.
 import type { Json, Label } from '@lupinum/ginko'
-import { addDays, changeIssues, dataOn, dayStartIn, entryBytes, fitsBudget, isDate, labelOf, leapDayAlone, MAX_DATED, NAME_MAX, nameProblem, occurrence, sizeDays, startTie, taskAsks, taskDates, taskEnds, todayIn, yearTooLong, type Change, type ChangeIssue, type Schema, type Task, type Time, type ValidateOptions } from '@lupinum/ginko/internal'
+import { addDays, changeIssues, dataOn, dayStartIn, entryBytes, fitsBudget, isDate, labelOf, leapDayAlone, MAX_DATED, NAME_MAX, nameProblem, occurrence, sizeDays, startTie, taskShape, todayIn, yearTooLong, type Change, type ChangeIssue, type Schema, type Task, type Time, type ValidateOptions } from '@lupinum/ginko/internal'
 import { internal } from '../_generated/api'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
@@ -106,7 +106,7 @@ export function heldRowsOn(rows: readonly Dated[], today: string): { row: Dated;
  * that could have made it, which the cancel then sends.
  */
 export async function heldToday(ctx: QueryCtx, actor: Actor, schema: Schema, entry: Doc<'entries'>, rows: readonly Dated[], today: string) {
-  const tasks = actor.role === 'staff' ? (schema.bricks[entry.brick]?.tasks ?? []).filter((t) => t.kind === 'edit' && taskDates(t)).map((t) => `${entry.brick}.${t.id}`) : []
+  const tasks = actor.role === 'staff' ? (schema.bricks[entry.brick]?.tasks ?? []).filter((t) => taskShape(t).dated).map((t) => `${entry.brick}.${t.id}`) : []
   const out = []
   for (const { row, time } of heldRowsOn(rows, today)) {
     let lift: { task?: string } | undefined
@@ -203,16 +203,16 @@ export function taskOf(schema: Schema, ref: string | undefined): Task | undefine
 export function refuseTaskWithoutDay(schema: Schema, ref: string | undefined, days?: { from: string | undefined; until: string | undefined; yearly?: true; name?: string }) {
   if (ref === undefined) return
   const task = taskOf(schema, ref)
-  if (task?.kind !== 'edit' || !taskDates(task)) fail('FORBIDDEN', 'errors.taskCannotDate')
+  const shape = task && taskShape(task)
+  if (!shape?.dated) fail('FORBIDDEN', 'errors.taskCannotDate')
   if (!days) return
-  if (taskEnds(task) && (days.from === undefined || days.until === undefined)) fail('FORBIDDEN', 'errors.taskNeedsDays')
+  if (shape.ends && (days.from === undefined || days.until === undefined)) fail('FORBIDDEN', 'errors.taskNeedsDays')
   // A task with an end and no `until` was refused just above, so only an end through a task without one is left.
-  if (days.until !== undefined && !taskEnds(task)) fail('FORBIDDEN', 'errors.taskCannotEnd')
-  const asks = taskAsks(task)
-  if (days.yearly && !asks.yearly) fail('FORBIDDEN', 'errors.taskCannotYearly')
-  if (days.name !== undefined && !asks.name) fail('FORBIDDEN', 'errors.taskCannotName')
+  if (days.until !== undefined && !shape.ends) fail('FORBIDDEN', 'errors.taskCannotEnd')
+  if (days.yearly && !shape.yearly) fail('FORBIDDEN', 'errors.taskCannotYearly')
+  if (days.name !== undefined && !shape.name) fail('FORBIDDEN', 'errors.taskCannotName')
   const today = todayIn(schema.timeZone)
-  if (task.when?.from === '@today' && (days.from !== today || days.until !== today)) fail('FORBIDDEN', 'errors.todayOnly')
+  if (shape.time === 'today' && (days.from !== today || days.until !== today)) fail('FORBIDDEN', 'errors.todayOnly')
 }
 
 /**
@@ -224,7 +224,7 @@ export function refuseTaskWithoutDay(schema: Schema, ref: string | undefined, da
 export function rowLabels(schema: Schema, ref: string | undefined, row: Dated | undefined, yearly: true | undefined, name: string | undefined): string | undefined {
   if (!row) return name
   const task = ref === undefined ? undefined : taskOf(schema, ref)
-  const asks = task?.kind === 'edit' ? taskAsks(task) : undefined
+  const asks = task && taskShape(task)
   if (row.yearly && ref !== undefined && !asks?.yearly) fail('FORBIDDEN', 'errors.taskCannotYearly')
   // Each direction has its own sentence: switching off speaks of a season, switching on of a one-off change.
   if (isHolding(row) && !!row.yearly !== !!yearly) fail('INVALID', row.yearly ? 'errors.yearlyWhileHolding' : 'errors.yearlyOnWhileHolding')
@@ -234,7 +234,7 @@ export function rowLabels(schema: Schema, ref: string | undefined, row: Dated | 
 /** Whether a task has an end (`when.until`): its values lie over an entry for some days and never go into it. */
 export function taskHasEnd(schema: Schema, ref: string | undefined): boolean {
   const task = taskOf(schema, ref)
-  return task?.kind === 'edit' && taskEnds(task)
+  return task !== undefined && taskShape(task).ends
 }
 
 /** The fixed values of a task (`set`), or none. */
@@ -512,7 +512,7 @@ export type Days = { from: string; until: string | undefined; yearly?: true; nam
 function mayChange(actor: Actor, schema: Schema, task: string | undefined, entry: Doc<'entries'>, row: Dated, days?: Days) {
   if (actor.role !== 'staff') return
   const named = taskOf(schema, task)
-  if (days && named?.kind === 'edit' && named.when?.from === '@today') fail('FORBIDDEN', 'errors.todayOnly')
+  if (days && named && taskShape(named).time === 'today') fail('FORBIDDEN', 'errors.todayOnly')
   // A cancel has no days of its own: the task must be one that could have made the row, checked as a save of the row's
   // days (round M1). The name is a label, not a right, so it is left out.
   refuseTaskWithoutDay(schema, task, days ?? { from: row.from, until: row.until, ...(row.yearly ? { yearly: row.yearly } : {}) })

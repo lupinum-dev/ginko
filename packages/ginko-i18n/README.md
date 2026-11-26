@@ -530,6 +530,9 @@ Messages are [ICU MessageFormat](https://unicode-org.github.io/icu/userguide/for
 
 Every `plural` and `select` needs an `other` case. Plural and number arguments are typed as `number`.
 
+A value that ends in a full stop ("6. Jan.", "usw.") directly before a full stop of the message gives one stop, not
+two, when that stop ends the message or a space follows it. `{a}.{b}` and an ellipsis in a value stay as they are.
+
 Keys are names, and nesting separates them: `t('nav.about')` reads `{ "nav": { "about": … } }`. So a
 key must not contain `.` and must not be empty. The build, `compileTree` and the CLI fail on such a key
 and show the nested form to use.

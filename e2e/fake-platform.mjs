@@ -1,5 +1,5 @@
 // A stand-in for the platform's bundle endpoint (SPEC 6), for site end-to-end tests.
-// Serves contracts/<site>/bundle.format3.<locale>.json. Control: GET /__control?mode=ok|503|hang|huge|proto|nofiles|closedToday|closedTomorrow|availability (also clears
+// Serves contracts/<site>/bundle.format3.<locale>.json, its dates moved to today (e2e/corpus.mjs). Control: GET /__control?mode=ok|503|hang|huge|proto|nofiles|closedToday|closedTomorrow|availability (also clears
 // the recorded requests and messages), GET /__control/requests (the bundle requests seen, to check minRev
 // forwarding) and GET /__control/messages (the navigate messages the preview page sent to the parent).
 // GET /__parent?src=<preview url> is a page that frames the site preview like the platform does. On
@@ -9,6 +9,7 @@ import { createServer } from 'node:http'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { addDays, todayIn, weekInfo, workWeekOf } from '../packages/ginko/src/core/time.ts'
+import { corpusShift, shiftDates } from './corpus.mjs'
 
 const root = fileURLToPath(new URL('../contracts/', import.meta.url))
 const port = Number(process.env.FAKE_PLATFORM_PORT ?? 3999)
@@ -28,9 +29,12 @@ function withoutFiles(value) {
   return out
 }
 
+/** A bundle of the corpus with its dates moved to today. */
+const bundleOf = (file) => shiftDates(JSON.parse(readFileSync(file, 'utf8')), corpusShift())
+
 function previewBundle(locale) {
-  const bundle = JSON.parse(readFileSync(`${root}restaurant/bundle.format3.${locale}.json`, 'utf8'))
-  // The first notice, kept visible whatever today is (the corpus notice ran out on 2026-10-08).
+  const bundle = bundleOf(`${root}restaurant/bundle.format3.${locale}.json`)
+  // The first notice, kept visible also after today (it runs out on the corpus day).
   bundle.bricks.notices.items[0].data.text = 'VORSCHAU'
   delete bundle.bricks.notices.items[0].data.until
   return bundle
@@ -81,10 +85,10 @@ createServer((req, res) => {
     if (!existsSync(file)) { res.statusCode = 404; return res.end('{"code":"SITE_NOT_FOUND"}') }
     res.setHeader('content-type', 'application/json')
     // `nofiles`: every image and file left out, as when uploads are missing (the hosted demo data has none).
-    if (mode === 'nofiles') return res.end(JSON.stringify(withoutFiles(JSON.parse(readFileSync(file, 'utf8')))))
+    if (mode === 'nofiles') return res.end(JSON.stringify(withoutFiles(bundleOf(file))))
     // `proto`: a brick key `__proto__`, as a broken platform could send it (break-it 9).
-    if (mode === 'proto') return res.end(readFileSync(file, 'utf8').replace(/"bricks":\s*\{/, '"bricks":{"__proto__":{"kind":"single","data":{},"fallback":[]},'))
-    const bundle = JSON.parse(readFileSync(file, 'utf8'))
+    if (mode === 'proto') return res.end(JSON.stringify(bundleOf(file)).replace(/"bricks":\s*\{/, '"bricks":{"__proto__":{"kind":"single","data":{},"fallback":[]},'))
+    const bundle = bundleOf(file)
     // The newest lunch week is always the running one and the next a week before, as the owner would keep them (the
     // corpus weeks are 2026-10-12 and 2026-10-05, newest first). The running week turns to the coming one after Friday.
     const running = workWeekOf(todayIn('Europe/Vienna'), weekInfo({ firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }))

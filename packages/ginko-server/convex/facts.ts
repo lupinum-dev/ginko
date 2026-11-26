@@ -8,7 +8,7 @@ import { query, type QueryCtx } from './_generated/server'
 import { actorFor } from './lib/access'
 import type { Fields } from '@lupinum/ginko'
 import { factQuotesOf, fieldLabelAt, markdownTextsOf, type Data } from './lib/content'
-import { labelOf } from './entries'
+import { entryLabel as labelOf } from './lib/list'
 import { datedOf, isHolding, shownChanges } from './lib/dated'
 
 /** One text that quotes a fact, in the form the Studio's "used in" list reads (UsedInList). */

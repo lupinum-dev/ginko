@@ -4,16 +4,14 @@
 // website shows instead (the form always edits the normal value), and Today's line of a change that holds (slice 6).
 import type { InjectionKey } from 'vue'
 import type { Brick, Fields, Json, Locale } from '@lupinum/ginko'
+import { taskShape } from '@lupinum/ginko/internal'
 import { changesText, valuesText, type Data, type Task, type ValueWords } from './content'
 import { shownLabel } from './labels'
+import { dayMonth, shortDay } from './when'
 
 /** A change that waits or holds (stopped ones left out), as `datedChanges.list` gives it. */
 export interface DatedRow { id: string; from: string; until?: string; holds?: boolean; fields: readonly string[]; values: Data }
 
-/** "26. Nov.": the days in a line and a hint. */
-const dayMonth = (day: string, words: ValueWords) => words.format.date(day, { day: 'numeric', month: 'short' })
-/** "So., 6. Dez.": the days of an exception in its notice. */
-const shortDay = (day: string, words: ValueWords) => words.format.date(day, { weekday: 'short', day: 'numeric', month: 'short' })
 
 /** An exception's days and labels as `datedChanges.list` gives them (the days of its time of today). */
 export interface ExceptionNotice { from: string; until: string; holds?: boolean; yearly?: boolean; name?: string | null }
@@ -34,10 +32,10 @@ export function exceptionText(c: ExceptionNotice, changes: string | null, normal
   if (!c.holds) {
     // One day is named once: "am 24. Dez." (round N8).
     const one = c.from === c.until
-    if (c.yearly) return say(one ? 'waitingYearlyOn' : 'waitingYearly', { day: dayMonth(c.from, words), until: dayMonth(c.until, words), changes: changes ?? '', name })
-    return say(one ? 'waitingOn' : 'waitingUntil', { day: shortDay(c.from, words), until: shortDay(c.until, words), changes: changes ?? '', name })
+    if (c.yearly) return say(one ? 'waitingYearlyOn' : 'waitingYearly', { day: dayMonth(c.from, words.format), until: dayMonth(c.until, words.format), changes: changes ?? '', name })
+    return say(one ? 'waitingOn' : 'waitingUntil', { day: shortDay(c.from, words.format), until: shortDay(c.until, words.format), changes: changes ?? '', name })
   }
-  const text = say(normal || changes === null ? 'holding' : 'holdingPlain', { until: shortDay(c.until, words), changes: changes ?? '', name, normal: normal ?? '' })
+  const text = say(normal || changes === null ? 'holding' : 'holdingPlain', { until: shortDay(c.until, words.format), changes: changes ?? '', name, normal: normal ?? '' })
   // A text that ends with a period gets no second one (round N8).
   return c.yearly ? t('dated.comesBack', { text: text.replace(/\.$/, '') }) : text
 }
@@ -52,7 +50,7 @@ export function datedLine(rows: readonly DatedRow[], n: DatedRow, words: ValueWo
   const earlier = around.find((o) => o.from < n.from && n.from <= o.until!)
   if (!earlier) return undefined
   const end = earlier.until! < n.until ? earlier.until! : n.until
-  return { test: 'dated-overlap', text: words.t('dated.overlap', { from: dayMonth(n.from, words), until: dayMonth(end, words) }) }
+  return { test: 'dated-overlap', text: words.t('dated.overlap', { from: dayMonth(n.from, words.format), until: dayMonth(end, words.format) }) }
 }
 
 /** Under field `key` when an exception covers it today: what the website shows instead, and until when. */
@@ -60,7 +58,7 @@ export function coveredHint(rows: readonly DatedRow[], key: string, fields: Fiel
   const n = rows.find((o) => o.holds && o.fields.includes(key))
   if (!n?.until) return ''
   const value = valuesText(fields, [key], n.values, main, words)
-  return value ? words.t('dated.covered', { until: dayMonth(n.until, words), value }) : words.t('dated.coveredOther', { until: dayMonth(n.until, words) })
+  return value ? words.t('dated.covered', { until: dayMonth(n.until, words.format), value }) : words.t('dated.coveredOther', { until: dayMonth(n.until, words.format) })
 }
 
 /** The id of the hint under field `path` (GinkoField's own id plus `-covered`), which the field is described by. */
@@ -80,12 +78,12 @@ export interface HeldLine { from: string; until: string; yearly?: boolean; name?
  */
 export function todayLine(c: HeldLine, brick: Brick, today: string, main: Locale, words: ValueWords): string {
   if (c.from === today && c.until === today) {
-    const task = (brick.tasks ?? []).find((t) => t.kind === 'edit' && t.when?.from === '@today' && t.set !== undefined && sameValues(t.set, c.values))
+    const task = (brick.tasks ?? []).find((t) => t.kind === 'edit' && taskShape(t).time === 'today' && t.set !== undefined && sameValues(t.set, c.values))
     const head = task ? shownLabel(task.label, main) : changesText(brick.fields, Object.keys(c.values), c.values, main, words)
     return c.name ? `${head} · ${c.name}` : head
   }
   const labels = Object.keys(c.values).flatMap((key) => (brick.fields[key] ? [shownLabel(brick.fields[key]!.label, main)] : [])).join(', ')
-  return `${c.name ?? labels} · ${words.t('site.status.until', { date: dayMonth(c.until, words) })}`
+  return `${c.name ?? labels} · ${words.t('site.status.until', { date: dayMonth(c.until, words.format) })}`
 }
 
 /** The values a task fixes are exactly those of the change. */
@@ -97,7 +95,7 @@ export const sameValues = (a: Readonly<Record<string, Json | undefined>>, b: Dat
  * change, a change the person may not lift); then the pick list offers no "Aufheben".
  */
 export function pressLift<C extends HeldLine & { id: string; lift?: { task?: string } }>(task: Task, holding: readonly C[] | undefined, today: string): C | undefined {
-  if (task.kind !== 'edit' || task.when?.from !== '@today' || task.set === undefined) return undefined
+  if (task.kind !== 'edit' || taskShape(task).time !== 'today' || task.set === undefined) return undefined
   const set = task.set
   return holding?.find((c) => c.lift !== undefined && c.from === today && c.until === today && sameValues(set, c.values))
 }

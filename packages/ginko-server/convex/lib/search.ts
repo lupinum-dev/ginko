@@ -8,7 +8,7 @@ import { isTranslatable, type Schema } from '@lupinum/ginko/internal'
 import type { QueryCtx } from '../_generated/server'
 import { fail, type Actor } from './access'
 import type { Data } from './content'
-import { labelOf } from '../entries'
+import { entryLabel as labelOf } from './list'
 
 // ---- Search text ----
 

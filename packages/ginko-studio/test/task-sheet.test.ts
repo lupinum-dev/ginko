@@ -1421,7 +1421,7 @@ describe('"Gilt ab" and "Gilt bis" of a task with an end (slice 3)', () => {
     ]
     const wrapper = mountTask()
     await ready(wrapper)
-    expect(wrapper.get('[data-test="dated-overlap"]').text()).toBe(`Von ${short(inDays(20))} bis ${short(inDays(40))} gelten beide. Die Website zeigt die Änderung ab ${short(inDays(20))}.`)
+    expect(wrapper.get('[data-test="dated-overlap"]').text()).toBe(`Von ${short(inDays(20))} bis ${short(inDays(40))} gelten beide. Die Website zeigt die Änderung ab ${short(inDays(20)).replace(/\.?$/, '.')}`)
     expect(wrapper.get('[data-test="dated-after-end"]').text()).toBe('Gilt, sobald die befristete Änderung endet')
     wrapper.unmount()
   })
@@ -2037,7 +2037,7 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     ]
     const wrapper = mountTask(0)
     await ready(wrapper, '12,90')
-    expect(wrapper.get('[data-test="dated-overlap"]').text()).toBe(`Von ${short(inDays(5))} bis ${short(inDays(10))} gelten beide. Die Website zeigt die Änderung ab ${short(inDays(5))}.`)
+    expect(wrapper.get('[data-test="dated-overlap"]').text()).toBe(`Von ${short(inDays(5))} bis ${short(inDays(10))} gelten beide. Die Website zeigt die Änderung ab ${short(inDays(5)).replace(/\.?$/, '.')}`)
     wrapper.unmount()
   })
 

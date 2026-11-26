@@ -2,14 +2,18 @@
 // A key acts as its person with their role and grants at call time. Every write runs through the
 // same operations as the platform (`saveAs`, `createAs`, ...), so rights, checks and history are one.
 import type { Fields, Json } from '@lupinum/ginko'
-import { labelOf as labelIn, checkLinks, fieldsInputSchema, fromToolInput, isSafeHref, isTranslatable, sha256, taskInputSchema, type JsonSchemaObject, type Schema } from '@lupinum/ginko/internal'
+import { labelOf as labelIn, checkLinks, fieldsInputSchema, fromToolInput, isSafeHref, isTranslatable, sha256, taskInputSchema, taskShape, type JsonSchemaObject, type Schema } from '@lupinum/ginko/internal'
 import { ConvexError, v } from 'convex/values'
 import { components } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
 import { bundleOf } from './bundle'
 import { factCopiesIn, factCopyNote, factsOf, type FactCopyFound, type StudioFact } from './facts'
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
-import { createAs, labelOf, removeAs, revertAs, saveAs, undoAs, usesOfEntry, versionAtAs } from './entries'
+import { entryLabel as labelOf } from './lib/list'
+import { usesOfEntry } from './lib/entries/reads'
+import { createAs, removeAs } from './lib/entries/structure'
+import { revertAs, undoAs, versionAtAs } from './lib/entries/versions'
+import { saveAs } from './lib/entries/save'
 import { usageAs } from './files'
 import { ownAs } from './proposals'
 import { actorFor, entryOf, fail, idempotent, memberOf, type Actor } from './lib/access'
@@ -380,7 +384,7 @@ export const stale = internalQuery({
 })
 
 /** A task tool whose form asks from which day its values hold (`when: { from: 'ask' }`, D123). */
-const datesTask = (tool: TaskTool) => tool.task.kind === 'edit' && tool.task.when?.from === 'ask'
+const datesTask = (tool: TaskTool) => taskShape(tool.task).time === 'days'
 
 /** `from` of a write tool: absent or a day; the operation checks the day itself. */
 function fromArg(value: Json | undefined): string | undefined {
@@ -582,7 +586,7 @@ async function translateThroughDoor(ctx: MutationCtx, actor: Actor, input: Recor
   const label = `Translation (${locale}): ${roots.map((k) => labelIn(brick.fields[k]!.label, main, main)).join(', ')}`
   const result = await saveAs(ctx, actor, {
     site: actor.site.slug, opId, task: taskFor(actor, entry.brick, 'edit', roots, entry), entry: entry._id, baseRev: entry.rev, fields, locale,
-    ...(confirm.length ? { confirm: confirm as string[] } : {}), sentence: label, ...(publishArg(input.publish) ? { publish: true as const } : {}),
+    ...(confirm.length ? { confirm: confirm as string[] } : {}), ...(publishArg(input.publish) ? { publish: true as const } : {}),
   })
   return savedAs(result, label)
 }

@@ -1,6 +1,7 @@
 // Today's pure rules (UI.md 3): which tasks are buttons and which go into a card's "⋯" menu, the values of today
 // (rule 3 and the row badges), what waits for the person and how many things the verdict line counts. Generic: nothing
 // here knows the restaurant.
+import { doneToday } from '@lupinum/ginko/internal'
 import type { CollectionBrick, Json } from '@lupinum/ginko'
 import type { FunctionReturnType } from 'convex/server'
 import type { api } from '#convex/api'
@@ -55,9 +56,7 @@ export function valuesToday(data: Record<string, Json>, holding: readonly { from
  * server refuses it; the line of the change that gives the values stands in its place). Every other task is.
  */
 export function pressable(task: Task, today: Record<string, Json>): boolean {
-  if (task.kind !== 'edit' || task.when?.from !== '@today') return true
-  const fixed = Object.entries(task.set ?? {})
-  return !fixed.length || !fixed.every(([key, value]) => JSON.stringify(today[key] ?? null) === JSON.stringify(value))
+  return !doneToday(task, today)
 }
 
 /** One tile of "Wartet auf dich", in rank order. */
