@@ -197,8 +197,9 @@ function storedMenu<const A extends AllergenSet>(opts: { allergens?: A }) {
     listing: { title: 'name', detail: 'price', group: 'category' },
     untranslated: 'fallback', // a dish without an English name is shown in German
     fields,
-    // A new price can start on a later day (a dated change, "Preis ändern" asks the day), and a page may announce it.
-    timeline: { public: ['price'] },
+    // A new price can start on a later day (a dated change, "Preis ändern" asks the day), and a page may announce it;
+    // "Gericht heute aus" is a change of `soldOut` for today, which a page built before today must be able to end.
+    timeline: { public: ['price', 'soldOut'] },
     max: 150,
     order: 'manual',
     tasks: [

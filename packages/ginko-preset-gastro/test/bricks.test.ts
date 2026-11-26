@@ -125,10 +125,12 @@ describe('the menu brick (slice 6)', () => {
   const stored = () => serializeSchema(siteWith({ menu: menu() })).bricks.menu!
   const task = (id: string) => (stored().tasks ?? []).find((t) => t.id === id)
 
-  it('soldOut is a switch that may be missing and is off by default; the timeline stays price', () => {
+  // Round Q-2. Wrong behaviour caught: "Gericht heute aus" never reaches the bundle's changes, so a page built yesterday
+  // still shows yesterday's dish as out today.
+  it('soldOut is a switch that may be missing and is off by default; the timeline has price and soldOut', () => {
     const brick = stored()
     expect(brick.fields.soldOut).toMatchObject({ type: 'boolean', optional: true, default: false })
-    expect(brick.timeline).toEqual({ public: ['price'] })
+    expect(brick.timeline).toEqual({ public: ['price', 'soldOut'] })
   })
 
   it('"Gericht heute aus" sets soldOut for today only; the seasonal dish is part of the preset', () => {

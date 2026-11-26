@@ -97,12 +97,12 @@ Their stored field names (`week`, `closed`, `exceptions`, `holidayNoticeDays`, `
 `days`, `note`, `onMenu`, `soldOut`, `price` and so on) are the data of your site. They do not change.
 
 A new price can start on a later day: "Change a price" asks "Starts on" (a dated change, `when: { from: 'ask' }`), and
-`menu()` has `timeline: { public: ['price'] }`, so a page reads `item.data.price` (the price today) and `item.upcoming`
+`menu()` has `timeline: { public: ['price', 'soldOut'] }`, so a page reads the price of the day and `item.upcoming`
 (the prices still to come, each with its `from`) to announce it.
 
 Availability: a dish has `onMenu` ("On the menu", off after its season; the dish stays saved) and `soldOut` (sold
-out; "Dish sold out today" sets it for today only, as a dated change). The bundle's values are today's, so a page reads
-`item.data.onMenu !== false` and `item.data.soldOut === true`. An event has `soldOut` ("Fully booked", quick task "Event
+out; "Dish sold out today" sets it for today only, as a dated change). A page reads a dish's values of the day with
+`valuesOn(item, today).data` (also right for a page built before today): `onMenu !== false` and `soldOut === true`. An event has `soldOut` ("Fully booked", quick task "Event
 fully booked"): show it instead of the booking link. All three are optional, so older entries and Markdown files stay
 valid: a missing field means on the menu, not sold out, and bookable.
 
