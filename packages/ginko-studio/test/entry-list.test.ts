@@ -12,8 +12,8 @@ import { useI18n } from '#imports'
 import { shownLabel } from '../app/utils/labels'
 import ListPage from '../app/pages/s/[site]/all/[brick]/index.vue'
 
-const { computed, defineComponent, h, onBeforeUnmount, ref, Suspense, toValue, watch } = vue
-Object.entries({ computed, onBeforeUnmount, ref, watch, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
+const { computed, defineComponent, h, nextTick, onBeforeUnmount, ref, Suspense, toValue, watch } = vue
+Object.entries({ computed, nextTick, onBeforeUnmount, ref, watch, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
 
 const schema = serializeSchema(defineSite({
   site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
@@ -166,8 +166,9 @@ test('a live entry with unpublished changes is marked but not greyed out like a 
   ])
 })
 
-// Wrong behaviour caught (D131): a row with a change waiting for a later day reads like any online row, so nobody sees
-// in the list that the price changes on that day; or unpublished changes, which need a step, hide behind it.
+// Wrong behaviour caught (D131, F6): a row with a change waiting for a later day reads like any online row, so nobody
+// sees in the list that the price changes on that day; changes are not in the order of their days; or unpublished
+// changes, which need a step, hide behind a change or are hidden by it.
 test('a change for a later day names its day; unpublished changes come first', async () => {
   const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(ListPage) }) }), {
     global: { mocks: { shownLabel }, stubs },
@@ -180,10 +181,11 @@ test('a change for a later day names its day; unpublished changes come first', a
   ], total: 2 })
   await flushPromises()
   const rows = wrapper.findAll('li[class*="group/row"]')
-  expect(rows.map((r) => [r.text().includes('Änderungen ab Do., 5. März'), r.text().includes('Änderungen nicht veröffentlicht'), r.attributes('data-dim')])).toEqual([
-    [true, false, undefined],
-    [false, true, undefined],
+  expect(rows.map((r) => r.findAll('[data-slot="badge"]').map((b) => b.text()))).toEqual([
+    ['Online', 'Änderungen ab 5. März 2099', 'Änderungen ab 1. Apr. 2099'],
+    ['Online', 'Änderungen nicht veröffentlicht', 'Änderungen ab 5. März 2099'],
   ])
+  expect(rows.map((r) => r.attributes('data-dim'))).toEqual([undefined, undefined])
 })
 
 // Wrong behaviour caught (D113, R7): an entry whose date passed with saved changes reads as online and is not greyed
@@ -264,4 +266,34 @@ test('rows keep the server\'s order and each shows its first action as a link in
     ['Online · Änderungen nicht veröffentlicht', '/s/restaurant/all/dishes/e5?do=publish'],
     ['Online', null],
   ])
+})
+
+// Wrong behaviour caught (F12): a screen reader hears only "Änderungen veröffentlichen" in a list of many rows, without
+// which entry; and after "Anfrage zurücknehmen" the button is gone and the focus falls to the page body.
+test('a row\'s action names its entry, and taking a request back moves the focus to the row\'s title', async () => {
+  const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(ListPage) }) }), {
+    attachTo: document.body,
+    global: {
+      mocks: { shownLabel },
+      stubs: {
+        ...stubs,
+        NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+        ProposalWithdraw: { props: ['proposal', 'label'], emits: ['withdrawn'], template: '<button type="button" class="withdraw" @click="$emit(\'withdrawn\')">{{ label }}</button>' },
+      },
+    },
+  })
+  await flushPromises()
+  list.error.value = undefined
+  answer({ rows: [
+    { _id: 'e3', title: 'Hecht', state: 'live', dates: {}, gaps: [], requests: [{ id: 'p1', op: 'save', by: 'u1', at: 1, mine: true }] },
+    { _id: 'e5', title: 'Aal', state: 'live', dates: {}, gaps: [], pending: { since: 1 } },
+  ], total: 2 } as Parameters<typeof answer>[0])
+  await flushPromises()
+  const rows = wrapper.findAll('li[class*="group/row"]')
+  expect(rows[0]!.get('.withdraw').attributes('aria-label')).toBe('Anfrage zurücknehmen: Hecht')
+  expect(rows[1]!.get('[data-test="row-action"]').attributes('aria-label')).toBe('Änderungen veröffentlichen: Aal')
+  await rows[0]!.get('.withdraw').trigger('click')
+  await flushPromises()
+  expect(document.activeElement?.id).toBe('row-e3')
+  wrapper.unmount()
 })

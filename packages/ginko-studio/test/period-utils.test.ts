@@ -31,7 +31,9 @@ describe('periodDays', () => {
     ['de', '2026-11-30', '2026-12-06', '30. Nov.\u2009–\u20096. Dez.'],
     ['en', '2026-11-23', '2026-11-29', 'Nov 23\u2009–\u200929'],
     ['en', '2026-11-30', '2026-12-06', 'Nov 30\u2009–\u2009Dec 6'],
+    // F9: a week that reaches into another year than the site's day names the year.
+    ['de', '2026-12-28', '2027-01-03', '28. Dez. 2026\u2009–\u20093. Jan. 2027'],
   ])('%s %s to %s', (locale, start, end, expected) => {
-    expect(periodDays({ start, end }, locale)).toBe(expected)
+    expect(periodDays({ start, end }, locale, '2026-11-26')).toBe(expected)
   })
 })

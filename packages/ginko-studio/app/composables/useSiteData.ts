@@ -42,6 +42,8 @@ export interface Entry {
    * cause as a catalog message, which the editor words (R15).
    */
   stopped?: NonNullable<StatusInput['stopped']> & { cause?: StoredMsg }
+  /** Its requests that wait (entries.get and entries.single, server lib/list.ts rowRequest): who asked only for an approver and the asker. */
+  requests?: StatusInput['requests']
   /**
    * Its changes with an end that hold today (entries.ofBricks, slice 6): the days of their time of today, the name, the
    * values, and `lift` when the person may lift one (`task`: the task the cancel sends, for staff).

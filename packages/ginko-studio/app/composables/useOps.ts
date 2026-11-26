@@ -379,8 +379,8 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
           if (!('dated' in result)) return { proposal: undefined, rev: result.rev, unchanged: true as const }
           const today = args.timeZone === undefined ? args.from : todayIn(args.timeZone)
           const first = yearlyDays && occurrence({ from: args.from, until: args.until, yearly: true }, today)
-          // `first` carries its year when the next time starts in another calendar year than today (round N8).
-          const firstText = (day: string) => (day.slice(0, 4) === today.slice(0, 4) ? dayText(day) : format.date(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
+          // `first` carries its year when the next time starts in another calendar year than today (round N8, F9).
+          const firstText = (day: string) => dayWords(day, format, today)
           const days = first && yearlyDays ? (first.from <= today ? t(`dated.liveYearly${yearlyOne}Today`, yearlyDays) : t(`dated.liveYearly${yearlyOne}`, { ...yearlyDays, first: firstText(first.from) }))
             : args.until === undefined ? liveText({ from: args.from })
             : args.until !== args.from ? t('dated.liveFromUntil', { date: dayText(args.from), until: dayText(args.until) })
@@ -405,10 +405,10 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
      * One press of a period task (`repeats`, rule 3): the server finds or makes the period's entry and puts it online, or
      * makes a request. The message names the week by its days. `seen`: the entry the sheet showed and its rev, or null.
      */
-    async savePeriod(args: { task: string; period: string; end: string; fields: Record<string, Json | null>; seen: { entry: string; rev: number; lifeRev: number } | null; op: string }) {
+    async savePeriod(args: { task: string; period: string; end: string; fields: Record<string, Json | null>; seen: { entry: string; rev: number; lifeRev: number } | null; op: string; timeZone?: string }) {
       try {
         const result = await savePeriod.mutate({ site: site.value, opId: args.op, task: args.task, period: args.period, fields: args.fields, seen: args.seen })
-        const days = { days: periodDays({ start: args.period, end: args.end }, language.value) }
+        const days = { days: periodDays({ start: args.period, end: args.end }, language.value, args.timeZone === undefined ? args.period : todayIn(args.timeZone)) }
         if (isProposal(result)) {
           show(t('period.sent', days))
           return { proposal: result.proposal }

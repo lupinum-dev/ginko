@@ -802,7 +802,7 @@ describe('"Gilt ab" of a task that asks for the day (D131)', () => {
     datedRows.value = [{ id: 'd1', from: '2099-03-05', fields: ['title'], values: { title: 'Später' }, by: null, at: 0, changedSince: [] }]
     const wrapper = mountAsk()
     await ready(wrapper)
-    expect(wrapper.get('[data-test="dated-waiting"]').text()).toBe('Ab Donnerstag, 5. März: Titel.')
+    expect(wrapper.get('[data-test="dated-waiting"]').text()).toBe('Ab Donnerstag, 5. März 2099: Titel.')
     wrapper.unmount()
   })
 
@@ -909,7 +909,7 @@ describe('"Gilt ab" of a task that asks for the day (D131)', () => {
     })
     answer({ data: {} })
     await flushPromises()
-    expect(wrapper.get('[data-test="dated-waiting"]').text()).toBe('Ab Donnerstag, 5. März: Titel.')
+    expect(wrapper.get('[data-test="dated-waiting"]').text()).toBe('Ab Donnerstag, 5. März 2099: Titel.')
     wrapper.unmount()
   })
 

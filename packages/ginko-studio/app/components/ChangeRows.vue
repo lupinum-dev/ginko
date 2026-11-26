@@ -17,7 +17,7 @@ import { labelOf, type Schema } from '@lupinum/ginko/internal'
 import { opErrorOf } from '../composables/useOps'
 import { useTextOf } from '../composables/useTextOf'
 import { byText, whoText } from '../utils/who'
-import { msToZoned, whenClock, whenFull } from '../utils/when'
+import { msToZoned, whenClock, whenFull, yearUnless } from '../utils/when'
 import { Badge } from '@studio/components/ui/badge'
 import { Button } from '@studio/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@studio/components/ui/dropdown-menu'
@@ -70,7 +70,7 @@ const days = computed(() => {
     let group = groups.at(-1)
     if (group?.key !== key) {
       const label = key === today ? t('history.today') : key === yesterday ? t('history.yesterday')
-        : format.date(change.at, { timeZone: zone(), weekday: 'long', day: 'numeric', month: 'long', ...(key.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) })
+        : format.date(change.at, { timeZone: zone(), weekday: 'long', day: 'numeric', month: 'long', ...yearUnless(key, today) })
       group = { key, label, rows: [] }
       groups.push(group)
     }

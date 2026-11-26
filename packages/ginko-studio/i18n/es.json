@@ -458,7 +458,7 @@
     },
     "status": {
       "draft": "Borrador",
-      "ended": "terminado",
+      "ended": "Terminado",
       "until": "hasta {date}",
       "untilToday": "hasta hoy",
       "noEnd": "sin fecha de fin",
@@ -474,7 +474,8 @@
       "endsOn": "Hasta el {date}",
       "notPublished": "No publicado",
       "changeStopped": "El cambio no se aplicó",
-      "expired": "Terminado el {date}"
+      "expired": "Terminado el {date}",
+      "yesFor": "Sí para {when}"
     },
     "quick": {
       "nothingForYou": "Todavía no tienes tareas aquí. Pide los permisos que necesitas a la persona que te invitó.",
@@ -775,7 +776,8 @@
       "look": "Verlo",
       "withdraw": "Retirar la solicitud",
       "end": "Cambiar la fecha de fin",
-      "fix": "Corregirlo"
+      "fix": "Corregirlo",
+      "named": "{action}: {title}"
     }
   },
   "editor": {

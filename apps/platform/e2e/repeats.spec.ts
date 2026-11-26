@@ -106,8 +106,8 @@ test('2. the owner enters next week ahead; the running week on the page does not
   await owner.page.goto('/s/restaurant/all/lunch', { waitUntil: 'networkidle' })
   const rows = owner.page.locator('main ol > li')
   await expect(rows.first().getByRole('link').first()).toHaveText(PERIOD_LINE)
-  await expect(rows.first()).not.toContainText('vorbei')
-  await expect(rows.nth(1)).toContainText('vorbei')
+  await expect(rows.first()).not.toContainText('Vorbei')
+  await expect(rows.nth(1)).toContainText('Vorbei')
   // "Neu" offers the free week only: this week, since next week has its entry now.
   await owner.page.getByRole('link', { name: 'Neu', exact: true }).click()
   const pick = owner.page.locator('[data-test="period-pick"]')

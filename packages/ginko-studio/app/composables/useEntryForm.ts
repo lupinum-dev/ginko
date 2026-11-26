@@ -342,7 +342,7 @@ export function useEntryForm(o: EntryFormOptions) {
         if (seen && !roots.length && !draftShown) return true
         const fields = Object.fromEntries(roots.map((k) => [k, submitted[k] ?? null]))
         const sent = { task: period.task, period: period.start, fields, seen }
-        const result = await ops.savePeriod({ ...sent, end: period.end, op: opFor(sent) })
+        const result = await ops.savePeriod({ ...sent, end: period.end, op: opFor(sent), timeZone: o.timeZone?.() })
         if (result.proposal !== undefined) waiting.value = true
         else {
           if (!seen && result.entry !== undefined) {

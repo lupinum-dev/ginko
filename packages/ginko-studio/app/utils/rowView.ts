@@ -1,9 +1,12 @@
 // One entry as a row shows it (design V2 5.13 part 1, checkpoint 4 slice 1): its badges and its first action, from the
-// one status (`statusOf`, D113). Pure: the list, Today and Changes read the same answer for the same entry.
+// one status (`statusOf`, D113). Pure: it reads no clock and no store, so the list, the editor, Today and Changes read
+// the same answer for the same entry.
 import type { EntryStatus, Waiting } from '@lupinum/ginko/internal'
-import { dayMonth, shortDay, whenText, type Words } from './when'
+import { dayMonth, whenText, type Words } from './when'
 
 export interface RowBadge {
+  /** Stable among the row's badges (Vue's `:key`): the state, or the kind and place of the waiting thing. */
+  key: string
   text: string
   /** The Badge variant: a state is always a word, the tint only supports it. */
   tone: 'success' | 'soft' | 'info' | 'warning'
@@ -24,59 +27,75 @@ export interface RowViewer {
   approver: boolean
   /** The site's time zone, for the time of a plan. */
   timeZone: string
+  /** The site's day: a day of another year names its year (F9). */
+  today: string
   /** The last day an ended entry was shown; absent when the row says only that it is over (a period, a date range). */
   endedOn?: string
-  /** The brick has an end field to change (`showUntil.field`); a period entry ends with its period and has none. */
-  endField?: boolean
+  /** The brick has an end field the editor shows (`showUntil`, no `repeats`): only then "Bis …" and the end action (F1). */
+  endEditable?: boolean
+  /** The person may change the entry (publish, its day, fix a stop) and its end field (F7, from `allAccess`). */
+  canEdit?: boolean
+  canEditEnd?: boolean
 }
 
 type Kind = Waiting['kind']
-/** The order of R5: the first waiting thing of this order gives the first action and the second badge. */
-const FIRST: readonly Kind[] = ['stopped', 'request', 'planned', 'unpublished', 'change', 'ends']
+/** The order of R5: the badges after the state, and the first one gives the action. */
+const ORDER: readonly Kind[] = ['stopped', 'request', 'planned', 'unpublished', 'change', 'ends']
 
 const ASKED = { save: 'site.status.changesAsked', publish: 'site.status.changesAsked', unpublish: 'site.status.unpublishAsked', remove: 'site.status.removeAsked', add: 'site.status.publishAsked' } as const
 
 /**
- * The badges (at most two: what visitors see, then the first thing that waits) and the first action of a row. A draft's
- * own stop, plan or publish request is its first badge; an online or ended entry's first badge says that it is online or
- * since when it ended.
+ * The badges and the first action of a row: what visitors see, then one badge per waiting thing in the order of R5
+ * (F6). A draft's own stop, plan or publish request stands in for "Entwurf"; a stop of one of its dated changes does
+ * not (F5). Without an end field there is no "Bis …" (F1).
  */
 export function rowView(status: EntryStatus, viewer: RowViewer, { t, format }: Words): { badges: RowBadge[]; action?: RowAction } {
-  const first = FIRST.map((kind) => status.waiting.find((w) => w.kind === kind)).find((w) => w !== undefined)
-  const badgeOf = (w: Waiting): RowBadge => {
+  const day = (d: string) => dayMonth(d, format, viewer.today)
+  const when = (ms: number) => whenText(ms, viewer.timeZone, format, viewer.today)
+  const waiting = ORDER.flatMap((kind) => status.waiting.filter((w) => w.kind === kind && (kind !== 'ends' || viewer.endEditable)))
+  const textOf = (w: Waiting): Omit<RowBadge, 'key'> => {
     switch (w.kind) {
-      case 'stopped': return w.change ? { text: t('site.status.changeStopped'), tone: 'warning' } : { text: t('site.status.notPublished'), tone: 'warning' }
-      case 'request': return { text: t(status.now === 'draft' && w.op === 'publish' ? 'site.status.publishAsked' : ASKED[w.op]), tone: 'warning' }
-      case 'planned': return { text: t('site.status.planned', { when: whenText(w.at, viewer.timeZone, format) }), tone: 'info' }
+      case 'stopped': return { text: t(w.change ? 'site.status.changeStopped' : 'site.status.notPublished'), tone: 'warning' }
+      case 'request':
+        if (w.yesAt !== undefined) return { text: t('site.status.yesFor', { when: when(w.yesAt) }), tone: 'info' }
+        return { text: t(status.now === 'draft' && w.op === 'publish' ? 'site.status.publishAsked' : ASKED[w.op]), tone: 'warning' }
+      case 'planned': return { text: t('site.status.planned', { when: when(w.at) }), tone: 'info' }
       case 'unpublished': return { text: t('site.status.changes'), tone: 'warning' }
       case 'change': return w.until
-        ? { text: t('site.status.changesBetween', { from: dayMonth(w.from, format), until: dayMonth(w.until, format) }), tone: 'info' }
-        : { text: t('site.status.changesFrom', { when: shortDay(w.from, format) }), tone: 'info' }
-      case 'ends': return { text: t('site.status.endsOn', { date: dayMonth(w.on, format) }), tone: 'soft' }
+        ? { text: t('site.status.changesBetween', { from: day(w.from), until: day(w.until) }), tone: 'info' }
+        : { text: t('site.status.changesFrom', { when: day(w.from) }), tone: 'info' }
+      case 'ends': return { text: t('site.status.endsOn', { date: day(w.on) }), tone: 'soft' }
     }
   }
-  // A draft's stop, plan or publish request stands in for "Draft"; a change of a draft still shows beside it.
-  const ownOfDraft = status.now === 'draft' && first && (first.kind === 'stopped' || first.kind === 'planned' || first.kind === 'request') ? first : undefined
-  const now: RowBadge = status.now === 'online' ? { text: t('site.status.online'), tone: 'success' }
-    : status.now === 'ended' ? { text: viewer.endedOn ? t('site.status.expired', { date: dayMonth(viewer.endedOn, format) }) : t('site.status.ended'), tone: 'soft' }
-      : ownOfDraft ? badgeOf(ownOfDraft) : { text: t('site.status.draft'), tone: 'soft' }
-  const second = ownOfDraft ? FIRST.map((kind) => status.waiting.find((w) => w.kind === kind && w !== ownOfDraft)).find((w) => w !== undefined) : first
-  return { badges: second ? [now, badgeOf(second)] : [now], ...actionOf(status, first, viewer, t) }
+  const own = status.now === 'draft'
+    ? waiting.find((w) => (w.kind === 'stopped' && !w.change) || w.kind === 'planned' || (w.kind === 'request' && w.op === 'publish' && w.yesAt === undefined))
+    : undefined
+  const now: Omit<RowBadge, 'key'> = status.now === 'online' ? { text: t('site.status.online'), tone: 'success' }
+    : status.now === 'ended' ? { text: viewer.endedOn ? t('site.status.expired', { date: day(viewer.endedOn) }) : t('site.status.ended'), tone: 'soft' }
+      : own ? textOf(own) : { text: t('site.status.draft'), tone: 'soft' }
+  const badges = [{ key: 'now', ...now }, ...waiting.filter((w) => w !== own).map((w, i) => ({ key: `${w.kind}-${i}`, ...textOf(w) }))]
+  return { badges, ...actionOf(status, waiting[0], viewer, t) }
 }
 
-/** The first action of R5, first match wins. A plain online row or draft has none: the row link is "Edit". */
+/**
+ * The first action of R5, first match wins, and only one the person may use (F7). A plain online row or draft has
+ * none: the row link is "Edit". A plan that came from a yes has no day to change in the editor (F2).
+ */
 function actionOf(status: EntryStatus, first: Waiting | undefined, viewer: RowViewer, t: Words['t']): { action?: RowAction } {
-  const open = (to: 'publish' | 'day' | 'end' | 'fix', label: `site.action.${'fix' | 'day' | 'end' | 'publish'}`, needed = false) => ({ action: { kind: 'open' as const, do: to, label: t(label), needed } })
-  if (first?.kind === 'stopped') return open('fix', 'site.action.fix', true)
+  const open = (to: 'publish' | 'day' | 'end' | 'fix', label: `site.action.${'fix' | 'day' | 'end' | 'publish'}`, may: boolean | undefined, needed = false) =>
+    (may ? { action: { kind: 'open' as const, do: to, label: t(label), needed } } : {})
+  const review = () => (viewer.approver ? { action: { kind: 'review' as const, label: t('site.action.look'), needed: true as const } } : {})
+  if (first?.kind === 'stopped') return open('fix', 'site.action.fix', viewer.canEdit, true)
   if (first?.kind === 'request') {
-    if (viewer.approver) return { action: { kind: 'review', label: t('site.action.look'), needed: true } }
-    // Another staff member learns that a request waits, and nothing more (R3).
-    return first.mine ? { action: { kind: 'withdraw', request: first.id, label: t('site.action.withdraw') } } : {}
+    // The asker takes an open request back, also an owner who asked (through the agent door); another staff member
+    // learns that a request waits, and nothing more (R3).
+    if (first.mine && first.id && first.yesAt === undefined) return { action: { kind: 'withdraw', request: first.id, label: t('site.action.withdraw') } }
+    return review()
   }
-  if (first?.kind === 'planned') return open('day', 'site.action.day')
-  if (status.now === 'ended') return viewer.endField ? open('end', 'site.action.end') : {}
-  if (first?.kind === 'unpublished') return open('publish', 'site.action.publish')
-  if (first?.kind === 'change') return open('day', 'site.action.day')
-  if (first?.kind === 'ends' && viewer.endField) return open('end', 'site.action.end')
+  if (first?.kind === 'planned') return first.request ? review() : open('day', 'site.action.day', viewer.canEdit)
+  if (status.now === 'ended') return viewer.endEditable ? open('end', 'site.action.end', viewer.canEditEnd) : {}
+  if (first?.kind === 'unpublished') return open('publish', 'site.action.publish', viewer.canEdit)
+  if (first?.kind === 'change') return open('day', 'site.action.day', viewer.canEdit)
+  if (first?.kind === 'ends') return open('end', 'site.action.end', viewer.canEditEnd)
   return {}
 }

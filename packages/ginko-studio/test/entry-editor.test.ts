@@ -337,7 +337,7 @@ test('the offer of a local copy planned for a day names the day', async () => {
     global: { stubs: { EntryFields: true, PreviewPane: true, NuxtLink: true } },
   })
   await flushPromises()
-  expect(wrapper.get('[data-test="local-planned-from"]').text()).toBe('Die Eingaben waren ab Sonntag, 6. Dezember geplant. Den Tag musst du hier neu wählen.')
+  expect(wrapper.get('[data-test="local-planned-from"]').text()).toBe('Die Eingaben waren ab Sonntag, 6. Dezember 2099 geplant. Den Tag musst du hier neu wählen.')
   wrapper.unmount()
   localStorage.clear()
 })
@@ -641,7 +641,9 @@ describe('the footer of a live entry with unpublished changes', () => {
   test.each([
     { name: 'live, nothing waiting', key: 'blog', entry: entryOf(), status: 'Online', save: 'Speichern', publish: false, discard: false, unpublish: true },
     { name: 'live with unpublished changes', key: 'blog', entry: entryOf({ pending: { since: at, at, fields: ['title'] } }), status: 'Änderungen nicht veröffentlicht', save: 'Speichern', publish: 'Veröffentlichen …', discard: true, unpublish: true },
-    { name: 'a change waiting for a later day', key: 'blog', entry: entryOf({ changes: [{ from: '2099-03-05', fields: ['title'] }] }), status: 'Änderungen ab Do., 5. März', save: 'Speichern', publish: false, discard: false, unpublish: true },
+    { name: 'a change waiting for a later day', key: 'blog', entry: entryOf({ changes: [{ from: '2099-03-05', fields: ['title'] }] }), status: 'Änderungen ab 5. März 2099', save: 'Speichern', publish: false, discard: false, unpublish: true },
+    // F3: the editor reads the entry's waiting requests (entries.get), as its row does.
+    { name: 'live with a waiting save request of someone else', key: 'blog', entry: entryOf({ requests: [{ op: 'save' }] }), status: 'Änderungen warten auf ein Ja', save: 'Speichern', publish: false, discard: false, unpublish: true },
     { name: 'a draft', key: 'blog', entry: entryOf({ state: 'draft' }), status: 'Entwurf', save: 'Entwurf speichern', publish: 'Veröffentlichen …', discard: false, unpublish: false },
     { name: 'a single, nothing waiting', key: 'contact', entry: entryOf({ brick: 'contact', kind: 'single' }), status: 'Online', save: 'Speichern', publish: false, discard: false, unpublish: false },
     { name: 'a single with unpublished changes', key: 'contact', entry: entryOf({ brick: 'contact', kind: 'single', pending: { since: at, at, fields: ['title'] } }), status: 'Änderungen nicht veröffentlicht', save: 'Speichern', publish: 'Veröffentlichen …', discard: true, unpublish: false },
@@ -652,7 +654,7 @@ describe('the footer of a live entry with unpublished changes', () => {
     expect(wrapper.get('[data-slot="badge"]').text()).toContain(status)
     expect(buttons(wrapper)).toContain(save)
     if (publish) expect(buttons(wrapper)).toContain(publish)
-    else expect(buttons(wrapper).some((b) => b.startsWith('Veröffentlichen') || b.startsWith('Zeitplan'))).toBe(false)
+    else expect(buttons(wrapper).some((b) => b.startsWith('Veröffentlichen') || b.startsWith('Plan ändern'))).toBe(false)
     expect(buttons(wrapper).includes('Änderungen verwerfen …')).toBe(discard)
     expect(buttons(wrapper).includes('Offline nehmen')).toBe(unpublish)
   })
@@ -849,6 +851,7 @@ test('an entry without a week when both weeks are entered says to open the week 
 // "Beheben" from the list does not learn why; and `?do=fix` left the focus at the top of the form.
 test('a stopped plan says why it did not go online, and ?do=fix puts the focus on the reason', async () => {
   vi.stubGlobal('useRoute', () => ({ query: { do: 'fix' } }))
+  vi.stubGlobal('useRouter', () => ({ replace: () => {} }))
   const at = Date.parse('2026-11-26T08:00:00Z')
   const stopped = { at, reason: { code: 'link', href: '/menu/fehlt' }, cause: { key: 'stopped.cause.link', params: { href: '/menu/fehlt' } } }
   const entry = { _id: 'e1', brick: 'blog', kind: 'item', order: 0, data: { title: { de: 'Herbstfest' } }, rev: 3, fieldRevs: {}, lifeRev: 2, prints: {}, state: 'draft', stopped } as const
@@ -859,8 +862,45 @@ test('a stopped plan says why it did not go online, and ?do=fix puts the focus o
   })
   await flushPromises()
   const notice = wrapper.get('#entry-stopped')
-  expect(notice.findAll('p').map((p) => p.text())).toEqual(['Nicht live gegangen', 'Geplant für 26. Nov., 09:00. Er verlinkt auf eine Seite, die es nicht gibt: /menu/fehlt'])
+  expect(notice.findAll('p').map((p) => p.text())).toEqual(['Nicht veröffentlicht', 'Geplant für 26. Nov., 09:00. Er verlinkt auf eine Seite, die es nicht gibt: /menu/fehlt'])
   expect(document.activeElement).toBe(notice.element)
   wrapper.unmount()
   vi.stubGlobal('useRoute', () => ({ query: {} }))
+})
+
+// Wrong behaviour caught (F8): `?do=` stays in the address, so a reload or Back does it again; "Tag ändern" puts the
+// focus on a change that holds today or on "Änderung aufheben" instead of the day button of the change the row named;
+// the end of a date range is not found, so the focus stays at the top.
+describe('?do= from a list row', () => {
+  const events = serializeSchema(defineSite({
+    site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
+    pages: { home: { de: '/' } },
+    bricks: { events: collection({ label: 'Termine', listing: { title: 'title' }, fields: { title: f.text('Titel'), when: f.daterange('Wann') }, showUntil: { field: 'when' } }) },
+  }))
+  // The notices as DatedNotices draws them: a change that holds today (also with a day button), then the waiting one.
+  const DatedNotices = { template: `<div data-test="dated-notices">
+    <div data-notice="h" data-from="2026-11-01" data-holds><button id="dated-day-h-open">Tage ändern</button></div>
+    <div data-notice="w" data-from="2099-03-05"><button id="dated-cancel-w-open">Änderung aufheben</button><button id="dated-day-w-open">Tag ändern</button></div>
+  </div>` }
+  test.each([
+    ['day', { changes: [{ from: '2099-03-05', fields: ['title'] }] }, 'dated-day-w-open'],
+    ['end', {}, 'f-when-to'],
+    // Nothing waits any more: the focus stays where it was.
+    ['day', {}, undefined],
+  ])('?do=%s', async (wanted, extra, focused) => {
+    const replace = vi.fn()
+    vi.stubGlobal('useRoute', () => ({ query: { do: wanted, lang: 'de' } }))
+    vi.stubGlobal('useRouter', () => ({ replace }))
+    const entry = { _id: 'e1', brick: 'events', kind: 'item', order: 0, data: { title: { de: 'Herbstfest' }, when: { from: '2099-01-01', to: '2099-12-31' } }, rev: 3, fieldRevs: {}, lifeRev: 2, prints: {}, ...extra } as const
+    const wrapper = mount(EntryEditor, {
+      attachTo: document.body,
+      props: { site: { slug: 'restaurant', url: 'https://restaurant.test', previewOrigins: [], schemaRev: 1, contentRev: 1, name: 'Restaurant' }, schema: events, brickKey: 'events', brick: events.bricks.events!, entry, canRemove: false },
+      global: { stubs: { EntryFields: { template: '<div><input id="f-when-from"><input id="f-when-to"></div>' }, PreviewPane: true, NuxtLink: true, DatedNotices } },
+    })
+    await flushPromises()
+    expect(document.activeElement?.id || undefined).toBe(focused)
+    expect(replace).toHaveBeenCalledWith({ query: { lang: 'de' } })
+    wrapper.unmount()
+    vi.stubGlobal('useRoute', () => ({ query: {} }))
+  })
 })

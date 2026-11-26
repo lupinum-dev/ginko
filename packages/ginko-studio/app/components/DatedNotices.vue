@@ -129,7 +129,7 @@ function moveDays(n: Notice) {
 
 <template>
   <div v-if="notices.length" class="grid gap-2" data-test="dated-notices">
-    <div v-for="n in notices" :key="n.id" class="grid gap-2 rounded-md bg-warning/10 px-3 py-2.5" role="status" :data-notice="n.id" :data-stopped="n.stopped || undefined">
+    <div v-for="n in notices" :key="n.id" class="grid gap-2 rounded-md bg-warning/10 px-3 py-2.5" role="status" :data-notice="n.id" :data-stopped="n.stopped || undefined" :data-from="n.from" :data-holds="n.holds || undefined" :data-yearly="n.yearly || undefined">
       <p class="font-semibold text-warning [overflow-wrap:anywhere]">{{ n.text }}</p>
       <p v-if="n.since" class="text-sm text-warning">{{ n.since }}</p>
       <p v-if="n.line" class="text-sm text-warning" :data-test="n.line.test">{{ n.line.text }}</p>

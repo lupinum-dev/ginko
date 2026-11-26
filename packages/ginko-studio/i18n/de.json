@@ -458,7 +458,7 @@
     },
     "status": {
       "draft": "Entwurf",
-      "ended": "vorbei",
+      "ended": "Vorbei",
       "until": "bis {date}",
       "untilToday": "bis heute",
       "noEnd": "ohne Ablauf",
@@ -474,7 +474,8 @@
       "endsOn": "Bis {date}",
       "notPublished": "Nicht veröffentlicht",
       "changeStopped": "Änderung nicht übernommen",
-      "expired": "Beendet am {date}"
+      "expired": "Beendet am {date}",
+      "yesFor": "Ja für {when}"
     },
     "quick": {
       "nothingForYou": "Für dich gibt es hier noch keine Aufgaben. Frag die Person, die dich eingeladen hat, nach den passenden Rechten.",
@@ -775,7 +776,8 @@
       "look": "Ansehen",
       "withdraw": "Anfrage zurücknehmen",
       "end": "Enddatum ändern",
-      "fix": "Beheben"
+      "fix": "Beheben",
+      "named": "{action}: {title}"
     }
   },
   "editor": {

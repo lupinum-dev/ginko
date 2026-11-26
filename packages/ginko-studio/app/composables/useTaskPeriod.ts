@@ -32,7 +32,7 @@ export function useTaskPeriod(o: TaskPeriodOptions) {
   /** The period's entry was online when the sheet opened: once it is a draft, someone took it offline meanwhile. */
   const wasOnline = ref(false)
   /** The period line under the title, by its days: "Woche vom 30. Nov. bis 6. Dez." */
-  const periodLine = computed(() => (sheetPeriod.value ? t('period.week', { days: periodDays(sheetPeriod.value, uiLocale.value) }) : ''))
+  const periodLine = computed(() => (sheetPeriod.value ? t('period.week', { days: periodDays(sheetPeriod.value, uiLocale.value, today.value) }) : ''))
   /** The sheet no longer edits the entry it opened on: its input went to the new period, or to a new entry after "Neu eintragen". */
   const movedOn = ref(false)
   /** The line of a form that starts from the earlier week: "Übernommen von der Woche vom 23. bis 29. Nov. …". */
@@ -41,7 +41,7 @@ export function useTaskPeriod(o: TaskPeriodOptions) {
     // The site's week names the period, as in the list.
     const period = props.copyFrom && repeats ? entryPeriod(repeats, props.schema.week, props.copyFrom.data) : undefined
     if (!copied.value || !period) return ''
-    return t(thisPeriod.value ? 'period.copiedThis' : 'period.copiedNext', { days: periodDays(period, uiLocale.value) })
+    return t(thisPeriod.value ? 'period.copiedThis' : 'period.copiedNext', { days: periodDays(period, uiLocale.value, today.value) })
   })
   /** State C/D, the offline column: the press saves and publishes again, and the button says so. */
   const wentOffline = computed(() => isPeriod.value && !movedOn.value && ((wasOnline.value && props.entry?.state === 'draft') || !!form.periodOffline.value))
@@ -68,7 +68,7 @@ export function useTaskPeriod(o: TaskPeriodOptions) {
   /** The period the clock gave when the sheet opened or took its input over: a later one means the period turned. */
   const periodAtOpen = ref(periodNow.value?.start)
   const turned = computed(() => isPeriod.value && (form.periodTurned.value || (!!periodNow.value && periodNow.value.start !== periodAtOpen.value)))
-  const turnedLine = computed(() => (turned.value && sheetPeriod.value ? t('period.turned', { days: periodDays(sheetPeriod.value, uiLocale.value) }) : ''))
+  const turnedLine = computed(() => (turned.value && sheetPeriod.value ? t('period.turned', { days: periodDays(sheetPeriod.value, uiLocale.value, today.value) }) : ''))
   /** "Für die neue Woche übernehmen": the input stays, the period line and the press move to the period that runs now. */
   function takeOverPeriod() {
     // The server's word when it refused the press: this device's clock may be the one that is wrong.

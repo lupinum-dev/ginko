@@ -69,7 +69,7 @@ const canCreate = computed(() => !!access.value && (access.value.all || !!access
 const repeats = computed(() => repeatsOf(brick.value))
 const rowTitle = (row: Row) => {
   const period = repeats.value && s.schema.value ? entryPeriod(repeats.value, s.schema.value.week, row.dates as Record<string, unknown>) : undefined
-  if (period) return t('period.week', { days: periodDays(period, uiLocale.value) })
+  if (period) return t('period.week', { days: periodDays(period, uiLocale.value, s.today.value) })
   return row.title ?? (brick.value ? shown(brick.value.label) : '')
 }
 // "Neu" offers a free period (the running or the coming one without an entry); with none it says why instead.
@@ -102,13 +102,18 @@ const views = computed(() => {
   const out = new Map<string, ReturnType<typeof rowView>>()
   if (!site || !b) return out
   const words = { t, format }
-  const endField = b.kind === 'collection' && !!b.showUntil?.field
+  // The end field the editor shows (F1): a week's entry ends with its week and has none. The rights come from the same
+  // `tasksFor` as the editor (F7), so no button leads to a form the person may not change.
+  const end = b.kind === 'collection' && !repeats.value ? b.showUntil?.field : undefined
   const overOnly = !!repeats.value || (b.kind === 'collection' && !!b.showUntil && b.fields[b.showUntil.field]?.type === 'daterange')
+  const may = access.value
+  const canEdit = !!may && (may.all || !!may.save)
+  const canEditEnd = !!end && !!may && (may.all || (may.fields ?? []).includes(end))
   for (const row of rows.value) {
     const st = rowStatus(row)
     if (!st) continue
     const endedOn = st.now === 'ended' && !overOnly ? shownUntil(b, row.dates, site.week) : undefined
-    out.set(row._id, rowView(st, { approver: s.isManager.value, timeZone: site.timeZone, endField, ...(endedOn ? { endedOn } : {}) }, words))
+    out.set(row._id, rowView(st, { approver: s.isManager.value, timeZone: site.timeZone, today: s.today.value, endEditable: !!end, canEdit, canEditEnd, ...(endedOn ? { endedOn } : {}) }, words))
   }
   return out
 })
@@ -118,6 +123,9 @@ const actionsOf = (row: Row) => {
   const action = views.value.get(row._id)?.action
   return action ? [action] : []
 }
+
+/** After "Anfrage zurücknehmen" the button goes; the focus goes to the row's title link, not to the page (F12). */
+const focusRow = (id: string) => nextTick(() => document.getElementById(`row-${id}`)?.focus())
 
 const moving = ref(false)
 async function move(row: Row, by: -1 | 1) {
@@ -179,21 +187,24 @@ const ops = useOps(s.slug)
           <!-- The title is the row's one link (its name is the title) and covers the row; badges and arrows sit above it. -->
           <li v-for="(e, i) in rows" :key="e._id" class="group/row relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 min-[900px]:min-h-13 min-[900px]:py-2.5 hover:bg-foreground/[0.03] focus-within:bg-foreground/[0.03] min-[900px]:flex-nowrap" :data-dim="(rowStatus(e)?.now ?? 'online') !== 'online' || undefined">
             <div class="min-w-0 flex-1">
-              <NuxtLink :to="`/s/${s.slug.value}/all/${key}/${e._id}`" class="line-clamp-2 font-medium text-foreground no-underline outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/80 focus-visible:after:ring-inset group-data-dim/row:font-normal group-data-dim/row:text-muted-foreground min-[900px]:text-sm">{{ rowTitle(e) }}</NuxtLink>
+              <NuxtLink :id="`row-${e._id}`" :to="`/s/${s.slug.value}/all/${key}/${e._id}`" class="line-clamp-2 font-medium text-foreground no-underline outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/80 focus-visible:after:ring-inset group-data-dim/row:font-normal group-data-dim/row:text-muted-foreground min-[900px]:text-sm">{{ rowTitle(e) }}</NuxtLink>
               <span v-if="listingDetail(brick, e.dates, s.main.value, { t, format, currency: currency() })" class="block text-[13px] text-muted-foreground tabular-nums">{{ listingDetail(brick, e.dates, s.main.value, { t, format, currency: currency() }) }}</span>
+              <!-- The badges wrap as a group under the title, and a long one wraps inside itself: none is ever cut off (F6). -->
+              <div class="relative mt-1 flex flex-wrap items-center gap-1.5">
+                <Badge v-for="b in views.get(e._id)?.badges ?? []" :key="b.key" :variant="b.tone" class="h-auto max-w-full whitespace-normal">{{ b.text }}</Badge>
+                <TranslationBadges
+                  v-for="g in e.gaps" :key="g.locale" :locale="g.locale" :missing="g.missing" :outdated="g.outdated"
+                  :to="`/s/${s.slug.value}/all/${key}/${e._id}?lang=${g.locale}`" :label="t('basics.translation.open', { title: rowTitle(e), language: languageName(g.locale, uiLocale) })"
+                />
+              </div>
             </div>
-            <!-- Below 900 px the badges and the first action move under the title, so two badges never squeeze the name. -->
-            <div class="relative flex flex-wrap items-center gap-1.5 max-[899px]:order-last max-[899px]:basis-full min-[900px]:justify-end">
-              <Badge v-for="b in views.get(e._id)?.badges ?? []" :key="b.text" :variant="b.tone">{{ b.text }}</Badge>
-              <TranslationBadges
-                v-for="g in e.gaps" :key="g.locale" :locale="g.locale" :missing="g.missing" :outdated="g.outdated"
-                :to="`/s/${s.slug.value}/all/${key}/${e._id}?lang=${g.locale}`" :label="t('basics.translation.open', { title: rowTitle(e), language: languageName(g.locale, uiLocale) })"
-              />
-              <!-- The first action (R5, R6): a border button when the row waits for a person, a plain one for a choice. -->
+            <!-- The first action (R5, R6): a border button when the row waits for a person, a plain one for a choice. Its name
+                 says the row (F12). Below 900 px it moves under the badges. -->
+            <div v-if="actionsOf(e).length" class="relative flex items-center max-[899px]:order-last max-[899px]:basis-full">
               <template v-for="a in actionsOf(e)" :key="a.kind">
-                <ProposalWithdraw v-if="a.kind === 'withdraw'" :proposal="a.request" :label="a.label" />
+                <ProposalWithdraw v-if="a.kind === 'withdraw'" :proposal="a.request" :label="a.label" :aria-label="t('site.action.named', { action: a.label, title: rowTitle(e) })" @withdrawn="focusRow(e._id)" />
                 <Button v-else as-child :variant="a.needed ? 'outline' : 'ghost'" class="h-11 min-[900px]:h-9" data-test="row-action">
-                  <NuxtLink :to="a.kind === 'review' ? `/s/${s.slug.value}/review` : `/s/${s.slug.value}/all/${key}/${e._id}?do=${a.do}`">{{ a.label }}</NuxtLink>
+                  <NuxtLink :to="a.kind === 'review' ? `/s/${s.slug.value}/review` : `/s/${s.slug.value}/all/${key}/${e._id}?do=${a.do}`" :aria-label="t('site.action.named', { action: a.label, title: rowTitle(e) })">{{ a.label }}</NuxtLink>
                 </Button>
               </template>
             </div>

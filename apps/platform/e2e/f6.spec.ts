@@ -146,7 +146,7 @@ test.describe('Dateien', () => {
 
     // Lunch is a collection with an entry per week: the newest week's entry takes the PDF.
     await open(page, '/s/restaurant/all/lunch')
-    await page.locator('main ol > li').first().getByRole('link').first().click()
+    await page.locator('main ol > li').first().getByRole('link', { name: /^Woche vom / }).click()
     await page.waitForURL(/\/s\/restaurant\/all\/lunch\/[^/]+$/)
     const entryPage = new URL(page.url()).pathname
     await pickFromLibrary(page, pdf)

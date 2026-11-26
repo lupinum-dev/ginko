@@ -8,6 +8,7 @@ import { opErrorOf } from '../composables/useOps'
 import { useToast } from '../composables/useToast'
 
 const props = defineProps<{ proposal: string; label?: string }>()
+const emit = defineEmits<{ withdrawn: [] }>()
 const { t } = useI18n()
 const { show } = useToast()
 const withdraw = useConvexMutation(api.proposals.withdraw)
@@ -16,6 +17,7 @@ async function run() {
   try {
     await withdraw.mutate({ proposal: props.proposal })
     show(t('history.withdrawn'))
+    emit('withdrawn')
   } catch (e) {
     show(opErrorOf(e).message, { tone: 'err' })
   }

@@ -458,7 +458,7 @@
     },
     "status": {
       "draft": "Brouillon",
-      "ended": "terminé",
+      "ended": "Terminé",
       "until": "jusqu’au {date}",
       "untilToday": "jusqu’à aujourd’hui",
       "noEnd": "sans date de fin",
@@ -474,7 +474,8 @@
       "endsOn": "Jusqu’au {date}",
       "notPublished": "Non publié",
       "changeStopped": "La modification n’a pas pris effet",
-      "expired": "Terminé le {date}"
+      "expired": "Terminé le {date}",
+      "yesFor": "Oui pour {when}"
     },
     "quick": {
       "nothingForYou": "Il n’y a pas encore de tâches pour vous ici. Demandez à la personne qui vous a invité les droits dont vous avez besoin.",
@@ -775,7 +776,8 @@
       "look": "Voir",
       "withdraw": "Retirer la demande",
       "end": "Changer la date de fin",
-      "fix": "Corriger"
+      "fix": "Corriger",
+      "named": "{action} : {title}"
     }
   },
   "editor": {
