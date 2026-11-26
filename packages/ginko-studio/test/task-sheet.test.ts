@@ -1595,6 +1595,29 @@ describe('"Gilt ab" and "Gilt bis" of a task with an end (slice 3)', () => {
     wrapper.unmount()
   })
 
+  // Slice 6 Part C, the keyboard of the same sheet. Wrong behaviour caught: Escape in the reason line sent the press,
+  // dropped a typed reason without asking, or reached the browser as a close request instead of closing the sheet.
+  test('Escape in the reason line of a today-only task sends nothing: it closes an untouched sheet, and asks first about a typed reason', async () => {
+    const untouched = mountTask(3)
+    answer({ data: {} })
+    await flushPromises()
+    const first = escape(untouched.get('#sheet-name').element)
+    await flushPromises()
+    expect([first.defaultPrevented, untouched.emitted('close')?.length]).toEqual([true, 1])
+    untouched.unmount()
+
+    const typed = mountTask(3)
+    answer({ data: {} })
+    await flushPromises()
+    await typed.get('#sheet-name').setValue('Krankheit')
+    const key = escape(typed.get('#sheet-name').element)
+    await flushPromises()
+    expect([key.defaultPrevented, typed.text().includes('Änderungen verwerfen?'), typed.emitted('close')]).toEqual([true, true, undefined])
+    await press(typed, 'Verwerfen')
+    expect([typed.emitted('close')?.length, ops.saveEntry.mock.calls.length]).toEqual([1, 0])
+    typed.unmount()
+  })
+
   // Keep: a task that asks one day still has one day field and its labels (as built).
   test('a task that asks one day keeps one day field', async () => {
     const wrapper = mountTask(2)
