@@ -23,6 +23,10 @@ describe('hoursLine', () => {
     ['Monday, the rest day', hours(), at('2026-10-12T21:30:00Z'), { state: 'closed' }],
     // Slice 6: a closure is a dated change of `closed`; today's values hold it.
     ['closed today', hours({ closed: true }), at('2026-10-13T08:00:00Z'), { state: 'closed' }],
+    // Round Q-3. Wrong behaviour caught: the closure's reason (the name of its change, not in the values) is lost, or a
+    // rest day takes a reason it does not have.
+    ['closed today, with the name of the closure', hours({ closed: true }), at('2026-10-13T08:00:00Z', { reason: 'Wasserrohrbruch' }), { state: 'closed', reason: 'Wasserrohrbruch' }],
+    ['the rest day takes no reason', hours(), at('2026-10-12T21:30:00Z', { reason: 'Wasserrohrbruch' }), { state: 'closed' }],
     ['other hours of the day', hours({ exceptions: [{ _id: 'x1', when: { from: '2026-10-13', to: '2026-10-13' }, reason: 'Feier', from1: '11:00', to1: '15:00' }] }), at('2026-10-13T08:00:00Z'), { state: 'open', ranges: [['11:00', '15:00']] }],
     // 1 Nov 2026 (a Sunday) is All Saints' Day in Austria.
     ['a public holiday, closed', hours(), at('2026-11-01T08:00:00Z', { holidays: 'AT' }), { state: 'closed', holiday: { de: 'Allerheiligen', en: 'All Saints’ Day' } }],

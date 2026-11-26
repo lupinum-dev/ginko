@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { formatMoney } from '@lupinum/ginko'
+import { formatMoney, valuesOn } from '@lupinum/ginko'
 import { timesOf, weekdayNames, type Weekday } from '@lupinum/ginko-preset-gastro'
 
 const hours = useGinko('hours')
+const today = useGinkoToday()
+// Today's values (`valuesOn`): a season or a closure that holds today, also when the page was built before today.
+const week = computed(() => valuesOn(hours.value, today.value).data.week)
 // The week starts on Monday (`week` in ginko.config.ts).
 const days: Weekday[] = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su']
 const menu = useGinko('menu')
 const { language } = useI18n()
-// A dish turned off with "onMenu" is left out; one sold out today stays, marked. The values are today's, so a dish
-// marked "Gericht heute aus" in the Studio has `soldOut`.
-const dishes = computed(() => menu.value.items.filter((i) => i.data.onMenu !== false).map((i) => ({ ...i, soldOut: i.data.soldOut === true })))
+// Each dish with its values of today (`valuesOn`): one turned off with "onMenu" is left out; one marked "Gericht heute
+// aus" in the Studio stays, with `soldOut`.
+const dishes = computed(() => menu.value.items.map((i) => ({ ...i, data: valuesOn(i, today.value).data })).filter((i) => i.data.onMenu !== false).map((i) => ({ ...i, soldOut: i.data.soldOut === true })))
 const categories = [['starters', 'Starters'], ['soups', 'Soups'], ['mains', 'Mains'], ['desserts', 'Desserts'], ['drinks', 'Drinks']] as const
 useGinkoSeo({ title: 'Menu and opening hours' })
 </script>
@@ -21,7 +24,7 @@ useGinkoSeo({ title: 'Menu and opening hours' })
       <tbody>
         <tr v-for="day in days" :key="day">
           <th scope="row">{{ weekdayNames.en[day] }}</th>
-          <td>{{ hours.data.week[day].closed ? 'Closed' : timesOf(hours.data.week[day], 'and') }}</td>
+          <td>{{ week[day].closed ? 'Closed' : timesOf(week[day], 'and') }}</td>
         </tr>
       </tbody>
     </table>

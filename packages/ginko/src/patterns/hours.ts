@@ -244,6 +244,11 @@ export interface HoursLineContext {
    * the two differ the line is unknown rather than wrong.
    */
   holidays?: StoredHolidays
+  /**
+   * The name of the closure that holds today, which the values do not carry (`valuesOn(item, today).by.closed?.name`):
+   * a line closed by `closed` gives it as `reason`.
+   */
+  reason?: string
 }
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -259,11 +264,16 @@ function asHours(data: unknown): HoursData | undefined {
 
 /**
  * `hours` (the values of today of the single of `hours()`: a closure or a season that holds today is in them) today in
- * the site's time zone; see `HoursLine`.
+ * the site's time zone; see `HoursLine`. `ctx.reason` names a closure that holds today.
  */
 export function hoursLine(data: unknown, ctx: HoursLineContext): HoursLine {
   const hours = asHours(data)
   if (!hours) return { state: 'unknown' }
+  const line = lineToday(hours, ctx)
+  return line.state === 'closed' && hours.closed === true && ctx.reason ? { state: 'closed', reason: ctx.reason } : line
+}
+
+function lineToday(hours: HoursData, ctx: HoursLineContext): HoursLine {
   const today = todayIn(ctx.timeZone, ctx.now)
   if (ctx.holidays === undefined) {
     const [none, at] = [lineOn(hours, today, 'none'), lineOn(hours, today, 'AT')]

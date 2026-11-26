@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatMoney } from '@lupinum/ginko'
+import { formatMoney, valuesOn } from '@lupinum/ginko'
 
 const langOf = useGinkoLang()
 
@@ -13,9 +13,9 @@ function nextPriceLine(item: (typeof menu.value.items)[number]) {
   return next?.data.price && t('priceFrom', { date: format.date(next.from, { day: 'numeric', month: 'long' }), price: formatMoney(next.data.price, language.value) })
 }
 const order = ['starters', 'soups', 'mains', 'desserts', 'drinks']
-// Dishes taken off the menu (after their season) are left out; a dish sold out today stays, marked "heute aus".
-// The bundle's values are today's: a dish sold out today ("Gericht heute aus", a change for today) has `soldOut`.
-const onMenu = computed(() => menu.value.items.filter((i) => i.data.onMenu !== false).map((i) => ({ ...i, soldOut: i.data.soldOut === true })))
+// Each dish with its values of today (`valuesOn`, also from a bundle made before today): dishes taken off the menu
+// (after their season) are left out; a dish sold out today ("Gericht heute aus") stays, marked "heute aus".
+const onMenu = computed(() => menu.value.items.map((i) => ({ ...i, data: valuesOn(i, today.value).data })).filter((i) => i.data.onMenu !== false).map((i) => ({ ...i, soldOut: i.data.soldOut === true })))
 const groups = computed(() => order
   .map((key) => ({ key, title: labels.value.categories[key]!, items: onMenu.value.filter((i) => i.data.category === key) }))
   .filter((g) => g.items.length))

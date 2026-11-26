@@ -1,4 +1,5 @@
 // Synced from templates/_features/hours/app/composables/useHours.ts by `pnpm templates sync`. Edit the source, not this copy.
+import { valuesOn } from '@lupinum/ginko'
 import {
   calendarOfCountry, hoursLine, hoursOn, upcomingClosures, upcomingWeeks,
   type Closure, type DayHours, type HoursContext, type HoursData, type HoursItem, type Weekday,
@@ -36,10 +37,13 @@ export function useHours() {
   })
   const item = computed<HoursItem>(() => ({ data: data.value, upcoming: hours.value.upcoming, holding: hours.value.holding }))
   const ctx = computed<HoursContext>(() => ({ hours: item.value, country }))
+  /** Today's values, also from a bundle made before today (a cached page over midnight, a file site built last week),
+   *  with the change that gives each field (`by`: a closure's name, a season's days). */
+  const todays = computed(() => valuesOn(item.value, today.value))
 
   /** Today's opening spans (empty when closed). */
   const todayRule = computed(() => hoursOn(ctx.value, today.value))
-  const line = computed(() => withReason(hoursLine(data.value, { timeZone, now: new Date(now.value), holidays: calendarOfCountry(country) ?? 'none' }), todayRule.value))
+  const line = computed(() => hoursLine(todays.value.data, { timeZone, now: new Date(now.value), holidays: calendarOfCountry(country) ?? 'none', reason: todays.value.by.closed?.name }))
   const yesterday = computed(() => {
     const rule = hoursOn(ctx.value, plusDays(today.value, -1))
     return rule.closed ? [] : rule.times
@@ -58,9 +62,9 @@ export function useHours() {
    *  the season that holds (its name and this time's last day). */
   const week = computed(() => {
     const keys = [...KEYS.slice(firstDay - 1), ...KEYS.slice(0, firstDay - 1)]
-    const holding = (item.value.holding ?? []).find((h) => Object.hasOwn(h.data, 'week'))
-    const season = holding && { ends: holding.until, ...(holding.name ? { name: holding.name } : {}) }
-    return { season, days: keys.map((key) => ({ day: key, ...(data.value.week[key] ?? { closed: true }) } satisfies DayHours & { day: Weekday })) }
+    const by = todays.value.by.week
+    const season = by?.until !== undefined ? { ends: by.until, ...(by.name ? { name: by.name } : {}) } : undefined
+    return { season, days: keys.map((key) => ({ day: key, ...(todays.value.data.week[key] ?? { closed: true }) } satisfies DayHours & { day: Weekday })) }
   })
   /** Seasons and new hours that start within 120 days. */
   const comingWeeks = computed(() => upcomingWeeks(item.value, today.value, 120))
