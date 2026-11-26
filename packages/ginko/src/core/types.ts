@@ -367,7 +367,7 @@ export interface Schema {
 }
 
 export interface Issue {
-  /** Dotted path; list rows by `_id`, e.g. `days.k3Fd9aZ0qx.dish`; locales as last segment, e.g. `closedNote.en`. */
+  /** Dotted path; list rows by `_id`, e.g. `days.k3Fd9aZ0qx.dish`; locales as last segment, e.g. `note.en`. */
   path: string
   code: string
   /** Catalog key (`issues.tooLong`) and its parameters: translate with `coreMessage(locale, key, params)`. */

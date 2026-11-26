@@ -74,8 +74,8 @@ describe('hoursOn: the order of one day', () => {
     ['the first day of a season the day after another ends (last day)', item({}, { upcoming: [season('2026-11-01', '2026-11-30', winterWeek), season('2026-12-01', '2027-01-31', weekWith({ th: { closed: true } }))] }), '2026-11-26', { closed: false, times: winterThursday, source: 'season' }],
     ['the first day of a season the day after another ends (first day)', item({}, { upcoming: [season('2026-11-01', '2026-11-30', winterWeek), season('2026-12-01', '2027-01-31', weekWith({ th: { closed: true } }))] }), '2026-12-03', { closed: true, source: 'season' }],
     ['two seasons overlap: the later start wins', item({}, { upcoming: [winter, season('2026-11-02', '2026-12-15', weekWith({ th: { closed: false, from1: '10:00', to1: '12:00' } }))] }), '2026-11-05', { closed: false, times: [{ from: '10:00', to: '12:00' }], source: 'season' }],
-    // A yearly season of an earlier first year inside a newer one: its time starts later, so it wins on its days (the old
-    // `planOn` gave the day to the newer one by the typed first day).
+    // A yearly season of an earlier first year inside a newer one: its time starts later, so it wins on its days (not the
+    // one with the later typed first day).
     ['an older yearly season inside a newer one: its time starts later and wins', item({}, { upcoming: [season('2027-05-01', '2027-09-30', weekWith({ th: { closed: true } })), season('2027-06-01', '2027-08-31', winterWeek, { yearly: true })] }), '2027-07-01', { closed: false, times: winterThursday, source: 'season' }],
     // 1. A day before today: today's values (Ginko does not know the past).
     ['a day before today reads today\'s values', closedToday('Krankheit'), '2026-10-01', { closed: true, reason: 'Krankheit', source: 'closure' }],

@@ -3,7 +3,6 @@ import { defineSite, extend } from '@lupinum/ginko'
 import { checkSchema, serializeSchema } from '@lupinum/ginko/internal'
 import { describe, expect, it } from 'vitest'
 import { statusRules } from '@lupinum/ginko/patterns'
-import * as preset from '../src/index.ts'
 import { allergensEU, events, isLunchPlaceholder, gallery, hours, lunch, menu, notices } from '../src/index.ts'
 
 const siteWith = (bricks: Record<string, any>) =>
@@ -117,9 +116,8 @@ describe('the hours brick (slice 6)', () => {
     expect([en('closure'), en('newHours')]).toEqual(['Enter closed days', 'New opening hours from …'])
   })
 
-  it('passes checkSchema, and the plans brick is gone from the preset', () => {
+  it('passes checkSchema', () => {
     expect(checkSchema(serializeSchema(siteWith({ hours: hours() })), statusRules)).toEqual([])
-    expect(Object.keys(preset)).not.toContain('hourPlans')
   })
 })
 
@@ -127,10 +125,9 @@ describe('the menu brick (slice 6)', () => {
   const stored = () => serializeSchema(siteWith({ menu: menu() })).bricks.menu!
   const task = (id: string) => (stored().tasks ?? []).find((t) => t.id === id)
 
-  it('soldOut is a switch that may be missing and is off by default; the date field is gone; the timeline stays price', () => {
+  it('soldOut is a switch that may be missing and is off by default; the timeline stays price', () => {
     const brick = stored()
     expect(brick.fields.soldOut).toMatchObject({ type: 'boolean', optional: true, default: false })
-    expect(Object.keys(brick.fields)).not.toContain('soldOutOn')
     expect(brick.timeline).toEqual({ public: ['price'] })
   })
 
@@ -139,7 +136,6 @@ describe('the menu brick (slice 6)', () => {
     expect(task('soldOut')).not.toHaveProperty('prefill')
     expect(task('season')).toMatchObject({ kind: 'edit', pick: true, fields: [], set: { onMenu: true }, when: { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' }, label: { de: 'Saisongericht' } })
     expect(checkSchema(serializeSchema(siteWith({ menu: menu() })), statusRules)).toEqual([])
-    expect(Object.keys(preset)).not.toContain('dishOn')
   })
 
   // Wrong behaviour caught: a site that adds a task beside the preset's own needs a cast (the demo had one), so a wrong

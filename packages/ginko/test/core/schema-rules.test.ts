@@ -553,11 +553,11 @@ describe('the weekly names before repeats', () => {
   // token" (or passes), and the site owner does not learn that the weeks are one collection with `repeats` now.
   const soldOut = (schema: Schema) => node(schema, 'bricks.menu').tasks.find((t: { id: string }) => t.id === 'soldOut')
   it.each([
-    ['the token @workWeek', (schema: Schema) => { soldOut(schema).prefill = { soldOutOn: '@workWeek' } },
-      "menu.soldOut.prefill.soldOutOn: the token “@workWeek” is gone. Make the brick a collection with `repeats: { every: 'week', start: 'soldOutOn', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }` and write this task as `{ id: 'soldOut', label, period: 'current' }`."],
-    ['the token @nextWorkWeek', (schema: Schema) => { soldOut(schema).prefill = { soldOutOn: '@nextWorkWeek' } },
-      "menu.soldOut.prefill.soldOutOn: the token “@nextWorkWeek” is gone. Make the brick a collection with `repeats: { every: 'week', start: 'soldOutOn', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }` and write this task as `{ id: 'soldOut', label, period: 'next' }`."],
-    ['plans', (schema: Schema) => { node(schema, 'bricks.menu').plans = { brick: 'hours', field: 'soldOutOn' } },
+    ['the token @workWeek', (schema: Schema) => { soldOut(schema).prefill = { outOn: '@workWeek' } },
+      "menu.soldOut.prefill.outOn: the token “@workWeek” is gone. Make the brick a collection with `repeats: { every: 'week', start: 'outOn', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }` and write this task as `{ id: 'soldOut', label, period: 'current' }`."],
+    ['the token @nextWorkWeek', (schema: Schema) => { soldOut(schema).prefill = { outOn: '@nextWorkWeek' } },
+      "menu.soldOut.prefill.outOn: the token “@nextWorkWeek” is gone. Make the brick a collection with `repeats: { every: 'week', start: 'outOn', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }` and write this task as `{ id: 'soldOut', label, period: 'next' }`."],
+    ['plans', (schema: Schema) => { node(schema, 'bricks.menu').plans = { brick: 'hours', field: 'outOn' } },
       "menu.plans: a brick that plans the weeks of another is gone. Keep every week in one collection with `repeats: { every: 'week', start: '<date field>', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }` and the tasks `{ id: 'thisWeek', label, period: 'current' }` and `{ id: 'nextWeek', label, period: 'next' }`; remove plans and the single it planned."],
   ])('%s names the way to repeats', (_name, change, expected) => {
     const schema = base()

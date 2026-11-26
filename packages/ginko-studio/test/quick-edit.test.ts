@@ -30,8 +30,8 @@ const notices = serializeSchema(defineSite({
     }),
     hours: single({
       label: 'Öffnungszeiten',
-      fields: { closedOn: f.date('Geschlossen am', { optional: true }), closedNote: f.text('Grund für die Gäste', { optional: true }) },
-      tasks: [{ id: 'closedToday', label: 'Heute geschlossen', kind: 'edit', fields: ['closedOn', 'closedNote'], prefill: { closedOn: '@today' } }],
+      fields: { day: f.date('Tag', { optional: true }), note: f.text('Grund für die Gäste', { optional: true }) },
+      tasks: [{ id: 'closedToday', label: 'Heute geschlossen', kind: 'edit', fields: ['day', 'note'], prefill: { day: '@today' } }],
     }),
   },
 }))
