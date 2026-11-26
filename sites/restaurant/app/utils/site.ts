@@ -6,7 +6,7 @@
 import { allergenNames, weekdayNames } from '@lupinum/ginko-preset-gastro'
 
 // Re-exported for the components (Nuxt auto-imports what app/utils exports).
-export { closedOnClosure, hoursOn, noticesOn, spansOf, spansText, timesOf, todayState, upcomingClosures, upcomingHolidayClosures, upcomingPlans, weekdayOf, weekFor, type DayHours, type Exception, type HolidayClosure, type HourPlan, type HoursData, type TodayState, type Weekday, type WeekHours } from '@lupinum/ginko-preset-gastro'
+export { hoursOn, noticesOn, spansOf, spansText, timesOf, todayState, upcomingClosures, upcomingHolidayClosures, upcomingWeeks, weekdayOf, type Closure, type DayHours, type Exception, type HolidayClosure, type HoursContext, type HoursData, type HoursItem, type TodayState, type Weekday, type WeekHours } from '@lupinum/ginko-preset-gastro'
 import type { DayHours, Weekday, WeekHours } from '@lupinum/ginko-preset-gastro'
 
 /** The day keys, Monday first: the house's week starts on Monday. */

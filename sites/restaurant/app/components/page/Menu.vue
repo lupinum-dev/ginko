@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { formatMoney } from '@lupinum/ginko'
-import { dishOn } from '@lupinum/ginko-preset-gastro'
 
 const langOf = useGinkoLang()
 
@@ -15,7 +14,8 @@ function nextPriceLine(item: (typeof menu.value.items)[number]) {
 }
 const order = ['starters', 'soups', 'mains', 'desserts', 'drinks']
 // Dishes taken off the menu (after their season) are left out; a dish sold out today stays, marked "heute aus".
-const onMenu = computed(() => menu.value.items.map((i) => ({ ...i, ...dishOn(i.data, today.value) })).filter((i) => i.shown))
+// The bundle's values are today's: a dish sold out today ("Gericht heute aus", a change for today) has `soldOut`.
+const onMenu = computed(() => menu.value.items.filter((i) => i.data.onMenu !== false).map((i) => ({ ...i, soldOut: i.data.soldOut === true })))
 const groups = computed(() => order
   .map((key) => ({ key, title: labels.value.categories[key]!, items: onMenu.value.filter((i) => i.data.category === key) }))
   .filter((g) => g.items.length))

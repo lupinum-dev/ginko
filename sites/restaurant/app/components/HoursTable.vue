@@ -1,31 +1,34 @@
 <!-- The weekly opening hours, today's row marked with what applies today (a closure or special hours win), plus the closures still ahead. -->
 <script setup lang="ts">
-import { closedOnClosure, daysOf, hoursOn, spansOf, spansText, timesOf, todayState, upcomingHolidayClosures, upcomingPlans, weekdayOf, weekFor, type DayHours, type Exception, type HolidayClosure } from '../utils/site'
+import { daysOf, hoursOn, spansOf, spansText, timesOf, todayState, upcomingClosures, upcomingWeeks, weekdayOf, type Closure, type DayHours, type Exception, type HolidayClosure } from '../utils/site'
 
 const langOf = useGinkoLang()
 
 const { lang, labels, today } = useSite()
 const { t, format } = useI18n()
-const { hours, hourPlans, data, plans, ctx } = useHours()
+const { hours, data, item, ctx } = useHours()
+// The name of a closure or a season is written once, in the site's main language.
+const { mainLocale } = useGinkoSite()
 
 // Special hours are listed only where they apply: a closure over the same day wins (see hoursOn).
 const shown = (e: Exception) => spansOf(e).length > 0 && hoursOn(ctx.value, e.when.from).field === `exceptions.${e._id}.reason`
-// The week that applies today (a running season replaces the standard week), then the plans that start soon, each
-// headed with its dates (a season with its end, "new hours from a date" with its start only).
-const week = computed(() => daysOf(weekFor(ctx.value, today.value).week))
-const coming = computed(() => upcomingPlans(plans.value, today.value, 120))
-// A day set in "Geschlossen am" (closedOn) after today is listed like a closure; today's row shows today's.
-const closedOn = computed(() => closedOnClosure(data.value, today.value))
-const ahead = computed<Array<(Exception & { field?: string }) | HolidayClosure>>(() => [
-  ...data.value.exceptions.filter((e) => e.when.to >= today.value && (e.closed || shown(e))),
-  ...(closedOn.value ? [closedOn.value] : []),
-  ...upcomingHolidayClosures(ctx.value, today.value, 90),
+// The week that applies today (the bundle's values are today's, so a running season is in them), then the changes of the
+// week that start soon, each headed with its dates (a season with its end, new hours from a day with its start only).
+const week = computed(() => daysOf(data.value.week))
+const coming = computed(() => upcomingWeeks(item.value, today.value, 120))
+// A closure that holds today is listed with its last day; then the ones ahead and the public holidays that close.
+const holding = computed<Closure[]>(() => (item.value.holding ?? []).filter((h) => h.data.closed === true)
+  .map((h) => ({ _id: `closure-${h.from}`, when: { from: h.from, to: h.until }, closed: true as const, ...(h.name ? { reason: h.name } : {}) })))
+const ahead = computed<Array<Exception | Closure | HolidayClosure>>(() => [
+  ...data.value.exceptions.filter((e) => e.when.to >= today.value && shown(e)),
+  ...holding.value,
+  ...upcomingClosures(ctx.value, today.value, 90),
 ].sort((a, b) => a.when.from.localeCompare(b.when.from)))
 const todayKey = computed(() => weekdayOf(today.value))
-const reasonOf = (e: Exception | HolidayClosure) => ('holiday' in e ? e.holiday[lang.value] : e.reason)
-const reasonLang = (e: (Exception & { field?: string }) | HolidayClosure) => ('holiday' in e ? lang.value : langOf(hours.value, e.field ?? `exceptions.${e._id}.reason`))
+const isClosure = (e: Exception | Closure | HolidayClosure): e is Closure | HolidayClosure => 'closed' in e
+const reasonOf = (e: Exception | Closure | HolidayClosure) => ('holiday' in e ? e.holiday[lang.value] : e.reason)
+const reasonLang = (e: Exception | Closure | HolidayClosure) => ('holiday' in e ? lang.value : isClosure(e) ? mainLocale : langOf(hours.value, `exceptions.${e._id}.reason`))
 const special = (e: Exception) => spansText(spansOf(e), t('and'))
-const itemOf = (id?: string) => hourPlans.value.items.find((p) => p.id === id)!
 const dayMonth = { day: 'numeric', month: 'long' } as const
 // A season's dates wrap only after the dash, never inside a date ("1. November 2026–" / "31. März 2027" on a phone).
 const planDates = (c: { starts: string; ends?: string }) => (c.ends ? format.range(c.starts, c.ends, dayMonth).replace(/ /g, '\u00a0') : t('fromDate', { date: format.date(c.starts, dayMonth) }))
@@ -49,11 +52,11 @@ const todayCell = computed(() => {
         </tr>
       </tbody>
     </table>
-    <div v-for="c in coming" :key="c.plan._id" class="plan">
-      <h3>{{ planDates(c) }}<template v-if="c.plan.label">: <span :lang="langOf(itemOf(c.plan._id), 'label')">{{ c.plan.label }}</span></template></h3>
+    <div v-for="c in coming" :key="c.starts" class="plan">
+      <h3>{{ planDates(c) }}<template v-if="c.name">: <span :lang="mainLocale">{{ c.name }}</span></template></h3>
       <table>
         <tbody>
-          <tr v-for="d in daysOf(c.plan.week)" :key="d.day">
+          <tr v-for="d in daysOf(c.week)" :key="d.day">
             <th scope="row">{{ labels.weekdays[d.day] }}</th>
             <td>{{ cell(d) }}</td>
           </tr>
@@ -68,7 +71,7 @@ const todayCell = computed(() => {
           <!-- The owner's reason and the state on their own lines: a reason is free text and may end in a full stop. -->
           <span class="what">
             <span v-if="reasonOf(e)" :lang="reasonLang(e)">{{ reasonOf(e) }}</span>
-            <span class="state">{{ e.closed ? t('closed') : special(e) }}</span>
+            <span class="state">{{ isClosure(e) ? t('closed') : special(e) }}</span>
           </span>
         </li>
       </ul>

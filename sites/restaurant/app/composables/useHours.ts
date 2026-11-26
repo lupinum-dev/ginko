@@ -1,12 +1,12 @@
-// The opening-hours data and the date plans, shaped for the preset's `hoursOn` rule. One place, so the
-// Heute board, the hours table and the JSON-LD always read the same context.
-import type { HourPlan, HoursData } from '../utils/site'
+// The opening hours as the bundle has them (today's values with the dated changes ahead and the ones that hold), shaped
+// for the preset's `hoursOn` rule. One place, so the Heute board, the hours table and the JSON-LD read the same context.
+import type { HoursContext, HoursData, HoursItem } from '../utils/site'
 
 export function useHours() {
   const hours = useGinko('hours')
-  const hourPlans = useGinko('hourPlans')
+  const { today } = useSite()
   const data = computed(() => hours.value.data as unknown as HoursData & { holidayNoticeDays: number })
-  const plans = computed<HourPlan[]>(() => hourPlans.value.items.map((p) => ({ _id: p.id, ...(p.data as unknown as Omit<HourPlan, '_id'>) })))
-  const ctx = computed(() => ({ hours: data.value, plans: plans.value }))
-  return { hours, hourPlans, data, plans, ctx }
+  const item = computed<HoursItem>(() => ({ data: data.value, upcoming: hours.value.upcoming, holding: hours.value.holding }))
+  const ctx = computed<HoursContext>(() => ({ hours: item.value, today: today.value }))
+  return { hours, data, item, ctx }
 }
