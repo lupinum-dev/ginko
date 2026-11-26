@@ -116,6 +116,8 @@ export function formatParts(message: CompiledMessage, params: Params, language: 
           afterStop = false
           walk(node[2], pound, children)
           into.push({ tag: node[1], children })
+          // The rule does not cross a tag: a slot may draw something else than the value inside it.
+          afterStop = false
           if (lastStop === into) lastStop = undefined
           break
         }

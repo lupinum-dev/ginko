@@ -183,6 +183,9 @@ describe('a value that ends in a full stop', () => {
     ['an ellipsis', 'Es lädt {what}.', { what: 'noch...' }, 'de', 'Es lädt noch....'],
     ['a stop that more text follows', '{day}.,', { day: '6. Jan.' }, 'de', '6. Jan..,'],
     ['no stop in the value', 'Gilt ab {day}.', { day: 'heute' }, 'de', 'Gilt ab heute.'],
+    ['a value inside a tag before the stop', 'Mehr bei <link>{site}</link>.', { site: 'Linde & Co.' }, 'de', 'Mehr bei Linde & Co..'],
+    ['a plural branch that ends in a stop after a value', '{n, plural, one {Ein Tag bis {day}.} other {# Tage bis {day}.}}', { n: 2, day: '6. Jan.' }, 'de', '2 Tage bis 6. Jan.'],
+    ['a value that ends in two stops', 'Gilt ab {day}.', { day: 'bald..' }, 'de', 'Gilt ab bald...'],
   ])('%s', (_name, source, params, language, expected) => {
     expect(partsToString(formatParts(compileMessage('k', source).message, params, language, { timeZone: 'UTC' }))).toBe(expected)
   })
