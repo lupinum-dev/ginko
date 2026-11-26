@@ -11,6 +11,7 @@ import { displayValue, groupField, titleOf, type Task } from '../utils/content'
 import { useStudioSite } from '../utils/labels'
 import { pressable, rowFlags, valuesToday } from '../utils/today'
 import { pressLift } from '../utils/datedLines'
+import { useLift } from '../composables/useLift'
 import { Input } from '@studio/components/ui/input'
 import { XIcon } from '@lucide/vue'
 import { Button } from '@studio/components/ui/button'
@@ -46,7 +47,7 @@ const doneOf = (e: Entry): string[] => {
 }
 /** The change of this task's press that the person may lift, on an entry that is done for today. */
 const liftOf = (e: Entry) => pressLift(props.task, e.holding, todayIn(timeZone()))
-const { lifting, lift } = useLift(() => props.site)
+const { lifting, lift } = useLift(useOps(computed(() => props.site)), useToast().show)
 /** The entry whose row gets the focus once it is offered again (after "Aufheben"). */
 const focusNext = ref<string | null>(null)
 function focusLifted() {

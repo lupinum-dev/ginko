@@ -18,6 +18,7 @@ import TodayVerdict from '../../../components/today/TodayVerdict.vue'
 import TodayWaiting, { type Tile } from '../../../components/today/TodayWaiting.vue'
 import { TODAY } from '../../../components/today/context'
 import { earlierOf, entryIn, periodOfTask, repeatsOf } from '../../../utils/periods'
+import { useLift } from '../../../composables/useLift'
 
 definePageMeta({ layout: 'site' })
 
@@ -170,7 +171,7 @@ async function confirmRemove() {
   }
 }
 
-const { lifting, lift: liftChange } = useLift(s.slug)
+const { lifting, lift: liftChange } = useLift(ops, useToast().show)
 /** "Aufheben" / "Jetzt beenden" on Today: the change goes, the website shows the normal values at once. */
 async function lift(held: HeldView) {
   await liftChange(held.id, held.lift?.task)

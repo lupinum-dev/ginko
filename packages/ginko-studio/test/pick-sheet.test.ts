@@ -8,22 +8,21 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { addDays, collection, defineSite, f, serializeSchema, todayIn } from '@lupinum/ginko/internal'
 import { useI18n } from '#imports'
 
-const { computed, inject, nextTick, onMounted, ref, toValue, watch } = vue
-Object.entries({ computed, inject, nextTick, onMounted, ref, toValue, watch, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
+const { computed, inject, nextTick, onMounted, ref, watch } = vue
+Object.entries({ computed, inject, nextTick, onMounted, ref, watch, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
 const toasts: string[] = []
 vi.stubGlobal('useToast', () => ({ show: (text: string) => toasts.push(text) }))
 // The cancel waits until the test lets it answer, so the button can be seen waiting.
 let answer: () => void = () => {}
 const ops = { cancelChange: vi.fn(() => new Promise<void>((done) => { answer = done })) }
 vi.stubGlobal('useOps', () => ops)
-const { useLift } = await import('../app/composables/useLift')
-vi.stubGlobal('useLift', useLift)
 const { default: PickSheet } = await import('../app/components/PickSheet.vue')
 
 // No site is provided in these tests, so the sheet's zone is UTC (useStudioSite's default).
 const TODAY = todayIn('UTC')
 const schema = serializeSchema(defineSite({
   site: 'cafe', name: 'Café', url: 'https://cafe.test', timeZone: 'UTC', locales: ['de'], currency: 'EUR', pages: { home: '/' },
+  week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   bricks: {
     menu: collection({
       label: 'Karte', max: 50, order: 'manual', listing: { title: 'name' },
@@ -62,7 +61,7 @@ test.each([
   if (shown) {
     expect([lift.text(), lift.attributes('aria-label')]).toEqual(['Aufheben', 'Suppe: aufheben'])
     // The keyboard path: after the search field, Tab reaches "Aufheben" (the close button comes before the search).
-    const focusable = [...wrapper.element.querySelectorAll<HTMLElement>('button, input')].filter((el) => !el.hasAttribute('disabled') && el.tabIndex >= 0)
+    const focusable = [...(wrapper.element as HTMLElement).querySelectorAll('button, input')].map((el) => el as HTMLElement).filter((el) => !el.hasAttribute('disabled') && el.tabIndex >= 0)
     expect(focusable.map((el) => el.dataset.test ?? el.id ?? '')).toEqual(['', 'pick-search', 'pick-lift'])
     await lift.trigger('click')
     // While the cancel runs the button waits, so a second press sends nothing.
