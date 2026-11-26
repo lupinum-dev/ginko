@@ -7,7 +7,7 @@ import type { EntryStatus } from '@lupinum/ginko/internal'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import de from '../i18n/de.json'
 import en from '../i18n/en.json'
-import { rowView, type RowAction } from '../app/utils/rowView'
+import { rowView, type RowAction, type RowViewer } from '../app/utils/rowView'
 
 const catalogs = compileCatalogs({ de: { ...de }, en: { ...en } })
 const words = (language: 'de' | 'en') => ({
@@ -33,7 +33,7 @@ describe('rowView', () => {
   // Wrong behaviour caught: a state shows the wrong words, a second thing that waits is hidden, the first action is not
   // the one of R5 (a stop before a request, a request before a plan, an end before unpublished changes), or another
   // staff member is offered someone else's request.
-  it.each<[string, EntryStatus, typeof owner, string[], RowAction | undefined]>([
+  it.each<[string, EntryStatus, RowViewer, string[], RowAction | undefined]>([
     ['1 online, nothing waits', online(), owner, ['Online'], undefined],
     ['2 online, changes not published', online({ kind: 'unpublished', since: AT }), owner, ['Online', 'Änderungen nicht veröffentlicht'], link('publish', 'Änderungen veröffentlichen')],
     ['3 online, a change for a later day', online({ kind: 'change', from: '2026-12-01', fields: ['price'] }), owner, ['Online', 'Änderungen ab Di., 1. Dez.'], link('day', 'Tag ändern')],
