@@ -7,6 +7,7 @@ import { treeFields } from './outline.ts'
 import { addDays } from './time.ts'
 import { isDate, validate, type ValidateOptions } from './validate.ts'
 import type { Day } from './entry-status.ts'
+import type { Holding, Upcoming } from './bundle.ts'
 import type { Brick, Field, Issue, Json, Schema } from './types.ts'
 
 /**
@@ -170,6 +171,56 @@ export function dataOn(data: Record<string, Json>, changes: readonly Change[] | 
     }
   }
   return out
+}
+
+/** The time of a change that gives a field on a day, as `valuesOn` names it: its days, its name and `yearly`. */
+export interface ChangeTime { from: Day; until?: Day; name?: string; yearly?: true }
+
+/** What `valuesOn` reads: an item of a bundle (a single or an entry of a collection) as a page gets it. */
+export interface DatedItem { data: object; upcoming?: readonly Upcoming[]; holding?: readonly Holding[] }
+
+/** The days of a change of the bundle as a rule: a yearly one that names 29 February gets that day back (`leapDay`). */
+function ruleDays(time: { from: Day; until?: Day; yearly?: true; leapDay?: 'from' | 'until' }): { from: Day; until?: Day } {
+  const leap = (day: Day) => `${day.slice(0, 4)}-02-29`
+  return {
+    from: time.leapDay === 'from' ? leap(time.from) : time.from,
+    ...(time.until !== undefined ? { until: time.leapDay === 'until' ? leap(time.until) : time.until } : {}),
+  }
+}
+
+/**
+ * The values of `item` on `day`, read from the bundle of `today` (the day the item was made for, in the site's zone):
+ * `data` with the normal values the changes of today cover put back (`holding[].normal`), then every change for good of
+ * `upcoming` whose day is at or before `day` in the order of their days, then the changes with an end that hold on `day`
+ * (`occurrence`; the later start wins). The order of `dataOn`, on what a page has: only the fields of the brick's
+ * `timeline.public` can differ from today. `by` names, per field a change gives on `day`, the time of that change.
+ * Undefined for a day before `today`: Ginko does not know the past (a change that came is written into the entry).
+ * A cleared field (`null`) is left out, as in `data`.
+ */
+export function valuesOn<I extends DatedItem>(item: I, day: Day, today: Day): { data: I['data']; by: Record<string, ChangeTime> } | undefined {
+  if (day < today) return undefined
+  const data: Record<string, unknown> = { ...(item.data as Record<string, unknown>) }
+  const by: Record<string, ChangeTime> = {}
+  const apply = (values: Record<string, unknown>, time?: ChangeTime) => {
+    for (const [field, value] of Object.entries(values)) {
+      if (value === null) delete data[field]
+      else data[field] = value
+      if (time) by[field] = time
+      else delete by[field]
+    }
+  }
+  for (const h of item.holding ?? []) apply(h.normal)
+  const labels = (t: { name?: string; yearly?: true }) => ({ ...(t.name ? { name: t.name } : {}), ...(t.yearly ? { yearly: true as const } : {}) })
+  const forGood = (item.upcoming ?? []).filter((u) => u.until === undefined && u.from <= day).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
+  for (const u of forGood) apply(u.data, { from: u.from, ...labels(u) })
+  const ends = [...(item.holding ?? []), ...(item.upcoming ?? []).filter((u): u is Upcoming & { until: Day } => u.until !== undefined)]
+  const holding = ends.flatMap((c) => {
+    const time = occurrence({ ...ruleDays(c), yearly: c.yearly }, day)
+    return time && time.from <= day ? [{ c, time }] : []
+  }).sort((a, b) => (a.time.from < b.time.from ? -1 : a.time.from > b.time.from ? 1 : 0))
+  for (const { c, time } of holding) apply(c.data, { ...time, ...labels(c) })
+  // `data` holds the fields of the item, with values of the same fields from the bundle's changes.
+  return { data: data as I['data'], by }
 }
 
 /**

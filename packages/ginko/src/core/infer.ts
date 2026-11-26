@@ -72,6 +72,8 @@ export interface UpcomingOf<F extends Fields> {
   name?: string
   /** It comes back every year; `from` and `until` are the days of its next time. */
   yearly?: true
+  /** A yearly change whose rule names 29 February as this day (see `valuesOn`). */
+  leapDay?: 'from' | 'until'
   data: { [K in keyof DataOf<F>]?: DataOf<F>[K] | null }
 }
 
@@ -88,6 +90,8 @@ export interface HoldingOf<F extends Fields> {
   name?: string
   /** It comes back every year. */
   yearly?: true
+  /** A yearly change whose rule names 29 February as this day (see `valuesOn`). */
+  leapDay?: 'from' | 'until'
   data: { [K in keyof DataOf<F>]?: DataOf<F>[K] | null }
   normal: { [K in keyof DataOf<F>]?: DataOf<F>[K] | null }
 }

@@ -6,6 +6,7 @@ import {
   addDays, buildBundle, changeIssues, checkSchema, collection, dataOn, defineSite, f, keptChanges, occurrence, serializeSchema,
   servedBundle, single, valuesOn, type Change, type Json, type Schema, type SiteInput,
 } from '../../src/core/index.ts'
+import * as written from '../../src/index.ts'
 import * as bothHomes from '../fixtures/both-homes.ts'
 import * as bothHomesYearly from '../fixtures/both-homes-yearly.ts'
 
@@ -304,12 +305,15 @@ describe('set on a task (slice 3)', () => {
   // Slice 6, authoring. Wrong behaviour caught: a task that only sets values ("Gericht heute aus") must list fields it
   // does not ask, or, written without them, asks every field of the brick.
   it('a task with set may leave fields out: it is stored with no fields and passes the check', () => {
-    const shop = collection({
+    const shop = written.collection({
       label: 'Gerichte', listing: { title: 'name' }, max: 50, order: 'manual',
-      fields: { name: f.text('Name', { max: 40 }), onMenu: f.boolean('Auf der Karte', { optional: true, default: true }) },
+      fields: { name: written.f.text('Name', { max: 40 }), onMenu: written.f.boolean('Auf der Karte', { optional: true, default: true }) },
       tasks: [{ id: 'off', label: 'Heute aus', set: { onMenu: false }, when: { from: '@today', until: '@today' } }],
     })
-    const s = schema({ bricks: { dishes: shop, practice } })
+    const s = serializeSchema(written.defineSite({
+      name: 'Shop', url: 'https://shop.example', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR',
+      week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: { home: '/' }, bricks: { dishes: shop },
+    }))
     expect(s.bricks.dishes!.tasks?.find((t) => t.id === 'off')).toMatchObject({ kind: 'edit', fields: [], set: { onMenu: false } })
     expect(checkSchema(s, statusRules)).toEqual([])
   })
@@ -710,7 +714,8 @@ describe('valuesOn: the values of another day from today\'s bundle (slice 6)', (
     expect(item.holding?.map((h) => h.name)).toEqual(['Winterzeiten'])
     expect(item.upcoming?.some((u) => u.name === 'Winterzeiten')).not.toBe(true)
     expect(valuesOn(item, '2027-12-15', '2027-02-10')).toMatchObject({ data: { week: 3 }, by: { week: { from: '2027-11-01', until: '2028-03-31', yearly: true } } })
-    expect(valuesOn(item, '2027-04-01', '2027-02-10')).toMatchObject({ data: { week: 2 }, by: { week: { from: '2027-04-01' } } })
+    // The week for good came on 20 November and is in the entry by now: after the season it is the normal value again.
+    expect(valuesOn(item, '2027-04-01', '2027-02-10')).toMatchObject({ data: { week: 2 }, by: {} })
   })
 
   // Edge days. Wrong behaviour caught: a season that names 29 February is read from a year without it, and the bundle's

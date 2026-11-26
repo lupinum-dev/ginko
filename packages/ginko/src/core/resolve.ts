@@ -4,7 +4,7 @@ import { entryPeriod } from './periods.ts'
 import { sha256, stableJson } from './sha256.ts'
 import { resolveRouteLinks } from './links.ts'
 import { resolveFileRefs } from './file-refs.ts'
-import { BUNDLE_FORMAT, withMarkdownTrees, type Bundle, type BundleBrick, type BundleItem, type MarkdownTrees, type Holding, type Upcoming } from './bundle.ts'
+import { BUNDLE_FORMAT, withMarkdownTrees, type Bundle, type BundleBrick, type BundleItem, type MarkdownTrees, type Holding, type LeapDay, type Upcoming } from './bundle.ts'
 import { dataOn, holdingOn, isException, occurrence, waitingChanges, type Change } from './changes.ts'
 import type { MarkdownTree } from './markdown.ts'
 import type { Brick, CollectionBrick, Field, Fields, Json, Locale, Schema } from './types.ts'
@@ -477,8 +477,15 @@ export function holdingOf(schema: Schema, key: string, entry: StoredEntry, ctx: 
   return out.length ? out : undefined
 }
 
-/** The name and `yearly` of a change, each only when it has one (slice 4): a page may show "Sommer, jedes Jahr". */
-const labelsOf = (change: Change): { name?: string; yearly?: true } => ({ ...(change.name ? { name: change.name } : {}), ...(change.yearly ? { yearly: true } : {}) })
+/**
+ * The name and `yearly` of a change, each only when it has one (slice 4): a page may show "Sommer, jedes Jahr". A yearly
+ * change that names 29 February says which day (`leapDay`, slice 6), so `valuesOn` reads its leap years right.
+ */
+const labelsOf = (change: Change): { name?: string; yearly?: true; leapDay?: LeapDay } => ({
+  ...(change.name ? { name: change.name } : {}),
+  ...(change.yearly ? { yearly: true } : {}),
+  ...(change.yearly && change.from.endsWith('-02-29') ? { leapDay: 'from' as const } : change.yearly && change.until?.endsWith('-02-29') ? { leapDay: 'until' as const } : {}),
+})
 
 /** An entry as visitors see it today, with its normal values kept for `holding`. */
 type Showing = StoredEntry & { normal?: Record<string, Json> }
