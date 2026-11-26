@@ -466,7 +466,6 @@
       "planned": "Prévu pour le {when}",
       "changes": "Modifications non publiées",
       "changesFrom": "Modifications à partir du {when}",
-      "changesBetween": "Modifications du {from} au {until}",
       "changesAsked": "Les modifications attendent un oui",
       "publishAsked": "Attend un oui",
       "unpublishAsked": "La mise hors ligne attend un oui",
@@ -475,7 +474,8 @@
       "notPublished": "Non publié",
       "changeStopped": "La modification n’a pas pris effet",
       "expired": "Terminé le {date}",
-      "yesFor": "Oui pour {when}"
+      "yesFor": "Oui pour {when}",
+      "changesName": "Modifications"
     },
     "quick": {
       "nothingForYou": "Il n’y a pas encore de tâches pour vous ici. Demandez à la personne qui vous a invité les droits dont vous avez besoin.",
@@ -775,9 +775,9 @@
       "day": "Changer le jour",
       "look": "Voir",
       "withdraw": "Retirer la demande",
-      "end": "Changer la date de fin",
       "fix": "Corriger",
-      "named": "{action} : {title}"
+      "named": "{action} : {title}",
+      "days": "Changer les jours"
     }
   },
   "editor": {

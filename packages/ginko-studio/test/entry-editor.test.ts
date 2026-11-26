@@ -869,8 +869,7 @@ test('a stopped plan says why it did not go online, and ?do=fix puts the focus o
 })
 
 // Wrong behaviour caught (F8): `?do=` stays in the address, so a reload or Back does it again; "Tag ändern" puts the
-// focus on a change that holds today or on "Änderung aufheben" instead of the day button of the change the row named;
-// the end of a date range is not found, so the focus stays at the top.
+// focus on a change that holds today or on "Änderung aufheben" instead of the day button of the change the row named.
 describe('?do= from a list row', () => {
   const events = serializeSchema(defineSite({
     site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
@@ -884,7 +883,6 @@ describe('?do= from a list row', () => {
   </div>` }
   test.each([
     ['day', { changes: [{ from: '2099-03-05', fields: ['title'] }] }, 'dated-day-w-open'],
-    ['end', {}, 'f-when-to'],
     // Nothing waits any more: the focus stays where it was.
     ['day', {}, undefined],
   ])('?do=%s', async (wanted, extra, focused) => {
@@ -895,7 +893,7 @@ describe('?do= from a list row', () => {
     const wrapper = mount(EntryEditor, {
       attachTo: document.body,
       props: { site: { slug: 'restaurant', url: 'https://restaurant.test', previewOrigins: [], schemaRev: 1, contentRev: 1, name: 'Restaurant' }, schema: events, brickKey: 'events', brick: events.bricks.events!, entry, canRemove: false },
-      global: { stubs: { EntryFields: { template: '<div><input id="f-when-from"><input id="f-when-to"></div>' }, PreviewPane: true, NuxtLink: true, DatedNotices } },
+      global: { stubs: { EntryFields: true, PreviewPane: true, NuxtLink: true, DatedNotices } },
     })
     await flushPromises()
     expect(document.activeElement?.id || undefined).toBe(focused)

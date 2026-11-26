@@ -466,7 +466,6 @@
       "planned": "Planned for {when}",
       "changes": "Changes not published",
       "changesFrom": "Changes from {when}",
-      "changesBetween": "Changes {from} to {until}",
       "changesAsked": "Changes wait for a yes",
       "publishAsked": "Waits for a yes",
       "unpublishAsked": "Taking offline waits for a yes",
@@ -475,7 +474,8 @@
       "notPublished": "Not published",
       "changeStopped": "Change did not take effect",
       "expired": "Ended {date}",
-      "yesFor": "Yes for {when}"
+      "yesFor": "Yes for {when}",
+      "changesName": "Changes"
     },
     "quick": {
       "nothingForYou": "There are no tasks for you here yet. Ask the person who invited you for the rights you need.",
@@ -775,9 +775,9 @@
       "day": "Change the day",
       "look": "Look at it",
       "withdraw": "Take the request back",
-      "end": "Change the end date",
       "fix": "Fix it",
-      "named": "{action}: {title}"
+      "named": "{action}: {title}",
+      "days": "Change the days"
     }
   },
   "editor": {

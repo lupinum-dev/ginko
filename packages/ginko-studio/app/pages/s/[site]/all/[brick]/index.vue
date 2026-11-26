@@ -102,18 +102,15 @@ const views = computed(() => {
   const out = new Map<string, ReturnType<typeof rowView>>()
   if (!site || !b) return out
   const words = { t, format }
-  // The end field the editor shows (F1): a week's entry ends with its week and has none. The rights come from the same
-  // `tasksFor` as the editor (F7), so no button leads to a form the person may not change.
-  const end = b.kind === 'collection' && !repeats.value ? b.showUntil?.field : undefined
+  // The rights come from the same `tasksFor` as the editor (F7), so no button leads to a form the person may not change.
   const overOnly = !!repeats.value || (b.kind === 'collection' && !!b.showUntil && b.fields[b.showUntil.field]?.type === 'daterange')
   const may = access.value
   const canEdit = !!may && (may.all || !!may.save)
-  const canEditEnd = !!end && !!may && (may.all || (may.fields ?? []).includes(end))
   for (const row of rows.value) {
     const st = rowStatus(row)
     if (!st) continue
     const endedOn = st.now === 'ended' && !overOnly ? shownUntil(b, row.dates, site.week) : undefined
-    out.set(row._id, rowView(st, { approver: s.isManager.value, timeZone: site.timeZone, today: s.today.value, endEditable: !!end, canEdit, canEditEnd, ...(endedOn ? { endedOn } : {}) }, words))
+    out.set(row._id, rowView(st, { approver: s.isManager.value, timeZone: site.timeZone, today: s.today.value, repeats: !!repeats.value, canEdit, ...(endedOn ? { endedOn } : {}) }, words))
   }
   return out
 })
@@ -183,10 +180,12 @@ const ops = useOps(s.slug)
         :slug="s.slug.value" :brick-key="key" :brick="brick" :can-arrange="s.isManager.value" :can-create="canCreate" :language="treeLanguage"
       />
       <template v-else>
-        <ol class="m-0 list-none divide-y overflow-hidden rounded-xl border bg-card p-0 transition-opacity aria-busy:opacity-60" :aria-busy="loading || undefined">
+        <!-- A container: a row lays out by its own width, not the window's (the side column and the sidebar take room). -->
+        <ol class="@container m-0 list-none divide-y overflow-hidden rounded-xl border bg-card p-0 transition-opacity aria-busy:opacity-60" :aria-busy="loading || undefined">
           <!-- The title is the row's one link (its name is the title) and covers the row; badges and arrows sit above it. -->
-          <li v-for="(e, i) in rows" :key="e._id" class="group/row relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 min-[900px]:min-h-13 min-[900px]:py-2.5 hover:bg-foreground/[0.03] focus-within:bg-foreground/[0.03] min-[900px]:flex-nowrap" :data-dim="(rowStatus(e)?.now ?? 'online') !== 'online' || undefined">
-            <div class="min-w-0 flex-1">
+          <li v-for="(e, i) in rows" :key="e._id" class="group/row relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 @min-[40rem]:min-h-13 @min-[40rem]:py-2.5 hover:bg-foreground/[0.03] focus-within:bg-foreground/[0.03]" :data-dim="(rowStatus(e)?.now ?? 'online') !== 'online' || undefined">
+            <!-- The title keeps its line: it starts at 60 % of the row, so the button goes under it when both do not fit. -->
+            <div class="min-w-0 flex-[1_1_60%]">
               <NuxtLink :id="`row-${e._id}`" :to="`/s/${s.slug.value}/all/${key}/${e._id}`" class="line-clamp-2 font-medium text-foreground no-underline outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/80 focus-visible:after:ring-inset group-data-dim/row:font-normal group-data-dim/row:text-muted-foreground min-[900px]:text-sm">{{ rowTitle(e) }}</NuxtLink>
               <span v-if="listingDetail(brick, e.dates, s.main.value, { t, format, currency: currency() })" class="block text-[13px] text-muted-foreground tabular-nums">{{ listingDetail(brick, e.dates, s.main.value, { t, format, currency: currency() }) }}</span>
               <!-- The badges wrap as a group under the title, and a long one wraps inside itself: none is ever cut off (F6). -->
@@ -199,8 +198,8 @@ const ops = useOps(s.slug)
               </div>
             </div>
             <!-- The first action (R5, R6): a border button when the row waits for a person, a plain one for a choice. Its name
-                 says the row (F12). Below 900 px it moves under the badges. -->
-            <div v-if="actionsOf(e).length" class="relative flex items-center max-[899px]:order-last max-[899px]:basis-full">
+                 says the row (F12). In a narrow row (a phone) it has its own line under the badges, at the row's start. -->
+            <div v-if="actionsOf(e).length" class="relative flex items-center @max-[32rem]:order-last @max-[32rem]:basis-full">
               <template v-for="a in actionsOf(e)" :key="a.kind">
                 <ProposalWithdraw v-if="a.kind === 'withdraw'" :proposal="a.request" :label="a.label" :aria-label="t('site.action.named', { action: a.label, title: rowTitle(e) })" @withdrawn="focusRow(e._id)" />
                 <Button v-else as-child :variant="a.needed ? 'outline' : 'ghost'" class="h-11 min-[900px]:h-9" data-test="row-action">

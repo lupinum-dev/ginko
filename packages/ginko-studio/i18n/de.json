@@ -466,7 +466,6 @@
       "planned": "Geplant für {when}",
       "changes": "Änderungen nicht veröffentlicht",
       "changesFrom": "Änderungen ab {when}",
-      "changesBetween": "Änderungen {from} bis {until}",
       "changesAsked": "Änderungen warten auf ein Ja",
       "publishAsked": "Wartet auf ein Ja",
       "unpublishAsked": "Offline nehmen wartet auf ein Ja",
@@ -475,7 +474,8 @@
       "notPublished": "Nicht veröffentlicht",
       "changeStopped": "Änderung nicht übernommen",
       "expired": "Beendet am {date}",
-      "yesFor": "Ja für {when}"
+      "yesFor": "Ja für {when}",
+      "changesName": "Änderungen"
     },
     "quick": {
       "nothingForYou": "Für dich gibt es hier noch keine Aufgaben. Frag die Person, die dich eingeladen hat, nach den passenden Rechten.",
@@ -775,9 +775,9 @@
       "day": "Tag ändern",
       "look": "Ansehen",
       "withdraw": "Anfrage zurücknehmen",
-      "end": "Enddatum ändern",
       "fix": "Beheben",
-      "named": "{action}: {title}"
+      "named": "{action}: {title}",
+      "days": "Tage ändern"
     }
   },
   "editor": {

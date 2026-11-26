@@ -466,7 +466,6 @@
       "planned": "Planificado para el {when}",
       "changes": "Cambios no publicados",
       "changesFrom": "Cambios desde el {when}",
-      "changesBetween": "Cambios del {from} al {until}",
       "changesAsked": "Los cambios esperan un sí",
       "publishAsked": "Espera un sí",
       "unpublishAsked": "Quitar de la web espera un sí",
@@ -475,7 +474,8 @@
       "notPublished": "No publicado",
       "changeStopped": "El cambio no se aplicó",
       "expired": "Terminado el {date}",
-      "yesFor": "Sí para {when}"
+      "yesFor": "Sí para {when}",
+      "changesName": "Cambios"
     },
     "quick": {
       "nothingForYou": "Todavía no tienes tareas aquí. Pide los permisos que necesitas a la persona que te invitó.",
@@ -775,9 +775,9 @@
       "day": "Cambiar el día",
       "look": "Verlo",
       "withdraw": "Retirar la solicitud",
-      "end": "Cambiar la fecha de fin",
       "fix": "Corregirlo",
-      "named": "{action}: {title}"
+      "named": "{action}: {title}",
+      "days": "Cambiar los días"
     }
   },
   "editor": {

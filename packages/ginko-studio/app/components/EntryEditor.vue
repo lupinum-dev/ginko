@@ -386,8 +386,7 @@ const entryStatus = computed(() => {
 const status = computed(() => {
   const st = entryStatus.value
   if (!st) return undefined
-  const endEditable = props.brick.kind === 'collection' && !!props.brick.showUntil && !repeats.value
-  const { badges } = rowView(st, { approver: false, timeZone: timeZone.value, today: today.value, endEditable }, { t, format })
+  const { badges } = rowView(st, { approver: false, timeZone: timeZone.value, today: today.value, repeats: !!repeats.value }, { t, format })
   return st.now === 'draft' ? badges[0] : badges.find((b) => b.key !== 'now' && !b.key.startsWith('ends')) ?? badges[0]
 })
 const statusText = computed(() => status.value?.text ?? '')
@@ -426,19 +425,19 @@ const activeTab = ref('')
 watch(() => mainGroups.value, (list) => { if (!list.some((g) => g.id === activeTab.value)) activeTab.value = list[0]?.id ?? '' }, { immediate: true })
 // A fact's panel ("In Praxis ändern") opens the entry at one field (`?field=price`): its tab shows and it gets the focus.
 const wantedField = String(useRoute().query.field ?? '')
-function focusField(field: string, id = `f-${field}`) {
+function focusField(field: string) {
   if (!Object.hasOwn(props.brick.fields, field)) return
   const group = mainGroups.value.find((g) => g.fields.some(([key]) => key === field))
   if (tabbed.value && group) activeTab.value = group.id
   nextTick(() => {
-    const control = document.getElementById(id)
+    const control = document.getElementById(`f-${field}`)
     control?.scrollIntoView({ block: 'center' })
     control?.focus({ preventScroll: true })
   })
 }
 onMounted(() => { if (wantedField) focusField(wantedField) })
 // The first action of a list row (`?do=`, R6): the editor opens the publish panel, or puts the focus where the person
-// acts: the end field, the notice of a change ("Tag ändern"), or what stopped. The notices load after the form, so the
+// acts: the notice of a change ("Tag ändern"), or what stopped. The notices load after the form, so the
 // focus waits for them (up to five seconds).
 const doRoute = useRoute()
 const wantedDo = String(doRoute.query.do ?? '')
@@ -453,8 +452,8 @@ function focusWhenShown(selector: string, left = 50) {
 onBeforeUnmount(() => clearTimeout(doTimer))
 /**
  * `?do=` does its one thing, then leaves the address (F8): a reload or Back does not do it again. "Tag ändern" aims at
- * the day button of the change the badge names, never at a change that holds today nor at "Änderung aufheben"; the end
- * of a date range is its "to" field. When nothing is left to do, nothing happens.
+ * the day button of the change the badge names, never at a change that holds today nor at "Änderung aufheben". When
+ * nothing is left to do, nothing happens. A list has no end action (D144).
  */
 function doneWithDo() {
   const { do: _done, ...query } = doRoute.query
@@ -462,12 +461,9 @@ function doneWithDo() {
 }
 onMounted(() => {
   if (!wantedDo) return
-  const end = props.brick.kind === 'collection' && !repeats.value ? props.brick.showUntil?.field : undefined
   const change = entryStatus.value?.waiting.find((w) => w.kind === 'change')
   if (wantedDo === 'publish' || (wantedDo === 'day' && scheduledAt.value)) {
     if (publishable.value) openPublish()
-  } else if (wantedDo === 'end' && end) {
-    focusField(end, props.brick.fields[end]?.type === 'daterange' ? `f-${end}-to` : undefined)
   } else if (wantedDo === 'day' && change?.kind === 'change') {
     const at = change.yearly ? `[data-yearly][data-from$="${change.from.slice(4)}"]` : `[data-from="${change.from}"]`
     focusWhenShown(`[data-test="dated-notices"] [data-notice]${at}:not([data-stopped]):not([data-holds]) [id^="dated-day-"][id$="-open"]`)
