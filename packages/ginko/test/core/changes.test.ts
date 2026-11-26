@@ -680,31 +680,32 @@ describe('valuesOn: the values of another day from today\'s bundle (slice 6)', (
   ]
   const pick = (data: Record<string, unknown>) => ({ week: data.week, closed: data.closed })
 
-  // Wrong behaviour caught: a page reads values for a day Ginko knows nothing about (a change that came is written in).
-  it('a day before today has no values', () => {
-    expect(valuesOn(itemOn(changes, TODAY), addDays(TODAY, -1), TODAY)).toBeUndefined()
+  // Round Q-1. Wrong behaviour caught: a day before the bundle's day reads that day's values, so yesterday shows today's
+  // closure. What the bundle knows: the normal value, the closure does not hold yesterday.
+  it('a day before the bundle\'s day: a change that holds today and started today does not hold there', () => {
+    expect(valuesOn(itemOn(changes, TODAY), addDays(TODAY, -1))).toEqual({ data: expect.objectContaining({ week: 1, closed: false }), by: {} })
   })
 
   it('today gives today\'s values, and by names the change that gives a field', () => {
     const item = itemOn(changes, TODAY)
-    expect(valuesOn(item, TODAY, TODAY)).toEqual({ data: item.data, by: { closed: { from: TODAY, until: TODAY, name: 'Krankheit' } } })
+    expect(valuesOn(item, TODAY)).toEqual({ data: item.data, by: { closed: { from: TODAY, until: TODAY, name: 'Krankheit' } } })
   })
 
   // Wrong behaviour caught: the day after a today-only closure still reads closed (the normal value was not put back).
   it('the normal value comes back the day after a change that holds today', () => {
-    expect(valuesOn(itemOn(changes, TODAY), addDays(TODAY, 1), TODAY)).toMatchObject({ data: { week: 1, closed: false }, by: {} })
+    expect(valuesOn(itemOn(changes, TODAY), addDays(TODAY, 1))).toMatchObject({ data: { week: 1, closed: false }, by: {} })
   })
 
   // Wrong behaviour caught: a value of a field outside timeline.public leaks into another day.
   it('a field outside timeline.public keeps today\'s value on every day', () => {
-    expect(valuesOn(itemOn(changes, TODAY), '2027-06-01', TODAY)?.data.note).toBe('heute')
+    expect(valuesOn(itemOn(changes, TODAY), '2027-06-01')?.data.note).toBe('heute')
   })
 
   it('a later start wins where two changes hold, and by gives the days of the time that holds', () => {
     const item = itemOn(changes, TODAY)
-    expect(valuesOn(item, '2027-01-15', TODAY)).toMatchObject({ data: { week: 4 }, by: { week: { from: '2027-01-10', until: '2027-01-20', name: 'Januar' } } })
-    expect(valuesOn(item, '2027-12-15', TODAY)).toMatchObject({ data: { week: 3 }, by: { week: { from: '2027-11-01', until: '2028-03-31', name: 'Winterzeiten', yearly: true } } })
-    expect(valuesOn(item, '2027-04-01', TODAY)).toMatchObject({ data: { week: 2 }, by: { week: { from: '2027-04-01' } } })
+    expect(valuesOn(item, '2027-01-15')).toMatchObject({ data: { week: 4 }, by: { week: { from: '2027-01-10', until: '2027-01-20', name: 'Januar' } } })
+    expect(valuesOn(item, '2027-12-15')).toMatchObject({ data: { week: 3 }, by: { week: { from: '2027-11-01', until: '2028-03-31', name: 'Winterzeiten', yearly: true } } })
+    expect(valuesOn(item, '2027-04-01')).toMatchObject({ data: { week: 2 }, by: { week: { from: '2027-04-01' } } })
   })
 
   // The ruling after Part 0. Wrong behaviour caught: a yearly change that holds today is looked for in `upcoming` (where it
@@ -713,9 +714,9 @@ describe('valuesOn: the values of another day from today\'s bundle (slice 6)', (
     const item = itemOn(changes, '2027-02-10')
     expect(item.holding?.map((h) => h.name)).toEqual(['Winterzeiten'])
     expect(item.upcoming?.some((u) => u.name === 'Winterzeiten')).not.toBe(true)
-    expect(valuesOn(item, '2027-12-15', '2027-02-10')).toMatchObject({ data: { week: 3 }, by: { week: { from: '2027-11-01', until: '2028-03-31', yearly: true } } })
+    expect(valuesOn(item, '2027-12-15')).toMatchObject({ data: { week: 3 }, by: { week: { from: '2027-11-01', until: '2028-03-31', yearly: true } } })
     // The week for good came on 20 November and is in the entry by now: after the season it is the normal value again.
-    expect(valuesOn(item, '2027-04-01', '2027-02-10')).toMatchObject({ data: { week: 2 }, by: {} })
+    expect(valuesOn(item, '2027-04-01')).toMatchObject({ data: { week: 2 }, by: {} })
   })
 
   // Edge days. Wrong behaviour caught: a season that names 29 February is read from a year without it, and the bundle's
@@ -725,7 +726,7 @@ describe('valuesOn: the values of another day from today\'s bundle (slice 6)', (
     ['29 February as the first day', { from: '2028-02-29', until: '2028-03-10', yearly: true, set: { week: 5 } } as Change, '2028-03-15', [['2032-02-28', 1], ['2032-02-29', 5], ['2029-02-28', 1], ['2029-03-01', 5], ['2029-03-10', 5]]],
   ] as const)('%s', (_, season, today, expected) => {
     const item = itemOn([season], today)
-    expect(expected.map(([day]) => [day, valuesOn(item, day, today)?.data.week])).toEqual(expected)
+    expect(expected.map(([day]) => [day, valuesOn(item, day)?.data.week])).toEqual(expected)
   })
 
   // `leapDay` (the lead's ruling). Wrong behaviour caught: a bundle made in a year without 29 February shows the season
@@ -735,7 +736,7 @@ describe('valuesOn: the values of another day from today\'s bundle (slice 6)', (
     const today = '2029-06-01'
     const item = itemOn([season], today)
     expect(item.upcoming).toMatchObject([{ from: '2030-02-01', until: '2030-02-28', yearly: true, leapDay: 'until' }])
-    const weeks = (it: typeof item) => ['2032-02-28', '2032-02-29', '2032-03-01', '2033-02-28', '2033-03-01'].map((day) => valuesOn(it, day, today)?.data.week)
+    const weeks = (it: typeof item) => ['2032-02-28', '2032-02-29', '2032-03-01', '2033-02-28', '2033-03-01'].map((day) => valuesOn(it, day)?.data.week)
     expect(weeks(item)).toEqual([5, 5, 1, 5, 1])
     // Without the key the bundle's 28 February is the rule: 29 February 2032 is lost.
     const withoutKey = { ...item, upcoming: item.upcoming!.map(({ leapDay: _, ...u }) => u) }
@@ -750,7 +751,7 @@ describe('valuesOn: the values of another day from today\'s bundle (slice 6)', (
     const differences: string[] = []
     for (let i = 0; i < 400; i++) {
       const day = addDays(today, i)
-      const ahead = pick(valuesOn(item, day, today)?.data ?? {})
+      const ahead = pick(valuesOn(item, day)?.data ?? {})
       const then = pick(shownOn(changes, day).data)
       if (JSON.stringify(ahead) !== JSON.stringify(then)) differences.push(`${day} ${JSON.stringify(ahead)} ${JSON.stringify(then)}`)
     }

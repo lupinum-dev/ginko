@@ -34,7 +34,7 @@ export function useHours() {
     }
   })
   const item = computed<HoursItem>(() => ({ data: data.value, upcoming: hours.value.upcoming, holding: hours.value.holding }))
-  const ctx = computed<HoursContext>(() => ({ hours: item.value, today: today.value, country }))
+  const ctx = computed<HoursContext>(() => ({ hours: item.value, country }))
 
   /** Today's opening spans (empty when closed). */
   const todayRule = computed(() => hoursOn(ctx.value, today.value))

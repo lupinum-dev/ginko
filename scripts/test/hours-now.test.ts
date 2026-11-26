@@ -24,7 +24,7 @@ describe('hoursNow', () => {
 describe('withReason', () => {
   const week = { mo: { closed: false, from1: '11:30', to1: '22:00' } }
   const at = { timeZone: 'Europe/Vienna', now: new Date('2026-10-05T10:00:00Z'), holidays: 'none' as const }
-  const line = (item: HoursItem) => withReason(hoursLine(item.data, at), hoursOn({ hours: item, today: '2026-10-05', calendar: 'none' }, '2026-10-05'))
+  const line = (item: HoursItem) => withReason(hoursLine(item.data, at), hoursOn({ hours: item, calendar: 'none' }, '2026-10-05'))
   it.each([
     ['a closure today names its reason', { data: { week, exceptions: [], closed: true }, holding: [{ from: '2026-10-05', until: '2026-10-05', name: 'Wasserrohrbruch', data: { closed: true }, normal: { closed: null } }] }, { kind: 'closed', reason: 'Wasserrohrbruch', holiday: undefined }],
     ['a closure today without a name has no reason', { data: { week, exceptions: [], closed: true }, holding: [{ from: '2026-10-05', until: '2026-10-05', data: { closed: true }, normal: { closed: null } }] }, { kind: 'closed', reason: undefined, holiday: undefined }],

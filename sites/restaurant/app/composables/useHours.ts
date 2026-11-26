@@ -4,9 +4,8 @@ import type { HoursContext, HoursData, HoursItem } from '../utils/site'
 
 export function useHours() {
   const hours = useGinko('hours')
-  const { today } = useSite()
   const data = computed(() => hours.value.data as unknown as HoursData & { holidayNoticeDays: number })
   const item = computed<HoursItem>(() => ({ data: data.value, upcoming: hours.value.upcoming, holding: hours.value.holding }))
-  const ctx = computed<HoursContext>(() => ({ hours: item.value, today: today.value }))
+  const ctx = computed<HoursContext>(() => ({ hours: item.value }))
   return { hours, data, item, ctx }
 }

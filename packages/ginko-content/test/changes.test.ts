@@ -258,7 +258,7 @@ describe('the hours in a file (slice 6)', () => {
     expect(errors).toEqual([])
     const hours = bundles.de!.bricks.hours as unknown as HoursItem
     expect(hours.data.closed).not.toBe(true)
-    expect(hoursOn({ hours, today: '2026-10-08', country: 'AT' }, '2026-10-08')).toMatchObject({ closed: false, source: 'week' })
+    expect(hoursOn({ hours, country: 'AT' }, '2026-10-08')).toMatchObject({ closed: false, source: 'week' })
   })
 
   it('a closure and a season in $changes reach the page as holding and upcoming, read by the one hoursOn', async () => {
@@ -266,9 +266,9 @@ describe('the hours in a file (slice 6)', () => {
     const { bundles, errors } = await build(`${weekText()}${changesText}`)
     expect(errors).toEqual([])
     const fromFile = bundles.de!.bricks.hours as unknown as HoursItem
-    expect(hoursOn({ hours: fromFile, today: '2026-10-08' }, '2026-10-08')).toMatchObject({ closed: true, reason: 'Krankheit', source: 'closure' })
-    expect(hoursOn({ hours: fromFile, today: '2026-10-08' }, '2026-10-09')).toMatchObject({ closed: false, source: 'week', times: [{ from: '07:30', to: '19:00' }] })
-    expect(hoursOn({ hours: fromFile, today: '2026-10-08' }, '2027-11-04')).toMatchObject({ closed: false, source: 'season', times: [{ from: '09:00', to: '19:00' }] })
+    expect(hoursOn({ hours: fromFile }, '2026-10-08')).toMatchObject({ closed: true, reason: 'Krankheit', source: 'closure' })
+    expect(hoursOn({ hours: fromFile }, '2026-10-09')).toMatchObject({ closed: false, source: 'week', times: [{ from: '07:30', to: '19:00' }] })
+    expect(hoursOn({ hours: fromFile }, '2027-11-04')).toMatchObject({ closed: false, source: 'season', times: [{ from: '09:00', to: '19:00' }] })
     expect(fromFile.holding).toEqual([{ from: '2026-10-08', until: '2026-10-08', name: 'Krankheit', data: { closed: true }, normal: { closed: null } }])
     // The file has no `closed:`: the normal value is missing (null, bundle.ts), and the readers take that as open.
     expect(fromFile.upcoming?.map((u) => [u.from, u.until, u.name, u.yearly])).toEqual([['2026-11-01', '2027-03-31', 'Winter', true]])

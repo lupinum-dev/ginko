@@ -8,7 +8,7 @@ built in: "Closed today", "Fully booked today", "Dish sold out today", the lunch
 - **Allergens:** the 14 EU allergens with the Austrian letter codes (`allergensEU`), and visitor names in
   German and English (`allergenNames`).
 - **Opening hours:** a closure ("Heute geschlossen", "Urlaub oder Ruhetag eintragen") and a season ("Saisonzeiten
-  eintragen") are dated changes of the `hours` brick. `todayState({ hours, today }, today)` says open (with the times),
+  eintragen") are dated changes of the `hours` brick. `todayState({ hours }, today)` says open (with the times),
   closed (with the owner's reason), closed for a public holiday, or rest day. `upcomingClosures` lists the closures
   guests should know about soon, `upcomingWeeks` the seasons and new hours ahead. Public holiday names come in German
   and English (`holiday.de`, `holiday.en`).
@@ -110,7 +110,7 @@ Opening hours: `closed` is a switch ("Closed"); "Heute geschlossen" and "Urlaub 
 days as a dated change, whose name is the reason. A season is a dated change of `week` with an end. `hours()` has
 `timeline: { public: ['week', 'closed'] }`, so the bundle's `hours` single carries `upcoming` (changes still to come)
 and `holding` (changes that hold today, with the normal values). Give the rules the whole single, not only its data:
-`{ hours: { data, upcoming, holding }, today }`.
+`{ hours: { data, upcoming, holding } }`.
 
 A day has at most two opening periods (`from1`–`to1` and `from2`–`to2`, the first and second opening time of a day). This is a limit of
 the stored data, the same in the week, in a season and in other hours on single days.
@@ -122,7 +122,7 @@ the stored data, the same in the week, in a season and in other hours on single 
 | `menuCategories` | The categories of `menu()` in menu order: `starters`, `soups`, `mains`, `desserts`, `drinks`. Group the dishes by these, so a site and the brick never disagree. |
 | `weekdayNames` | `{ de, en }`: the weekday name per `mo`, `tu`, `we`, `th`, `fr`, `sa`, `su`. |
 | `isLunchPlaceholder(dish)` | True for the dish text a new lunch week starts with ("Wird noch bekannt gegeben"), in any language: such a day has no real dish, so show no allergens. |
-| `hoursOn({ hours, today, calendar? }, date)` | What applies on a date (`YYYY-MM-DD`): `{ closed, times, reason?, source, field?, holiday? }`. Order: a closure (its name is the reason), other hours on single days, a public holiday, the week of that day (a season's while one runs). The one rule every display builds on. |
+| `hoursOn({ hours, calendar? }, date)` | What applies on a date (`YYYY-MM-DD`): `{ closed, times, reason?, source, field?, holiday? }`. Order: a closure (its name is the reason), other hours on single days, a public holiday, the week of that day (a season's while one runs). The one rule every display builds on. |
 | `todayState(ctx, today)` | `{ kind: 'open', times }`, `{ kind: 'closed', reason }`, `{ kind: 'holiday', holiday }` or `{ kind: 'restDay' }`. |
 | `noticesOn(notices, ctx, today)` | The notices to show today: on a day the owner closed, a notice that ends today ("Fully booked today") is left out, because the closure wins. |
 | `upcomingClosures(ctx, today, days)` | The owner's closures that start after today (from `hours.upcoming`, a yearly one with its next days; its name is `reason`) and the public holidays that close the house, in the next `days` days. A closure that holds today is today's state, not in this list. |
@@ -144,7 +144,7 @@ Types: `HoursItem` (the `hours` single as a page gets it), `HoursData`, `HoursCo
 Defaults are Austrian (German and English labels, Austrian holidays, the 14 EU allergens). Change them per site:
 
 - Labels and prefilled texts (such as the lunch placeholder) come in German and English. The site keeps the texts of its own locales when its main locale is `de` or `en`; otherwise it starts without the prefilled texts. With another main locale a new lunch week starts with empty dishes. A code with a region such as `de-CH` does not count as `de`.
-- `calendar` in the context of the hours rules: `'AT'` (default), `'DE'` (nationwide days only, no regional ones), `'SG'`, `'none'` (no public holidays), or your own `(year) => Holiday[]`. This is code, not an owner setting, and not part of `hours()`. Pass it to every call that reads holidays: `hoursOn({ hours, today, calendar }, date)`, `todayState({ hours, today, calendar }, today)`, `upcomingClosures` and `upcomingHolidayClosures`. Instead of `calendar` you can pass `country` (`useRuntimeConfig().public.ginko.country`, from `country` in `ginko.config.ts`): its calendar counts, and a country without one counts none. A call with neither counts Austrian holidays. Keep the value in one constant of your site so all calls agree. Set `country` (or `calendar`) in `ginko.config.ts` too: the schema then stores the calendar (`holidays`), so the Studio and the reminder mail use the same holidays as the site. These bricks and rules now live in `@lupinum/ginko/patterns` (without the Austrian default and the restaurant wording); the names here stay. The stored field `holidays` (the owner's choice for those days: like Sunday, closed, normal) is a different thing and keeps its name.
+- `calendar` in the context of the hours rules: `'AT'` (default), `'DE'` (nationwide days only, no regional ones), `'SG'`, `'none'` (no public holidays), or your own `(year) => Holiday[]`. This is code, not an owner setting, and not part of `hours()`. Pass it to every call that reads holidays: `hoursOn({ hours, today, calendar }, date)`, `todayState({ hours, calendar }, today)`, `upcomingClosures` and `upcomingHolidayClosures`. Instead of `calendar` you can pass `country` (`useRuntimeConfig().public.ginko.country`, from `country` in `ginko.config.ts`): its calendar counts, and a country without one counts none. A call with neither counts Austrian holidays. Keep the value in one constant of your site so all calls agree. Set `country` (or `calendar`) in `ginko.config.ts` too: the schema then stores the calendar (`holidays`), so the Studio and the reminder mail use the same holidays as the site. These bricks and rules now live in `@lupinum/ginko/patterns` (without the Austrian default and the restaurant wording); the names here stay. The stored field `holidays` (the owner's choice for those days: like Sunday, closed, normal) is a different thing and keeps its name.
 - Singapore's lunar, Islamic and Hindu holidays are a table for 2026 and 2027 (source: [MOM](https://www.mom.gov.sg/employment-practices/public-holidays)). Add a row each year; other years only know the fixed dates.
 - `allergens` on `menu()` and `lunch()`: `'EU'` (default), `'none'` (no field), or your own `[{ value, label }]`.
 - `restaurantJsonLd` has no default currency or country: pass `currency` and `address.country`.
@@ -174,7 +174,7 @@ export default defineSite({
 })
 
 // In a component, with the hours single of the bundle (`useGinko('hours').value`: data, upcoming, holding):
-todayState({ hours, today, calendar }, today)
+todayState({ hours, calendar }, today)
 ```
 
 Components stay in your site, because their look belongs to the site's design. The demo restaurant in

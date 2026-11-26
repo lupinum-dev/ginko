@@ -137,7 +137,7 @@ export type HoursItem = Parameters<typeof valuesOn>[0] & { data: { week: WeekHou
  * the weekend).
  */
 export function todayState(item: HoursItem, today: string, and: string): TodayState {
-  const { data, by } = valuesOn(item, today, today) ?? { data: item.data, by: {} }
+  const { data, by } = valuesOn(item, today)
   if (data.closed === true) return { kind: 'closed', reason: by.closed?.name, field: '' }
   const exception = data.exceptions.find((e) => e.closed && e.when.from <= today && today <= e.when.to)
   if (exception) return { kind: 'closed', reason: exception.reason, field: `exceptions.${exception._id}.reason` }

@@ -30,7 +30,7 @@ const season = (from: string, until: string | undefined, week: WeekHours, extra:
   ({ from, ...(until ? { until } : {}), ...extra, data: { week } })
 /** A closure that holds today: today's values hold it, `holding` names it with the normal value. */
 const closedToday = (name?: string, from = TODAY, until = TODAY) => item({ closed: true }, { holding: [{ from, until, ...(name ? { name } : {}), data: { closed: true }, normal: { closed: false } }] })
-const ctx = (hours: HoursItem, over: Partial<HoursContext> = {}): HoursContext => ({ hours, today: TODAY, ...over })
+const ctx = (hours: HoursItem, over: Partial<HoursContext> = {}): HoursContext => ({ hours, ...over })
 
 const early: Exception = { _id: 'e1', when: { from: '2026-12-24', to: '2026-12-24' }, reason: 'Heiligabend', from1: '11:00', to1: '14:00' }
 const winter = season('2026-11-01', '2027-03-31', winterWeek, { name: 'Winterzeiten', yearly: true })
@@ -77,8 +77,6 @@ describe('hoursOn: the order of one day', () => {
     // A yearly season of an earlier first year inside a newer one: its time starts later, so it wins on its days (not the
     // one with the later typed first day).
     ['an older yearly season inside a newer one: its time starts later and wins', item({}, { upcoming: [season('2027-05-01', '2027-09-30', weekWith({ th: { closed: true } })), season('2027-06-01', '2027-08-31', winterWeek, { yearly: true })] }), '2027-07-01', { closed: false, times: winterThursday, source: 'season' }],
-    // 1. A day before today: today's values (Ginko does not know the past).
-    ['a day before today reads today\'s values', closedToday('Krankheit'), '2026-10-01', { closed: true, reason: 'Krankheit', source: 'closure' }],
   ])('%s', (_name, hours, day, expected) => {
     expect(hoursOn(ctx(hours), day)).toMatchObject(expected)
   })
@@ -93,21 +91,40 @@ describe('hoursOn: the order of one day', () => {
     expect(days[3]).toMatchObject({ weekday: 'th', source: 'season', times: winterThursday })
     expect(days[6]).toMatchObject({ weekday: 'su', closed: true })
   })
+
+  // Round Q-1. Wrong behaviour caught: a day before the item's day reads that day's values, so after "Heute geschlossen"
+  // on a Wednesday the lunch week shows Monday and Tuesday closed with the reason.
+  it('the lunch week from Monday after a closure for Wednesday only: Monday and Tuesday keep their hours', () => {
+    const wednesday = '2026-10-07'
+    const hours = item({ week: weekWith({ mo: full }), closed: true }, { holding: [{ from: wednesday, until: wednesday, name: 'Krankheit', data: { closed: true }, normal: { closed: false } }] })
+    const days = weekOf(ctx(hours), '2026-10-05').slice(0, 4)
+    expect(days.map((d) => [d.date, d.closed, d.reason])).toEqual([
+      ['2026-10-05', false, undefined], ['2026-10-06', false, undefined], [wednesday, true, 'Krankheit'], ['2026-10-08', false, undefined],
+    ])
+  })
+
+  // Round Q-1. Wrong behaviour caught: closed today hides yesterday's span past midnight (yesterday read as closed too),
+  // so the page says "closed" at 01:00 while the bar is still open.
+  it('closed today, yesterday open past midnight: yesterday keeps its late span', () => {
+    const late = weekWith({ we: { closed: false, from1: '18:00', to1: '02:00' } })
+    const hours = item({ week: late, closed: true }, { holding: [{ from: TODAY, until: TODAY, data: { closed: true }, normal: { closed: false } }] })
+    expect(hoursOn(ctx(hours), '2026-10-07')).toMatchObject({ closed: false, times: [{ from: '18:00', to: '02:00' }], source: 'week' })
+  })
 })
 
 describe('todayState', () => {
-  it.each<[string, HoursItem, string, object, string?]>([
+  it.each<[string, HoursItem, string, object]>([
     ['a normal Thursday is open with both times', item(), TODAY, { kind: 'open', times: normalTimes }],
     ['Monday is the weekly rest day', item(), '2026-10-05', { kind: 'restDay' }],
     ['closed today, with the reason', closedToday('Hochzeit'), TODAY, { kind: 'closed', reason: 'Hochzeit' }],
     ['closed today, without a reason', closedToday(), TODAY, { kind: 'closed' }],
-    ['the item of yesterday read today: yesterday\'s closure no longer counts', closedToday('Hochzeit', '2026-10-07', '2026-10-07'), TODAY, { kind: 'open', times: normalTimes }, '2026-10-07'],
+    ['the item of yesterday read today: yesterday\'s closure no longer counts', closedToday('Hochzeit', '2026-10-07', '2026-10-07'), TODAY, { kind: 'open', times: normalTimes }],
     ['a closure over New Year covers a Thursday inside it', item({}, { upcoming: [closure('2026-12-22', '2027-01-06', 'Betriebsurlaub')] }), '2026-12-31', { kind: 'closed', reason: 'Betriebsurlaub' }],
     ['other hours of the day, with the reason and its field', item({ exceptions: [early] }), '2026-12-24', { kind: 'open', times: [{ from: '11:00', to: '14:00' }], reason: 'Heiligabend', field: 'exceptions.e1.reason' }],
     ['a closed holiday reports its names', item({ holidays: 'closed' }), '2026-10-26', { kind: 'holiday', holiday: { de: 'Nationalfeiertag', en: 'Austrian National Day' } }],
     ['a season', item({}, { upcoming: [winter] }), '2026-11-05', { kind: 'open', times: winterThursday }],
-  ])('%s', (_name, hours, day, expected, madeOn = TODAY) => {
-    expect(todayState(ctx(hours, { today: madeOn }), day)).toEqual(expected)
+  ])('%s', (_name, hours, day, expected) => {
+    expect(todayState(ctx(hours), day)).toEqual(expected)
   })
 })
 
@@ -218,7 +235,7 @@ describe('number 2: the demo\'s hours, 2026 to 2028', () => {
     let checked = 0
     for (const run of runs) {
       for (let day = run.from; day <= run.until; day = new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)) {
-        const rule = hoursOn({ hours, today }, day)
+        const rule = hoursOn({ hours }, day)
         const got = { closed: rule.closed, times: rule.times.map((s) => `${s.from}-${s.to}`).join(','), ...(rule.reason ? { reason: rule.reason } : {}) }
         const want = { closed: run.closed, times: run.times, ...(run.reason ? { reason: run.reason } : {}) }
         if (JSON.stringify(got) !== JSON.stringify(want)) differences.push(`${day} ${JSON.stringify(got)} ≠ ${JSON.stringify(want)}`)

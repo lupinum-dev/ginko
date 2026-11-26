@@ -87,8 +87,6 @@ export interface DayRule {
 }
 export interface HoursContext {
   hours: HoursItem
-  /** The day `hours` was made for: the bundle's day in the site's time zone. */
-  today: string
   /** Which public holidays count. Code-level config of the site, not an owner setting; wins over `country`. */
   calendar?: HolidaysOption
   /**
@@ -103,15 +101,9 @@ export function calendarIn(ctx: Pick<HoursContext, 'calendar' | 'country'>): Hol
   return ctx.calendar ?? (ctx.country ? calendarOfCountry(ctx.country) : undefined) ?? 'none'
 }
 
-/** The values of `day` (`valuesOn`); a day before the item's day reads the values of that day. */
-function valuesOf(ctx: Pick<HoursContext, 'hours' | 'today'>, day: string) {
-  const at = day < ctx.today ? ctx.today : day
-  return valuesOn(ctx.hours, at, ctx.today)!
-}
-
 /** @internal The week that applies on `day` (a season's or the normal one), for the JSON-LD. */
-export function weekOn(ctx: Pick<HoursContext, 'hours' | 'today'>, day: string): WeekHours {
-  return valuesOf(ctx, day).data.week
+export function weekOn(ctx: Pick<HoursContext, 'hours'>, day: string): WeekHours {
+  return valuesOn(ctx.hours, day).data.week
 }
 
 function ruleOfDay(day: DayHours | undefined, source: HoursSource): DayRule {
@@ -122,11 +114,11 @@ function ruleOfDay(day: DayHours | undefined, source: HoursSource): DayRule {
 /**
  * What applies on `date`. Order: a closure (`closed` is true, the name of the change that gives it is the reason), an
  * item of the list of other hours that covers the date, a public holiday (by the holiday setting; `'sunday'` takes the
- * Sunday row of that day's week), the week of that day (a season's when a change gives it). A day before `ctx.today`
- * reads the values of `ctx.today`: Ginko does not know the past.
+ * Sunday row of that day's week), the week of that day (a season's when a change gives it). Any day reads what the
+ * bundle knows of it (`valuesOn`).
  */
 export function hoursOn(ctx: HoursContext, date: string): DayRule {
-  const { data, by } = valuesOf(ctx, date)
+  const { data, by } = valuesOn(ctx.hours, date)
   if (data.closed === true) return { closed: true, times: [], ...(by.closed?.name ? { reason: by.closed.name } : {}), source: 'closure' }
 
   const exception = (data.exceptions ?? []).find((e) => e.when.from <= date && date <= e.when.to && spansOf(e).length > 0)
@@ -279,7 +271,7 @@ export function hoursLine(data: unknown, ctx: HoursLineContext): HoursLine {
     // Hours missing for today stay missing whatever the calendar; otherwise only the calendar is in doubt.
     return none.state === 'unknown' ? none : at.state === 'unknown' ? at : { state: 'unknown', calendar: true }
   }
-  const rule = hoursOn({ hours: { data: hours }, today, calendar: ctx.holidays === 'custom' ? 'none' : ctx.holidays }, today)
+  const rule = hoursOn({ hours: { data: hours }, calendar: ctx.holidays === 'custom' ? 'none' : ctx.holidays }, today)
   const line = lineOf(rule, hours, today)
   // An owner's rule decides before any holiday; below it, a calendar only the site's code knows could.
   if (ctx.holidays === 'custom' && line.state !== 'unknown' && rule.source !== 'closure' && rule.source !== 'exception') return { state: 'unknown', calendar: true }
@@ -287,7 +279,7 @@ export function hoursLine(data: unknown, ctx: HoursLineContext): HoursLine {
 }
 
 function lineOn(hours: HoursData, today: string, calendar: 'none' | 'AT'): HoursLine {
-  return lineOf(hoursOn({ hours: { data: hours }, today, calendar }, today), hours, today)
+  return lineOf(hoursOn({ hours: { data: hours }, calendar }, today), hours, today)
 }
 
 function lineOf(rule: DayRule, hours: HoursData, today: string): HoursLine {

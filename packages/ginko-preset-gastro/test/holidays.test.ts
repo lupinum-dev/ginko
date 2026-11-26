@@ -46,19 +46,19 @@ const closedHolidays: HoursData = { week, exceptions: [], holidays: 'closed' }
 
 describe('hoursOn with a calendar', () => {
   it('SG closes on National Day when the setting is "closed"', () => {
-    expect(hoursOn({ hours: { data: closedHolidays }, today: '2026-01-01', calendar: 'SG' }, '2027-08-09')).toMatchObject({ closed: true, source: 'holiday', holiday: { en: 'National Day' } })
+    expect(hoursOn({ hours: { data: closedHolidays }, calendar: 'SG' }, '2027-08-09')).toMatchObject({ closed: true, source: 'holiday', holiday: { en: 'National Day' } })
   })
   it('SG does not close on the Austrian National Day', () => {
-    expect(hoursOn({ hours: { data: closedHolidays }, today: '2026-01-01', calendar: 'SG' }, '2026-10-26')).toMatchObject({ closed: false, source: 'week' })
+    expect(hoursOn({ hours: { data: closedHolidays }, calendar: 'SG' }, '2026-10-26')).toMatchObject({ closed: false, source: 'week' })
   })
   it('"none" never marks a holiday, not even 25 December', () => {
-    expect(hoursOn({ hours: { data: closedHolidays }, today: '2026-01-01', calendar: 'none' }, '2026-12-25')).toMatchObject({ closed: false, source: 'week' })
+    expect(hoursOn({ hours: { data: closedHolidays }, calendar: 'none' }, '2026-12-25')).toMatchObject({ closed: false, source: 'week' })
   })
   it('without a calendar Austria still counts', () => {
-    expect(hoursOn({ hours: { data: closedHolidays }, today: '2026-01-01' }, '2026-10-26')).toMatchObject({ closed: true, source: 'holiday' })
+    expect(hoursOn({ hours: { data: closedHolidays } }, '2026-10-26')).toMatchObject({ closed: true, source: 'holiday' })
   })
   it('a custom calendar function is used', () => {
     const calendar = (year: number) => [{ date: `${year}-03-03`, de: 'Hausfest', en: 'House party' }]
-    expect(hoursOn({ hours: { data: closedHolidays }, today: '2026-01-01', calendar }, '2026-03-03')).toMatchObject({ closed: true, holiday: { en: 'House party' } })
+    expect(hoursOn({ hours: { data: closedHolidays }, calendar }, '2026-03-03')).toMatchObject({ closed: true, holiday: { en: 'House party' } })
   })
 })

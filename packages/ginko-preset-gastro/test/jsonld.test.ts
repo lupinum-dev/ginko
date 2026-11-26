@@ -25,7 +25,7 @@ describe('restaurantJsonLd', () => {
   it('lists the weekly rule and only the days that differ: a closure range, special times, a holiday set to closed', () => {
     expect(restaurantJsonLd({
       ...base,
-      hours: { hours: { data: { week, exceptions, holidays: 'closed' }, upcoming: [outing] }, today: base.today },
+      hours: { hours: { data: { week, exceptions, holidays: 'closed' }, upcoming: [outing] } },
       address: { street: 'Dorfstraße 12', postalCode: '5020', city: 'Salzburg', country: 'AT' },
       telephone: '+43 662 000 000',
     })).toEqual({
@@ -48,11 +48,11 @@ describe('restaurantJsonLd', () => {
   it.each([
     ['SG', { street: '1 Raffles Place', postalCode: '018956', city: 'Singapore', country: 'SG' }, { '@type': 'PostalAddress', streetAddress: '1 Raffles Place', postalCode: '018956', addressLocality: 'Singapore', addressCountry: 'SG' }],
   ])('writes the postal code from its own field for %s', (_country, address, expected) => {
-    expect(restaurantJsonLd({ ...base, hours: { hours: { data: { week, exceptions: [], holidays: 'normal' } }, today: base.today }, address })).toMatchObject({ address: expected })
+    expect(restaurantJsonLd({ ...base, hours: { hours: { data: { week, exceptions: [], holidays: 'normal' } } }, address })).toMatchObject({ address: expected })
   })
 
   it('has no special entries when nothing differs, and no cuisine, menu, address or phone when there is no data', () => {
-    expect(restaurantJsonLd({ ...base, hours: { hours: { data: { week, exceptions: [], holidays: 'normal' } }, today: base.today } })).toEqual({
+    expect(restaurantJsonLd({ ...base, hours: { hours: { data: { week, exceptions: [], holidays: 'normal' } } } })).toEqual({
       '@context': 'https://schema.org',
       '@type': 'Restaurant',
       name: 'Gasthaus zur Linde',
@@ -66,7 +66,7 @@ describe('restaurantJsonLd', () => {
     const winter = { ...week, tu: { closed: true } }
     expect(restaurantJsonLd({
       ...base,
-      hours: { hours: { data: { week: winter, exceptions: [], holidays: 'normal' }, holding: [{ from: '2026-10-01', until: '2027-03-31', data: { week: winter }, normal: { week } }] }, today: base.today },
+      hours: { hours: { data: { week: winter, exceptions: [], holidays: 'normal' }, holding: [{ from: '2026-10-01', until: '2027-03-31', data: { week: winter }, normal: { week } }] } },
       servesCuisine: ['Austrian'],
       menu: { url: 'https://linde.example/speisekarte', sections: [{ name: 'Suppen', items: [{ name: 'Frittatensuppe', description: 'Hausgemacht', price: { amount: 690 } }] }] },
     })).toMatchObject({

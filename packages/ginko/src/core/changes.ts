@@ -189,16 +189,15 @@ function ruleDays(time: { from: Day; until?: Day; yearly?: true; leapDay?: 'from
 }
 
 /**
- * The values of `item` on `day`, read from the bundle of `today` (the day the item was made for, in the site's zone):
- * `data` with the normal values the changes of today cover put back (`holding[].normal`), then every change for good of
- * `upcoming` whose day is at or before `day` in the order of their days, then the changes with an end that hold on `day`
- * (`occurrence`; the later start wins). The order of `dataOn`, on what a page has: only the fields of the brick's
- * `timeline.public` can differ from today. `by` names, per field a change gives on `day`, the time of that change.
- * Undefined for a day before `today`: Ginko does not know the past (a change that came is written into the entry).
- * A cleared field (`null`) is left out, as in `data`.
+ * The values of `item` on `day`, as far as the bundle knows them: `data` with the normal values the changes of the
+ * bundle's day cover put back (`holding[].normal`), then every change for good of `upcoming` whose day is at or before
+ * `day` in the order of their days, then the changes with an end whose time covers `day` (`occurrence`; the later start
+ * wins). The order of `dataOn`, on what a page has: only the fields of the brick's `timeline.public` can differ from the
+ * bundle's day. `by` names, per field a change gives on `day`, the time of that change. For a day before the bundle's
+ * day it does not know a change that already ended or a change for good that already came (the server wrote it into
+ * the entry). A cleared field (`null`) is left out, as in `data`.
  */
-export function valuesOn<I extends DatedItem>(item: I, day: Day, today: Day): { data: I['data']; by: Record<string, ChangeTime> } | undefined {
-  if (day < today) return undefined
+export function valuesOn<I extends DatedItem>(item: I, day: Day): { data: I['data']; by: Record<string, ChangeTime> } {
   const data: Record<string, unknown> = { ...(item.data as Record<string, unknown>) }
   const by: Record<string, ChangeTime> = {}
   const apply = (values: Record<string, unknown>, time?: ChangeTime) => {
