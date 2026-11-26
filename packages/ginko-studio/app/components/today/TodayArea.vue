@@ -30,6 +30,11 @@ const label = (task: Task) => shownLabel(task.label, ctx.main)
 const area = computed(() => shownLabel(props.sec.brick.label, ctx.main))
 const main = computed(() => props.view.split.buttons[0])
 const others = computed(() => props.view.split.buttons.slice(1))
+// A Today button grows with its label: a label of two or three lines (a narrow column, a long word, a touch screen's
+// larger text) wraps inside it, never out of it (round Q-20). The button's own height becomes its least height.
+const GROW = 'h-auto pointer-coarse:h-auto whitespace-normal py-1.5 leading-[18px]'
+const GROW_DEFAULT = `${GROW} min-h-9 pointer-coarse:min-h-11`
+const GROW_SM = `${GROW} min-h-8 pointer-coarse:min-h-11`
 // A card's first task is its filled button.
 const mainVariant = computed(() => (props.tinted ? 'outline' : 'default'))
 // On a phone the buttons are full width and the cards stand in one column: a filled bar in every card would hide the
@@ -95,13 +100,13 @@ function menuClosed(event: Event) {
     <div v-for="h in view.held" :key="h.id" class="grid gap-2 rounded-lg bg-warning/10 px-3 py-2 text-sm" data-test="dated-today">
       <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <p :id="heldId(h, 'text')" class="min-w-0 font-semibold [overflow-wrap:anywhere]" data-test="dated-today-text">{{ h.text }}</p>
-        <Button v-if="h.lift && asking !== h.id" :id="heldId(h, 'lift')" type="button" variant="outline" size="sm" class="max-sm:min-h-12" :aria-describedby="heldId(h, 'text')" :disabled="ctx.lifting" @click="liftPressed(h)">{{ h.lift.label }}</Button>
+        <Button v-if="h.lift && asking !== h.id" :id="heldId(h, 'lift')" type="button" variant="outline" size="sm" :class="GROW_SM" class="max-sm:min-h-12" :aria-describedby="heldId(h, 'text')" :disabled="ctx.lifting" @click="liftPressed(h)">{{ h.lift.label }}</Button>
       </div>
       <template v-if="h.lift && asking === h.id">
         <p :id="heldId(h, 'ask')">{{ h.lift.question }}</p>
         <div class="flex flex-wrap gap-2">
-          <Button :id="heldId(h, 'confirm')" type="button" variant="destructive" size="sm" class="max-sm:min-h-12" :aria-describedby="heldId(h, 'ask')" :disabled="ctx.lifting" @click="liftPressed(h)">{{ h.lift.label }}</Button>
-          <Button type="button" variant="outline" size="sm" class="max-sm:min-h-12" @click="keep(h)">{{ t('site.common.cancel') }}</Button>
+          <Button :id="heldId(h, 'confirm')" type="button" variant="destructive" size="sm" :class="GROW_SM" class="max-sm:min-h-12" :aria-describedby="heldId(h, 'ask')" :disabled="ctx.lifting" @click="liftPressed(h)">{{ h.lift.label }}</Button>
+          <Button type="button" variant="outline" size="sm" :class="GROW_SM" class="max-sm:min-h-12" @click="keep(h)">{{ t('site.common.cancel') }}</Button>
         </div>
       </template>
     </div>
@@ -116,9 +121,9 @@ function menuClosed(event: Event) {
 
   <!-- Phone: the card's main task full width, the others in two columns; with two card columns they wrap in one row. -->
   <div v-if="main || view.split.more.length" class="grid gap-2 @[680px]:flex @[680px]:flex-wrap @[680px]:items-center">
-    <Button v-if="main" type="button" :variant="mainVariant" class="w-full @[680px]:w-auto @max-[680px]:min-h-12" :class="calmOnPhone" :disabled="ctx.waits(main)" @click="ctx.start(sec.key, main)">{{ label(main) }}</Button>
+    <Button v-if="main" type="button" :variant="mainVariant" class="w-full @[680px]:w-auto @max-[680px]:min-h-12" :class="[GROW_DEFAULT, calmOnPhone]" :disabled="ctx.waits(main)" @click="ctx.start(sec.key, main)">{{ label(main) }}</Button>
     <div v-if="others.length || view.split.more.length" class="grid grid-cols-2 gap-2 @[680px]:contents [&>:last-child:nth-child(odd):not([aria-haspopup])]:col-span-2">
-      <Button v-for="task in others" :key="task.id" type="button" variant="outline" class="@max-[680px]:h-auto @max-[680px]:min-h-12 @max-[680px]:w-full @max-[680px]:whitespace-normal @max-[680px]:py-1.5 @max-[680px]:leading-[18px]" :disabled="ctx.waits(task)" @click="ctx.start(sec.key, task)">{{ label(task) }}</Button>
+      <Button v-for="task in others" :key="task.id" type="button" variant="outline" :class="GROW_DEFAULT" class="@max-[680px]:min-h-12 @max-[680px]:w-full" :disabled="ctx.waits(task)" @click="ctx.start(sec.key, task)">{{ label(task) }}</Button>
       <DropdownMenu v-if="view.split.more.length">
         <DropdownMenuTrigger as-child>
           <Button :id="triggerId" type="button" variant="outline" size="icon" class="@max-[680px]:h-auto @max-[680px]:min-h-12 @max-[680px]:w-full" :aria-label="t('today.moreTasks', { area })" :title="t('today.moreTasks', { area })">

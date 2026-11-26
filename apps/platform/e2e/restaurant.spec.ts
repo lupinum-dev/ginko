@@ -57,6 +57,20 @@ test.describe('Wirtin', () => {
     await expect(notice(page, 'Heute sind wir ausgebucht.')).toHaveCount(before)
   })
 
+  // Round Q-20. Wrong behaviour caught: on a phone with a touch screen a task button keeps a fixed height (or one line),
+  // so a label of two or three lines spills out of it or is cut.
+  test('Today at 360 px on a touch screen: every button of the hours card holds its label', async ({ browser }) => {
+    const context = await browser.newContext({ ...asOwner, baseURL: 'http://localhost:3100', locale: 'de-DE', viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true })
+    const page = await context.newPage()
+    await openQuick(page)
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
+    const buttons = page.locator('section[aria-labelledby="b-hours"]').getByRole('button')
+    await expect(buttons.first()).toBeVisible()
+    const cut = await buttons.evaluateAll((all) => all.filter((b) => b.scrollHeight > b.clientHeight || b.scrollWidth > b.clientWidth).map((b) => b.textContent?.trim()))
+    expect(cut).toEqual([])
+    await context.close()
+  })
+
   // Browser test 1 of slice 6. Wrong behaviour caught: the press asked for days, the reason did not reach the page or
   // Today, or "Aufheben" left the page closed.
   test('2. "Heute geschlossen" with a reason: one press closes the page with the reason, Today shows the line, Aufheben brings the hours back', async ({ page, browser }) => {
