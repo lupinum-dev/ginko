@@ -56,8 +56,8 @@ const neutral: HoursTexts = {
     'Gilt für alle gesetzlichen Feiertage. „Wie am Sonntag“ nimmt die Sonntagszeiten, die an dem Tag gelten. Für andere Zeiten an einem einzelnen Feiertag trag sie unter „Andere Zeiten an einzelnen Tagen“ ein.',
     'Applies to every public holiday. “Same as Sunday” uses the Sunday hours that apply on that day. For other hours on a single holiday, add them under “Other hours on single days”.',
   ),
-  closedToday: both('Heute geschlossen', 'Closed today'), closure: both('Urlaub oder Ruhetag eintragen', 'Enter a holiday or rest day'),
-  season: both('Saisonzeiten eintragen', 'Enter seasonal hours'), newHours: both('Neue Öffnungszeiten ab einem Tag', 'New opening hours from a day'),
+  closedToday: both('Heute geschlossen', 'Closed today'), closure: both('Urlaub oder Ruhetag eintragen', 'Enter closed days'),
+  season: both('Saisonzeiten eintragen', 'Enter seasonal hours'), newHours: both('Neue Öffnungszeiten ab …', 'New opening hours from …'),
   holidaySetting: both('Öffnungszeiten an Feiertagen', 'Opening hours on public holidays'),
 }
 

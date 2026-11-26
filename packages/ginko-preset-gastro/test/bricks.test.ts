@@ -107,10 +107,14 @@ describe('the hours brick (slice 6)', () => {
       { id: 'closedToday', label: 'Heute geschlossen', fields: [], set: { closed: true }, when: { from: '@today', until: '@today', name: 'ask' } },
       { id: 'closure', label: 'Urlaub oder Ruhetag eintragen', fields: [], set: { closed: true }, when: { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' } },
       { id: 'season', label: 'Saisonzeiten eintragen', fields: ['week'], set: undefined, when: { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' } },
-      { id: 'newHours', label: 'Neue Öffnungszeiten ab einem Tag', fields: ['week'], set: undefined, when: { from: 'ask' } },
+      { id: 'newHours', label: 'Neue Öffnungszeiten ab …', fields: ['week'], set: undefined, when: { from: 'ask' } },
       { id: 'holiday', label: 'Andere Zeiten an einzelnen Tagen', fields: ['exceptions', 'holidayNoticeDays'], set: undefined, when: undefined },
       { id: 'holidaySetting', label: 'Öffnungszeiten an Feiertagen', fields: ['holidays'], set: undefined, when: undefined },
     ])
+    // English: a closure is not a "holiday" (in English that is the public holiday of the other task); new hours keep
+    // the label Today already shows.
+    const en = (id: string) => ((stored().tasks ?? []).find((t) => t.id === id) as { label?: { en?: string } } | undefined)?.label?.en
+    expect([en('closure'), en('newHours')]).toEqual(['Enter closed days', 'New opening hours from …'])
   })
 
   it('passes checkSchema, and the plans brick is gone from the preset', () => {
