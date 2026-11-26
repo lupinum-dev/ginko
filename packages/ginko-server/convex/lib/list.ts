@@ -63,6 +63,19 @@ function stopOf(row: Doc<'entries'>) {
 }
 
 /**
+ * The place of a row in a list (R8): a stop first, then plans (the soonest first), requests, drafts, and everything
+ * else in the order the list already has. The server orders before it cuts the page, so the first page holds what waits.
+ */
+export function listGroup(status: EntryStatus): [group: number, at: number] {
+  const planned = status.waiting.find((w) => w.kind === 'planned')
+  if (status.waiting.some((w) => w.kind === 'stopped')) return [0, 0]
+  if (planned) return [1, planned.at]
+  if (status.waiting.some((w) => w.kind === 'request')) return [2, 0]
+  if (status.now === 'draft') return [3, 0]
+  return [4, 0]
+}
+
+/**
  * The fields a list row shows beside its title: the field `showUntil` reads (ended or not) and the field
  * `listing.detail` names (the line under the title). Only these values travel with a row.
  */

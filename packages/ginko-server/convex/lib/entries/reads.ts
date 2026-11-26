@@ -17,7 +17,7 @@ import { publicness } from '../publicness'
 import { stoppedChangeLines, stoppedLines } from '../stopped'
 import { taskFor } from '../agentTools'
 import { datedByBrick, datedOf, heldToday } from '../dated'
-import { editorEntry, editorEntryWithTranslation, entryLabel as labelOf, listRow, rowRequest, slimEntry, titleOf, type Viewer } from '../list'
+import { editorEntry, editorEntryWithTranslation, entryLabel as labelOf, listGroup, listRow, rowRequest, slimEntry, statusOfRow, titleOf, type Viewer } from '../list'
 import { stateOf, structuralBrick } from './checks'
 
 export const usedByArgs = { site: v.string(), entry: v.string() }
@@ -137,7 +137,14 @@ export async function listHandler(ctx: QueryCtx, args: ObjectType<typeof listArg
   const dated = await datedByBrick(ctx, actor.site._id, args.brick)
   const requests = await waitingRequests(ctx, actor.site._id, args.brick)
   const viewer: Viewer = { user: actor.user.id, approver: actor.role !== 'staff' }
-  const shown = rows.map((row) => ({ row, waits: { held: held.get(row._id), dated: dated.get(row._id), requests: requests.get(row._id)?.map((p) => rowRequest(p, viewer)) } }))
+  // The groups of R8 on the site's day; the search and sort order stay inside each group. A query is not re-run at
+  // midnight, so a group can lag the day until the next write (the badges use the Studio's own day, D113).
+  const today = todayIn(schema.timeZone)
+  const shown = rows.map((row, index) => {
+    const waits = { held: held.get(row._id), dated: dated.get(row._id), requests: requests.get(row._id)?.map((p) => rowRequest(p, viewer)) }
+    const [group, at] = listGroup(statusOfRow(brick, row, waits.held, today, schema.week, waits.dated, waits.requests))
+    return { row, waits, group, at, index }
+  }).sort((a, b) => a.group - b.group || a.at - b.at || a.index - b.index)
   return { total: rows.length, rows: shown.slice(0, limit).map(({ row, waits }) => listRow(schema, args.brick, row, args.language, waits)) }
 }
 
