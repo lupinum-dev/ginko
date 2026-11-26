@@ -4,7 +4,7 @@
 // without an account. To let the practice change a brick in Ginko Studio later, name it in `studio.bricks`
 // (README, "Move to the Studio").
 import { defineSite, extend, f, single } from '@lupinum/ginko'
-import { faq, gallery, hourPlans, hours, legal, notices, people, site } from '@lupinum/ginko/patterns'
+import { faq, gallery, hours, legal, notices, people, site } from '@lupinum/ginko/patterns'
 import { pages } from './app/bricks/pages.ts'
 import { services } from './app/bricks/services.ts'
 import { locales, localized } from './app/routes.ts'
@@ -46,7 +46,7 @@ export default defineSite({
     // In the order of the Studio's Today page: the hours, the notices, the treatments and the team first.
     // The usual week, closures such as the Christmas break, and closed on public holidays (content/hours.md). In the
     // Studio, Today shows today's hours, and "Closed today" is one task.
-    hours: hours({ plans: 'hourPlans' }),
+    hours: hours(),
     // Short lines at the top of every page ("The courtyard is closed for building work"), each until a date
     // (content/notices/).
     notices: notices(),
@@ -54,8 +54,6 @@ export default defineSite({
     services: services(),
     // The therapists and the front desk, with their qualifications (content/people/). No photos: the site shows initials.
     people: people(),
-    // Other weekly hours for a date range, such as shorter summer hours that repeat every year (content/hourPlans/).
-    hourPlans: hourPlans(),
     // How to book and how to get here (content/visit.md): when the phone is answered, an online booking page if the
     // practice uses one, and access, parking and public transport. The contact page and the home page show it; the
     // address, phone and email come from content/site.md.

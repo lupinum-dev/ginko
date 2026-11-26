@@ -1,6 +1,6 @@
 import {
-  calendarOfCountry, hoursLine, hoursOn, upcomingClosures, upcomingPlans, weekFor,
-  type DayHours, type HourPlan, type HoursContext, type HoursData, type Weekday,
+  calendarOfCountry, hoursLine, hoursOn, upcomingClosures, upcomingWeeks,
+  type Closure, type DayHours, type HoursContext, type HoursData, type HoursItem, type Weekday,
 } from '@lupinum/ginko/patterns'
 
 /** The day keys of the stored week, Monday first. */
@@ -9,13 +9,13 @@ const KEYS: Weekday[] = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su']
 const HOLIDAY_SETTINGS = ['sunday', 'closed', 'normal'] as const
 
 /**
- * The opening hours of the site, read once per component: the `hours` single and the `hourPlans` entries, shaped for
- * the rules of `@lupinum/ginko/patterns`, with the site's country for public holidays. `now` is the time of the server's
+ * The opening hours of the site, read once per component: the `hours` single as the bundle has it (today's values, the
+ * dated changes ahead in `upcoming` and the ones that hold in `holding`), shaped for the rules of
+ * `@lupinum/ginko/patterns`, with the site's country for public holidays. `now` is the time of the server's
  * render, carried to the browser, so both show the same state; HoursToday moves it on every minute.
  */
 export function useHours() {
   const hours = useGinko('hours')
-  const hourPlans = useGinko('hourPlans')
   const today = useGinkoToday()
   const locale = useGinkoLocale()
   const { timeZone } = useGinkoSite()
@@ -25,26 +25,18 @@ export function useHours() {
   const { firstDay } = useGinkoWeek()
 
   const data = computed<HoursData>(() => {
-    const { week, exceptions, closedOn, closedNote, holidays } = hours.value.data
+    const { week, closed, exceptions, holidays } = hours.value.data
     return {
       week,
-      exceptions: exceptions.map((e) => ({ ...e, reason: e.reason ?? '', closed: e.closed === true })),
-      closedOn: closedOn ?? undefined,
-      closedNote: closedNote ?? undefined,
+      ...(closed === true ? { closed: true } : {}),
+      exceptions: exceptions.map((e) => ({ ...e, reason: e.reason ?? '' })),
       holidays: HOLIDAY_SETTINGS.find((setting) => setting === holidays),
     }
   })
-  const plans = computed<HourPlan[]>(() => hourPlans.value.items.map((plan) => ({
-    _id: plan.id,
-    label: plan.data.label,
-    from: plan.data.from,
-    to: plan.data.to ?? undefined,
-    yearly: plan.data.yearly === true,
-    week: plan.data.week,
-  })))
-  const ctx = computed<HoursContext>(() => ({ hours: data.value, plans: plans.value, country }))
+  const item = computed<HoursItem>(() => ({ data: data.value, upcoming: hours.value.upcoming, holding: hours.value.holding }))
+  const ctx = computed<HoursContext>(() => ({ hours: item.value, today: today.value, country }))
 
-  const line = computed(() => hoursLine(data.value, { timeZone, now: new Date(now.value), plans: plans.value, holidays: calendarOfCountry(country) ?? 'none' }))
+  const line = computed(() => hoursLine(data.value, { timeZone, now: new Date(now.value), holidays: calendarOfCountry(country) ?? 'none' }))
   const yesterday = computed(() => {
     const rule = hoursOn(ctx.value, plusDays(today.value, -1))
     return rule.closed ? [] : rule.times
@@ -61,20 +53,23 @@ export function useHours() {
     }
     return undefined
   })
-  /** The week that applies today (a running season replaces the usual week), in the order of the site's week. */
+  /** The week that applies today (today's values: a running season is in them), in the order of the site's week, with
+   *  the season that holds (its name and this time's last day). */
   const week = computed(() => {
-    const { week, plan } = weekFor(ctx.value, today.value)
     const keys = [...KEYS.slice(firstDay - 1), ...KEYS.slice(0, firstDay - 1)]
-    return { plan, days: keys.map((key) => ({ day: key, ...(week[key] ?? { closed: true }) } satisfies DayHours & { day: Weekday })) }
+    const holding = (item.value.holding ?? []).find((h) => Object.hasOwn(h.data, 'week'))
+    const season = holding && { ends: holding.until, ...(holding.name ? { name: holding.name } : {}) }
+    return { season, days: keys.map((key) => ({ day: key, ...(data.value.week[key] ?? { closed: true }) } satisfies DayHours & { day: Weekday })) }
   })
   /** Seasons and new hours that start within 120 days. */
-  const comingPlans = computed(() => upcomingPlans(plans.value, today.value, 120))
-  /** Closures that run on past today (a holiday that started) and those that start within 90 days (the owner's, a
-   *  day set as closed, closing public holidays), the next first. */
+  const comingWeeks = computed(() => upcomingWeeks(item.value, today.value, 120))
+  /** Closures that run on past today (a holiday that started) and those that start within 90 days (the owner's and
+   *  closing public holidays), the next first. */
   const closures = computed(() => [
-    ...data.value.exceptions.filter((e) => e.closed && e.when.from <= today.value && e.when.to > today.value),
+    ...(item.value.holding ?? []).filter((h) => h.data.closed === true && h.until > today.value)
+      .map((h): Closure => ({ _id: `closure-${h.from}`, when: { from: h.from, to: h.until }, closed: true, ...(h.name ? { reason: h.name } : {}) })),
     ...upcomingClosures(ctx.value, today.value, 90),
   ])
 
-  return { hours, ctx, now, today, state, todayRule, nextOpen, week, comingPlans, closures }
+  return { hours, ctx, now, today, state, todayRule, nextOpen, week, comingWeeks, closures }
 }

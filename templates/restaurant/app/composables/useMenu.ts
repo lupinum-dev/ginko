@@ -1,5 +1,5 @@
 // Synced from templates/_features/menu/app/composables/useMenu.ts by `pnpm templates sync`. Edit the source, not this copy.
-import { allergensEU, dishOn, menuCategories } from '@lupinum/ginko-preset-gastro'
+import { allergensEU, menuCategories } from '@lupinum/ginko-preset-gastro'
 import { hoursOn, weekdayOf } from '@lupinum/ginko/patterns'
 
 /** The 14 EU allergen letters (`allergensEU` of the gastro preset): the menu texts name each of them. */
@@ -27,15 +27,16 @@ const daysAfter = (day: string, days: number) => new Date(Date.parse(`${day}T12:
 /**
  * The menu as guests see it today: dishes taken off the menu are left out, a dish marked sold out today stays with
  * `soldOut`, and a new price that starts within 14 days is announced (`next`, from the dish's `upcoming`: the price
- * task can plan a price for a day). The rules come from the gastro preset, so the menu, the allergen key and the
- * JSON-LD agree.
+ * task can plan a price for a day). The categories and allergens come from the gastro preset, so the menu, the
+ * allergen key and the JSON-LD agree.
  */
 export function useMenu() {
   const menu = useGinko('menu')
   const today = useGinkoToday()
   const dishes = computed(() => menu.value.items.flatMap((item) => {
-    const { shown, soldOut } = dishOn(item.data, today.value)
-    if (!shown) return []
+    // The bundle's values are today's: "Gericht heute aus" (a change for today) is in `soldOut`.
+    if (item.data.onMenu === false) return []
+    const soldOut = item.data.soldOut === true
     const coming = item.upcoming?.find((change) => change.data.price && change.from > today.value && change.from <= daysAfter(today.value, 14))
     const next = coming?.data.price ? { from: coming.from, price: coming.data.price } : undefined
     return [{ item, soldOut, price: item.data.price, next }]
