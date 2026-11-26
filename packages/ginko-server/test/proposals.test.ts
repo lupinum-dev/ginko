@@ -692,9 +692,9 @@ describe('retention', () => {
 
 describe('a request on the list row (checkpoint 4, R1 to R4)', () => {
   /** A request row as the store keeps it, for states no Studio write reaches in one step (a release member with a yes). */
-  const insertRequest = (s: Setup, fields: { brick: string; entry: Id<'entries'>; status: 'open' | 'scheduled' | 'withdrawn'; at?: number; op?: 'save' | 'publish' }) =>
+  const insertRequest = (s: Setup, fields: { brick: string; entry: Id<'entries'>; status: 'open' | 'scheduled' | 'withdrawn'; at?: number; op?: 'save' | 'publish'; args?: Record<string, unknown> }) =>
     s.t.run((ctx) => ctx.db.insert('proposals', {
-      site: s.site, op: fields.op ?? 'publish', brick: fields.brick, entry: fields.entry, args: {}, base: {}, sentence: 'Test', author: people.cook, via: 'ui',
+      site: s.site, op: fields.op ?? 'publish', brick: fields.brick, entry: fields.entry, args: fields.args ?? {}, base: {}, sentence: 'Test', author: people.cook, via: 'ui',
       status: fields.status, createdAt: NOW, ...(fields.at === undefined ? {} : { at: fields.at }),
     }))
   const menuRows = async (client: Setup['as']['owner']) => (await client.query(api.entries.list, { site: 'restaurant', brick: 'menu', limit: 2000 })).rows
@@ -714,25 +714,30 @@ describe('a request on the list row (checkpoint 4, R1 to R4)', () => {
     const askedAt = (await s.proposalRow(asked.proposal))!.createdAt
     expect(rows.find((r) => r._id === s.saibling)?.requests).toEqual([{ id: asked.proposal, op: 'save', by: people.cook, at: askedAt }])
     const frittaten = rows.find((r) => r._id === s.frittaten)
-    expect(frittaten).toMatchObject({ state: 'draft', stopped, requests: [{ id: scheduled, op: 'publish', by: people.cook, at: NOW + 2 * HOUR, yes: true }] })
+    expect(frittaten).toMatchObject({ state: 'draft', stopped, requests: [{ id: scheduled, op: 'publish', by: people.cook, at: NOW, yesAt: NOW + 2 * HOUR }] })
     expect(rows.filter((r) => r.requests).map((r) => r._id).sort()).toEqual([s.saibling, s.frittaten].sort())
   })
 
-  // Wrong behaviour caught (R3, the Keep of slice 1): a staff member who did not ask learns who asked or what the request
-  // changes, through the list, an entry or a single; or the asker is not told the request is theirs.
+  // Wrong behaviour caught (R3, F3, F4, the Keep of slice 1): a staff member who did not ask learns who asked, the
+  // request's id or what it changes, through the list, an entry or a single; the opened entry or single does not say a
+  // request waits; or the asker is not told the request is theirs.
   it('a staff member who did not ask sees only that a request waits; the asker sees it is theirs', async () => {
     const s = await approvalSetup()
     await s.t.run((ctx) => ctx.db.insert('memberships', { site: s.site, user: 'u-anders', email: 'anders@example.com', role: 'staff', grants: ['menu.price'] }))
     const other = s.t.withIdentity({ subject: 'u-anders', email: 'anders@example.com' })
     const asked = (await s.cookPrice(s.saibling, 1450)) as Proposed
+    const onSingle = await insertRequest(s, { brick: 'contact', entry: s.entries.contact!, status: 'open', op: 'save', args: { fields: { phone: '+43 1 999 000' } } })
     const seen = await menuRows(other)
-    expect(seen.find((r) => r._id === s.saibling)?.requests).toEqual([{ id: asked.proposal, op: 'save' }])
+    expect(seen.find((r) => r._id === s.saibling)?.requests).toEqual([{ op: 'save' }])
     expect(JSON.stringify(seen)).not.toContain(people.cook)
     const entry = await other.query(api.entries.get, { site: 'restaurant', entry: s.saibling })
-    expect(JSON.stringify(entry)).not.toMatch(/u-koch|1450/)
+    expect(entry?.requests).toEqual([{ op: 'save' }])
+    expect(JSON.stringify(entry)).not.toMatch(new RegExp(`${people.cook}|${asked.proposal}|1450`))
     const single = await other.query(api.entries.single, { site: 'restaurant', brick: 'contact' })
-    expect(JSON.stringify(single)).not.toContain(people.cook)
+    expect(single?.requests).toEqual([{ op: 'save' }])
+    expect(JSON.stringify(single)).not.toMatch(new RegExp(`${people.cook}|${onSingle}|999 000`))
     const askedAt = (await s.proposalRow(asked.proposal))!.createdAt
-    expect((await menuRows(s.as.cook)).find((r) => r._id === s.saibling)?.requests).toEqual([{ id: asked.proposal, op: 'save', by: people.cook, at: askedAt, mine: true }])
+    const mine = { id: asked.proposal, op: 'save', by: people.cook, at: askedAt, mine: true }
+    expect([(await menuRows(s.as.cook)).find((r) => r._id === s.saibling)?.requests, (await s.as.cook.query(api.entries.get, { site: 'restaurant', entry: s.saibling }))?.requests]).toEqual([[mine], [mine]])
   })
 })

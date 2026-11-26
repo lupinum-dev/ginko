@@ -92,15 +92,25 @@ async function liveRowsOf(ctx: QueryCtx, site: Id<'sites'>, key: string, brick: 
   return sortEntries(brick, rows.map((row): StoredEntry => ({ id: row._id, order: row.order, data: row.data }))).map((stored) => byId.get(stored.id)!)
 }
 
-/** The requests of a brick that wait, by entry: open ones and release members with a yes for a later time, oldest first. Two index ranges. */
-async function waitingRequests(ctx: QueryCtx, site: Id<'sites'>, brick: string): Promise<Map<string, Doc<'proposals'>[]>> {
+/** The requests of a brick that wait: open ones and release members with a yes for a later time, oldest first. Two index ranges. */
+async function brickRequests(ctx: QueryCtx, site: Id<'sites'>, brick: string): Promise<Doc<'proposals'>[]> {
   const range = (status: 'open' | 'scheduled') => ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', site).eq('status', status).eq('brick', brick)).collect()
+  return [...await range('open'), ...await range('scheduled')].sort((a, b) => a.createdAt - b.createdAt)
+}
+
+/** `brickRequests` by entry; an add request has no entry yet and stays out (R2). */
+async function waitingRequests(ctx: QueryCtx, site: Id<'sites'>, brick: string): Promise<Map<string, Doc<'proposals'>[]>> {
   const out = new Map<string, Doc<'proposals'>[]>()
-  for (const p of [...await range('open'), ...await range('scheduled')].sort((a, b) => a.createdAt - b.createdAt)) {
-    if (!p.entry) continue
-    out.set(p.entry, [...out.get(p.entry) ?? [], p])
-  }
+  for (const p of await brickRequests(ctx, site, brick)) if (p.entry) out.set(p.entry, [...out.get(p.entry) ?? [], p])
   return out
+}
+
+/** Who reads: owners and admins decide requests. */
+const viewerOf = (actor: { user: { id: string }; role: string }): Viewer => ({ user: actor.user.id, approver: actor.role !== 'staff' })
+
+/** The waiting requests of one entry as this reader may see them (F3). */
+async function entryRequests(ctx: QueryCtx, row: Doc<'entries'>, viewer: Viewer) {
+  return (await brickRequests(ctx, row.site, row.brick)).filter((p) => p.entry === row._id).map((p) => rowRequest(p, viewer))
 }
 
 /** Rows a list shows at first and adds per "Show more". */
@@ -136,7 +146,7 @@ export async function listHandler(ctx: QueryCtx, args: ObjectType<typeof listArg
   const held = await pendingBySite(ctx, actor.site._id)
   const dated = await datedByBrick(ctx, actor.site._id, args.brick)
   const requests = await waitingRequests(ctx, actor.site._id, args.brick)
-  const viewer: Viewer = { user: actor.user.id, approver: actor.role !== 'staff' }
+  const viewer = viewerOf(actor)
   // The groups of R8 on the site's day; the search and sort order stay inside each group. A query is not re-run at
   // midnight, so a group can lag the day until the next write (the badges use the Studio's own day, D113).
   const today = todayIn(schema.timeZone)
@@ -156,7 +166,8 @@ export async function getHandler(ctx: QueryCtx, args: ObjectType<typeof getArgs>
   const row = id ? await ctx.db.get(id) : null
   if (!row || row.site !== actor.site._id) return null
   // `own`: the person created it, so staff may change it with their create task (lib/access.ts `authorize`).
-  return { ...editorEntryWithTranslation(actor.site.schema as Schema, row, await pendingOf(ctx, row._id), actor.user.id, await datedOf(ctx, row._id)), ...(createdBy(actor, row) ? { own: true } : {}) }
+  const requests = await entryRequests(ctx, row, viewerOf(actor))
+  return { ...editorEntryWithTranslation(actor.site.schema as Schema, row, await pendingOf(ctx, row._id), actor.user.id, await datedOf(ctx, row._id), requests), ...(createdBy(actor, row) ? { own: true } : {}) }
 }
 
 export const singleArgs = { site: v.string(), brick: v.string() }
@@ -166,7 +177,7 @@ export async function singleHandler(ctx: QueryCtx, args: ObjectType<typeof singl
   const schema = actor.site.schema as Schema
   if (liveBrick(schema, args.brick).kind !== 'single') return null
   const row = await liveRowsQuery(ctx, actor.site._id, args.brick).first()
-  return row ? editorEntryWithTranslation(schema, row, await pendingOf(ctx, row._id), actor.user.id, await datedOf(ctx, row._id)) : null
+  return row ? editorEntryWithTranslation(schema, row, await pendingOf(ctx, row._id), actor.user.id, await datedOf(ctx, row._id), await entryRequests(ctx, row, viewerOf(actor))) : null
 }
 
 export const titlesArgs = { site: v.string(), brick: v.string(), language: v.optional(v.string()) }

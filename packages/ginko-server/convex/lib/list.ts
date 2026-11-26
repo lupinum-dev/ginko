@@ -36,21 +36,19 @@ export interface Viewer { user: string; approver: boolean }
 export type RowRequest = NonNullable<StatusInput['requests']>[number]
 
 /**
- * A request of the store as a row carries it (R3): every member learns that it waits and what it asks for; who asked,
- * when and for which day only an approver and the asker (`mine`). A release member with a yes for a later time is
- * `yes` with that time, which is no secret: a planned draft shows its time to everyone too (R4).
+ * A request of the store as a row and an editor carry it (R3, F4): every member learns that it waits and what it asks
+ * for; its id, who asked, when and for which day only an approver and the asker (`mine`). The time of a yes for later
+ * (`yesAt`, a release member) is no secret: a planned draft shows its time to everyone too (R4).
  */
 export function rowRequest(p: Doc<'proposals'>, viewer: Viewer): RowRequest {
   const op: RequestOp = p.op === 'create' ? 'add' : p.op
   const mine = p.author === viewer.user
   const known = mine || viewer.approver
-  const yes = p.status === 'scheduled' && p.at !== undefined
   const from = (p.args as { from?: unknown } | null)?.from
   return {
-    id: p._id,
+    ...(known ? { id: p._id, by: p.author, at: p.createdAt } : {}),
     op,
-    ...(known ? { by: p.author } : {}),
-    ...(yes ? { at: p.at, yes: true as const } : known ? { at: p.createdAt } : {}),
+    ...(p.status === 'scheduled' && p.at !== undefined ? { yesAt: p.at } : {}),
     ...(known && typeof from === 'string' ? { from } : {}),
     ...(mine ? { mine: true as const } : {}),
   }
@@ -156,7 +154,7 @@ export function listRow(schema: Schema, brick: string, row: Doc<'entries'>, lang
  * changes, `data` and `prints` are the version they make (the editor and the preview show it) and `pending` says so;
  * `user` marks the person's own (`pending.own`).
  */
-export function editorEntry(row: Doc<'entries'>, held?: Pending | null, user?: string, dated?: readonly Dated[]) {
+export function editorEntry(row: Doc<'entries'>, held?: Pending | null, user?: string, dated?: readonly Dated[], requests?: readonly RowRequest[]) {
   const { data, prints } = overlay(row, held)
   return {
     _id: row._id,
@@ -173,6 +171,8 @@ export function editorEntry(row: Doc<'entries'>, held?: Pending | null, user?: s
     ...(held ? { pending: pendingInfo(held, user) } : {}),
     ...(dated?.length ? { changes: statusChanges(dated) } : {}),
     ...stopOf(row),
+    // The requests that wait for this entry (F3), as `rowRequest` gives them to this reader.
+    ...(requests?.length ? { requests } : {}),
     deleted: row.deletedAt !== undefined,
   }
 }
@@ -196,12 +196,12 @@ export function slimEntry(brick: Brick, row: Doc<'entries'>, held?: Pending | nu
  * `editorEntry` with each foreign language's translation state: the texts it misses or has outdated (the language
  * switch shows a dot), the missing ones that keep the entry from having a page there, and what the website shows.
  */
-export function editorEntryWithTranslation(schema: Schema, row: Doc<'entries'>, held?: Pending | null, user?: string, dated?: readonly Dated[]) {
+export function editorEntryWithTranslation(schema: Schema, row: Doc<'entries'>, held?: Pending | null, user?: string, dated?: readonly Dated[], requests?: readonly RowRequest[]) {
   const translation: Record<Locale, LeafStatus> = {}
   if (row.state !== 'draft' && row.deletedAt === undefined && Object.hasOwn(schema.bricks, row.brick)) {
     for (const locale of schema.locales.slice(1)) translation[locale] = leafStatus(schema, row.brick, row, locale)
   }
-  const entry = editorEntry(row, held, user, dated)
+  const entry = editorEntry(row, held, user, dated, requests)
   // The editor says why a plan stopped (R15): the cause as a catalog message, which the Studio words in its language.
   const stopped = entry.stopped && Object.hasOwn(schema.bricks, row.brick) ? { stopped: { ...entry.stopped, cause: stopCause(schema, row.brick, entry.stopped.reason) } } : {}
   return { ...entry, ...stopped, translation }
