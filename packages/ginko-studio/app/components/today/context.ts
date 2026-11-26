@@ -26,7 +26,7 @@ export interface TodayContext {
   openRow: (key: string, task: Task, entryId: string) => void
   remove: (key: string, entry: Entry, task: Task) => void
   /** Lifts a change that holds today (datedChanges.cancel with the task the server named). */
-  lift: (held: HeldView) => void
+  lift: (held: HeldView) => Promise<boolean>
   showExpired: (key: string) => void
   expand: (key: string) => void
 }

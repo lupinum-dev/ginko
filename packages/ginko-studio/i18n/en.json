@@ -408,7 +408,9 @@
     "sentYearlyOn": "Sent for review. Planned every year on {day}.",
     "liveYearly": "On the website every year from {day} to {until}, starting {first}.",
     "liveYearlyToday": "On the website every year from {day} to {until}, starting today.",
-    "sentYearly": "Sent for review. Planned every year from {day} to {until}."
+    "sentYearly": "Sent for review. Planned every year from {day} to {until}.",
+    "taken": "Taken back.",
+    "ended": "Ended."
   },
   "site": {
     "zoneNote": "All times are in the website's time zone ({zone}).",

@@ -173,8 +173,8 @@ async function confirmRemove() {
 
 const { lifting, lift: liftChange } = useLift(ops, useToast().show)
 /** "Aufheben" / "Jetzt beenden" on Today: the change goes, the website shows the normal values at once. */
-async function lift(held: HeldView) {
-  await liftChange(held.id, held.lift?.task)
+function lift(held: HeldView): Promise<boolean> {
+  return liftChange(held.id, held.lift?.task, held.lift?.said)
 }
 
 /** A listed entry opens in its edit task's sheet; the row gets the focus back. */

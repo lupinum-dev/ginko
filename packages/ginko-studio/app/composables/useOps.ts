@@ -223,11 +223,13 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
   /**
    * A change waiting for a later day (D131): `cancel` takes it out (the entry stays as it is, nothing goes offline),
    * `setDay` moves it to another day (a stopped one starts again). Throw OpError for the notice to show.
+   * `said`: what the toast says: a waiting change is cancelled, a today-only one that holds is taken back, a longer one
+   * that holds is ended now; `null` for none (the pick sheet shows the result itself, round Q-12).
    */
-  async function cancelChange(change: string, task?: string) {
+  async function cancelChange(change: string, task?: string, said: 'cancelled' | 'taken' | 'ended' | null = 'cancelled') {
     try {
       await cancelDated.mutate({ site: site.value, opId: opId(), task, change })
-      show(t('dated.cancelled'))
+      if (said) show(t(`dated.${said}`))
     } catch (error) {
       throw opErrorOf(error)
     }

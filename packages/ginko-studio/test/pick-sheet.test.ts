@@ -69,7 +69,7 @@ test.each([
     await lift.trigger('click')
     answer()
     await flushPromises()
-    expect(ops.cancelChange.mock.calls).toEqual([['c1', 'menu.soldOut']])
+    expect(ops.cancelChange.mock.calls).toEqual([['c1', 'menu.soldOut', undefined]])
   }
   wrapper.unmount()
 })

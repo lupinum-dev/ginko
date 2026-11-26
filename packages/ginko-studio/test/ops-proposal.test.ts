@@ -238,3 +238,18 @@ test.each([
   await ops.createEntry({ brick: 'b', data: {}, op: 'o', main: 'de', timeZone: 'Europe/Vienna', label: 'Saved.', ...options })
   expect(mocks.toasts.map((t) => t.text)).toEqual([text])
 })
+
+// Round Q-19. Wrong behaviour caught: a closure that was in effect, taken back or ended on Today, says "Planned change
+// cancelled.", so the owner wonders whether the website changed; the pick sheet, which shows its own result, gets a
+// toast under its modal dialog.
+test.each([
+  ['a today-only change that holds, taken back', 'taken', ['Taken back.']],
+  ['a longer change that holds, ended now', 'ended', ['Ended.']],
+  ['a change that waits', undefined, ['Planned change cancelled.']],
+  ['the pick sheet says it itself', null, []],
+] as const)('the cancel of %s says so', async (_name, said, toasts) => {
+  mocks.toasts.length = 0
+  mocks.results.set('datedChanges.cancel', null)
+  await ops.cancelChange('c1', 'hours.closedToday', said)
+  expect(mocks.toasts.map((t) => t.text)).toEqual(toasts)
+})

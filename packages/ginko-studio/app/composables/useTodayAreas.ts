@@ -58,7 +58,7 @@ export interface Listing {
 export interface HeldView {
   id: string
   text: string
-  lift?: { label: string; question?: string; task?: string }
+  lift?: { label: string; question?: string; task?: string; said: 'taken' | 'ended' }
 }
 
 export interface View {
@@ -227,7 +227,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
       return {
         id: h.id,
         text: todayLine(h, sec.brick, s.today.value, s.main.value, words),
-        ...(h.lift && !h.yearly ? { lift: { label: t(lift.label), ...(lift.question ? { question: t(lift.question) } : {}), ...(h.lift.task ? { task: h.lift.task } : {}) } } : {}),
+        ...(h.lift && !h.yearly ? { lift: { label: t(lift.label), said: lift.said, ...(lift.question ? { question: t(lift.question) } : {}), ...(h.lift.task ? { task: h.lift.task } : {}) } } : {}),
       }
     })
   }

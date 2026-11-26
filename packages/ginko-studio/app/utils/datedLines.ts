@@ -110,7 +110,7 @@ export function pressLift<C extends HeldLine & { id: string; lift?: { task?: str
  * Today's lift of a one-time change that holds: a today-only one is lifted ("Aufheben"), a longer one ends now ("Jetzt
  * beenden", with its question first). A yearly one has none on Today (round Q-15).
  */
-export function liftOf(c: HeldLine, today: string): { label: 'site.quick.clearToday' | 'dated.endNow'; question?: 'dated.endQuestion' } {
-  if (c.from === today && c.until === today) return { label: 'site.quick.clearToday' }
-  return { label: 'dated.endNow', question: 'dated.endQuestion' }
+export function liftOf(c: HeldLine, today: string): { label: 'site.quick.clearToday' | 'dated.endNow'; question?: 'dated.endQuestion'; said: 'taken' | 'ended' } {
+  if (c.from === today && c.until === today) return { label: 'site.quick.clearToday', said: 'taken' }
+  return { label: 'dated.endNow', question: 'dated.endQuestion', said: 'ended' }
 }

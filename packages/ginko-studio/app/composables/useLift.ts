@@ -4,16 +4,17 @@
 // arguments, so this file needs no auto-import.
 import { ref } from 'vue'
 
-type Cancel = { cancelChange: (change: string, task?: string) => Promise<void> }
+type Said = 'cancelled' | 'taken' | 'ended' | null
+type Cancel = { cancelChange: (change: string, task?: string, said?: Said) => Promise<void> }
 type Show = (text: string, opts: { tone: 'err' }) => void
 
 export function useLift(ops: Cancel, show: Show) {
   const lifting = ref(false)
-  /** Lifts `change` (with `task` for staff, `holding[].lift.task`). True when it went. */
-  async function lift(change: string, task?: string): Promise<boolean> {
+  /** Lifts `change` (with `task` for staff, `holding[].lift.task`); `said` is the toast (see cancelChange). True when it went. */
+  async function lift(change: string, task?: string, said?: Said): Promise<boolean> {
     lifting.value = true
     try {
-      await ops.cancelChange(change, task)
+      await ops.cancelChange(change, task, said)
       return true
     } catch (e) {
       show((e as { message: string }).message, { tone: 'err' })

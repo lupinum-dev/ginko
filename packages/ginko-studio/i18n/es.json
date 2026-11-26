@@ -408,7 +408,9 @@
     "sentYearlyOn": "Enviado a revisión. Planificado cada año el {day}.",
     "liveYearly": "En la web cada año del {day} al {until}, a partir del {first}.",
     "liveYearlyToday": "En la web cada año del {day} al {until}, a partir de hoy.",
-    "sentYearly": "Enviado a revisión. Planificado cada año del {day} al {until}."
+    "sentYearly": "Enviado a revisión. Planificado cada año del {day} al {until}.",
+    "taken": "Retirado.",
+    "ended": "Finalizado."
   },
   "site": {
     "zoneNote": "Todas las horas están en la zona horaria del sitio web ({zone}).",

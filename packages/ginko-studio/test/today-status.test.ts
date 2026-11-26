@@ -211,7 +211,7 @@ test('a today-only change that holds is one line with its reason and "Aufheben";
   expect(hours.attributes('data-tint')).toBeUndefined()
   await hours.findAll('button').find((b) => b.text() === 'Aufheben')!.trigger('click')
   await flushPromises()
-  expect(cancelChange).toHaveBeenCalledWith('c1', 'hours.closedToday')
+  expect(cancelChange).toHaveBeenCalledWith('c1', 'hours.closedToday', 'taken')
   wrapper.unmount()
   hoursHolding = []
   cancelChange.mockClear()
