@@ -271,6 +271,7 @@
     "taskCannotYearly": "With this task a change does not come back every year.",
     "taskCannotName": "This task gives a change no name.",
     "todayOnly": "This task is for today only.",
+    "alreadyToday": "This is already entered for today.",
     "taskSetFixed": "This task sets this value. It cannot be changed here.",
     "liveTakesDay": "Changes to an entry that is online start on a day, not at a time.",
     "draftTakesTime": "A draft goes online at a time, not from a day.",

@@ -271,6 +271,7 @@
     "taskCannotYearly": "Mit dieser Aufgabe kommt eine Änderung nicht jedes Jahr wieder.",
     "taskCannotName": "Diese Aufgabe gibt einer Änderung keinen Namen.",
     "todayOnly": "Diese Aufgabe gilt nur für heute.",
+    "alreadyToday": "Das ist für heute schon eingetragen.",
     "taskSetFixed": "Diese Aufgabe setzt diesen Wert fest. Er lässt sich hier nicht ändern.",
     "liveTakesDay": "Änderungen an einem Eintrag, der online ist, gelten ab einem Tag, nicht ab einer Uhrzeit.",
     "draftTakesTime": "Ein Entwurf geht zu einer Uhrzeit online, nicht ab einem Tag.",

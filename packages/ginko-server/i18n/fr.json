@@ -271,6 +271,7 @@
     "taskCannotYearly": "Avec cette tâche, une modification ne revient pas chaque année.",
     "taskCannotName": "Cette tâche ne donne pas de nom à une modification.",
     "todayOnly": "Cette tâche vaut seulement pour aujourd’hui.",
+    "alreadyToday": "C’est déjà enregistré pour aujourd’hui.",
     "taskSetFixed": "Cette tâche fixe cette valeur. Elle ne peut pas être changée ici.",
     "liveTakesDay": "Les modifications d’une entrée en ligne commencent à un jour, pas à une heure.",
     "draftTakesTime": "Un brouillon passe en ligne à une heure, pas à partir d’un jour.",

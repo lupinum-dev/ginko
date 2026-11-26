@@ -271,6 +271,7 @@
     "taskCannotYearly": "Con esta tarea un cambio no vuelve cada año.",
     "taskCannotName": "Esta tarea no da nombre a un cambio.",
     "todayOnly": "Esta tarea es solo para hoy.",
+    "alreadyToday": "Esto ya está registrado para hoy.",
     "taskSetFixed": "Esta tarea fija este valor. Aquí no se puede cambiar.",
     "liveTakesDay": "Los cambios de una entrada en línea empiezan en un día, no a una hora.",
     "draftTakesTime": "Un borrador se publica a una hora, no a partir de un día.",
