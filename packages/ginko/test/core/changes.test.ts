@@ -728,6 +728,20 @@ describe('valuesOn: the values of another day from today\'s bundle (slice 6)', (
     expect(expected.map(([day]) => [day, valuesOn(item, day, today)?.data.week])).toEqual(expected)
   })
 
+  // `leapDay` (the lead's ruling). Wrong behaviour caught: a bundle made in a year without 29 February shows the season
+  // ending on 28 February, and a page takes that day for the rule, so the next leap year loses 29 February.
+  it('a season that ends on 29 February, read from a bundle of a year without it, holds on 29 February of the next leap year and to 28 February the year after', () => {
+    const season = { from: '2028-02-01', until: '2028-02-29', yearly: true, set: { week: 5 } } as Change
+    const today = '2029-06-01'
+    const item = itemOn([season], today)
+    expect(item.upcoming).toMatchObject([{ from: '2030-02-01', until: '2030-02-28', yearly: true, leapDay: 'until' }])
+    const weeks = (it: typeof item) => ['2032-02-28', '2032-02-29', '2032-03-01', '2033-02-28', '2033-03-01'].map((day) => valuesOn(it, day, today)?.data.week)
+    expect(weeks(item)).toEqual([5, 5, 1, 5, 1])
+    // Without the key the bundle's 28 February is the rule: 29 February 2032 is lost.
+    const withoutKey = { ...item, upcoming: item.upcoming!.map(({ leapDay: _, ...u }) => u) }
+    expect(weeks(withoutKey)).toEqual([5, 1, 1, 5, 1])
+  })
+
   // Number 1 of the paper: one answer in both forms. For each of the next 400 days, the values a page reads ahead from
   // today's bundle equal what the page shows once that day has come (the server's values of the day). Read from two
   // days: before the season and inside it (the season then is in holding). Differences: 0.
