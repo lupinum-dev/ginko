@@ -6,6 +6,7 @@ import type { Brick } from '@lupinum/ginko'
 import { ordered, type Schema, type StatusInput } from '@lupinum/ginko/internal'
 import { useToday } from '@lupinum/ginko-editor'
 import { taskRef, type Data, type StoredTranslation, type Task } from '../utils/content'
+import type { StoredMsg } from '../utils/textOf'
 
 /** An entry as an editor reads it (server lib/list.ts editorEntry). */
 export interface Entry {
@@ -36,6 +37,11 @@ export interface Entry {
   pending?: { since: number; at: number; fields: string[]; own?: boolean }
   /** Its changes for a later day, waiting or stopped (D124; the input of `statusOf`); their values are in datedChanges.list. */
   changes?: StatusInput['changes']
+  /**
+   * A plan that did not go online (D103): when and why, without who planned it. entries.get and entries.single add the
+   * cause as a catalog message, which the editor words (R15).
+   */
+  stopped?: NonNullable<StatusInput['stopped']> & { cause?: StoredMsg }
   /**
    * Its changes with an end that hold today (entries.ofBricks, slice 6): the days of their time of today, the name, the
    * values, and `lift` when the person may lift one (`task`: the task the cancel sends, for staff).

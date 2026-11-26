@@ -844,3 +844,23 @@ test('an entry without a week when both weeks are entered says to open the week 
     vi.stubGlobal('useConvexQuery', () => ({ data: ref(undefined), error: ref(undefined) }))
   }
 })
+
+// Wrong behaviour caught (R15): the editor of a plan that did not go online said only "Entwurf", so a person who follows
+// "Beheben" from the list does not learn why; and `?do=fix` left the focus at the top of the form.
+test('a stopped plan says why it did not go online, and ?do=fix puts the focus on the reason', async () => {
+  vi.stubGlobal('useRoute', () => ({ query: { do: 'fix' } }))
+  const at = Date.parse('2026-11-26T08:00:00Z')
+  const stopped = { at, reason: { code: 'link', href: '/menu/fehlt' }, cause: { key: 'stopped.cause.link', params: { href: '/menu/fehlt' } } }
+  const entry = { _id: 'e1', brick: 'blog', kind: 'item', order: 0, data: { title: { de: 'Herbstfest' } }, rev: 3, fieldRevs: {}, lifeRev: 2, prints: {}, state: 'draft', stopped } as const
+  const wrapper = mount(EntryEditor, {
+    attachTo: document.body,
+    props: { site: { slug: 'restaurant', url: 'https://restaurant.test', previewOrigins: [], schemaRev: 1, contentRev: 1, name: 'Restaurant' }, schema, brickKey: 'blog', brick: schema.bricks.blog!, entry, canRemove: false },
+    global: { stubs: { EntryFields: true, PreviewPane: true, NuxtLink: true, DatedNotices: true } },
+  })
+  await flushPromises()
+  const notice = wrapper.get('#entry-stopped')
+  expect(notice.findAll('p').map((p) => p.text())).toEqual(['Nicht live gegangen', 'Geplant für 26. Nov., 09:00. Er verlinkt auf eine Seite, die es nicht gibt: /menu/fehlt'])
+  expect(document.activeElement).toBe(notice.element)
+  wrapper.unmount()
+  vi.stubGlobal('useRoute', () => ({ query: {} }))
+})

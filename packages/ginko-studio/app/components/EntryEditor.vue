@@ -12,6 +12,7 @@ import { draftSlugs, formatDay, hasTranslation, hidesUntranslated, languageName,
 import { COVERED, coveredHint, type DatedRow } from '../utils/datedLines'
 import { shownLabel } from '../utils/labels'
 import { msToZoned, scheduleProblem, whenText } from '../utils/when'
+import { useTextOf } from '../composables/useTextOf'
 import { sizeText } from '../utils/size'
 import { isModKey } from '../utils/keys'
 import { shrunkHint, shrunkTexts } from '../utils/shrunk'
@@ -348,6 +349,17 @@ const isDraft = computed(() => (props.entry ? statusOf(props.brick, { data: prop
  */
 const pending = computed(() => (state.value === 'live' ? props.entry?.pending : undefined))
 const keepsChanges = computed(() => !!props.entry && state.value === 'live')
+/**
+ * A plan that did not go online (D103, R15): when it was planned and why it stopped, in the Studio's language (the
+ * server sends the cause as a catalog message). Only a draft has one; publishing or planning again clears it.
+ */
+const textOfMsg = useTextOf(() => ({ timeZone: props.schema.timeZone, main: props.schema.locales[0] }))
+const stoppedLine = computed(() => {
+  const stopped = state.value === 'draft' ? props.entry?.stopped : undefined
+  if (!stopped) return ''
+  const reason = stopped.cause ? textOfMsg(stopped.cause, '') : ''
+  return t('history.notLiveBecause', { when: whenText(stopped.at, timeZone.value, format), reason }).trim()
+})
 /** The planned time of a scheduled draft (an online entry's changes take a day instead, D130). */
 const scheduledAt = computed(() => (state.value === 'live' ? undefined : props.entry?.publishAt))
 /** The first change waiting for a later day (D125): the badge names its day, the notices above the form say the rest. */
@@ -849,6 +861,10 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
           @restore="restoreRemoved" @save-as-new="saveAsNew" @discard="discardRemoved"
         />
         <LocalDraftOffer v-if="localOffer" :saved-at="localOffer.savedAt" :planned-from="localOffer.from" :busy="busy" @restore="form.restoreLocal()" @discard="form.dropLocal()" />
+        <div v-if="stoppedLine && !removed" id="entry-stopped" tabindex="-1" role="status" class="grid gap-1 rounded-md bg-warning/10 px-3 py-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/80">
+          <p class="font-semibold text-warning">{{ t('history.notLive') }}</p>
+          <p class="text-sm text-warning [overflow-wrap:anywhere]">{{ stoppedLine }}</p>
+        </div>
         <DatedNotices v-if="entry && !removed" :site="site.slug" :entry="entry._id" :brick="brick" :main="main" :time-zone="timeZone" :currency="schema.currency" :task="tasks?.save" last-focus="entry-title" />
         <ConflictPanel
           v-if="conflict"

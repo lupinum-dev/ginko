@@ -7,6 +7,7 @@ import type { Data } from './content'
 import { leafStatus, type LeafStatus } from './translation'
 import { overlay, pendingInfo, type Pending } from './pending'
 import { statusChanges, type Dated } from './dated'
+import { stopCause } from './stopped'
 
 /**
  * `statusOf` of a stored row (D113): what visitors see now and what waits, from its state, plan, stop, unpublished
@@ -200,5 +201,8 @@ export function editorEntryWithTranslation(schema: Schema, row: Doc<'entries'>, 
   if (row.state !== 'draft' && row.deletedAt === undefined && Object.hasOwn(schema.bricks, row.brick)) {
     for (const locale of schema.locales.slice(1)) translation[locale] = leafStatus(schema, row.brick, row, locale)
   }
-  return { ...editorEntry(row, held, user, dated), translation }
+  const entry = editorEntry(row, held, user, dated)
+  // The editor says why a plan stopped (R15): the cause as a catalog message, which the Studio words in its language.
+  const stopped = entry.stopped && Object.hasOwn(schema.bricks, row.brick) ? { stopped: { ...entry.stopped, cause: stopCause(schema, row.brick, entry.stopped.reason) } } : {}
+  return { ...entry, ...stopped, translation }
 }
