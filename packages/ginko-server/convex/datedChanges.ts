@@ -1,11 +1,11 @@
 // Dated changes (D125–D127): moving one to another day, cancelling it, listing an entry's for the editor, and the run
 // on its day that writes it into the entry. Making one is `entries.save` or `entries.publish` with `from` (entries.ts).
 import type { Brick, Json } from '@lupinum/ginko'
-import { addDays, changeRefusal, dataOn, entryBytes, isDate, todayIn, validate, type Schema, type Time } from '@lupinum/ginko/internal'
+import { addDays, changeRefusal, dataOn, entryBytes, isDate, readValue, todayIn, validate, type Schema, type Time } from '@lupinum/ginko/internal'
 import { ConvexError, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
-import { actorFor, authorize, byOf, entryOf, fail, idempotent, SYSTEM, taskBrickOf, type Actor } from './lib/access'
+import { actorFor, authorize, byOf, entryOf, fail, idempotent, SYSTEM, type Actor } from './lib/access'
 import type { Data, Prints } from './lib/content'
 import { asChanges, changeOf, checkDay, checkUntil, datedOf, dayStart, dropDated, endOf, fieldNames, insertWaiting, isHolding, isRowOf, newIssues, planDated, refuseTaskWithoutDay, scheduleRun, startsOn, syncDatedRefs, taskOf, taskSet, timeOf, touchesPublic, writeDated, type Dated } from './lib/dated'
 import { msg, recorded } from './lib/history'
@@ -52,7 +52,7 @@ function mayChange(actor: Actor, schema: Schema, task: string | undefined, entry
   refuseTaskWithoutDay(schema, task, days ?? { from: row.from, until: row.until, ...(row.yearly ? { yearly: row.yearly } : {}) })
   // The task's fixed values (`set`) come with it, so its rights cover them.
   const fixed = taskSet(schema, task)
-  authorize(actor, schema, { task, brick: taskBrickOf(schema, task, entry), kind: 'edit', fields: Object.keys(row.fields).filter((root) => !Object.hasOwn(fixed, root)), entry })
+  authorize(actor, schema, { task, brick: entry.brick, kind: 'edit', fields: Object.keys(row.fields).filter((root) => !Object.hasOwn(fixed, root)), entry })
 }
 
 /**
@@ -66,7 +66,7 @@ async function datedRefusal(ctx: QueryCtx, actor: Actor, schema: Schema, task: s
   try {
     mayChange(actor, schema, task, entry, row, step === 'cancel' ? undefined : step.move)
     if (step !== 'cancel' && entry.deletedAt) fail('NOT_FOUND', 'errors.datedNotFound')
-    if ((step !== 'cancel' || row.by !== actor.user.id || row.shared) && await needsProposal(ctx, actor, 'save', task, taskBrickOf(schema, task, entry), entry)) fail('FORBIDDEN', 'errors.needsApprovalProposeAgain')
+    if ((step !== 'cancel' || row.by !== actor.user.id || row.shared) && await needsProposal(ctx, actor, 'save', task, entry.brick, entry)) fail('FORBIDDEN', 'errors.needsApprovalProposeAgain')
     return undefined
   } catch (error) {
     if (error instanceof ConvexError) return error as ConvexError<Json>
@@ -147,7 +147,10 @@ async function moveException(ctx: MutationCtx, actor: Actor, schema: Schema, ent
   const into = holding ? undefined : rows.find((r) => isRowOf(r, from, until))
   const plan = await planDated(ctx, actor.site, entry, from, row.fields as Record<string, Json>, rows, { until, same: into ?? row, ...labelsOf(row) })
   const title = entryLabel(schema, entry.brick, entry.data as Data)
-  const history = recorded(msg('history.datedMovedUntil', { title, fields: fieldNames(schema, entry.brick, Object.keys(row.fields)), day: dayStart(from, schema.timeZone), until: dayStart(until, schema.timeZone) }), schema)
+  // A yearly change says "jedes Jahr"; a named one is named by its name (round O2). The one-off key keeps `fields`.
+  const what = row.name ?? fieldNames(schema, entry.brick, Object.keys(row.fields))
+  const days = { day: dayStart(from, schema.timeZone), until: dayStart(until, schema.timeZone) }
+  const history = recorded(row.yearly ? msg('history.datedMovedYearly', { title, what, ...days }) : msg('history.datedMovedUntil', { title, fields: what, ...days }), schema)
   if (into) await dropDated(ctx, row)
   // writeDated moves the row's days and its run; a waiting row moved to today holds at once (planDated checked it like
   // a start run).
@@ -209,6 +212,8 @@ export const list = query({
     const schema = actor.site.schema as Schema
     const names = await labeler(ctx, actor)
     const today = todayIn(schema.timeZone)
+    // The normal value is the one the page reads: a missing value is the field's default (round O1).
+    const fields = schema.bricks[entry.brick]?.fields ?? {}
     const out = []
     for (const row of await datedOf(ctx, entry._id)) {
       // A stopped one keeps the days of the time that failed: a yearly one's next time would read as planned (round N7).
@@ -217,7 +222,7 @@ export const list = query({
       out.push({
         id: row._id, from: time?.from ?? row.from, fields: Object.keys(row.fields), values: row.fields, by: row.by ? await names.who(row.by) : null, at: row.at,
         // An exception: its last day, whether it holds now, and the normal values it covers (the hint under the field).
-        ...(time ? { until: time.until, holds: isHolding(row), normal: Object.fromEntries(Object.keys(row.fields).map((root) => [root, (entry.data as Data)[root] ?? null])) } : {}),
+        ...(time ? { until: time.until, holds: isHolding(row), normal: Object.fromEntries(Object.keys(row.fields).map((root) => [root, readValue(fields, entry.data as Data, root)])) } : {}),
         ...labelsOf(row),
         // What `task` lets this person do with it (G7): the editor offers only these steps.
         mayCancel: !(await datedRefusal(ctx, actor, schema, args.task, entry, row, 'cancel')),

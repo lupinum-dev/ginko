@@ -1,7 +1,7 @@
 // Helpers for showing and editing stored values in the UI. The storage format is the server's
 // (SPEC 2.2); these only translate it for people and back.
 import { formatMoney, type Brick, type CollectionBrick, type Currency, type Field, type Fields, type Json, type Locale, type Task } from '@lupinum/ginko'
-import { DAY_KEYS, createAsks, entryTitle, fileRefsIn, isTranslatable, leavesOf, ordered, printOf, slugBases, slugify, stableJson, statusOf, untranslatedMode, urlsFor, weeklyTask, weekStartField, type DayKey, type Schema } from '@lupinum/ginko/internal'
+import { DAY_KEYS, createAsks, entryTitle, fileRefsIn, isTranslatable, leavesOf, ordered, printOf, slugBases, slugify, stableJson, statusOf, untranslatedMode, urlsFor, type DayKey, type Schema } from '@lupinum/ginko/internal'
 import { textIn } from '@lupinum/ginko-editor'
 import type { api } from '#convex/api'
 import type { FunctionReturnType } from 'convex/server'
@@ -93,7 +93,9 @@ export function changedRoots(before: Data, after: Data): string[] {
  * The fields a task shows: `edit` its fields; `create` every live field it asks for (`createAsks`: its `fields`, else all but the slug).
  */
 export function taskFields(brick: Brick, task: Task): Fields {
-  const keys = task.kind === 'edit' ? task.fields : ordered(brick.fields).map(([k]) => k)
+  // A period task writes its `fields`, by default every field but the start, which its period gives (`repeats`, rule 3).
+  const start = brick.kind === 'collection' ? brick.repeats?.start : undefined
+  const keys = task.kind === 'edit' ? task.fields : task.kind === 'period' && task.fields ? task.fields : ordered(brick.fields).map(([k]) => k).filter((k) => task.kind !== 'period' || k !== start)
   const out: Fields = {}
   for (const key of keys) {
     const field = brick.fields[key]
@@ -227,21 +229,6 @@ export function changedTextLanguages(fields: Fields, before: Data, after: Data):
     }
   }
   return out
-}
-
-/** A week shortcut of a date field, as weeks after this work week: 0 this week, 1 next week, 2 the week after. */
-export type WeekOffset = 0 | 1 | 2
-
-/**
- * The week shortcuts of the date field `key`, when it holds a week start (core `weekStartField`); undefined for any
- * other date (it gets Heute/Morgen). A planned week is ahead (next week, the week after), the weekly single's week is
- * this one, any other week start this week or next.
- */
-export function weekShortcuts(brick: Brick, key: string): readonly WeekOffset[] | undefined {
-  if (weekStartField(brick) !== key) return undefined
-  if (brick.kind === 'collection' && brick.plans) return [1, 2]
-  if (brick.kind === 'single' && weeklyTask(brick)?.field === key) return [0]
-  return [0, 1]
 }
 
 /** "brick.task" (SPEC 2.7 TaskRef). */
@@ -391,7 +378,7 @@ export function pageOf(
 ): { path: string; online: boolean } | undefined {
   const path = urlsFor(schema, key, brick, { id: entry._id, data: entry.data, prints: entry.prints })[locale]
   if (!path) return undefined
-  return { path, online: site.released && statusOf(brick, { data: entry.data, state: entry.state ?? 'live' }, site.today).now === 'online' }
+  return { path, online: site.released && statusOf(brick, { data: entry.data, state: entry.state ?? 'live' }, site.today, schema.week).now === 'online' }
 }
 
 /** The language names the translation notes use: the foreign one (`lang`) and the main one, in the Studio's language. */

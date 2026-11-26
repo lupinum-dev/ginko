@@ -1,8 +1,10 @@
 // One status for an entry (design V2 5.13 part 1): what visitors see now, and what waits. Every reader (the platform's
 // lists and editor, the Studio, later Changes, the agent door and `ginko diff`) asks this function, so they cannot
 // disagree. It returns data; the reader words it in its own language.
+import { occurrence } from './changes.ts'
 import { shownOn, shownUntil } from './resolve.ts'
 import type { Brick, Json } from './types.ts'
+import type { SiteWeek } from './time.ts'
 
 /** A moment in ms since the epoch. */
 export type Time = number
@@ -40,7 +42,7 @@ export interface StatusInput {
   /** Saved changes of an online entry that are not on the website yet. */
   unpublished?: { by?: string; since: Time }
   /** The entry's dated changes still to come (D117), waiting or stopped on their day (`stopped`, D103 reasons). */
-  changes?: readonly { from: Day; fields: string[]; by?: string; stopped?: { at: Time; reason: StopReason } }[]
+  changes?: readonly { from: Day; until?: Day; yearly?: true; fields: string[]; by?: string; stopped?: { at: Time; reason: StopReason } }[]
 }
 
 /**
@@ -49,28 +51,38 @@ export interface StatusInput {
  * and `stopped` of its own. The dated changes follow in the order of their days, in every state (D124): a waiting one
  * as `change`, one that stopped on its day as `stopped` with the `change` it was.
  */
-export function statusOf(brick: Brick, entry: StatusInput, today: Day): EntryStatus {
+export function statusOf(brick: Brick, entry: StatusInput, today: Day, week: SiteWeek): EntryStatus {
   const waiting: Waiting[] = []
   if (entry.state === 'draft') {
     if (entry.publishAt !== undefined) waiting.push({ kind: 'planned', at: entry.publishAt, ...(entry.publishBy ? { by: entry.publishBy } : {}) })
     else if (entry.stopped) waiting.push({ kind: 'stopped', at: entry.stopped.at, ...(entry.stopped.by ? { by: entry.stopped.by } : {}), reason: entry.stopped.reason })
-    waiting.push(...changesOf(entry))
+    waiting.push(...changesOf(entry, today))
     return { now: 'draft', waiting }
   }
   if (entry.unpublished) waiting.push({ kind: 'unpublished', ...(entry.unpublished.by ? { by: entry.unpublished.by } : {}), since: entry.unpublished.since })
-  waiting.push(...changesOf(entry))
-  if (!shownOn(brick, entry.data, today)) return { now: 'ended', waiting }
-  const on = shownUntil(brick, entry.data)
+  waiting.push(...changesOf(entry, today))
+  if (!shownOn(brick, entry.data, today, week)) return { now: 'ended', waiting }
+  const on = shownUntil(brick, entry.data, week)
   if (on !== undefined) waiting.push({ kind: 'ends', on })
   return { now: 'online', waiting }
 }
 
-/** The dated changes of `entry` as waiting things, in the order of their days. */
-function changesOf(entry: StatusInput): Waiting[] {
-  return [...(entry.changes ?? [])].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)).map((c): Waiting => {
+/**
+ * The dated changes of `entry` as waiting things, in the order of their next day. A change with an end is named by its
+ * time that comes next (`occurrence`: a yearly one's of this or next year, round O3) and left out while it holds on
+ * `today`; it is no longer coming. A change for good and a stopped one keep their stored day.
+ */
+function changesOf(entry: StatusInput, today: Day): Waiting[] {
+  const out: { day: Day; waiting: Waiting }[] = []
+  for (const c of entry.changes ?? []) {
     const by = c.by ? { by: c.by } : {}
-    return c.stopped
-      ? { kind: 'stopped', at: c.stopped.at, ...by, reason: c.stopped.reason, change: { from: c.from, fields: [...c.fields] } }
-      : { kind: 'change', from: c.from, fields: [...c.fields], ...by }
-  })
+    const fields = [...c.fields]
+    if (c.stopped) out.push({ day: c.from, waiting: { kind: 'stopped', at: c.stopped.at, ...by, reason: c.stopped.reason, change: { from: c.from, fields } } })
+    else if (c.until === undefined) out.push({ day: c.from, waiting: { kind: 'change', from: c.from, fields, ...by } })
+    else {
+      const time = occurrence(c, today)
+      if (time && time.from > today) out.push({ day: time.from, waiting: { kind: 'change', from: time.from, until: time.until, ...(c.yearly ? { yearly: c.yearly } : {}), fields, ...by } })
+    }
+  }
+  return out.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)).map((o) => o.waiting)
 }

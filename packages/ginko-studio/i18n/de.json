@@ -150,7 +150,6 @@
       "outdated": "Wo der Text auf {main} geändert wurde, zeigt die Website auf {lang} noch die alte Übersetzung."
     },
     "twin": "„{title}“ gibt es schon. Speichern legt einen zweiten Eintrag an.",
-    "weekFixed": "Diese Aufgabe gilt immer für die laufende Woche.",
     "saveContinues": "Speichern läuft weiter. Ohne Verbindung wird es übernommen, sobald sie wieder da ist.",
     "notSaved": "Nicht gespeichert: {reason}",
     "notSavedReopen": "Nicht gespeichert. Bitte die Aufgabe noch einmal öffnen.",
@@ -270,6 +269,7 @@
       "textClean": "Jemand hat diesen Eintrag entfernt.",
       "restoreAndSave": "Wiederherstellen und speichern",
       "restore": "Wiederherstellen",
+      "restoredNotSaved": "Wiederhergestellt. Deine Änderung ist noch nicht gespeichert; sie steht wieder im Formular.",
       "saveAsNew": "Als neuen Eintrag speichern",
       "discard": "Verwerfen",
       "noRights": "Deine Änderungen bleiben auf diesem Gerät. Bitte die Inhaber der Website, den Eintrag wiederherzustellen, und öffne ihn dann wieder."
@@ -298,8 +298,6 @@
       "near": "Dieser Eintrag belegt {used} von {limit}.",
       "over": "Dieser Eintrag ist zu groß: {used} von {limit}. Kürze ihn um etwa {over}, dann lässt er sich speichern."
     },
-    "oldWeek": "Das ist noch die Woche ab {date}. Prüfe jeden Tag, bevor du speicherst.",
-    "copyThisWeek": "Von dieser Woche übernehmen",
     "pending": "Wartet auf Freigabe, eingereicht {when}. Wenn du speicherst, ersetzt das deinen Vorschlag.",
     "pendingStale": "Dein Vorschlag (eingereicht {when}) passt nicht mehr: Inzwischen hat jemand das geändert. Hier siehst du den aktuellen Stand.",
     "pendingSame": "Wartet auf Freigabe, eingereicht {when}. Deine Eingaben sind wieder wie auf der Website: Um den Vorschlag zu verwerfen, zieh ihn zurück.",
@@ -378,7 +376,8 @@
     "endQuestion": "Diese Änderung jetzt beenden? Die Website zeigt dann wieder den normalen Wert. Das lässt sich nicht rückgängig machen.",
     "yearly": "Jedes Jahr wiederholen",
     "yearlyHint": "Gilt jedes Jahr an diesen Tagen.",
-    "yearlyWhileHolding": "Diese Änderung gilt gerade und kommt jedes Jahr wieder. Das lässt sich jetzt nicht ausschalten; du kannst sie aufheben.",
+    "alreadyHolds": "Das gilt für diesen Eintrag schon jetzt ({values}). Auf der Website ändert sich dadurch nichts, solange das so bleibt.",
+    "yearlyWhileHolding": "Diese Änderung gilt gerade und kommt jedes Jahr wieder. Das lässt sich jetzt nicht ausschalten; aufheben kannst du sie unter „{area}“.",
     "yearlyOnWhileHolding": "Diese Änderung gilt gerade. Ob sie jedes Jahr wiederkommt, lässt sich erst ändern, wenn sie vorbei ist.",
     "yearlyTooLong": "Eine Änderung, die jedes Jahr wiederkommt, muss kürzer als ein Jahr sein.",
     "yearlyLeapDay": "Den 29. Februar gibt es nicht jedes Jahr. Wähle weitere Tage dazu oder schalte „Jedes Jahr wiederholen“ aus.",
@@ -386,6 +385,7 @@
     "name": "Name",
     "nameHint": "Zum Beispiel: Sommer",
     "nameTooLong": "Der Name darf höchstens {max} Zeichen haben.",
+    "nameControl": "Der Name enthält unsichtbare Zeichen. Tippe ihn neu, statt ihn einzufügen.",
     "publishYearly": "Jedes Jahr {day} bis {until} veröffentlichen",
     "reviewYearly": "Jedes Jahr {day} bis {until} zur Prüfung senden",
     "waitingYearly": "Jedes Jahr von {day} bis {until}: {changes}",
@@ -452,8 +452,6 @@
       "dayDone": "<task>{field} {date}</task> ist eingetragen.",
       "flagText": "„{text}“",
       "clearToday": "Aufheben",
-      "notFilled": "Noch nicht ausgefüllt",
-      "plannedWeek": "{label} {date}, im Voraus geplant",
       "nothingNow": "Gerade nichts eingetragen.",
       "removeNamed": "{title} entfernen",
       "allIn": "Alle in „{brick}“ ansehen",
@@ -988,9 +986,6 @@
       "whatChanged": "Was hat sich geändert?"
     },
     "date": {
-      "thisWeek": "Diese Woche",
-      "nextWeek": "Nächste Woche",
-      "weekAfterNext": "Übernächste Woche",
       "today": "Heute",
       "tomorrow": "Morgen"
     },
@@ -1410,11 +1405,40 @@
     "signIn": "Anmeldung",
     "signInHint": "Hier abmelden, oder auf allen anderen Geräten, auf denen du noch angemeldet bist."
   },
+  "period": {
+    "week": "Woche vom {days}",
+    "copiedThis": "Aus der Woche vom {days} übernommen. Ändere, was diese Woche anders ist.",
+    "copiedNext": "Aus der Woche vom {days} übernommen. Ändere, was nächste Woche anders ist.",
+    "draft": "Entwurf, noch nicht auf der Website",
+    "publishThis": "Für diese Woche veröffentlichen",
+    "publishNext": "Für nächste Woche veröffentlichen",
+    "sendThis": "Für diese Woche zur Prüfung senden",
+    "sendNext": "Für nächste Woche zur Prüfung senden",
+    "takenThis": "{name} hat diese Woche gerade eingetragen.",
+    "takenNext": "{name} hat nächste Woche gerade eingetragen.",
+    "published": "Die Woche vom {days} ist veröffentlicht.",
+    "sent": "Die Woche vom {days} ist zur Freigabe gesendet. Die Inhaberin oder der Inhaber entscheidet.",
+    "thisMissing": "Diese Woche fehlt noch.",
+    "thisOnline": "Diese Woche ist online.",
+    "thisNotOnline": "Diese Woche ist eingetragen, aber noch nicht online.",
+    "nextEntered": "Nächste Woche ist eingetragen.",
+    "nextDraft": "Nächste Woche ist ein Entwurf.",
+    "republishThis": "Für diese Woche wieder veröffentlichen",
+    "republishNext": "Für nächste Woche wieder veröffentlichen",
+    "wentOfflineThis": "Diese Woche ist inzwischen offline.",
+    "wentOfflineNext": "Nächste Woche ist inzwischen offline.",
+    "removedThis": "{name} hat den Eintrag dieser Woche entfernt.",
+    "removedNext": "{name} hat den Eintrag der nächsten Woche entfernt.",
+    "enterAgain": "Neu eintragen",
+    "pending": "Wartet auf Freigabe, gesendet {when}. Wenn du wieder sendest, ersetzt das deinen Vorschlag.",
+    "turned": "Die Woche hat gewechselt. Diese Eingaben waren für die Woche vom {days} gedacht.",
+    "takeOver": "Für die neue Woche übernehmen",
+    "pick": "Für welche Woche?",
+    "pickThis": "Diese Woche, {days}",
+    "pickNext": "Nächste Woche, {days}",
+    "noneFree": "Diese und nächste Woche sind schon eingetragen. Öffne die Woche in der Liste, um sie zu ändern."
+  },
   "today": {
-    "week": {
-      "stored": "{label} {date}",
-      "stale": "{week}, noch nicht für diese Woche"
-    },
     "verdict": {
       "none": "Heute braucht dich nichts.",
       "some": "{count, plural, one {Heute wartet eine Sache auf dich.} other {Heute warten # Sachen auf dich.}}",

@@ -111,6 +111,30 @@ describe('defineSite writes the stored form', () => {
   })
 })
 
+describe('one entry per period in the written form (repeats)', () => {
+  const repeats = { every: 'week', start: 'weekOf', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false } as const
+  const lunch = collection({ untranslated: 'fallback', label: 'Mittag', listing: { title: 'weekOf' }, repeats,
+    fields: { weekOf: f.date('Woche ab'), dish: f.text('Gericht') },
+    tasks: [{ id: 'thisWeek', label: 'Diese Woche', period: 'current', fields: ['dish'] }, 'edit'] })
+  const site = defineSite({ ...base, locales: ['de'], bricks: { lunch, services }, entries: { services: '/leistungen/[slug]' } })
+
+  // Wrong: the period task is stored as a standard task (the server would let it save any entry), or the brick gets the
+  // default `max` that `repeats` forbids.
+  it('stores the period task with its kind and no max', () => {
+    const { repeats: stored, max, tasks } = site.bricks.lunch
+    expect({ stored, max, task: tasks?.[0] }).toEqual({ stored: repeats, max: undefined, task: { id: 'thisWeek', label: 'Diese Woche', kind: 'period', period: 'current', fields: ['dish'] } })
+    expect(checkSite(site, statusRules)).toEqual([])
+  })
+
+  // Checked by `tsc`: a page reads `current` and `next` of a brick with `repeats`, and of no other brick.
+  it('types current and next', () => {
+    const dish = (value: BrickValue<(typeof site)['bricks']['lunch']>) => [value.current?.data.dish, value.next?.id]
+    // @ts-expect-error a brick without `repeats` has no current entry
+    const none = (value: BrickValue<(typeof site)['bricks']['services']>) => value.current
+    expect([typeof dish, typeof none]).toEqual(['function', 'function'])
+  })
+})
+
 describe('the labels of the standard tasks', () => {
   const labelsOf = (locales: readonly [string, ...string[]], item: Parameters<typeof collection>[0]['item'], texts = {}) =>
     defineSite({ ...base, locales, texts, bricks: { faq: collection({ untranslated: 'fallback', listing: { title: 'question' }, label: 'FAQ', item, fields: { question: f.text('Frage') }, tasks: ['add', 'edit', 'remove'] }) } })

@@ -150,7 +150,6 @@
       "outdated": "Where the {main} text changed, the {lang} website still shows the old translation."
     },
     "twin": "“{title}” already exists. Saving creates a second one.",
-    "weekFixed": "This task always covers the current week.",
     "saveContinues": "Still saving. If you are offline, it is saved as soon as the connection is back.",
     "notSaved": "Not saved: {reason}",
     "notSavedReopen": "Not saved. Please open the task again.",
@@ -270,6 +269,7 @@
       "textClean": "Someone removed this entry.",
       "restoreAndSave": "Restore and save",
       "restore": "Restore",
+      "restoredNotSaved": "Restored. Your change is not saved yet; it is back in the form.",
       "saveAsNew": "Save as new entry",
       "discard": "Discard",
       "noRights": "Your changes stay on this device. Ask the owner to restore the entry, then open it again."
@@ -298,8 +298,6 @@
       "near": "This entry uses {used} of {limit}.",
       "over": "This entry is too large: {used} of {limit}. Shorten it by about {over} to save it."
     },
-    "oldWeek": "This is still the week of {date}. Check every day before you save.",
-    "copyThisWeek": "Copy from this week",
     "pending": "Waiting for approval, sent {when}. Saving replaces your proposal.",
     "pendingStale": "Your proposal (sent {when}) no longer fits: someone has changed this since. This shows the current state.",
     "pendingSame": "Waiting for approval, sent {when}. Your input matches the website again: to drop the proposal, withdraw it.",
@@ -378,7 +376,8 @@
     "endQuestion": "End this change now? The website then shows the normal value again. This cannot be undone.",
     "yearly": "Repeat every year",
     "yearlyHint": "Holds on these days every year.",
-    "yearlyWhileHolding": "This change holds now and comes back every year. That cannot be switched off now; you can cancel it.",
+    "alreadyHolds": "This already holds for this entry ({values}). The change shows nothing new on the website while that stays so.",
+    "yearlyWhileHolding": "This change holds now and comes back every year. That cannot be switched off now; you can cancel it under “{area}”.",
     "yearlyOnWhileHolding": "This change is in effect now. Whether it comes back every year can only be changed once it has ended.",
     "yearlyTooLong": "A change that comes back every year must be shorter than a year.",
     "yearlyLeapDay": "29 February does not exist every year. Add more days or switch off “Repeat every year”.",
@@ -386,6 +385,7 @@
     "name": "Name",
     "nameHint": "For example: Summer",
     "nameTooLong": "The name can have at most {max} characters.",
+    "nameControl": "The name contains invisible characters. Type it instead of pasting it.",
     "publishYearly": "Publish every year, {day} to {until}",
     "reviewYearly": "Send for review, every year {day} to {until}",
     "waitingYearly": "Every year from {day} to {until}: {changes}",
@@ -452,8 +452,6 @@
       "dayDone": "<task>{field} {date}</task> is filled in.",
       "flagText": "“{text}”",
       "clearToday": "Clear",
-      "notFilled": "Not filled in yet",
-      "plannedWeek": "{label} {date}, planned ahead",
       "nothingNow": "Nothing entered right now.",
       "removeNamed": "Remove {title}",
       "allIn": "See all in “{brick}”",
@@ -988,9 +986,6 @@
       "whatChanged": "What changed?"
     },
     "date": {
-      "thisWeek": "This week",
-      "nextWeek": "Next week",
-      "weekAfterNext": "Week after next",
       "today": "Today",
       "tomorrow": "Tomorrow"
     },
@@ -1410,11 +1405,40 @@
     "signIn": "Sign-in",
     "signInHint": "Sign out here, or on every other device where you are still signed in."
   },
+  "period": {
+    "week": "Week of {days}",
+    "copiedThis": "Copied from the week of {days}: change what is different this week.",
+    "copiedNext": "Copied from the week of {days}: change what is different next week.",
+    "draft": "Draft, not on the website yet",
+    "publishThis": "Publish for this week",
+    "publishNext": "Publish for next week",
+    "sendThis": "Send this week for review",
+    "sendNext": "Send next week for review",
+    "takenThis": "{name} has just entered this week.",
+    "takenNext": "{name} has just entered next week.",
+    "published": "The week of {days} is published.",
+    "sent": "The week of {days} is sent for approval. The owner decides.",
+    "thisMissing": "This week is still missing.",
+    "thisOnline": "This week is online.",
+    "thisNotOnline": "This week is entered, but not online yet.",
+    "nextEntered": "Next week is entered.",
+    "nextDraft": "Next week is a draft.",
+    "republishThis": "Publish for this week again",
+    "republishNext": "Publish for next week again",
+    "wentOfflineThis": "This week has been taken offline meanwhile.",
+    "wentOfflineNext": "Next week has been taken offline meanwhile.",
+    "removedThis": "{name} has removed this week’s entry.",
+    "removedNext": "{name} has removed next week’s entry.",
+    "enterAgain": "Enter it again",
+    "pending": "Waiting for approval, sent {when}. If you send again, it replaces your proposal.",
+    "turned": "The week has changed. You typed these for the week of {days}, not for the new one.",
+    "takeOver": "Take them over to the new week",
+    "pick": "Which week?",
+    "pickThis": "This week, {days}",
+    "pickNext": "Next week, {days}",
+    "noneFree": "This week and next week are already entered. Open the week in the list to change it."
+  },
   "today": {
-    "week": {
-      "stored": "{label} {date}",
-      "stale": "{week}, not yet for this week"
-    },
     "verdict": {
       "none": "Nothing needs you today.",
       "some": "{count, plural, one {One thing needs you today.} other {# things need you today.}}",

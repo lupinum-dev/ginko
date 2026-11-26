@@ -29,10 +29,11 @@ const schema = serializeSchema(defineSite({
       fields: { closedOn: f.date('Geschlossen am', { optional: true }), closedNote: f.text('Grund für die Gäste', { optional: true }) },
       tasks: [{ id: 'closedToday', label: 'Heute geschlossen', kind: 'edit', fields: ['closedOn', 'closedNote'], prefill: { closedOn: '@today' } }],
     }),
-    lunch: single({
-      label: 'Mittagsmenü',
+    lunch: collection({
+      label: 'Mittagsmenü', listing: { title: 'week' }, order: { field: 'week', dir: 'desc' },
       fields: { week: f.date('Woche ab'), dishes: f.text('Gerichte') },
-      tasks: [{ id: 'week', label: 'Mittagsmenü dieser Woche', kind: 'edit', fields: ['week', 'dishes'], prefill: { week: '@workWeek' } }],
+      repeats: { every: 'week', start: 'week', early: 'never', copyLast: true, keep: 12, remind: false },
+      tasks: [{ id: 'thisWeek', label: 'Mittagsmenü dieser Woche', period: 'current' }, { id: 'nextWeek', label: 'Nächste Woche eintragen', period: 'next' }],
     }),
   },
 }))
@@ -42,6 +43,8 @@ let states: { brick: string; line: StatusLine | null; due: boolean }[] | undefin
 let manager = true
 let toReview: number | undefined = 0
 let hoursEntry: Record<string, unknown> = {}
+/** The lunch weeks in the live list: their first day and state. */
+let lunchWeeks: { week: string; state: string; publishAt?: number }[] = []
 /** proposals.mine `open`: the person's own proposals waiting for approval. */
 let ownOpen: unknown[] = []
 /** entries.stoppedPlans: plans and dated changes that stopped. */
@@ -67,7 +70,10 @@ vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => {
   if (name === 'proposals.count') return { data: computed(() => (skipped() ? undefined : toReview)) }
   if (name === 'proposals.mine') return { data: ref({ open: ownOpen, rejected: [], notLive: [] }) }
   if (name === 'entries.stoppedPlans') return { data: stopped }
-  if (name === 'entries.ofBricks') return { data: ref([{ _id: 'h1', brick: 'hours', kind: 'single', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: hoursEntry }]) }
+  if (name === 'entries.ofBricks') {
+    const weeks = lunchWeeks.map((w, i) => ({ _id: `w${i}`, brick: 'lunch', kind: 'item', order: i, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, state: w.state, ...(w.publishAt === undefined ? {} : { publishAt: w.publishAt }), data: { week: w.week } }))
+    return { data: ref([{ _id: 'h1', brick: 'hours', kind: 'single', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: hoursEntry }, ...weeks]) }
+  }
   return { data: computed(() => undefined) }
 })
 
@@ -100,6 +106,29 @@ test.each<[string, StatusLine, string | null]>([
   wrapper.unmount()
 })
 
+// The Today line of a brick with `repeats` (paper "The Studio"); TODAY is a Thursday, so the running week starts on
+// 12 Oct and the coming one on 19 Oct (00:00 in Vienna is 22:00 UTC the day before). Wrong behaviour caught: a draft
+// counts as online, (P-9) a draft of this week is called missing, a draft of next week entered, or a week planned to
+// go online by its start a draft; the coming week is not mentioned once it is entered; a missing week is not due.
+test.each([
+  ['nothing entered', [], true, 'Diese Woche fehlt noch.'],
+  ['only a draft of this week', [{ week: '2026-10-12', state: 'draft' }], true, 'Diese Woche ist eingetragen, aber noch nicht online.'],
+  ['this week online', [{ week: '2026-10-12', state: 'live' }], false, 'Diese Woche ist online.'],
+  ['both weeks entered', [{ week: '2026-10-12', state: 'live' }, { week: '2026-10-19', state: 'live' }], false, 'Diese Woche ist online. Nächste Woche ist eingetragen.'],
+  ['next week a draft', [{ week: '2026-10-12', state: 'live' }, { week: '2026-10-19', state: 'draft' }], false, 'Diese Woche ist online. Nächste Woche ist ein Entwurf.'],
+  ['next week planned for its start', [{ week: '2026-10-12', state: 'live' }, { week: '2026-10-19', state: 'draft', publishAt: Date.UTC(2026, 9, 18, 22) }], false, 'Diese Woche ist online. Nächste Woche ist eingetragen.'],
+  ['next week planned after its start', [{ week: '2026-10-12', state: 'live' }, { week: '2026-10-19', state: 'draft', publishAt: Date.UTC(2026, 9, 19, 6) }], false, 'Diese Woche ist online. Nächste Woche ist ein Entwurf.'],
+])('the week line: %s', async (_name, weeks, due, text) => {
+  lunchWeeks = weeks
+  // sites.today leaves out a brick with no line that is not due.
+  states = due ? [{ brick: 'lunch', line: null, due }] : []
+  const wrapper = await page()
+  const status = section(wrapper, 'lunch').get('[data-test="status"]')
+  expect([status.text(), status.classes().includes('text-warning')]).toEqual([text, due])
+  lunchWeeks = []
+  wrapper.unmount()
+})
+
 // Wrong behaviour caught: `describe`, declared "shown in the Studio", is not shown, or wraps into a paragraph.
 test('describe is the section\'s one-line lede under its heading', async () => {
   states = []
@@ -122,18 +151,6 @@ test.each([[true], [false]])('a card fills only its first task; due: %s shows as
   expect(events.findAll('[data-slot="badge"]').some((b) => b.text() === 'Fällig')).toBe(due)
   expect(section(wrapper, 'hours').get('button[data-slot="button"]').attributes('data-variant')).toBe('default')
   wrapper.unmount()
-})
-
-// Wrong behaviour caught: after the cook sent this week's lunch for approval, the area still says "Fällig", so they do
-// the week a second time and a competing proposal waits.
-test.each([[false], [true]])('own weekly proposal waiting: %s takes "Fällig" away', async (sent) => {
-  states = [{ brick: 'lunch', line: null, due: true }]
-  ownOpen = sent ? [{ proposal: 'p1', task: 'lunch.week', via: 'ui', sentence: 'Mittagsmenü geändert', msg: null, createdAt: Date.UTC(2026, 9, 15, 9) }] : []
-  const wrapper = await page()
-  const lunch = section(wrapper, 'lunch')
-  expect(lunch.find('[data-slot="badge"]').exists()).toBe(!sent)
-  wrapper.unmount()
-  ownOpen = []
 })
 
 // Wrong behaviour caught: staff see a tile about proposals they cannot approve, or managers see "0 waiting".

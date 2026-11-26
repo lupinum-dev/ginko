@@ -172,82 +172,10 @@
       ]
     },
     "lunch": {
-      "kind": "single",
-      "data": {
-        "weekOf": "2026-10-05",
-        "days": {
-          "mo": {
-            "dish": "Pumpkin cream soup with pumpkin seed oil",
-            "price": {
-              "amount": 1150,
-              "currency": "EUR"
-            },
-            "allergens": [
-              "G",
-              "L"
-            ]
-          },
-          "tu": {
-            "dish": "Tafelspitz mit Apfelkren und Erdäpfeln",
-            "price": {
-              "amount": 1390,
-              "currency": "EUR"
-            },
-            "allergens": [
-              "L"
-            ]
-          },
-          "we": {
-            "dish": "Kaiserschmarrn mit Zwetschkenröster",
-            "price": {
-              "amount": 1190,
-              "currency": "EUR"
-            },
-            "allergens": [
-              "A",
-              "C",
-              "G"
-            ]
-          },
-          "th": {
-            "dish": "Baked char with parsley potatoes",
-            "price": {
-              "amount": 1490,
-              "currency": "EUR"
-            },
-            "allergens": [
-              "D",
-              "A",
-              "G"
-            ]
-          },
-          "fr": {
-            "dish": "Gemüsestrudel mit Kräuterrahm",
-            "price": {
-              "amount": 1250,
-              "currency": "EUR"
-            },
-            "allergens": [
-              "A",
-              "C",
-              "G"
-            ]
-          }
-        },
-        "note": "Alle Gerichte inklusive Beilagensalat."
-      },
-      "fallback": [
-        "days.tu.dish",
-        "days.we.dish",
-        "days.fr.dish",
-        "note"
-      ]
-    },
-    "lunchPlans": {
       "kind": "collection",
       "items": [
         {
-          "id": "plan-kw42",
+          "id": "week-2026-10-12",
           "data": {
             "weekOf": "2026-10-12",
             "days": {
@@ -318,6 +246,78 @@
             "days.tu.dish",
             "days.we.dish",
             "days.th.dish",
+            "days.fr.dish",
+            "note"
+          ]
+        },
+        {
+          "id": "week-2026-10-05",
+          "data": {
+            "weekOf": "2026-10-05",
+            "days": {
+              "mo": {
+                "dish": "Pumpkin cream soup with pumpkin seed oil",
+                "price": {
+                  "amount": 1150,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "G",
+                  "L"
+                ]
+              },
+              "tu": {
+                "dish": "Tafelspitz mit Apfelkren und Erdäpfeln",
+                "price": {
+                  "amount": 1390,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "L"
+                ]
+              },
+              "we": {
+                "dish": "Kaiserschmarrn mit Zwetschkenröster",
+                "price": {
+                  "amount": 1190,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "A",
+                  "C",
+                  "G"
+                ]
+              },
+              "th": {
+                "dish": "Baked char with parsley potatoes",
+                "price": {
+                  "amount": 1490,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "D",
+                  "A",
+                  "G"
+                ]
+              },
+              "fr": {
+                "dish": "Gemüsestrudel mit Kräuterrahm",
+                "price": {
+                  "amount": 1250,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "A",
+                  "C",
+                  "G"
+                ]
+              }
+            },
+            "note": "Alle Gerichte inklusive Beilagensalat."
+          },
+          "fallback": [
+            "days.tu.dish",
+            "days.we.dish",
             "days.fr.dish",
             "note"
           ]
@@ -487,6 +487,26 @@
               "G"
             ],
             "veg": "vegetarian"
+          },
+          "fallback": [
+            "name"
+          ]
+        },
+        {
+          "id": "menu-spargel",
+          "data": {
+            "category": "mains",
+            "name": "Spargel mit Sauce hollandaise",
+            "price": {
+              "amount": 1890,
+              "currency": "EUR"
+            },
+            "allergens": [
+              "C",
+              "G"
+            ],
+            "veg": "vegetarian",
+            "onMenu": false
           },
           "fallback": [
             "name"

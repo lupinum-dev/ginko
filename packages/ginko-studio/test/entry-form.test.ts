@@ -60,6 +60,18 @@ vi.stubGlobal('useOps', () => ({
     warnNext = undefined
     return { entry: 'e2', rev: 1, warnings }
   },
+  savePeriod: async (args: { task: string; period: string; fields: unknown; seen: unknown; op: string }) => {
+    sentOps.push(args.op)
+    const refused = refuseNext
+    refuseNext = undefined
+    if (refused) throw refused
+    calls.push(['period', { task: args.task, period: args.period, fields: args.fields, seen: args.seen }])
+    if (proposeNext) {
+      proposeNext = false
+      return { proposal: 'p9' }
+    }
+    return { entry: 'w1', rev: 1 }
+  },
   restoreEntry: async (entry: string, lifeRev: number) => {
     calls.push(['restore', entry, lifeRev])
     // Convex applies the restored entry to the live list before the mutation resolves.
@@ -406,18 +418,11 @@ describe('ConflictPanel', () => {
 describe('TaskSheet', () => {
   /** The sheet's live reads by function name: a test changes one to play the server's next answer. */
   const answered = new Map<string, vue.Ref<unknown>>()
-  /** This week's lunch as stored: Montag with its dish and allergens. */
-  const thisWeek = {
-    weekOf: '2026-10-12', note: { de: 'Suppe inklusive' },
-    days: { mo: { dish: { de: 'Gulasch' }, allergens: ['A'] }, tu: { dish: { de: 'Fisch' }, allergens: ['D'] } },
-  }
-
   /**
    * A sheet of the restaurant: `task` of `brickKey`, on `data` as the stored entry (none for a create task); the
-   * server's prefill is `prefill`, other queries answer from `answers` by function name, and a one-off read
-   * (`useConvex().query`) gets this week's lunch.
+   * server's prefill is `prefill`, and other queries answer from `answers` by function name.
    */
-  async function sheetOf(o: { brickKey: string; task: string; data?: Record<string, unknown>; prefill: Record<string, unknown>; answers?: Record<string, unknown>; copyFrom?: string; reopen?: string }) {
+  async function sheetOf(o: { brickKey: string; task: string; data?: Record<string, unknown>; prefill: Record<string, unknown>; answers?: Record<string, unknown>; reopen?: string; props?: Record<string, unknown>; entry?: Partial<Entry> }) {
     const { serializeSchema } = await import('@lupinum/ginko/internal')
     const { default: restaurant } = await import('../../../sites/restaurant/ginko.config.ts')
     const { useI18n } = await import('#imports')
@@ -434,13 +439,12 @@ describe('TaskSheet', () => {
       return { data, error: vue.ref(undefined) }
     })
     vi.stubGlobal('useConvexMutation', () => ({ pending: vue.ref(false), mutate: async () => ({}) }))
-    vi.stubGlobal('useConvex', () => ({ query: async (fn: unknown) => (String(fn) === 'entries.get' ? { ...stored, _id: 'l1', brick: 'lunch', kind: 'single', data: thisWeek } : undefined) }))
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
     const schema = serializeSchema(restaurant)
     const brick = schema.bricks[o.brickKey]!
-    const entry = o.data ? { ...stored, _id: 'l1', brick: o.brickKey, kind: brick.kind === 'single' ? 'single' : 'item', data: o.data } as Entry : undefined
+    const entry = o.data ? { ...stored, _id: 'l1', brick: o.brickKey, kind: brick.kind === 'single' ? 'single' : 'item', data: o.data, ...o.entry } as Entry : undefined
     const sheet = mount(TaskSheet, {
-      props: { site: 'restaurant', brickKey: o.brickKey, brick, task: brick.tasks!.find((t) => t.id === o.task)!, entry, main: 'de', locales: ['de', 'en'], schema, copyFrom: o.copyFrom, reopen: o.reopen },
+      props: { site: 'restaurant', brickKey: o.brickKey, brick, task: brick.tasks!.find((t) => t.id === o.task)!, entry, main: 'de', locales: ['de', 'en'], schema, reopen: o.reopen, ...o.props },
       // The site's week, as layouts/site.vue provides it: rows of workdays follow it.
       global: { provide: { 'ginko:week': vue.ref(schema.week) } },
       attachTo: document.body,
@@ -448,42 +452,39 @@ describe('TaskSheet', () => {
     await flushPromises()
     return sheet
   }
-  /** "Mittagsmenü dieser Woche" on a lunch entry of `storedWeek`; the server's prefill gives this week (12.10.2026). */
-  const lunchSheet = (storedWeek: string, answers: Record<string, unknown> = {}, reopen?: string) => sheetOf({
-    brickKey: 'lunch', task: 'lunchWeek', data: { weekOf: storedWeek, days: [], note: { de: 'Suppe inklusive' } }, prefill: { weekOf: '2026-10-12', days: [], note: { de: 'Suppe inklusive' } }, answers, reopen,
-  })
-  /** The cook's own proposal for this week's lunch (proposals.ownFor), sent on Monday 12.10.2026 at 10:00 in Vienna. */
+  /** A dish of the restaurant as stored, and "Gericht bearbeiten" on it; the server's prefill gives the stored values. */
+  const dish = { category: 'mains', name: { de: 'Wiener Schnitzel' }, description: { de: 'Mit Petersilkartoffeln' }, price: { amount: 2500 }, allergens: [], veg: 'none', onMenu: true }
+  const dishSheet = (answers: Record<string, unknown> = {}, reopen?: string) => sheetOf({ brickKey: 'menu', task: 'edit', data: dish, prefill: dish, answers, reopen })
+  /** The cook's own proposal for the dish (proposals.ownFor), sent on Monday 12.10.2026 at 10:00 in Vienna. */
   const ownProposal = (over: Record<string, unknown> = {}) => ({
-    proposal: 'p1', status: 'open', task: 'lunch.lunchWeek', fields: { weekOf: '2026-10-12', note: { de: 'Suppe und Salat inklusive' } },
+    proposal: 'p1', status: 'open', task: 'menu.edit', fields: { name: { de: 'Wiener Schnitzel mit Salat' } },
     createdAt: Date.UTC(2026, 9, 12, 8), decidedAt: null, decidedBy: null, reason: null, fits: true, ...over,
   })
-  const noteOf = (sheet: Awaited<ReturnType<typeof sheetOf>>) => (sheet.get('#f-note').element as HTMLInputElement).value
+  const nameOf = (sheet: Awaited<ReturnType<typeof sheetOf>>) => (sheet.get('#f-name').element as HTMLInputElement).value
 
-  // Wrong behaviour caught: after sending, the cook's sheet opened on the old week again, so he thought nothing was
-  // saved and typed the whole week a second time.
+  // Wrong behaviour caught: after sending, the cook's sheet opened on the stored values again, so he thought nothing was
+  // saved and typed everything a second time.
   test('with an open own proposal the sheet starts from it and says it waits for approval', async () => {
-    const sheet = await lunchSheet('2026-10-05', { 'proposals.ownFor': ownProposal() })
-    expect(noteOf(sheet)).toBe('Suppe und Salat inklusive')
+    const sheet = await dishSheet({ 'proposals.ownFor': ownProposal() })
+    expect(nameOf(sheet)).toBe('Wiener Schnitzel mit Salat')
     expect(sheet.get('[data-test="own-proposal"]').text()).toBe('Wartet auf Freigabe, eingereicht 12.10.2026, 10:00. Wenn du speicherst, ersetzt das deinen Vorschlag.Zurückziehen')
-    // The days are the proposal's, not last week's.
-    expect(sheet.text()).not.toContain('Das ist noch die Woche ab')
     sheet.unmount()
   })
 
   // Wrong behaviour caught: after "Zurückziehen" the sheet kept the withdrawn values with nothing saying they were not on
   // their way, closing did not ask, and Speichern sent the withdrawn proposal again.
   test('once the own proposal is withdrawn, the untouched sheet shows the stored values again', async () => {
-    const sheet = await lunchSheet('2026-10-12', { 'proposals.ownFor': ownProposal() })
-    expect(noteOf(sheet)).toBe('Suppe und Salat inklusive')
+    const sheet = await dishSheet({ 'proposals.ownFor': ownProposal() })
+    expect(nameOf(sheet)).toBe('Wiener Schnitzel mit Salat')
     answered.get('proposals.ownFor')!.value = null
     await flushPromises()
-    expect(noteOf(sheet)).toBe('Suppe inklusive')
+    expect(nameOf(sheet)).toBe('Wiener Schnitzel')
     expect(sheet.find('[data-test="own-proposal"]').exists()).toBe(false)
     sheet.unmount()
 
     // The same for a proposal the sheet has just sent.
-    const sent = await lunchSheet('2026-10-12')
-    await sent.get('#f-note').setValue('Suppe und Salat inklusive')
+    const sent = await dishSheet()
+    await sent.get('#f-name').setValue('Wiener Schnitzel mit Salat')
     proposeNext = true
     await sent.get('form').trigger('submit')
     await flushPromises()
@@ -491,108 +492,322 @@ describe('TaskSheet', () => {
     await flushPromises()
     answered.get('proposals.ownFor')!.value = null
     await flushPromises()
-    expect(noteOf(sent)).toBe('Suppe inklusive')
+    expect(nameOf(sent)).toBe('Wiener Schnitzel')
     sent.unmount()
   })
 
   // Wrong behaviour caught: with the input set back to the website's values, the banner still promised that Speichern
   // replaces the proposal, but Speichern had nothing to send and the proposal stayed.
   test('input set back to the stored values points to Zurückziehen', async () => {
-    const sheet = await lunchSheet('2026-10-12', { 'proposals.ownFor': ownProposal() })
-    await sheet.get('#f-note').setValue('Suppe inklusive')
+    const sheet = await dishSheet({ 'proposals.ownFor': ownProposal() })
+    await sheet.get('#f-name').setValue('Wiener Schnitzel')
     expect(sheet.get('[data-test="own-proposal"]').text()).toBe('Wartet auf Freigabe, eingereicht 12.10.2026, 10:00. Deine Eingaben sind wieder wie auf der Website: Um den Vorschlag zu verwerfen, zieh ihn zurück.Zurückziehen')
     sheet.unmount()
   })
 
-  // Wrong behaviour caught: the sheet started from a waiting proposal whose note the owner had changed since, so Speichern
-  // proposed the cook's old note again over the owner's newer one.
+  // Wrong behaviour caught: the sheet started from a waiting proposal whose name the owner had changed since, so Speichern
+  // proposed the cook's old name again over the owner's newer one.
   test('an open own proposal that no longer fits: the sheet starts from the stored values and says why', async () => {
-    const sheet = await lunchSheet('2026-10-12', { 'proposals.ownFor': ownProposal({ fits: false }) })
-    expect(noteOf(sheet)).toBe('Suppe inklusive')
+    const sheet = await dishSheet({ 'proposals.ownFor': ownProposal({ fits: false }) })
+    expect(nameOf(sheet)).toBe('Wiener Schnitzel')
     expect(sheet.get('[data-test="own-proposal"]').text()).toBe('Dein Vorschlag (eingereicht 12.10.2026, 10:00) passt nicht mehr: Inzwischen hat jemand das geändert. Hier siehst du den aktuellen Stand.Zurückziehen')
     sheet.unmount()
   })
 
-  // Wrong behaviour caught: a proposal of last week's lunch, still undecided on Monday, filled this week's sheet with
-  // last week's dishes and allergens, and nothing said they were old.
-  test.each([
-    ['for the week stored then', '2026-10-05', { note: { de: 'Suppe und Salat inklusive' } }],
-    ['with its own week', '2026-09-28', { weekOf: '2026-10-05', note: { de: 'Suppe und Salat inklusive' } }],
-  ])('an own proposal sent last week %s: the sheet says its days are that week\'s', async (_name, storedWeek, fields) => {
-    const sheet = await lunchSheet(storedWeek, { 'proposals.ownFor': ownProposal({ fields, createdAt: Date.UTC(2026, 9, 8, 8) }) })
-    expect(noteOf(sheet)).toBe('Suppe und Salat inklusive')
-    expect(sheet.text()).toContain('Das ist noch die Woche ab 5.10.2026. Prüfe jeden Tag, bevor du speicherst.')
-    sheet.unmount()
-  })
-
-  // Wrong behaviour caught: a rejection was a dead end: the cook had to type the whole week again to fix one dish.
+  // Wrong behaviour caught: a rejection was a dead end: the cook had to type everything again to fix one word.
   test('a rejected own proposal shows the reason and reopens with its values, at once when the sheet is opened for it', async () => {
     const rejected = ownProposal({ status: 'rejected', decidedAt: Date.UTC(2026, 9, 12, 9), decidedBy: { kind: 'member' }, reason: 'Bitte mit Preis.' })
-    const sheet = await lunchSheet('2026-10-12', { 'proposals.ownFor': rejected })
-    expect(noteOf(sheet)).toBe('Suppe inklusive')
+    const sheet = await dishSheet({ 'proposals.ownFor': rejected })
+    expect(nameOf(sheet)).toBe('Wiener Schnitzel')
     expect(sheet.get('[data-test="own-proposal"]').text()).toContain('Ein Mitglied hat abgelehnt: „Bitte mit Preis.“')
     await sheet.findAll('button').find((b) => b.text() === 'Deinen Vorschlag wieder öffnen')!.trigger('click')
-    expect(noteOf(sheet)).toBe('Suppe und Salat inklusive')
+    expect(nameOf(sheet)).toBe('Wiener Schnitzel mit Salat')
     sheet.unmount()
 
-    const opened = await lunchSheet('2026-10-12', { 'proposals.ownFor': rejected }, 'p1')
-    expect(noteOf(opened)).toBe('Suppe und Salat inklusive')
+    const opened = await dishSheet({ 'proposals.ownFor': rejected }, 'p1')
+    expect(nameOf(opened)).toBe('Wiener Schnitzel mit Salat')
     opened.unmount()
   })
 
-  // Wrong behaviour caught: "Mittagsmenü dieser Woche" offered "Folgende Arbeitswoche" and a free date, so saving
-  // before Monday moved the website's lunch menu to next week and the rest of this week was gone.
-  test('the weekly task shows its week as text, with no date to change', async () => {
-    const sheet = await lunchSheet('2026-10-05')
-    expect(sheet.find('input[type="date"]').exists()).toBe(false)
-    expect(sheet.get('[data-test="fixed-week"]').text()).toBe('Woche ab12.10.2026Diese Aufgabe gilt immer für die laufende Woche.')
-    sheet.unmount()
-  })
-
-  // Wrong behaviour caught: the sheet opened with this week's date and last week's dishes and allergens, and nothing
-  // said they were old, so a rushed cook published last week's allergens as this week's.
-  test.each([
-    ['last week', '2026-10-05', true],
-    ['this week', '2026-10-12', false],
-  ])('a stored week from %s (%s): the sheet says the days are still that week\'s: %s', async (_name, storedWeek, notice) => {
-    const sheet = await lunchSheet(storedWeek)
-    expect(sheet.text().includes('Das ist noch die Woche ab 5.10.2026. Prüfe jeden Tag, bevor du speicherst.')).toBe(notice)
-    sheet.unmount()
-  })
-
-  // Wrong behaviour caught: "Von dieser Woche übernehmen" and "Deinen Vorschlag wieder öffnen" replaced what the person
-  // had typed without asking, and closing the sheet then no longer asked either.
-  test('the copy and reopen buttons are offered only while nothing is typed', async () => {
+  // Wrong behaviour caught: "Deinen Vorschlag wieder öffnen" replaced what the person had typed without asking, and
+  // closing the sheet then no longer asked either.
+  test('the reopen button is offered only while nothing is typed', async () => {
     const offered = (sheet: Awaited<ReturnType<typeof sheetOf>>, label: string) => sheet.findAll('button').some((b) => b.text() === label)
-    const plan = await sheetOf({ brickKey: 'lunchPlans', task: 'planNext', prefill: { weekOf: '2026-10-19' }, copyFrom: 'l1' })
-    expect(offered(plan, 'Von dieser Woche übernehmen')).toBe(true)
-    await plan.get('#f-note').setValue('Mit Suppe')
-    expect(offered(plan, 'Von dieser Woche übernehmen')).toBe(false)
-    plan.unmount()
-
     const rejected = ownProposal({ status: 'rejected', decidedAt: Date.UTC(2026, 9, 12, 9), decidedBy: { kind: 'member' }, reason: 'Bitte mit Preis.' })
-    const sheet = await lunchSheet('2026-10-12', { 'proposals.ownFor': rejected })
+    const sheet = await dishSheet({ 'proposals.ownFor': rejected })
     expect(offered(sheet, 'Deinen Vorschlag wieder öffnen')).toBe(true)
-    await sheet.get('#f-note').setValue('Suppe')
+    await sheet.get('#f-name').setValue('Schnitzel')
     expect(offered(sheet, 'Deinen Vorschlag wieder öffnen')).toBe(false)
     sheet.unmount()
   })
 
-  // Wrong behaviour caught: "Nächste Woche planen" could not take over this week, so the owner retyped every dish; and a
-  // new dish in a new week went out with the old or "Keine" allergens because nothing asked about them.
-  test('"Von dieser Woche übernehmen" fills next week\'s days; a changed dish with unchanged allergens blocks Speichern', async () => {
-    calls.length = 0
-    const sheet = await sheetOf({ brickKey: 'lunchPlans', task: 'planNext', prefill: { weekOf: '2026-10-19' }, copyFrom: 'l1' })
-    await sheet.findAll('button').find((b) => b.text() === 'Von dieser Woche übernehmen')!.trigger('click')
-    await flushPromises()
-    const dish = (row: string) => sheet.get(`[data-row="${row}"] input[type="text"]`)
-    expect((dish('mo').element as HTMLInputElement).value).toBe('Gulasch')
-    expect((sheet.get('input[type="date"]').element as HTMLInputElement).value).toBe('2026-10-19')
-    await dish('mo').setValue('Schnitzel')
-    await sheet.get('form').trigger('submit')
-    await flushPromises()
-    expect(sheet.get('[role="alert"]').text()).toBe('Bitte bestätige bei „Montag“: Sind die Allergene noch richtig?')
-    expect(calls).toEqual([])
-    sheet.unmount()
+  describe('a period task (repeats)', () => {
+    /** The week of 30 Nov to 6 Dec 2026 and the one before it, as the page reads them when the sheet opens. */
+    const week = { start: '2026-11-30', end: '2026-12-06' }
+    const lastWeek = { ...stored, _id: 'w0', brick: 'lunch', data: { weekOf: '2026-11-23', note: { de: 'Suppe inklusive' } } } as Entry
+    const periodSheet = (o: { task?: string; data?: Record<string, unknown>; entry?: Partial<Entry>; copyFrom?: Entry | null; approval?: boolean; answers?: Record<string, unknown>; period?: { start: string; end: string } } = {}) => sheetOf({
+      brickKey: 'lunch', task: o.task ?? 'thisWeek', data: o.data, entry: o.entry, prefill: {}, answers: o.answers,
+      props: { period: o.period ?? week, copyFrom: o.copyFrom === undefined ? lastWeek : o.copyFrom, approval: o.approval },
+    })
+    const noteOf = (sheet: Awaited<ReturnType<typeof sheetOf>>) => (sheet.get('#f-note').element as HTMLInputElement).value
+    const press = async (sheet: Awaited<ReturnType<typeof sheetOf>>) => { await sheet.get('#sheet-primary').trigger('click'); await flushPromises() }
+
+    // State A. Wrong behaviour caught: the copied week counts as typed input (closing asks, a local copy is written), or
+    // the line names the week by ISO days, or the press makes the entry without the copied values.
+    test('a missing week starts from last week, says so, closes without asking, and one press sends it', async () => {
+      const sheet = await periodSheet()
+      expect([noteOf(sheet), sheet.get('[data-test="period-line"]').text(), sheet.get('[data-test="period-copied"]').text(), sheet.get('#sheet-primary').text()]).toEqual([
+        'Suppe inklusive', 'Woche vom 30. Nov.\u2009–\u20096. Dez.', 'Aus der Woche vom 23.–29. Nov. übernommen. Ändere, was diese Woche anders ist.', 'Für diese Woche veröffentlichen',
+      ])
+      expect(sheet.find('#f-weekOf').exists()).toBe(false)
+      await sheet.get('button[aria-label="Schließen"]').trigger('click')
+      expect([sheet.emitted('close')?.length, localStorage.length]).toEqual([1, 0])
+      await press(sheet)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: expect.objectContaining({ note: { de: 'Suppe inklusive' } }), seen: null }]])
+      sheet.unmount()
+    })
+
+    // P-12. Wrong behaviour caught: the copied week is named by its stored day plus six days, so an entry whose day is
+    // not a Monday is called a week that never was ("25. Nov.–1. Dez."); the site's week rule names it.
+    test('the copied week is named by the site\'s week, not by its stored day plus six days', async () => {
+      const sheet = await periodSheet({ copyFrom: { ...lastWeek, data: { ...lastWeek.data, weekOf: '2026-11-25' } } as Entry })
+      expect(sheet.get('[data-test="period-copied"]').text()).toBe('Aus der Woche vom 23.–29. Nov. übernommen. Ändere, was diese Woche anders ist.')
+      sheet.unmount()
+    })
+
+    // State B. Wrong behaviour caught: a week without an earlier one (or copyLast off) shows another week's values.
+    test('a missing week without an earlier one starts empty', async () => {
+      const sheet = await periodSheet({ copyFrom: null })
+      expect([noteOf(sheet), sheet.find('[data-test="period-copied"]').exists()]).toEqual(['', false])
+      sheet.unmount()
+    })
+
+    // P-1. Wrong behaviour caught: with no entry (last week's copy) or a draft, Enter in a field or Ctrl+S put the week
+    // online, so a half-checked copy went to the website. Only the button that names the week writes.
+    test.each([
+      ['A, no entry: the copy of last week', {}],
+      ['C, a draft', { data: lastWeek.data, entry: { state: 'draft' as const } }],
+    ])('state %s: Enter and Ctrl+S write nothing; the button does', async (_, o) => {
+      const sheet = await periodSheet(o)
+      await sheet.get('#f-note').setValue('Ohne Suppe')
+      await sheet.get('#f-note').trigger('keydown', { key: 'Enter' })
+      await sheet.get('form').trigger('submit')
+      await sheet.get('form').trigger('keydown', { key: 's', ctrlKey: true })
+      await flushPromises()
+      expect(calls).toEqual([])
+      await press(sheet)
+      expect(calls).toHaveLength(1)
+      sheet.unmount()
+    })
+
+    // State E. Wrong behaviour caught: the cook's sheet opens on last week's copy instead of his waiting request, so a
+    // second press replaces his request with values he did not mean; or the line does not say that it waits.
+    test('a waiting own request for the week is where the sheet starts; the next press replaces it', async () => {
+      const own = { ...ownProposal(), task: 'lunch.thisWeek', fields: { note: { de: 'Mit Salat' } } }
+      const sheet = await periodSheet({ approval: true, answers: { 'proposals.ownFor': own } })
+      expect([noteOf(sheet), sheet.find('[data-test="period-copied"]').exists(), sheet.get('[data-test="own-proposal"]').text(), sheet.get('#sheet-primary').text()]).toEqual([
+        'Mit Salat', false, 'Wartet auf Freigabe, gesendet 12.10.2026, 10:00. Wenn du wieder sendest, ersetzt das deinen Vorschlag.Zurückziehen', 'Für diese Woche zur Prüfung senden',
+      ])
+      await press(sheet)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: expect.objectContaining({ note: { de: 'Mit Salat' } }), seen: null }]])
+      sheet.unmount()
+    })
+
+    // Row "the period turns while the sheet is open". Wrong behaviour caught: a press after the week turned sends last
+    // week's input as if it were for the new week, or taking it over loses the input or still names the old week.
+    test('the week turns while the sheet is open: the press is off until the input is taken over to the new week', async () => {
+      vi.setSystemTime(new Date('2026-12-02T10:00:00Z'))
+      try {
+        const sheet = await periodSheet({ copyFrom: null })
+        await sheet.get('#f-note').setValue('Mit Salat')
+        vi.setSystemTime(new Date('2026-12-09T10:00:00Z'))
+        document.dispatchEvent(new Event('visibilitychange'))
+        await flushPromises()
+        expect([sheet.get('[data-test="period-turned"]').text(), sheet.get('#sheet-primary').attributes('aria-disabled')]).toEqual([
+          'Die Woche hat gewechselt. Diese Eingaben waren für die Woche vom 30. Nov.\u2009–\u20096. Dez. gedacht.Für die neue Woche übernehmen', 'true',
+        ])
+        // P-10: the inactive press says why (a screen reader hears the turned line with it).
+        const why = sheet.get('#sheet-primary').attributes('aria-describedby')!.split(' ').map((id) => document.getElementById(id)?.textContent)
+        expect(why).toContain('Die Woche hat gewechselt. Diese Eingaben waren für die Woche vom 30. Nov.\u2009–\u20096. Dez. gedacht.')
+        await press(sheet)
+        expect(calls).toEqual([])
+        await sheet.findAll('button').find((b) => b.text() === 'Für die neue Woche übernehmen')!.trigger('click')
+        expect([sheet.get('[data-test="period-line"]').text(), noteOf(sheet), sheet.find('[data-test="period-turned"]').exists(), sheet.get('#sheet-primary').attributes('aria-disabled')]).toEqual([
+          'Woche vom 7.–13. Dez.', 'Mit Salat', false, undefined,
+        ])
+        await press(sheet)
+        expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-12-07', fields: expect.objectContaining({ note: { de: 'Mit Salat' } }), seen: null }]])
+        sheet.unmount()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    // The same row when the clock of this device did not see it: the server refuses the old week (P1). Wrong behaviour
+    // caught: the refusal, which carries last week's entry, opens the conflict panel as if someone had changed it; or
+    // (P-7) taking the input over reads the new week from this device's clock, which did not turn.
+    test('the server says the week turned: the sheet says so, with no conflict panel, and takes the input to the server\'s week', async () => {
+      const sheet = await periodSheet({ data: lastWeek.data, entry: { state: 'live' } })
+      refuseNext = { code: 'CHANGED_SINCE', key: 'errors.periodTurned', message: 'Die Woche hat gewechselt.', details: { entry: 'l1', rev: 5, lifeRev: 1, data: lastWeek.data, period: { start: '2026-12-07', end: '2026-12-13' } } }
+      await sheet.get('#f-note').setValue('Ohne Suppe')
+      await press(sheet)
+      expect([sheet.find('[data-test="period-turned"]').exists(), sheet.findAll('button').some((b) => b.text() === 'Meine Eingaben behalten')]).toEqual([true, false])
+      await sheet.findAll('button').find((b) => b.text() === 'Für die neue Woche übernehmen')!.trigger('click')
+      await press(sheet)
+      expect([sheet.get('[data-test="period-line"]').text(), calls]).toEqual(['Woche vom 7.–13. Dez.', [['period', { task: 'lunch.thisWeek', period: '2026-12-07', fields: expect.objectContaining({ note: { de: 'Ohne Suppe' } }), seen: null }]]])
+      sheet.unmount()
+    })
+
+    // Rows "half-typed input, then close" and "a local copy is restored". Wrong behaviour caught: last week's unsaved
+    // input is offered in this week's sheet, where restoring it would send it as this week's menu.
+    test('the local copy is kept per week: offered again for its own week only', async () => {
+      const typed = await periodSheet({ copyFrom: null })
+      await typed.get('#f-note').setValue('Mit Salat')
+      window.dispatchEvent(new Event('pagehide'))
+      typed.unmount()
+      const nextWeek = await periodSheet({ copyFrom: null, period: { start: '2026-12-07', end: '2026-12-13' } })
+      const offered = nextWeek.find('[data-test="local-draft"]').exists() || nextWeek.text().includes('Wiederherstellen')
+      nextWeek.unmount()
+      const sameWeek = await periodSheet({ copyFrom: null })
+      expect([offered, sameWeek.text().includes('Wiederherstellen')]).toEqual([false, true])
+      sameWeek.unmount()
+    })
+
+    // States C and D. Wrong behaviour caught: a press on a draft without a change does nothing (it stays off the
+    // website), or a press on an online entry sends fields nobody changed, or Enter in a field puts the week online.
+    test('a draft is published by the press; an online entry sends only what changed, and Enter publishes nothing', async () => {
+      const draft = await periodSheet({ data: lastWeek.data, entry: { state: 'draft' } })
+      expect(draft.get('[data-test="period-draft"]').text()).toBe('Entwurf, noch nicht auf der Website')
+      await press(draft)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: {}, seen: { entry: 'l1', rev: 5, lifeRev: 1 } }]])
+      draft.unmount()
+      calls.length = 0
+      const online = await periodSheet({ data: lastWeek.data, entry: { state: 'live' } })
+      await online.get('#f-note').setValue('Ohne Suppe')
+      await online.get('#f-note').trigger('keydown', { key: 'Enter' })
+      await online.get('form').trigger('submit')
+      await flushPromises()
+      expect(calls).toEqual([])
+      await press(online)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: { note: { de: 'Ohne Suppe' } }, seen: { entry: 'l1', rev: 5, lifeRev: 1 } }]])
+      online.unmount()
+    })
+
+    // Column "someone else made the entry meanwhile" of A. Wrong behaviour caught: the second person's input is lost, or
+    // the next press makes a second entry instead of saving over the one that is there now.
+    test('someone entered the week meanwhile: the sheet says who, keeps the input, and the next press saves over that entry', async () => {
+      const sheet = await periodSheet({ copyFrom: null })
+      await sheet.get('#f-note').setValue('Mit Salat')
+      refuseNext = { code: 'CHANGED_SINCE', message: 'Für die Woche … gibt es schon einen Eintrag.', details: { entry: 'x9', rev: 3, lifeRev: 2, data: { weekOf: '2026-11-30', note: { de: 'Mit Suppe' } }, who: { email: 'anna@example.com' } } }
+      await press(sheet)
+      expect([sheet.get('[data-test="period-taken"]').text(), noteOf(sheet), sheet.emitted('entry')]).toEqual(['anna@example.com hat diese Woche gerade eingetragen.', 'Mit Salat', [['x9']]])
+      const keep = sheet.findAll('button').find((b) => b.text() === 'Meine Eingaben behalten')!
+      await keep.trigger('click')
+      await press(sheet)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: expect.objectContaining({ note: { de: 'Mit Salat' } }), seen: { entry: 'x9', rev: 3, lifeRev: 2 } }]])
+      sheet.unmount()
+    })
+
+    // Check 2 of round P: the colleague's entry has every value the sheet would send. Wrong behaviour caught: an empty
+    // conflict panel (a heading with no lines) asks for an answer about nothing.
+    test('someone entered the week with the same values: the sheet says who and takes their entry, with no conflict panel', async () => {
+      const sheet = await periodSheet({ copyFrom: null })
+      await sheet.get('#f-note').setValue('Mit Suppe')
+      refuseNext = { code: 'CHANGED_SINCE', message: 'Für die Woche … gibt es schon einen Eintrag.', details: { entry: 'x9', rev: 3, lifeRev: 2, data: { weekOf: '2026-11-30', note: { de: 'Mit Suppe' } }, who: { email: 'anna@example.com' } } }
+      await press(sheet)
+      expect([sheet.get('[data-test="period-taken"]').text(), sheet.findAll('button').some((b) => b.text() === 'Meine Eingaben behalten'), noteOf(sheet), sheet.emitted('entry')]).toEqual([
+        'anna@example.com hat diese Woche gerade eingetragen.', false, 'Mit Suppe', [['x9']],
+      ])
+      sheet.unmount()
+    })
+
+    // P-2. Wrong behaviour caught: every value copied from last week counted as typed, so "Meine Eingaben behalten"
+    // put last week's dishes and note over the colleague's new entry (and the copied dishes asked "Noch richtig?"
+    // before the first press). Only the one typed day may change.
+    test('copied values are not input: "Meine Eingaben behalten" over a colleague\'s entry changes only the typed day', async () => {
+      const dish = (de: string) => ({ dish: { de }, price: { amount: 1200 }, allergens: [] })
+      const week = (...d: string[]) => Object.fromEntries(['mo', 'tu', 'we', 'th', 'fr'].map((k, i) => [k, dish(d[i]!)]))
+      const copy = { ...lastWeek, data: { weekOf: '2026-11-23', note: { de: 'Suppe inklusive' }, days: week('Kürbissuppe', 'Tafelspitz', 'Linsen', 'Fisch', 'Strudel') } } as Entry
+      const sheet = await periodSheet({ copyFrom: copy })
+      const tuesday = sheet.findAll('li').find((li) => li.find('h3').exists() && li.find('h3').text() === 'Dienstag')!
+      await tuesday.find('input').setValue('Kaspressknödel')
+      await tuesday.findAll('button').find((b) => b.text() === 'Ja, stimmt')!.trigger('click')
+      const theirs = { weekOf: '2026-11-30', note: { de: 'Mit Salat' }, days: week('Gulasch', 'Knödel', 'Risotto', 'Forelle', 'Palatschinken') }
+      refuseNext = { code: 'CHANGED_SINCE', message: 'Für die Woche … gibt es schon einen Eintrag.', details: { entry: 'x9', rev: 3, lifeRev: 2, data: theirs } }
+      await press(sheet)
+      await sheet.findAll('button').find((b) => b.text() === 'Meine Eingaben behalten')!.trigger('click')
+      calls.length = 0
+      await press(sheet)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', seen: { entry: 'x9', rev: 3, lifeRev: 2 }, fields: { days: week('Gulasch', 'Kaspressknödel', 'Risotto', 'Forelle', 'Palatschinken') } }]])
+      sheet.unmount()
+    })
+
+    // State C/D, the offline column. Wrong behaviour caught: the sheet still says the week is online, or the press saves
+    // without putting it back online.
+    test('the week went offline meanwhile: the sheet says so and the press publishes it again', async () => {
+      const sheet = await periodSheet({ data: lastWeek.data, entry: { state: 'live' } })
+      await sheet.setProps({ entry: { ...(sheet.props('entry') as Entry), state: 'draft', lifeRev: 2 } })
+      expect([sheet.get('[data-test="period-offline"]').text(), sheet.get('#sheet-primary').text(), sheet.find('[data-test="period-draft"]').exists()]).toEqual([
+        'Diese Woche ist inzwischen offline.', 'Für diese Woche wieder veröffentlichen', false,
+      ])
+      await press(sheet)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: {}, seen: { entry: 'l1', rev: 5, lifeRev: 2 } }]])
+      sheet.unmount()
+    })
+
+    // The same column when the press arrives before the page saw the unpublish (P-4, check 2). Wrong behaviour caught:
+    // the refusal opens an empty conflict panel, or the next press sends the old life state again and is refused again.
+    test('a press refused because the week went offline: the sheet shows it offline with who, and the next press publishes it again', async () => {
+      const sheet = await periodSheet({ data: lastWeek.data, entry: { state: 'live' } })
+      await sheet.get('#f-note').setValue('Ohne Suppe')
+      refuseNext = { code: 'CHANGED_SINCE', key: 'errors.periodOffline', message: 'anna@example.com hat diese Woche offline genommen.', details: { entry: 'l1', rev: 5, lifeRev: 2, data: lastWeek.data, who: { email: 'anna@example.com' } } }
+      await press(sheet)
+      expect([sheet.get('[data-test="period-offline"]').text(), sheet.get('#sheet-primary').text(), sheet.findAll('button').some((b) => b.text() === 'Meine Eingaben behalten'), noteOf(sheet), calls]).toEqual([
+        'anna@example.com hat diese Woche offline genommen.', 'Für diese Woche wieder veröffentlichen', false, 'Ohne Suppe', [],
+      ])
+      await press(sheet)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: { note: { de: 'Ohne Suppe' } }, seen: { entry: 'l1', rev: 5, lifeRev: 2 } }]])
+      sheet.unmount()
+    })
+
+    // P-10. Wrong behaviour caught: after "Neu eintragen" on a draft that went to the trash, the sheet still says it
+    // edits a draft, and the focus stays on the button that is gone, so a keyboard user lands at the top of the page.
+    test('"Neu eintragen" on a removed draft: the draft line goes, and the focus is in the first field', async () => {
+      const sheet = await periodSheet({ data: lastWeek.data, entry: { state: 'draft' } })
+      refuseNext = { code: 'CHANGED_SINCE', message: 'Der Eintrag dieser Woche wurde inzwischen entfernt.', details: { entry: 'l1', rev: 5, deleted: true, data: lastWeek.data } }
+      await press(sheet)
+      await sheet.findAll('button').find((b) => b.text() === 'Neu eintragen')!.trigger('click')
+      await flushPromises()
+      const focused = document.activeElement
+      expect([sheet.find('[data-test="period-draft"]').exists(), sheet.get('[data-test="sheet-fields"]').element.contains(focused), focused?.tagName]).toEqual([false, true, 'INPUT'])
+      sheet.unmount()
+    })
+
+    // State C/D, the trash column. Wrong behaviour caught: the press brings back the removed entry, the input is lost, or
+    // "Neu eintragen" sends the old entry again instead of making a new one.
+    test('the week went to the trash meanwhile: the sheet says who, and "Neu eintragen" makes a new entry with the input', async () => {
+      const sheet = await periodSheet({ data: lastWeek.data, entry: { state: 'live' } })
+      await sheet.get('#f-note').setValue('Mit Salat')
+      refuseNext = { code: 'CHANGED_SINCE', message: 'Der Eintrag dieser Woche wurde inzwischen entfernt.', details: { entry: 'l1', rev: 5, deleted: true, data: lastWeek.data, who: { email: 'anna@example.com' } } }
+      await press(sheet)
+      expect([sheet.get('[data-test="period-gone"] p').text(), noteOf(sheet), calls]).toEqual(['anna@example.com hat den Eintrag dieser Woche entfernt.', 'Mit Salat', []])
+      await sheet.findAll('button').find((b) => b.text() === 'Neu eintragen')!.trigger('click')
+      await press(sheet)
+      expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: expect.objectContaining({ note: { de: 'Mit Salat' } }), seen: null }]])
+      sheet.unmount()
+    })
+
+    // Wrong behaviour caught: a button that does not say which week it puts online, or that promises the website to a
+    // person whose press only sends a request.
+    test.each([
+      ['thisWeek', false, 'Für diese Woche veröffentlichen'],
+      ['nextWeek', false, 'Für nächste Woche veröffentlichen'],
+      ['thisWeek', true, 'Für diese Woche zur Prüfung senden'],
+      ['nextWeek', true, 'Für nächste Woche zur Prüfung senden'],
+    ])('the button of %s (approval %s) says "%s"', async (task, approval, label) => {
+      const sheet = await periodSheet({ task, approval, copyFrom: null })
+      expect(sheet.get('#sheet-primary').text()).toBe(label)
+      sheet.unmount()
+    })
   })
 })

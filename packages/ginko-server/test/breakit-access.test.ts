@@ -63,6 +63,7 @@ const publicCalls: Call[] = [
   { fn: 'changes.list', kind: 'query', args: () => ({ ...SITE, paginationOpts: firstPage }) },
   { fn: 'changes.get', kind: 'query', args: () => ({ ...SITE, change: 'x' }) },
   { fn: 'entries.save', kind: 'mutation', args: (s) => ({ ...SITE, opId: opId(), entry: s.entries['menu-saibling'], baseRev: 1, fields: { price: { amount: 1 } } }) },
+  { fn: 'entries.savePeriod', kind: 'mutation', args: () => ({ ...SITE, opId: opId(), task: 'lunch.thisWeek', period: '2026-11-23', fields: {}, seen: null }) },
   { fn: 'entries.undo', kind: 'mutation', args: () => ({ ...SITE, opId: opId(), change: 'x' }) },
   { fn: 'entries.versionAt', kind: 'query', args: (s) => ({ ...SITE, entry: s.entries['menu-saibling'], change: 'x' }) },
   { fn: 'entries.revert', kind: 'mutation', args: (s) => ({ ...SITE, opId: opId(), entry: s.entries['menu-saibling'], change: 'x' }) },
@@ -270,7 +271,7 @@ describe('2. staff (the cook) outside the grants', () => {
     ['price task writing the name', { task: 'menu.price', fields: { name: { de: 'Gehackt' } } }],
     ['price task writing price and name together', { task: 'menu.price', fields: { price: { amount: 1 }, name: { de: 'Gehackt' } } }],
     ['no task at all', { task: undefined }],
-    ['a task of another brick (lunch.lunchWeek) on a menu entry', { task: 'lunch.lunchWeek' }],
+    ['a task of another brick (lunch.thisWeek) on a menu entry', { task: 'lunch.thisWeek' }],
     ['a create task used to edit', { task: 'menu.add' }],
     ['a remove task used to edit', { task: 'menu.remove' }],
     ['a task that does not exist', { task: 'menu.superuser' }],
@@ -433,7 +434,7 @@ describe('2. staff (the cook) outside the grants', () => {
     const key = await keyOf(s, 'cook')
     const names = ((await rpc(s, key, 'tools/list')).body.result.tools as { name: string }[]).map((t) => t.name)
     expect(names).toContain('task_menu_price')
-    expect(names.filter((n) => n.startsWith('task_') && !/^task_(menu_(edit|price|add|remove)|lunch_lunchWeek)$/.test(n))).toEqual([])
+    expect(names.filter((n) => n.startsWith('task_') && !/^task_(menu_(edit|price|add|remove)|lunch_thisWeek)$/.test(n))).toEqual([])
     const forbidden = await call(s, key, 'task_notices_add', { publish: true, text: 'Hallo' })
     expect(forbidden.isError).toBe(true)
     const notOffered = await call(s, key, 'task_menu_priceFrom', { publish: true, entry: saibling(s), price: 5 })

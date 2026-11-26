@@ -326,15 +326,15 @@ describe('a draft may be incomplete (D115)', () => {
     expect(found.entries).toHaveLength(2)
   })
 
-  // Wrong behaviour caught (11): a draft without its week skips the one-plan-per-week rule for good, so a later save
-  // puts a second plan on a week that has one.
-  it('a week plan draft without its week saves; giving it a planned week is refused', async () => {
+  // Wrong behaviour caught (11): a draft without its week skips the one-entry-per-week rule for good, so a later save
+  // puts a second entry on a week that has one.
+  it('a week draft without its week saves; giving it a taken week is refused', async () => {
     const s = await draftSetup()
-    const planned = await s.t.run(async (ctx) => (await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'lunchPlans')).first())!)
-    const draft = await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'lunchPlans', data: {} })
+    const planned = await s.t.run(async (ctx) => (await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'lunch')).first())!)
+    const draft = await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'lunch', data: {} })
     expect(draft).toMatchObject({ state: 'draft' })
     const error = await errorOf(s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: draft.entry, baseRev: 1, fields: { weekOf: (planned.data as { weekOf: string }).weekOf } }))
-    expect(error).toMatchObject({ code: 'INVALID', details: { errors: [{ path: 'weekOf', key: 'errors.weekAlreadyPlanned' }] } })
+    expect(error).toMatchObject({ code: 'INVALID', details: { errors: [{ path: 'weekOf', key: 'errors.periodTaken' }] } })
   })
 
   // Wrong behaviour caught: one half-filled draft blocks every release that rechecks its brick, or a release lets an

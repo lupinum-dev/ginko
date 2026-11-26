@@ -2,7 +2,7 @@
 // `yearly` and `name`, a row that lives through the years (waits → holds → waits), its runs over three years on a mocked
 // clock, the limits, the other doors, a request that holds both keys, and what the bundle serves. Next to
 // dated-until.test.ts (slice 3), whose rules stay. Each test names the row of the paper's state table or its number.
-import { dayStartIn, type Schema } from '@lupinum/ginko/internal'
+import { dayStartIn, statusOf, type Schema } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
@@ -151,6 +151,9 @@ describe('a yearly save (state table: save, yearly on)', () => {
     ['a start in the past without yearly', { from: '2027-10-07', until: '2027-10-31' }, 'errors.dayBeforeToday'],
     ['a name of 61 characters', { from: '2028-06-01', until: '2028-06-10', name: 'x'.repeat(61) }, 'errors.nameLength'],
     ['an empty name', { from: '2028-06-01', until: '2028-06-10', name: '   ' }, 'errors.nameLength'],
+    // Round O4: control characters and bidi marks would turn the notice and the history around.
+    ['a name with a newline, a tab and NUL', { from: '2028-06-01', until: '2028-06-10', name: 'A\nB\tC\u0000D' }, 'errors.nameControl'],
+    ['a name with a right-to-left override', { from: '2028-06-01', until: '2028-06-10', name: 'D\u202eevil' }, 'errors.nameControl'],
   ])('refuses %s', async (_, args, key) => {
     const s = await yearlySetup()
     const before = await s.stored(s.saibling)
@@ -164,6 +167,14 @@ describe('a yearly save (state table: save, yearly on)', () => {
     const s = await yearlySetup()
     await s.season(990, '2028-06-01', '2028-08-31', { name: '  Sommer ' })
     expect((await s.dated(s.saibling))[0]!.name).toBe('Sommer')
+  })
+
+  // Round O4, the other side. Wrong behaviour caught: the control check refuses letters of another script, emoji,
+  // quotes or markup-like text.
+  it('stores a name in Arabic, with emoji, quotes and <b>, as it is', async () => {
+    const s = await yearlySetup()
+    await s.season(990, '2028-06-01', '2028-08-31', { name: 'رمضان 🎄 „x“ <b>' })
+    expect((await s.dated(s.saibling))[0]!.name).toBe('رمضان 🎄 „x“ <b>')
   })
 })
 
@@ -479,6 +490,58 @@ describe('moving and removing (state table: Tage ändern, Änderung aufheben)', 
       ['2027-10-08', '2027-10-31', true, 'Herbst', true],
       ['2028-06-01', '2028-08-31', true, null, false],
     ])
+  })
+
+  // Round O3, the platform's half (statusOf's own table is in core). Wrong behaviour caught: the editor's entry drops
+  // `yearly`, so a season whose first days lie back reads as an ended one-off change and the pill loses it, or a holding
+  // season reads as coming.
+  it('the editor\'s status names a season\'s next time and leaves out one that holds', async () => {
+    const s = await yearlySetup()
+    await s.season(990, '2026-10-08', '2026-10-31', { name: 'Herbst' })
+    await s.season(900, '2026-12-01', '2027-01-06')
+    const entry = (await s.as.owner.query(api.entries.get, { site: 'restaurant', entry: s.saibling }))!
+    const schema = (await s.t.run((ctx) => ctx.db.get(s.site)))!.schema as Schema
+    expect(statusOf(schema.bricks.menu!, { data: entry.data, state: 'live', changes: entry.changes }, TODAY, schema.week).waiting)
+      .toEqual([{ kind: 'change', from: '2027-12-01', until: '2028-01-06', yearly: true, fields: ['price'], by: people.owner }])
+  })
+
+  // Round O2: the history says "jedes Jahr" and names a named change. Wrong behaviour caught: a yearly save reads like a
+  // one-off change, three saves that stop and restart a season read the same, or a named change is listed by its fields.
+  it.each<[string, (s: Awaited<ReturnType<typeof yearlySetup>>) => Promise<unknown>, string]>([
+    ['a yearly, named save', (s) => s.season(990, '2028-06-01', '2028-08-31', { name: 'Sommer' }), '„Gebeizter Saibling“: Sommer jedes Jahr vom 1. Juni bis 31. August'],
+    ['a yearly save without a name', (s) => s.season(990, '2028-06-01', '2028-08-31'), '„Gebeizter Saibling“: Preis jedes Jahr vom 1. Juni bis 31. August'],
+    ['a named one-off save', (s) => s.offer(700, '2027-11-01', '2027-11-05', { name: 'Probewoche' }), '„Gebeizter Saibling“: Probewoche vom 1. November bis 5. November'],
+    ['a one-off save without a name', (s) => s.offer(700, '2027-11-01', '2027-11-05'), '„Gebeizter Saibling“: Preis vom 1. November bis 5. November'],
+    ['"Tage ändern" on a season', async (s) => {
+      await s.season(990, '2028-06-01', '2028-08-31', { name: 'Sommer' })
+      await s.as.owner.mutation(api.datedChanges.setDay, { site: 'restaurant', opId: opId(), change: (await s.dated(s.saibling))[0]!._id, from: '2028-06-02', until: '2028-08-30' })
+    }, '„Gebeizter Saibling“: Sommer gilt jetzt jedes Jahr vom 2. Juni bis 30. August'],
+    ['"Tage ändern" on a named one-off change', async (s) => {
+      await s.offer(700, '2027-11-01', '2027-11-05', { name: 'Probewoche' })
+      await s.as.owner.mutation(api.datedChanges.setDay, { site: 'restaurant', opId: opId(), change: (await s.dated(s.saibling))[0]!._id, from: '2027-11-02', until: '2027-11-06' })
+    }, '„Gebeizter Saibling“: befristete Änderung (Probewoche) gilt jetzt vom 2. November bis 6. November'],
+  ])('the history line of %s', async (_case, step, sentence) => {
+    const s = await yearlySetup()
+    await step(s)
+    expect((await s.history(s.saibling)).at(-1)!.sentence).toBe(sentence)
+  })
+
+  // Round O1: the editor's "sonst …" is the value the page reads. Wrong behaviour caught: a dish without a stored
+  // `onMenu` reads "sonst leer" although the page shows it (the field's default is true), so the owner believes a
+  // season on a dish that is on the menu anyway changes something.
+  it.each<[string, Record<string, unknown>, boolean, Record<string, unknown>]>([
+    ['a missing value reads as the field\'s default', { onMenu: false }, true, { onMenu: true }],
+    ['a stored value reads as stored', { price: { amount: 990 } }, true, { price: { amount: 1350 } }],
+    ['no default and no value reads as empty', { onMenu: false }, false, { onMenu: null }],
+  ])('the list\'s normal value: %s', async (_case, fields, withDefault, normal) => {
+    const s = await yearlySetup()
+    if (!withDefault) await s.t.run(async (ctx) => {
+      const schema = (await ctx.db.get(s.site))!.schema as Schema
+      delete (schema.bricks.menu!.fields.onMenu as { default?: unknown }).default
+      await ctx.db.patch(s.site, { schema })
+    })
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: s.saibling, baseRev: 1, fields, from: '2028-06-01', until: '2028-08-31' })
+    expect((await s.list()).map((r) => r.normal)).toEqual([normal])
   })
 })
 

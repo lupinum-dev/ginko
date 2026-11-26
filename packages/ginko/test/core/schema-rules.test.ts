@@ -462,9 +462,8 @@ describe('week tokens', () => {
   // Wrong behaviour caught: a mistyped token or a token on a text field is stored as literal text, so the form starts
   // with an empty date or a date in a text; a plain text starting with @ (a handle) is refused as an unknown token.
   it.each([
-    [{ weekOf: '@workWeek' }, []],
     [{ handle: '@linde' }, []],
-    [{ weekOf: '@thisWeek' }, ['lunch.w.prefill.weekOf: unknown token “@thisWeek” (known: @today, @workWeek, @nextWorkWeek).']],
+    [{ weekOf: '@thisWeek' }, ['lunch.w.prefill.weekOf: unknown token “@thisWeek” (known: @today).']],
     [{ weekOf: 'tomorrow' }, ['lunch.w.prefill.weekOf: “Woche” is not a valid date.']],
     [{ handle: '@today' }, ['lunch.w.prefill.handle: “@today” needs a date field.']],
     [{ nope: 'x' }, ['lunch.w.prefill.nope: the field is missing.']],
@@ -548,24 +547,21 @@ describe('showUntil', () => {
   })
 })
 
-describe('plans (weeks planned ahead)', () => {
-  const week = single({ label: 'Mittag', fields: { weekOf: f.date('Woche') }, tasks: [{ id: 'w', label: 'Woche', kind: 'edit', fields: ['weekOf'], prefill: { weekOf: '@workWeek' } }] })
-  const planner = (plans: { brick: string; field: string }) => site({}, {
-    bricks: {
-      lunch: week,
-      other: collection({ untranslated: 'fallback', listing: { title: 'name' }, label: 'Andere', fields: { name: f.text('Name', { max: 20 }) }, max: 3, order: 'manual' }),
-      plan: collection({ untranslated: 'fallback', listing: { title: 'note' }, label: 'Plan', fields: { weekOf: f.date('Woche'), note: f.text('Hinweis', { max: 20 }) }, max: 3, order: 'manual', plans: plans as never }),
-    },
-  })
-
-  // Wrong behaviour caught: a plan pointing nowhere or at a field that cannot hold a week start ships and silently never counts.
+describe('the weekly names before repeats', () => {
+  // Wrong behaviour caught: a stored schema that still plans weeks the old way gets only "unknown key" or "unknown
+  // token" (or passes), and the site owner does not learn that the weeks are one collection with `repeats` now.
+  const soldOut = (schema: Schema) => node(schema, 'bricks.menu').tasks.find((t: { id: string }) => t.id === 'soldOut')
   it.each([
-    ['a valid plan', { brick: 'lunch', field: 'weekOf' }, []],
-    ['a missing brick', { brick: 'nope', field: 'weekOf' }, ['plan: plans names the brick “nope”, which does not exist.']],
-    ['a collection', { brick: 'other', field: 'weekOf' }, ['plan: plans needs a single brick, “other” is a collection.']],
-    ['a non-date field', { brick: 'lunch', field: 'note' }, ['plan: plans needs a date field for the week start.']],
-  ])('%s', (_name, plans, expected) => {
-    expect(problemsOf(planner(plans))).toEqual(expected)
+    ['the token @workWeek', (schema: Schema) => { soldOut(schema).prefill = { soldOutOn: '@workWeek' } },
+      "menu.soldOut.prefill.soldOutOn: the token “@workWeek” is gone. Make the brick a collection with `repeats: { every: 'week', start: 'soldOutOn', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }` and write this task as `{ id: 'soldOut', label, period: 'current' }`."],
+    ['the token @nextWorkWeek', (schema: Schema) => { soldOut(schema).prefill = { soldOutOn: '@nextWorkWeek' } },
+      "menu.soldOut.prefill.soldOutOn: the token “@nextWorkWeek” is gone. Make the brick a collection with `repeats: { every: 'week', start: 'soldOutOn', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }` and write this task as `{ id: 'soldOut', label, period: 'next' }`."],
+    ['plans', (schema: Schema) => { node(schema, 'bricks.menu').plans = { brick: 'hours', field: 'soldOutOn' } },
+      "menu.plans: a brick that plans the weeks of another is gone. Keep every week in one collection with `repeats: { every: 'week', start: '<date field>', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }` and the tasks `{ id: 'thisWeek', label, period: 'current' }` and `{ id: 'nextWeek', label, period: 'next' }`; remove plans and the single it planned."],
+  ])('%s names the way to repeats', (_name, change, expected) => {
+    const schema = base()
+    change(schema)
+    expect(checkSchema(schema, statusRules)).toEqual([expected])
   })
 })
 

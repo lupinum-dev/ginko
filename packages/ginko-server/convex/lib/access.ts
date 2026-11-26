@@ -1,7 +1,7 @@
 // Steps 1, 2 and 4 of the shared write flow (SPEC 4.1): who, repeated op, may they.
 // Every write operation goes through `beginOp` and ends with `finishOp`.
 import type { Json, Task } from '@lupinum/ginko'
-import { plansThisWeek, sha256, stableJson, todayIn, weekInfo, workWeekOf, type Schema } from '@lupinum/ginko/internal'
+import { sha256, stableJson, type Schema } from '@lupinum/ginko/internal'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { ActionCtx, MutationCtx, QueryCtx } from '../_generated/server'
 import { auth } from '../auth'
@@ -37,6 +37,11 @@ export interface Actor {
   approvedBy?: string
   /** Set when the assistant asked to "show me first" (`propose: true`, SPEC 16): this call becomes a proposal even where the person could write directly. */
   forceProposal?: boolean
+  /**
+   * Set only by `entries.savePeriod` (rule 3 of `repeats`), after it checked the period task, its fields and its period:
+   * the create, save and publish it runs then accept that task. A direct call with a period task never has it.
+   */
+  periodDoor?: true
 }
 
 /** Step 1: the user must be admin or a member of the site. Unknown site and foreign site look the same. */
@@ -85,6 +90,7 @@ export function authorize(actor: Actor, schema: Schema, need: { task?: string; b
   const task = grantedTask(actor, schema, need.brick, need.task)
   const covers = (held: Task) => (need.fields ?? []).every((f) => held.kind === 'edit' ? held.fields.includes(f) : held.kind !== 'create' || createCovers(schema, need.brick, held, f, need.values))
   if (need.kind === 'edit' && task?.kind === 'create' && createdBy(actor, need.entry)) return
+  if (actor.periodDoor && task?.kind === 'period' && (need.kind === 'create' || need.kind === 'edit')) return
   if (!task || task.kind !== need.kind || !covers(task)) fail('FORBIDDEN', 'errors.notYourTask')
 }
 
@@ -103,24 +109,13 @@ export const createdBy = (actor: Actor, entry: Pick<Doc<'entries'>, 'createdBy'>
   entry?.createdBy !== undefined && entry.createdBy === actor.user.id
 
 /**
- * The brick whose tasks cover a write to `entry` with the task `ref`: the entry's own brick, or the single a live
- * planned week stands in for this week (`plansThisWeek`), so "this week's lunch" fills the week the website shows.
- */
-export function taskBrickOf(schema: Schema, ref: string | undefined, entry: Pick<Doc<'entries'>, 'brick' | 'data' | 'state'>): string {
-  const [taskBrick, taskId] = (ref ?? '').split('.')
-  if (!taskBrick || taskBrick === entry.brick || entry.state === 'draft' || !Object.hasOwn(schema.bricks, taskBrick)) return entry.brick
-  const task = schema.bricks[taskBrick]!.tasks?.find((t) => t.id === taskId)
-  const thisWeek = workWeekOf(todayIn(schema.timeZone), weekInfo(schema.week))
-  return task && plansThisWeek(schema, taskBrick, task, entry.brick, entry.data as Record<string, Json>, thisWeek) ? taskBrick : entry.brick
-}
-
-/**
  * Like `authorize` for operations that belong to no single task (publish, unpublish, SPEC 15):
  * staff needs any granted task of this brick that creates or edits.
  */
 export function authorizeWriter(actor: Actor, schema: Schema, need: { task?: string; brick: string }) {
   if (actor.role !== 'staff') return
   const task = grantedTask(actor, schema, need.brick, need.task)
+  if (actor.periodDoor && task?.kind === 'period') return
   if (task?.kind !== 'create' && task?.kind !== 'edit') fail('FORBIDDEN', 'errors.notYourTask')
 }
 

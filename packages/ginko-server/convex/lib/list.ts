@@ -1,7 +1,7 @@
 // What the Studio's pages read of entries (sites.meta has no entries): a list row with what a list shows, and the
 // entry an editor opens. Each page subscribes only to the rows it shows, so a save elsewhere sends it little or nothing.
 import type { Brick, Locale } from '@lupinum/ginko'
-import { entryTitle, labelOf, statusOf, type EntryStatus, type Schema } from '@lupinum/ginko/internal'
+import { entryTitle, labelOf, statusOf, type EntryStatus, type Schema, type SiteWeek } from '@lupinum/ginko/internal'
 import type { Doc } from '../_generated/dataModel'
 import type { Data } from './content'
 import { leafStatus, type LeafStatus } from './translation'
@@ -13,7 +13,7 @@ import { statusChanges, type Dated } from './dated'
  * changes and dated changes (D124), on the site's day `today`. The server's readers ask this; the Studio asks `statusOf`
  * with the same input.
  */
-export function statusOfRow(brick: Brick, row: Doc<'entries'>, held: Pending | null | undefined, today: string, dated?: readonly Dated[]): EntryStatus {
+export function statusOfRow(brick: Brick, row: Doc<'entries'>, held: Pending | null | undefined, today: string, week: SiteWeek, dated?: readonly Dated[]): EntryStatus {
   return statusOf(brick, {
     data: row.data as Data,
     state: row.state ?? 'live',
@@ -22,7 +22,7 @@ export function statusOfRow(brick: Brick, row: Doc<'entries'>, held: Pending | n
     ...(row.stopped === undefined ? {} : { stopped: row.stopped }),
     ...(held ? { unpublished: { by: held.by, since: held.since } } : {}),
     ...(dated?.length ? { changes: statusChanges(dated) } : {}),
-  }, today)
+  }, today, week)
 }
 
 /**
@@ -32,6 +32,8 @@ export function statusOfRow(brick: Brick, row: Doc<'entries'>, held: Pending | n
 function shownKeys(brick: Brick): string[] {
   const keys = new Set<string>()
   if (brick.kind === 'collection' && brick.showUntil) keys.add(brick.showUntil.field)
+  // The period's first day: the row's name in the Studio ("Woche vom …") and when it is over ("vorbei").
+  if (brick.kind === 'collection' && brick.repeats) keys.add(brick.repeats.start)
   if (brick.kind === 'collection' && brick.listing.detail !== undefined) keys.add(brick.listing.detail)
   return [...keys]
 }
@@ -124,7 +126,7 @@ export function editorEntry(row: Doc<'entries'>, held?: Pending | null, user?: s
  * change; a sheet that edits the entry reads it whole (entries.get).
  */
 export function slimEntry(brick: Brick, row: Doc<'entries'>, held?: Pending | null, user?: string, dated?: readonly Dated[]) {
-  const dates = new Set([brick.kind === 'collection' ? brick.plans?.field : undefined, brick.kind === 'collection' ? brick.showUntil?.field : undefined])
+  const dates = new Set([brick.kind === 'collection' ? brick.repeats?.start : undefined, brick.kind === 'collection' ? brick.showUntil?.field : undefined])
   const small = new Set(['text', 'longtext', 'choice', 'money', 'boolean'])
   const keep = (key: string) => dates.has(key) || small.has(brick.fields[key]?.type ?? '')
   const entry = editorEntry(row, held, user, dated)

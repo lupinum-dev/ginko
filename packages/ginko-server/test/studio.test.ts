@@ -72,7 +72,7 @@ describe('search.studio', () => {
     const s = await studioSetup()
     const areas = async (query: string) => (await s.as.owner.query(api.search.studio, { site, query })).bricks.map((b) => [b.brick, 'field' in b ? b.field : null])
     expect(await areas('telefon')).toEqual([['contact', 'phone']])
-    expect(await areas('hinweis')).toEqual([['notices', null], ['lunch', 'note'], ['lunchPlans', 'note']])
+    expect(await areas('hinweis')).toEqual([['notices', null], ['lunch', 'note']])
   })
 
   // Wrong behaviour caught: a removed dish stays in the palette, or another site's entry leaks across sites.
@@ -94,8 +94,8 @@ describe('search.studio', () => {
     const dish = (name: string) => ({ category: 'desserts', name: { de: name }, price: { amount: 700 }, allergens: [], veg: 'none' })
     await s.as.owner.mutation(api.entries.create, { publish: {}, site, opId: opId(), brick: 'menu', data: dish('Strudelteig') })
     const labels = async (query: string) => (await s.as.owner.query(api.search.studio, { site, query })).entries.map((e) => e.label)
-    // The lunch menu is a single: it has no `listing`, so it is named by its brick.
-    expect(await labels('strudel')).toEqual(['Strudelteig', 'Topfenstrudel', 'Mittagsmenü'])
+    // A lunch week is named by its listing title, its week.
+    expect(await labels('strudel')).toEqual(['Strudelteig', 'Topfenstrudel', 'Woche ab 05.10.2026'])
     expect((await labels('schni'))[0]).toBe('Wiener Schnitzel vom Kalb')
     // Another site's members never see these entries.
     expect((await errorOf(s.as.stranger.query(api.search.studio, { site, query: 'strudel' }))).code).toBe('FORBIDDEN')
@@ -382,7 +382,7 @@ describe('sites.translationStatus', () => {
     const status = await s.as.owner.query(api.sites.translationStatus, { site })
     expect(status).toMatchObject({ main: 'de', locales: ['en'] })
     const menu = status.bricks.find((b) => b.brick === 'menu')!.locales.en!
-    expect(menu.missing + menu.outdated + menu.ok).toBe(8)
+    expect(menu.missing + menu.outdated + menu.ok).toBe(9)
     // "Frittatensuppe" has no English name; the print of the schnitzel's English name no longer fits the German one.
     const english = async (key: string) => (await s.as.owner.query(api.entries.get, { site, entry: s.entries[key]! }))!.translation.en
     expect(await english('menu-frittaten')).toEqual({ missing: ['description', 'name'], outdated: [], blocking: ['name'], page: 'shown' })
@@ -397,7 +397,7 @@ describe('sites.translationStatus', () => {
       const rows = (await s.as.owner.query(api.entries.list, { site, brick: brick.brick, limit: 2000 })).rows
       // An entry that ended is in the list but not in the bundle (D111); the site does not show it.
       const ended = new Set((await s.t.run((ctx) => ctx.db.query('entries').collect()))
-        .filter((e) => e.brick === brick.brick && !shownOn(schema.bricks[brick.brick]!, e.data, '2026-10-08')).map((e) => e._id as string))
+        .filter((e) => e.brick === brick.brick && !shownOn(schema.bricks[brick.brick]!, e.data, '2026-10-08', schema.week)).map((e) => e._id as string))
       const missing = new Map(rows.filter((row) => !ended.has(row._id as string)).map((row) => [row._id as string, row.gaps.reduce((sum, g) => sum + g.missing, 0)]))
       expect([...missing].filter(([, count]) => count).map(([id]) => id).sort(), brick.brick).toEqual(withFallback.map((i) => i.id).sort())
       for (const item of withFallback) expect(missing.get(item.id), `${brick.brick} ${item.id}`).toBe(item.fallback.length)

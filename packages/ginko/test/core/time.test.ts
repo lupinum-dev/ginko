@@ -100,27 +100,12 @@ describe('startOfWeek and workWeekOf (the week the site states)', () => {
 })
 
 describe('resolveToken (SPEC 2.7)', () => {
-  // Wrong behaviour caught: @today, @workWeek or @nextWorkWeek use UTC or the editor's device, so the prefill is a day off.
+  // Wrong behaviour caught: @today uses UTC or the editor's device, so the prefill is a day off.
   it.each([
     ['2026-10-08T22:30:00Z', '@today', '2026-10-09'],
-    ['2026-10-08T22:30:00Z', '@workWeek', '2026-10-05'],
-    ['2026-10-08T22:30:00Z', '@nextWorkWeek', '2026-10-12'],
     ['2026-10-11T23:30:00Z', '@today', '2026-10-12'],
-    ['2026-10-11T23:30:00Z', '@workWeek', '2026-10-12'],
-    // Break-it 9: on the weekend the lunch week being planned is the coming one, not the week just over.
-    ['2026-10-10T10:00:00Z', '@workWeek', '2026-10-12'],
-    ['2026-10-11T10:00:00Z', '@workWeek', '2026-10-12'],
-    ['2026-10-11T10:00:00Z', '@nextWorkWeek', '2026-10-19'],
-    ['2026-10-09T21:59:00Z', '@workWeek', '2026-10-05'],
   ] as const)('at %s, %s is %s', (now, token, expected) => {
     expect(resolveToken(token, 'Europe/Vienna', MONDAY, new Date(now))).toBe(expected)
-  })
-
-  // Wrong behaviour caught: the tokens ignore the site's week and always answer Monday-first.
-  it('uses the week of the site: a US site starts on Sunday', () => {
-    const us: SiteWeek = { firstDay: 'su', workdays: ['su', 'mo', 'tu', 'we', 'th', 'fr'] }
-    expect(resolveToken('@workWeek', 'America/New_York', us, new Date('2026-10-14T12:00:00Z'))).toBe('2026-10-11')
-    expect(resolveToken('@nextWorkWeek', 'America/New_York', us, new Date('2026-10-14T12:00:00Z'))).toBe('2026-10-18')
   })
 
   // Wrong behaviour caught: an unknown token is silently turned into a value instead of being reported as unresolved.

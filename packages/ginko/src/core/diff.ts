@@ -5,6 +5,7 @@ import { bare, msg, type CoreKey, type Described, type Msg } from './messages.ts
 import { stableJson } from './sha256.ts'
 import type { SiteWeek } from './time.ts'
 import type { Brick, Currency, Field, Fields, Json, Schema } from './types.ts'
+import type { Repeats } from './periods.ts'
 
 /** A change with its catalog key and parameters (`key`, `params`) next to the German `message`. */
 export interface SchemaChange extends Described {
@@ -168,18 +169,35 @@ function diffBrick(key: string, before: Brick, after: Brick, newFills: Set<strin
   if (before.kind === 'collection' && after.kind === 'collection' && stableJson(before.tree ?? null) !== stableJson(after.tree ?? null)) ok(`${key}.tree`, 'text', msg('diff.textChanged'))
   if ((before.preview ?? null) !== (after.preview ?? null)) ok(`${key}.preview`, 'text', msg('diff.textChanged'))
   if (before.kind === 'collection' && after.kind === 'collection') {
-    if (after.max < before.max) no(`${key}.max`, 'maxLowered', msg('diff.maxLowered', { at: key }), fx('keepMax'))
-    else if (after.max > before.max) ok(`${key}.max`, 'maxRaised', msg('diff.maxRaised'))
+    // A brick with `repeats` has no max (one entry per period): no limit to lower.
+    const [was, now] = [before.max ?? Infinity, after.max ?? Infinity]
+    if (now < was) no(`${key}.max`, 'maxLowered', msg('diff.maxLowered', { at: key }), fx('keepMax'))
+    else if (now > was) ok(`${key}.max`, 'maxRaised', msg('diff.maxRaised'))
     if (stableJson(before.route ?? null) !== stableJson(after.route ?? null)) {
       if (!before.route) ok(`${key}.route`, 'routeAdded', msg('diff.routeAdded'))
       else if (onlyNewLocalesAdded(before.route, after.route, newLocales)) ok(`${key}.route`, 'routeAdded', msg('diff.routeAddedLocale'))
       else no(`${key}.route`, 'routeChanged', msg('diff.routeChanged', { key }), fx('keepRoute'))
     }
-    for (const k of ['order', 'showUntil', 'untranslated', 'publishedOn', 'plans'] as const) {
+    for (const k of ['order', 'showUntil', 'untranslated', 'publishedOn'] as const) {
       if (stableJson(before[k] ?? null) !== stableJson(after[k] ?? null)) ok(`${key}.${k}`, k, msg('diff.valueChanged', { name: k }))
     }
+    diffRepeats(key, before.repeats, after.repeats, ok, no)
   }
   diffFields(key, before.fields, after.fields, newFills, ok, no, sides, currency)
+}
+
+/**
+ * `repeats` of a collection that exists (P-5): adding it is refused (its entries may share a week or have no start), and
+ * so is another `start` (every entry's week is stored there). A lower `keep` sends old weeks to the trash at the next
+ * daily run, which its line says; the trash keeps them, as with `showUntil`. Every other change is a rule, not a shape.
+ */
+function diffRepeats(key: string, before: Repeats | undefined, after: Repeats | undefined, ok: Report, no: Report) {
+  if (stableJson((before ?? null) as never) === stableJson((after ?? null) as never)) return
+  if (!before) return no(`${key}.repeats`, 'repeatsAdded', msg('diff.repeatsAdded', { at: key }), fx('newBrick'))
+  if (after && after.start !== before.start) return no(`${key}.repeats.start`, 'repeatsStartChanged', msg('diff.repeatsStartChanged', { at: key }), fx('keepProperty'))
+  const lowered = after !== undefined && after.keep !== 'all' && (before.keep === 'all' || after.keep < before.keep)
+  if (lowered) ok(`${key}.repeats.keep`, 'repeatsKeepLowered', msg('diff.repeatsKeepLowered', { keep: after.keep as number }))
+  if (!lowered || stableJson({ ...before, keep: null } as never) !== stableJson({ ...after, keep: null } as never)) ok(`${key}.repeats`, 'repeats', msg('diff.valueChanged', { name: 'repeats' }))
 }
 
 /** The existing addresses stay as they are; the only difference is an address for a language that is new in this release. */

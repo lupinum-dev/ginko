@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { statusRules } from '@lupinum/ginko/patterns'
 import restaurant from '../../../../sites/restaurant/ginko.config.ts'
-import { checkSchema, checkSite, diffSchema, entryTitle, f, navTree, resolveEntry, resolveToken, serializeSchema, single, validate, withoutUnknownRows, type Brick, type Bundle, type CollectionBrick, type Schema } from '../../src/core/index.ts'
+import { checkSchema, checkSite, diffSchema, entryTitle, f, navTree, resolveEntry, runningPeriod, serializeSchema, single, validate, withoutUnknownRows, type Brick, type Bundle, type CollectionBrick, type Schema } from '../../src/core/index.ts'
 
 const stored = (): Schema => structuredClone(serializeSchema(restaurant))
 
@@ -165,9 +165,10 @@ describe('week: the site states its week', () => {
   it('follows `week`, not the language', () => {
     const schema = serializeSchema({ ...restaurant, languages: { de: 'en-US', en: 'en-US' } })
     expect(checkSchema(schema, statusRules)).toEqual([])
-    // Wednesday 14 October 2026.
-    expect(resolveToken('@workWeek', schema.timeZone, schema.week, new Date('2026-10-14T10:00:00Z'))).toBe('2026-10-12')
-    expect(resolveToken('@workWeek', schema.timeZone, { firstDay: 'su', workdays: ['su', 'mo', 'tu', 'we', 'th', 'fr'] }, new Date('2026-10-14T10:00:00Z'))).toBe('2026-10-11')
+    // Wednesday 14 October 2026: the running lunch week starts on the stated first day.
+    const repeats = (schema.bricks.lunch as CollectionBrick).repeats!
+    expect(runningPeriod(repeats, schema.week, '2026-10-14').start).toBe('2026-10-12')
+    expect(runningPeriod(repeats, { firstDay: 'su', workdays: ['su', 'mo', 'tu', 'we', 'th', 'fr'] }, '2026-10-14').start).toBe('2026-10-11')
   })
 
   // Wrong: a site without a weekly brick states no week, and the Studio's Today page or the hourly reminder run

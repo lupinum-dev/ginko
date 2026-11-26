@@ -251,6 +251,16 @@ export function startValue(field: Field, week: SiteWeek): Json | undefined {
   return row && Object.fromEntries(rowKeysOf(field, week).map((key) => [key, row]))
 }
 
+/**
+ * The stored value of `key` as a page reads it: a missing value is the field's `default`, as the site fills it in
+ * (`applyDefaults`); null when there is neither. What the Studio calls an entry's normal value ("sonst …").
+ */
+export function readValue(fields: Fields, data: Record<string, unknown>, key: string): Json | null {
+  if (data[key] !== undefined) return data[key] as Json
+  const field = fields[key]
+  return (field && !field.retired ? field.default : undefined) ?? null
+}
+
 /** The address field of a brick: its one live slug field (`checkSchema` allows one per collection), or undefined. */
 export function slugKeyOf(brick: Brick): string | undefined {
   return Object.keys(brick.fields).find((key) => brick.fields[key]!.type === 'slug' && !brick.fields[key]!.retired)

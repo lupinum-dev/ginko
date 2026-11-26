@@ -1,7 +1,7 @@
 // Gasthaus zur Linde: the v1 acceptance target (SPEC 13, DEMOS.md demo 3).
 // Hours, notices, lunch, menu, events and gallery come from the gastro preset; the rest is this house's own.
 import { defineSite, extend, f, single, type TaskInput } from '@lupinum/ginko'
-import { events, gallery, hourPlans, hours, lunch, lunchPlans, menu, notices } from '@lupinum/ginko-preset-gastro'
+import { events, gallery, hourPlans, hours, lunch, menu, notices } from '@lupinum/ginko-preset-gastro'
 
 /** The preset's menu with its own tasks; this house adds two tasks with an end (below). */
 const dishes = menu()
@@ -13,7 +13,7 @@ export default defineSite({
   locales: ['de', 'en'],
   languages: { de: 'de-AT', en: 'en-GB' },
   currency: 'EUR',
-  // The site's week: the lunch week starts on this day.
+  // The site's week: a lunch week starts on this day.
   week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   // Austrian public holidays for the opening hours (stored as `holidays: 'AT'`).
   country: 'AT',
@@ -39,10 +39,8 @@ export default defineSite({
     // Seasons and "new hours from a date"; data only, no page of its own.
     hourPlans: hourPlans(),
     notices: notices(),
-    // The cook enters the week's lunch menu; it goes live once the owner approves it (SPEC 17).
-    lunch: extend(lunch({ weekOf: '2026-10-05', needsApproval: true }), { preview: 'lunch' }),
-    // Lunch weeks planned ahead, shown from their first day of the week (lunchWeekOn).
-    lunchPlans: lunchPlans(),
+    // One lunch menu per week: the cook enters this week or the next; it goes live once the owner approves it (SPEC 17).
+    lunch: extend(lunch({ needsApproval: true }), { preview: 'lunch' }),
     // The menu's fields named: the new tasks' `fields` and `set` would otherwise take part in guessing them.
     menu: extend<typeof dishes.fields>(dishes, {
       preview: 'menu',

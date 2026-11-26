@@ -4,7 +4,7 @@
 // reaches it; every function is refused on any deployment without GINKO_LOCAL, except the import steps, which a hosted
 // deployment also allows into one empty site that an operator opened with `importOpen` (see importAllowed).
 import type { Fields } from '@lupinum/ginko'
-import { carryPrints, changeIssues, dataOn, isException, keptChanges, MAX_DATED, sizeDays, todayIn, type Change, defaultsFor, entryBytes, fitsBudget, isEntryName, namesOf, mapMarkdownTexts, remapFileIds, rewriteEntryLinks, routeUrls, stableJson, urlClashes, validate, withoutUnknownRows, type Msg, type Schema } from '@lupinum/ginko/internal'
+import { carryPrints, changeIssues, dataOn, entryPeriod, isException, keptChanges, MAX_DATED, sizeDays, todayIn, type Change, defaultsFor, entryBytes, fitsBudget, isEntryName, namesOf, mapMarkdownTexts, remapFileIds, rewriteEntryLinks, routeUrls, stableJson, urlClashes, validate, withoutUnknownRows, type Msg, type Schema } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import type { Doc, Id, TableNames } from './_generated/dataModel'
 import { components, internal } from './_generated/api'
@@ -21,6 +21,7 @@ import { cleanName, kindOf, WRONG_TYPE } from './lib/files'
 import { deleteStorage } from './lib/library'
 import { dropTrees, putTrees } from './lib/trees'
 import { datedOf, insertWaiting } from './lib/dated'
+import { periodParams } from './lib/periods'
 import { BUDGET, same, sizeText, syncEntryRefs, uploadIdsOf } from './lib/write'
 import { stopReason } from './schema'
 
@@ -454,7 +455,19 @@ export const importExport = internalMutation({
       const def = schema.bricks[brick]!
       if (def.kind !== 'collection') continue
       const stored = await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', site._id).eq('brick', brick).eq('deletedAt', undefined)).collect()
-      if (stored.length + count > def.max) problems.push({ code: 'INVALID', key: 'errors.importCollectionTooFull', params: { brick, count: stored.length + count, max: def.max } })
+      if (def.max !== undefined && stored.length + count > def.max) problems.push({ code: 'INVALID', key: 'errors.importCollectionTooFull', params: { brick, count: stored.length + count, max: def.max } })
+      // Rule 1 of `repeats`: one entry per period, over what the site holds and what the import brings.
+      const repeats = def.repeats
+      if (!repeats) continue
+      const owners = new Map<string, string>()
+      const incoming = rows.filter(({ row }) => row.brick === brick && row.deletedAt === undefined).map(({ row, data }) => ({ id: row.id, data }))
+      for (const e of [...stored.map((s) => ({ id: s._id as string, data: s.data as Data })), ...incoming]) {
+        const period = entryPeriod(repeats, schema.week, e.data)
+        if (!period) continue
+        const first = owners.get(period.start)
+        if (first === undefined) owners.set(period.start, e.id)
+        else problems.push({ code: 'INVALID', key: 'errors.importPeriodTaken', params: { ...periodParams(period).params, first, second: e.id } })
+      }
     }
     const addresses = rows.flatMap(({ row, data }) => {
       const def = schema.bricks[row.brick]!

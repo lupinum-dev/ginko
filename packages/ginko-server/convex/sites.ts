@@ -7,7 +7,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { actorFor, currentUser, fail, memberOf, type Actor } from './lib/access'
 import { NAME_MAX, SLUG } from './lib/input'
 import { secret } from './release'
-import { isReminded, reminderBricks } from './lib/reminders'
+import { isReminded, reminderReach } from './lib/reminders'
 import { statesOf } from './lib/status'
 import { isFetchableSiteUrl } from './lib/siteUrl'
 import { leafStatus } from './lib/translation'
@@ -19,7 +19,7 @@ import type { Data } from './lib/content'
 /**
  * The sites the signed-in user may open, with their role. Admins see every site. A site being deleted is listed for
  * owners and admins only (they can cancel), marked `deleting`. `weekly`: the weekly reminder can mail this person about
- * the site, for a weekly task or a status line (reminders.ts; it mails members only). The order is the database's; the Studio sorts by name.
+ * the site, for a period reminder or a status line (reminders.ts; it mails members only). The order is the database's; the Studio sorts by name.
  */
 export const mine = query({
   args: {},
@@ -28,7 +28,7 @@ export const mine = query({
     const memberships = await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', user.id)).collect()
     const row = (site: Doc<'sites'>, role: 'admin' | Doc<'memberships'>['role']) => {
       const member = memberships.find((m) => m.site === site._id)
-      const weekly = !!member && reminderBricks(site.schema as Schema).some(({ refs }) => isReminded(member, refs))
+      const weekly = !!member && reminderReach(site.schema as Schema).some((refs) => isReminded(member, refs))
       return { slug: site.slug, name: site.name, url: site.url, role, deleting: !!site.deleting, weekly }
     }
     const admin = await ctx.db.query('admins').withIndex('by_user', (q) => q.eq('user', user.id)).unique()
@@ -316,7 +316,7 @@ export const translationStatus = query({
     for (const [key, def] of ordered(schema.bricks)) {
       if (def.retired || !opens(key, def.tasks)) continue
       const rows = (await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', actor.site._id).eq('brick', key)).collect())
-        .filter((row) => !row.deletedAt && statusOfRow(def, row, undefined, today).now === 'online')
+        .filter((row) => !row.deletedAt && statusOfRow(def, row, undefined, today, schema.week).now === 'online')
       const locales: Record<string, { missing: number; outdated: number; ok: number }> = {}
       for (const locale of foreign) locales[locale] = { missing: 0, outdated: 0, ok: 0 }
       for (const row of rows) {
@@ -366,7 +366,7 @@ export const areas = query({
         const at = row.contentAt ?? row._creationTime
         if (changedAt === null || at > changedAt) changedAt = at
         // One status for the entry (D113); an entry that ended can still have unpublished changes, and counts in both.
-        const status = statusOfRow(def, row, held.get(row._id), today)
+        const status = statusOfRow(def, row, held.get(row._id), today, schema.week)
         if (status.now === 'draft') { drafts += 1; continue }
         if (status.waiting.some((w) => w.kind === 'unpublished')) changes += 1
         if (status.now === 'ended') { ended += 1; continue }

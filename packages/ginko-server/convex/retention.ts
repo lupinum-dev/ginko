@@ -1,6 +1,6 @@
 // Retention (SPEC 12). Daily; one run handles at most 200 documents in all. A run that uses up
 // its budget schedules the next run at once, so the rest follows in batches.
-import { addDays, deletesEnded, todayIn, shownUntil, type Schema } from '@lupinum/ginko/internal'
+import { addDays, deletesEnded, runningPeriod, todayIn, shownUntil, type Schema } from '@lupinum/ginko/internal'
 import { internal } from './_generated/api'
 import { internalMutation } from './_generated/server'
 import { windowOf } from './bundle'
@@ -8,6 +8,8 @@ import { SYSTEM } from './lib/access'
 import { deletePrevious, purgeUpload } from './lib/library'
 import { msg, recorded } from './lib/history'
 import { countersOf, DELETED_KEPT, purgeEntry, softRemove, writeCounters } from './lib/lifecycle'
+import { entryLabel } from './lib/list'
+import { periodStartOf, repeatsOf } from './lib/periods'
 
 export const BATCH = 200
 const DAY = 24 * 60 * 60 * 1000
@@ -82,11 +84,26 @@ export const daily = internalMutation({
           const rows = await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id).eq('brick', key)).collect()
           // Drafts are left alone: nobody has published them yet (SPEC 15).
           const expired = rows.filter((row) => {
-            const until = shownUntil(brick, row.data)
+            const until = shownUntil(brick, row.data, schema.week)
             return !row.deletedAt && row.state !== 'draft' && until !== undefined && until < expiredSince
           })
           for (const row of expired.slice(0, left)) {
             await softRemove(ctx, state, row, `retention:${row._id}:${row.lifeRev + 1}`, SYSTEM, recorded(msg('history.expiredAutoRemoved')), now)
+            left--
+            touched = true
+          }
+        }
+
+        // Rule 7 of `repeats`: an entry whose period ended more than `keep` periods ago goes to the trash. Drafts are left
+        // alone, as above.
+        const repeats = repeatsOf(brick)
+        if (left > 0 && repeats && repeats.keep !== 'all') {
+          const keep = repeats.keep
+          const oldest = addDays(runningPeriod(repeats, schema.week, today).start, -7 * keep)
+          const rows = await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', site._id).eq('brick', key).eq('deletedAt', undefined)).collect()
+          const old = rows.filter((row) => row.state !== 'draft' && (periodStartOf(schema, repeats, row) ?? oldest) < oldest)
+          for (const row of old.slice(0, left)) {
+            await softRemove(ctx, state, row, `retention:${row._id}:${row.lifeRev + 1}`, SYSTEM, recorded(msg('history.periodKept', { title: entryLabel(schema, key, row.data), keep })), now)
             left--
             touched = true
           }

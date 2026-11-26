@@ -3,13 +3,13 @@
 // same operation again as the author, with the approver named in the change row, so there is one
 // write path. A change that no longer fits (revision moved on) becomes `stale` and writes nothing.
 import type { Json } from '@lupinum/ginko'
-import { todayIn, type Schema } from '@lupinum/ginko/internal'
+import { isDate, todayIn, type Schema } from '@lupinum/ginko/internal'
 import { paginationOptsValidator } from 'convex/server'
 import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalAction, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
-import { checkFuture, createAs, publishAs, removeAs, saveAs, unpublishAs } from './entries'
+import { checkFuture, createAs, isPeriodRequest, publishAs, removeAs, saveAs, savePeriodAs, unpublishAs } from './entries'
 import { currentUser, fail, memberOf, type Actor } from './lib/access'
 import { rootOf } from './lib/content'
 import { diffFields } from './lib/diff'
@@ -78,7 +78,7 @@ const staleBecause = (key: MessageKey, params?: Record<string, Param>): Stale =>
   return { reason: historyText(message, 'de', undefined), msg: message }
 }
 
-type Applied = { ok: true; change?: Id<'changes'>; liveFrom?: string } | ({ ok: false } & Stale)
+type Applied = { ok: true; change?: Id<'changes'> } | ({ ok: false } & Stale)
 
 /** A refusal of the operation (`fail`: code, catalog key, params) as the reason: its own text, then the ask to propose again. */
 function reasonOf(data: { code?: string; key?: string; params?: Record<string, string | number> }): Stale {
@@ -110,18 +110,20 @@ async function applyNow(ctx: MutationCtx, p: Doc<'proposals'>, approver: string)
   const args = { ...stored, opId: `p-${p._id}` } as never
   try {
     let result: Json
-    switch (p.op) {
+    // A request made through a period task (`repeats`) goes through that door again, which reads its period anew (rule 6).
+    if (isPeriodRequest(stored)) result = await savePeriodAs(ctx, actor, args)
+    else switch (p.op) {
       case 'save': result = await saveAs(ctx, actor, args); break
       case 'create': result = await createAs(ctx, actor, args, copy ? { copy } : {}); break
       case 'remove': result = await removeAs(ctx, actor, args); break
       case 'publish': result = await publishAs(ctx, actor, args); break
       case 'unpublish': result = await unpublishAs(ctx, actor, args); break
     }
-    const data = result as { change?: Id<'changes'>; entry?: Id<'entries'>; liveFrom?: string }
+    const data = result as { change?: Id<'changes'>; entry?: Id<'entries'> }
     // Only a save can end without a change (the values were already there); every other operation writes one.
     const entry = data.entry ?? p.entry
     const change = data.change ?? (p.op !== 'save' && entry ? (await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', entry)).order('desc').first())?._id : undefined)
-    return { ok: true, ...(change ? { change } : {}), ...(data.liveFrom ? { liveFrom: data.liveFrom } : {}) }
+    return { ok: true, ...(change ? { change } : {}) }
   } catch (error) {
     if (error instanceof ConvexError && typeof error.data === 'object' && error.data !== null && 'code' in error.data) return { ok: false, ...reasonOf(error.data as { code?: string; key?: string; params?: Record<string, string | number> }) }
     throw error
@@ -204,7 +206,7 @@ export const approve = mutation({
     }
     await markApplied(ctx, p, by, applied.change)
     // A week planned ahead: the approver is told from when it shows.
-    return { proposal: p._id, status: 'applied', change: applied.change ?? null, ...(applied.liveFrom ? { liveFrom: applied.liveFrom } : {}) }
+    return { proposal: p._id, status: 'applied', change: applied.change ?? null }
   },
 })
 
@@ -364,17 +366,27 @@ async function followUp(ctx: QueryCtx, recent: Doc<'proposals'>[], entry: Id<'en
 }
 
 /**
- * The signed-in person's own proposal for an entry that a task sheet starts from (`followUp`): the fields it sent,
- * and for a rejection who rejected it and why. `fits` is false for an open one whose fields someone changed since
- * (`staleReason`): the sheet then starts from the stored values, so sending again does not bring the old ones back
- * with a fresh base. `null` when there is nothing to follow up.
+ * The signed-in person's own proposal that a task sheet starts from: for an entry (`followUp`), or for a period task by
+ * the first day of the period the sheet shows (state E of `repeats`, which may have no entry yet). It gives the fields
+ * it sent, and for a rejection who rejected it and why. `fits` is false for an open one whose fields someone changed
+ * since (`staleReason`): the sheet then starts from the stored values, so sending again does not bring the old ones
+ * back with a fresh base. `null` when there is nothing to follow up.
  */
 export const ownFor = query({
-  args: { site: v.string(), entry: v.string() },
+  // Exactly one of `entry` or `task` with `period`; both or neither is refused.
+  args: { site: v.string(), entry: v.optional(v.string()), task: v.optional(v.string()), period: v.optional(v.string()) },
   handler: async (ctx, args) => {
+    const byEntry = args.entry !== undefined
+    const byPeriod = args.task !== undefined && args.period !== undefined
+    if (byEntry === byPeriod || (!byPeriod && (args.task !== undefined || args.period !== undefined))) fail('INVALID', 'errors.ownForShape')
+    if (byPeriod && !isDate(args.period!)) fail('INVALID', 'errors.dayInvalid')
     const actor = await siteActor(ctx, args.site)
-    const entry = ctx.db.normalizeId('entries', args.entry)
-    const p = entry ? await followUp(ctx, await ownDocs(ctx, actor), entry) : null
+    const recent = await ownDocs(ctx, actor)
+    const entry = byEntry ? ctx.db.normalizeId('entries', args.entry!) : null
+    // A period request: only the open one (a press replaces it, so there is at most one per task and period).
+    const p = byPeriod
+      ? recent.find((r) => r.status === 'open' && isPeriodRequest(r.args) && r.args.task === args.task && r.args.period === args.period) ?? null
+      : entry ? await followUp(ctx, recent, entry) : null
     if (!p) return null
     const names = await labeler(ctx, actor)
     const sent = p.args as { fields?: Record<string, Json>; from?: string; until?: string; yearly?: true; name?: string }

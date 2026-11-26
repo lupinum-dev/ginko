@@ -9,7 +9,7 @@ import type { Schema } from './types.ts'
 
 export interface SearchSectionsOptions {
   /** Tells which fields are markdown and text. */
-  schema: Pick<Schema, 'bricks'>
+  schema: Pick<Schema, 'bricks' | 'week'>
   /** The trees behind `{ ref }` markdown values (withMarkdownRefs); not needed when the bundle holds the trees. */
   trees?: ReadonlyMap<string, MarkdownTree>
   /** The site's day (`todayIn`): entries that ended (`showUntil`) are left out, as on the pages. Unset at build time, where the day is not known. */
@@ -55,7 +55,7 @@ export function searchSections(bundle: Bundle, options: SearchSectionsOptions): 
     for (const item of entry.items) {
       const url = item.urls?.[bundle.locale]
       if (!url) continue
-      if (def && options.today && !shownOn(def, item.data, options.today)) continue
+      if (def && options.today && !shownOn(def, item.data, options.today, options.schema.week)) continue
       const title = entryTitle(item, def)
       const intro: string[] = []
       for (const [name, field] of fields) {

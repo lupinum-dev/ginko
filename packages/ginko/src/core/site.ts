@@ -4,8 +4,9 @@ import type { LinkConfig } from './links.ts'
 import type { Redirect } from './redirects.ts'
 import type { SiteWeek } from './time.ts'
 import type {
-  Brick, BrickSource, BrickTimeline, CollectionBrick, CollectionListing, CollectionStatus, CollectionTree, Currency, Fields, Json, Label, Locale, RetiredRule, ShowUntilRule, SingleBrick, SingleStatus, Task,
+  Brick, BrickSource, BrickTimeline, CollectionBrick, CollectionListing, CollectionStatus, CollectionTree, Currency, Fields, Json, Label, Locale, PeriodTask, RetiredRule, ShowUntilRule, SingleBrick, SingleStatus, Task,
 } from './types.ts'
+import type { Repeats } from './periods.ts'
 
 export interface MigrationContext {
   locales: Locale[]
@@ -42,8 +43,8 @@ export interface SiteInput {
   languages?: Partial<Record<Locale, string>>
   /**
    * The site's week: the day the calendar week starts on and the workdays, by day key (`mo` to `su`), e.g.
-   * `{ firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }`. Weeks start on `firstDay` (the calendar, planned
-   * weeks, `@workWeek`); after the workday that comes last in the week, the coming week counts; rows of `'workdays'` are
+   * `{ firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }`. Weeks start on `firstDay` (the calendar, the periods
+   * of `repeats`); after the workday that comes last in the week, the coming week counts; rows of `'workdays'` are
    * these days. The language of the site does not decide it.
    */
   week: SiteWeek
@@ -174,7 +175,7 @@ export function single<const F extends Fields>(input: { label: Label; describe?:
   return { kind: 'single', ...input, tasks: input.tasks as readonly Task[] | undefined }
 }
 
-export function collection<const F extends Fields, const R extends Record<Locale, RouteTemplate> | undefined = undefined>(input: {
+export function collection<const F extends Fields, const R extends Record<Locale, RouteTemplate> | undefined = undefined, const P extends (Repeats & { start: FieldsOfType<F, 'date'> }) | undefined = undefined>(input: {
   label: Label
   describe?: Label
   source?: BrickSource
@@ -184,10 +185,14 @@ export function collection<const F extends Fields, const R extends Record<Locale
   /** The key of the page the Studio's preview opens for an entry (a brick without `route`). */
   preview?: string
   layout?: 'sections' | 'tabs'
-  tasks?: readonly Task<F>[]
+  /** A period task (`repeats`) is written `{ id, label, period }`; it is stored with `kind: 'period'`. */
+  tasks?: readonly (Task<F> | PeriodTaskInput<F>)[]
   /** The fields whose dated changes a page may read ahead (`upcoming`). */
   timeline?: BrickTimeline<keyof F & string>
-  max: number
+  /** At most this many entries; not with `repeats` (one entry per period). */
+  max?: number
+  /** At most one entry per period, such as a lunch menu per week: `{ every: 'week', start, early, copyLast, keep, remind }`. */
+  repeats?: P
   order: 'manual' | { field: keyof F & string; dir?: 'asc' | 'desc' }
   /**
    * How an entry appears in lists: the field that names it, and optionally a detail, a group and an image. Field names
@@ -205,11 +210,13 @@ export function collection<const F extends Fields, const R extends Record<Locale
   untranslated?: 'fallback' | 'hide'
   /** The date field that holds the day an entry was published, such as the date a post shows. */
   publishedOn?: FieldsOfType<F, 'date'>
-  /** Entries plan weeks of the single brick `brick`; `field` (a date field of this collection) holds the first day of the week (`week.firstDay`). */
-  plans?: { brick: string; field: FieldsOfType<F, 'date'> }
   /** The status line on the Studio's Today page (see `CollectionStatus`). */
   status?: CollectionStatus<FieldsOfType<F, 'date' | 'daterange'>, keyof F & string>
-}): CollectionBrick<F, R> {
-  // See single(): the prefill types of the tasks.
-  return { kind: 'collection', ...input, tasks: input.tasks as readonly Task[] | undefined }
+}): CollectionBrick<F, R> & (P extends Repeats ? { repeats: Repeats } : unknown) {
+  // See single(): the prefill types of the tasks. A period task gets its stored kind.
+  const tasks = input.tasks?.map((task): Task => ('period' in task && task.kind === undefined ? { ...task, kind: 'period' } : task) as Task)
+  return { kind: 'collection', ...input, tasks } as CollectionBrick<F, R> & (P extends Repeats ? { repeats: Repeats } : unknown)
 }
+
+/** A period task as authored: `kind` may be left out. */
+type PeriodTaskInput<F extends Fields> = Omit<PeriodTask<F>, 'kind'> & { kind?: 'period' }

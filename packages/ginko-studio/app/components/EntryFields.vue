@@ -14,7 +14,6 @@ import GinkoField from './fields/GinkoField.vue'
 import FactUses from './FactUses.vue'
 import { FACT_USES } from '../utils/facts'
 import { COVERED, coveredId } from '../utils/datedLines'
-import type { WeekOffset } from '../utils/content'
 import { useStillRight } from '../composables/useStillRight'
 import { useStudioSite } from '../utils/labels'
 
@@ -28,8 +27,6 @@ const props = defineProps<{
   locales: readonly Locale[]
   issues: Issue[]
   route?: Partial<Record<Locale, string>>
-  /** The week shortcuts of a field that takes a week start (`weekShortcuts`); undefined for any other field. */
-  weeks?: (key: string) => readonly WeekOffset[] | undefined
 }>()
 const emit = defineEmits<{ update: [key: string, value: Json | undefined] }>()
 
@@ -59,14 +56,14 @@ const askedLabel = (field: Field) => labelText(props.all[askedKey(field)!]!.labe
 // One prop list for both branches: a field that asks gets a wrapper for the question, every other field keeps its DOM.
 const fieldProps = (key: string, field: Field) => ({
   field, modelValue: props.draft[key], baseline: props.baseline[key], path: key,
-  locale: props.locale, locales: props.locales, issues: props.issues, route: props.route, weeks: props.weeks?.(key),
+  locale: props.locale, locales: props.locales, issues: props.issues, route: props.route,
   hintId: hintOf(key) ? coveredId(key) : undefined,
 })
-/** The columns a field takes on the 6-column grid. A week date has three shortcuts, so it takes the whole row. */
+/** The columns a field takes on the 6-column grid. */
 function span(key: string, field: Field) {
   if (field.type === 'number' || field.type === 'money' || field.type === 'time') return 'min-w-0 content-start col-span-6 @lg:col-span-2'
   if (field.type === 'choice' && field.options.length > 5) return 'min-w-0 content-start col-span-6 @lg:col-span-2'
-  if (field.type === 'date' && !props.weeks?.(key)?.length) return 'min-w-0 content-start col-span-6 @lg:col-span-3'
+  if (field.type === 'date') return 'min-w-0 content-start col-span-6 @lg:col-span-3'
   return 'min-w-0 content-start col-span-6'
 }
 const confirm = (key: string, field: Field) => stillRight.confirm(blockerKey(key), textIn(props.draft[askedKey(field)!], main.value))

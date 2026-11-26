@@ -3,7 +3,7 @@
 // first minute of its day. The core decides what a change may set and how it is applied (`changeIssues`, `dataOn`); this
 // file holds what the save, the publish, the run on the day and the readers share.
 import type { Json, Label } from '@lupinum/ginko'
-import { addDays, changeIssues, dataOn, dayStartIn, entryBytes, fitsBudget, isDate, labelOf, leapDayAlone, MAX_DATED, NAME_MAX, occurrence, sizeDays, startTie, taskAsks, taskDates, taskEnds, todayIn, yearTooLong, type Change, type ChangeIssue, type Schema, type Task, type Time, type ValidateOptions } from '@lupinum/ginko/internal'
+import { addDays, changeIssues, dataOn, dayStartIn, entryBytes, fitsBudget, isDate, labelOf, leapDayAlone, MAX_DATED, NAME_MAX, nameProblem, occurrence, sizeDays, startTie, taskAsks, taskDates, taskEnds, todayIn, yearTooLong, type Change, type ChangeIssue, type Schema, type Task, type Time, type ValidateOptions } from '@lupinum/ginko/internal'
 import { internal } from '../_generated/api'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
@@ -83,7 +83,7 @@ export const isHolding = (r: Dated) => r.until !== undefined && r.holds !== unde
 
 /** The rows as `statusOf` reads them (`StatusInput.changes`). */
 export function statusChanges(rows: readonly Dated[]) {
-  return rows.map((r) => ({ from: r.from, ...(r.until !== undefined ? { until: r.until } : {}), fields: Object.keys(r.fields), ...(r.by ? { by: r.by } : {}), ...(r.stopped ? { stopped: r.stopped } : {}) }))
+  return rows.map((r) => ({ from: r.from, ...(r.until !== undefined ? { until: r.until } : {}), ...(r.yearly ? { yearly: r.yearly } : {}), fields: Object.keys(r.fields), ...(r.by ? { by: r.by } : {}), ...(r.stopped ? { stopped: r.stopped } : {}) }))
 }
 
 /** The first instant of `day` in the site's zone, in ms: when a change of that day starts (`dayStartIn`). */
@@ -100,7 +100,7 @@ const yearAhead = (today: string) => `${Number(today.slice(0, 4)) + 1}${today.sl
  * (round N8). The row keeps the typed days.
  */
 export function savedTime(schema: Schema, from: string, until: string | undefined, yearly: boolean | undefined): { from: string; until: string | undefined } {
-  const time = yearly && until !== undefined ? occurrence({ from, until, yearly: true, set: {} }, todayIn(schema.timeZone)) : undefined
+  const time = yearly && until !== undefined ? occurrence({ from, until, yearly: true }, todayIn(schema.timeZone)) : undefined
   return time ? { from: time.from, until: time.until } : { from, until }
 }
 
@@ -146,9 +146,11 @@ export function checkLabels(until: string | undefined, yearly: true | undefined,
   if (yearly && until === undefined) fail('INVALID', 'errors.yearlyNeedsUntil')
   if (name === undefined) return undefined
   if (until === undefined) fail('INVALID', 'errors.nameNeedsUntil')
-  const trimmed = name.trim()
-  if (!trimmed || trimmed.length > NAME_MAX) fail('INVALID', 'errors.nameLength', { max: NAME_MAX })
-  return trimmed
+  // One check with the files and the sheet (core `nameProblem`, round O4).
+  const problem = nameProblem(name)
+  if (problem === 'length') fail('INVALID', 'errors.nameLength', { max: NAME_MAX })
+  if (problem === 'control') fail('INVALID', 'errors.nameControl')
+  return name.trim()
 }
 
 /** The task `ref` (`brick.id`) of the schema, or undefined. */

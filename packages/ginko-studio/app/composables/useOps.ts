@@ -8,6 +8,7 @@ import type { InjectionKey } from 'vue'
 import type { Json } from '@lupinum/ginko'
 import { occurrence, todayIn, type Place } from '@lupinum/ginko/internal'
 import { dayWords, whenText } from '../utils/when'
+import { periodDays } from '../utils/periods'
 import { translationNote } from '../utils/content'
 import { UploadError } from './useUpload'
 import { messageOf, type Described } from '../utils/messageOf'
@@ -26,6 +27,8 @@ export interface OpError {
   code: string
   /** Empty for CANCELLED: nothing to show. */
   message: string
+  /** The server's message key (`errors.periodTurned`), where one refusal code covers several cases. */
+  key?: string
   details?: {
     errors?: { path: string; message: string; code: string; key?: string; params?: Described['params'] }[]
     conflicts?: string[]; rev?: number; data?: Record<string, Json>; deleted?: boolean
@@ -58,7 +61,7 @@ export function opErrorOf(error: unknown, fallback?: string): OpError {
   if (e.kind === 'server' && e.code) {
     // The server's error object is Ginko's own contract; Convex hands it over as it was thrown.
     const data: Described & Pick<OpError, 'details'> = e.data && typeof e.data === 'object' ? e.data : {}
-    return { code: e.code, message: messageOf({ ...data, message: e.message }), details: data.details }
+    return { code: e.code, message: messageOf({ ...data, message: e.message }), ...(data.key ? { key: data.key } : {}), details: data.details }
   }
   if (isConvexCallError(error, 'CANCELLED')) return { code: 'CANCELLED', message: '' }
   if (isConvexCallError(error, 'IDENTITY_CHANGED')) return { code: 'IDENTITY_CHANGED', message: t('errors.signedOut') }
@@ -112,6 +115,7 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
   const { t, format, locale: language } = useI18n()
   const save = useConvexMutation(api.entries.save)
   const create = useConvexMutation(api.entries.create)
+  const savePeriod = useConvexMutation(api.entries.savePeriod)
   const revert = useConvexMutation(api.entries.revert)
   const purge = useConvexMutation(api.entries.purge)
   const cancelDated = useConvexMutation(api.datedChanges.cancel)
@@ -140,12 +144,11 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
   )
   /**
    * When a write shows on the website: "in about a minute", or the day the server names, so nobody takes it for live
-   * now: `liveFrom` for a week planned ahead, `from` for a dated change (D125).
+   * now: `from` for a dated change (D125).
    */
   const liveText = (result: unknown) => {
-    const day = (key: string) => (typeof result === 'object' && result !== null && key in result ? (result as Record<string, unknown>)[key] : undefined)
-    const from = [day('liveFrom'), day('from')].find((d): d is string => typeof d === 'string')
-    return from ? t('ops.liveFrom', { date: dayText(from) }) : t('ops.liveHint')
+    const from = typeof result === 'object' && result !== null && 'from' in result ? result.from : undefined
+    return typeof from === 'string' ? t('ops.liveFrom', { date: dayText(from) }) : t('ops.liveHint')
   }
 
   /** `text` and a sentence per picture that came back from the Files trash with the old version. */
@@ -373,7 +376,7 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
         if (args.from !== undefined) {
           if (!('dated' in result)) return { proposal: undefined, rev: result.rev, unchanged: true as const }
           const today = args.timeZone === undefined ? args.from : todayIn(args.timeZone)
-          const first = yearlyDays && occurrence({ from: args.from, until: args.until, yearly: true, set: {} }, today)
+          const first = yearlyDays && occurrence({ from: args.from, until: args.until, yearly: true }, today)
           // `first` carries its year when the next time starts in another calendar year than today (round N8).
           const firstText = (day: string) => (day.slice(0, 4) === today.slice(0, 4) ? dayText(day) : format.date(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
           const days = first && yearlyDays ? (first.from <= today ? t(`dated.liveYearly${yearlyOne}Today`, yearlyDays) : t(`dated.liveYearly${yearlyOne}`, { ...yearlyDays, first: firstText(first.from) }))
@@ -392,6 +395,24 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
         const text = args.draft ? t('ops.draftSaved') : [args.publish ? t('ops.published') : t('ops.saved'), liveText(result), noteOf('translation' in result ? result.translation : undefined, args.main)].filter(Boolean).join(' ')
         show(text, change ? { action: { label: t('ops.undo'), run: () => undoChange(change, args.task) } } : {})
         return { proposal: undefined, rev: result.rev, warnings: warningsOf(result) }
+      } catch (error) {
+        throw opErrorOf(error)
+      }
+    },
+    /**
+     * One press of a period task (`repeats`, rule 3): the server finds or makes the period's entry and puts it online, or
+     * makes a request. The message names the week by its days. `seen`: the entry the sheet showed and its rev, or null.
+     */
+    async savePeriod(args: { task: string; period: string; end: string; fields: Record<string, Json | null>; seen: { entry: string; rev: number; lifeRev: number } | null; op: string }) {
+      try {
+        const result = await savePeriod.mutate({ site: site.value, opId: args.op, task: args.task, period: args.period, fields: args.fields, seen: args.seen })
+        const days = { days: periodDays({ start: args.period, end: args.end }, language.value) }
+        if (isProposal(result)) {
+          show(t('period.sent', days))
+          return { proposal: result.proposal }
+        }
+        show(t('period.published', days))
+        return { proposal: undefined, entry: 'entry' in result ? (result.entry as string) : undefined, rev: 'rev' in result ? (result.rev as number) : undefined }
       } catch (error) {
         throw opErrorOf(error)
       }

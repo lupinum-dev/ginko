@@ -3,7 +3,7 @@ import { defineSite, extend } from '@lupinum/ginko'
 import { checkSchema, serializeSchema } from '@lupinum/ginko/internal'
 import { describe, expect, it } from 'vitest'
 import { statusRules } from '@lupinum/ginko/patterns'
-import { allergensEU, events, isLunchPlaceholder, gallery, hourPlans, hours, lunch, lunchPlans, menu, notices } from '../src/index.ts'
+import { allergensEU, events, isLunchPlaceholder, gallery, hourPlans, hours, lunch, menu, notices } from '../src/index.ts'
 
 const siteWith = (bricks: Record<string, any>) =>
   defineSite({ studio: { id: 'cafe', bricks: 'all' }, name: 'Café', url: 'https://cafe.example', timeZone: 'Asia/Singapore', locales: ['en'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: { home: '/' }, bricks })
@@ -17,8 +17,8 @@ describe('labels', () => {
     expect(schema).toContain('{"de":"Wochenplan","en":"Weekly hours"}')
     expect(schema).toContain('{"de":"Preis ändern","en":"Change a price"}')
   })
-  it('the lunch plan task has both languages', () => {
-    expect(JSON.stringify(serializeSchema(siteWith({ lunchPlans: lunchPlans() })))).toContain('{"de":"Nächste Woche planen","en":"Plan next week"}')
+  it('the next-week task has both languages', () => {
+    expect(JSON.stringify(serializeSchema(siteWith({ lunch: lunch() })))).toContain('{"de":"Nächste Woche eintragen","en":"Enter next week"}')
   })
   // Wrong behaviour caught: an English site stores the German placeholder, or a German one the English text.
   it('prefilled texts keep the site locales only', () => {
@@ -38,7 +38,7 @@ describe('labels', () => {
   it('a Spanish site built from the preset passes checkSchema (labels fall back to English)', () => {
     const site = defineSite({
       studio: { id: 'cafe', bricks: 'all' }, name: 'Café', url: 'https://cafe.example', timeZone: 'Europe/Madrid', locales: ['es'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: { home: '/' },
-      bricks: { hours: hours(), hourPlans: hourPlans(), notices: notices(), lunch: lunch(), lunchPlans: lunchPlans(), menu: menu(), events: events(), gallery: gallery() },
+      bricks: { hours: hours(), hourPlans: hourPlans(), notices: notices(), lunch: lunch(), menu: menu(), events: events(), gallery: gallery() },
       entries: { events: '/eventos/[slug]' },
     })
     expect(checkSchema(serializeSchema(site), statusRules)).toEqual([])
@@ -48,7 +48,7 @@ describe('labels', () => {
 describe('allergens', () => {
   const fieldsOf = (bricks: Record<string, any>) => JSON.stringify(serializeSchema(siteWith(bricks)))
   it('"none" leaves the field out of menu and lunch, and the schema is valid', () => {
-    const site = siteWith({ menu: menu({ allergens: 'none' }), lunch: lunch({ allergens: 'none' }), lunchPlans: lunchPlans({ allergens: 'none' }), notices: notices() })
+    const site = siteWith({ menu: menu({ allergens: 'none' }), lunch: lunch({ allergens: 'none' }), notices: notices() })
     expect(JSON.stringify(serializeSchema(site))).not.toMatch(/llergen/)
     expect(checkSchema(serializeSchema(site), statusRules)).toEqual([])
   })
@@ -59,7 +59,7 @@ describe('allergens', () => {
   })
   // Wrong behaviour caught: an edited dish keeps its old allergens without anyone being asked.
   it('lunch and menu allergens are asked again when the dish changes', () => {
-    const schema = serializeSchema(siteWith({ menu: menu(), lunch: lunch(), lunchPlans: lunchPlans(), notices: notices() }))
+    const schema = serializeSchema(siteWith({ menu: menu(), lunch: lunch(), notices: notices() }))
     expect((schema.bricks.lunch!.fields.days as any).of.allergens.askAgainWhen).toBe('dish')
     expect((schema.bricks.menu!.fields.allergens as any).askAgainWhen).toBe('name')
   })

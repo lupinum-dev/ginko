@@ -5,10 +5,10 @@
      away and the form and the preview share the panel. -->
 <script setup lang="ts">
 import type { Brick, CollectionBrick, Fields, Json, Label as LabelText, Locale } from '@lupinum/ginko'
-import { SITE_BUDGET, defaultsFor, entryBytes, isShown, ordered, routeUrls, slugKeyOf, textIn, todayIn, treeFields, treeOf, untranslatedMode, urlsFor, shownUntil, statusOf, type Place, type Schema } from '@lupinum/ginko/internal'
+import { SITE_BUDGET, defaultsFor, entryBytes, entryPeriod, isShown, ordered, routeUrls, slugKeyOf, textIn, todayIn, treeFields, treeOf, untranslatedMode, urlsFor, shownUntil, statusOf, type Place, type Schema } from '@lupinum/ginko/internal'
 import type { Entry } from '../composables/useSiteData'
 import { api } from '#convex/api'
-import { draftSlugs, formatDay, hasTranslation, hidesUntranslated, languageName, leafTranslation, leafValue, missingNote, pageOf, previewFileIds, publishQuestion, taskRef, titleOf, translationLines, weekShortcuts, type Data, type Task } from '../utils/content'
+import { draftSlugs, formatDay, hasTranslation, hidesUntranslated, languageName, leafTranslation, leafValue, missingNote, pageOf, previewFileIds, publishQuestion, taskRef, titleOf, translationLines, type Data, type Task } from '../utils/content'
 import { COVERED, coveredHint, type DatedRow } from '../utils/datedLines'
 import { shownLabel } from '../utils/labels'
 import { msToZoned, scheduleProblem, whenText } from '../utils/when'
@@ -17,7 +17,12 @@ import { isModKey } from '../utils/keys'
 import { shrunkHint, shrunkTexts } from '../utils/shrunk'
 import { isProposal, opErrorOf } from '../composables/useOps'
 import { messageOf } from '../utils/messageOf'
-import { TRANSLATION } from '@lupinum/ginko-editor'
+import { TRANSLATION, useToday } from '@lupinum/ginko-editor'
+import { RadioGroup, RadioGroupItem } from '@studio/components/ui/radio-group'
+import { Label } from '@studio/components/ui/label'
+import { RADIO_CARD } from './fields/sizes'
+import { periodDays, repeatsOf, type FreePeriod } from '../utils/periods'
+import { useFreePeriods } from '../composables/useFreePeriods'
 import { SLUG_CHANGE } from '../utils/slugChange'
 import { EllipsisIcon, EyeIcon, EyeOffIcon } from '@lucide/vue'
 import WhyNotPublic from './WhyNotPublic.vue'
@@ -153,10 +158,33 @@ const prefilled = computed<Record<string, Json>>(() => {
   return Object.fromEntries(Object.entries(values).filter(([key]) => key in fields.value))
 })
 
+// A repeating collection (`repeats`): the start is never a field. An entry names its period in the title; a new one
+// takes a free period (the running or the coming one without an entry, rule 2), the first by default.
+const repeats = computed(() => repeatsOf(props.brick))
+const today = useToday(() => props.schema.timeZone)
+const free = useFreePeriods({ site: () => props.site.slug, schema: () => props.schema, key: () => props.brickKey, today: () => today.value })
+const freeStart = () => (repeats.value && free.value?.[0] ? { [repeats.value.start]: free.value[0].start } : {})
+/** "Diese Woche, 23. bis 29. Nov." for the choice of a new entry. */
+const pickText = (p: FreePeriod) => t(p.which === 'current' ? 'period.pickThis' : 'period.pickNext', { days: periodDays(p, uiLocale.value) })
 function start() {
-  form.load(props.entry ? { ...props.entry.data } : { ...defaultsFor(fields.value, props.schema.week), ...prefilled.value })
+  form.load(props.entry ? { ...props.entry.data } : { ...defaultsFor(fields.value, props.schema.week), ...prefilled.value, ...freeStart() })
+}
+/** A new entry, or one without a week (a copy, P-14): the person picks the week, and nothing is saved without one (P-6). */
+const weekless = computed(() => !!repeats.value && (!props.entry || (props.entry.data as Record<string, unknown>)[repeats.value.start] === undefined))
+/** A problem with the start (missing here, or the server's: the week is taken, no first day) marks the choice. */
+const startIssue = computed(() => (repeats.value ? fieldIssues.value.find((i) => i.path === repeats.value!.start && !i.note) : undefined))
+/** Before any save: true when a week is chosen or none is needed; else the choice says what is missing and nothing is sent. */
+function weekChosen(): boolean {
+  const key = repeats.value?.start
+  if (!key || !weekless.value || draft.value[key] !== undefined) return true
+  const label = shownLabel(props.brick.fields[key]!.label, main.value)
+  form.issues.value = [...form.issues.value.filter((i) => i.path !== key), { path: key, code: 'REQUIRED', message: messageOf({ key: 'issues.fieldMissing', params: { label } }) }]
+  void nextTick(() => document.querySelector<HTMLElement>('[data-test="period-pick"] [role="radio"]')?.focus())
+  return false
 }
 start()
+// The free periods load after the form opened: the first one is where a new entry starts, unless the person typed.
+watch(() => free.value?.[0]?.start, () => { if (!props.entry && !dirty.value) start() })
 // The prefill arrives after the form opened: it fills the new form unless the person has typed already.
 watch(prefilled, () => { if (!props.entry && !dirty.value) start() })
 // Another entry opened, or a language switch with nothing unsaved: start from the stored state.
@@ -257,6 +285,8 @@ const readOnlyNote = computed(() => props.tasks?.held?.some((task) => task.kind 
   : t('entry.readOnly', { area: shown(props.brick.label), tasks: (props.tasks?.held ?? []).map((task) => shown(task.label)).join(', ') }))
 const title = computed(() => {
   if (props.brick.kind === 'single') return shown(props.brick.label)
+  const period = props.entry && repeats.value ? entryPeriod(repeats.value, props.schema.week, props.entry.data as Record<string, unknown>) : undefined
+  if (period) return t('period.week', { days: periodDays(period, uiLocale.value) })
   if (props.entry) return titleOf(props.brick, props.entry.data, main.value)
   return createTask.value ? shown(createTask.value.label) : t('entry.newIn', { brick: shown(props.brick.label) })
 })
@@ -311,7 +341,7 @@ const timeZone = computed(() => props.schema.timeZone)
 const offlineable = computed(() => props.brick.kind === 'collection')
 const state = computed(() => props.entry?.state ?? 'live')
 // A stored entry asks the one status (D113); a new entry of a collection starts as a draft.
-const isDraft = computed(() => (props.entry ? statusOf(props.brick, { data: props.entry.data, state: state.value }, todayIn(timeZone.value)).now === 'draft' : offlineable.value))
+const isDraft = computed(() => (props.entry ? statusOf(props.brick, { data: props.entry.data, state: state.value }, todayIn(timeZone.value), props.schema.week).now === 'draft' : offlineable.value))
 /**
  * Save without publishing: on every live entry and single, Speichern keeps the changes unpublished; Veröffentlichen
  * puts them live (now, or from a later day as a dated change), Verwerfen goes back to the version on the website.
@@ -322,7 +352,7 @@ const keepsChanges = computed(() => !!props.entry && state.value === 'live')
 const scheduledAt = computed(() => (state.value === 'live' ? undefined : props.entry?.publishAt))
 /** The first change waiting for a later day (D125): the badge names its day, the notices above the form say the rest. */
 const nextChange = computed(() => {
-  const next = props.entry && state.value === 'live' ? statusOf(props.brick, { data: props.entry.data, state: 'live', ...(props.entry.changes ? { changes: props.entry.changes } : {}) }, todayIn(timeZone.value)).waiting.find((w) => w.kind === 'change') : undefined
+  const next = props.entry && state.value === 'live' ? statusOf(props.brick, { data: props.entry.data, state: 'live', ...(props.entry.changes ? { changes: props.entry.changes } : {}) }, todayIn(timeZone.value), props.schema.week).waiting.find((w) => w.kind === 'change') : undefined
   return next?.kind === 'change' ? next : undefined
 })
 /** "Veröffentlichen …": a draft, or unpublished changes (saved, or typed and saved on the way). */
@@ -351,7 +381,8 @@ useCrumbs(() => [
 watch(issues, (list) => { if (list.length) nextTick(() => formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()) })
 
 // Field groups (display only). Phones always show headings; tabs need room.
-const grouped = computed(() => groupFields(fields.value))
+// The start of a repeating collection is not shown: the title or the choice of a free period stands for it.
+const grouped = computed(() => groupFields(repeats.value ? Object.fromEntries(Object.entries(fields.value).filter(([key]) => key !== repeats.value!.start)) : fields.value))
 const visibleGroups = computed(() => grouped.value.groups.filter((g) => g.fields.some(([, f]) => isShown(f, draft.value))))
 /**
  * What the right column shows besides the status: the address (slug), the first picture outside a group (the cover),
@@ -387,7 +418,7 @@ const groupHasGap = (g: FieldGroup) => g.fields.some(([key]) => gapRoots.value.h
 // A refused save shows the first tab that holds an error.
 watch(issues, () => { const first = mainGroups.value.find(groupHasIssue); if (tabbed.value && first) activeTab.value = first.id })
 const setField = (key: string, value: Json | undefined) => form.setField(key, value)
-const fieldProps = computed(() => ({ all: props.brick.fields, draft: draft.value, baseline: baseline.value, locale: locale.value, locales: props.schema.locales, issues: fieldIssues.value, route: props.brick.kind === 'collection' ? props.brick.route : undefined, weeks: (key: string) => weekShortcuts(props.brick, key) }))
+const fieldProps = computed(() => ({ all: props.brick.fields, draft: draft.value, baseline: baseline.value, locale: locale.value, locales: props.schema.locales, issues: fieldIssues.value, route: props.brick.kind === 'collection' ? props.brick.route : undefined }))
 
 // The entry limit spans all fields and languages, so no field counter shows it (SPEC 3). Counted as the server does
 // (core entryBytes: the stored text, the draft over the stored data; the prints may lag by a few bytes), after the
@@ -411,6 +442,7 @@ const saveLabel = computed(() => (busy.value ? (offline.value ? t('entry.save.wa
 async function save() {
   // The save button is only aria-disabled (below), so a keyboard press still lands here.
   if (busy.value || props.removed || (!dirty.value && props.entry)) return
+  if (!weekChosen()) return
   if (await form.save()) {
     if (!waiting.value) savedOnce.value = true
     if (form.created.value) emit('created', form.created.value)
@@ -545,6 +577,7 @@ function openPublish() {
 
 async function doPublish() {
   publishError.value = ''
+  if (!weekChosen()) return
   let ms: number | undefined
   let from: string | undefined
   if (when.value === 'later' && keepsChanges.value) {
@@ -671,8 +704,8 @@ const previewUrls = computed(() => {
 const previewNotice = computed(() => {
   // The preview shows the entry as if it were online: it ended when `statusOf` of the typed values says so (D113).
   const data = { ...props.entry?.data, ...typed.value }
-  const last = shownUntil(props.brick, data)
-  if (last && statusOf(props.brick, { data, state: 'live' }, todayIn(timeZone.value)).now === 'ended') return t('entry.preview.ended', { date: formatDay(last, format) })
+  const last = shownUntil(props.brick, data, props.schema.week)
+  if (last && statusOf(props.brick, { data, state: 'live' }, todayIn(timeZone.value), props.schema.week).now === 'ended') return t('entry.preview.ended', { date: formatDay(last, format) })
   const urls = previewUrls.value
   if (!urls) return undefined
   if (previewWaitsFor.value) return t('entry.preview.needsTitle', { field: previewWaitsFor.value })
@@ -805,6 +838,14 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
         <p v-if="readOnly" class="rounded-md bg-muted px-3 py-2.5 text-muted-foreground" role="status">{{ readOnlyNote }}</p>
 
         <NavPlace v-if="navTree" :slug="site.slug" :brick-key="brickKey" :entry="entry?._id" :place="place" :language="locale" :new-draft="brick.kind === 'collection'" />
+        <div v-if="repeats && weekless && (free || startIssue)" class="grid gap-2" data-test="period-pick">
+          <p id="period-pick-title" class="font-medium">{{ t('period.pick') }}</p>
+          <p v-if="!free?.length" class="rounded-md bg-muted px-3 py-2.5" role="status">{{ t('period.noneFree') }}</p>
+          <RadioGroup v-else :model-value="String(draft[repeats.start] ?? '')" class="flex flex-wrap gap-2" aria-labelledby="period-pick-title" :aria-invalid="startIssue ? true : undefined" :aria-describedby="startIssue ? 'period-pick-error' : undefined" @update:model-value="(start) => setField(repeats!.start, String(start))">
+            <Label v-for="p in free" :key="p.start" :for="`period-${p.start}`" :class="RADIO_CARD"><RadioGroupItem :id="`period-${p.start}`" :value="p.start" />{{ pickText(p) }}</Label>
+          </RadioGroup>
+          <p v-if="startIssue" id="period-pick-error" class="text-sm font-medium text-destructive" role="alert">{{ messageOf(startIssue) }}</p>
+        </div>
         <EntryFields v-bind="fieldProps" :entries="mainUngrouped" @update="setField" />
         <template v-if="tabbed">
           <Tabs v-if="mainGroups.length" v-model="activeTab">

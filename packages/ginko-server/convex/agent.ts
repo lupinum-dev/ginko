@@ -388,8 +388,8 @@ function fromArg(value: Json | undefined): string | undefined {
   return value
 }
 
-/** When a write shows on the website: in about a minute, or from the first day of a week planned ahead (`liveFrom`). */
-const liveText = (liveFrom: string | undefined) => (liveFrom ? `On the website from ${liveFrom}.` : 'Live on the website in about a minute.')
+/** When a write shows on the website. */
+const liveText = () => 'Live on the website in about a minute.'
 
 /**
  * The sentence for the person after a save-like write: proposed, unchanged, or done with the change to undo. `draft`: the
@@ -401,7 +401,7 @@ function savedAs(result: Json, label: string, draft = false): { text: string; re
     const saved = savedAs(result, label)
     return { ...saved, text: `${saved.text}${lacksText(result)}` }
   }
-  const { change, liveFrom, pending, from, dated } = result as { change?: string; liveFrom?: string; pending?: boolean; from?: string; dated?: string | null }
+  const { change, pending, from, dated } = result as { change?: string; pending?: boolean; from?: string; dated?: string | null }
   // A dated change (D125): nothing changes on the website before its day. Values the entry has on that day anyway
   // take the change of that day away (`dated: null`).
   if (from !== undefined && change && dated === null) return { text: `Removed the planned change from ${from}: ${label} has these values on that day anyway, so nothing waits for that day any more.`, result }
@@ -414,7 +414,7 @@ function savedAs(result: Json, label: string, draft = false): { text: string; re
     }
   }
   return {
-    text: change ? `Done: ${label}. ${liveText(liveFrom)} To undo: ginko_undo with change ${change}.` : 'Nothing changed: the values were already like this.',
+    text: change ? `Done: ${label}. ${liveText()} To undo: ginko_undo with change ${change}.` : 'Nothing changed: the values were already like this.',
     result,
   }
 }
@@ -496,9 +496,9 @@ async function taskThroughDoor(ctx: MutationCtx, actor: Actor, name: string, inp
     const data = { ...await prefillOf(ctx, actor, tool), ...fromToolInput(brick.fields, values, { mainLocale: main, currency: schema.currency, newRowId }) }
     const result = await createAs(ctx, actor, { site, opId, task: tool.ref, brick: tool.brick, data, ...(publish ? { publish: {} } : {}) })
     if (proposed(result)) return { text: PROPOSED, result }
-    const { entry: id, state, liveFrom } = result as { entry: Id<'entries'>; state: 'draft' | 'live'; liveFrom?: string }
+    const { entry: id, state } = result as { entry: Id<'entries'>; state: 'draft' | 'live' }
     // Without `publish` the new entry is a draft (SPEC 15); publishing it stays with the person in the platform.
-    const where = state === 'draft' ? 'Saved as a draft, not on the website yet. The person publishes it in the platform.' : liveText(liveFrom)
+    const where = state === 'draft' ? 'Saved as a draft, not on the website yet. The person publishes it in the platform.' : liveText()
     const change = await lastChangeOf(ctx, id)
     const lacks = state === 'draft' ? lacksText(result) : ''
     return notingCopies(ctx, actor, brick.fields, values, { text: `Done: ${labelIn(tool.task.label, main, main)}. New entry ${id}. ${where}${lacks} To undo: ginko_undo with change ${change?._id}.`, result: { ...(result as object), change: change?._id ?? null } })
@@ -739,10 +739,10 @@ async function createThroughDoor(ctx: MutationCtx, actor: Actor, input: Record<s
   const data = fromToolInput(def.fields, values, { mainLocale: schema.locales[0]!, currency: schema.currency, newRowId })
   const result = await createAs(ctx, actor, { site: actor.site.slug, opId, brick: key, data, ...(publishArg(input.publish) ? { publish: {} } : {}) })
   if (proposed(result)) return notingCopies(ctx, actor, def.fields, values, { text: PROPOSED, result }, batch)
-  const { entry: id, state, liveFrom } = result as { entry: Id<'entries'>; state: 'draft' | 'live'; liveFrom?: string }
+  const { entry: id, state } = result as { entry: Id<'entries'>; state: 'draft' | 'live' }
   const change = await lastChangeOf(ctx, id)
   const studio = studioLink(actor, key, id)
-  const where = state === 'draft' ? `Saved as a draft, not on the website yet.${lacksText(result)}` : liveText(liveFrom)
+  const where = state === 'draft' ? `Saved as a draft, not on the website yet.${lacksText(result)}` : liveText()
   return notingCopies(ctx, actor, def.fields, values, {
     text: `Created entry ${id} in “${key}”. ${where} To undo: ginko_undo with change ${change?._id}.`,
     result: { ...(result as object), change: change?._id ?? null, ...(studio ? { studio } : {}) },

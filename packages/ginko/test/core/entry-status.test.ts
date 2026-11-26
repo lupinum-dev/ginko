@@ -37,6 +37,23 @@ describe('statusOf', () => {
     ['a planned draft lists its dated change after its plan', events, { data: {}, state: 'draft', publishAt: AT, changes: [{ from: '2026-11-01', fields: ['price'], by: 'u2' }] },
       { now: 'draft', waiting: [{ kind: 'planned', at: AT }, { kind: 'change', from: '2026-11-01', fields: ['price'], by: 'u2' }] }],
   ])('%s', (_, brick, entry, expected) => {
-    expect(statusOf(brick, entry, TODAY)).toEqual(expected)
+    expect(statusOf(brick, entry, TODAY, { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] })).toEqual(expected)
+  })
+
+  // Round O3. Wrong behaviour caught: the editor's pill names a yearly change by its first year's start (with that
+  // year's weekday), calls a change that holds today a coming one, or the order follows the stored days, not the next.
+  it('a yearly change waits for its next time; a change that holds today is left out; the order is by the next day', () => {
+    const changes = [
+      { from: '2025-12-01', until: '2026-01-06', yearly: true as const, fields: ['price'] },
+      { from: '2025-10-01', until: '2025-10-31', yearly: true as const, fields: ['onMenu'] },
+      { from: '2026-10-01', until: '2026-10-20', fields: ['price'] },
+      { from: '2026-11-20', fields: ['price'], by: 'u1' },
+      { from: '2026-11-10', until: '2026-11-12', fields: ['price'] },
+    ]
+    expect(statusOf(menu, { data: {}, state: 'live', changes }, TODAY, { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }).waiting).toEqual([
+      { kind: 'change', from: '2026-11-10', until: '2026-11-12', fields: ['price'] },
+      { kind: 'change', from: '2026-11-20', fields: ['price'], by: 'u1' },
+      { kind: 'change', from: '2026-12-01', until: '2027-01-06', yearly: true, fields: ['price'] },
+    ])
   })
 })

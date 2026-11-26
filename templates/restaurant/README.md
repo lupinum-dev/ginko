@@ -95,9 +95,9 @@ remove or move a row in the main file, do the same at the same place in each tra
 nothing to translate). `npm run check` reports a translation with a different number of rows.
 
 The lunch dishes are not translated: every language shows them in the main language, next to their allergens. A
-translated dish name goes stale when the week changes, and nothing reports it, so `lunch.de.md` and `lunch.it.md`
-translate only the note. To translate the dishes anyway, add `days:` with one `- dish:` per day to these files and
-change them every week together with `lunch.md`.
+translated dish name goes stale when the week changes, and nothing reports it, so the `.de.md` and `.it.md` file of a
+week translate only the note. To translate the dishes anyway, add `days:` with one `- dish:` per day to these files and
+write them every week together with the week's main file.
 
 | On the site | File |
 |---|---|
@@ -108,7 +108,7 @@ change them every week together with `lunch.md`.
 | A dish sold out today | `soldOutOn: 2026-10-15` in its file (only that day) |
 | A dish off the menu for now | `onMenu: false` in its file |
 | A price change from a date | `$changes` in its file: `- from: 2026-11-01` with `set: { price: 8.5 }` below it; the menu announces it two weeks ahead, and the build on that day shows the new price |
-| Lunch of the week: five rows, `day: mo` to `day: fr`, each with one `dish`, an optional `price` and `allergens`; `weekOf` = its Monday. For two dishes a day, write both in `dish` | `content/lunch.md` |
+| Lunch of the week: one file per week, five rows, `day: mo` to `day: fr`, each with one `dish`, an optional `price` and `allergens`; `weekOf` = its Monday. The page shows the running week (from Saturday the coming one); `npm run check` refuses two files for one week and warns when the running week has none. For two dishes a day, write both in `dish` | `content/lunch/<name>.md` |
 | Events (date, start time, price, photo, text) | `content/events/<n>.<name>.md`; it leaves the site after its last day |
 | Notices above the header ("Fully booked tonight") | `content/notices/<n>.<name>.md`: `text` (at most 140 characters; in quotes when it contains a colon) and `until` (the last day it shows, like `2026-12-31`; leave it out to keep the notice until you delete the file). A notice shows from the day you add the file; there is no start date. Something that is always true (groups book by phone) belongs on a page, not in a notice |
 | Photos of the gallery | `content/gallery.md` (and the alt texts in each translation) |
@@ -199,7 +199,7 @@ event (its page then shows "Book a place" instead of phone and email). Name the 
 
 | Feature | Delete |
 |---|---|
-| Lunch of the week | `content/lunch*.md`, the `lunch` brick and the `lunch` page in `ginko.config.ts` (with the `lunchBrick` const and the `lunch` import), `app/pages/lunch.vue`, `app/components/menu/LunchDays.vue`, `useLunch` in `app/composables/useMenu.ts` (and its imports `lunchWeekOn`, `hoursOn`, `weekdayOf`), the lunch section of `app/pages/index.vue` (`useLunch()`, the `lunchCard` code, the "Today's lunch" card and the hero link to `#lunch`; then the unused `formatMoney`, `isLunchPlaceholder`, `now`, `timeZone`, `language`, `langOf`, `allergenName`), the `$page.lunch` links and the lunch words in `content/pages/1.about*.md`, the lunch words in the `lead` of `content/home*.md` and in `seo.description` of `ginko.config.ts`, the `lunch` entry of `nav` and `segments` |
+| Lunch of the week | `content/lunch/`, the `lunch` brick and the `lunch` page in `ginko.config.ts` (with the `lunch` import), `app/pages/lunch.vue`, `app/components/menu/LunchDays.vue`, `useLunch` in `app/composables/useMenu.ts` (and its imports `hoursOn`, `weekdayOf`), the lunch section of `app/pages/index.vue` (`useLunch()`, the `lunchCard` code, the "Today's lunch" card and the hero link to `#lunch`; then the unused `formatMoney`, `isLunchPlaceholder`, `now`, `timeZone`, `language`, `langOf`, `allergenName`), the `$page.lunch` links and the lunch words in `content/pages/1.about*.md`, the lunch words in the `lead` of `content/home*.md` and in `seo.description` of `ginko.config.ts`, the `lunch` entry of `nav` and `segments` |
 | Events | `content/events/`, the `events` brick and page in `ginko.config.ts`, `app/pages/events/`, `app/components/event/`, `app/composables/useEvents.ts`, `i18n/events/`, the `events` key in each `i18n/<language>.json`, `<EventUpcoming />` in `app/pages/index.vue`, the `events` entry of `nav` and `segments` |
 | Gallery | `content/gallery*.md`, the `gallery` brick and page in `ginko.config.ts`, `app/pages/gallery.vue`, `app/components/block/Gallery.vue`, `app/components/site/Lightbox.vue`, `i18n/gallery/`, the gallery section of `app/pages/index.vue` (`useGinko('gallery')` and the photos card), the `gallery` entry of `footer` (leave `footer: []`) and `segments`, the `gallery` import in `ginko.config.ts` |
 | Winter hours | `content/hourPlans/` (keep the `hourPlans` brick: without entries it shows nothing) |

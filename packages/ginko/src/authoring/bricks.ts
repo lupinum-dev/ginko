@@ -4,6 +4,7 @@
 import type { StatusRuleName } from '../patterns/rules.ts'
 import type { ValueInput } from '../core/fields.ts'
 import type { BrickTimeline, CollectionListing, CollectionTree, Fields, Label, TaskWhen } from '../core/types.ts'
+import type { Repeats } from '../core/periods.ts'
 
 /** Marks a brick written with `single` or `collection` of this entry. A symbol key, so it is never stored. */
 export const DEF: unique symbol = Symbol.for('ginko.brick.def')
@@ -63,6 +64,11 @@ interface TaskOptions<F extends Fields> {
   when?: TaskWhen
   /** An edit task only: fixed values every save of the task writes, not shown as fields, such as `{ onMenu: false }`. */
   set?: Prefill<F>
+  /**
+   * A collection with `repeats` only: the task works on the entry of the running period (`'current'`) or the one after
+   * it (`'next'`), and makes it when it is missing. Written `{ id, label, period }`, with no `kind`.
+   */
+  period?: 'current' | 'next'
 }
 
 /**
@@ -125,8 +131,13 @@ export interface CollectionInput<F extends Fields> extends Common<F> {
   listing: ListingInput<F>
   /** The entries are pages of a navigation tree: `{ parent: 'parent', section: 'section', tab: 'tab' }`. */
   tree?: TreeInput<F>
-  /** Most entries. Default 500. */
+  /** Most entries. Default 500; none with `repeats`. */
   max?: number
+  /**
+   * At most one entry per period, such as a lunch menu per week: `{ every: 'week', start: 'weekOf', early:
+   * 'afterWorkdays', copyLast: true, keep: 12, remind: { daysBefore: 1, at: '17:00' } }`. Every key is required.
+   */
+  repeats?: Repeats & { start: DayKey<F> }
   /** Default `'manual'`: the owner's order. */
   order?: 'manual' | { field: keyof F & string; dir?: 'asc' | 'desc' }
   showUntil?: ShowUntil<DateKey<F>>
@@ -137,8 +148,6 @@ export interface CollectionInput<F extends Fields> extends Common<F> {
   untranslated?: 'fallback' | 'hide'
   /** The date field that holds the day an entry was published, such as the date a post shows. It never hides an entry. */
   publishedOn?: DayKey<F>
-  /** Entries plan weeks of the single brick `brick`; `field` (a date field) holds the first day of the week. */
-  plans?: { brick: string; field: DayKey<F> }
   status?: CollectionStatusInput<DateKey<F>, keyof F & string>
 }
 
@@ -150,11 +159,11 @@ export interface CollectionDef<F extends Fields = Fields> extends Def<F> {
   listing: CollectionListing
   tree?: CollectionTree
   max?: number
+  repeats?: Repeats
   order?: 'manual' | { field: string; dir?: 'asc' | 'desc' }
   showUntil?: ShowUntil
   untranslated?: 'fallback' | 'hide'
   publishedOn?: string
-  plans?: { brick: string; field: string }
   status?: CollectionStatusInput
 }
 export type BrickDef = SingleDef | CollectionDef
@@ -165,13 +174,31 @@ export function single<const F extends Fields>(input: SingleInput<F>): SingleDef
   return { [DEF]: true, kind: 'single', ...input } as SingleDef<F>
 }
 
-/** A brick with many entries, such as posts, events or dishes. */
-export function collection<const F extends Fields>(input: CollectionInput<F>): CollectionDef<F> {
-  return { [DEF]: true, kind: 'collection', ...input } as CollectionDef<F>
+/**
+ * A brick with many entries, such as posts, events or dishes. With `repeats` the type says so, and a page reads
+ * `current` and `next` of the brick (`useGinko`).
+ */
+export function collection<const F extends Fields, const P extends CollectionInput<F>['repeats'] = undefined>(input: CollectionInput<F> & { repeats?: P }): CollectionDef<F> & Repeating<P> {
+  return { [DEF]: true, kind: 'collection', ...input } as CollectionDef<F> & Repeating<P>
 }
+/** `{ repeats }` as a required key when the brick repeats, so the types downstream can tell. */
+export type Repeating<P> = P extends Repeats ? { repeats: Repeats } : unknown
 
 /** The fields of a brick plus the added ones. Without added fields TypeScript infers `G` as all `Fields`: then it is `F`. */
 type Merge<F, G> = Fields extends G ? F : { [K in keyof F | keyof G]: K extends keyof G ? G[K] : K extends keyof F ? F[K] : never }
+
+/** What `extend` may change on a collection. */
+type CollectionChange<F extends Fields, G extends Fields> = {
+  label?: Label
+  describe?: Label
+  item?: Label
+  preview?: string
+  fields?: G
+  tasks?: readonly TaskInput<Merge<F, G>>[]
+  status?: CollectionStatusInput<DateKey<Merge<F, G>>, keyof Merge<F, G> & string>
+  listing?: ListingInput<Merge<F, G>>
+  untranslated?: 'fallback' | 'hide'
+}
 
 /**
  * A ready-made brick with your changes: another label or word for one entry, the page its preview opens (`preview`),
@@ -190,20 +217,9 @@ export function extend<const F extends Fields, const G extends Fields = {}>(
   brick: SingleDef<F>,
   change: { label?: Label; describe?: Label; item?: Label; preview?: string; fields?: G; tasks?: readonly TaskInput<Merge<F, G>>[]; status?: SingleStatusInput },
 ): SingleDef<Merge<F, G>>
-export function extend<const F extends Fields, const G extends Fields = {}>(
-  brick: CollectionDef<F>,
-  change: {
-    label?: Label
-    describe?: Label
-    item?: Label
-    preview?: string
-    fields?: G
-    tasks?: readonly TaskInput<Merge<F, G>>[]
-    status?: CollectionStatusInput<DateKey<Merge<F, G>>, keyof Merge<F, G> & string>
-    listing?: ListingInput<Merge<F, G>>
-    untranslated?: 'fallback' | 'hide'
-  },
-): CollectionDef<Merge<F, G>>
+// A brick with `repeats` stays one: the page then reads `current` and `next` of it.
+export function extend<const F extends Fields, const G extends Fields = {}>(brick: CollectionDef<F> & { repeats: Repeats }, change: CollectionChange<F, G>): CollectionDef<Merge<F, G>> & { repeats: Repeats }
+export function extend<const F extends Fields, const G extends Fields = {}>(brick: CollectionDef<F>, change: CollectionChange<F, G>): CollectionDef<Merge<F, G>>
 export function extend(brick: BrickDef, change: { label?: Label; describe?: Label; item?: Label; preview?: string; fields?: Fields; tasks?: readonly TaskInput[]; status?: object; listing?: CollectionListing; untranslated?: 'fallback' | 'hide' }): BrickDef {
   if (typeof brick === 'function') throw new Error('extend: the first argument is a function. Call it: `extend(posts({ authors: \'people\' }), { … })`.')
   if ((brick as { [DEF]?: true })[DEF] !== true) throw new Error('extend: the first argument is a brick made with `single` or `collection` of \'@lupinum/ginko\', such as a brick of \'@lupinum/ginko/patterns\'.')

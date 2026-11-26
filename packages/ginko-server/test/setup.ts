@@ -49,14 +49,14 @@ function signedIn<R>(t: { withIdentity: (identity: UserIdentityAttributes) => R 
   return t.withIdentity({ subject: userId, token_use: 'convex-session', sid: sessionIdOf(userId), email: account.email })
 }
 
-export const cookGrants = ['menu.edit', 'menu.price', 'menu.add', 'menu.remove', 'lunch.lunchWeek']
+export const cookGrants = ['menu.edit', 'menu.price', 'menu.add', 'menu.remove', 'lunch.thisWeek']
 
 type CorpusEntry = { id: string; order?: number; data: Record<string, Json>; prints?: Record<string, Record<string, string>> }
 
 /**
  * A fresh backend with:
  * - site `restaurant` (schema from sites/restaurant, entries from contracts/restaurant/data.json)
- * - site `andere` (same schema, no entries) owned by the stranger
+ * - site `andere` (same schema, its lunch without reminder; no entries) owned by the stranger
  * Returns the clients per person and a map corpus id → Convex entry id.
  */
 export async function setup() {
@@ -83,7 +83,11 @@ export async function setup() {
   const seeded = await t.run(async (ctx) => {
     const blank = { url: siteSchema.url, previewOrigins: ['http://localhost:3100'], schema: siteSchema, schemaRev: 1, contentRev: 1, entryCount: 0, bytes: 0, release: null }
     const site = await ctx.db.insert('sites', { ...blank, slug: 'restaurant', name: siteSchema.name })
-    const other = await ctx.db.insert('sites', { ...blank, slug: 'andere', name: 'Andere Seite' })
+    // The other site's lunch sends no reminder (rule 8), so the reminder tests count the restaurant's mail only.
+    const otherSchema = structuredClone(siteSchema)
+    const otherLunch = otherSchema.bricks.lunch
+    if (otherLunch?.kind === 'collection' && otherLunch.repeats) otherLunch.repeats = { ...otherLunch.repeats, remind: false }
+    const other = await ctx.db.insert('sites', { ...blank, schema: otherSchema, slug: 'andere', name: 'Andere Seite' })
     await ctx.db.insert('admins', { user: people.admin })
     await ctx.db.insert('memberships', { site, user: people.owner, email: 'wirtin@example.com', role: 'owner', grants: [] })
     await ctx.db.insert('memberships', { site, user: people.cook, email: 'koch@example.com', role: 'staff', grants: cookGrants })

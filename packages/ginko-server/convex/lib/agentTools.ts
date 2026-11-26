@@ -9,15 +9,19 @@ import { createdBy, type Actor } from './access'
 export const HISTORY_MAX = 50
 export const SEARCH_MAX = 20
 
-export interface TaskTool { name: string; brick: string; task: Task; ref: string }
+export interface TaskTool { name: string; brick: string; task: Exclude<Task, { kind: 'period' }>; ref: string }
 
-/** The tasks a person may run, as tool names. Admins and owners get every task; staff their grants (SPEC 2.7). */
+/**
+ * The tasks a person may run, as tool names. Admins and owners get every task; staff their grants (SPEC 2.7). A period
+ * task (`repeats`, slice 5) is left out: the agent door for it comes with checkpoint 5.
+ */
 export function taskTools(actor: Actor): TaskTool[] {
   const schema = actor.site.schema as Schema
   const out: TaskTool[] = []
   for (const [brick, def] of Object.entries(schema.bricks)) {
     if (def.retired) continue
     for (const task of def.tasks ?? []) {
+      if (task.kind === 'period') continue
       const ref = `${brick}.${task.id}`
       if (actor.role === 'staff' && !actor.grants.includes(ref)) continue
       out.push({ name: `task_${brick}_${task.id}`, brick, task, ref })

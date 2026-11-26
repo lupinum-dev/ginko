@@ -24,6 +24,19 @@ export interface Change { from: Day; until?: Day; yearly?: true; name?: string; 
 /** The longest name of a change, in characters. */
 export const NAME_MAX = 60
 
+/** What a change's name must not hold: control characters and the marks that turn the text around it (round O4). */
+const NAME_REFUSED = /[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/u
+
+/**
+ * Why a change's name is refused, or undefined: trimmed, it needs 1 to `NAME_MAX` characters (`length`) of plain text
+ * (`control`). The one check of the files, the platform and the Studio's sheet.
+ */
+export function nameProblem(name: string): 'length' | 'control' | undefined {
+  const trimmed = name.trim()
+  if (!trimmed || trimmed.length > NAME_MAX) return 'length'
+  return NAME_REFUSED.test(trimmed) ? 'control' : undefined
+}
+
 /** One time of a change: its first and its last day. */
 export interface Time { from: Day; until: Day }
 
@@ -48,7 +61,7 @@ const lastOnOrBefore = (year: number, md: string): Day => (md === '02-29' && !is
  * compared as text (`MM-DD`), so a range may cross the turn of the year, and 29 February as `from` means 1 March in a
  * year without it, as `until` the end of February. A yearly change never holds before its `from`.
  */
-export function occurrence(change: Change, day: Day): Time | undefined {
+export function occurrence(change: Pick<Change, 'from' | 'until' | 'yearly'>, day: Day): Time | undefined {
   if (change.until === undefined) return undefined
   const first = { from: change.from, until: change.until }
   if (day <= change.from) return first
@@ -182,7 +195,7 @@ export function keptChanges(changes: readonly Change[] | undefined, day: Day): C
 
 /**
  * The live fields of a brick that a change may never set (D119): the fields that say when an entry shows
- * (`publishedOn`, `showUntil`, the week of `plans`) or where (the slug, the fields of a navigation tree). They cannot
+ * (`publishedOn`, `showUntil`, the start of a brick with `repeats`) or where (the slug, the fields of a navigation tree). They cannot
  * themselves depend on a day.
  */
 export function fixedFields(brick: Brick): Set<string> {
@@ -192,7 +205,7 @@ export function fixedFields(brick: Brick): Set<string> {
   if (brick.kind === 'collection') {
     if (brick.publishedOn) out.add(brick.publishedOn)
     if (brick.showUntil) out.add(brick.showUntil.field)
-    if (brick.plans) out.add(brick.plans.field)
+    if (brick.repeats) out.add(brick.repeats.start)
     if (brick.tree) for (const name of treeFields(brick.tree)) out.add(name)
   }
   return out
@@ -268,9 +281,10 @@ export async function changeIssues(schema: Schema, brickKey: string, data: Recor
       ok = false
       add(index, `${at}.yearly`, 'CHANGE', 'issues.changeYearly')
     }
-    if (Object.hasOwn(raw, 'name') && (!ends || typeof raw.name !== 'string' || !raw.name.trim() || raw.name.trim().length > NAME_MAX)) {
+    const nameIs = Object.hasOwn(raw, 'name') ? (!ends || typeof raw.name !== 'string' ? 'length' : nameProblem(raw.name)) : undefined
+    if (nameIs) {
       ok = false
-      add(index, `${at}.name`, 'CHANGE', 'issues.changeName')
+      add(index, `${at}.name`, 'CHANGE', nameIs === 'control' ? 'issues.changeNameControl' : 'issues.changeName')
     }
     if (ends && !isDate(raw.until)) {
       ok = false

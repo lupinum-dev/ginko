@@ -2,7 +2,6 @@ import { effectiveMax, effectiveMin, effectiveProfile, isTable, isTranslatable, 
 import { isCurrency, isLocale, labelProblem, MAX_LOCALES } from './labels.ts'
 import { sha256, stableJson } from './sha256.ts'
 import { formatMb, limitOf } from './uploads.ts'
-import { weeklyTask } from './stale.ts'
 import { DAY_KEYS } from './time.ts'
 import { CALENDAR_NAMES, holidaysOf, STORED_HOLIDAYS } from './holidays.ts'
 import { componentProblems, type ComponentDef, type ComponentRegistry } from './components.ts'
@@ -28,9 +27,9 @@ export const SCHEMA_KEYS = new Set(['format', 'site', 'name', 'url', 'timeZone',
 export const COMPONENT_KEYS = new Set(['kind', 'label', 'describe', 'props', 'slots', 'children', 'parents', 'editor', 'open'])
 // `drafts` is no option since 0.13 (every collection keeps changes until they are published), but schemas released
 // before carry it: it stays known, so they still pass checkSchema and diffSchema, and nothing reads it.
-export const BRICK_KEYS = new Set(['pos', 'kind', 'source', 'label', 'describe', 'fields', 'body', 'preview', 'layout', 'tasks', 'max', 'order', 'listing', 'tree', 'route', 'showUntil', 'untranslated', 'publishedOn', 'plans', 'timeline', 'drafts', 'status', 'retired'])
+export const BRICK_KEYS = new Set(['pos', 'kind', 'source', 'label', 'describe', 'fields', 'body', 'preview', 'layout', 'tasks', 'max', 'order', 'listing', 'tree', 'route', 'showUntil', 'untranslated', 'publishedOn', 'repeats', 'timeline', 'drafts', 'status', 'retired'])
 /** `planned` was a brick key before dated changes (D129): checkSchema tells a schema that still has it how to move. */
-const BRICK_KEYS_AND_PLANNED = new Set([...BRICK_KEYS, 'planned'])
+const BRICK_KEYS_AND_PLANNED = new Set([...BRICK_KEYS, 'planned', 'plans'])
 export const FIELD_KEYS = new Set(['pos', 'type', 'label', 'hint', 'unit', 'optional', 'default', 'translate', 'retired', 'max', 'min', 'step', 'format', 'currency', 'from', 'accept', 'maxBytes', 'options', 'of', 'itemLabel', 'unique', 'rows', 'profile', 'to', 'multiple', 'showWhen', 'askAgainWhen', 'group', 'after', 'aspect'])
 
 export const SCHEMA_LIMITS = { bytes: 256 * 1024, bricks: 30, fieldsPerBrick: 60 } as const
@@ -425,7 +424,9 @@ function schemaProblems(schema: Schema, rules: StatusRules): string[] {
         const field = Object.hasOwn(brick.fields, name) ? brick.fields[name] : undefined
         const path = `${key}.${task.id}.prefill.${name}`
         const token = isPrefillToken(value)
-        if (!field) problems.push(`${path}: the field is missing.`)
+        const week = value === '@workWeek' ? 'current' : value === '@nextWorkWeek' ? 'next' : undefined
+        if (week) problems.push(`${path}: the token “${value}” is gone. Make the brick a collection with \`repeats: { every: 'week', start: '${name}', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }\` and write this task as \`{ id: '${task.id}', label, period: '${week}' }\`.`)
+        else if (!field) problems.push(`${path}: the field is missing.`)
         else if (!token && field.type === 'date' && typeof value === 'string' && value.startsWith('@')) problems.push(`${path}: unknown token “${value}” (known: ${PREFILL_TOKENS.join(', ')}).`)
         else if (!token) for (const p of checkValueIn(schema, field, value, path)) problems.push(`${p.path}: ${coreMessage('en', p.key, p.params)}`)
         else if (field.type !== 'date') problems.push(`${path}: “${value}” needs a date field.`)
@@ -434,21 +435,23 @@ function schemaProblems(schema: Schema, rules: StatusRules): string[] {
       if (task.needsApproval !== undefined && typeof task.needsApproval !== 'boolean') problems.push(`${key}.${task.id}: needsApproval must be true or false.`)
       if ('when' in task && task.when !== undefined) problems.push(...whenProblems(`${key}.${task.id}`, task, task.when, brick, schema))
       if ('set' in task && task.set !== undefined) problems.push(...setProblems(`${key}.${task.id}`, task, task.set, brick, schema))
+      if (task.kind === 'period') problems.push(...periodTaskProblems(key, task, brick))
     }
+    if (brick.kind === 'single' && 'repeats' in brick) problems.push(`${key}: repeats is only for collections.`)
     if (Object.hasOwn(brick, 'planned')) problems.push(`${key}.planned: a planned change is a dated change now. Remove planned and its two fields, and write \`timeline: { public: ['<field>'] }\` on the brick and \`when: { from: 'ask' }\` on the task that changes the field.`)
     if (brick.timeline !== undefined) problems.push(...timelineProblems(key, brick, schema))
     if (brick.status !== undefined) problems.push(...statusProblems(key, brick, schema, rules))
-    if (brick.kind === 'single' && 'plans' in brick) problems.push(`${key}: plans are only allowed for collections.`)
+    if (Object.hasOwn(brick, 'plans')) problems.push(`${key}.plans: a brick that plans the weeks of another is gone. Keep every week in one collection with \`repeats: { every: 'week', start: '<date field>', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }\` and the tasks \`{ id: 'thisWeek', label, period: 'current' }\` and \`{ id: 'nextWeek', label, period: 'next' }\`; remove plans and the single it planned.`)
     if (brick.kind === 'single' && 'publishedOn' in brick) problems.push(`${key}: publishedOn is only allowed for collections.`)
     if (brick.kind === 'collection') {
-      if (!(brick.max >= 1 && brick.max <= 500)) problems.push(`${key}: max must be between 1 and 500.`)
+      if (brick.repeats !== undefined) problems.push(...repeatsProblems(key, brick))
+      else if (!(brick.max !== undefined && brick.max >= 1 && brick.max <= 500)) problems.push(`${key}: max must be between 1 and 500.`)
       problems.push(...listingProblems(key, brick))
       if (brick.tree !== undefined) problems.push(...treeProblems(key, brick))
       if (brick.untranslated !== undefined && brick.untranslated !== 'hide' && brick.untranslated !== 'fallback') problems.push(`${key}: untranslated must be “hide” or “fallback”.`)
       else if (brick.untranslated === undefined && Array.isArray(schema.locales) && schema.locales.length > 1) {
         problems.push(`${key}: untranslated is missing. The site has more than one language, so say what an entry does in a language it has no text in: 'hide' leaves it out there, 'fallback' shows the main language.`)
       }
-      if (brick.plans !== undefined) problems.push(...plansProblems(key, brick.plans, brick.fields, schema))
       if (brick.publishedOn !== undefined) {
         const field = typeof brick.publishedOn === 'string' ? brick.fields[brick.publishedOn] : undefined
         if (field?.type !== 'date' || field.retired) problems.push(`${key}.publishedOn: “${String(brick.publishedOn)}” is no date field of the brick. Name the date field that holds the day an entry was published, such as 'date'.`)
@@ -657,7 +660,7 @@ function taskIdProblems(key: string, brick: Brick): string[] {
     else if (seen.has(id)) problems.push(`${key}.tasks: the id “${id}” is used by two tasks. Give one of them another id.`)
     else if (Object.hasOwn(STANDARD_KINDS, id) && STANDARD_KINDS[id] !== task.kind) problems.push(`${key}.${id}: “${id}” is the id of the standard ${STANDARD_KINDS[id] === 'create' ? 'add' : STANDARD_KINDS[id]} task. Give this ${task.kind === 'create' ? 'add' : task.kind} task another id.`)
     if (typeof id === 'string') seen.add(id)
-    if (task.kind === 'edit') {
+    if (task.kind === 'edit' || task.kind === 'period') {
       for (const name of Array.isArray(task.fields) ? task.fields : []) {
         if (!Object.hasOwn(brick.fields, name)) problems.push(`${key}.${String(id)}.fields: “${name}” is not a field of this brick.`)
       }
@@ -748,22 +751,48 @@ function createFieldsProblems(path: string, task: Extract<Task, { kind: 'create'
   return problems
 }
 
-/** A collection that plans weeks of a single brick: the target must have a weekly task, the field must be a date here. */
-function plansProblems(key: string, plans: unknown, fields: Fields, schema: Schema): string[] {
-  if (typeof plans !== 'object' || plans === null || Array.isArray(plans)) return [`${key}: plans must be an object with brick and field.`]
-  const { brick, field } = plans as { brick?: unknown; field?: unknown }
+const REPEATS_KEYS = ['every', 'start', 'early', 'copyLast', 'keep', 'remind'] as const
+
+/**
+ * `repeats` on a collection (slice 5): every key given, only weeks built (decision 1), the start a required date field,
+ * and no `max`, `showUntil` or `tree` beside it (the period decides how many entries there are and when one ends).
+ */
+function repeatsProblems(key: string, brick: CollectionBrick): string[] {
+  const r = brick.repeats as unknown
+  if (typeof r !== 'object' || r === null || Array.isArray(r)) return [`${key}.repeats must be an object with ${REPEATS_KEYS.join(', ')}.`]
+  const given = r as Record<string, unknown>
   const problems: string[] = []
-  const target = typeof brick === 'string' && Object.hasOwn(schema.bricks, brick) ? schema.bricks[brick] : undefined
-  if (!target) problems.push(`${key}: plans names the brick “${String(brick)}”, which does not exist.`)
-  else if (target.kind !== 'single') problems.push(`${key}: plans needs a single brick, “${String(brick)}” is a collection.`)
-  else if (!weeklyTask(target)) problems.push(`${key}: plans: “${String(brick)}” has no weekly task (an edit task with @workWeek).`)
-  if (typeof field !== 'string' || !Object.hasOwn(fields, field) || fields[field]?.type !== 'date') problems.push(`${key}: plans needs a date field for the week start.`)
-  // The weekly task edits a planned week in place of the single, so the week needs every field the task edits.
-  const weekly = target?.kind === 'single' ? weeklyTask(target) : undefined
-  const task = weekly?.task.kind === 'edit' ? weekly.task : undefined
-  for (const f of task?.fields ?? []) {
-    if (!Object.hasOwn(fields, f) || fields[f]!.type !== target!.fields[f]?.type) problems.push(`${key}: plans: the weekly task of “${String(brick)}” edits “${f}”, so this collection needs “${f}” of the same type.`)
-  }
+  const missing = REPEATS_KEYS.filter((k) => !Object.hasOwn(given, k))
+  if (missing.length) problems.push(`${key}.repeats: every, start, early, copyLast, keep and remind are all required; ${missing.map((k) => `“${k}”`).join(', ')} ${missing.length === 1 ? 'is' : 'are'} missing.`)
+  for (const k of Object.keys(given)) if (!(REPEATS_KEYS as readonly string[]).includes(k)) problems.push(`${key}.repeats: unknown key “${k}”.`)
+  if (Object.hasOwn(given, 'every') && given.every !== 'week') problems.push(`${key}.repeats.every: only “week” is built; “${String(given.every)}” is not built yet.`)
+  const start = Object.hasOwn(given, 'start') && typeof given.start === 'string' && Object.hasOwn(brick.fields, given.start) ? brick.fields[given.start] : undefined
+  if (Object.hasOwn(given, 'start') && (start?.type !== 'date' || start.optional || start.retired)) problems.push(`${key}.repeats.start: “${String(given.start)}” must name a required date field of this brick.`)
+  if (Object.hasOwn(given, 'early') && given.early !== 'never' && given.early !== 'afterWorkdays') problems.push(`${key}.repeats.early must be “never” or “afterWorkdays”.`)
+  if (Object.hasOwn(given, 'copyLast') && typeof given.copyLast !== 'boolean') problems.push(`${key}.repeats.copyLast must be true or false.`)
+  if (Object.hasOwn(given, 'keep') && given.keep !== 'all' && !(Number.isInteger(given.keep) && (given.keep as number) >= 1)) problems.push(`${key}.repeats.keep must be a whole number from 1, or “all”.`)
+  if (Object.hasOwn(given, 'remind') && given.remind !== false && !remindOk(given.remind)) problems.push(`${key}.repeats.remind must be false or { daysBefore: 1 to 6, at: “HH:00” }.`)
+  if (brick.showUntil !== undefined) problems.push(`${key}: a brick with repeats has no showUntil: an entry ends when its week is over.`)
+  if (brick.max !== undefined) problems.push(`${key}: a brick with repeats has no max: it holds one entry per week, and keep says how many stay.`)
+  if (brick.tree !== undefined) problems.push(`${key}: a brick with repeats cannot be a tree.`)
+  return problems
+}
+
+function remindOk(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const { daysBefore, at, ...rest } = value as Record<string, unknown>
+  return Number.isInteger(daysBefore) && (daysBefore as number) >= 1 && (daysBefore as number) <= 6
+    && typeof at === 'string' && /^([01]\d|2[0-3]):00$/.test(at) && !Object.keys(rest).length
+}
+
+/** A period task (slice 5): on a brick with `repeats`, for the running or the next period, never asking the start. */
+function periodTaskProblems(key: string, task: Extract<Task, { kind: 'period' }>, brick: Brick): string[] {
+  const path = `${key}.${task.id}`
+  const repeats = brick.kind === 'collection' ? brick.repeats : undefined
+  const problems: string[] = []
+  if (!repeats) problems.push(`${path}: a task with period needs repeats on its brick.`)
+  if (task.period !== 'current' && task.period !== 'next') problems.push(`${path}.period must be “current” or “next”.`)
+  if (repeats && task.fields?.includes(repeats.start)) problems.push(`${path}.fields: “${repeats.start}” is the start of the period; a period task never asks it.`)
   return problems
 }
 

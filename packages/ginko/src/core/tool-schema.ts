@@ -6,7 +6,7 @@ import { effectiveMax, effectiveProfile, isTranslatable, rowKeysOf } from './fie
 import { describeProfile } from './markdown.ts'
 import { minorDigits } from './money.ts'
 import { labelOf } from './labels.ts'
-import { createAsks } from './stale.ts'
+import { createAsks } from './tasks.ts'
 import type { SiteWeek } from './time.ts'
 import type { Brick, Currency, Field, Fields, Json, Label, Locale, Task } from './types.ts'
 

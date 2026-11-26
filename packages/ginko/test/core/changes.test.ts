@@ -101,6 +101,28 @@ describe('changeIssues: the check of an entry\'s changes', () => {
     expect(await codes(changes)).toEqual(expected)
   })
 
+  // Round O4: a name is plain text, so it cannot change how the text around it reads. Wrong behaviour caught: a name
+  // with a newline, NUL or a right-to-left override passes and turns the notice around; or letters of another script,
+  // emoji, quotes or markup-like text are refused.
+  it.each<[string, string, string | undefined]>([
+    ['a newline', 'A\nB', 'issues.changeNameControl'],
+    ['a tab', 'A\tB', 'issues.changeNameControl'],
+    ['NUL', 'A\u0000B', 'issues.changeNameControl'],
+    ['a C1 control', 'A\u0085B', 'issues.changeNameControl'],
+    ['a right-to-left override', 'evil‮', 'issues.changeNameControl'],
+    ['a right-to-left mark', '‏Winter', 'issues.changeNameControl'],
+    ['a bidi isolate', '⁦Winter⁩', 'issues.changeNameControl'],
+    ['an Arabic letter mark', 'رمضان\u061C', 'issues.changeNameControl'],
+    ['61 characters', 'x'.repeat(61), 'issues.changeName'],
+    ['Arabic', 'رمضان', undefined],
+    ['Hebrew', 'פסח', undefined],
+    ['emoji, quotes and <b>', '🎄 „Advent“ "<b>"', undefined],
+    ['spaces around it (trimmed)', '  Sommer ', undefined],
+  ])('a change\'s name with %s', async (_, name, key) => {
+    const issues = await check([{ from: '2026-11-01', until: '2026-11-30', name, set: { price: money(1) } }])
+    expect(issues.map((i) => [i.path, i.key])).toEqual(key ? [['$changes.0.name', key]] : [])
+  })
+
   // Wrong behaviour caught: the check looked only at the change's own fields, so a change that shows a required field
   // (showWhen) passed with it empty.
   describe('the whole entry before and after each day', () => {
@@ -139,7 +161,7 @@ describe('changeIssues: the check of an entry\'s changes', () => {
         end: f.time('Ende', { after: 'start' }),
         weekOf: f.date('Woche'),
       },
-      tasks: [{ id: 'week', label: 'Woche', kind: 'edit', fields: ['weekOf'], prefill: { weekOf: '@workWeek' } }],
+      tasks: [{ id: 'week', label: 'Woche', kind: 'edit', fields: ['weekOf'] }],
     })
     const notices = schema({ bricks: { dishes, practice, notice } })
     const base: Record<string, Json> = { title: 'Kurz', price: money(100), showNote: false, start: '10:00', end: '11:30', weekOf: '2026-10-05' }
@@ -154,7 +176,6 @@ describe('changeIssues: the check of an entry\'s changes', () => {
       ['5 the stored problem\'s field with another wrong value', long, [{ from: day1, set: { title: 'Noch ein zu langer Titel' } }], [[0, day1, 'title', 'TOO_LONG']]],
       ['6 a required field filled, then cleared on a later day', { ...base, showNote: true }, [{ from: day1, set: { note: 'x' } }, { from: day2, set: { note: null } }], [[1, day2, 'note', 'REQUIRED']]],
       ['7 one change that shows a field and fills it', base, [{ from: day1, set: { showNote: true, note: 'x' } }], []],
-      ['10 a week that does not start on the site\'s first day', base, [{ from: day1, set: { weekOf: '2026-10-07' } }], [[0, day1, 'weekOf', 'NOT_WEEK_START']]],
     ])('%s', async (_, data, changes, expected) => {
       expect((await changeIssues(notices, 'notice', data, changes)).map((i) => [i.change, i.from, i.path, i.code])).toEqual(expected)
     })

@@ -10,16 +10,16 @@ const { lang, today } = useSite()
 const path = useGinkoPath()
 const { t, format, language } = useI18n()
 const notices = useGinko('notices')
-const { lunch, current: lunchCurrent } = useLunchWeek()
+const { week: lunch } = useLunchWeek()
 const { hours, data: h, ctx } = useHours()
 
 const state = computed(() => todayState(ctx.value, today.value))
 // A closure today wins over a notice that ends today ("Heute sind wir ausgebucht." under "Heute geschlossen").
 const shown = computed(() => noticesOn(notices.value.items, ctx.value, today.value))
 const closures = computed(() => upcomingClosures(ctx.value, today.value, h.value.holidayNoticeDays))
-// Only the menu of the week that contains today counts (a planned week wins); on the weekend the coming week is not today's dish.
+// Only the menu of the week that contains today counts; on the weekend the running week is the coming one, not today's dish.
 const dish = computed(() => {
-  if (state.value.kind !== 'open' || !lunchCurrent.value || lunch.value.data.weekOf !== startOfWeek(today.value, useGinkoWeek())) return undefined
+  if (state.value.kind !== 'open' || !lunch.value || lunch.value.data.weekOf !== startOfWeek(today.value, useGinkoWeek())) return undefined
   return lunch.value.data.days[weekdayOf(today.value)]
 })
 </script>
@@ -43,7 +43,7 @@ const dish = computed(() => {
       <li v-for="n in shown" :key="n.id" data-test="notice" :lang="langOf(n, 'text')">{{ n.data.text }}</li>
     </ul>
 
-    <div v-if="dish" class="lunch">
+    <div v-if="dish && lunch" class="lunch">
       <h3>{{ t('lunchToday') }}</h3>
       <p class="dish">
         <span :lang="langOf(lunch, `days.${weekdayOf(today)}.dish`)">{{ dish.dish }}</span>

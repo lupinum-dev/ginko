@@ -31,10 +31,7 @@ test.each<[string, Record<string, string[] | '*'>, Record<string, number>, Recor
       { key: 'hourPlans', buttons: ['Neue Öffnungszeiten ab …'], more: ['Öffnungszeiten ab Datum bearbeiten', 'Öffnungszeiten ab Datum entfernen'] },
     ],
     notices: [{ key: 'notices', buttons: ['Heute ausgebucht', 'Hinweis hinzufügen'], more: [] }],
-    lunch: [
-      { key: 'lunch', buttons: ['Mittagsmenü dieser Woche'], more: [] },
-      { key: 'lunchPlans', buttons: ['Nächste Woche planen'], more: ['Geplante Woche bearbeiten'] },
-    ],
+    lunch: [{ key: 'lunch', buttons: ['Mittagsmenü dieser Woche', 'Nächste Woche eintragen'], more: [] }],
     menu: [{ key: 'menu', buttons: ['Gericht heute aus', 'Gericht bearbeiten', 'Preis ändern', 'Gericht hinzufügen', 'Aktionspreis', 'Saisongericht', 'Heute nicht auf der Karte'], more: ['Gericht entfernen'] }],
     events: [{ key: 'events', buttons: ['Veranstaltung hinzufügen', 'Veranstaltung ausgebucht'], more: [] }],
     gallery: [{ key: 'gallery', buttons: ['Fotos bearbeiten'], more: [] }],
@@ -45,14 +42,14 @@ test.each<[string, Record<string, string[] | '*'>, Record<string, number>, Recor
   ['staff with only "Gericht entfernen": a button, no menu', { menu: ['remove'] }, {}, {
     menu: [{ key: 'menu', buttons: ['Gericht entfernen'], more: [] }],
   }],
-  ['staff with only "Nächste Woche planen": a card of its own', { lunchPlans: ['planNext'] }, {}, {
-    lunchPlans: [{ key: 'lunchPlans', buttons: ['Nächste Woche planen'], more: [] }],
+  ['staff with only "Neue Öffnungszeiten ab …": a card of its own', { hourPlans: ['add'] }, {}, {
+    hourPlans: [{ key: 'hourPlans', buttons: ['Neue Öffnungszeiten ab …'], more: [] }],
   }],
 ])('%s', (_name, granted, rows, cards) => {
   expect(layout(granted, rows)).toEqual(cards)
 })
 
-const own = (proposal: string, over: Partial<OwnRow> = {}) => ({ proposal, task: 'lunch.lunchWeek', via: 'ui', decidedAt: null, at: null, ...over }) as OwnRow
+const own = (proposal: string, over: Partial<OwnRow> = {}) => ({ proposal, task: 'lunch.thisWeek', via: 'ui', decidedAt: null, at: null, ...over }) as OwnRow
 const stopped = (entry: string, at: number) => ({ entry, at, brick: 'events' }) as StoppedRow
 const draft = (key: string) => ({ key, text: key, label: key, name: key, area: 'Hinweise', time: '14:20', to: `/s/linde/all/notices/${key}` }) satisfies LocalDraftRow
 const NOW = Date.UTC(2026, 9, 20, 12)

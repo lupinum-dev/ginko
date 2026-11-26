@@ -213,7 +213,7 @@ describe('save with a locale (F02, F03)', () => {
 
   it('null with a foreign locale removes only that language of a translatable field', async () => {
     const { t, as, entries } = await setup()
-    const entry = entries.lunch!
+    const entry = entries['week-2026-10-12']!
     await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry, baseRev: 1, locale: 'en', fields: { note }, sentence: 'x' })
     await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry, baseRev: 2, locale: 'en', fields: { note: null }, sentence: 'x' })
     expect((await t.run((ctx) => ctx.db.get(entry)))!.data.note).toEqual({ de: note.de })
@@ -223,7 +223,7 @@ describe('save with a locale (F02, F03)', () => {
   // German typed meanwhile) are overwritten with what the English form held.
   it('a rows field saved in English takes only the English of each cell; the German stays', async () => {
     const { t, as, entries } = await setup()
-    const entry = entries.lunch!
+    const entry = entries['week-2026-10-12']!
     type Days = Record<string, { dish: Record<string, string> }>
     const days = (await t.run((ctx) => ctx.db.get(entry)))!.data.days as Days
     const sent = structuredClone(days)
@@ -236,7 +236,7 @@ describe('save with a locale (F02, F03)', () => {
 
   it('null with the main locale (Aufheben) still removes the whole field', async () => {
     const { t, as, entries } = await setup()
-    const entry = entries.lunch!
+    const entry = entries['week-2026-10-12']!
     await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry, baseRev: 1, locale: 'en', fields: { note }, sentence: 'x' })
     await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry, baseRev: 2, locale: 'de', fields: { note: null }, sentence: 'x' })
     expect((await t.run((ctx) => ctx.db.get(entry)))!.data.note).toBeUndefined()

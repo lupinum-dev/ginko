@@ -27,7 +27,7 @@ import { Input } from '@studio/components/ui/input'
 import { Switch } from '@studio/components/ui/switch'
 import { Textarea } from '@studio/components/ui/textarea'
 import { useStudioSite } from '../../utils/labels'
-import { languageName, type WeekOffset } from '../../utils/content'
+import { languageName } from '../../utils/content'
 import { useElementSize } from '@vueuse/core'
 import MarkdownEditor from '@studio/components/editor/MarkdownEditor.vue'
 
@@ -40,8 +40,6 @@ const props = defineProps<{
   issues: readonly FieldIssue[]
   /** The value when the form opened, for lists that ask "Noch richtig?". */
   baseline?: Json
-  /** A date that starts a week: its week shortcuts (`weekShortcuts`). */
-  weeks?: readonly WeekOffset[]
   /** The page address of the entry per language (`/veranstaltungen/[slug]`), for the preview under a slug field. */
   route?: Partial<Record<string, string>>
   /** A cell of a compact list: its name for screen readers ("Uhrzeit 2"); the visible label is left out. */
@@ -177,7 +175,7 @@ const missingText = computed(() => {
       <GinkoFieldNumber v-else-if="field.type === 'number'" :id="id" :field="field" :model-value="value" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
       <GinkoFieldMoney v-else-if="field.type === 'money'" :id="id" :field="field" :model-value="value" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
       <Switch v-else-if="field.type === 'boolean'" :id="id" :model-value="(value ?? field.default) === true" :aria-describedby="describedBy" @update:model-value="set($event === true)" />
-      <GinkoFieldDate v-else-if="field.type === 'date'" :id="id" :model-value="value" :invalid="invalid" :described-by="describedBy" :optional="!!field.optional" :weeks="weeks" @update:model-value="set" />
+      <GinkoFieldDate v-else-if="field.type === 'date'" :id="id" :model-value="value" :invalid="invalid" :described-by="describedBy" :optional="!!field.optional" @update:model-value="set" />
       <Input v-else-if="field.type === 'time'" :id="id" type="time" :model-value="typeof value === 'string' ? value : ''" :aria-invalid="invalid" :aria-describedby="describedBy" @update:model-value="set(String($event) || undefined)" />
       <GinkoFieldDaterange v-else-if="field.type === 'daterange'" :id="id" :model-value="value" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
       <GinkoFieldChoice v-else-if="field.type === 'choice'" :id="id" :field="field" :model-value="value" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />

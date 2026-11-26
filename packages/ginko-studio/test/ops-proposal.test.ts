@@ -144,11 +144,9 @@ test.each([
 })
 
 describe('when it shows on the website', () => {
-  // Wrong behaviour caught: a week planned for next week or a price planned for November was saved with "On the website
-  // in about a minute", so the owner took it for live now; an approval of one said the same.
+  // Wrong behaviour caught: a price planned for November was saved with "On the website in about a minute", so the owner
+  // took it for live now; an approval of one said the same.
   test.each([
-    ['a save', 'entries.save', { entry: 'e', rev: 2, change: 'c1', liveFrom: '2026-10-17' }, () => ops.saveEntry({ entry: 'e', baseRev: 1, fields: {}, op: 'o' }), 'Saved. On the website from Saturday 17 October.'],
-    ['a new planned week', 'entries.create', { entry: 'e', state: 'live', liveFrom: '2026-10-17' }, () => ops.createEntry({ brick: 'b', data: {}, op: 'o' }), 'Created. On the website from Saturday 17 October.'],
     // D131: a change for a later day says its day and offers no Rückgängig (it is cancelled in the editor's notice).
     ['a save for a later day', 'entries.save', { entry: 'e', rev: 2, change: 'c1', dated: 'd1', from: '2026-10-17' }, () => ops.saveEntry({ entry: 'e', baseRev: 1, fields: {}, op: 'o', from: '2026-10-17' }), 'Saved. On the website from Saturday 17 October.'],
     ['changes published for a later day', 'entries.publish', { entry: 'e', state: 'live', from: '2026-10-17' }, () => ops.publishChanges('e', 1, 2, { from: '2026-10-17', main: 'de' }), 'Scheduled: changes online from Saturday 17 October.'],
@@ -168,7 +166,7 @@ describe('failed calls', () => {
   // work" and logs an error; or a server refusal loses its code, text or field errors on the way to the form.
   test.each([
     ['server INVALID', normalizeConvexError(new ConvexError({ code: 'INVALID', key: 'errors.pleaseCheckMarkedFields', message: 'Bitte prüfe die markierten Felder.', details: { errors } }), { functionName: 'entries:save' }),
-      { code: 'INVALID', message: 'Please check the marked fields.', details: { errors } }],
+      { code: 'INVALID', message: 'Please check the marked fields.', key: 'errors.pleaseCheckMarkedFields', details: { errors } }],
     ['CANCELLED', new ConvexCallError({ kind: 'unknown', code: 'CANCELLED', message: 'Convex mutation cancelled: its owning scope was disposed.', functionName: 'entries:save', outcome: 'not-sent' }),
       { code: 'CANCELLED', message: '' }],
     ['IDENTITY_CHANGED', new ConvexCallError({ kind: 'authentication', code: 'IDENTITY_CHANGED', message: 'The signed-in user changed.', functionName: 'entries:save', outcome: 'unknown' }),

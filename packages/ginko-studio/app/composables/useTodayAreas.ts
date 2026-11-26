@@ -1,9 +1,9 @@
 // What Today (UI.md 3) reads and shows per area, without the page: the sections (every brick with tasks the person may
 // do, schema order), the cards they form (a plan brick inside the card of the brick it plans), each section's state
-// (status line, today flag, week, own proposals, timed rows) as one `View`, "Wartet auf dich" and the verdict line.
+// (status line, today flag, own proposals, timed rows) as one `View`, "Wartet auf dich" and the verdict line.
 // The sheets and the writes stay on the page. Generic: nothing here knows the restaurant.
 import type { Brick, CollectionBrick, Field, Json } from '@lupinum/ginko'
-import { plannedWeeks, plansThisWeek, staleOf, shownUntil, weekInfo, weeklyTask, workWeekOf, type TodayLine } from '@lupinum/ginko/internal'
+import { dayStartIn, nextPeriod, runningPeriod, shownUntil, type TodayLine } from '@lupinum/ginko/internal'
 import { textIn } from '@lupinum/ginko-editor'
 import { api } from '#convex/api'
 import type { Entry } from './useSiteData'
@@ -14,6 +14,7 @@ import { displayValue, formatDay, taskRef, titleOf, type Task } from '../utils/c
 import { shownLabel } from '../utils/labels'
 import { cardsOf, rowFlags, verdictCount, waitingOf, type OwnRow, type Split } from '../utils/today'
 import { whenFull } from '../utils/when'
+import { entryIn, repeatsOf } from '../utils/periods'
 
 export interface Section {
   key: string
@@ -67,7 +68,6 @@ export interface View {
   /** The flag is for today and the hours line says it: the line stands in the flag box, the status line is hidden. */
   flagIsHours: boolean
   flagTexts: string[]
-  week?: { current: boolean; text: string }
   waiting: OwnRow[]
   rejected: OwnRow[]
   listing: Listing
@@ -92,21 +92,14 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
   /** The bricks with tasks this person may do, in schema order. */
   const withTasks = computed(() => s.bricks.value.filter(([key, brick]) => (brick.tasks ?? []).some((t) => s.may(key, t))))
   /**
-   * The entries this page shows or reads its state from (slim rows): the singles with tasks, the collections that plan
-   * one of them ahead, and the collections with tasks (their drafts and unpublished changes). Nothing else is read here.
+   * The entries this page shows or reads its state from (slim rows): the singles and collections with tasks (a
+   * collection's drafts and unpublished changes). Nothing else is read here.
    */
   const shownBricks = computed(() => {
     const keys = new Set<string>()
     for (const [key, brick] of withTasks.value) {
-      if (brick.kind === 'single') {
-        keys.add(key)
-        for (const [k, b] of s.bricks.value) if (b.kind === 'collection' && b.plans?.brick === key) keys.add(k)
-      } else {
-        // Every collection: its drafts and unpublished changes wait on Heute (TodayDrafts).
-        keys.add(key)
-        // A week planned ahead can start from the one the single shows this week ("Von dieser Woche übernehmen").
-        if (brick.plans) keys.add(brick.plans.brick)
-      }
+      // A collection's drafts and unpublished changes wait on Heute (TodayDrafts).
+      keys.add(key)
     }
     return [...keys]
   })
@@ -171,7 +164,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     const expired = rows.filter((r) => r.timing.dim)
     const showExpired = expiredShown.has(sec.key)
     const open = showExpired || expanded.has(sec.key) || current.length <= LONG
-    const endOf = (r: Row) => shownUntil(sec.brick, r.e.data) ?? ''
+    const endOf = (r: Row) => shownUntil(sec.brick, r.e.data, s.schema.value!.week) ?? ''
     const latest = new Set(expired.toSorted((a, b) => endOf(b).localeCompare(endOf(a))).slice(0, LISTED))
     const shown = current.slice(0, open ? LISTED : COLLAPSED)
     return [sec.key, {
@@ -212,7 +205,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     const vis = brick.showUntil
     if (!vis) return { text: '', dim: false }
     const today = s.today.value
-    const until = shownUntil(brick, entry.data)
+    const until = shownUntil(brick, entry.data, s.schema.value!.week)
     if (!until) return { text: t('site.status.noEnd'), dim: false }
     const visible = until >= today
     if (brick.fields[vis.field]?.type === 'daterange') return { text: displayValue({ type: 'daterange', label: '' }, entry.data[vis.field], s.main.value, { t, format, currency: s.schema.value!.currency }), dim: !visible }
@@ -242,38 +235,6 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     return flag.task.fields.filter((f) => brick.fields[f]?.type === 'text').map((f) => textIn(flag.entry.data[f], s.main.value)).filter(Boolean)
   }
 
-  /**
-   * The entry planned ahead for this week of the single `key` (an entry of a collection that `plans` it). When there is
-   * one, it is what the website shows this week, not the single's own fields (lunchWeekOn in the gastro preset).
-   */
-  function plannedNow(key: string, task = weeklyTask(s.schema.value!.bricks[key]!)?.task) {
-    if (!task) return undefined
-    const schema = s.schema.value!
-    const start = workWeekOf(s.today.value, weekInfo(schema.week))
-    for (const [k, b] of Object.entries(schema.bricks)) {
-      if (b.kind !== 'collection' || b.plans?.brick !== key) continue
-      const entry = entriesOf(k).find((e) => e.state !== 'draft' && plansThisWeek(schema, key, task, k, e.data as Record<string, Json>, start))
-      if (entry) return { key: k, entry, field: b.plans.field, start }
-    }
-    return undefined
-  }
-
-  /** A single's date field preset to @workWeek shows whether it is this week's (UI.md 3, weekly upkeep). The rule is `staleOf`, the same the reminder mail uses. */
-  function weekState(key: string, brick: Brick): { current: boolean; text: string } | undefined {
-    const entry = singleOf(key)
-    if (!entry) return undefined
-    const plan = plannedNow(key)
-    if (plan) {
-      const field = s.schema.value!.bricks[plan.key]!.fields[plan.field]
-      return { current: true, text: t('site.quick.plannedWeek', { label: field ? shownLabel(field.label, s.main.value) : '', date: formatDay(plan.start, format) }) }
-    }
-    const state = staleOf(brick, entry.data, s.today.value, weekInfo(s.schema.value!.week), plannedWeeks(s.schema.value!, key, (k) => entriesOf(k).filter((e) => e.state !== 'draft').map((e) => ({ data: e.data as Record<string, Json> }))))
-    if (!state) return undefined
-    if (!state.stored) return { current: state.current, text: t('site.quick.notFilled') }
-    const text = t('today.week.stored', { label: shownLabel(brick.fields[state.field]!.label, s.main.value), date: formatDay(state.stored, format) })
-    return { current: state.current, text: state.current ? text : t('today.week.stale', { week: text }) }
-  }
-
   // Each section's status line and whether it is due (sites.today): browser only, it reads all entries of the task
   // bricks and should not slow the server render. The managers' review count too, like every reader of it: the layout's
   // rail badge cannot read it on the server (the role is not known yet there), and a count a page read on the server
@@ -282,14 +243,10 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
   const stateOf = (key: string) => statusRead.data.value?.find((x) => x.brick === key)
   const reviewRead = useConvexQuery(api.proposals.count, () => (s.isManager.value ? { site: s.slug.value } : 'skip'), { server: false })
   /**
-   * A section needs doing: its status is due, or its week is not entered (filled first button, UI.md 3). Not while the
-   * person's own proposal made with the weekly task waits for approval: their part is done.
+   * A section needs doing (filled first button, UI.md 3): its status is due, or its running period has no entry (rule 4
+   * of `repeats`, not while the person's own request for it waits; both from sites.today).
    */
-  function isDue(key: string, brick: Brick) {
-    const weekly = brick.kind === 'single' ? weeklyTask(brick) : undefined
-    if (weekly && ownOf(key).waiting.some((p) => p.task === taskRef(key, weekly.task))) return false
-    return !!stateOf(key)?.due || weekState(key, brick)?.current === false
-  }
+  const isDue = (key: string) => !!stateOf(key)?.due
 
   /** A day's opening times in words: "11:30–14:30, 17:30–22:00". */
   const timesOf = (ranges: readonly (readonly [string, string])[]) => new Intl.ListFormat(locale.value, { style: 'short', type: 'unit' }).format(ranges.map(([from, to]) => `${from}–${to}`))
@@ -316,6 +273,24 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
   /** A section's status line: words, and whether it is due. */
   function statusOf(sec: Section): View['status'] {
     const state = stateOf(sec.key)
+    // A brick with `repeats`: this week missing or online, and the coming week once it is entered (paper "The Studio").
+    // Due comes from the server (rule 4: not for a person whose own request for this week waits).
+    const repeats = repeatsOf(sec.brick)
+    if (repeats) {
+      const schema = s.schema.value
+      // sites.today leaves out a brick that has no line and is not due: once it has answered, no row means not due.
+      if (!schema || statusRead.data.value === undefined || shownRead.data.value === undefined) return undefined
+      const entryOf = (period: { start: string; end: string }) => entryIn(schema, repeats, entriesOf(sec.key), period)
+      // This week: online, or entered as a draft (planned or not) that is not online yet (P-9).
+      const now = entryOf(runningPeriod(repeats, schema.week, s.today.value))
+      const parts = [t(!now ? 'period.thisMissing' : now.state === 'draft' ? 'period.thisNotOnline' : 'period.thisOnline')]
+      // Next week: entered when it is online or planned to go online by its first day; else a draft (P-9).
+      const next = nextPeriod(repeats, schema.week, s.today.value)
+      const coming = entryOf(next)
+      const plannedByStart = coming?.publishAt !== undefined && coming.publishAt <= dayStartIn(next.start, schema.timeZone)
+      if (coming) parts.push(t(coming.state !== 'draft' || plannedByStart ? 'period.nextEntered' : 'period.nextDraft'))
+      return { text: parts.join(' '), due: !!state?.due, hours: false }
+    }
     const line = state?.line
     const text = line ? statusText(sec.brick, line, !!listings.value[sec.key]?.more) : null
     if (!text) return undefined
@@ -329,7 +304,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     return status
   }
   /** A brick that can have a status line: a skeleton holds its place while sites.today loads. */
-  const canHaveLine = (brick: Brick) => !!brick.status || brick.kind === 'collection' || (brick.kind === 'single' && !!weeklyTask(brick))
+  const canHaveLine = (brick: Brick) => !!brick.status || brick.kind === 'collection'
 
   // The person's own proposals (proposals.mine), rendered on the server so "Wartet auf dich" comes with the first
   // paint: each section says what of theirs waits for approval; a rejection is a tile with "Korrigieren" and a note in
@@ -374,12 +349,11 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
       flag,
       flagIsHours,
       flagTexts: flag && !flagIsHours ? flagTexts(sec.brick, flag) : [],
-      week: sec.brick.kind === 'single' ? weekState(sec.key, sec.brick) : undefined,
       waiting: own.waiting,
       rejected: own.rejected,
       listing: listings.value[sec.key]!,
       rows: shownRead.data.value !== undefined ? 'ready' : loadError.value ? 'unknown' : 'loading',
-      due: isDue(sec.key, sec.brick),
+      due: isDue(sec.key),
       split: sec.split,
     }]
   })))
@@ -409,7 +383,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
   return {
     isTimed, withTasks, shownBricks, shownRead, entriesOf, singleOf,
     sections, cards, views, listings, rowTarget, showExpired, expand, timing,
-    todayFlag, flagTexts, plannedNow, weekState,
+    todayFlag, flagTexts,
     statusRead, stateOf, isDue, statusOf, reviewRead,
     ownRead, ownOf, ownLine, ownWhen, fixTask,
     openable, createTaskOf, localRows,

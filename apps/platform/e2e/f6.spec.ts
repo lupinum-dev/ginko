@@ -144,7 +144,11 @@ test.describe('Dateien', () => {
     await open(page, '/s/restaurant/files')
     await uploadPdf(page, pdf)
 
+    // Lunch is a collection with an entry per week: the newest week's entry takes the PDF.
     await open(page, '/s/restaurant/all/lunch')
+    await page.locator('main ol > li').first().getByRole('link').click()
+    await page.waitForURL(/\/s\/restaurant\/all\/lunch\/[^/]+$/)
+    const entryPage = new URL(page.url()).pathname
     await pickFromLibrary(page, pdf)
     await publishNow(page)
     const entryLink = page.getByRole('link', { name: pdf })
@@ -153,8 +157,8 @@ test.describe('Dateien', () => {
     await open(page, '/s/restaurant/files')
     await page.getByRole('button', { name: pdf }).click()
     const panel = details(page)
-    // A single is named by its brick's label (D82).
-    await expect(panel.getByRole('link', { name: 'Mittagsmenü', exact: true })).toBeVisible()
+    // The entry is named by its title, the server's label of the week (`entryLabel`).
+    await expect(panel.getByRole('link', { name: /^Woche ab \d{2}\.\d{2}\.\d{4}$/ })).toBeVisible()
     const download = panel.getByRole('link', { name: 'Herunterladen' })
     await expect(download).toHaveAttribute('href', oldUrl!)
     await panel.locator('input[type=file]').setInputFiles({ name: `ersatz-${pdf}`, mimeType: 'application/pdf', buffer: pdfBytes(`neu ${pdf}`) })
@@ -162,7 +166,7 @@ test.describe('Dateien', () => {
     const newUrl = await download.getAttribute('href')
 
     // The entry that used it links the new file; the file keeps its name and is still in use, not in the trash.
-    await open(page, '/s/restaurant/all/lunch')
+    await open(page, entryPage)
     await expect(page.getByRole('link', { name: pdf })).toHaveAttribute('href', newUrl!)
     await open(page, '/s/restaurant/files')
     await openView(page, 'Papierkorb')
@@ -264,13 +268,13 @@ test.describe('Dateien', () => {
 /** The words of the Studio that the tests read, in both languages (packages/ginko-studio/i18n, ginko-server/i18n, the gastro preset). */
 const WORDS = {
   de: {
-    locale: 'de-DE', lunchTask: 'Mittagsmenü dieser Woche', tuesday: 'Dienstag', dish: 'Gericht', rightAgain: 'Ja, stimmt', send: 'Zur Prüfung senden', sent: 'Zur Freigabe gesendet.',
+    locale: 'de-DE', lunchTask: 'Mittagsmenü dieser Woche', tuesday: 'Dienstag', dish: 'Gericht', rightAgain: 'Ja, stimmt', send: 'Für diese Woche zur Prüfung senden', sent: /Die Woche vom .+ ist zur Freigabe gesendet\./,
     reviewLink: 'Prüfen (1 zu prüfen)', approve: 'Freigeben', approved: 'Freigegeben. Auf der Website in etwa einer Minute.', nothingWaits: 'Nichts wartet auf deine Entscheidung.',
     search: 'Suche und Aktionen', rowChanged: /Kürbisgulasch/, waiting: 'Wartet auf Freigabe', palettePlaceholder: 'Einträge und Bereiche suchen …',
     approvedByYou: 'Freigabe: Du',
   },
   en: {
-    locale: 'en-US', lunchTask: 'This week’s lunch menu', tuesday: 'Tuesday', dish: 'Dish', rightAgain: 'Yes, correct', send: 'Send for review', sent: 'Sent for approval.',
+    locale: 'en-US', lunchTask: 'This week’s lunch menu', tuesday: 'Tuesday', dish: 'Dish', rightAgain: 'Yes, correct', send: 'Send this week for review', sent: /The week of .+ is sent for approval\./,
     reviewLink: 'Review (1 to review)', approve: 'Approve', approved: 'Approved. On the website in about a minute.', nothingWaits: 'Nothing waits for your decision.',
     search: 'Search and actions', rowChanged: /Kürbisgulasch/, waiting: 'Waiting for approval', palettePlaceholder: 'Search entries and areas…',
     approvedByYou: 'Approval: You',
@@ -364,8 +368,8 @@ for (const lang of ['de', 'en'] as const) {
       // The review link no longer counts anything waiting (its name is "Prüfen (1 zu prüfen)" while one waits).
       await expect(ownerPage.getByRole('link', { name: /(zu prüfen|to review)\)$/ })).toHaveCount(0)
 
-      // Live: the lunch task shows the dish now. From Saturday "this week" is the next work week, and the task edits the
-      // week planned ahead (lunchPlans) instead of the lunch entry, so the dish is read back through the same task.
+      // Live: the lunch task shows the dish now. The task finds the week's entry by its period (from Saturday the next
+      // work week, `early: 'afterWorkdays'`), so the dish is read back through the same task.
       await open(ownerPage, '/s/restaurant')
       await ownerPage.getByRole('heading', { level: 2 }).first().waitFor()
       await ownerPage.getByRole('button', { name: w.lunchTask }).click()

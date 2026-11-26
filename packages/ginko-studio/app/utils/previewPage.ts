@@ -1,6 +1,6 @@
 // Which page of the site the preview opens for an entry of a brick without a page of its own (no `route`): the page the
-// brick names in `preview` (the menu for a dish), else the page of the brick it plans (a planned lunch week shows on
-// the lunch page), else the start page. Nothing is concluded from the brick's key.
+// brick names in `preview` (the menu for a dish), else the page of the single whose status reads it (hour plans show
+// where the hours are), else the start page. Nothing is concluded from the brick's key.
 import type { Locale } from '@lupinum/ginko'
 import { textIn, type Schema } from '@lupinum/ginko/internal'
 
@@ -11,8 +11,8 @@ export function previewPageOf(schema: Schema, brickKey: string, locale: Locale):
     seen.add(key)
     const brick: Schema['bricks'][string] | undefined = schema.bricks[key]
     if (brick?.preview !== undefined) return schema.pages[brick.preview]?.[locale] ?? startPage(schema, locale)
-    // A plan shows on the page of what it plans: lunch weeks on the lunch page, hour plans where the hours are.
-    key = brick?.kind === 'collection' && brick.plans ? brick.plans.brick : plannedBy(schema, key)
+    // A plan shows on the page of what it plans: hour plans where the hours are.
+    key = plannedBy(schema, key)
   }
   return startPage(schema, locale)
 }

@@ -6,7 +6,7 @@ import schema from '#ginko/schema'
 import { defineOgImage, ogTemplate } from '#ginko/og'
 import { useSchemaOrg } from '#ginko/schema-org'
 import {
-  applyDefaults, breadcrumbs, factText, navTree, neighbors, shownBundle, organizationLd, ORGANIZATION_TYPES, query, seoHead, todayIn, weekInfo, websiteLd, withCountry, withAbsoluteImages,
+  applyDefaults, breadcrumbs, factText, navTree, neighbors, periodEntries, shownBundle, organizationLd, ORGANIZATION_TYPES, query, seoHead, todayIn, weekInfo, websiteLd, withCountry, withAbsoluteImages,
   type Brick, type BrickValue, type Bundle, type BundleItem, type Locale, type NavNode, type Query, type QueryResult, type SeoImage, type SiteInput, type WeekInfo,
 } from '../../internal.ts'
 import { withUrl, type GinkoPublicConfig } from './shared.ts'
@@ -120,15 +120,20 @@ export function useGinkoWeek(): WeekInfo {
 
 /**
  * The content of one brick: `{ data, fallback }` for a single, `{ items }` for a collection.
- * Collections contain only the entries shown today (`showUntil`), in order.
+ * Collections contain only the entries shown today (`showUntil`), in order. A collection with `repeats` also has
+ * `current` and `next`: the entry of the running period and of the one after it, by the site's today, so an open tab
+ * turns at midnight.
  */
 export function useGinko<K extends BrickKey>(brick: K): ComputedRef<BrickValue<Bricks[K]>> {
   const bundle = useVisibleBundle()
+  const today = useGinkoToday()
   return computed(() => {
     const value = bundle.value.bricks[brick]
     const def = schema.bricks[brick] as Brick | undefined
-    if (value?.kind === 'collection' && def) {
-      return { items: def.kind === 'collection' && def.route ? withUrl(value.items, bundle.value.locale, bundle.value.mainLocale) : value.items } as BrickValue<Bricks[K]>
+    if (value?.kind === 'collection' && def?.kind === 'collection') {
+      const items = def.route ? withUrl(value.items, bundle.value.locale, bundle.value.mainLocale) : value.items
+      const periods = def.repeats ? periodEntries(def.repeats, schema.week, today.value, items) : {}
+      return { items, ...periods } as BrickValue<Bricks[K]>
     }
     // The bundle is checked against this schema on load (bundleFits), so its brick has this shape.
     return value as unknown as BrickValue<Bricks[K]>

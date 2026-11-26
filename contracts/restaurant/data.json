@@ -128,7 +128,84 @@
   ],
   "lunch": [
     {
-      "id": "lunch",
+      "id": "week-2026-10-12",
+      "order": 1,
+      "data": {
+        "weekOf": "2026-10-12",
+        "days": {
+          "mo": {
+            "dish": {
+              "de": "Gulaschsuppe mit Gebäck"
+            },
+            "price": {
+              "amount": 1090
+            },
+            "allergens": [
+              "A",
+              "L"
+            ]
+          },
+          "tu": {
+            "dish": {
+              "de": "Krautfleckerl mit Speck"
+            },
+            "price": {
+              "amount": 1590
+            },
+            "allergens": [
+              "A",
+              "L",
+              "M"
+            ]
+          },
+          "we": {
+            "dish": {
+              "de": "Topfenknödel mit Zwetschkenröster"
+            },
+            "price": {
+              "amount": 1150
+            },
+            "allergens": [
+              "A",
+              "C",
+              "G"
+            ]
+          },
+          "th": {
+            "dish": {
+              "de": "Gebratene Forelle mit Mandelbutter"
+            },
+            "price": {
+              "amount": 1490
+            },
+            "allergens": [
+              "D",
+              "G",
+              "H"
+            ]
+          },
+          "fr": {
+            "dish": {
+              "de": "Spinatknödel mit brauner Butter"
+            },
+            "price": {
+              "amount": 1250
+            },
+            "allergens": [
+              "A",
+              "C",
+              "G"
+            ]
+          }
+        },
+        "note": {
+          "de": "Alle Gerichte inklusive Beilagensalat."
+        }
+      }
+    },
+    {
+      "id": "week-2026-10-05",
+      "order": 2,
       "data": {
         "weekOf": "2026-10-05",
         "days": {
@@ -199,14 +276,6 @@
         },
         "note": {
           "de": "Alle Gerichte inklusive Beilagensalat."
-        }
-      },
-      "prints": {
-        "days.ldmo000000.dish": {
-          "en": "f63ff006bd6bb784e14bcaf07f6be56fe57fe734f68e2dbbd6274e0bfeff11e3"
-        },
-        "days.ldth000000.dish": {
-          "en": "de1fddf061780233f6bc69309535bf3f4ee41053cbca1af870d699f435a79510"
         }
       }
     }
@@ -399,6 +468,36 @@
         ],
         "veg": "vegetarian"
       }
+    },
+    {
+      "id": "menu-spargel",
+      "order": 9,
+      "data": {
+        "category": "mains",
+        "name": {
+          "de": "Spargel mit Sauce hollandaise"
+        },
+        "price": {
+          "amount": 1890
+        },
+        "allergens": [
+          "C",
+          "G"
+        ],
+        "veg": "vegetarian",
+        "onMenu": false
+      },
+      "changes": [
+        {
+          "from": "2027-04-15",
+          "until": "2027-06-15",
+          "yearly": true,
+          "name": "Spargelzeit",
+          "set": {
+            "onMenu": true
+          }
+        }
+      ]
     }
   ],
   "events": [
@@ -639,84 +738,6 @@
           "su": {
             "closed": true
           }
-        }
-      }
-    }
-  ],
-  "lunchPlans": [
-    {
-      "id": "plan-kw42",
-      "order": 1,
-      "data": {
-        "weekOf": "2026-10-12",
-        "days": {
-          "mo": {
-            "dish": {
-              "de": "Gulaschsuppe mit Gebäck"
-            },
-            "price": {
-              "amount": 1090
-            },
-            "allergens": [
-              "A",
-              "L"
-            ]
-          },
-          "tu": {
-            "dish": {
-              "de": "Krautfleckerl mit Speck"
-            },
-            "price": {
-              "amount": 1590
-            },
-            "allergens": [
-              "A",
-              "L",
-              "M"
-            ]
-          },
-          "we": {
-            "dish": {
-              "de": "Topfenknödel mit Zwetschkenröster"
-            },
-            "price": {
-              "amount": 1150
-            },
-            "allergens": [
-              "A",
-              "C",
-              "G"
-            ]
-          },
-          "th": {
-            "dish": {
-              "de": "Gebratene Forelle mit Mandelbutter"
-            },
-            "price": {
-              "amount": 1490
-            },
-            "allergens": [
-              "D",
-              "G",
-              "H"
-            ]
-          },
-          "fr": {
-            "dish": {
-              "de": "Spinatknödel mit brauner Butter"
-            },
-            "price": {
-              "amount": 1250
-            },
-            "allergens": [
-              "A",
-              "C",
-              "G"
-            ]
-          }
-        },
-        "note": {
-          "de": "Alle Gerichte inklusive Beilagensalat."
         }
       }
     }

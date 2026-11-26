@@ -133,30 +133,6 @@ describe('calendar dates, times and ranges (SPEC 2.2, 2.3)', () => {
   })
 })
 
-describe('a week start (lunch.weekOf, lunchPlans.weekOf)', () => {
-  const sundayFirst: Schema = { ...schema, week: { firstDay: 'su', workdays: ['su', 'mo', 'tu', 'we', 'th', 'fr'] } }
-  // Wrong behaviour caught: a lunch week saved as a Thursday is stored and never shows, because the site looks for the
-  // week that starts on the week's first day.
-  it.each([
-    ['lunch', 'a Monday', schema, '2026-10-12', []],
-    ['lunch', 'a Thursday', schema, '2026-10-15', [['weekOf', 'NOT_WEEK_START']]],
-    ['lunchPlans', 'a Monday', schema, '2026-10-12', []],
-    ['lunchPlans', 'a Thursday', schema, '2026-10-15', [['weekOf', 'NOT_WEEK_START']]],
-    ['lunchPlans', 'a Sunday on a Sunday-first site', sundayFirst, '2026-10-11', []],
-    ['lunchPlans', 'a Monday on a Sunday-first site', sundayFirst, '2026-10-12', [['weekOf', 'NOT_WEEK_START']]],
-  ] as const)('%s: %s', async (brick, _name, s, weekOf, expected) => {
-    // The six workdays of a Sunday-first site are Sunday to Friday: the lunch week has a row for each.
-    const days = s === sundayFirst ? { su: { dish: { de: 'Gulasch' }, allergens: [] }, ...(lunch().days as object) } : lunch().days
-    expect(pairs((await validate(s, brick, lunch({ weekOf, days }), check('create'))).errors)).toEqual(expected)
-  })
-
-  // Wrong behaviour caught: an old week stored mid-week blocks every later save that does not touch the week.
-  it('a save of the days only warns about a stored mid-week start', async () => {
-    const result = await validate(schema, 'lunch', lunch({ weekOf: '2026-10-15' }), check('patch', new Set(['days'])))
-    expect([pairs(result.errors), pairs(result.warnings)]).toEqual([[], [['weekOf', 'NOT_WEEK_START']]])
-  })
-})
-
 describe('numbers and money (SPEC 2.2, 2.3)', () => {
   // Wrong behaviour caught: a value between two steps (14.5 with step 1) or outside min/max is saved.
   it.each([
@@ -579,7 +555,7 @@ describe('the draft check (D115): well formed to be stored, not complete', () =>
     ['MARKDOWN', 'warns', 'kit', { ...base, body: { de: '::nope' } }, ['body.de', 'MARKDOWN']],
     ['DUPLICATE: a doubled value in a unique column', 'warns', 'kit', { ...base, rows: [row('aaaaaaaaaa', 'A'), row('bbbbbbbbbb', 'A')] }, ['rows', 'DUPLICATE']],
     ['TIME_ORDER (a rule across fields)', 'warns', 'kit', { ...base, at: '14:00', until: '11:30' }, ['until', 'TIME_ORDER']],
-    ['NOT_WEEK_START (a rule across fields)', 'warns', 'lunch', lunch({ weekOf: '2026-10-15' }), ['weekOf', 'NOT_WEEK_START']],
+    ['NOT_PERIOD_START (a rule across fields)', 'warns', 'lunch', lunch({ weekOf: '2026-10-15' }), ['weekOf', 'NOT_PERIOD_START']],
   ] as const)('%s: %s', async (_name, verdict, brick, data, issue) => {
     const { errors, warnings } = await draft(data as Record<string, unknown>, brick)
     if (verdict === 'refuses') expect(pairs(errors)).toContainEqual(issue)

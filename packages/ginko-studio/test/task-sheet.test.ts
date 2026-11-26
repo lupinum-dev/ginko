@@ -22,7 +22,7 @@ vi.stubGlobal('useConvexAuth', () => ({ user: ref({ id: 'u1' }) }))
 vi.stubGlobal('useConvexConnectionState', () => ({ isConnected: ref(true) }))
 vi.stubGlobal('useConvex', () => ({ query: async () => null }))
 // The writes record what the form sends.
-const ops = { opId: () => crypto.randomUUID(), createEntry: vi.fn(async () => ({ entry: 'new1' })), saveEntry: vi.fn(async () => ({ rev: 2 })) }
+const ops = { opId: () => crypto.randomUUID(), createEntry: vi.fn(async () => ({ entry: 'new1' })), saveEntry: vi.fn(async () => ({ rev: 2 })), restoreEntry: vi.fn(async () => true) }
 vi.stubGlobal('useOps', () => ops)
 
 /**
@@ -114,6 +114,7 @@ afterEach(() => {
   toasts.length = 0
   ops.createEntry.mockClear()
   ops.saveEntry.mockClear()
+  ops.restoreEntry.mockClear()
 })
 
 // Wrong behaviour caught (J4): a failed refresh of the prefill, long after the form loaded, replaced every field with
@@ -1697,6 +1698,8 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     ['one year or longer', 1, 366, 'Sommer', 'sheet-until', catalog.dated.yearlyTooLong],
     ['"Gilt ab" more than a year back', -400, 20, 'Sommer', 'sheet-starts-on', catalog.dated.startsTooFarBack],
     ['a name longer than 60', 1, 30, 'x'.repeat(61), 'sheet-name', catalog.dated.nameTooLong.replace('{max}', '60')],
+    // Round O4: a pasted right-to-left override would turn the notice around.
+    ['a name with a right-to-left override', 1, 30, 'Winter\u202eevil', 'sheet-name', catalog.dated.nameControl],
     // Round N2: on a day in late 2027, so 29 February 2028 lies inside the year ahead.
     ['29 February alone', '2028-02-29', '2028-02-29', 'Schalttag', 'sheet-until', catalog.dated.yearlyLeapDay],
   ] as const)('%s: nothing is saved; the field has the focus and says why', async (_case, from, until, name, focus, message) => {
@@ -1790,6 +1793,9 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
 
   // Row "same start again", holds. Wrong behaviour caught: the switch of a holding season can be switched off (the paper
   // keeps it: no "only this year"), with no word why; or the save sends a one-off change.
+  // Round O6: the sentence names where the change can be cancelled, by the label the navigation shows (the sheet has no
+  // "Änderung aufheben").
+  const LOCKED = 'Diese Änderung gilt gerade und kommt jedes Jahr wieder. Das lässt sich jetzt nicht ausschalten; aufheben kannst du sie unter „Inhalte“.'
   test('"Bearbeiten" on a holding season: the switch stays on, a sentence says why; the save keeps yearly', async () => {
     datedRows.value = [row({ id: 'd2', from: inDays(-5), until: inDays(20), holds: true })]
     const wrapper = mountTask(0)
@@ -1797,7 +1803,7 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     await flushPromises()
     await wrapper.findAll('button').find((b) => b.text() === 'Bearbeiten')!.trigger('click')
     await flushPromises()
-    expect([checked(wrapper), wrapper.get('#sheet-yearly').attributes('disabled') !== undefined, wrapper.text().includes(catalog.dated.yearlyWhileHolding), value(wrapper, '#sheet-name')]).toEqual(['true', true, true, 'Sommer'])
+    expect([checked(wrapper), wrapper.get('#sheet-yearly').attributes('disabled') !== undefined, wrapper.text().includes(LOCKED), value(wrapper, '#sheet-name')]).toEqual(['true', true, true, 'Sommer'])
     await wrapper.get('#sheet-until').setValue(inDays(30))
     await press(wrapper, footer(wrapper)[0]!)
     await flushPromises()
@@ -1849,6 +1855,74 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     await flushPromises()
     expect([wrapper.text().includes(catalog.dated.nothingChanged), sent().map((s) => [s.fields, s.from, s.until, s.yearly, s.name])])
       .toEqual([false, [[{}, inDays(10), inDays(40), true, 'Sommer']]])
+    wrapper.unmount()
+  })
+
+  // Round O1(b). Wrong behaviour caught: a season on a dish that is on the menu anyway (no stored `onMenu`, the field's
+  // default is true) is planned without a word, though it changes nothing on the website; or the hint shows for a dish
+  // that is off the menu, or reads a missing value without the default; or it blocks the press.
+  test.each<[string, Record<string, unknown>, boolean, boolean]>([
+    ['no stored value, default true', {}, true, true],
+    ['stored off', { onMenu: false }, true, false],
+    ['stored on', { onMenu: true }, false, true],
+    ['no stored value, no default', {}, false, false],
+  ])('a task with only fixed values, %s: the "already holds" hint shows when every fixed value holds', async (_case, data, withDefault, hint) => {
+    const fields = { ...brick.fields, onMenu: { ...brick.fields.onMenu!, ...(withDefault ? { default: true } : {}) } }
+    const wrapper = mount(TaskSheet, {
+      props: { site: 'cafe', brickKey: 'items', brick: { ...brick, fields }, task: brick.tasks![3]!, main: 'de', locales: ['de'], schema: seasons, entry: { ...stored, data: { ...stored.data, ...data } } as never },
+      global: { stubs: { GinkoField: FieldStub } },
+      attachTo: document.body,
+    })
+    answer({ data: {} })
+    await flushPromises()
+    const text = 'Das gilt für diesen Eintrag schon jetzt (Auf der Karte: ja). Auf der Website ändert sich dadurch nichts, solange das so bleibt.'
+    expect(wrapper.text().includes(text)).toBe(hint)
+    await typeSeason(wrapper, inDays(10), inDays(40))
+    await press(wrapper, footer(wrapper)[0]!)
+    await flushPromises()
+    expect(sent().map((s) => [s.fields, s.from, s.until])).toEqual([[{}, inDays(10), inDays(40)]])
+    wrapper.unmount()
+  })
+
+  // Round O5. The input of a dated sheet holds days, which a save of the form alone does not send. Wrong behaviour
+  // caught: the removed entry's sheet offers "Wiederherstellen und speichern" that saves nothing (or sends the values
+  // without their days), or bare "Veröffentlichen" and "Speichern" that do nothing; or a restore loses the typed days.
+  test.each([['a task with only fixed values', 3], ['a season price', 0]] as const)('%s, entry removed while the days are typed: only "Wiederherstellen" and "Verwerfen"; a restore saves nothing and keeps the days', async (_case, task) => {
+    localStorage.clear()
+    const wrapper = mountTask(task)
+    await (task === 0 ? ready(wrapper) : (answer({ data: {} }), flushPromises()))
+    await typeSeason(wrapper, inDays(10), inDays(40))
+    await wrapper.setProps({ removed: true, mayRestore: true })
+    await flushPromises()
+    const buttons = () => wrapper.findAll('button').map((b) => b.text()).filter(Boolean)
+    expect(buttons()).toEqual([catalog.entry.gone.restore, catalog.entry.gone.discard, catalog.entry.cancel])
+    await wrapper.findAll('button').find((b) => b.text() === catalog.entry.gone.restore)!.trigger('click')
+    await flushPromises()
+    expect([ops.restoreEntry.mock.calls.map((c) => (c as unknown[])[3]), ops.saveEntry.mock.calls.length]).toEqual([[catalog.entry.gone.restoredNotSaved], 0])
+    await wrapper.setProps({ removed: false })
+    await flushPromises()
+    expect([value(wrapper, '#sheet-starts-on'), value(wrapper, '#sheet-until'), checked(wrapper), footer(wrapper)[0]]).toEqual([inDays(10), inDays(40), 'true', `Jedes Jahr ${short(inDays(10))} bis ${short(inDays(40))} veröffentlichen`])
+    wrapper.unmount()
+  })
+
+  // Round O5, the Keep. Wrong behaviour caught: the restore-only mode reaches a sheet without days, whose banner
+  // button then restores without saving the typed value.
+  test('a sheet without days, entry removed: "Wiederherstellen und speichern" restores and saves the input', async () => {
+    localStorage.clear()
+    const task = { id: 'price', label: 'Preis ändern', kind: 'edit' as const, fields: ['price'], pick: true }
+    const wrapper = mount(TaskSheet, {
+      props: { site: 'cafe', brickKey: 'items', brick: { ...brick, tasks: [task] }, task, main: 'de', locales: ['de'], schema: seasons, entry: stored as never },
+      global: { stubs: { GinkoField: FieldStub } },
+      attachTo: document.body,
+    })
+    await ready(wrapper)
+    await wrapper.setProps({ removed: true, mayRestore: true })
+    await flushPromises()
+    // Convex shows the restored entry before the restore resolves (useEntryForm.restoreAndSave).
+    ops.restoreEntry.mockImplementationOnce(async () => { await wrapper.setProps({ removed: false }); return true })
+    await wrapper.findAll('button').find((b) => b.text() === catalog.entry.gone.restoreAndSave)!.trigger('click')
+    await flushPromises()
+    expect([ops.restoreEntry.mock.calls.length, sent().map((s) => s.fields)]).toEqual([1, [{ price: '9,90' }]])
     wrapper.unmount()
   })
 

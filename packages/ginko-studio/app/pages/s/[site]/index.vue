@@ -4,7 +4,6 @@
      writes. Generic: nothing here knows the restaurant. -->
 <script setup lang="ts">
 import { provide } from 'vue'
-import { resolveToken, weekInfo, weeklyTask, workWeekOf } from '@lupinum/ginko/internal'
 import type { Entry } from '../../../composables/useSiteData'
 import { useTodayAreas, type TodayFlag } from '../../../composables/useTodayAreas'
 import { taskRef, titleOf, type Task } from '../../../utils/content'
@@ -17,6 +16,7 @@ import TodayCard from '../../../components/today/TodayCard.vue'
 import TodayVerdict from '../../../components/today/TodayVerdict.vue'
 import TodayWaiting, { type Tile } from '../../../components/today/TodayWaiting.vue'
 import { TODAY } from '../../../components/today/context'
+import { earlierOf, entryIn, periodOfTask, repeatsOf } from '../../../utils/periods'
 
 definePageMeta({ layout: 'site' })
 
@@ -25,39 +25,37 @@ const s = await useSiteData()
 useHead(() => ({ title: t('site.title.quick', { site: s.site.value?.name ?? t('site.fallback.site') }) }))
 const ops = useOps(s.slug)
 const areas = useTodayAreas(s)
-const { sections, cards, views, entriesOf, singleOf, plannedNow, ownRead, ownLine, ownWhen, fixTask, waiting, verdict, loadError } = areas
+const { sections, cards, views, entriesOf, singleOf, ownRead, ownLine, ownWhen, fixTask, waiting, verdict, loadError } = areas
 
 // An owner or admin without quick tasks has nothing to do here: Content is the place.
 watchEffect(() => {
   if (s.schema.value && !sections.value.length && s.isManager.value) navigateTo(`/s/${s.slug.value}/all`, { replace: true })
 })
 
-// The open sheet: a task, and for edit tasks the entry; `reopen` is a rejected own proposal it starts from.
-const open = ref<{ key: string; task: Task; entryId?: string; reopen?: string } | null>(null)
+// The open sheet: a task, and for edit tasks the entry; `reopen` is a rejected own proposal it starts from. A period task
+// (`repeats`) carries its period, the entry it found there, and the earlier entry a new period copies (`copyId`, null for
+// none); `adopted`: the sheet took over the entry someone made meanwhile and stays open while it loads.
+const open = ref<{ key: string; task: Task; entryId?: string; reopen?: string; period?: { start: string; end: string }; copyId?: string | null; adopted?: boolean } | null>(null)
 /** The open task's entry, live: the sheet sees changes others save meanwhile, and keeps it when someone removes it (N1). */
 const openRead = useConvexQuery(api.entries.get, () => (open.value?.entryId ? { site: s.slug.value, entry: open.value.entryId } : 'skip'))
 const { entry: openEntry, removed: openRemoved } = useKeptEntry(
   () => open.value?.entryId,
   () => { const e = openRead.data.value; return e && !e.deleted && e._id === open.value?.entryId ? e : undefined },
 )
+/** The earlier entry a new period starts from, whole (the Today list holds slim rows). */
+const copyRead = useConvexQuery(api.entries.get, () => (open.value?.copyId ? { site: s.slug.value, entry: open.value.copyId } : 'skip'))
+const copyEntry = computed(() => {
+  // No copy (another task, an entry exists, no earlier one): null; still loading: undefined, and the sheet waits.
+  if (!open.value?.copyId) return null
+  const e = copyRead.data.value
+  return e && !e.deleted && e._id === open.value?.copyId ? e : undefined
+})
 /** A create task points out a new entry that is already there (same title, still on the website). */
 const twinRead = useConvexQuery(api.entries.titles, () => (open.value?.task.kind === 'create' && s.schema.value?.bricks[open.value.key]?.kind === 'collection' ? { site: s.slug.value, brick: open.value.key, language: locale.value } : 'skip'))
 const existing = computed(() => {
   const brick = open.value ? s.schema.value?.bricks[open.value.key] : undefined
   if (!brick || !twinRead.data.value) return undefined
   return twinRead.data.value.filter((e) => e.until === undefined || e.until >= s.today.value).map((e) => e.title ?? shownLabel(brick.label, s.main.value))
-})
-/** A new planned week starts from the entry the website shows this week: the week planned for it, else the single when it is this week's. */
-const copyFrom = computed(() => {
-  const o = open.value
-  const schema = s.schema.value
-  const brick = o && schema ? schema.bricks[o.key] : undefined
-  if (!o || o.task.kind !== 'create' || brick?.kind !== 'collection' || !brick.plans) return undefined
-  const plan = plannedNow(brick.plans.brick)
-  if (plan) return plan.entry._id
-  const single = singleOf(brick.plans.brick)
-  const weekly = weeklyTask(schema!.bricks[brick.plans.brick]!)
-  return single && weekly && single.data[weekly.field] === workWeekOf(s.today.value, weekInfo(schema!.week)) ? single._id : undefined
 })
 const picking = ref<{ key: string; task: Task } | null>(null)
 // The pick list groups by a choice field and shows prices, so it reads the entries of its one brick while open: slim
@@ -73,40 +71,26 @@ watch([open, picking], ([sheet, pick]) => {
   nextTick(() => { if (button.isConnected) button.focus() })
 })
 
-/**
- * "Nächste Woche planen" when that week is planned already: the person's task `edit` on that plan. A second plan for
- * the same week would never show (the server refuses it).
- */
-function planOfWeek(key: string, task: Task): { task: Task; entry: Entry } | undefined {
-  const schema = s.schema.value!
-  const brick = schema.bricks[key]!
-  if (task.kind !== 'create' || brick.kind !== 'collection' || !brick.plans) return undefined
-  const token = task.prefill?.[brick.plans.field]
-  const week = typeof token === 'string' ? resolveToken(token, schema.timeZone, schema.week) : undefined
-  const edit = sections.value.find((x) => x.key === key)?.tasks.find((t) => t.id === 'edit')
-  const entry = week && entriesOf(key).find((e) => e.state !== 'draft' && e.data[brick.plans!.field] === week)
-  return edit && entry ? { task: edit, entry } : undefined
-}
-
 /** Remembers what started a sheet: the given element (the "⋯" trigger of a menu item), else the focused one. */
 function launchedFrom(el?: HTMLElement) {
   if (el) launcher = el
   else if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) launcher = document.activeElement
 }
 
+/** A week's task waits for the entries: before them its sheet would open as an empty week without last week's copy. */
+const waits = (task: Task) => task.kind === 'period' && areas.shownRead.data.value === undefined
+
 function start(key: string, task: Task, from?: HTMLElement) {
+  if (waits(task)) return
   launchedFrom(from)
   const brick = s.schema.value!.bricks[key]!
-  const planned = planOfWeek(key, task)
-  if (planned) {
-    open.value = { key, task: planned.task, entryId: planned.entry._id }
-    return
-  }
-  // "This week" while a planned week covers it: the same task edits that planned week (the one the website shows),
-  // not the single's own fields, which would save without showing anywhere. The server allows it with this task.
-  const plan = task.kind === 'edit' && brick.kind === 'single' ? plannedNow(key, task) : undefined
-  if (plan) {
-    open.value = { key, task, entryId: plan.entry._id }
+  const repeats = repeatsOf(brick)
+  if (task.kind === 'period' && repeats) {
+    // The period as the server will read it at the press; its entry, else the newest earlier one to copy.
+    const schema = s.schema.value!
+    const period = periodOfTask(schema, repeats, task, s.today.value)
+    const entry = entryIn(schema, repeats, entriesOf(key), period)
+    open.value = { key, task, period, entryId: entry?._id, copyId: entry || !repeats.copyLast ? null : earlierOf(schema, repeats, entriesOf(key), period)?._id ?? null }
     return
   }
   if (task.kind === 'remove' || (task.kind === 'edit' && brick.kind === 'collection')) {
@@ -258,7 +242,7 @@ function stoppedChangeId(row: object): string | undefined {
 provide(TODAY, reactive({
   slug: s.slug, main: s.main, isManager: s.isManager, today: s.today, timeZone: computed(() => s.schema.value?.timeZone ?? 'UTC'),
   removing, lifting, entriesOf, isTimed: areas.isTimed,
-  start, openRow, remove: removeEntry, lift, showExpired: areas.showExpired, expand: areas.expand,
+  start, waits, openRow, remove: removeEntry, lift, showExpired: areas.showExpired, expand: areas.expand,
 }))
 </script>
 
@@ -282,7 +266,7 @@ provide(TODAY, reactive({
 
     <!-- An edit task opens once its entry is here, so the form starts from the stored values. -->
     <TaskSheet
-      v-if="open && s.schema.value && (!open.entryId || openEntry)"
+      v-if="open && s.schema.value && (!open.entryId || openEntry || open.adopted) && copyEntry !== undefined"
       :site="s.slug.value"
       :brick-key="open.key"
       :brick="s.schema.value.bricks[open.key]!"
@@ -295,9 +279,11 @@ provide(TODAY, reactive({
       :removed="openRemoved"
       :may-restore="s.isManager.value || !!sections.find((x) => x.key === open!.key)?.remove"
       :existing="existing"
-      :copy-from="copyFrom"
       :reopen="open.reopen"
       :approval="!s.isManager.value && open.task.needsApproval === true"
+      :period="open.period"
+      :copy-from="copyEntry"
+      @entry="(id) => { if (open) Object.assign(open, { entryId: id, adopted: true }) }"
       @close="open = null"
     />
     <EntryRemoveDialog
