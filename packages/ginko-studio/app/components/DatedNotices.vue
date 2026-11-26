@@ -48,6 +48,7 @@ const notices = computed(() => (data.value ?? []).map((c) => ({
   question: c.yearly ? 'dated.cancelYearlyQuestion' as const : c.holds ? 'dated.endQuestion' as const : 'dated.cancelQuestion' as const,
   mayCancel: c.mayCancel,
   mayMove: c.mayMove,
+  stopped: !!c.stopped,
   text: textOf(c),
   since: !c.stopped && c.changedSince.length ? t('dated.changedSince', { fields: names(c.changedSince) }) : '',
   line: c.stopped ? undefined : datedLine(active.value, active.value.find((r) => r.id === c.id)!, { t, format, currency: props.currency }),
@@ -128,7 +129,7 @@ function moveDays(n: Notice) {
 
 <template>
   <div v-if="notices.length" class="grid gap-2" data-test="dated-notices">
-    <div v-for="n in notices" :key="n.id" class="grid gap-2 rounded-md bg-warning/10 px-3 py-2.5" role="status" :data-notice="n.id">
+    <div v-for="n in notices" :key="n.id" class="grid gap-2 rounded-md bg-warning/10 px-3 py-2.5" role="status" :data-notice="n.id" :data-stopped="n.stopped || undefined">
       <p class="font-semibold text-warning [overflow-wrap:anywhere]">{{ n.text }}</p>
       <p v-if="n.since" class="text-sm text-warning">{{ n.since }}</p>
       <p v-if="n.line" class="text-sm text-warning" :data-test="n.line.test">{{ n.line.text }}</p>

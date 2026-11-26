@@ -458,12 +458,23 @@
     },
     "status": {
       "draft": "Entwurf",
-      "onlineFrom": "Online ab {when}",
-      "expired": "abgelaufen am {date}",
       "ended": "vorbei",
       "until": "bis {date}",
       "untilToday": "bis heute",
-      "noEnd": "ohne Ablauf"
+      "noEnd": "ohne Ablauf",
+      "online": "Online",
+      "planned": "Geplant für {when}",
+      "changes": "Änderungen nicht veröffentlicht",
+      "changesFrom": "Änderungen ab {when}",
+      "changesBetween": "Änderungen {from} bis {until}",
+      "changesAsked": "Änderungen warten auf ein Ja",
+      "publishAsked": "Wartet auf ein Ja",
+      "unpublishAsked": "Offline nehmen wartet auf ein Ja",
+      "removeAsked": "Entfernen wartet auf ein Ja",
+      "endsOn": "Bis {date}",
+      "notPublished": "Nicht veröffentlicht",
+      "changeStopped": "Änderung nicht übernommen",
+      "expired": "Beendet am {date}"
     },
     "quick": {
       "nothingForYou": "Für dich gibt es hier noch keine Aufgaben. Frag die Person, die dich eingeladen hat, nach den passenden Rechten.",
@@ -757,6 +768,14 @@
       "goesLive": "Geht online {date}",
       "all": "Alle Entwürfe in Inhalte",
       "changesSince": "Unveröffentlichte Änderungen seit {date}"
+    },
+    "action": {
+      "publish": "Änderungen veröffentlichen",
+      "day": "Tag ändern",
+      "look": "Ansehen",
+      "withdraw": "Anfrage zurücknehmen",
+      "end": "Enddatum ändern",
+      "fix": "Beheben"
     }
   },
   "editor": {

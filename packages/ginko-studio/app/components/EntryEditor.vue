@@ -401,15 +401,37 @@ const activeTab = ref('')
 watch(() => mainGroups.value, (list) => { if (!list.some((g) => g.id === activeTab.value)) activeTab.value = list[0]?.id ?? '' }, { immediate: true })
 // A fact's panel ("In Praxis ändern") opens the entry at one field (`?field=price`): its tab shows and it gets the focus.
 const wantedField = String(useRoute().query.field ?? '')
-onMounted(() => {
-  if (!wantedField || !Object.hasOwn(props.brick.fields, wantedField)) return
-  const group = mainGroups.value.find((g) => g.fields.some(([key]) => key === wantedField))
+function focusField(field: string) {
+  if (!Object.hasOwn(props.brick.fields, field)) return
+  const group = mainGroups.value.find((g) => g.fields.some(([key]) => key === field))
   if (tabbed.value && group) activeTab.value = group.id
   nextTick(() => {
-    const control = document.getElementById(`f-${wantedField}`)
+    const control = document.getElementById(`f-${field}`)
     control?.scrollIntoView({ block: 'center' })
     control?.focus({ preventScroll: true })
   })
+}
+onMounted(() => { if (wantedField) focusField(wantedField) })
+// The first action of a list row (`?do=`, R6): the editor opens the publish panel, or puts the focus where the person
+// acts: the end field, the notice of a change ("Tag ändern"), or what stopped. The notices load after the form, so the
+// focus waits for them (up to five seconds).
+const wantedDo = String(useRoute().query.do ?? '')
+let doTimer: ReturnType<typeof setTimeout> | undefined
+function focusWhenShown(selector: string, left = 50) {
+  const target = document.querySelector<HTMLElement>(selector)
+  if (target) {
+    target.scrollIntoView({ block: 'center' })
+    target.focus({ preventScroll: true })
+  } else if (left > 0) doTimer = setTimeout(() => focusWhenShown(selector, left - 1), 100)
+}
+onBeforeUnmount(() => clearTimeout(doTimer))
+onMounted(() => {
+  const end = props.brick.kind === 'collection' ? props.brick.showUntil?.field : undefined
+  if (wantedDo === 'publish' || (wantedDo === 'day' && scheduledAt.value)) {
+    if (publishable.value) openPublish()
+  } else if (wantedDo === 'end' && end) focusField(end)
+  else if (wantedDo === 'day') focusWhenShown('[data-test="dated-notices"] [data-notice]:not([data-stopped]) [id$="-open"]')
+  else if (wantedDo === 'fix') focusWhenShown('#entry-stopped, [data-test="dated-notices"] [data-notice][data-stopped] [id$="-open"]')
 })
 const groupHasIssue = (g: FieldGroup) => g.fields.some(([key]) => issues.value.some((i) => i.path === key || i.path.startsWith(`${key}.`)))
 // In another language, a tab whose fields miss a translation or hold an outdated one says so, like the language switch.

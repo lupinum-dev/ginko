@@ -458,12 +458,23 @@
     },
     "status": {
       "draft": "Draft",
-      "onlineFrom": "Online from {when}",
-      "expired": "expired on {date}",
       "ended": "ended",
       "until": "until {date}",
       "untilToday": "until today",
-      "noEnd": "no end date"
+      "noEnd": "no end date",
+      "online": "Online",
+      "planned": "Planned for {when}",
+      "changes": "Changes not published",
+      "changesFrom": "Changes from {when}",
+      "changesBetween": "Changes {from} to {until}",
+      "changesAsked": "Changes wait for a yes",
+      "publishAsked": "Waits for a yes",
+      "unpublishAsked": "Taking offline waits for a yes",
+      "removeAsked": "Removal waits for a yes",
+      "endsOn": "Until {date}",
+      "notPublished": "Not published",
+      "changeStopped": "Change did not take effect",
+      "expired": "Ended {date}"
     },
     "quick": {
       "nothingForYou": "There are no tasks for you here yet. Ask the person who invited you for the rights you need.",
@@ -757,6 +768,14 @@
       "goesLive": "Goes live {date}",
       "all": "All drafts in Content",
       "changesSince": "Unpublished changes since {date}"
+    },
+    "action": {
+      "publish": "Publish the changes",
+      "day": "Change the day",
+      "look": "Look at it",
+      "withdraw": "Take the request back",
+      "end": "Change the end date",
+      "fix": "Fix it"
     }
   },
   "editor": {

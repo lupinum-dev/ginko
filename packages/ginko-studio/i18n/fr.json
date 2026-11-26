@@ -458,12 +458,23 @@
     },
     "status": {
       "draft": "Brouillon",
-      "onlineFrom": "En ligne à partir du {when}",
-      "expired": "expiré le {date}",
       "ended": "terminé",
       "until": "jusqu’au {date}",
       "untilToday": "jusqu’à aujourd’hui",
-      "noEnd": "sans date de fin"
+      "noEnd": "sans date de fin",
+      "online": "En ligne",
+      "planned": "Prévu pour le {when}",
+      "changes": "Modifications non publiées",
+      "changesFrom": "Modifications à partir du {when}",
+      "changesBetween": "Modifications du {from} au {until}",
+      "changesAsked": "Les modifications attendent un oui",
+      "publishAsked": "Attend un oui",
+      "unpublishAsked": "La mise hors ligne attend un oui",
+      "removeAsked": "La suppression attend un oui",
+      "endsOn": "Jusqu’au {date}",
+      "notPublished": "Non publié",
+      "changeStopped": "La modification n’a pas pris effet",
+      "expired": "Terminé le {date}"
     },
     "quick": {
       "nothingForYou": "Il n’y a pas encore de tâches pour vous ici. Demandez à la personne qui vous a invité les droits dont vous avez besoin.",
@@ -757,6 +768,14 @@
       "goesLive": "En ligne le {date}",
       "all": "Tous les brouillons dans Contenu",
       "changesSince": "Modifications non publiées depuis {date}"
+    },
+    "action": {
+      "publish": "Publier les modifications",
+      "day": "Changer le jour",
+      "look": "Voir",
+      "withdraw": "Retirer la demande",
+      "end": "Changer la date de fin",
+      "fix": "Corriger"
     }
   },
   "editor": {

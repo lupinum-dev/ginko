@@ -160,7 +160,7 @@ test('a live entry with unpublished changes is marked but not greyed out like a 
   ], total: 2 })
   await flushPromises()
   const rows = wrapper.findAll('li[class*="group/row"]')
-  expect(rows.map((r) => [r.text().includes('Entwurf'), r.text().includes('Unveröffentlichte Änderungen'), r.attributes('data-dim')])).toEqual([
+  expect(rows.map((r) => [r.text().includes('Entwurf'), r.text().includes('Änderungen nicht veröffentlicht'), r.attributes('data-dim')])).toEqual([
     [true, false, 'true'],
     [false, true, undefined],
   ])
@@ -180,15 +180,15 @@ test('a change for a later day names its day; unpublished changes come first', a
   ], total: 2 })
   await flushPromises()
   const rows = wrapper.findAll('li[class*="group/row"]')
-  expect(rows.map((r) => [r.text().includes('Änderungen online ab Do., 5. März'), r.text().includes('Unveröffentlichte Änderungen'), r.attributes('data-dim')])).toEqual([
+  expect(rows.map((r) => [r.text().includes('Änderungen ab Do., 5. März'), r.text().includes('Änderungen nicht veröffentlicht'), r.attributes('data-dim')])).toEqual([
     [true, false, undefined],
     [false, true, undefined],
   ])
 })
 
-// Wrong behaviour caught (D113): an entry whose date passed with saved changes said "Unveröffentlichte Änderungen" and
-// was not greyed out, while the website no longer shows it; the row's one text follows what visitors see now.
-test('an entry that ended with unpublished changes shows that it ended', async () => {
+// Wrong behaviour caught (D113, R7): an entry whose date passed with saved changes reads as online and is not greyed
+// out, while the website no longer shows it; the first badge follows what visitors see now, the saved changes follow.
+test('an entry that ended with unpublished changes shows that it ended, then the changes', async () => {
   const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(ListPage) }) }), {
     global: { mocks: { shownLabel }, stubs },
   })
@@ -201,9 +201,9 @@ test('an entry that ended with unpublished changes shows that it ended', async (
   ], total: 3 })
   await flushPromises()
   const rows = wrapper.findAll('li[class*="group/row"]')
-  expect(rows.map((r) => [r.text().includes('abgelaufen am'), r.text().includes('Unveröffentlichte Änderungen'), r.attributes('data-dim')])).toEqual([
+  expect(rows.map((r) => [r.text().includes('Beendet am 14. Okt.'), r.text().includes('Änderungen nicht veröffentlicht'), r.attributes('data-dim')])).toEqual([
     [true, false, 'true'],
-    [true, false, 'true'],
+    [true, true, 'true'],
     [false, true, undefined],
   ])
 })
@@ -236,4 +236,32 @@ test('the line under the title of a list row is the value of listing.detail', as
   await flushPromises()
   const lines = wrapper.findAll('li[class*="group/row"]').map((row) => row.findAll('div.min-w-0 > span').map((span) => span.text()))
   expect(lines).toEqual([['9,00 CHF'], []])
+})
+
+// Wrong behaviour caught (R5, R6, R8): the Studio sorts the server's rows again (a stopped plan on page 1 drops down), a
+// row offers no way to act on what waits, or an action writes from the row instead of opening the editor.
+test('rows keep the server\'s order and each shows its first action as a link into the editor', async () => {
+  const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(ListPage) }) }), {
+    global: { mocks: { shownLabel }, stubs: { ...stubs, ProposalWithdraw: { props: ['proposal', 'label'], template: '<button class="withdraw" :data-proposal="proposal">{{ label }}</button>' } } },
+  })
+  await flushPromises()
+  list.error.value = undefined
+  answer({ rows: [
+    { _id: 'e1', title: 'Saibling', state: 'draft', dates: {}, gaps: [], stopped: { at: 1, reason: { code: 'failed' } } },
+    { _id: 'e2', title: 'Forelle', state: 'draft', dates: {}, gaps: [], publishAt: Date.parse('2026-10-20T07:00:00Z') },
+    { _id: 'e3', title: 'Hecht', state: 'live', dates: {}, gaps: [], requests: [{ id: 'p1', op: 'save', by: 'u2', at: 1 }] },
+    { _id: 'e4', title: 'Zander', state: 'draft', dates: {}, gaps: [] },
+    { _id: 'e5', title: 'Aal', state: 'live', dates: {}, gaps: [], pending: { since: 1 } },
+    { _id: 'e6', title: 'Barsch', state: 'live', dates: {}, gaps: [] },
+  ], total: 6 } as Parameters<typeof answer>[0])
+  await flushPromises()
+  const rows = wrapper.findAll('li[class*="group/row"]')
+  expect(rows.map((r) => [r.findAll('[class*="rounded"]').map((b) => b.text()).filter(Boolean).join(' · '), r.findAll('[data-test="row-action"]').map((a) => a.attributes('to'))[0] ?? null])).toEqual([
+    ['Nicht veröffentlicht', '/s/restaurant/all/dishes/e1?do=fix'],
+    ['Geplant für 20. Okt., 09:00', '/s/restaurant/all/dishes/e2?do=day'],
+    ['Online · Änderungen warten auf ein Ja', '/s/restaurant/review'],
+    ['Entwurf', null],
+    ['Online · Änderungen nicht veröffentlicht', '/s/restaurant/all/dishes/e5?do=publish'],
+    ['Online', null],
+  ])
 })

@@ -458,12 +458,23 @@
     },
     "status": {
       "draft": "Borrador",
-      "onlineFrom": "En línea a partir del {when}",
-      "expired": "caducado el {date}",
       "ended": "terminado",
       "until": "hasta {date}",
       "untilToday": "hasta hoy",
-      "noEnd": "sin fecha de fin"
+      "noEnd": "sin fecha de fin",
+      "online": "En línea",
+      "planned": "Planificado para el {when}",
+      "changes": "Cambios no publicados",
+      "changesFrom": "Cambios desde el {when}",
+      "changesBetween": "Cambios del {from} al {until}",
+      "changesAsked": "Los cambios esperan un sí",
+      "publishAsked": "Espera un sí",
+      "unpublishAsked": "Quitar de la web espera un sí",
+      "removeAsked": "La eliminación espera un sí",
+      "endsOn": "Hasta el {date}",
+      "notPublished": "No publicado",
+      "changeStopped": "El cambio no se aplicó",
+      "expired": "Terminado el {date}"
     },
     "quick": {
       "nothingForYou": "Todavía no tienes tareas aquí. Pide los permisos que necesitas a la persona que te invitó.",
@@ -757,6 +768,14 @@
       "goesLive": "Se publica el {date}",
       "all": "Todos los borradores en Contenido",
       "changesSince": "Cambios sin publicar desde {date}"
+    },
+    "action": {
+      "publish": "Publicar los cambios",
+      "day": "Cambiar el día",
+      "look": "Verlo",
+      "withdraw": "Retirar la solicitud",
+      "end": "Cambiar la fecha de fin",
+      "fix": "Corregirlo"
     }
   },
   "editor": {

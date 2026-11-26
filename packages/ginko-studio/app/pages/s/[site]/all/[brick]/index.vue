@@ -5,9 +5,9 @@ import { api } from '#convex/api'
 import { entryPeriod, shownUntil, statusOf, treeOf, type EntryStatus } from '@lupinum/ginko/internal'
 import { periodDays, repeatsOf } from '../../../../../utils/periods'
 import { useFreePeriods } from '../../../../../composables/useFreePeriods'
-import { formatDay, languageName, listingDetail } from '../../../../../utils/content'
+import { languageName, listingDetail } from '../../../../../utils/content'
+import { rowView } from '../../../../../utils/rowView'
 import type { ListSort } from '../../../../../components/SavedViews.vue'
-import { whenText } from '../../../../../utils/when'
 import { opErrorOf } from '../../../../../composables/useOps'
 import { useCrumbs } from '../../../../../composables/usePageHeader'
 import { Badge } from '@studio/components/ui/badge'
@@ -87,35 +87,35 @@ function rowStatus(row: Row): EntryStatus | undefined {
     ...(row.publishAt === undefined ? {} : { publishAt: row.publishAt }),
     ...(row.pending ? { unpublished: row.pending } : {}),
     ...(row.changes ? { changes: row.changes } : {}),
+    ...(row.stopped ? { stopped: row.stopped } : {}),
+    ...(row.requests ? { requests: row.requests } : {}),
   }, s.today.value, site.week)
 }
 
 /**
- * One text per row, from what visitors see now (`now`): "Draft" / "Online from …" for drafts; "expired on …" / "ended"
- * (daterange) for an entry that ended, also one with saved changes; "Unpublished changes" for an online entry with
- * saved changes; "Changes online from {day}" for one with a change waiting for a later day (the first; D131); "" for
- * an online entry. A row is grey when it is not online.
+ * The badges and the first action of each row (utils/rowView: R5, R11). An entry that ended names its last day, except a
+ * period or a date range, which is just over ("vorbei").
  */
-function status(row: Row): string {
+const views = computed(() => {
   const site = s.schema.value
   const b = brick.value
-  const st = rowStatus(row)
-  // The brick comes with the site's model, and the model with the site's zone, so "Online from" is never in another
-  // zone (D114).
-  if (!site || !b || !st) return ''
-  if (st.now === 'draft') {
-    const planned = st.waiting.find((w) => w.kind === 'planned')
-    return planned ? t('site.status.onlineFrom', { when: whenText(planned.at, site.timeZone, format) }) : t('site.status.draft')
+  const out = new Map<string, ReturnType<typeof rowView>>()
+  if (!site || !b) return out
+  const words = { t, format }
+  const overOnly = !!repeats.value || (b.kind === 'collection' && !!b.showUntil && b.fields[b.showUntil.field]?.type === 'daterange')
+  for (const row of rows.value) {
+    const st = rowStatus(row)
+    if (!st) continue
+    const endedOn = st.now === 'ended' && !overOnly ? shownUntil(b, row.dates, site.week) : undefined
+    out.set(row._id, rowView(st, { approver: s.isManager.value, timeZone: site.timeZone, ...(endedOn ? { endedOn } : {}) }, words))
   }
-  if (st.now === 'ended') {
-    // A period that is over is "vorbei", like a date range that ended.
-    if (repeats.value) return t('site.status.ended')
-    const until = shownUntil(b, row.dates, site.week)
-    return b.kind === 'collection' && b.showUntil && b.fields[b.showUntil.field]?.type === 'daterange' ? t('site.status.ended') : t('site.status.expired', { date: formatDay(until ?? '', format) })
-  }
-  if (st.waiting.some((w) => w.kind === 'unpublished')) return t('entry.status.changes')
-  const next = st.waiting.find((w) => w.kind === 'change')
-  return next?.kind === 'change' ? t('entry.status.changesFrom', { when: format.date(next.from, { weekday: 'short', day: 'numeric', month: 'short' }) }) : ''
+  return out
+})
+
+/** The row's first action as a list of none or one, for the template. */
+const actionsOf = (row: Row) => {
+  const action = views.value.get(row._id)?.action
+  return action ? [action] : []
 }
 
 const moving = ref(false)
@@ -176,18 +176,25 @@ const ops = useOps(s.slug)
       <template v-else>
         <ol class="m-0 list-none divide-y overflow-hidden rounded-xl border bg-card p-0 transition-opacity aria-busy:opacity-60" :aria-busy="loading || undefined">
           <!-- The title is the row's one link (its name is the title) and covers the row; badges and arrows sit above it. -->
-          <li v-for="(e, i) in rows" :key="e._id" class="group/row relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 min-[900px]:min-h-13 min-[900px]:py-2.5 hover:bg-foreground/[0.03] focus-within:bg-foreground/[0.03] sm:flex-nowrap" :data-dim="(rowStatus(e)?.now ?? 'online') !== 'online' || undefined">
+          <li v-for="(e, i) in rows" :key="e._id" class="group/row relative flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 min-[900px]:min-h-13 min-[900px]:py-2.5 hover:bg-foreground/[0.03] focus-within:bg-foreground/[0.03] min-[900px]:flex-nowrap" :data-dim="(rowStatus(e)?.now ?? 'online') !== 'online' || undefined">
             <div class="min-w-0 flex-1">
               <NuxtLink :to="`/s/${s.slug.value}/all/${key}/${e._id}`" class="line-clamp-2 font-medium text-foreground no-underline outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/80 focus-visible:after:ring-inset group-data-dim/row:font-normal group-data-dim/row:text-muted-foreground min-[900px]:text-sm">{{ rowTitle(e) }}</NuxtLink>
               <span v-if="listingDetail(brick, e.dates, s.main.value, { t, format, currency: currency() })" class="block text-[13px] text-muted-foreground tabular-nums">{{ listingDetail(brick, e.dates, s.main.value, { t, format, currency: currency() }) }}</span>
             </div>
-            <!-- Phones: badges move under the title so the name keeps the full width. -->
-            <div class="relative flex flex-wrap items-center gap-1.5 max-sm:order-last max-sm:basis-full sm:justify-end">
-              <Badge v-if="status(e)" variant="soft">{{ status(e) }}</Badge>
+            <!-- Below 900 px the badges and the first action move under the title, so two badges never squeeze the name. -->
+            <div class="relative flex flex-wrap items-center gap-1.5 max-[899px]:order-last max-[899px]:basis-full min-[900px]:justify-end">
+              <Badge v-for="b in views.get(e._id)?.badges ?? []" :key="b.text" :variant="b.tone">{{ b.text }}</Badge>
               <TranslationBadges
                 v-for="g in e.gaps" :key="g.locale" :locale="g.locale" :missing="g.missing" :outdated="g.outdated"
                 :to="`/s/${s.slug.value}/all/${key}/${e._id}?lang=${g.locale}`" :label="t('basics.translation.open', { title: rowTitle(e), language: languageName(g.locale, uiLocale) })"
               />
+              <!-- The first action (R5, R6): a border button when the row waits for a person, a plain one for a choice. -->
+              <template v-for="a in actionsOf(e)" :key="a.kind">
+                <ProposalWithdraw v-if="a.kind === 'withdraw'" :proposal="a.request" :label="a.label" />
+                <Button v-else as-child :variant="a.needed ? 'outline' : 'ghost'" class="h-11 min-[900px]:h-9" data-test="row-action">
+                  <NuxtLink :to="a.kind === 'review' ? `/s/${s.slug.value}/review` : `/s/${s.slug.value}/all/${key}/${e._id}?do=${a.do}`">{{ a.label }}</NuxtLink>
+                </Button>
+              </template>
             </div>
             <!-- Always in the row, after the badges: quiet until the row is hovered or focused. Laid over the row, they would
                  cover the last badge's link. -->
