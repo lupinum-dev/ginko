@@ -19,8 +19,8 @@ const AT = Date.parse('2026-11-26T08:00:00Z')
 const online = (...waiting: EntryStatus['waiting']): EntryStatus => ({ now: 'online', waiting })
 const draft = (...waiting: EntryStatus['waiting']): EntryStatus => ({ now: 'draft', waiting })
 const ended = (...waiting: EntryStatus['waiting']): EntryStatus => ({ now: 'ended', waiting })
-const owner = { approver: true, timeZone: 'Europe/Vienna' }
-const staff = { approver: false, timeZone: 'Europe/Vienna' }
+const owner: RowViewer = { approver: true, timeZone: 'Europe/Vienna', endField: true }
+const staff: RowViewer = { approver: false, timeZone: 'Europe/Vienna', endField: true }
 const link = (to: 'publish' | 'day' | 'end' | 'fix', label: string, needed = false): RowAction => ({ kind: 'open', do: to, label, needed })
 
 beforeEach(() => {
@@ -46,6 +46,8 @@ describe('rowView', () => {
     ['8b the same request, seen by another staff member', draft({ kind: 'request', id: 'p2', op: 'publish' }), staff, ['Wartet auf ein Ja'], undefined],
     ['9 a stopped plan', draft({ kind: 'stopped', at: AT, reason: { code: 'link', href: '/x' } }), owner, ['Nicht veröffentlicht'], link('fix', 'Beheben', true)],
     ['10 ended', ended(), { ...owner, endedOn: '2026-11-25' }, ['Beendet am 25. Nov.'], link('end', 'Enddatum ändern')],
+    // A week's entry ends with its week: there is no end field, so no button that would focus nothing.
+    ['a period entry ends with its week: no end button', online({ kind: 'ends', on: '2026-11-29' }), { ...owner, endField: false }, ['Online', 'Bis 29. Nov.'], undefined],
     ['R7 online with a change that did not take effect', online({ kind: 'stopped', at: AT, reason: { code: 'failed' }, change: { from: '2026-11-25', fields: ['price'] } }), owner, ['Online', 'Änderung nicht übernommen'], link('fix', 'Beheben', true)],
     ['R7 ended with changes not published: the end comes first', ended({ kind: 'unpublished', since: AT }), { ...owner, endedOn: '2026-11-25' }, ['Beendet am 25. Nov.', 'Änderungen nicht veröffentlicht'], link('end', 'Enddatum ändern')],
     ['R7 ended with a change, a period that is over', ended({ kind: 'change', from: '2026-12-01', fields: ['price'] }), owner, ['vorbei', 'Änderungen ab Di., 1. Dez.'], link('end', 'Enddatum ändern')],

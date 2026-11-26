@@ -102,12 +102,13 @@ const views = computed(() => {
   const out = new Map<string, ReturnType<typeof rowView>>()
   if (!site || !b) return out
   const words = { t, format }
+  const endField = b.kind === 'collection' && !!b.showUntil?.field
   const overOnly = !!repeats.value || (b.kind === 'collection' && !!b.showUntil && b.fields[b.showUntil.field]?.type === 'daterange')
   for (const row of rows.value) {
     const st = rowStatus(row)
     if (!st) continue
     const endedOn = st.now === 'ended' && !overOnly ? shownUntil(b, row.dates, site.week) : undefined
-    out.set(row._id, rowView(st, { approver: s.isManager.value, timeZone: site.timeZone, ...(endedOn ? { endedOn } : {}) }, words))
+    out.set(row._id, rowView(st, { approver: s.isManager.value, timeZone: site.timeZone, endField, ...(endedOn ? { endedOn } : {}) }, words))
   }
   return out
 })

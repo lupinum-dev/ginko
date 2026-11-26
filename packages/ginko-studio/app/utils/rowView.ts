@@ -26,6 +26,8 @@ export interface RowViewer {
   timeZone: string
   /** The last day an ended entry was shown; absent when the row says only that it is over (a period, a date range). */
   endedOn?: string
+  /** The brick has an end field to change (`showUntil.field`); a period entry ends with its period and has none. */
+  endField?: boolean
 }
 
 type Kind = Waiting['kind']
@@ -72,9 +74,9 @@ function actionOf(status: EntryStatus, first: Waiting | undefined, viewer: RowVi
     return first.mine ? { action: { kind: 'withdraw', request: first.id, label: t('site.action.withdraw') } } : {}
   }
   if (first?.kind === 'planned') return open('day', 'site.action.day')
-  if (status.now === 'ended') return open('end', 'site.action.end')
+  if (status.now === 'ended') return viewer.endField ? open('end', 'site.action.end') : {}
   if (first?.kind === 'unpublished') return open('publish', 'site.action.publish')
   if (first?.kind === 'change') return open('day', 'site.action.day')
-  if (first?.kind === 'ends') return open('end', 'site.action.end')
+  if (first?.kind === 'ends' && viewer.endField) return open('end', 'site.action.end')
   return {}
 }
