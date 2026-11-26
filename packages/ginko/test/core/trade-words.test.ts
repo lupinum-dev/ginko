@@ -31,6 +31,7 @@ const EXCEPTIONS: Exception[] = [
   { file: 'packages/ginko-server/convex/crons.ts', term: 'hour', until: 'stays', reason: CLOCK },
   { file: 'packages/ginko-server/convex/entries.ts', term: 'plans', until: 'cp3', reason: PLANS },
   { file: 'packages/ginko-server/convex/invites.ts', term: 'hour', until: 'stays', reason: CLOCK },
+  { file: 'packages/ginko-server/convex/lib/entries/reads.ts', term: 'plans', until: 'cp3', reason: PLANS },
   { file: 'packages/ginko-server/convex/lib/history.ts', term: 'hour', until: 'stays', reason: CLOCK },
   { file: 'packages/ginko-server/convex/lib/status.ts', term: 'hours', until: 'cp4', reason: RENDERER },
   { file: 'packages/ginko-server/convex/lib/status.ts', term: 'opening', until: 'cp4', reason: RENDERER },
