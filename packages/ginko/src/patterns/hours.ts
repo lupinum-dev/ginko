@@ -71,7 +71,8 @@ export function holidayOn(date: string, calendar: HolidaysOption): Holiday | und
   return calendarOf(calendar)(Number(date.slice(0, 4))).find((h) => h.date === date)
 }
 
-/** What decided a day: a closure (`closed`), an item of the list, a public holiday, a season (a change of `week`), the week. */
+/** What decided a day: a closure (`closed`), an item of the list, a public holiday, a season (a change of `week` with an end), the week (new hours for good
+ * that have come are the week). */
 export type HoursSource = 'closure' | 'exception' | 'holiday' | 'season' | 'week'
 export interface DayRule {
   closed: boolean
@@ -139,7 +140,8 @@ export function hoursOn(ctx: HoursContext, date: string): DayRule {
     return { ...ruleOfDay(base, 'holiday'), holiday: { de: holiday.de, en: holiday.en } }
   }
 
-  return ruleOfDay(week[weekdayOf(date)], by.week ? 'season' : 'week')
+  // A season is a change of the week with an end; new hours for good that have come are the normal week.
+  return ruleOfDay(week[weekdayOf(date)], by.week?.until !== undefined ? 'season' : 'week')
 }
 
 /** The 7 days from `monday`, each with what applies. */
