@@ -44,7 +44,7 @@ export default defineSite({
   },
   bricks: {
     // In the order of the Studio's Today page: the hours, the notices, the treatments and the team first.
-    // The usual week, closures such as the Christmas break, and closed on public holidays (content/hours.md). In the
+    // The usual week, closures such as a practice holiday, and closed on public holidays (content/hours.md). In the
     // Studio, Today shows today's hours, and "Closed today" is one task.
     hours: hours(),
     // Short lines at the top of every page ("The courtyard is closed for building work"), each until a date

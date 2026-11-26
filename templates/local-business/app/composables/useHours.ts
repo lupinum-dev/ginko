@@ -37,14 +37,14 @@ export function useHours() {
   const item = computed<HoursItem>(() => ({ data: data.value, upcoming: hours.value.upcoming, holding: hours.value.holding }))
   const ctx = computed<HoursContext>(() => ({ hours: item.value, today: today.value, country }))
 
-  const line = computed(() => hoursLine(data.value, { timeZone, now: new Date(now.value), holidays: calendarOfCountry(country) ?? 'none' }))
+  /** Today's opening spans (empty when closed). */
+  const todayRule = computed(() => hoursOn(ctx.value, today.value))
+  const line = computed(() => withReason(hoursLine(data.value, { timeZone, now: new Date(now.value), holidays: calendarOfCountry(country) ?? 'none' }), todayRule.value))
   const yesterday = computed(() => {
     const rule = hoursOn(ctx.value, plusDays(today.value, -1))
     return rule.closed ? [] : rule.times
   })
   const state = computed(() => hoursNow(line.value, clockIn(timeZone, now.value), locale.value, yesterday.value))
-  /** Today's opening spans (empty when closed). */
-  const todayRule = computed(() => hoursOn(ctx.value, today.value))
   /** The next day after today on which the place opens, within two weeks, with its first opening time. */
   const nextOpen = computed(() => {
     for (let i = 1; i <= 14; i++) {

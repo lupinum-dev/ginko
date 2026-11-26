@@ -1,7 +1,7 @@
 // Synced from templates/_features/hours/app/utils/hours.ts by `pnpm templates sync`. Edit the source, not this copy.
 // The rules behind "open now" without Vue or Nuxt: plain functions of dates, times and the hours line of `@lupinum/ginko/patterns`.
 // useHours and the components use them (auto-imported from app/utils/); tests import this file directly.
-import { spansText, type HoursLine, type Span } from '@lupinum/ginko/patterns'
+import { spansText, type DayRule, type HoursLine, type Span } from '@lupinum/ginko/patterns'
 
 /** `YYYY-MM-DD` plus `days`. */
 export function plusDays(date: string, days: number): string {
@@ -35,6 +35,14 @@ export type HoursNow =
   | { kind: 'over' }
   | { kind: 'closed', reason?: string, holiday?: { de: string, en: string } }
   | { kind: 'unknown' }
+
+/**
+ * `line` (from `hoursLine`, which reads today's values only) with the reason of a closure today: the name of its dated
+ * change, which `hoursOn` reads from the changes that hold (`rule`, today's).
+ */
+export function withReason(line: HoursLine, rule: DayRule): HoursLine {
+  return line.state === 'closed' && !line.holiday && rule.source === 'closure' && rule.reason ? { ...line, reason: rule.reason } : line
+}
 
 /**
  * Today's state at `clock` from the hours line of the patterns (`hoursLine`). A span that ends at or before it starts

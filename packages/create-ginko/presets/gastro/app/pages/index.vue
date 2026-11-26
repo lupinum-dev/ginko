@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { formatMoney } from '@lupinum/ginko'
-import { dishOn, timesOf, weekdayNames, type Weekday } from '@lupinum/ginko-preset-gastro'
+import { timesOf, weekdayNames, type Weekday } from '@lupinum/ginko-preset-gastro'
 
 const hours = useGinko('hours')
 // The week starts on Monday (`week` in ginko.config.ts).
 const days: Weekday[] = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su']
 const menu = useGinko('menu')
-const today = useGinkoToday()
 const { language } = useI18n()
-// A dish turned off with "onMenu" is left out; one sold out today stays, marked (dishOn).
-const dishes = computed(() => menu.value.items.map((i) => ({ ...i, ...dishOn(i.data, today.value) })).filter((i) => i.shown))
+// A dish turned off with "onMenu" is left out; one sold out today stays, marked. The values are today's, so a dish
+// marked "Gericht heute aus" in the Studio has `soldOut`.
+const dishes = computed(() => menu.value.items.filter((i) => i.data.onMenu !== false).map((i) => ({ ...i, soldOut: i.data.soldOut === true })))
 const categories = [['starters', 'Starters'], ['soups', 'Soups'], ['mains', 'Mains'], ['desserts', 'Desserts'], ['drinks', 'Drinks']] as const
 useGinkoSeo({ title: 'Menu and opening hours' })
 </script>
