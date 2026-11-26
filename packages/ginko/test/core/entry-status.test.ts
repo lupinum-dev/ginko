@@ -42,8 +42,12 @@ describe('statusOf', () => {
       { now: 'online', waiting: [{ kind: 'unpublished', since: AT }, { kind: 'request', id: 'p1', op: 'save', by: 'u2', at: AT, mine: true }] }],
     ['a draft with an open publish request of someone else, without name', events, { data: {}, state: 'draft', requests: [{ id: 'p2', op: 'publish' }] },
       { now: 'draft', waiting: [{ kind: 'request', id: 'p2', op: 'publish' }] }],
-    ['a draft whose publish request has a yes for a later time is planned', events, { data: {}, state: 'draft', requests: [{ id: 'p3', op: 'publish', by: 'u2', at: AT, yes: true }] },
-      { now: 'draft', waiting: [{ kind: 'planned', at: AT, by: 'u2', request: 'p3' }] }],
+    // F2: only a draft's publish request with a yes becomes `planned`, and without the asker; a yes on another request
+    // keeps it a request that says its time.
+    ['a draft whose publish request has a yes for a later time is planned, without a person', events, { data: {}, state: 'draft', requests: [{ id: 'p3', op: 'publish', by: 'u2', at: AT, yesAt: AT + 1 }] },
+      { now: 'draft', waiting: [{ kind: 'planned', at: AT + 1, request: true }] }],
+    ['a yes for a later time to take an online entry offline stays a request', menu, { data: {}, state: 'live', requests: [{ op: 'unpublish', yesAt: AT + 1 }] },
+      { now: 'online', waiting: [{ kind: 'request', op: 'unpublish', yesAt: AT + 1 }] }],
   ])('%s', (_, brick, entry, expected) => {
     expect(statusOf(brick, entry, TODAY, { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] })).toEqual(expected)
   })

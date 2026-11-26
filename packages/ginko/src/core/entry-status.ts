@@ -17,13 +17,17 @@ export type StopReason = { code: 'link'; href: string } | { code: 'invalid'; fie
 /** What a request asks for (`add` is a new entry: it has no row of its own to show it on). */
 export type RequestOp = 'publish' | 'unpublish' | 'save' | 'add' | 'remove'
 
-/** One thing that waits. `by` is a user id; a file entry and an imported plan have no person. */
+/**
+ * One thing that waits. `by` is a user id; a file entry and an imported plan have no person. A `planned` with
+ * `request` is a draft's publish request with a yes for a later time (R4, F2): the yes is given, the time is set, and
+ * nobody planned it in the editor, so it has no `by`.
+ */
 export type Waiting =
-  | { kind: 'planned'; at: Time; by?: string; request?: string }
+  | { kind: 'planned'; at: Time; by?: string; request?: true }
   | { kind: 'stopped'; at: Time; by?: string; reason: StopReason; change?: { from: Day; fields: string[] } }
   | { kind: 'unpublished'; by?: string; since: Time }
   | { kind: 'change'; from: Day; until?: Day; yearly?: true; name?: string; fields: string[]; by?: string }
-  | { kind: 'request'; id: string; op: RequestOp; by?: string; at?: Time; from?: Day; group?: string; mine?: true }
+  | { kind: 'request'; id?: string; op: RequestOp; by?: string; at?: Time; from?: Day; group?: string; mine?: true; yesAt?: Time }
   | { kind: 'ends'; on: Day }
 
 /**
@@ -47,10 +51,10 @@ export interface StatusInput {
   /** The entry's dated changes still to come (D117), waiting or stopped on their day (`stopped`, D103 reasons). */
   changes?: readonly { from: Day; until?: Day; yearly?: true; fields: string[]; by?: string; stopped?: { at: Time; reason: StopReason } }[]
   /**
-   * The entry's requests that wait: open ones, and ones with a yes for a later time (`yes`, a release member). `by` and
-   * `at` only when the reader may know who asked; `mine` when the reader asked.
+   * The entry's requests that wait: open ones, and ones with a yes for a later time (`yesAt`, a release member). `id`,
+   * `by`, `at` (when it was asked) and `from` only when the reader may know who asked; `mine` when the reader asked.
    */
-  requests?: readonly { id: string; op: RequestOp; by?: string; at?: Time; from?: Day; group?: string; mine?: true; yes?: true }[]
+  requests?: readonly { id?: string; op: RequestOp; by?: string; at?: Time; from?: Day; group?: string; mine?: true; yesAt?: Time }[]
 }
 
 /**
@@ -75,10 +79,13 @@ export function statusOf(brick: Brick, entry: StatusInput, today: Day, week: Sit
   return { now: 'online', waiting }
 }
 
-/** The requests of `entry` as waiting things, in the order given: an open one as `request`, one with a yes for a later time as `planned`. */
+/**
+ * The requests of `entry` as waiting things, in the order given. A draft's publish request with a yes for a later time
+ * is `planned` at that time (R4); every other request, also one with a yes (`yesAt`), stays a `request`.
+ */
 function requestsOf(entry: StatusInput): Waiting[] {
-  return (entry.requests ?? []).map(({ yes, ...r }): Waiting => (yes && r.at !== undefined
-    ? { kind: 'planned', at: r.at, ...(r.by ? { by: r.by } : {}), request: r.id }
+  return (entry.requests ?? []).map((r): Waiting => (r.yesAt !== undefined && r.op === 'publish' && entry.state === 'draft'
+    ? { kind: 'planned', at: r.yesAt, request: true }
     : { kind: 'request', ...r }))
 }
 
