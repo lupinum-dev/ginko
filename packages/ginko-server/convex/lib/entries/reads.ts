@@ -17,7 +17,7 @@ import { publicness } from '../publicness'
 import { stoppedChangeLines, stoppedLines } from '../stopped'
 import { taskFor } from '../agentTools'
 import { datedByBrick, datedOf, heldToday } from '../dated'
-import { editorEntry, editorEntryWithTranslation, entryLabel as labelOf, listRow, slimEntry, titleOf } from '../list'
+import { editorEntry, editorEntryWithTranslation, entryLabel as labelOf, listRow, rowRequest, slimEntry, titleOf, type Viewer } from '../list'
 import { stateOf, structuralBrick } from './checks'
 
 export const usedByArgs = { site: v.string(), entry: v.string() }
@@ -92,6 +92,17 @@ async function liveRowsOf(ctx: QueryCtx, site: Id<'sites'>, key: string, brick: 
   return sortEntries(brick, rows.map((row): StoredEntry => ({ id: row._id, order: row.order, data: row.data }))).map((stored) => byId.get(stored.id)!)
 }
 
+/** The requests of a brick that wait, by entry: open ones and release members with a yes for a later time, oldest first. Two index ranges. */
+async function waitingRequests(ctx: QueryCtx, site: Id<'sites'>, brick: string): Promise<Map<string, Doc<'proposals'>[]>> {
+  const range = (status: 'open' | 'scheduled') => ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', site).eq('status', status).eq('brick', brick)).collect()
+  const out = new Map<string, Doc<'proposals'>[]>()
+  for (const p of [...await range('open'), ...await range('scheduled')].sort((a, b) => a.createdAt - b.createdAt)) {
+    if (!p.entry) continue
+    out.set(p.entry, [...out.get(p.entry) ?? [], p])
+  }
+  return out
+}
+
 /** Rows a list shows at first and adds per "Show more". */
 export const LIST_PAGE = 50
 
@@ -124,7 +135,10 @@ export async function listHandler(ctx: QueryCtx, args: ObjectType<typeof listArg
   if (args.sort) rows = listSort(rows, brick, args.sort, schema.locales[0]!)
   const held = await pendingBySite(ctx, actor.site._id)
   const dated = await datedByBrick(ctx, actor.site._id, args.brick)
-  return { total: rows.length, rows: rows.slice(0, limit).map((row) => listRow(schema, args.brick, row, args.language, held.get(row._id), dated.get(row._id))) }
+  const requests = await waitingRequests(ctx, actor.site._id, args.brick)
+  const viewer: Viewer = { user: actor.user.id, approver: actor.role !== 'staff' }
+  const shown = rows.map((row) => ({ row, waits: { held: held.get(row._id), dated: dated.get(row._id), requests: requests.get(row._id)?.map((p) => rowRequest(p, viewer)) } }))
+  return { total: rows.length, rows: shown.slice(0, limit).map(({ row, waits }) => listRow(schema, args.brick, row, args.language, waits)) }
 }
 
 export const getArgs = { site: v.string(), entry: v.string() }
