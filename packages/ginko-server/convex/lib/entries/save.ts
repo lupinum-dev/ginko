@@ -1,7 +1,7 @@
 // `save`: an entry's fields from the form or a task, with every check of SPEC 4.1; a save with a day goes to datedSave.
 import type { Json, Locale } from '@lupinum/ginko'
-import { dataOn, isTranslatable, leavesOf, todayIn, treeFields, treeOf, validate, withPublishedOn, planDay, type Schema } from '@lupinum/ginko/internal'
-import { v, type ObjectType } from 'convex/values'
+import { dataOn, isTranslatable, leavesOf, todayIn, treeFields, treeOf, validate, withPublishedOn, planDay, type Schema, type ValidationResult } from '@lupinum/ginko/internal'
+import type { ObjectType } from 'convex/values'
 import type { Doc } from '../../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../../_generated/server'
 import { authorize, checkRev, entryOf, fail, idempotent, type Actor } from '../access'
@@ -14,86 +14,17 @@ import { translationNotes } from '../translation'
 import { checkNewFiles, checkNewLinks, commitEntry, lookupsFor, same } from '../write'
 import { asChanges, checkLabels, datedOf, dayStart, fieldNames, isHolding, refuseTaskWithoutDay, taskHasEnd, taskSet } from '../dated'
 import { entryLabel as labelOf } from '../list'
-import { localeDiffs } from '../diff'
 import { type Unchanged, brickOf, conflictAuthors, current, liveField, onlineErrors, refuseOnlineErrors, refuseSecondEntry, refuseUndatable, stateOf } from './checks'
 import { followName, foreignSlugs, moveSlugRows, rootsWith, writeFollowedName } from './names'
 import { saveDated } from './datedSave'
+import { saveArgs } from './args'
+import { saveMsg } from './lines'
 import { pickRoots, printsOf, savePending } from './pending'
-
-export const saveArgs = {
-  site: v.string(),
-  opId: v.string(),
-  task: v.optional(v.string()),
-  entry: v.string(),
-  baseRev: v.number(),
-  /** Root field → value in storage format, or null to remove an optional field. A list is one field. */
-  fields: v.record(v.string(), v.any()),
-  /** Replace translatable values only in this locale; required with `confirm`. */
-  locale: v.optional(v.string()),
-  /** Leaf paths whose outdated translation in `locale` stays as is and counts as fresh. */
-  confirm: v.optional(v.array(v.string())),
-  /** Ignored: the server words the history line itself (`saveMsg`). Still accepted so older callers keep working. */
-  sentence: v.optional(v.string()),
-  /**
-   * true: a save of a live entry goes online at once instead of waiting as unpublished changes (a task's
-   * "Veröffentlichen", an assistant asked to publish). Only the saved fields go; other unpublished ones keep waiting.
-   */
-  publish: v.optional(v.literal(true)),
-  /**
-   * A day (`YYYY-MM-DD`, after the site's today, within a year): the saved fields become a dated change of an online
-   * entry that starts on that day (D125); the entry and its unpublished changes stay as they are.
-   */
-  from: v.optional(v.string()),
-  /**
-   * With `from`: the last day of an exception. The fields lie over the entry's from `from` (today at the
-   * earliest) to `until` and are never written into it; the same two days join their row.
-   */
-  until: v.optional(v.string()),
-  /** With `until`: the holding exception this save edits (its end and values may change, its start may not). */
-  change: v.optional(v.string()),
-  /**
-   * With `until`: the exception comes back every year on the same days. `from` may then lie up to a year
-   * back; days whose time has passed this year wait for next year.
-   */
-  yearly: v.optional(v.literal(true)),
-  /** With `until`: the exception's name ("Sommer"), 1 to 60 characters, trimmed; not translated. */
-  name: v.optional(v.string()),
-}
 
 /** `save` for an actor already known: the platform's signed-in person, or the agent door's key (SPEC 16). */
 export async function saveAs(ctx: MutationCtx, actor: Actor, args: ObjectType<typeof saveArgs>) {
   checkRev(args.baseRev)
   return idempotent(ctx, actor, args, () => saveNow(ctx, actor, args))
-}
-
-/**
- * The languages a save changed when it changed only translations: the upper-case codes (as the diff tags them), or
- * undefined when it changed the main language or a field that has no languages.
- */
-function onlyTranslations(schema: Schema, brick: Schema['bricks'][string], roots: string[], before: Data, after: Data): string | undefined {
-  const main = schema.locales[0]!
-  const changed = new Set<string>()
-  for (const root of roots) {
-    if (!isTranslatable(brick.fields[root]!)) return undefined
-    for (const { locale } of localeDiffs(before[root] ?? null, after[root] ?? null)) changed.add(locale)
-  }
-  if (!changed.size || changed.has(main)) return undefined
-  return schema.locales.filter((l) => changed.has(l)).map((l) => l.toUpperCase()).join(', ')
-}
-
-/**
- * The history line of a save, built from what changed: "{brick}: {fields} changed" for a single,
- * "{fields} changed in “{title}”" for an entry, with the languages in brackets when only translations changed.
- * The field names are one label per locale, joined, so every reader gets their own language. The title is the
- * entry's before the save, like the Studio showed it.
- */
-export function saveMsg(schema: Schema, brick: Schema['bricks'][string], entry: Doc<'entries'>, roots: string[], after: Data, onlyConfirm: boolean): HistoryMsg {
-  if (onlyConfirm) return msg('history.translationConfirmed')
-  const fields = fieldNames(schema, entry.brick, roots)
-  const languages = onlyTranslations(schema, brick, roots, entry.data as Data, after)
-  if (brick.kind === 'single') return languages ? msg('history.changedSingleIn', { label: brick.label, fields, languages }) : msg('history.changedSingle', { label: brick.label, fields })
-  const title = labelOf(schema, entry.brick, entry.data as Data)
-  return languages ? msg('history.changedEntryIn', { fields, title, languages }) : msg('history.changedEntry', { fields, title })
 }
 
 /** Whether `id` names a dated change that holds now (a request that edits an offer names its row). */
@@ -110,7 +41,7 @@ async function holdingRow(ctx: QueryCtx, id: string): Promise<boolean> {
  */
 export async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<typeof saveArgs>, line?: HistoryMsg) {
   const entry = await entryOf(ctx, actor, input.entry)
-  const request = await requestOf(ctx, actor, input)
+  const request = await loadRequest(ctx, actor, input)
   const scope = await refuseRequest(ctx, actor, entry, request)
   if (request.args.from !== undefined) return await saveDated(ctx, actor, entry, scope.brick, request.args, request.args.from, entry.brick)
   const plan = await planSave(ctx, actor, entry, request, scope)
@@ -131,8 +62,12 @@ interface SaveRequest {
   today: string
 }
 
-/** The request as the save writes it: the refusals of its days and labels, a late yes, and the task's fixed values. */
-async function requestOf(ctx: MutationCtx, actor: Actor, input: ObjectType<typeof saveArgs>): Promise<SaveRequest> {
+/**
+ * The request as the save writes it, with a late yes and the task's fixed values merged in. Reads the task from the
+ * schema and, for a request that edits an offer (`change`), that row. Throws when the days or labels do not fit the
+ * task, a yes comes after an exception's end, or a fixed value is sent with another value.
+ */
+async function loadRequest(ctx: MutationCtx, actor: Actor, input: ObjectType<typeof saveArgs>): Promise<SaveRequest> {
   const schema = actor.site.schema as Schema
   const today = todayIn(schema.timeZone)
   // A task with an end saves only with both days, whoever calls it: its values lie over the entry for those days and
@@ -281,7 +216,7 @@ async function refuseInvalid(ctx: MutationCtx, actor: Actor, entry: Doc<'entries
 }
 
 /** The save writes the entry, or becomes a proposal when it needs a yes (SPEC 17). */
-async function writeSave(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, { args, lateDay }: SaveRequest, { brick, locale, held }: SaveScope, plan: SavePlan, warnings: unknown, line?: HistoryMsg) {
+async function writeSave(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, { args, lateDay }: SaveRequest, { brick, locale, held }: SaveScope, plan: SavePlan, warnings: ValidationResult['warnings'], line?: HistoryMsg) {
   const schema = actor.site.schema as Schema
   const { before, data, prints, changed, moved } = plan
   const onlyConfirm = Object.keys(args.fields).length === 0

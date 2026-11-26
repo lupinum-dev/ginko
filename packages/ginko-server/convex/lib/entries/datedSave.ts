@@ -1,6 +1,6 @@
 // A save with a day (`from`, with `until` an exception): the fields become a dated change of the online entry.
 import type { Brick, Json, Label, Locale } from '@lupinum/ginko'
-import { dataOn, doneToday, todayIn, type Schema } from '@lupinum/ginko/internal'
+import { dataOn, doneToday, taskShape, todayIn, type Schema } from '@lupinum/ginko/internal'
 import type { ObjectType } from 'convex/values'
 import type { Doc } from '../../_generated/dataModel'
 import type { MutationCtx } from '../../_generated/server'
@@ -9,10 +9,10 @@ import { mergeField, type Data } from '../content'
 import { msg, recorded } from '../history'
 import { needsProposal, propose } from '../policy'
 import { same } from '../write'
-import { asChanges, baseRows, checkDay, checkLabels, checkUntil, datedOf, dayStart, fieldNames, isHolding, isRowOf, planDated, hasDays, refuseTaskWithoutDay, rowLabels, savedTime, shownChanges, startsOn, taskOf, timeOf, writeDated, type DatedLine, type DatedPlan } from '../dated'
-import { entryLabel as labelOf } from '../list'
+import { asChanges, baseRows, checkDay, checkLabels, checkUntil, datedOf, fieldNames, isHolding, isRowOf, planDated, hasDays, refuseTaskWithoutDay, rowLabels, savedTime, shownChanges, startsOn, taskOf, timeOf, writeDated, type DatedLine, type DatedPlan } from '../dated'
 import { type Unchanged, stateOf } from './checks'
-import type { saveArgs } from './save'
+import type { saveArgs } from './args'
+import { datedWords } from './lines'
 
 /**
  * `save` with `from` (D125): the fields become a dated change of the online entry, merged into the change of that day.
@@ -83,7 +83,8 @@ export async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entr
  */
 function refuseDoneToday(schema: Schema, ref: string | undefined, entry: Doc<'entries'>, rows: readonly Doc<'datedChanges'>[]) {
   const task = ref === undefined ? undefined : taskOf(schema, ref)
-  if (!task) return
+  // Only a today-only task can do nothing today; the values of today are not computed for any other.
+  if (!task || taskShape(task).time !== 'today') return
   const today = todayIn(schema.timeZone)
   if (doneToday(task, dataOn(entry.data as Data, shownChanges(rows, today), today))) fail('INVALID', 'errors.alreadyToday')
 }
@@ -96,16 +97,4 @@ function savedLine(words: ReturnType<typeof datedWords>, fields: Label, ends: bo
   if (!ends) return msg('history.datedSaved', { ...words, fields })
   if (plan.yearly) return msg('history.datedSavedYearly', { title: words.title, what: plan.name ?? fields, day: words.day, until: words.until! })
   return msg('history.datedSavedUntil', { ...words, fields: plan.name ?? fields })
-}
-
-/**
- * The words of a dated save's history line and request: the fields it keeps in the change, not those it gave with their
- * online value; and the last day of an exception (`until`, as the first instant of that day).
- */
-export function datedWords(schema: Schema, entry: Doc<'entries'>, plan: DatedPlan) {
-  const kept = plan.roots.filter((r) => Object.hasOwn(plan.fields, r))
-  return {
-    title: labelOf(schema, entry.brick, entry.data as Data), fields: fieldNames(schema, entry.brick, kept.length ? kept : plan.roots), day: dayStart(plan.time.from, schema.timeZone),
-    ...(plan.time.until !== undefined ? { until: dayStart(plan.time.until, schema.timeZone) } : {}),
-  }
 }

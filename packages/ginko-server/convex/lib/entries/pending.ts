@@ -16,8 +16,8 @@ import { checkDay, datedOf, fieldNames, planDated, refuseTaskWithoutDay, writeDa
 import { entryLabel as labelOf } from '../list'
 import { brickOf, current, fieldOrder, lifeStateOf, refuseSecondEntry, refuseUndatable } from './checks'
 import { freeSlug, moveSlugRows, plainObject, textOf } from './names'
-import { datedWords } from './datedSave'
-import type { publishArgs } from './publishing'
+import type { publishArgs } from './args'
+import { datedWords } from './lines'
 
 export const printsOf = (p: Prints, root: string) => Object.fromEntries(Object.entries(p).filter(([leaf]) => underRoot(leaf, root)))
 
