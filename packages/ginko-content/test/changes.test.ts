@@ -218,6 +218,7 @@ $changes:
 
   // Slice 4, file form. Wrong behaviour caught: the read drops `yearly` or `name`, drops a yearly change after its first
   // time (it would never come back), or `ginko check` tells the owner to delete it as ended.
+  // The docs (Content from files, dated changes) show this file as their example.
   it('keeps a yearly change after its first time, with its name, and gives no "ended" warning for it', async () => {
     const summer = 'name: Suppe\nprice: 9\n$changes:\n  - from: 2026-06-01\n    until: 2026-08-31\n    yearly: true\n    name: Sommer\n    set: { price: 7 }\n'
     const r = await read({ 'content/menu/suppe.yml': summer })
