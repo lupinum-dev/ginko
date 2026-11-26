@@ -258,7 +258,7 @@ describe('2026-11-25-dated-changes (D130)', () => {
     }))
     expect([after.single.status, after.member.status, after.member.at]).toEqual(['open', 'scheduled', later])
     expect(after.lines).toMatchObject([{ actor: 'system', msg: { key: 'history.requestReopened', params: { at: later } } }])
-    expect(after.lines[0]!.sentence).toBe('Anfrage zu „Frittatensuppe“ wieder offen: Sie war für 20. Okt., 10:00 freigegeben. Wer freigeben darf, entscheidet sie neu.')
+    expect(after.lines[0]!.sentence).toBe('Anfrage zu „Frittatensuppe“ wieder offen: Sie hatte ein Ja für 20. Okt., 10:00. Wer Ja sagen darf, antwortet neu.')
   })
 
   // A3. Wrong behaviour caught: a time whose day had come (also one that passed between the deploy and the step) left

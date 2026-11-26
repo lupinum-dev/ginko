@@ -231,13 +231,13 @@ describe('own proposal', () => {
   const text = (wrapper: ReturnType<typeof mountEdit>, name = 'text') => (wrapper.get(`input[name="${name}"]`).element as HTMLInputElement).value
 
   // Wrong behaviour caught: after the prefill query stopped, "Deinen Vorschlag wieder öffnen" did nothing.
-  test('"Deinen Vorschlag wieder öffnen" puts the rejected values back in the form', async () => {
+  test('"Deine Anfrage wieder öffnen" puts the rejected values back in the form', async () => {
     ownProposal.value = proposal('rejected')
     const wrapper = mountEdit()
     answer({ data: { text: 'Gespeichert', note: 'Notiz' } })
     await flushPromises()
     expect(text(wrapper)).toBe('Gespeichert')
-    const reopen = wrapper.findAll('button').find((b) => b.text() === 'Deinen Vorschlag wieder öffnen')!
+    const reopen = wrapper.findAll('button').find((b) => b.text() === 'Deine Anfrage wieder öffnen')!
     await reopen.trigger('click')
     expect(text(wrapper)).toBe('Vorschlag')
     wrapper.unmount()
@@ -280,13 +280,13 @@ describe('own proposal', () => {
   })
 
   // Wrong behaviour caught: the reopened form started from the stored values of the time the sheet opened.
-  test('"Deinen Vorschlag wieder öffnen" lays the rejected values over the current stored ones', async () => {
+  test('"Deine Anfrage wieder öffnen" lays the rejected values over the current stored ones', async () => {
     ownProposal.value = proposal('rejected')
     const wrapper = mountEdit()
     answer({ data: { text: 'Gespeichert', note: 'Notiz' } })
     await flushPromises()
     await wrapper.setProps({ entry: entryOf('Gespeichert', 2, 'Neue Notiz') as never })
-    await wrapper.findAll('button').find((b) => b.text() === 'Deinen Vorschlag wieder öffnen')!.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Deine Anfrage wieder öffnen')!.trigger('click')
     expect(text(wrapper)).toBe('Vorschlag')
     expect(text(wrapper, 'note')).toBe('Neue Notiz')
     wrapper.unmount()
@@ -637,7 +637,7 @@ describe('"Gilt ab" of a task that asks for the day (D131)', () => {
     const wrapper = mountAsk()
     answer({ data: {} })
     await flushPromises()
-    await wrapper.findAll('button').find((b) => b.text() === 'Deinen Vorschlag wieder öffnen')!.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Deine Anfrage wieder öffnen')!.trigger('click')
     await flushPromises()
     const short = new Intl.DateTimeFormat('de', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
     expect([(wrapper.get('#sheet-starts-on').element as HTMLInputElement).value, footer(wrapper)[0]]).toEqual([day, `Ab ${short} veröffentlichen`])

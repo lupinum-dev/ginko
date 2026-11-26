@@ -299,10 +299,10 @@
       "near": "Cette entrée utilise {used} sur {limit}.",
       "over": "Cette entrée est trop volumineuse : {used} sur {limit}. Raccourcissez-la d’environ {over} pour l’enregistrer."
     },
-    "pending": "En attente d’approbation, envoyée le {when}. L’enregistrement remplace votre proposition.",
-    "pendingStale": "Votre proposition (envoyée le {when}) ne convient plus : quelqu’un a modifié cela depuis. Vous voyez ici l’état actuel.",
-    "pendingSame": "En attente d’approbation, envoyée le {when}. Votre saisie correspond de nouveau au site web : pour abandonner la proposition, retirez-la.",
-    "reopenProposal": "Rouvrir votre proposition",
+    "pending": "Attend un oui, envoyée le {when}. L’enregistrement remplace votre demande.",
+    "pendingStale": "Votre demande (envoyée le {when}) ne convient plus : quelqu’un a modifié cela depuis. Vous voyez ici l’état actuel.",
+    "pendingSame": "Attend un oui, envoyée le {when}. Votre saisie correspond de nouveau au site web : pour abandonner la demande, retirez-la.",
+    "reopenProposal": "Rouvrir votre demande",
     "shrunk": {
       "text": "« {field} » est beaucoup plus court qu’avant : {after} caractères au lieu de {before}.",
       "files": "{count, plural, one {# fichier} other {# fichiers}} de moins."
@@ -483,10 +483,10 @@
       "removeNamed": "Supprimer {title}",
       "allIn": "Tout voir dans « {brick} »",
       "showExpired": "Afficher les entrées terminées ({count})",
-      "waiting": "En attente d’approbation, envoyée le {when}.",
-      "rejected": "Non approuvé : « {reason} »",
+      "waiting": "Attend un oui, envoyée le {when}.",
+      "rejected": "La réponse a été non : « {reason} »",
       "fix": "Corriger",
-      "toReview": "{count, plural, one {# modification attend} other {# modifications attendent}} votre relecture",
+      "toReview": "{count, plural, one {# modification attend} other {# modifications attendent}} votre oui",
       "drafts": {
         "heading": "Pas encore enregistré",
         "titled": "« {title} » · {time}",
@@ -684,14 +684,14 @@
       "noneYet": "Aucune pour l’instant.",
       "revokedAt": ", révoquée le {when}",
       "revokeConfirm": "« {label} » ne pourra plus faire aucune modification ensuite.",
-      "reviewOn": "Les modifications attendent une approbation.",
-      "reviewOff": "Les modifications passent en ligne sans approbation.",
-      "reviewLikeYou": "Ce qui attend une approbation quand vous le faites l’attend aussi ici. Tout le reste passe en ligne sans approbation.",
+      "reviewOn": "Les modifications attendent un oui.",
+      "reviewOff": "Les modifications passent en ligne sans oui.",
+      "reviewLikeYou": "Ce qui attend un oui quand vous le faites l’attend aussi ici. Tout le reste passe en ligne sans oui.",
       "how": {
         "title": "Comment ça marche",
         "tasks": "Votre assistant peut faire exactement ce que vous pouvez faire ici, rien de plus.",
         "history": "Chaque modification apparaît dans l’historique avec la mention « via IA » et peut être annulée.",
-        "review": "Si une modification doit être validée, elle attend dans Relecture, comme les vôtres.",
+        "review": "Si une modification a besoin d’un oui, elle attend dans Relecture, comme les vôtres.",
         "assistants": "Fonctionne avec les assistants compatibles MCP, par exemple Claude, ChatGPT ou Cursor."
       }
     },
@@ -1163,19 +1163,19 @@
     "empty": "Rien n’attend votre décision.",
     "releases": "Mises à jour",
     "plannedAt": "planifié pour le {time}",
-    "approveRelease": "Approuver la mise à jour",
-    "releaseBlocked": "Une modification de cette mise à jour ne convient plus ; la mise à jour ne peut donc pas passer en ligne. Retirez cette modification de la mise à jour, puis approuvez de nouveau.",
+    "approveRelease": "Dire oui à la mise à jour",
+    "releaseBlocked": "Une modification de cette mise à jour ne convient plus ; la mise à jour ne peut donc pas passer en ligne. Retirez cette modification de la mise à jour, puis dites oui de nouveau.",
     "removeFromRelease": "Retirer de la mise à jour",
-    "releaseApproved": "Mise à jour approuvée. Sur le site web dans environ une minute.",
-    "approve": "Approuver",
-    "reject": "Refuser…",
-    "rejectConfirm": "Refuser",
-    "reason": "Pourquoi ? La personne qui a proposé la modification le verra.",
-    "mine": "Vous avez proposé ceci",
+    "releaseApproved": "Oui à la mise à jour. Sur le site web dans environ une minute.",
+    "approve": "Dire oui",
+    "reject": "Dire non…",
+    "rejectConfirm": "Dire non",
+    "reason": "Pourquoi ? La personne qui a fait la demande le verra.",
+    "mine": "Votre demande",
     "stale": "Ne convient plus",
-    "approved": "Approuvé.",
-    "rejected": "Refusé.",
-    "sent": "Envoyé pour approbation. Le propriétaire décide.",
+    "approved": "Vous avez dit oui.",
+    "rejected": "Vous avez dit non.",
+    "sent": "Envoyé. Cela attend un oui du propriétaire.",
     "diff": {
       "before": "Avant",
       "after": "Après",
@@ -1184,11 +1184,11 @@
     },
     "countOne": "1 modification attend votre décision.",
     "countMany": "{count} modifications attendent votre décision.",
-    "emptyHint": "Quand un membre de votre équipe ou une IA propose une modification, elle apparaît ici, la plus ancienne en premier.",
+    "emptyHint": "Quand un membre de votre équipe ou une IA demande une modification, elle apparaît ici, la plus ancienne en premier.",
     "queue": "Modifications à relire",
     "openEntry": "Ouvrir l’entrée",
-    "gone": "Cette modification a déjà été décidée ou retirée.",
-    "onlyReject": "Elle ne convient plus, donc elle ne peut qu'être refusée."
+    "gone": "Cette demande a déjà reçu une réponse ou a été retirée.",
+    "onlyReject": "Elle ne convient plus, donc la seule réponse possible est non."
   },
   "history": {
     "filter": {
@@ -1210,12 +1210,12 @@
     "revertChanges": "Cela modifie :",
     "reverted": "Retour à la version précédente effectué.",
     "alreadyThere": "C’est déjà la version actuelle.",
-    "waiting": "En attente d’approbation",
-    "withdraw": "Retirer",
-    "withdrawn": "Retiré.",
-    "notApproved": "Non approuvé",
-    "rejectedBy": "{who} l’a refusé : « {reason} »",
-    "rejectedByYou": "Vous l’avez refusé : « {reason} »",
+    "waiting": "Attend un oui",
+    "withdraw": "Retirer la demande",
+    "withdrawn": "Demande retirée.",
+    "notApproved": "La réponse a été non",
+    "rejectedBy": "{who} a dit non : « {reason} »",
+    "rejectedByYou": "Vous avez dit non : « {reason} »",
     "notLive": "Pas passé en ligne",
     "notLiveBecause": "Planifié pour le {when}. {reason}",
     "undoBlocked": {
@@ -1225,7 +1225,7 @@
     },
     "loadFailed": "L’historique n’a pas pu être chargé. Rechargez la page.",
     "fix": "Corriger",
-    "approval": "Approbation : {who}",
+    "approval": "Oui : {who}",
     "today": "Aujourd’hui",
     "yesterday": "Hier",
     "more": "Plus d’actions",
@@ -1267,7 +1267,7 @@
     "duplicate": {
       "menu": "Dupliquer",
       "done": "Copie créée comme brouillon.",
-      "sent": "Envoyé pour approbation."
+      "sent": "Envoyé. Cela attend un oui."
     },
     "history": {
       "ofEntry": "Historique de cette entrée"
@@ -1452,7 +1452,7 @@
     "takenThis": "{name} vient de saisir cette semaine.",
     "takenNext": "{name} vient de saisir la semaine prochaine.",
     "published": "La semaine du {days} est publiée.",
-    "sent": "La semaine du {days} est envoyée pour approbation. Le propriétaire décide.",
+    "sent": "La semaine du {days} est envoyée et attend un oui. Le propriétaire décide.",
     "thisMissing": "Cette semaine manque encore.",
     "thisOnline": "Cette semaine est en ligne.",
     "thisNotOnline": "Cette semaine est saisie, mais pas encore en ligne.",
@@ -1465,7 +1465,7 @@
     "removedThis": "{name} a supprimé l’entrée de cette semaine.",
     "removedNext": "{name} a supprimé l’entrée de la semaine prochaine.",
     "enterAgain": "Saisir à nouveau",
-    "pending": "En attente d’approbation, envoyée le {when}. Si vous envoyez à nouveau, cela remplace votre proposition.",
+    "pending": "Attend un oui, envoyée le {when}. Si vous envoyez à nouveau, cela remplace votre demande.",
     "turned": "La semaine a changé. Vous avez saisi ceci pour la semaine du {days}, pas pour la nouvelle.",
     "takeOver": "Les reprendre pour la nouvelle semaine",
     "pick": "Pour quelle semaine ?",
@@ -1494,7 +1494,7 @@
       "label": "Sur le site"
     },
     "nothingOnline": "Rien sur le site pour le moment.",
-    "rejectedNote": "{line} · Non approuvé, voir plus haut."
+    "rejectedNote": "{line} · La réponse a été non, voir plus haut."
   },
   "connect": {
     "title": "Connecter un site web",

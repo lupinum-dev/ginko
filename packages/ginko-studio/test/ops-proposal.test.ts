@@ -35,7 +35,7 @@ provideLastingOps()
 
 const ops = useOps({ value: 'demo' } as never)
 const proposal = { proposal: 'p1', status: 'open' }
-const sent = 'Sent for approval. The owner decides.'
+const sent = 'Sent. It waits for a yes from the owner.'
 
 // [path, mutation it calls, a normal result, the call, toasts of a normal result]
 const paths: [string, string, unknown, () => Promise<unknown>, number][] = [
@@ -110,7 +110,7 @@ test.each([
 })
 
 describe('writes that become proposals', () => {
-  test.each(paths)('%s: proposal says "Sent for approval", no Undo, no throw', async (_name, mutation, _normal, run) => {
+  test.each(paths)('%s: request says "Sent. It waits for a yes", no Undo, no throw', async (_name, mutation, _normal, run) => {
     mocks.toasts.length = 0
     mocks.results.set(mutation, proposal)
     await expect(run()).resolves.not.toThrow()

@@ -39,7 +39,7 @@ test('1. the cook enters this week from last week\'s copy; the owner says yes; t
   const monday = await day(cook.page, 'Montag').getByLabel('Gericht').inputValue()
   await setDish(cook.page, 'Dienstag', 'Rindsgulasch mit Semmelknödel')
   await sheet.getByRole('button', { name: 'Für diese Woche zur Prüfung senden', exact: true }).click()
-  await expect(toast(cook.page)).toContainText(/Die Woche vom .+ ist zur Freigabe gesendet\./)
+  await expect(toast(cook.page)).toContainText(/Die Woche vom .+ ist gesendet und wartet auf ein Ja\./)
   await cook.context.close()
 
   const owner = await pageAs(browser, 'owner', viewport, baseURL)
@@ -59,7 +59,7 @@ async function approveLunch(page: Page) {
   const row = page.locator('main ul[aria-label] > li[data-proposal]').filter({ hasText: /Mittagsmenü/ }).first()
   const toggle = row.getByRole('button').first()
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
-  await page.getByTestId('proposal-open').or(row).getByRole('button', { name: 'Freigeben', exact: true }).first().click()
+  await page.getByTestId('proposal-open').or(row).getByRole('button', { name: 'Ja sagen', exact: true }).first().click()
   await expect(toast(page)).toContainText('Freigegeben')
 }
 
@@ -136,7 +136,7 @@ test('3. two people enter the same week: one entry, and the second keeps the typ
   const week = await sheetOf(cook.page).locator('[data-test="period-line"]').innerText()
   await sheetOf(cook.page).getByRole('button', { name: 'Meine Eingaben behalten' }).click()
   await sheetOf(cook.page).getByRole('button', { name: 'Für diese Woche zur Prüfung senden', exact: true }).click()
-  await expect(toast(cook.page)).toContainText(/Die Woche vom .+ ist zur Freigabe gesendet\./)
+  await expect(toast(cook.page)).toContainText(/Die Woche vom .+ ist gesendet und wartet auf ein Ja\./)
   await cook.context.close()
 
   // One entry of the week, and after the yes it has the cook's Tuesday.

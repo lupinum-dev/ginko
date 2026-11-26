@@ -329,11 +329,11 @@ describe('own proposals on Schnell ändern', () => {
     own = { open: [proposal({ proposal: 'p2', brick: 'menu', entry: 'm1', task: 'menu.price', sentence: 'Preis von „Saibling“ geändert' })], rejected: [proposal({ status: 'rejected', reason: 'Bitte mit Preis.' })], notLive: [] }
     try {
       const wrapper = await page()
-      expect(wrapper.get('[data-test="own-waiting"]').text()).toBe('Preis von „Saibling“ geändert · Wartet auf Freigabe, eingereicht 15.10.2026, 10:00.')
+      expect(wrapper.get('[data-test="own-waiting"]').text()).toBe('Preis von „Saibling“ geändert · Wartet auf ein Ja, gesendet 15.10.2026, 10:00.')
       const rejected = wrapper.get('li[data-test="own-rejected"]')
-      expect(rejected.text()).toContain('Nicht freigegeben: „Bitte mit Preis.“')
+      expect(rejected.text()).toContain('Die Antwort war Nein: „Bitte mit Preis.“')
       // The tile has the action; the hours card keeps a note of it.
-      expect(wrapper.get('section[aria-labelledby="b-hours"] [data-test="own-rejected-note"]').text()).toBe('Hinweis von „Öffnungszeiten“ geändert · Nicht freigegeben, siehe oben.')
+      expect(wrapper.get('section[aria-labelledby="b-hours"] [data-test="own-rejected-note"]').text()).toBe('Hinweis von „Öffnungszeiten“ geändert · Die Antwort war Nein, siehe oben.')
       await rejected.get('button').trigger('click')
       expect(wrapper.get('[data-test="sheet"]').text()).toBe('hours.closedToday on hours1, reopen p1')
       wrapper.unmount()

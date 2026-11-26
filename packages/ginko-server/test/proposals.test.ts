@@ -258,7 +258,7 @@ describe('approving', () => {
     await s.ownerPrice(s.saibling, 1500)
     await s.as.owner.mutation(api.proposals.approve, { proposal })
     expect(await s.as.owner.query(api.proposals.get, { site: 'restaurant', proposal })).toMatchObject({
-      status: 'stale', reason: 'Inzwischen hat jemand das geändert. Bitte schlage die Änderung neu vor.', reasonMsg: { key: 'history.staleChanged' },
+      status: 'stale', reason: 'Inzwischen hat jemand das geändert. Bitte frag die Änderung neu an.', reasonMsg: { key: 'history.staleChanged' },
     })
   })
 
@@ -384,7 +384,7 @@ describe('the author follows up on their own proposal', () => {
     await s.as.owner.mutation(api.proposals.reject, { proposal, reason: 'Bitte mit Preis.' })
     const mails = (await s.rows('outbox')).filter((m) => m.to === 'koch@example.com')
     expect(mails).toHaveLength(1)
-    expect(mails[0]!.subject).toContain('Nicht freigegeben')
+    expect(mails[0]!.subject).toContain('Nein zu deiner Änderung')
     expect(mails[0]!.text).toContain('„Bitte mit Preis.“')
     expect(mails[0]!.text).toContain(`https://ginko.test/s/restaurant?task=menu.price&reopen=${proposal}`)
   })
@@ -430,7 +430,7 @@ describe('reading', () => {
     const newest = await s.as.owner.query(api.proposals.list, { site: 'restaurant', paginationOpts: firstPage })
     expect(newest.page.map((p) => [p.proposal, p.conflict, p.conflictMsg?.key ?? null])).toEqual([
       [second.proposal, null, null],
-      [first.proposal, 'Inzwischen hat jemand das geändert. Bitte schlage die Änderung neu vor.', 'history.staleChanged'],
+      [first.proposal, 'Inzwischen hat jemand das geändert. Bitte frag die Änderung neu an.', 'history.staleChanged'],
     ])
     expect((await s.as.owner.query(api.proposals.list, { site: 'restaurant', order: 'oldest', paginationOpts: firstPage })).page.map((p) => p.proposal)).toEqual([first.proposal, second.proposal])
   })
@@ -649,7 +649,7 @@ describe('digest mail', () => {
     await s.advanceTo(NOW + 11 * MINUTE)
     const mails = await s.rows('outbox')
     expect(mails).toHaveLength(1)
-    expect(mails[0]).toMatchObject({ to: 'wirtin@example.com', subject: expect.stringContaining('2 Vorschläge') })
+    expect(mails[0]).toMatchObject({ to: 'wirtin@example.com', subject: expect.stringContaining('2 Anfragen') })
     expect(mails[0]!.text).toContain('koch@example.com: Preis von „Gebeizter Saibling“ geändert')
     expect(mails[0]!.text).toContain('koch@example.com: Preis von „Frittatensuppe“ geändert')
     expect(mails[0]!.text).toContain('https://ginko.test/s/restaurant/review')
