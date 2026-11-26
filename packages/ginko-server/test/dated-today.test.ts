@@ -106,6 +106,33 @@ describe('B. a normal day, nothing holds', () => {
   })
 })
 
+describe('rule 3 is for a press that only fixes values (round Q-6)', () => {
+  // Wrong behaviour caught: the owner who opens today's closure to give it another reason is refused with "already
+  // entered for today", so a typo in the reason the website shows cannot be fixed.
+  it('a save that edits the today-only change (a new reason) goes through and renames it', async () => {
+    const s = await todaySetup()
+    await s.press('owner', 'Krankheit')
+    const [row] = await s.rows()
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'hours.closedToday', entry: s.hours, baseRev: 1, change: row!._id, fields: {}, from: TODAY, until: TODAY, name: 'Wasserrohrbruch' })
+    expect(await s.rows()).toMatchObject([{ _id: row!._id, name: 'Wasserrohrbruch', fields: { closed: true } }])
+  })
+
+  // Wrong behaviour caught: a today-only task that asks fields besides its fixed values is refused because the fixed
+  // ones hold already, so "other hours today" can never be entered on an open day.
+  it('a today-only task that asks fields is not refused because its fixed values hold', async () => {
+    const s = await todaySetup()
+    await s.t.run(async (ctx) => {
+      const schema = (await ctx.db.get(s.site))!.schema as Schema
+      schema.bricks.hours!.tasks!.push({ id: 'todayHours', label: 'Heute andere Zeiten', kind: 'edit', fields: ['week'], set: { closed: false }, when: { from: '@today', until: '@today' } } as never)
+      await ctx.db.patch(s.site, { schema })
+      // `closed: false` stored, so the fixed value holds today.
+      await ctx.db.patch(s.hours, { data: { ...((await ctx.db.get(s.hours))!.data as object), closed: false } })
+    })
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'hours.todayHours', entry: s.hours, baseRev: 1, fields: { week: evenings }, from: TODAY, until: TODAY })
+    expect(await s.rows()).toMatchObject([{ from: TODAY, until: TODAY, fields: { week: evenings } }])
+  })
+})
+
 describe('C. a today-only closure holds', () => {
   // Wrong behaviour caught: "Aufheben" leaves the closure on Today or the website, a stale second lift fails without
   // its sentence, or the line stays.

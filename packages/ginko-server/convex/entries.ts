@@ -371,7 +371,7 @@ async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, 
   if (!editsHolding) checkDay(schema, from, { exception: until !== undefined, yearly, approved: actor.approvedBy !== undefined })
   if (until !== undefined) checkUntil(schema, from, until, { yearly, holding: editsHolding })
   refuseTaskWithoutDay(schema, args.task, { from, until, yearly, name })
-  refuseDoneToday(schema, args.task, entry, rows)
+  if (args.change === undefined) refuseDoneToday(schema, args.task, entry, rows)
   // A value is given as for a save of the entry; its other parts are those it has on that day.
   // Read at the time of today for a yearly one whose first day lies back (round N8, `savedTime`).
   const before = dataOn(entry.data as Data, asChanges(baseRows(rows.filter((r) => r._id !== joined?._id), until)), savedTime(schema, from, until, yearly).from)
@@ -405,13 +405,14 @@ async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, 
 }
 
 /**
- * Rule 3 of slice 6: a today-only press whose fixed values (`set`) all hold today already, by a change that holds or the
- * normal values, does nothing the website would show: it is refused, whoever made what holds ("Heute geschlossen" on a
- * closed day, "Gericht heute aus" on a dish that is out). Today does not offer such a task.
+ * Rule 3 of slice 6: a today-only press that only fixes values (`set`, no field to ask), whose values all hold today
+ * already, by a change that holds or the normal values, does nothing the website would show: it is refused, whoever made
+ * what holds ("Heute geschlossen" on a closed day, "Gericht heute aus" on a dish that is out). Today does not offer such
+ * a task. A save that edits a row (a new reason) is not a press; the caller skips the check for it.
  */
 function refuseDoneToday(schema: Schema, ref: string | undefined, entry: Doc<'entries'>, rows: readonly Doc<'datedChanges'>[]) {
   const task = ref === undefined ? undefined : taskOf(schema, ref)
-  if (task?.kind !== 'edit' || task.when?.from !== '@today') return
+  if (task?.kind !== 'edit' || task.when?.from !== '@today' || task.fields.length) return
   const fixed = Object.entries(taskSet(schema, ref))
   if (!fixed.length) return
   const today = todayIn(schema.timeZone)
