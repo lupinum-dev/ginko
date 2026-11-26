@@ -9,6 +9,8 @@ import { collection, defineSite, entryMarkdown, f, serializeSchema, single } fro
 import * as bothHomes from '../../ginko/test/fixtures/both-homes.ts'
 import * as bothHomesYearly from '../../ginko/test/fixtures/both-homes-yearly.ts'
 import { buildFileBundles, publicBundle, searchIndex } from '../src/index.ts'
+import { hours as hoursPattern, hoursOn, type HoursItem } from '@lupinum/ginko/patterns'
+import { defineSite as defineWritten } from '@lupinum/ginko'
 import { readContent } from '../src/read.ts'
 
 const schema = serializeSchema(defineSite({
@@ -232,5 +234,42 @@ describe('what a page gets of a file with $changes', () => {
     expect(item).toMatchObject({ data: { price: { amount: 950, currency: 'EUR' }, note: 'heiß' }, upcoming: [{ from: '2026-11-01', data: { price: { amount: 1050, currency: 'EUR' } } }] })
     const served = [JSON.stringify(bundle), await entryMarkdown(item!, 'menu', { schema }), JSON.stringify(await searchIndex(bundle, new Map(), schema))]
     for (const text of served) expect(text).not.toContain('Trüffelgeheimnis')
+  })
+})
+
+// Slice 6, the hours of a file site. Wrong behaviour caught: a file `hours.md` written before `closed` existed (no key)
+// is refused ("“closed” is missing.") or reads as closed; a closure or a season in `$changes` reaches the page in another
+// form than the platform's (the page reads both with one `hoursOn`).
+describe('the hours in a file (slice 6)', () => {
+  const hoursSchema = serializeSchema(defineWritten({
+    name: 'Praxis', url: 'https://praxis.example', timeZone: 'Europe/Vienna', country: 'AT',
+    locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: { home: '/' },
+    bricks: { hours: hoursPattern() },
+  }))
+  const day = (closed: boolean, from = '07:30', to = '19:00') => (closed ? '    closed: true\n' : `    closed: false\n    from1: '${from}'\n    to1: '${to}'\n`)
+  const weekText = (from = '07:30') => `week:\n${['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'].map((d) => `  ${d}:\n${day(d === 'sa' || d === 'su', from)}`).join('')}`
+  const build = async (text: string) => {
+    const s = site({ 'content/hours.md': `---\nholidayNoticeDays: 14\n${text}---\n` })
+    return buildFileBundles({ contentDir: s.content, publicDir: s.public, schema: hoursSchema, drafts: false, now: NOW })
+  }
+
+  it('a file without closed is valid and reads as open', async () => {
+    const { bundles, errors } = await build(weekText())
+    expect(errors).toEqual([])
+    const hours = bundles.de!.bricks.hours as unknown as HoursItem
+    expect(hours.data.closed).not.toBe(true)
+    expect(hoursOn({ hours, today: '2026-10-08', country: 'AT' }, '2026-10-08')).toMatchObject({ closed: false, source: 'week' })
+  })
+
+  it('a closure and a season in $changes reach the page as holding and upcoming, read by the one hoursOn', async () => {
+    const changesText = `$changes:\n  - from: 2026-10-08\n    until: 2026-10-08\n    name: Krankheit\n    set: { closed: true }\n  - from: 2026-11-01\n    until: 2027-03-31\n    yearly: true\n    name: Winter\n    set:\n      ${weekText('09:00').replace(/\n/g, '\n      ').trimEnd()}\n`
+    const { bundles, errors } = await build(`${weekText()}${changesText}`)
+    expect(errors).toEqual([])
+    const fromFile = bundles.de!.bricks.hours as unknown as HoursItem
+    expect(hoursOn({ hours: fromFile, today: '2026-10-08' }, '2026-10-08')).toMatchObject({ closed: true, reason: 'Krankheit', source: 'closure' })
+    expect(hoursOn({ hours: fromFile, today: '2026-10-08' }, '2026-10-09')).toMatchObject({ closed: false, source: 'week', times: [{ from: '07:30', to: '19:00' }] })
+    expect(hoursOn({ hours: fromFile, today: '2026-10-08' }, '2027-11-04')).toMatchObject({ closed: false, source: 'season', times: [{ from: '09:00', to: '19:00' }] })
+    expect(fromFile.holding).toEqual([{ from: '2026-10-08', until: '2026-10-08', name: 'Krankheit', data: { closed: true }, normal: { closed: false } }])
+    expect(fromFile.upcoming?.map((u) => [u.from, u.until, u.name, u.yearly])).toEqual([['2026-11-01', '2027-03-31', 'Winter', true]])
   })
 })

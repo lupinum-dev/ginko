@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { statusRules } from '@lupinum/ginko/patterns'
 import {
   addDays, buildBundle, changeIssues, checkSchema, collection, dataOn, defineSite, f, keptChanges, occurrence, serializeSchema,
-  servedBundle, single, type Change, type Json, type Schema, type SiteInput,
+  servedBundle, single, valuesOn, type Change, type Json, type Schema, type SiteInput,
 } from '../../src/core/index.ts'
 import * as bothHomes from '../fixtures/both-homes.ts'
 import * as bothHomesYearly from '../fixtures/both-homes-yearly.ts'
@@ -260,15 +260,18 @@ describe('when on a task (D123)', () => {
     expect(problems([task])).toEqual(expected)
   })
 
-  // Slice 4, task keys. Wrong behaviour caught: a season or a named time cannot be a task; `yearly` or `name` sit on a
-  // task without both days asked (a today-only task, or one day), or take another value than 'ask'.
-  const YEARLY_NEEDS = "dishes.price.when: yearly and name need { from: 'ask', until: 'ask' } and take only 'ask'."
+  // Slice 4, task keys. Wrong behaviour caught: a season or a named time cannot be a task; `yearly` sits on a task
+  // without both days asked (a today-only task, or one day), `name` on one day asked, or either takes another value than
+  // 'ask'. Slice 6 (decision 2): a today-only task may ask for a name ("Heute geschlossen" with a reason).
+  const YEARLY_NEEDS = "dishes.price.when: yearly needs { from: 'ask', until: 'ask' }; name needs that or { from: '@today', until: '@today' }; both take only 'ask'."
   it.each([
     ['a season with a name', edit(['price'], { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' }), []],
     ['a season without a name', edit(['price'], { from: 'ask', until: 'ask', yearly: 'ask' }), []],
     ['a named time', edit(['price'], { from: 'ask', until: 'ask', name: 'ask' }), []],
+    ['a name on a today-only task', edit(['price'], { from: '@today', until: '@today', name: 'ask' }), []],
     ['yearly on a today-only task', edit(['price'], { from: '@today', until: '@today', yearly: 'ask' }), [YEARLY_NEEDS]],
-    ['a name on a today-only task', edit(['price'], { from: '@today', until: '@today', name: 'ask' }), [YEARLY_NEEDS]],
+    ['a fixed name on a today-only task', edit(['price'], { from: '@today', until: '@today', name: 'Krank' }), [YEARLY_NEEDS]],
+    ['a name with one day asked', edit(['price'], { from: 'ask', name: 'ask' }), [YEARLY_NEEDS]],
     ['yearly with one day asked', edit(['price'], { from: 'ask', yearly: 'ask' }), [YEARLY_NEEDS]],
     ['yearly fixed to true', edit(['price'], { from: 'ask', until: 'ask', yearly: true }), [YEARLY_NEEDS]],
   ])('in the stored model, yearly and name: %s', (_, task, expected) => {
@@ -296,6 +299,19 @@ describe('set on a task (slice 3)', () => {
     ['a create task', { id: 'add', label: 'Neu', kind: 'create', set: { note: de('x') } }, ['dishes.add: set is only for an edit task.']],
   ])('%s', (_, task, expected) => {
     expect(problems([task])).toEqual(expected)
+  })
+
+  // Slice 6, authoring. Wrong behaviour caught: a task that only sets values ("Gericht heute aus") must list fields it
+  // does not ask, or, written without them, asks every field of the brick.
+  it('a task with set may leave fields out: it is stored with no fields and passes the check', () => {
+    const shop = collection({
+      label: 'Gerichte', listing: { title: 'name' }, max: 50, order: 'manual',
+      fields: { name: f.text('Name', { max: 40 }), onMenu: f.boolean('Auf der Karte', { optional: true, default: true }) },
+      tasks: [{ id: 'off', label: 'Heute aus', set: { onMenu: false }, when: { from: '@today', until: '@today' } }],
+    })
+    const s = schema({ bricks: { dishes: shop, practice } })
+    expect(s.bricks.dishes!.tasks?.find((t) => t.id === 'off')).toMatchObject({ kind: 'edit', fields: [], set: { onMenu: false } })
+    expect(checkSchema(s, statusRules)).toEqual([])
   })
 })
 
@@ -614,5 +630,111 @@ describe('a change that comes back every year (slice 4)', () => {
     })
     const [item] = bundle.bricks.dishes!.kind === 'collection' ? bundle.bricks.dishes!.items : []
     expect([item?.data.price, item?.holding, item?.upcoming]).toEqual([shown(900), undefined, [{ from: '2027-10-01', until: '2027-10-31', yearly: true, data: { price: shown(700) } }]])
+  })
+})
+
+// Slice 6: the values of another day, read by a page from the item of today's bundle (`data`, `upcoming`, `holding`).
+// `valuesOn` applies them with `occurrence` and the order of `dataOn`: no second rule.
+describe('valuesOn: the values of another day from today\'s bundle (slice 6)', () => {
+  const opening = single({
+    label: 'Öffnungszeiten',
+    fields: {
+      week: f.number('Woche', { min: 0, max: 99, step: 1 }),
+      closed: f.boolean('Geschlossen', { optional: true, default: false }),
+      note: f.text('Notiz', { max: 40, optional: true }),
+    },
+    timeline: { public: ['week', 'closed'] },
+  })
+  const withOpening = () => schema({ bricks: { dishes, practice, opening } })
+  const stored: Record<string, Json> = { week: 1, closed: false, note: de('heute') }
+  /** The item a page gets on `today` for an entry whose changes were made before `today` (the server wrote the due ones in). */
+  const itemOn = (changes: Change[], today: string) => {
+    const bundle = buildBundle({
+      schema: withOpening(), requestedLocale: 'de', files: () => undefined, schemaRev: 1, contentRev: 1, generatedAt: `${today}T10:00:00Z`, today,
+      entries: {
+        dishes: [], practice: [{ id: 'practice', data: { price: money(9000), room: de('A') } }],
+        opening: [{ id: 'opening', data: dataOn(stored, changes.filter((c) => c.until === undefined), today), changes: keptChanges(changes, today) }],
+      },
+    })
+    return bundle.bricks.opening as Extract<typeof bundle.bricks[string], { kind: 'single' }>
+  }
+  /** What the page shows on `day` once that day has come: the values of that day with no change left. */
+  const shownOn = (changes: Change[], day: string) => buildBundle({
+    schema: withOpening(), requestedLocale: 'de', files: () => undefined, schemaRev: 1, contentRev: 1, generatedAt: `${day}T10:00:00Z`, today: day,
+    entries: { dishes: [], practice: [{ id: 'practice', data: { price: money(9000), room: de('A') } }], opening: [{ id: 'opening', data: dataOn(stored, changes, day) }] },
+  }).bricks.opening as { data: Record<string, unknown> }
+
+  // The fixture of number 1: a week for good, a yearly season across New Year, a one-time season inside it, a closure
+  // and a closure for today only. A change of a field outside timeline.public never reaches the page.
+  const changes: Change[] = [
+    { from: '2026-11-20', set: { week: 2 } },
+    { from: '2026-11-01', until: '2027-03-31', yearly: true, name: 'Winterzeiten', set: { week: 3 } },
+    { from: '2027-01-10', until: '2027-01-20', name: 'Januar', set: { week: 4 } },
+    { from: '2026-12-24', until: '2026-12-26', name: 'Weihnachten', set: { closed: true } },
+    { from: TODAY, until: TODAY, name: 'Krankheit', set: { closed: true } },
+    { from: '2026-12-01', set: { note: de('geheim') } },
+  ]
+  const pick = (data: Record<string, unknown>) => ({ week: data.week, closed: data.closed })
+
+  // Wrong behaviour caught: a page reads values for a day Ginko knows nothing about (a change that came is written in).
+  it('a day before today has no values', () => {
+    expect(valuesOn(itemOn(changes, TODAY), addDays(TODAY, -1), TODAY)).toBeUndefined()
+  })
+
+  it('today gives today\'s values, and by names the change that gives a field', () => {
+    const item = itemOn(changes, TODAY)
+    expect(valuesOn(item, TODAY, TODAY)).toEqual({ data: item.data, by: { closed: { from: TODAY, until: TODAY, name: 'Krankheit' } } })
+  })
+
+  // Wrong behaviour caught: the day after a today-only closure still reads closed (the normal value was not put back).
+  it('the normal value comes back the day after a change that holds today', () => {
+    expect(valuesOn(itemOn(changes, TODAY), addDays(TODAY, 1), TODAY)).toMatchObject({ data: { week: 1, closed: false }, by: {} })
+  })
+
+  // Wrong behaviour caught: a value of a field outside timeline.public leaks into another day.
+  it('a field outside timeline.public keeps today\'s value on every day', () => {
+    expect(valuesOn(itemOn(changes, TODAY), '2027-06-01', TODAY)?.data.note).toBe('heute')
+  })
+
+  it('a later start wins where two changes hold, and by gives the days of the time that holds', () => {
+    const item = itemOn(changes, TODAY)
+    expect(valuesOn(item, '2027-01-15', TODAY)).toMatchObject({ data: { week: 4 }, by: { week: { from: '2027-01-10', until: '2027-01-20', name: 'Januar' } } })
+    expect(valuesOn(item, '2027-12-15', TODAY)).toMatchObject({ data: { week: 3 }, by: { week: { from: '2027-11-01', until: '2028-03-31', name: 'Winterzeiten', yearly: true } } })
+    expect(valuesOn(item, '2027-04-01', TODAY)).toMatchObject({ data: { week: 2 }, by: { week: { from: '2027-04-01' } } })
+  })
+
+  // The ruling after Part 0. Wrong behaviour caught: a yearly change that holds today is looked for in `upcoming` (where it
+  // is not), so the page loses the season in its next year.
+  it('a yearly change that holds today is in holding only, and a day in its next year still finds it', () => {
+    const item = itemOn(changes, '2027-02-10')
+    expect(item.holding?.map((h) => h.name)).toEqual(['Winterzeiten'])
+    expect(item.upcoming?.some((u) => u.name === 'Winterzeiten')).not.toBe(true)
+    expect(valuesOn(item, '2027-12-15', '2027-02-10')).toMatchObject({ data: { week: 3 }, by: { week: { from: '2027-11-01', until: '2028-03-31', yearly: true } } })
+    expect(valuesOn(item, '2027-04-01', '2027-02-10')).toMatchObject({ data: { week: 2 }, by: { week: { from: '2027-04-01' } } })
+  })
+
+  // Edge days. Wrong behaviour caught: a season that names 29 February is read from a year without it, and the bundle's
+  // days (28 February, 1 March) are taken for the rule, so the leap year loses or gains a day.
+  it.each([
+    ['29 February as the last day', { from: '2028-02-01', until: '2028-02-29', yearly: true, set: { week: 5 } } as Change, '2028-03-05', [['2032-02-28', 5], ['2032-02-29', 5], ['2032-03-01', 1], ['2029-02-28', 5], ['2029-03-01', 1]]],
+    ['29 February as the first day', { from: '2028-02-29', until: '2028-03-10', yearly: true, set: { week: 5 } } as Change, '2028-03-15', [['2032-02-28', 1], ['2032-02-29', 5], ['2029-02-28', 1], ['2029-03-01', 5], ['2029-03-10', 5]]],
+  ] as const)('%s', (_, season, today, expected) => {
+    const item = itemOn([season], today)
+    expect(expected.map(([day]) => [day, valuesOn(item, day, today)?.data.week])).toEqual(expected)
+  })
+
+  // Number 1 of the paper: one answer in both forms. For each of the next 400 days, the values a page reads ahead from
+  // today's bundle equal what the page shows once that day has come (the server's values of the day). Read from two
+  // days: before the season and inside it (the season then is in holding). Differences: 0.
+  it.each([TODAY, '2027-02-10'])('number 1: read on %s, 400 days, differences 0', (today) => {
+    const item = itemOn(changes, today)
+    const differences: string[] = []
+    for (let i = 0; i < 400; i++) {
+      const day = addDays(today, i)
+      const ahead = pick(valuesOn(item, day, today)?.data ?? {})
+      const then = pick(shownOn(changes, day).data)
+      if (JSON.stringify(ahead) !== JSON.stringify(then)) differences.push(`${day} ${JSON.stringify(ahead)} ${JSON.stringify(then)}`)
+    }
+    expect(differences).toEqual([])
   })
 })

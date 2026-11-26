@@ -565,6 +565,26 @@ describe('the weekly names before repeats', () => {
   })
 })
 
+describe('status.plans, gone in slice 6', () => {
+  const withHours = () => serializeSchema(site({}, { bricks: { hours: single({ label: 'Zeiten', fields: { week: f.number('Woche', { min: 0, max: 99, step: 1 }) }, status: { rule: 'opening-hours' } }) } }))
+  const statusProblems = (status: object) => {
+    const schema = withHours()
+    ;(schema.bricks.hours as { status: object }).status = status
+    return checkSchema(schema, statusRules).filter((p) => p.includes('status'))
+  }
+  // Wrong behaviour caught: a stored model that still names hour plans gets "unknown key" (or passes), and the site does
+  // not learn that a season is a dated change of the week now.
+  it.each([
+    ['the rule alone passes', { rule: 'opening-hours' }, []],
+    ['plans names the way to a dated change of the week', { rule: 'opening-hours', plans: 'menu' }, [
+      "hours: status.plans is gone: a season is a dated change of the week. Remove `plans` and the plans brick; write `timeline: { public: ['week', 'closed'] }` on the brick and a task with `when: { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' }`.",
+    ]],
+    ['another key names the one form left', { rule: 'opening-hours', other: 1 }, ["hours: status must be { rule: '<name>' }. Known rules: opening-hours."]],
+  ])('%s', (_, status, expected) => {
+    expect(statusProblems(status)).toEqual(expected)
+  })
+})
+
 describe('planned, a brick key before dated changes', () => {
   // Wrong behaviour caught: a stored schema that still has `planned` gets only "unknown key" (or passes), and the site
   // owner does not learn that the field's plan now is a dated change with `timeline` and `when`.
