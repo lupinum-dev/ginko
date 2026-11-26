@@ -23,25 +23,19 @@ export interface ExceptionNotice { from: string; until: string; holds?: boolean;
  * shows instead of `normal`. The name leads when there is one; a yearly one names its days without a year and, while
  * it holds, says that it comes back (slice 4).
  */
-export function exceptionText(c: ExceptionNotice, changes: string, normal: string | undefined, words: ValueWords): string {
+export function exceptionText(c: ExceptionNotice, changes: string | null, normal: string | undefined, words: ValueWords): string {
   const { t } = words
   const name = c.name ?? ''
+  // `changes` null: the change sets the sheet's task's own values, which its title says; its name and days say the rest
+  // (round Q-17, `dated.days`).
+  const say = (key: string, params: Record<string, string>) => t(`dated.${changes === null ? 'days.' : ''}${key}${name ? 'Named' : ''}`, params)
   if (!c.holds) {
     // One day is named once: "am 24. Dez." (round N8).
     const one = c.from === c.until
-    if (c.yearly) {
-      const days = { day: dayMonth(c.from, words), until: dayMonth(c.until, words), changes, name }
-      if (one) return name ? t('dated.waitingYearlyOnNamed', days) : t('dated.waitingYearlyOn', days)
-      return name ? t('dated.waitingYearlyNamed', days) : t('dated.waitingYearly', days)
-    }
-    const days = { day: shortDay(c.from, words), until: shortDay(c.until, words), changes, name }
-    if (one) return name ? t('dated.waitingOnNamed', days) : t('dated.waitingOn', days)
-    return name ? t('dated.waitingUntilNamed', days) : t('dated.waitingUntil', days)
+    if (c.yearly) return say(one ? 'waitingYearlyOn' : 'waitingYearly', { day: dayMonth(c.from, words), until: dayMonth(c.until, words), changes: changes ?? '', name })
+    return say(one ? 'waitingOn' : 'waitingUntil', { day: shortDay(c.from, words), until: shortDay(c.until, words), changes: changes ?? '', name })
   }
-  const params = { until: shortDay(c.until, words), changes, name, normal: normal ?? '' }
-  const text = normal
-    ? (name ? t('dated.holdingNamed', params) : t('dated.holding', params))
-    : (name ? t('dated.holdingPlainNamed', params) : t('dated.holdingPlain', params))
+  const text = say(normal || changes === null ? 'holding' : 'holdingPlain', { until: shortDay(c.until, words), changes: changes ?? '', name, normal: normal ?? '' })
   // A text that ends with a period gets no second one (round N8).
   return c.yearly ? t('dated.comesBack', { text: text.replace(/\.$/, '') }) : text
 }
@@ -93,7 +87,7 @@ export function todayLine(c: HeldLine, brick: Brick, today: string, main: Locale
 }
 
 /** The values a task fixes are exactly those of the change. */
-const sameValues = (a: Readonly<Record<string, Json | undefined>>, b: Data) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => JSON.stringify(v) === JSON.stringify(b[k]))
+export const sameValues = (a: Readonly<Record<string, Json | undefined>>, b: Data) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => JSON.stringify(v) === JSON.stringify(b[k]))
 
 /**
  * The change a today-only press of `task` made and the person may lift: today only, exactly the task's `set` values,

@@ -40,7 +40,7 @@ import { refDebounced } from '@vueuse/core'
 import { msToZoned, scheduleProblem, whenFull } from '../utils/when'
 import { whoText } from '../utils/who'
 import { periodDays, periodOfTask, repeatsOf } from '../utils/periods'
-import { coveredHint as coveredText, coveredId, datedLine, exceptionText } from '../utils/datedLines'
+import { coveredHint as coveredText, coveredId, datedLine, exceptionText, sameValues } from '../utils/datedLines'
 import FieldFrame from './fields/FieldFrame.vue'
 import { Input } from '@studio/components/ui/input'
 import { Switch } from '@studio/components/ui/switch'
@@ -534,10 +534,11 @@ const waitingNotices = computed(() => (dated.value ?? []).filter((c) => !c.stopp
   const ours = c.fields.filter((k) => Object.hasOwn(touched.value, k))
   if (!ours.length) return []
   const values = c.values as Data
-  const changes = changesText(touched.value, ours, values, props.main, valueWords.value)
+  // A change that sets this task's own values is named by its name and days only (round Q-17).
+  const changes = onlyFixes.value && sameValues(taskSet.value, values) ? null : changesText(touched.value, ours, values, props.main, valueWords.value)
   const holds = c.holds === true
   let text: string
-  if (c.until === undefined) text = t('dated.waiting', { day: format.date(c.from, { weekday: 'long', day: 'numeric', month: 'long' }), changes })
+  if (c.until === undefined) text = t(changes === null ? 'dated.days.waiting' : 'dated.waiting', { day: format.date(c.from, { weekday: 'long', day: 'numeric', month: 'long' }), changes: changes ?? '' })
   else {
     // What visitors see now, and the normal value it covers ("sonst 12,90 €") when that has a short form.
     const normal = holds && c.normal ? valuesText(touched.value, ours, c.normal as Data, props.main, valueWords.value) : undefined
@@ -596,6 +597,11 @@ const unchangedHere = computed(() => unchangedDay.value && (todayOnly.value || !
 const primaryDescribedBy = computed(() => [turnedLine.value ? 'period-turned-line' : '', shrunk.value.length ? 'sheet-shrunk' : '', unchangedHere.value ? 'sheet-unchanged' : ''].filter(Boolean).join(' ') || undefined)
 /** A today-only task: the values it sets, as the notices write them ("Nur heute: Aus"). */
 const taskSet = computed(() => ((props.task.kind === 'edit' ? props.task.set : undefined) ?? {}) as Data)
+/**
+ * A task that only fixes values ("Heute geschlossen", "Saisongericht"): its title says the values, so the sheet names
+ * none ("Nur heute.", a change of the same values by name and days), and its name line is a short reason (Q-17, Q-18).
+ */
+const onlyFixes = computed(() => !fields.value.length && Object.keys(taskSet.value).length > 0)
 const todayValues = computed(() => {
   const set = taskSet.value
   return Object.keys(set).length ? changesText(props.brick.fields, Object.keys(set), set, props.main, valueWords.value) : ''
@@ -609,7 +615,7 @@ const alreadyHolds = computed(() => {
   const entry = props.entry
   if (!entry || isCreate.value || fields.value.length || !Object.keys(set).length) return ''
   const holds = Object.keys(set).every((key) => stableJson(readValue(props.brick.fields, entry.data, key)) === stableJson(set[key]))
-  return holds ? t('dated.alreadyHolds', { values: todayValues.value }) : ''
+  return holds ? t('dated.alreadyHolds') : ''
 })
 
 /** A day field shows only in the main language's view: switch there before the focus (H1). */
@@ -886,7 +892,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <p v-if="lineOf(n)" class="basis-full pb-1.5 text-sm text-warning" :data-test="lineOf(n)!.test">{{ lineOf(n)!.text }}</p>
             </div>
             <template v-if="todayOnly">
-              <p v-if="todayValues" class="font-semibold" data-test="today-values">{{ t('dated.todayOnlyValues', { changes: todayValues }) }}</p>
+              <p v-if="todayValues" class="font-semibold" data-test="today-values">{{ onlyFixes ? t('dated.todayOnlyPlain') : t('dated.todayOnlyValues', { changes: todayValues }) }}</p>
               <p data-test="today-only">{{ t('dated.todayOnly') }}</p>
             </template>
             <p v-if="foreign" class="text-sm text-muted-foreground">{{ t('entry.foreignHint') }}</p>
@@ -922,7 +928,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
                   <Switch id="sheet-yearly" v-model="yearly" :disabled="holdingEdit !== undefined" :aria-describedby="describedBy" />
                 </template>
               </FieldFrame>
-              <FieldFrame v-if="(asksDay || todayOnly) && asksName && !foreign" id="sheet-name" :label="t(todayOnly ? 'dated.reason' : 'dated.name')" optional :hint="todayOnly ? undefined : t('dated.nameHint')" :errors="nameError ? [nameError] : []">
+              <FieldFrame v-if="(asksDay || todayOnly) && asksName && !foreign" id="sheet-name" :label="t(todayOnly || onlyFixes ? 'dated.reason' : 'dated.name')" optional :hint="todayOnly ? undefined : t(onlyFixes ? 'dated.reasonHint' : 'dated.nameHint')" :errors="nameError ? [nameError] : []">
                 <template #default="{ describedBy, invalid }">
                   <Input id="sheet-name" v-model="changeName" class="max-w-80" autocomplete="off" :aria-invalid="invalid" :aria-describedby="describedBy" />
                 </template>

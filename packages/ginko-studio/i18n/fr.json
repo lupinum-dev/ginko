@@ -377,7 +377,7 @@
     "endQuestion": "Terminer cette modification maintenant ? Le site affichera de nouveau la valeur normale. C’est irréversible.",
     "yearly": "Répéter chaque année",
     "yearlyHint": "S’applique chaque année à ces dates.",
-    "alreadyHolds": "Cela s’applique déjà à cette entrée ({values}). Le changement n’affiche rien de nouveau sur le site tant que cela reste ainsi.",
+    "alreadyHolds": "Cela s’applique déjà à cette entrée. Le changement n’affiche rien de nouveau sur le site tant que cela reste ainsi.",
     "yearlyWhileHolding": "Ce changement s’applique en ce moment et revient chaque année. Cela ne peut pas être désactivé maintenant ; vous pouvez l’annuler sous « {area} ».",
     "yearlyOnWhileHolding": "Ce changement s’applique en ce moment. S’il revient chaque année ne peut être modifié qu’une fois qu’il est terminé.",
     "yearlyTooLong": "Un changement qui revient chaque année doit durer moins d’un an.",
@@ -410,7 +410,22 @@
     "liveYearlyToday": "Sur le site chaque année du {day} au {until}, à partir d’aujourd’hui.",
     "sentYearly": "Envoyé en relecture. Prévu chaque année du {day} au {until}.",
     "taken": "Retiré.",
-    "ended": "Terminé."
+    "ended": "Terminé.",
+    "todayOnlyPlain": "Aujourd’hui seulement.",
+    "reasonHint": "Court, par exemple : congés.",
+    "days": {
+      "waiting": "À partir du {day}.",
+      "waitingOn": "Le {day}",
+      "waitingOnNamed": "{name} : le {day}",
+      "waitingUntil": "Du {day} au {until}",
+      "waitingUntilNamed": "{name} : du {day} au {until}",
+      "waitingYearly": "Chaque année du {day} au {until}",
+      "waitingYearlyNamed": "{name} : chaque année du {day} au {until}",
+      "waitingYearlyOn": "Chaque année le {day}",
+      "waitingYearlyOnNamed": "{name} : chaque année le {day}",
+      "holding": "Jusqu’au {until}",
+      "holdingNamed": "{name} : jusqu’au {until}"
+    }
   },
   "site": {
     "zoneNote": "Toutes les heures sont dans le fuseau horaire du site web ({zone}).",

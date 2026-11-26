@@ -377,7 +377,7 @@
     "endQuestion": "End this change now? The website then shows the normal value again. This cannot be undone.",
     "yearly": "Repeat every year",
     "yearlyHint": "Holds on these days every year.",
-    "alreadyHolds": "This already holds for this entry ({values}). The change shows nothing new on the website while that stays so.",
+    "alreadyHolds": "This already holds for this entry. The change shows nothing new on the website while that stays so.",
     "yearlyWhileHolding": "This change holds now and comes back every year. That cannot be switched off now; you can cancel it under “{area}”.",
     "yearlyOnWhileHolding": "This change is in effect now. Whether it comes back every year can only be changed once it has ended.",
     "yearlyTooLong": "A change that comes back every year must be shorter than a year.",
@@ -410,7 +410,22 @@
     "liveYearlyToday": "On the website every year from {day} to {until}, starting today.",
     "sentYearly": "Sent for review. Planned every year from {day} to {until}.",
     "taken": "Taken back.",
-    "ended": "Ended."
+    "ended": "Ended.",
+    "todayOnlyPlain": "Today only.",
+    "reasonHint": "Short, for example: holiday.",
+    "days": {
+      "waiting": "From {day}.",
+      "waitingOn": "On {day}",
+      "waitingOnNamed": "{name}: on {day}",
+      "waitingUntil": "From {day} to {until}",
+      "waitingUntilNamed": "{name}: from {day} to {until}",
+      "waitingYearly": "Every year from {day} to {until}",
+      "waitingYearlyNamed": "{name}: every year from {day} to {until}",
+      "waitingYearlyOn": "Every year on {day}",
+      "waitingYearlyOnNamed": "{name}: every year on {day}",
+      "holding": "Until {until}",
+      "holdingNamed": "{name}: until {until}"
+    }
   },
   "site": {
     "zoneNote": "All times are in the website's time zone ({zone}).",
