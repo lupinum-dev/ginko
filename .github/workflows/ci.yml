@@ -1,6 +1,7 @@
 # Every pull request and push to main: types, unit tests, the demo sites' published schemas, and the
 # release gate (pack the released packages, install a new site from the tarballs, build and serve it).
-# Pull requests also run the platform e2e and the install of a new platform project.
+# Every run also tests the built sites in a browser (site e2e). Pull requests also run the platform e2e and the install
+# of a new platform project.
 name: ci
 
 on:
@@ -140,6 +141,32 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
 
+  # Site e2e (playwright.config.ts): the built demo and docs sites against the fake platform (e2e/fake-platform.mjs),
+  # which moves the corpus dates to today. About 5 minutes on a laptop (build 1, tests 4). Traces of failed tests are kept.
+  site-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          check-latest: true
+          package-manager-cache: false
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm --filter './sites/*' build
+      - run: pnpm e2e
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: site-e2e-evidence
+          path: test-results
+          if-no-files-found: ignore
+
   # Platform e2e (apps/platform/e2e, UI.md 9): the Studio against a fresh local Convex backend, with real sign-in
   # through the local outbox and the restaurant site for the preview. It runs on every pull request, beside the
   # other jobs, so no machine of ours has to run it. Traces of failed tests and the backend log are kept.
@@ -208,7 +235,7 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [check, server-codegen, audit, nuxt5, i18n-browser, platform-e2e, platform-install]
+    needs: [check, server-codegen, audit, nuxt5, i18n-browser, site-e2e, platform-e2e, platform-install]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
