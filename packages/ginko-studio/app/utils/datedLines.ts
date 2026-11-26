@@ -79,17 +79,17 @@ export interface HeldLine { from: string; until: string; yearly?: boolean; name?
 /**
  * Today's line of a change that holds (slice 6, "Today, the card of a single"). A today-only one is named by the
  * today-only task whose fixed values it holds ("Heute geschlossen"), else by its values, with its name after it
- * ("Heute geschlossen · Krankheit"); a longer one by its name, else its values, with its last day ("Betriebsurlaub ·
- * bis 14. Aug.").
+ * ("Heute geschlossen · Krankheit"); a longer one by its name, else the labels of its fields (a whole week's values do
+ * not fit a line), with its last day ("Betriebsurlaub · bis 14. Aug.", "Wochenplan · bis 31. März").
  */
 export function todayLine(c: HeldLine, brick: Brick, today: string, main: Locale, words: ValueWords): string {
-  const values = () => changesText(brick.fields, Object.keys(c.values), c.values, main, words)
   if (c.from === today && c.until === today) {
     const task = (brick.tasks ?? []).find((t) => t.kind === 'edit' && t.when?.from === '@today' && t.set !== undefined && sameValues(t.set, c.values))
-    const head = task ? shownLabel(task.label, main) : values()
+    const head = task ? shownLabel(task.label, main) : changesText(brick.fields, Object.keys(c.values), c.values, main, words)
     return c.name ? `${head} · ${c.name}` : head
   }
-  return `${c.name ?? values()} · ${words.t('site.status.until', { date: dayMonth(c.until, words) })}`
+  const labels = Object.keys(c.values).flatMap((key) => (brick.fields[key] ? [shownLabel(brick.fields[key]!.label, main)] : [])).join(', ')
+  return `${c.name ?? labels} · ${words.t('site.status.until', { date: dayMonth(c.until, words) })}`
 }
 
 /** The values a task fixes are exactly those of the change. */
@@ -107,11 +107,10 @@ export function pressLift<C extends HeldLine & { id: string; lift?: { task?: str
 }
 
 /**
- * The lift of a change that holds, as the entry form words it: a yearly one goes for good ("Änderung aufheben", slice
- * 4), a today-only one is lifted ("Aufheben"), a longer one ends now ("Jetzt beenden"). The question asked first, if any.
+ * Today's lift of a one-time change that holds: a today-only one is lifted ("Aufheben"), a longer one ends now ("Jetzt
+ * beenden", with its question first). A yearly one has none on Today (round Q-15).
  */
-export function liftOf(c: HeldLine, today: string): { label: 'dated.cancel' | 'site.quick.clearToday' | 'dated.endNow'; question?: 'dated.cancelYearlyQuestion' | 'dated.endQuestion' } {
-  if (c.yearly) return { label: 'dated.cancel', question: 'dated.cancelYearlyQuestion' }
+export function liftOf(c: HeldLine, today: string): { label: 'site.quick.clearToday' | 'dated.endNow'; question?: 'dated.endQuestion' } {
   if (c.from === today && c.until === today) return { label: 'site.quick.clearToday' }
   return { label: 'dated.endNow', question: 'dated.endQuestion' }
 }

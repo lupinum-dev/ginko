@@ -220,7 +220,10 @@ test('a today-only change that holds is one line with its reason and "Aufheben";
 test.each<[string, Record<string, unknown>, HoursToday, string, string | null]>([
   ['a closure of some days, the person may lift', { id: 'c2', from: '2026-10-12', until: '2026-10-20', name: 'Betriebsurlaub', values: { closed: true }, lift: {} }, { closed: true }, 'Betriebsurlaub · bis 20. Okt.', 'Jetzt beenden'],
   ['the same without a task that may lift it: the line without a button', { id: 'c2', from: '2026-10-12', until: '2026-10-20', name: 'Betriebsurlaub', values: { closed: true } }, { closed: true }, 'Betriebsurlaub · bis 20. Okt.', null],
-  ['a yearly one that holds: only "Änderung aufheben"', { id: 'c3', from: '2026-10-01', until: '2026-10-31', yearly: true, name: 'Herbstruhe', values: { closed: true }, lift: {} }, { closed: true }, 'Herbstruhe · bis 31. Okt.', 'Änderung aufheben'],
+  // Round Q-15: Today never ends a yearly change (it would go for every year); the entry form does.
+  ['a yearly one that holds: the line without a button', { id: 'c3', from: '2026-10-01', until: '2026-10-31', yearly: true, name: 'Herbstruhe', values: { closed: true }, lift: {} }, { closed: true }, 'Herbstruhe · bis 31. Okt.', null],
+  // Round Q-21: a longer change without a name is named by its fields, not by its values.
+  ['a closure of some days without a name: named by its field', { id: 'c4', from: '2026-10-12', until: '2026-10-20', values: { closed: true }, lift: {} }, { closed: true }, 'Geschlossen · bis 20. Okt.', 'Jetzt beenden'],
 ])('the Today line: %s', async (_name, held, today, line, button) => {
   states = [{ brick: 'hours', line: { kind: 'rule', rule: 'opening-hours', today }, due: false }]
   hoursHolding = [held]
@@ -230,6 +233,21 @@ test.each<[string, Record<string, unknown>, HoursToday, string, string | null]>(
   expect(lines.map((x) => x.get('[data-test="dated-today-text"]').text())).toEqual([line])
   expect(lines[0]!.findAll('button').map((b) => b.text())).toEqual(button ? [button] : [])
   expect(hours.get('[data-test="status"]').text()).toBe('Heute geschlossen')
+  wrapper.unmount()
+  hoursHolding = []
+})
+
+// Round Q-16. Wrong behaviour caught: the season stands above today's closure, though the closure (the newer start) is
+// what the website shows.
+test('the lines of one card: the newest start first', async () => {
+  states = [{ brick: 'hours', line: { kind: 'rule', rule: 'opening-hours', today: { closed: true } }, due: false }]
+  hoursHolding = [
+    { id: 'c3', from: '2026-10-01', until: '2026-10-31', yearly: true, name: 'Herbstruhe', values: { closed: true } },
+    { id: 'c1', from: TODAY, until: TODAY, name: 'Krankheit', values: { closed: true } },
+    { id: 'c2', from: '2026-10-12', until: '2026-10-20', name: 'Betriebsurlaub', values: { closed: true } },
+  ]
+  const wrapper = await page()
+  expect(section(wrapper, 'hours').findAll('[data-test="dated-today-text"]').map((x) => x.text())).toEqual(['Heute geschlossen · Krankheit', 'Betriebsurlaub · bis 20. Okt.', 'Herbstruhe · bis 31. Okt.'])
   wrapper.unmount()
   hoursHolding = []
 })

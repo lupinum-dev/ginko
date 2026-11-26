@@ -214,16 +214,20 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     return visible ? { text: until === today ? t('site.status.untilToday') : t('site.status.until', { date: formatDay(until, format) }), dim: false } : { text: t('site.status.expired', { date: formatDay(until, format) }), dim: true }
   }
 
-  /** The lines of a single's changes with an end that hold today, with the lift the person may send (rule 4). */
+  /**
+   * The lines of a single's changes with an end that hold today, the newest start first (the one the website shows),
+   * with the lift the person may send (rule 4). A yearly change has no lift here: it would go for every year, so it is
+   * ended in the entry form (round Q-15).
+   */
   function heldOf(sec: Section): HeldView[] {
     const entry = sec.brick.kind === 'single' ? singleOf(sec.key) : undefined
     const words = { t, format, currency: s.schema.value!.currency }
-    return (entry?.holding ?? []).map((h) => {
+    return [...(entry?.holding ?? [])].sort((a, b) => (a.from < b.from ? 1 : a.from > b.from ? -1 : 0)).map((h) => {
       const lift = liftOf(h, s.today.value)
       return {
         id: h.id,
         text: todayLine(h, sec.brick, s.today.value, s.main.value, words),
-        ...(h.lift ? { lift: { label: t(lift.label), ...(lift.question ? { question: t(lift.question) } : {}), ...(h.lift.task ? { task: h.lift.task } : {}) } } : {}),
+        ...(h.lift && !h.yearly ? { lift: { label: t(lift.label), ...(lift.question ? { question: t(lift.question) } : {}), ...(h.lift.task ? { task: h.lift.task } : {}) } } : {}),
       }
     })
   }
