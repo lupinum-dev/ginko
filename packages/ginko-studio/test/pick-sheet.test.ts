@@ -13,8 +13,10 @@ Object.entries({ computed, inject, nextTick, onMounted, ref, watch, useI18n }).f
 const toasts: string[] = []
 vi.stubGlobal('useToast', () => ({ show: (text: string) => toasts.push(text) }))
 // The cancel waits until the test lets it answer, so the button can be seen waiting.
+// `refusal` set: the cancel is refused with that sentence.
 let answer: () => void = () => {}
-const ops = { cancelChange: vi.fn(() => new Promise<void>((done) => { answer = done })) }
+let refusal: string | null = null
+const ops = { cancelChange: vi.fn(() => new Promise<void>((done, fail) => { answer = () => (refusal ? fail({ message: refusal }) : done()) })) }
 vi.stubGlobal('useOps', () => ops)
 const { default: PickSheet } = await import('../app/components/PickSheet.vue')
 
@@ -38,11 +40,13 @@ const soup = (holding: unknown[]) => ({ _id: 'e1', brick: 'menu', kind: 'item', 
 function mountPick(holding: unknown[]) {
   return mount(PickSheet, { props: { brick, task: brick.tasks![0]!, entries: [soup(holding)] as never, main: 'de', site: 'cafe' }, attachTo: document.body })
 }
+const LIFTABLE = [held(TODAY, { task: 'menu.soldOut' })]
 
 afterEach(() => {
   document.body.innerHTML = ''
   ops.cancelChange.mockClear()
   toasts.length = 0
+  refusal = null
 })
 
 // Wrong behaviour caught: "Aufheben" missing for the person who made the press (a wrong tap during service stays),
@@ -69,7 +73,44 @@ test.each([
     await lift.trigger('click')
     answer()
     await flushPromises()
-    expect(ops.cancelChange.mock.calls).toEqual([['c1', 'menu.soldOut', undefined]])
+    expect(ops.cancelChange.mock.calls).toEqual([['c1', 'menu.soldOut', null]])
   }
+  wrapper.unmount()
+})
+
+// Round Q-12. Wrong behaviour caught: a refused "Aufheben" is said in a toast behind the open sheet (or not at all), the
+// sentence is not announced, or the button stays dead so the person cannot try again.
+test('a refused "Aufheben" is an error line at the top of the list, no toast, and the button works again', async () => {
+  refusal = 'Das darfst du nicht aufheben.'
+  const wrapper = mountPick(LIFTABLE)
+  await flushPromises()
+  await wrapper.get('[data-test="pick-lift"]').trigger('click')
+  answer()
+  await flushPromises()
+  const alert = wrapper.get('[role="alert"]')
+  expect(alert.text()).toBe('Das darfst du nicht aufheben.')
+  expect(alert.element.parentElement!.firstElementChild).toBe(alert.element)
+  expect(toasts).toEqual([])
+  expect(wrapper.get('[data-test="pick-lift"]').attributes('disabled')).toBeUndefined()
+  wrapper.unmount()
+})
+
+// Round Q-22. Wrong behaviour caught: the lift went but the row is still done (another change holds it), and the focus
+// is left on a button that is gone (the page's top) or waits for a row that never comes back.
+test.each([
+  ['the row is offered again: the focus on its button', true, 'e1'],
+  ['the row stays done: the focus on the search', false, 'pick-search'],
+])('after "Aufheben", %s', async (_name, offered, focused) => {
+  const wrapper = mountPick(LIFTABLE)
+  await flushPromises()
+  const lift = wrapper.get('[data-test="pick-lift"]')
+  ;(lift.element as HTMLElement).focus()
+  await lift.trigger('click')
+  if (offered) await wrapper.setProps({ entries: [soup([])] as never })
+  else await wrapper.setProps({ entries: [soup([held(TODAY)])] as never })
+  answer()
+  await flushPromises()
+  const active = document.activeElement as HTMLElement
+  expect(active.dataset.entry ?? active.id).toBe(focused)
   wrapper.unmount()
 })

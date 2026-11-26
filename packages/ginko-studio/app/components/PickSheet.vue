@@ -2,7 +2,8 @@
      An entry the task's today-only press is entered for already (rule 3 of slice 6, "Gericht heute aus" on a dish
      that is out) stays in its place with its badge ("Aus") and is not offered. When that press made it and the person
      may lift it (rule 4), "Aufheben" beside the badge sends the same cancel as Today's line; the row is offered again
-     through the live read, and the focus goes to it. -->
+     through the live read, and the focus goes to it (to the search when another change keeps it done). The sheet says
+     a refusal itself, at the top of the list: a toast would sit behind the open dialog. -->
 <script setup lang="ts">
 import type { Brick, CollectionBrick, Json, Locale } from '@lupinum/ginko'
 import { searchable, todayIn } from '@lupinum/ginko/internal'
@@ -15,7 +16,7 @@ import { useLift } from '../composables/useLift'
 import { Input } from '@studio/components/ui/input'
 import { XIcon } from '@lucide/vue'
 import { Button } from '@studio/components/ui/button'
-import { SHEET_DIALOG } from '../utils/sheetDialog'
+import { PROBLEM, SHEET_DIALOG } from '../utils/sheetDialog'
 
 const props = defineProps<{ brick: Brick; task: Task; entries: Entry[]; main: Locale; site: string }>()
 const emit = defineEmits<{ pick: [entry: Entry]; close: [] }>()
@@ -47,7 +48,9 @@ const doneOf = (e: Entry): string[] => {
 }
 /** The change of this task's press that the person may lift, on an entry that is done for today. */
 const liftOf = (e: Entry) => pressLift(props.task, e.holding, todayIn(timeZone()))
-const { lifting, lift } = useLift(useOps(computed(() => props.site)), useToast().show)
+/** A refused "Aufheben", said at the top of the list (round Q-12). */
+const refused = ref('')
+const { lifting, lift } = useLift(useOps(computed(() => props.site)), (text) => { refused.value = text })
 /** The entry whose row gets the focus once it is offered again (after "Aufheben"). */
 const focusNext = ref<string | null>(null)
 function focusLifted() {
@@ -62,9 +65,22 @@ watch(() => props.entries, () => nextTick(focusLifted))
 async function liftPress(e: Entry) {
   const change = liftOf(e)
   if (!change) return
+  refused.value = ''
   focusNext.value = e._id
-  if (await lift(change.id, change.lift?.task)) await nextTick(focusLifted)
-  else focusNext.value = null
+  // No toast: the row coming back says it (`null`).
+  if (!(await lift(change.id, change.lift?.task, null))) {
+    focusNext.value = null
+    return
+  }
+  await nextTick()
+  focusLifted()
+  // The cancel's answer comes after the live read has it (Convex). Still done (another change holds it): the row does
+  // not come back as a button, so the focus goes to the search (round Q-22).
+  const now = props.entries.find((x) => x._id === e._id)
+  if (focusNext.value && (!now || doneOf(now).length)) {
+    focusNext.value = null
+    search.value?.$el.focus()
+  }
 }
 const matches = computed(() => {
   const t = searchable(term.value.trim())
@@ -93,6 +109,7 @@ const groups = computed(() => {
         <Input id="pick-search" ref="search" v-model="term" type="search" :placeholder="t('entry.pick.search')" autocomplete="off" />
       </div>
       <div class="overflow-auto px-4 pt-2 pb-6">
+        <p v-if="refused" role="alert" :class="PROBLEM">{{ refused }}</p>
         <p v-if="!matches.length" class="px-1 py-4 text-muted-foreground">{{ t('entry.pick.empty') }}</p>
         <section v-for="g in groups" :key="g.label">
           <h3 v-if="g.label" class="mx-1 mt-4 mb-1.5 text-sm font-semibold text-muted-foreground">{{ g.label }}</h3>
