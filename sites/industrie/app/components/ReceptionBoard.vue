@@ -6,6 +6,9 @@ const langOf = useGinkoLang()
 const { t, format } = useI18n()
 
 const { lang, today } = useSite()
+// The name of a change ("Heute geschlossen" with a reason) is written once, in the site's main language; an exception's
+// reason is translated (its `field`).
+const { mainLocale } = useGinkoSite()
 const hours = useGinko('hours')
 const company = useGinko('company')
 
@@ -22,7 +25,7 @@ const state = computed(() => todayState(hours.value as unknown as HoursItem, tod
       </p>
       <p v-else class="status" data-test="status">
         <span class="label">{{ state.kind === 'weekend' ? t('weekend') : t('closedToday') }}</span>
-        <span v-if="state.kind === 'closed' && state.reason" class="reason" data-test="note" :lang="langOf(hours, state.field)">{{ state.reason }}</span>
+        <span v-if="state.kind === 'closed' && state.reason" class="reason" data-test="note" :lang="state.field ? langOf(hours, state.field) : mainLocale">{{ state.reason }}</span>
       </p>
     </div>
     <address class="address">

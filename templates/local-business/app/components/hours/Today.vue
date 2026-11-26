@@ -9,6 +9,8 @@
 defineProps<{ small?: boolean }>()
 const { state, todayRule, nextOpen, now } = useHours()
 const { t, format, locale } = useI18n('hours')
+// The owner's reason (a change's name) is written once, in the site's main language; a holiday's name is the page's.
+const { mainLocale } = useGinkoSite()
 
 onMounted(() => {
   now.value = Date.now()
@@ -48,7 +50,7 @@ const next = computed(() => (state.value.kind === 'over' || state.value.kind ===
         <span class="size-2.5 shrink-0 rounded-full" :class="open ? 'bg-success' : 'bg-muted-foreground'" aria-hidden="true" />
         {{ headline }}
       </span>
-      <span v-if="detail" class="text-muted-foreground">{{ detail }}</span>
+      <span v-if="detail" class="text-muted-foreground" :lang="state.kind === 'closed' && !state.holiday ? mainLocale : undefined">{{ detail }}</span>
     </p>
     <p v-if="times || next" class="ps-4.5 text-small text-muted-foreground tabular-nums">{{ times ?? next }}</p>
   </div>
