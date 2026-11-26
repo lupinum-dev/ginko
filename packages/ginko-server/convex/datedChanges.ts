@@ -17,7 +17,7 @@ import { brokenNewLinks, commitEntry, lookupsFor } from './lib/write'
 import type { StopReason } from './schema'
 import { internal } from './_generated/api'
 import { advance, clearSkipped, eachSite, notConverted, stepArgs } from './lib/migrations'
-import { publishHeldNow } from './entries'
+import { publishHeldNow } from './lib/entries/pending'
 import { followName, rootsWith, writeFollowedName } from './lib/entries/names'
 
 /** A dated change of the actor's site, and its entry; anything else is NOT_FOUND. */
