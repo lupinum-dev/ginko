@@ -36,6 +36,14 @@ describe('statusOf', () => {
       { now: 'ended', waiting: [{ kind: 'change', from: '2026-11-01', fields: ['price'] }] }],
     ['a planned draft lists its dated change after its plan', events, { data: {}, state: 'draft', publishAt: AT, changes: [{ from: '2026-11-01', fields: ['price'], by: 'u2' }] },
       { now: 'draft', waiting: [{ kind: 'planned', at: AT }, { kind: 'change', from: '2026-11-01', fields: ['price'], by: 'u2' }] }],
+    // Wrong behaviour caught (checkpoint 4 slice 1): an open request is not shown, a request someone said yes to for a
+    // later time reads as still waiting for a yes (R4), or a request comes before the saved changes it is about.
+    ['online with saved changes and an open save request', menu, { data: {}, state: 'live', unpublished: { since: AT }, requests: [{ id: 'p1', op: 'save', by: 'u2', at: AT, mine: true }] },
+      { now: 'online', waiting: [{ kind: 'unpublished', since: AT }, { kind: 'request', id: 'p1', op: 'save', by: 'u2', at: AT, mine: true }] }],
+    ['a draft with an open publish request of someone else, without name', events, { data: {}, state: 'draft', requests: [{ id: 'p2', op: 'publish' }] },
+      { now: 'draft', waiting: [{ kind: 'request', id: 'p2', op: 'publish' }] }],
+    ['a draft whose publish request has a yes for a later time is planned', events, { data: {}, state: 'draft', requests: [{ id: 'p3', op: 'publish', by: 'u2', at: AT, yes: true }] },
+      { now: 'draft', waiting: [{ kind: 'planned', at: AT, by: 'u2', request: 'p3' }] }],
   ])('%s', (_, brick, entry, expected) => {
     expect(statusOf(brick, entry, TODAY, { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] })).toEqual(expected)
   })

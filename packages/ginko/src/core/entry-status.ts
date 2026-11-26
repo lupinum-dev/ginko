@@ -14,13 +14,16 @@ export type Day = string
 /** Why a plan did not go online: a link that leads nowhere, fields that fail the full check, an import after its time, or an error of the run. */
 export type StopReason = { code: 'link'; href: string } | { code: 'invalid'; fields: string[]; cause?: { key: string; params?: Record<string, string | number> } } | { code: 'late' } | { code: 'failed' }
 
+/** What a request asks for (`add` is a new entry: it has no row of its own to show it on). */
+export type RequestOp = 'publish' | 'unpublish' | 'save' | 'add' | 'remove'
+
 /** One thing that waits. `by` is a user id; a file entry and an imported plan have no person. */
 export type Waiting =
-  | { kind: 'planned'; at: Time; by?: string }
+  | { kind: 'planned'; at: Time; by?: string; request?: string }
   | { kind: 'stopped'; at: Time; by?: string; reason: StopReason; change?: { from: Day; fields: string[] } }
   | { kind: 'unpublished'; by?: string; since: Time }
   | { kind: 'change'; from: Day; until?: Day; yearly?: true; name?: string; fields: string[]; by?: string }
-  | { kind: 'request'; id: string; op: 'publish' | 'unpublish' | 'save' | 'add' | 'remove'; by?: string; at?: Time; from?: Day; group?: string }
+  | { kind: 'request'; id: string; op: RequestOp; by?: string; at?: Time; from?: Day; group?: string; mine?: true }
   | { kind: 'ends'; on: Day }
 
 /**
@@ -43,12 +46,17 @@ export interface StatusInput {
   unpublished?: { by?: string; since: Time }
   /** The entry's dated changes still to come (D117), waiting or stopped on their day (`stopped`, D103 reasons). */
   changes?: readonly { from: Day; until?: Day; yearly?: true; fields: string[]; by?: string; stopped?: { at: Time; reason: StopReason } }[]
+  /**
+   * The entry's requests that wait: open ones, and ones with a yes for a later time (`yes`, a release member). `by` and
+   * `at` only when the reader may know who asked; `mine` when the reader asked.
+   */
+  requests?: readonly { id: string; op: RequestOp; by?: string; at?: Time; from?: Day; group?: string; mine?: true; yes?: true }[]
 }
 
 /**
- * The status of `entry` of `brick` on `today` (the site's day). This slice gives the waiting kinds `planned`, `stopped`,
- * `unpublished`, `change` and `ends`; `request` is in the type and comes later. A draft has at most one of `planned`
- * and `stopped` of its own. The dated changes follow in the order of their days, in every state (D124): a waiting one
+ * The status of `entry` of `brick` on `today` (the site's day). A draft has at most one of `planned` and `stopped`
+ * of its own. Its requests come next (one with a yes for a later time is `planned`: the yes is given, R4); an online
+ * entry's come after its unpublished changes. The dated changes follow in the order of their days, in every state (D124): a waiting one
  * as `change`, one that stopped on its day as `stopped` with the `change` it was.
  */
 export function statusOf(brick: Brick, entry: StatusInput, today: Day, week: SiteWeek): EntryStatus {
@@ -56,15 +64,22 @@ export function statusOf(brick: Brick, entry: StatusInput, today: Day, week: Sit
   if (entry.state === 'draft') {
     if (entry.publishAt !== undefined) waiting.push({ kind: 'planned', at: entry.publishAt, ...(entry.publishBy ? { by: entry.publishBy } : {}) })
     else if (entry.stopped) waiting.push({ kind: 'stopped', at: entry.stopped.at, ...(entry.stopped.by ? { by: entry.stopped.by } : {}), reason: entry.stopped.reason })
-    waiting.push(...changesOf(entry, today))
+    waiting.push(...requestsOf(entry), ...changesOf(entry, today))
     return { now: 'draft', waiting }
   }
   if (entry.unpublished) waiting.push({ kind: 'unpublished', ...(entry.unpublished.by ? { by: entry.unpublished.by } : {}), since: entry.unpublished.since })
-  waiting.push(...changesOf(entry, today))
+  waiting.push(...requestsOf(entry), ...changesOf(entry, today))
   if (!shownOn(brick, entry.data, today, week)) return { now: 'ended', waiting }
   const on = shownUntil(brick, entry.data, week)
   if (on !== undefined) waiting.push({ kind: 'ends', on })
   return { now: 'online', waiting }
+}
+
+/** The requests of `entry` as waiting things, in the order given: an open one as `request`, one with a yes for a later time as `planned`. */
+function requestsOf(entry: StatusInput): Waiting[] {
+  return (entry.requests ?? []).map(({ yes, ...r }): Waiting => (yes && r.at !== undefined
+    ? { kind: 'planned', at: r.at, ...(r.by ? { by: r.by } : {}), request: r.id }
+    : { kind: 'request', ...r }))
 }
 
 /**
