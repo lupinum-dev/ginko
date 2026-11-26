@@ -12,11 +12,11 @@ type Write = { entry: string; fields: Record<string, Json> }
 
 const commit = () => crypto.randomUUID().replaceAll('-', '')
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
-/** Removes the field `hours.closedNote` and takes it out of the tasks, so the only problem left is the missing retirement. */
-const dropClosedNote = (schema: Schema) => {
-  const hours = schema.bricks.hours!
-  delete hours.fields.closedNote
-  hours.tasks = hours.tasks?.map((task) => ('fields' in task && task.fields ? { ...task, fields: task.fields.filter((name) => name !== 'closedNote') } : task))
+/** Removes the field `contact.email` and takes it out of the tasks, so the only problem left is the missing retirement. */
+const dropEmail = (schema: Schema) => {
+  const contact = schema.bricks.contact!
+  delete contact.fields.email
+  contact.tasks = contact.tasks?.map((task) => ('fields' in task && task.fields ? { ...task, fields: task.fields.filter((name) => name !== 'email') } : task))
 }
 
 async function storedSite(s: Setup) {
@@ -99,11 +99,11 @@ describe('release mutation (SPEC 5.2)', () => {
   it('a rejected diff is SCHEMA_REJECTED with the fix text and changes nothing', async () => {
     const s = await setup()
     const schema = copy(await storedSchema(s))
-    dropClosedNote(schema)
+    dropEmail(schema)
     const error = await errorOf(release(s, { schema }))
     expect(error).toMatchObject({
       code: 'SCHEMA_REJECTED',
-      details: { rejected: [expect.objectContaining({ path: 'hours.closedNote', kind: 'fieldRemoved', fix: expect.stringContaining('retired') })] },
+      details: { rejected: [expect.objectContaining({ path: 'contact.email', kind: 'fieldRemoved', fix: expect.stringContaining('retired') })] },
     })
     expect((await storedSite(s)).schemaRev).toBe(1)
   })
@@ -268,10 +268,10 @@ describe('push keys and the HTTP routes (SPEC 5.1, 10)', () => {
     expect(await stale.json()).toMatchObject({ code: 'CHANGED_SINCE' })
 
     const schema = copy(await storedSchema(s))
-    dropClosedNote(schema)
+    dropEmail(schema)
     const rejected = await post(s, token, { commit: 'x2', expectedSchemaRev: 1, expectedContentRev: 1, schema, writes: [] })
     expect(rejected.status).toBe(400)
-    expect(await rejected.json()).toMatchObject({ code: 'SCHEMA_REJECTED', details: { rejected: [expect.objectContaining({ path: 'hours.closedNote' })] } })
+    expect(await rejected.json()).toMatchObject({ code: 'SCHEMA_REJECTED', details: { rejected: [expect.objectContaining({ path: 'contact.email' })] } })
   })
 
   it('a malformed schema or write is 400 INVALID, never a 500 (break-it)', async () => {
@@ -301,9 +301,9 @@ describe('devPush (SPEC 5.3)', () => {
     vi.stubEnv('GINKO_LOCAL', '1')
     const s = await setup()
     const schema = copy(await storedSchema(s))
-    dropClosedNote(schema)
+    dropEmail(schema)
     const pushed = await s.t.mutation(internal.release.devPush, { site: 'restaurant', schema })
-    expect(pushed).toMatchObject({ schemaRev: 2, warnings: [expect.objectContaining({ path: 'hours.closedNote' })] })
+    expect(pushed).toMatchObject({ schemaRev: 2, warnings: [expect.objectContaining({ path: 'contact.email' })] })
     expect((await storedSite(s)).schemaRev).toBe(2)
   })
 })
@@ -448,7 +448,7 @@ describe('devPush on a fresh local backend', () => {
     expect(singles.map((e) => e.brick).sort()).toEqual(['contact', 'gallery', 'hours', 'legal', 'seo'])
     expect(site.entryCount).toBe(5)
     const hours = singles.find((e) => e.brick === 'hours')!
-    expect(await s.as.owner.mutation(api.entries.save, { publish: true, site: 'neu', opId: opId(), entry: hours._id, baseRev: 1, fields: { closedNote: { de: 'Betriebsurlaub' } }, sentence: 'Hinweis gesetzt' }))
+    expect(await s.as.owner.mutation(api.entries.save, { publish: true, site: 'neu', opId: opId(), entry: hours._id, baseRev: 1, fields: { holidayNoticeDays: 7 }, sentence: 'Ankündigung geändert' }))
       .toMatchObject({ rev: 2 })
   })
 })

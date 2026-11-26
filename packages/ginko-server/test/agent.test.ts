@@ -132,17 +132,14 @@ describe('agent door', () => {
     expect(listed.page[0]).toMatchObject({ who: { self: true }, agent: 'Claude Code' })
   })
 
-  // Wrong behaviour caught: the door put today over a closure set for tomorrow when the assistant changed only the
-  // reason, so the site closed today and tomorrow's closure was gone; the tool also offered today as the default.
-  it('"Heute geschlossen" with only a reason keeps a closure set for tomorrow', async () => {
+  // Wrong behaviour caught: the door offers "Heute geschlossen", a task with an end, which the door does not take
+  // (checkpoint 5): the assistant would write a closure that never ends, or fail on the days.
+  it('does not offer "Heute geschlossen" or the other tasks with an end', async () => {
     const s = await setup()
-    const hours = (await s.t.run((ctx) => ctx.db.get(s.entries.hours!)))!
-    await s.t.run((ctx) => ctx.db.patch(s.entries.hours!, { data: { ...hours.data, closedOn: '2026-10-09' } }))
     const key = await keyOf(s, 'owner')
-    const tools = (await rpc(s, key, 'tools/list')).body.result.tools as { name: string; inputSchema: { properties: Record<string, { default?: unknown }> } }[]
-    expect(tools.find((t) => t.name === 'task_hours_closedToday')!.inputSchema.properties.closedOn!.default).toBe('2026-10-09')
-    expect((await call(s, key, 'task_hours_closedToday', { publish: true, closedNote: 'Wegen einer Hochzeit' })).isError).toBe(false)
-    expect((await s.t.run((ctx) => ctx.db.get(s.entries.hours!)))!.data).toMatchObject({ closedOn: '2026-10-09' })
+    const names = ((await rpc(s, key, 'tools/list')).body.result.tools as { name: string }[]).map((t) => t.name)
+    expect(names.filter((n) => ['task_hours_closedToday', 'task_hours_closure', 'task_hours_season', 'task_menu_soldOut', 'task_menu_season'].includes(n))).toEqual([])
+    expect(names).toContain('task_hours_newHours')
   })
 
   // Wrong behaviour caught: an assistant sends only the day it changed ({ mo: … }), and the lunch week is stored without

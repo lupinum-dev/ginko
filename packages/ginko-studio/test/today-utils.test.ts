@@ -27,12 +27,11 @@ const all = Object.fromEntries(Object.keys(schema.bricks).map((k) => [k, '*' as 
 test.each<[string, Record<string, string[] | '*'>, Record<string, number>, Record<string, { key: string; buttons: string[]; more: string[] }[]>]>([
   ['owner, short lists', all, {}, {
     hours: [
-      { key: 'hours', buttons: ['Heute geschlossen', 'Betriebsurlaub und Ausnahmen', 'Öffnungszeiten an Feiertagen'], more: [] },
-      { key: 'hourPlans', buttons: ['Neue Öffnungszeiten ab …'], more: ['Öffnungszeiten ab Datum bearbeiten', 'Öffnungszeiten ab Datum entfernen'] },
+      { key: 'hours', buttons: ['Heute geschlossen', 'Urlaub oder Ruhetag eintragen', 'Saisonzeiten eintragen', 'Neue Öffnungszeiten ab …', 'Andere Zeiten an einzelnen Tagen', 'Öffnungszeiten an Feiertagen'], more: [] },
     ],
     notices: [{ key: 'notices', buttons: ['Heute ausgebucht', 'Hinweis hinzufügen'], more: [] }],
     lunch: [{ key: 'lunch', buttons: ['Mittagsmenü dieser Woche', 'Nächste Woche eintragen'], more: [] }],
-    menu: [{ key: 'menu', buttons: ['Gericht heute aus', 'Gericht bearbeiten', 'Preis ändern', 'Gericht hinzufügen', 'Aktionspreis', 'Saisongericht', 'Heute nicht auf der Karte'], more: ['Gericht entfernen'] }],
+    menu: [{ key: 'menu', buttons: ['Gericht heute aus', 'Gericht bearbeiten', 'Preis ändern', 'Saisongericht', 'Gericht hinzufügen', 'Aktionspreis', 'Heute nicht auf der Karte'], more: ['Gericht entfernen'] }],
     events: [{ key: 'events', buttons: ['Veranstaltung hinzufügen', 'Veranstaltung ausgebucht'], more: [] }],
     gallery: [{ key: 'gallery', buttons: ['Fotos bearbeiten'], more: [] }],
   }],
@@ -42,8 +41,8 @@ test.each<[string, Record<string, string[] | '*'>, Record<string, number>, Recor
   ['staff with only "Gericht entfernen": a button, no menu', { menu: ['remove'] }, {}, {
     menu: [{ key: 'menu', buttons: ['Gericht entfernen'], more: [] }],
   }],
-  ['staff with only "Neue Öffnungszeiten ab …": a card of its own', { hourPlans: ['add'] }, {}, {
-    hourPlans: [{ key: 'hourPlans', buttons: ['Neue Öffnungszeiten ab …'], more: [] }],
+  ['staff with only "Neue Öffnungszeiten ab …": the hours card with that button', { hours: ['newHours'] }, {}, {
+    hours: [{ key: 'hours', buttons: ['Neue Öffnungszeiten ab …'], more: [] }],
   }],
 ])('%s', (_name, granted, rows, cards) => {
   expect(layout(granted, rows)).toEqual(cards)
