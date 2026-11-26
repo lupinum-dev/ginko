@@ -712,6 +712,14 @@ describe('Studio reads at volume', () => {
     expect(titles.map((e) => e.title)).toContain('Hinweis 0')
   })
 
+  // Wrong behaviour caught: the editor of a single brick opens empty, or opens a row of a collection.
+  it('entries.single gives the one entry of a single brick, and null for a collection', async () => {
+    const s = await studioSetup()
+    const contact = await s.as.owner.query(api.entries.single, { site, brick: 'contact' })
+    expect([contact!.brick, Object.keys(contact!.data).sort()]).toEqual(['contact', ['city', 'email', 'phone', 'postalCode', 'street']])
+    expect(await s.as.owner.query(api.entries.single, { site, brick: 'events' })).toBeNull()
+  })
+
   // Wrong behaviour caught: the translation badges came from a status list capped at 200 entries, so every later
   // entry showed as translated.
   it('the 201st notice of a brick still shows its missing English text', async () => {

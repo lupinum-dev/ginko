@@ -14,7 +14,7 @@ import { isFetchableSiteUrl } from './lib/siteUrl'
 import { storageSums } from './lib/lifecycle'
 import { putTrees } from './lib/trees'
 import { BUDGET, checkNewFiles, checkNewLinks, entryUses, overBudget, same, sizeText, syncEntryRefs } from './lib/write'
-import { labelOf } from './entries'
+import { entryLabel as labelOf } from './lib/list'
 import { droppedFactsInUse } from './facts'
 import { statusRules } from '@lupinum/ginko/patterns'
 
