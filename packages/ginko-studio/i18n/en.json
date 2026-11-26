@@ -283,7 +283,8 @@
     },
     "pick": {
       "search": "Search",
-      "empty": "Nothing found."
+      "empty": "Nothing found.",
+      "lift": "Undo for {name}"
     },
     "changes": {
       "undo": "Undo",

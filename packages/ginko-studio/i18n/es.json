@@ -283,7 +283,8 @@
     },
     "pick": {
       "search": "Buscar",
-      "empty": "No se encontró nada."
+      "empty": "No se encontró nada.",
+      "lift": "Deshacer para {name}"
     },
     "changes": {
       "undo": "Deshacer",

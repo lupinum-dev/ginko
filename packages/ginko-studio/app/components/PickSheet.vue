@@ -1,22 +1,25 @@
 <!-- Choose the entry for a pick task (UI.md 3): search by name, grouped by `listing.group`, the detail beside each name.
      An entry the task's today-only press is entered for already (rule 3 of slice 6, "Gericht heute aus" on a dish
-     that is out) stays in its place with its badge ("Aus") and is not offered. -->
+     that is out) stays in its place with its badge ("Aus") and is not offered. When that press made it and the person
+     may lift it (rule 4), "Aufheben" beside the badge sends the same cancel as Today's line; the row is offered again
+     through the live read, and the focus goes to it. -->
 <script setup lang="ts">
 import type { Brick, CollectionBrick, Json, Locale } from '@lupinum/ginko'
-import { searchable } from '@lupinum/ginko/internal'
+import { searchable, todayIn } from '@lupinum/ginko/internal'
 import type { Entry } from '../composables/useSiteData'
 import { displayValue, groupField, titleOf, type Task } from '../utils/content'
 import { useStudioSite } from '../utils/labels'
 import { pressable, rowFlags, valuesToday } from '../utils/today'
+import { pressLift } from '../utils/datedLines'
 import { Input } from '@studio/components/ui/input'
 import { XIcon } from '@lucide/vue'
 import { Button } from '@studio/components/ui/button'
 import { SHEET_DIALOG } from '../utils/sheetDialog'
 
-const props = defineProps<{ brick: Brick; task: Task; entries: Entry[]; main: Locale }>()
+const props = defineProps<{ brick: Brick; task: Task; entries: Entry[]; main: Locale; site: string }>()
 const emit = defineEmits<{ pick: [entry: Entry]; close: [] }>()
 
-const { shown, currency } = useStudioSite()
+const { shown, currency, timeZone } = useStudioSite()
 const { t, format } = useI18n()
 const term = ref('')
 const dialog = ref<HTMLDialogElement | null>(null)
@@ -40,6 +43,27 @@ const doneOf = (e: Entry): string[] => {
   const today = valuesToday(e.data as Record<string, Json>, e.holding)
   if (pressable(props.task, today) || props.brick.kind !== 'collection') return []
   return rowFlags(props.brick as CollectionBrick, [props.task], today).map((key) => shown(props.brick.fields[key]!.label))
+}
+/** The change of this task's press that the person may lift, on an entry that is done for today. */
+const liftOf = (e: Entry) => pressLift(props.task, e.holding, todayIn(timeZone()))
+const { lifting, lift } = useLift(() => props.site)
+/** The entry whose row gets the focus once it is offered again (after "Aufheben"). */
+const focusNext = ref<string | null>(null)
+function focusLifted() {
+  const id = focusNext.value
+  const button = id ? dialog.value?.querySelector<HTMLButtonElement>(`button[data-entry="${id}"]`) : null
+  if (!button) return
+  focusNext.value = null
+  button.focus()
+}
+// The live read brings the row back as a pick button; it may arrive after the cancel's answer.
+watch(() => props.entries, () => nextTick(focusLifted))
+async function liftPress(e: Entry) {
+  const change = liftOf(e)
+  if (!change) return
+  focusNext.value = e._id
+  if (await lift(change.id, change.lift?.task)) await nextTick(focusLifted)
+  else focusNext.value = null
 }
 const matches = computed(() => {
   const t = searchable(term.value.trim())
@@ -73,11 +97,14 @@ const groups = computed(() => {
           <h3 v-if="g.label" class="mx-1 mt-4 mb-1.5 text-sm font-semibold text-muted-foreground">{{ g.label }}</h3>
           <ul class="grid gap-1">
             <li v-for="e in g.items" :key="e._id">
-              <p v-if="doneOf(e).length" class="flex min-h-13 w-full items-center justify-between gap-3 rounded-md border border-dashed px-3.5 py-2.5 text-muted-foreground" data-test="pick-done">
-                <span class="min-w-0 font-semibold">{{ titleOf(brick, e.data, main) }}</span>
-                <span class="flex-none text-sm">{{ doneOf(e).join(', ') }}</span>
-              </p>
-              <button v-else type="button" class="flex min-h-13 w-full items-center justify-between gap-3 rounded-md border bg-card px-3.5 py-2.5 text-left font-semibold outline-none hover:border-primary hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/80" @click="emit('pick', e)">
+              <div v-if="doneOf(e).length" class="flex min-h-13 w-full items-center justify-between gap-3 rounded-md border border-dashed py-1 pr-1 pl-3.5 text-muted-foreground" data-test="pick-done">
+                <span class="min-w-0 py-1.5 font-semibold">{{ titleOf(brick, e.data, main) }}</span>
+                <span class="flex flex-none items-center gap-3">
+                  <span class="text-sm" :class="{ 'pr-2.5': !liftOf(e) }">{{ doneOf(e).join(', ') }}</span>
+                  <Button v-if="liftOf(e)" type="button" variant="outline" class="min-h-11" data-test="pick-lift" :aria-label="t('entry.pick.lift', { name: titleOf(brick, e.data, main) })" :disabled="lifting" @click="liftPress(e)">{{ t('site.quick.clearToday') }}</Button>
+                </span>
+              </div>
+              <button v-else type="button" :data-entry="e._id" class="flex min-h-13 w-full items-center justify-between gap-3 rounded-md border bg-card px-3.5 py-2.5 text-left font-semibold outline-none hover:border-primary hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/80" @click="emit('pick', e)">
                 <span class="min-w-0">{{ titleOf(brick, e.data, main) }}</span>
                 <span v-if="detailOf(e)" class="flex-none font-normal text-muted-foreground tabular-nums">{{ detailOf(e) }}</span>
               </button>

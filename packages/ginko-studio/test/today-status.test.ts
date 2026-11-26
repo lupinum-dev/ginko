@@ -9,9 +9,10 @@ import { collection, defineSite, f, single } from '@lupinum/ginko/internal'
 import { serializeSchema, type HoursToday, type StatusLine } from '@lupinum/ginko/internal'
 import { useI18n } from '#imports'
 import QuickPage from '../app/pages/s/[site]/index.vue'
+import { useLift } from '../app/composables/useLift'
 
-const { computed, defineComponent, h, nextTick, onMounted, reactive, ref, Suspense, watch, watchEffect } = vue
-Object.entries({ computed, nextTick, onMounted, reactive, ref, watch, watchEffect, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
+const { computed, defineComponent, h, nextTick, onMounted, reactive, ref, Suspense, toValue, watch, watchEffect } = vue
+Object.entries({ computed, nextTick, onMounted, reactive, ref, toValue, watch, watchEffect, useI18n, useLift }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
 
 const TODAY = '2026-10-15'
 const schema = serializeSchema(defineSite({

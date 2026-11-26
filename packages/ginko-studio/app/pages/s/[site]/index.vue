@@ -170,17 +170,10 @@ async function confirmRemove() {
   }
 }
 
-const lifting = ref(false)
+const { lifting, lift: liftChange } = useLift(s.slug)
 /** "Aufheben" / "Jetzt beenden" on Today: the change goes, the website shows the normal values at once. */
 async function lift(held: HeldView) {
-  lifting.value = true
-  try {
-    await ops.cancelChange(held.id, held.lift?.task)
-  } catch (e) {
-    useToast().show((e as { message: string }).message, { tone: 'err' })
-  } finally {
-    lifting.value = false
-  }
+  await liftChange(held.id, held.lift?.task)
 }
 
 /** A listed entry opens in its edit task's sheet; the row gets the focus back. */
@@ -299,6 +292,7 @@ provide(TODAY, reactive({
       :task="picking.task"
       :entries="pickRead.data.value"
       :main="s.main.value"
+      :site="s.slug.value"
       @pick="picked"
       @close="picking = null"
     />

@@ -10,11 +10,12 @@ import { useI18n } from '#imports'
 import restaurant from '../../../sites/restaurant/ginko.config.ts'
 import AllPage from '../app/pages/s/[site]/all/index.vue'
 import QuickPage from '../app/pages/s/[site]/index.vue'
+import { useLift } from '../app/composables/useLift'
 import PickSheet from '../app/components/PickSheet.vue'
 import { localDraftKey, writeLocalDraft } from '../app/composables/useLocalDraft'
 
-const { computed, defineComponent, h, nextTick, onMounted, reactive, ref, Suspense, watch, watchEffect } = vue
-Object.entries({ computed, nextTick, onMounted, reactive, ref, watch, watchEffect, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
+const { computed, defineComponent, h, nextTick, onMounted, reactive, ref, Suspense, toValue, watch, watchEffect } = vue
+Object.entries({ computed, nextTick, onMounted, reactive, ref, toValue, watch, watchEffect, useI18n, useLift }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
 
 const notices = serializeSchema(defineSite({
   site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },

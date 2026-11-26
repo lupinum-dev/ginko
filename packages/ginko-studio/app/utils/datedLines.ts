@@ -4,7 +4,7 @@
 // website shows instead (the form always edits the normal value), and Today's line of a change that holds (slice 6).
 import type { InjectionKey } from 'vue'
 import type { Brick, Fields, Json, Locale } from '@lupinum/ginko'
-import { changesText, valuesText, type Data, type ValueWords } from './content'
+import { changesText, valuesText, type Data, type Task, type ValueWords } from './content'
 import { shownLabel } from './labels'
 
 /** A change that waits or holds (stopped ones left out), as `datedChanges.list` gives it. */
@@ -94,6 +94,17 @@ export function todayLine(c: HeldLine, brick: Brick, today: string, main: Locale
 
 /** The values a task fixes are exactly those of the change. */
 const sameValues = (a: Readonly<Record<string, Json | undefined>>, b: Data) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => JSON.stringify(v) === JSON.stringify(b[k]))
+
+/**
+ * The change a today-only press of `task` made and the person may lift: today only, exactly the task's `set` values,
+ * and `lift` from the server (rule 4). Undefined when the values hold for another reason (the normal value, a longer
+ * change, a change the person may not lift); then the pick list offers no "Aufheben".
+ */
+export function pressLift<C extends HeldLine & { id: string; lift?: { task?: string } }>(task: Task, holding: readonly C[] | undefined, today: string): C | undefined {
+  if (task.kind !== 'edit' || task.when?.from !== '@today' || task.set === undefined) return undefined
+  const set = task.set
+  return holding?.find((c) => c.lift !== undefined && c.from === today && c.until === today && sameValues(set, c.values))
+}
 
 /**
  * The lift of a change that holds, as the entry form words it: a yearly one goes for good ("Änderung aufheben", slice
