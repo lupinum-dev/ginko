@@ -14,7 +14,7 @@ import { fieldLabelAt, fileIdsOf, mergeField, newOrder, nextPrints, refIdsIn, ro
 import { labeler, type Who } from './lib/names'
 import { historyText, msg, recorded, undoBlockOf, type HistoryMsg, type Recorded } from './lib/history'
 import { DEFAULT_LOCALE, isLocale, t } from './lib/i18n'
-import { dropPending, dropPendingRoots, keepsPending, overlay, pendingBySite, pendingInfo, pendingOf, syncPendingRefs, type Pending } from './lib/pending'
+import { dropPending, dropPendingRoots, keepsPending, overlay, pendingBySite, pendingInfo, pendingOf, syncPendingRefs, underRoot, type Pending } from './lib/pending'
 import { countersOf, DELETED_KEPT, NO_PLAN, overflowingTrash, purgeEntry, softRemove, storageSums, writeCounters, type Counters } from './lib/lifecycle'
 import { directWriteRefused, needsProposal, propose, refuseAgentUndo, refuseDirectWrite } from './lib/policy'
 import { publicness } from './lib/publicness'
@@ -27,8 +27,6 @@ import { asChanges, baseRows, checkDay, checkLabels, checkUntil, datedByBrick, d
 import { advance, stepArgs } from './lib/migrations'
 import { editorEntry, editorEntryWithTranslation, entryLabel as labelOf, listRow, slimEntry, titleOf } from './lib/list'
 import { diffFields, localeDiffs } from './lib/diff'
-
-const underRoot = (leaf: string, root: string) => leaf === root || leaf.startsWith(`${root}.`)
 
 function liveField(brick: Schema['bricks'][string], key: string): Field {
   const field = Object.hasOwn(brick.fields, key) ? brick.fields[key] : undefined
@@ -145,8 +143,7 @@ function onlyTranslations(schema: Schema, brick: Schema['bricks'][string], roots
  */
 function saveMsg(schema: Schema, brick: Schema['bricks'][string], entry: Doc<'entries'>, roots: string[], after: Data, onlyConfirm: boolean): HistoryMsg {
   if (onlyConfirm) return msg('history.translationConfirmed')
-  const main = schema.locales[0]!
-  const fields: Label = Object.fromEntries(schema.locales.map((l) => [l, roots.map((k) => labelIn(brick.fields[k]!.label, l, main)).join(', ')]))
+  const fields = fieldNames(schema, entry.brick, roots)
   const languages = onlyTranslations(schema, brick, roots, entry.data as Data, after)
   if (brick.kind === 'single') return languages ? msg('history.changedSingleIn', { label: brick.label, fields, languages }) : msg('history.changedSingle', { label: brick.label, fields })
   const title = labelOf(schema, entry.brick, entry.data as Data)
@@ -321,11 +318,10 @@ async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<typeof 
 
   // Everything is checked: a change that needs a yes becomes a proposal and writes nothing (SPEC 17).
   if (await needsProposal(ctx, actor, 'save', args.task, taskBrick, entry)) {
-    const pick = (d: Data) => Object.fromEntries(changed.filter((r) => d[r] !== undefined).map((r) => [r, d[r]!]))
     return await propose(ctx, actor, {
       op: 'save', brick: entry.brick, entry: entry._id, args: (publishNow ? { ...args, publish: true } : args) as unknown as Json,
       base: { rev: entry.rev, fieldRevs: Object.fromEntries(changed.map((r) => [r, entry.fieldRevs[r] ?? 0])) },
-      before: pick(before) as Json, after: pick(data) as Json, ...history,
+      before: pickRoots(changed, before) as Json, after: pickRoots(changed, data) as Json, ...history,
     })
   }
 
@@ -639,12 +635,6 @@ async function applyPending(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'
 
 const pickRoots = (roots: string[], d: Data) => Object.fromEntries(roots.filter((r) => d[r] !== undefined).map((r) => [r, d[r]!]))
 
-/** The field names of the unpublished changes, one label per language, for the history lines. */
-function fieldsLabel(schema: Schema, brick: Brick, roots: string[]): Label {
-  const main = schema.locales[0]!
-  return Object.fromEntries(schema.locales.map((l) => [l, roots.map((k) => labelIn(brick.fields[k]!.label, l, main)).join(', ')]))
-}
-
 /**
  * Puts an entry's unpublished changes online now, as "Publish" does (the same check and write), for a caller that
  * already decided (the dated-changes migration of a time that has come). Refusals throw as for a person.
@@ -652,7 +642,7 @@ function fieldsLabel(schema: Schema, brick: Brick, roots: string[]): Label {
 export async function publishHeldNow(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, held: Pending, opId: string) {
   const schema = actor.site.schema as Schema
   const plan = await pendingPlan(ctx, actor, entry, held)
-  const history = recorded(msg('history.publishedChanges', { title: labelOf(schema, entry.brick, entry.data as Data), fields: fieldsLabel(schema, plan.brick, plan.roots) }), schema)
+  const history = recorded(msg('history.publishedChanges', { title: labelOf(schema, entry.brick, entry.data as Data), fields: fieldNames(schema, entry.brick, plan.roots) }), schema)
   return await applyPending(ctx, actor, entry, held, plan, history, opId)
 }
 
@@ -676,7 +666,7 @@ async function publishPending(ctx: MutationCtx, actor: Actor, entry: Doc<'entrie
   if (late) refuseUndatable(schema, entry, brickOf(schema, entry), Object.keys(held.fields))
   const plan = await pendingPlan(ctx, actor, entry, held)
   const title = labelOf(schema, entry.brick, entry.data as Data)
-  const fields = fieldsLabel(schema, plan.brick, plan.roots)
+  const fields = fieldNames(schema, entry.brick, plan.roots)
 
   if (await needsProposal(ctx, actor, 'publish', args.task, entry.brick, entry)) {
     return await propose(ctx, actor, {
@@ -1610,9 +1600,8 @@ function refuseOnlineErrors(errors: Issue[]) {
 /** The fields of the errors, by their label in each language: what the history names when a plan stopped. */
 function failedFields(schema: Schema, brickKey: string, errors: Issue[]): { fields: Label; count: number } {
   const brick = structuralBrick(schema, brickKey)
-  const main = schema.locales[0]!
   const roots = [...new Set(errors.map((e) => rootOf(e.path)).filter((r) => Object.hasOwn(brick.fields, r)))]
-  return { fields: Object.fromEntries(schema.locales.map((l) => [l, roots.map((r) => labelIn(brick.fields[r]!.label, l, main)).join(', ')])), count: roots.length }
+  return { fields: fieldNames(schema, brickKey, roots), count: roots.length }
 }
 
 /**
