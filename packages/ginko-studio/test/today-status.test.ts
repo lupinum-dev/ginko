@@ -24,10 +24,14 @@ const schema = serializeSchema(defineSite({
       fields: { title: f.text('Titel'), image: f.image('Bild', { optional: true }) },
       tasks: [{ id: 'add', label: 'Veranstaltung hinzufügen', kind: 'create' }, { id: 'edit', label: 'Veranstaltung ändern', kind: 'edit', pick: true, fields: ['title'] }],
     }),
+    // Slice 6: closing is a dated change of `closed`, today only or for some days.
     hours: single({
-      label: 'Öffnungszeiten',
-      fields: { closedOn: f.date('Geschlossen am', { optional: true }), closedNote: f.text('Grund für die Gäste', { optional: true }) },
-      tasks: [{ id: 'closedToday', label: 'Heute geschlossen', kind: 'edit', fields: ['closedOn', 'closedNote'], prefill: { closedOn: '@today' } }],
+      label: 'Öffnungszeiten', timeline: { public: ['closed'] },
+      fields: { closed: f.boolean('Geschlossen', { optional: true, default: false }) },
+      tasks: [
+        { id: 'closedToday', label: 'Heute geschlossen', kind: 'edit', fields: [], set: { closed: true }, when: { from: '@today', until: '@today', name: 'ask' } },
+        { id: 'closure', label: 'Urlaub oder Ruhetag eintragen', kind: 'edit', fields: [], set: { closed: true }, when: { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' } },
+      ],
     }),
     lunch: collection({
       label: 'Mittagsmenü', listing: { title: 'week' }, order: { field: 'week', dir: 'desc' },
@@ -43,6 +47,11 @@ let states: { brick: string; line: StatusLine | null; due: boolean }[] | undefin
 let manager = true
 let toReview: number | undefined = 0
 let hoursEntry: Record<string, unknown> = {}
+/** entries.ofBricks `holding` of the hours: its changes with an end that hold today. */
+let hoursHolding: unknown[] = []
+/** entries.ofBricks has answered. */
+let entriesLoaded = true
+const cancelChange = vi.fn(async () => {})
 /** The lunch weeks in the live list: their first day and state. */
 let lunchWeeks: { week: string; state: string; publishAt?: number }[] = []
 /** proposals.mine `open`: the person's own proposals waiting for approval. */
@@ -54,7 +63,7 @@ vi.stubGlobal('definePageMeta', () => {})
 vi.stubGlobal('useHead', () => {})
 vi.stubGlobal('navigateTo', () => {})
 vi.stubGlobal('useToast', () => ({ show: () => {} }))
-vi.stubGlobal('useOps', () => ({}))
+vi.stubGlobal('useOps', () => ({ cancelChange }))
 vi.stubGlobal('useConvex', () => ({ query: async () => [] }))
 vi.stubGlobal('useRoute', () => reactive({ path: '/s/linde', query: {} }))
 vi.stubGlobal('useConvexAuth', () => ({ user: ref({ id: 'u1' }) }))
@@ -72,7 +81,7 @@ vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => {
   if (name === 'entries.stoppedPlans') return { data: stopped }
   if (name === 'entries.ofBricks') {
     const weeks = lunchWeeks.map((w, i) => ({ _id: `w${i}`, brick: 'lunch', kind: 'item', order: i, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, state: w.state, ...(w.publishAt === undefined ? {} : { publishAt: w.publishAt }), data: { week: w.week } }))
-    return { data: ref([{ _id: 'h1', brick: 'hours', kind: 'single', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: hoursEntry }, ...weeks]) }
+    return { data: ref(entriesLoaded ? [{ _id: 'h1', brick: 'hours', kind: 'single', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: hoursEntry, ...(hoursHolding.length ? { holding: hoursHolding } : {}) }, ...weeks] : undefined) }
   }
   return { data: computed(() => undefined) }
 })
@@ -186,26 +195,69 @@ test('the verdict waits for the state of the areas before it says nothing needs 
   loaded.unmount()
 })
 
-// Wrong behaviour caught: with "Heute geschlossen" set for today the page says it twice (flag sentence and hours line,
-// or the reason in the line and again under it), or the hours line takes "Aufheben" with it.
-test('the hours line replaces the today flag sentence and keeps Aufheben', async () => {
-  states = [{ brick: 'hours', line: { kind: 'rule', rule: 'opening-hours', today: { closed: true, reason: 'Wasserrohrbruch' } }, due: false }]
-  hoursEntry = { closedOn: TODAY, closedNote: 'Wasserrohrbruch' }
+// Slice 6 Part B, "Today, the card of a single": every change with an end that holds today is one line (datedLines),
+// with "Aufheben" or "Jetzt beenden" when the person holds a task that may lift it (rule 4, `lift` from the server).
+// Wrong behaviour caught: the page says "closed today" twice (status and line), the reason is lost, "Heute geschlossen"
+// is offered on a day closed already (rule 3), the lift sends no task or the wrong change, a person who may not lift
+// sees a button, a yearly season offers "Jetzt beenden", or the green "open" card shows on a closed day.
+test('a today-only change that holds is one line with its reason and "Aufheben"; the press is not offered', async () => {
+  states = [{ brick: 'hours', line: { kind: 'rule', rule: 'opening-hours', today: { closed: true } }, due: false }]
+  hoursHolding = [{ id: 'c1', from: TODAY, until: TODAY, name: 'Krankheit', values: { closed: true }, lift: { task: 'hours.closedToday' } }]
   const wrapper = await page()
   const hours = section(wrapper, 'hours')
-  expect(hours.findAll('[data-test="status"]').map((x) => x.text())).toEqual(['Heute geschlossen · Wasserrohrbruch'])
-  expect(hours.find('[data-k="site.quick.todayDone"]').exists()).toBe(false)
-  expect(hours.text()).not.toContain('„Wasserrohrbruch“')
-  expect(hours.findAll('button').map((b) => b.text())).toContain('Aufheben')
-  // The green "open" card must not show on a day entered as closed.
+  expect(hours.findAll('[data-test="dated-today-text"]').map((x) => x.text())).toEqual(['Heute geschlossen · Krankheit'])
+  expect(hours.text().split('Heute geschlossen').length - 1).toBe(1)
+  expect(hours.findAll('button').map((b) => b.text())).toEqual(['Aufheben', 'Urlaub oder Ruhetag eintragen'])
   expect(hours.attributes('data-tint')).toBeUndefined()
+  await hours.findAll('button').find((b) => b.text() === 'Aufheben')!.trigger('click')
+  await flushPromises()
+  expect(cancelChange).toHaveBeenCalledWith('c1', 'hours.closedToday')
   wrapper.unmount()
-  // Without the flag the hours line stands under the heading: one sentence, also where the times stand large.
+  hoursHolding = []
+  cancelChange.mockClear()
+})
+
+test.each<[string, Record<string, unknown>, HoursToday, string, string | null]>([
+  ['a closure of some days, the person may lift', { id: 'c2', from: '2026-10-12', until: '2026-10-20', name: 'Betriebsurlaub', values: { closed: true }, lift: {} }, { closed: true }, 'Betriebsurlaub · bis 20. Okt.', 'Jetzt beenden'],
+  ['the same without a task that may lift it: the line without a button', { id: 'c2', from: '2026-10-12', until: '2026-10-20', name: 'Betriebsurlaub', values: { closed: true } }, { closed: true }, 'Betriebsurlaub · bis 20. Okt.', null],
+  ['a yearly one that holds: only "Änderung aufheben"', { id: 'c3', from: '2026-10-01', until: '2026-10-31', yearly: true, name: 'Herbstruhe', values: { closed: true }, lift: {} }, { closed: true }, 'Herbstruhe · bis 31. Okt.', 'Änderung aufheben'],
+])('the Today line: %s', async (_name, held, today, line, button) => {
+  states = [{ brick: 'hours', line: { kind: 'rule', rule: 'opening-hours', today }, due: false }]
+  hoursHolding = [held]
+  const wrapper = await page()
+  const hours = section(wrapper, 'hours')
+  const lines = hours.findAll('[data-test="dated-today"]')
+  expect(lines.map((x) => x.get('[data-test="dated-today-text"]').text())).toEqual([line])
+  expect(lines[0]!.findAll('button').map((b) => b.text())).toEqual(button ? [button] : [])
+  expect(hours.get('[data-test="status"]').text()).toBe('Heute geschlossen')
+  wrapper.unmount()
+  hoursHolding = []
+})
+
+// "The buttons wait for the entries": before entries.ofBricks answers, Today cannot know whether a today-only press is
+// already entered (rule 3). Wrong behaviour caught: the press is open before that, so a second tap sends it again.
+test('a task with a day waits for the entries before it can be pressed', async () => {
+  states = []
+  entriesLoaded = false
+  const wrapper = await page()
+  const press = section(wrapper, 'hours').findAll('button').find((b) => b.text() === 'Heute geschlossen')!
+  expect(press.attributes('disabled')).toBeDefined()
+  wrapper.unmount()
+  entriesLoaded = true
+  const loaded = await page()
+  expect(section(loaded, 'hours').findAll('button').find((b) => b.text() === 'Heute geschlossen')!.attributes('disabled')).toBeUndefined()
+  loaded.unmount()
+})
+
+// Keep: without a change that holds, the hours line stands under the heading as one sentence, also where the times
+// stand large.
+test('an open day keeps its one hours line and the green card', async () => {
   states = [{ brick: 'hours', line: { kind: 'rule', rule: 'opening-hours', today: { ranges: [['11:30', '14:30'], ['17:30', '22:00']] } }, due: false }]
   hoursEntry = {}
   const open = await page()
   expect(section(open, 'hours').get('[data-test="status"]').text()).toBe('Heute geöffnet 11:30–14:30, 17:30–22:00')
   expect(section(open, 'hours').attributes('data-tint')).toBe('')
+  expect(section(open, 'hours').find('[data-test="dated-today"]').exists()).toBe(false)
   open.unmount()
 })
 

@@ -1242,6 +1242,8 @@ describe('"Gilt ab" and "Gilt bis" of a task with an end (slice 3)', () => {
           { id: 'offer', label: 'Aktionspreis', kind: 'edit', fields: ['price'], pick: true, when: { from: 'ask', until: 'ask' } },
           { id: 'off', label: 'Heute aus', kind: 'edit', fields: [], pick: true, when: { from: '@today', until: '@today' }, set: { soldOut: true } },
           { id: 'price', label: 'Preis ändern', kind: 'edit', fields: ['price'], pick: true, when: { from: 'ask' } },
+          // Slice 6: "Heute geschlossen" asks for its reason.
+          { id: 'offWhy', label: 'Heute aus', kind: 'edit', fields: [], pick: true, when: { from: '@today', until: '@today', name: 'ask' }, set: { soldOut: true } },
         ],
       }),
     },
@@ -1569,6 +1571,27 @@ describe('"Gilt ab" and "Gilt bis" of a task with an end (slice 3)', () => {
     const line = wrapper.get('#sheet-unchanged')
     expect([line.text(), line.attributes('role'), wrapper.get('#sheet-primary').attributes('aria-describedby'), document.activeElement?.id, wrapper.emitted('close')])
       .toEqual([catalog.dated.nothingChanged, 'status', 'sheet-unchanged', 'sheet-primary', undefined])
+    wrapper.unmount()
+  })
+
+  // Slice 6 Part B, "the sheet of closedToday" and finding (d). Wrong behaviour caught: a today-only task that asks a name
+  // shows no line for it (the reason is lost), the line has the label of a season's name, Enter in it sends the press,
+  // or the name goes untrimmed.
+  test('a today-only task with name: ask shows one optional reason line; Enter does not send; the button sends the trimmed name', async () => {
+    const wrapper = mountTask(3)
+    answer({ data: {} })
+    await flushPromises()
+    expect([wrapper.get('[data-test="today-only"]').text(), wrapper.get('label[for="sheet-name"]').text(), wrapper.text().includes(catalog.dated.nameHint), wrapper.find('#sheet-starts-on').exists()])
+      .toEqual([catalog.dated.todayOnly, 'Grund (optional)', false, false])
+    await wrapper.get('#sheet-name').setValue('  Krankheit ')
+    await wrapper.get('#sheet-name').trigger('keydown', { key: 'Enter' })
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(ops.saveEntry).not.toHaveBeenCalled()
+    expect(footer(wrapper)).toEqual(['Für heute veröffentlichen', 'Abbrechen'])
+    await press(wrapper, 'Für heute veröffentlichen')
+    await flushPromises()
+    expect(sent().map((s) => [s.fields, s.from, s.until, (s as { name?: string }).name])).toEqual([[{}, inDays(0), inDays(0), 'Krankheit']])
     wrapper.unmount()
   })
 
