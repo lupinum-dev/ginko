@@ -49,7 +49,7 @@ export interface StatusInput {
   /** Saved changes of an online entry that are not on the website yet. */
   unpublished?: { by?: string; since: Time }
   /** The entry's dated changes still to come (D117), waiting or stopped on their day (`stopped`, D103 reasons). */
-  changes?: readonly { from: Day; until?: Day; yearly?: true; fields: string[]; by?: string; stopped?: { at: Time; reason: StopReason } }[]
+  changes?: readonly { from: Day; until?: Day; yearly?: true; name?: string; fields: string[]; by?: string; stopped?: { at: Time; reason: StopReason } }[]
   /**
    * The entry's requests that wait: open ones, and ones with a yes for a later time (`yesAt`, a release member). `id`,
    * `by`, `at` (when it was asked) and `from` only when the reader may know who asked; `mine` when the reader asked.
@@ -98,12 +98,13 @@ function changesOf(entry: StatusInput, today: Day): Waiting[] {
   const out: { day: Day; waiting: Waiting }[] = []
   for (const c of entry.changes ?? []) {
     const by = c.by ? { by: c.by } : {}
+    const name = c.name ? { name: c.name } : {}
     const fields = [...c.fields]
     if (c.stopped) out.push({ day: c.from, waiting: { kind: 'stopped', at: c.stopped.at, ...by, reason: c.stopped.reason, change: { from: c.from, fields } } })
-    else if (c.until === undefined) out.push({ day: c.from, waiting: { kind: 'change', from: c.from, fields, ...by } })
+    else if (c.until === undefined) out.push({ day: c.from, waiting: { kind: 'change', from: c.from, ...name, fields, ...by } })
     else {
       const time = occurrence(c, today)
-      if (time && time.from > today) out.push({ day: time.from, waiting: { kind: 'change', from: time.from, until: time.until, ...(c.yearly ? { yearly: c.yearly } : {}), fields, ...by } })
+      if (time && time.from > today) out.push({ day: time.from, waiting: { kind: 'change', from: time.from, until: time.until, ...(c.yearly ? { yearly: c.yearly } : {}), ...name, fields, ...by } })
     }
   }
   return out.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)).map((o) => o.waiting)

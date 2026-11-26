@@ -32,6 +32,9 @@ describe('statusOf', () => {
     ['online with dated changes, a stopped one among them, in the order of their days', events,
       { data: event('2026-12-31'), state: 'live', unpublished: { since: AT }, changes: [{ from: '2026-12-01', fields: ['price'], by: 'u1' }, { from: '2026-11-01', fields: ['name'], stopped: { at: AT, reason: { code: 'invalid', fields: ['name'] } } }] },
       { now: 'online', waiting: [{ kind: 'unpublished', since: AT }, { kind: 'stopped', at: AT, reason: { code: 'invalid', fields: ['name'] }, change: { from: '2026-11-01', fields: ['name'] } }, { kind: 'change', from: '2026-12-01', fields: ['price'], by: 'u1' }, { kind: 'ends', on: '2026-12-31' }] }],
+    // S3: the badge names a change by its name, so the name comes along.
+    ['a named change keeps its name', menu, { data: {}, state: 'live', changes: [{ from: '2026-11-01', until: '2026-11-30', name: 'Martini', fields: ['price'] }] },
+      { now: 'online', waiting: [{ kind: 'change', from: '2026-11-01', until: '2026-11-30', name: 'Martini', fields: ['price'] }] }],
     ['an ended entry lists its dated change', events, { data: event('2026-10-01'), state: 'live', changes: [{ from: '2026-11-01', fields: ['price'] }] },
       { now: 'ended', waiting: [{ kind: 'change', from: '2026-11-01', fields: ['price'] }] }],
     ['a planned draft lists its dated change after its plan', events, { data: {}, state: 'draft', publishAt: AT, changes: [{ from: '2026-11-01', fields: ['price'], by: 'u2' }] },
