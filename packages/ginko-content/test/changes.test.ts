@@ -269,7 +269,8 @@ describe('the hours in a file (slice 6)', () => {
     expect(hoursOn({ hours: fromFile, today: '2026-10-08' }, '2026-10-08')).toMatchObject({ closed: true, reason: 'Krankheit', source: 'closure' })
     expect(hoursOn({ hours: fromFile, today: '2026-10-08' }, '2026-10-09')).toMatchObject({ closed: false, source: 'week', times: [{ from: '07:30', to: '19:00' }] })
     expect(hoursOn({ hours: fromFile, today: '2026-10-08' }, '2027-11-04')).toMatchObject({ closed: false, source: 'season', times: [{ from: '09:00', to: '19:00' }] })
-    expect(fromFile.holding).toEqual([{ from: '2026-10-08', until: '2026-10-08', name: 'Krankheit', data: { closed: true }, normal: { closed: false } }])
+    expect(fromFile.holding).toEqual([{ from: '2026-10-08', until: '2026-10-08', name: 'Krankheit', data: { closed: true }, normal: { closed: null } }])
+    // The file has no `closed:`: the normal value is missing (null, bundle.ts), and the readers take that as open.
     expect(fromFile.upcoming?.map((u) => [u.from, u.until, u.name, u.yearly])).toEqual([['2026-11-01', '2027-03-31', 'Winter', true]])
   })
 })

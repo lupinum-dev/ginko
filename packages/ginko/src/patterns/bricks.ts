@@ -86,10 +86,8 @@ export const faq = (o: PatternOptions = {}) => defOf(stored.faq(o), { item: t('F
 export const gallery = (o: PatternOptions = {}) => defOf(stored.gallery(o))
 
 /**
- * Weekly opening hours, closures, a closed day and the choice for public holidays. A single. Today shows today's
- * hours. `plans` is the key of an `hourPlans()` brick: its entries then replace the week for their dates.
+ * Weekly opening hours, other hours on single days and the choice for public holidays. A single. Today shows today's
+ * hours. A closure ("Heute geschlossen", a holiday) and a season are dated changes, each a task of the brick.
  */
-export const hours = (o: PatternOptions & { plans?: string } = {}) => defOf(stored.hours(o))
+export const hours = (o: PatternOptions = {}) => defOf(stored.hours(o))
 
-/** Own weekly hours for a date range: a season, or new hours from a date. The `hours()` brick names this brick in `plans`. */
-export const hourPlans = (o: PatternOptions = {}) => defOf(stored.hourPlans(o), { item: t('Zeitraum', 'a period', 'un periodo', 'une période') })

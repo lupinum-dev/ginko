@@ -155,9 +155,10 @@ export type PeriodTask<F extends Fields = Fields> = { id: string; label: Label; 
  * `{ from: 'ask', until: 'ask' }` the form asks for both days and saves an exception that ends by itself;
  * `{ from: '@today', until: '@today' }` an exception for today only, with no day field. Every field of a task that asks
  * a day must be one a change may set. With both days asked, `yearly: 'ask'` offers "Jedes Jahr wiederholen" (the days
- * come back every year) and `name: 'ask'` a name for the change (slice 4).
+ * come back every year) and `name: 'ask'` a name for the change (slice 4). A today-only task may ask a name too
+ * ("Heute geschlossen" with a reason, slice 6).
  */
-export type TaskWhen = { from: 'now' | 'ask' } | { from: 'ask'; until: 'ask'; yearly?: 'ask'; name?: 'ask' } | { from: '@today'; until: '@today' }
+export type TaskWhen = { from: 'now' | 'ask' } | { from: 'ask'; until: 'ask'; yearly?: 'ask'; name?: 'ask' } | { from: '@today'; until: '@today'; name?: 'ask' }
 
 /** Fixed values of an edit task (`set`), written like the fields' values. */
 type TaskSet<F extends Fields> = Fields extends F
@@ -193,10 +194,8 @@ export type CollectionStatus<D extends string = string, K extends string = strin
 /**
  * The status of a single brick on the Studio's Today page: the line of a status rule, by name (`{ rule: '<name>' }`).
  * The rule comes from a pattern and states the fields it reads; `checkSchema` refuses a name its caller does not know.
- * `plans` names a collection of the site the rule also reads (the rule states its fields): the line follows the entry
- * of it that applies today.
  */
-export type SingleStatus = { rule: string; plans?: string }
+export type SingleStatus = { rule: string }
 
 export type BrickStatus = CollectionStatus | SingleStatus
 

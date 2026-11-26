@@ -98,8 +98,8 @@ describe('the hours brick (slice 6)', () => {
     expect(brick.timeline).toEqual({ public: ['week', 'closed'] })
     expect(brick.status).toEqual({ rule: 'opening-hours' })
     expect(Object.keys(brick.fields)).toEqual(['week', 'closed', 'exceptions', 'holidayNoticeDays', 'holidays'])
-    expect(brick.fields.exceptions).toHaveProperty('fields.reason')
-    expect(brick.fields.exceptions).not.toHaveProperty('fields.closed')
+    expect(brick.fields.exceptions).toHaveProperty('of.reason')
+    expect(brick.fields.exceptions).not.toHaveProperty('of.closed')
   })
 
   it('has the tasks of the paper, in order, and the ids of today kept', () => {

@@ -440,7 +440,7 @@ function schemaProblems(schema: Schema, rules: StatusRules): string[] {
     if (brick.kind === 'single' && 'repeats' in brick) problems.push(`${key}: repeats is only for collections.`)
     if (Object.hasOwn(brick, 'planned')) problems.push(`${key}.planned: a planned change is a dated change now. Remove planned and its two fields, and write \`timeline: { public: ['<field>'] }\` on the brick and \`when: { from: 'ask' }\` on the task that changes the field.`)
     if (brick.timeline !== undefined) problems.push(...timelineProblems(key, brick, schema))
-    if (brick.status !== undefined) problems.push(...statusProblems(key, brick, schema, rules))
+    if (brick.status !== undefined) problems.push(...statusProblems(key, brick, rules))
     if (Object.hasOwn(brick, 'plans')) problems.push(`${key}.plans: a brick that plans the weeks of another is gone. Keep every week in one collection with \`repeats: { every: 'week', start: '<date field>', early: 'afterWorkdays', copyLast: true, keep: 12, remind: false }\` and the tasks \`{ id: 'thisWeek', label, period: 'current' }\` and \`{ id: 'nextWeek', label, period: 'next' }\`; remove plans and the single it planned.`)
     if (brick.kind === 'single' && 'publishedOn' in brick) problems.push(`${key}: publishedOn is only allowed for collections.`)
     if (brick.kind === 'collection') {
@@ -692,8 +692,11 @@ function whenProblems(path: string, task: Task, when: unknown, brick: Brick, sch
   const forms = `${path}.when must be { from: 'now' }, { from: 'ask' }, { from: 'ask', until: 'ask' } or { from: '@today', until: '@today' }.`
   if (typeof when !== 'object' || when === null || Array.isArray(when) || Object.keys(when).some((k) => !['from', 'until', 'yearly', 'name'].includes(k))) return [forms]
   const { from, until, yearly, name } = when as { from?: unknown; until?: unknown; yearly?: unknown; name?: unknown }
-  if ((yearly !== undefined || name !== undefined) && !(from === 'ask' && until === 'ask' && (yearly ?? 'ask') === 'ask' && (name ?? 'ask') === 'ask')) {
-    return [`${path}.when: yearly and name need { from: 'ask', until: 'ask' } and take only 'ask'.`]
+  // Both days asked: a season or a named time. Today only: a name, such as the reason of "Heute geschlossen" (slice 6).
+  const bothAsked = from === 'ask' && until === 'ask'
+  const todayOnly = from === '@today' && until === '@today'
+  if ((yearly !== undefined && !(bothAsked && yearly === 'ask')) || (name !== undefined && !((bothAsked || todayOnly) && name === 'ask'))) {
+    return [`${path}.when: yearly needs { from: 'ask', until: 'ask' }; name needs that or { from: '@today', until: '@today' }; both take only 'ask'.`]
   }
   if (from === 'now' && (until === 'ask' || until === '@today')) return [`${path}.when: until needs from: 'ask' or '@today'. With from: 'now' the values hold at once, for good.`]
   const valid = (from === 'now' && until === undefined) || (from === 'ask' && (until === undefined || until === 'ask')) || (from === '@today' && until === '@today')
@@ -805,12 +808,11 @@ const meets = (field: Field | undefined, need: RuleField) => !!field && !field.r
 /**
  * A status line (`status`): exactly one kind. A collection takes next, count, missing or age: the field it names must be
  * live (a retired field needs the status removed first) and of the right type. A single takes the rule of a name in
- * `rules`, with every field the rule states; `plans` names a live collection of the site with the fields the rule states
- * for plans.
+ * `rules`, with every field the rule states.
  */
-function statusProblems(key: string, brick: Brick, schema: Schema, rules: StatusRules): string[] {
+function statusProblems(key: string, brick: Brick, rules: StatusRules): string[] {
   const status: unknown = brick.status
-  if (brick.kind === 'single') return ruleProblems(key, brick, schema, rules)
+  if (brick.kind === 'single') return ruleProblems(key, brick, rules)
   const shape = '{ next }, { count: true }, { missing } or { age }'
   if (typeof status !== 'object' || status === null || Array.isArray(status)) return [`${key}: status must be ${shape}.`]
   const entries = Object.entries(status)
@@ -827,28 +829,22 @@ function statusProblems(key: string, brick: Brick, schema: Schema, rules: Status
   return field.type === 'date' || field.type === 'daterange' ? [] : [`${key}: status.${kind} needs a date or daterange field, “${value}” is a ${field.type} field.`]
 }
 
-/** The status of a single: `{ rule }` or `{ rule, plans }`, a rule the caller knows, with the fields it states. */
-function ruleProblems(key: string, brick: Brick, schema: Schema, rules: StatusRules): string[] {
+/** The status of a single: `{ rule }`, a rule the caller knows, with the fields it states. */
+function ruleProblems(key: string, brick: Brick, rules: StatusRules): string[] {
   const status: unknown = brick.status
   const known = Object.keys(rules).join(', ') || 'none'
-  const isShape = typeof status === 'object' && status !== null && !Array.isArray(status)
-    && typeof (status as { rule?: unknown }).rule === 'string'
-    && Object.keys(status).every((k) => k === 'rule' || (k === 'plans' && typeof (status as { plans?: unknown }).plans === 'string'))
-  if (!isShape) return [`${key}: status must be { rule: '<name>' } or { rule: '<name>', plans: '<key of a collection>' }. Known rules: ${known}.`]
-  const { rule: name, plans } = status as { rule: string; plans?: string }
+  const isObject = typeof status === 'object' && status !== null && !Array.isArray(status)
+  // Slice 6: hour plans were a second brick the rule read; a season is a dated change of the week now.
+  if (isObject && Object.hasOwn(status, 'plans')) {
+    return [`${key}: status.plans is gone: a season is a dated change of the week. Remove \`plans\` and the plans brick; write \`timeline: { public: ['week', 'closed'] }\` on the brick and a task with \`when: { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' }\`.`]
+  }
+  if (!isObject || typeof (status as { rule?: unknown }).rule !== 'string' || Object.keys(status).some((k) => k !== 'rule')) return [`${key}: status must be { rule: '<name>' }. Known rules: ${known}.`]
+  const { rule: name } = status as { rule: string }
   const rule = Object.hasOwn(rules, name) ? rules[name]! : undefined
   if (!rule) return [`${key}: status.rule “${name}” is no rule Ginko knows. Known rules: ${known}.`]
   const problems: string[] = []
   for (const [field, need] of Object.entries(rule.inputs)) {
     if (!meets(Object.hasOwn(brick.fields, field) ? brick.fields[field] : undefined, need)) problems.push(`${key}: status.rule “${name}” needs the live field “${field}” (${ruleFieldText(need)}).`)
-  }
-  if (plans !== undefined) {
-    const target = Object.hasOwn(schema.bricks, plans) ? schema.bricks[plans]! : undefined
-    if (!rule.plans) problems.push(`${key}: status.rule “${name}” takes no plans; remove status.plans.`)
-    else if (!target || target.retired) problems.push(`${key}: status.plans names “${plans}”, which is not a live brick of the site.`)
-    else if (target.kind !== 'collection' || !Object.entries(rule.plans).every(([field, need]) => meets(Object.hasOwn(target.fields, field) ? target.fields[field] : undefined, need))) {
-      problems.push(`${key}: status.plans names “${plans}”, which is not a collection with the fields the rule “${name}” needs (${Object.entries(rule.plans).map(([field, need]) => `${field}: ${ruleFieldText(need)}`).join(', ')}).`)
-    }
   }
   return problems
 }

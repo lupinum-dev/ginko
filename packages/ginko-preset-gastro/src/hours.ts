@@ -1,12 +1,12 @@
 // Opening hours: the rules live in `@lupinum/ginko/patterns`. The preset keeps its 0.4 default: a site that gives the
 // rules neither `calendar` nor `country` keeps the Austrian public holidays.
 import * as patterns from '@lupinum/ginko/patterns'
-import type { DayRule, Exception, Holiday, HolidayClosure, HolidaysOption, HoursContext, TodayState, Weekday } from '@lupinum/ginko/patterns'
+import type { Closure, DayRule, Holiday, HolidayClosure, HolidaysOption, HoursContext, TodayState, Weekday } from '@lupinum/ginko/patterns'
 
 export {
-  austrianHolidays, closedOnClosure, planOn, spansOf, spansText, timesOf, upcomingPlans, weekdayOf, weekFor,
-  type DayHours, type DayRule, type Exception, type Holiday, type HolidayClosure, type HolidayNames, type HolidaySetting, type HourPlan,
-  type HoursContext, type HoursData, type HoursSource, type Span, type Times, type TodayState, type Weekday, type WeekHours,
+  austrianHolidays, spansOf, spansText, timesOf, upcomingWeeks, weekdayOf,
+  type Closure, type DayHours, type DayRule, type Exception, type Holiday, type HolidayClosure, type HolidayNames, type HolidaySetting,
+  type HoursContext, type HoursData, type HoursItem, type HoursSource, type Span, type Times, type TodayState, type UpcomingWeek, type Weekday, type WeekHours,
 } from '@lupinum/ginko/patterns'
 
 /** The context with Austria as the calendar when it names none (the preset's 0.4 behaviour). */
@@ -43,7 +43,7 @@ export function upcomingHolidayClosures(ctx: HoursContext, today: string, days: 
 }
 
 /** Closures that start after `today` and within `days` days (see `upcomingClosures`). */
-export function upcomingClosures(ctx: HoursContext, today: string, days: number): Array<(Exception & { field: string }) | HolidayClosure> {
+export function upcomingClosures(ctx: HoursContext, today: string, days: number): Array<Closure | HolidayClosure> {
   return patterns.upcomingClosures(withDefault(ctx), today, days)
 }
 

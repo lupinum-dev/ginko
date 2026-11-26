@@ -6,7 +6,7 @@ export * from './core/index.ts'
 export { defaultDir, pathOf } from './cli/model.ts'
 // Builders of the patterns' stored bricks with a preset's own texts (the gastro preset pins its restaurant wording with
 // them), and the docs theme's posts, authors and changelog, which it stores with English labels.
-export { hoursBrick, hourPlansBrick, type HoursTexts, type WeekDefault } from './patterns/hours-bricks.ts'
+export { hoursBrick, type HoursTexts, type WeekDefault } from './patterns/hours-bricks.ts'
 export { noticesBrick, type NoticeTask } from './patterns/notices.ts'
 export { eventsBrick } from './patterns/events.ts'
 export { posts as postsBrick, authors as authorsBrick, changelog as changelogBrick } from './patterns/posts.ts'

@@ -2,6 +2,8 @@
 
 import { calendarOfCountry, type StoredHolidays } from '../core/holidays.ts'
 import { todayIn } from '../core/time.ts'
+import { valuesOn } from '../core/changes.ts'
+import type { Holding, Upcoming } from '../core/bundle.ts'
 import { addDays, weekdayKeys, weekdayOf, type Weekday } from './weekdays.ts'
 import { austrianHolidays, calendarOf, type Holiday, type HolidayNames, type HolidaysOption } from './holidays.ts'
 
@@ -12,12 +14,11 @@ export interface Times { from1?: string; to1?: string; from2?: string; to2?: str
 export interface DayHours extends Times { closed: boolean }
 /** A week as the rows field `week` stores it: the hours of each day by its key. A day without a row reads as unknown. */
 export type WeekHours = Partial<Record<Weekday, DayHours>>
-/** An exception without times is a closure; with times and `closed: false` it is special hours. */
+/** An item of the list of other hours on single days: its days, a reason and its times. Without times it does nothing. */
 export interface Exception extends Times {
   _id: string
   when: { from: string; to: string }
   reason: string
-  closed: boolean
 }
 /** A public holiday on which the house is closed, listed with the closures (see `upcomingClosures`). Guests read its name in their language from `holiday`. */
 export interface HolidayClosure {
@@ -26,16 +27,30 @@ export interface HolidayClosure {
   closed: true
   holiday: HolidayNames
 }
-/** A date range with its own week: a season ("yearly") or "new hours from a date". */
-export interface HourPlan { _id?: string; id?: string; label?: string; from: string; to?: string; yearly?: boolean; week: WeekHours }
+/**
+ * A closure ahead, a dated change of `closed` (see `upcomingClosures`): its days, `reason` = the change's name (written
+ * once, not per language), `yearly` when it comes back every year.
+ */
+export interface Closure {
+  _id: string
+  when: { from: string; to: string }
+  closed: true
+  reason?: string
+  yearly?: true
+}
 export type HolidaySetting = 'sunday' | 'closed' | 'normal'
 export interface HoursData {
   week: WeekHours
+  /** Closed until someone switches it back; a closure for some days is a dated change of it. Missing reads as open. */
+  closed?: boolean
   exceptions: Exception[]
-  closedOn?: string
-  closedNote?: string
   holidays?: HolidaySetting
 }
+/**
+ * The single of `hours()` as a page gets it: today's values (`data`), the changes still ahead (`upcoming`) and those that
+ * hold today (`holding`). A closure is a dated change of `closed`, a season a dated change of `week`.
+ */
+export interface HoursItem { data: HoursData; upcoming?: readonly Upcoming[]; holding?: readonly Holding[] }
 
 export interface Span { from: string; to: string }
 export function spansOf(t: Times): Span[] {
@@ -56,21 +71,23 @@ export function holidayOn(date: string, calendar: HolidaysOption): Holiday | und
   return calendarOf(calendar)(Number(date.slice(0, 4))).find((h) => h.date === date)
 }
 
-export type HoursSource = 'today' | 'exception' | 'holiday' | 'plan' | 'week'
+/** What decided a day: a closure (`closed`), an item of the list, a public holiday, a season (a change of `week`), the week. */
+export type HoursSource = 'closure' | 'exception' | 'holiday' | 'season' | 'week'
 export interface DayRule {
   closed: boolean
   times: Span[]
-  /** The owner's text: the "closed today" note or the exception's reason. */
+  /** The owner's text: the name of the closure, or the reason of an item of the list. */
   reason?: string
   source: HoursSource
-  /** Bundle path of the reason's text, so the page can set its language (closedNote, exception reason). */
+  /** Bundle path of an item's reason, so the page can set its language (`exceptions.<id>.reason`). */
   field?: string
   /** Set when a public holiday decided the result: its name in German and English. */
   holiday?: HolidayNames
 }
 export interface HoursContext {
-  hours: HoursData
-  plans?: HourPlan[]
+  hours: HoursItem
+  /** The day `hours` was made for: the bundle's day in the site's time zone. */
+  today: string
   /** Which public holidays count. Code-level config of the site, not an owner setting; wins over `country`. */
   calendar?: HolidaysOption
   /**
@@ -85,25 +102,15 @@ export function calendarIn(ctx: Pick<HoursContext, 'calendar' | 'country'>): Hol
   return ctx.calendar ?? (ctx.country ? calendarOfCountry(ctx.country) : undefined) ?? 'none'
 }
 
-function planCovers(plan: HourPlan, date: string): boolean {
-  if (date < plan.from) return false
-  if (!plan.yearly) return !plan.to || date <= plan.to
-  const md = date.slice(5)
-  const from = plan.from.slice(5)
-  if (!plan.to) return md >= from
-  const to = plan.to.slice(5)
-  return from <= to ? md >= from && md <= to : md >= from || md <= to
+/** The values of `day` (`valuesOn`); a day before the item's day reads the values of that day. */
+function valuesOf(ctx: Pick<HoursContext, 'hours' | 'today'>, day: string) {
+  const at = day < ctx.today ? ctx.today : day
+  return valuesOn(ctx.hours, at, ctx.today)!
 }
 
-/** The plan that applies on `date`: the one with the latest `from` wins. */
-export function planOn(plans: HourPlan[] | undefined, date: string): HourPlan | undefined {
-  return (plans ?? []).filter((p) => planCovers(p, date)).sort((a, b) => b.from.localeCompare(a.from))[0]
-}
-
-/** The 7-day plan that applies on `date`: a covering plan, else the standard week. */
-export function weekFor(ctx: HoursContext, date: string): { week: WeekHours; plan?: HourPlan } {
-  const plan = planOn(ctx.plans, date)
-  return plan ? { week: plan.week, plan } : { week: ctx.hours.week }
+/** @internal The week that applies on `day` (a season's or the normal one), for the JSON-LD. */
+export function weekOn(ctx: Pick<HoursContext, 'hours' | 'today'>, day: string): WeekHours {
+  return valuesOf(ctx, day).data.week
 }
 
 function ruleOfDay(day: DayHours | undefined, source: HoursSource): DayRule {
@@ -112,32 +119,27 @@ function ruleOfDay(day: DayHours | undefined, source: HoursSource): DayRule {
 }
 
 /**
- * What applies on `date`. Order: the owner's "closed today" switch, an exception that covers the
- * date (closed, or its own times), a public holiday (by the holiday setting), a plan that covers
- * the date, the standard week.
+ * What applies on `date`. Order: a closure (`closed` is true, the name of the change that gives it is the reason), an
+ * item of the list of other hours that covers the date, a public holiday (by the holiday setting; `'sunday'` takes the
+ * Sunday row of that day's week), the week of that day (a season's when a change gives it). A day before `ctx.today`
+ * reads the values of `ctx.today`: Ginko does not know the past.
  */
 export function hoursOn(ctx: HoursContext, date: string): DayRule {
-  const { hours } = ctx
-  if (hours.closedOn === date) return { closed: true, times: [], reason: hours.closedNote || undefined, source: 'today', field: 'closedNote' }
+  const { data, by } = valuesOf(ctx, date)
+  if (data.closed === true) return { closed: true, times: [], ...(by.closed?.name ? { reason: by.closed.name } : {}), source: 'closure' }
 
-  const covering = (hours.exceptions ?? []).filter((e) => e.when.from <= date && date <= e.when.to && (e.closed || spansOf(e).length > 0))
-  const exception = covering.find((e) => e.closed) ?? covering[0]
-  if (exception) {
-    const field = `exceptions.${exception._id}.reason`
-    return exception.closed
-      ? { closed: true, times: [], reason: exception.reason, source: 'exception', field }
-      : { closed: false, times: spansOf(exception), reason: exception.reason, source: 'exception', field }
-  }
+  const exception = (data.exceptions ?? []).find((e) => e.when.from <= date && date <= e.when.to && spansOf(e).length > 0)
+  if (exception) return { closed: false, times: spansOf(exception), reason: exception.reason, source: 'exception', field: `exceptions.${exception._id}.reason` }
 
-  const { week, plan } = weekFor(ctx, date)
+  const { week } = data
   const holiday = holidayOn(date, calendarIn(ctx))
-  const setting = hours.holidays ?? 'sunday'
+  const setting = data.holidays ?? 'sunday'
   if (holiday && setting !== 'normal') {
     const base = setting === 'closed' ? undefined : week.su
     return { ...ruleOfDay(base, 'holiday'), holiday: { de: holiday.de, en: holiday.en } }
   }
 
-  return ruleOfDay(week[weekdayOf(date)], plan ? 'plan' : 'week')
+  return ruleOfDay(week[weekdayOf(date)], by.week ? 'season' : 'week')
 }
 
 /** The 7 days from `monday`, each with what applies. */
@@ -150,28 +152,28 @@ export function weekOf(ctx: HoursContext, monday: string): Array<DayRule & { dat
 
 /**
  * `times` are the opening spans; join them with `spansText(times, and)` in the page's language. `field` is the bundle
- * path of the owner's reason, for its language (closedNote or an exception's reason).
+ * path of an item's reason, for its language; a closure's reason (its name) is written once and has none.
  */
 export type TodayState =
   | { kind: 'open'; times: Span[]; reason?: string; field?: string }
-  | { kind: 'closed'; reason?: string; field: string }
+  | { kind: 'closed'; reason?: string }
   /** Closed for a public holiday; `holiday` has its name in German and English. */
   | { kind: 'holiday'; holiday: HolidayNames }
   | { kind: 'restDay' }
 
-/** Whether the house is open on `today`, by `hoursOn`. */
+/** Whether the house is open on `today` (the reader's day, which may be after the item's day), by `hoursOn`. */
 export function todayState(ctx: HoursContext, today: string): TodayState {
   const rule = hoursOn(ctx, today)
   if (!rule.closed) return { kind: 'open', times: rule.times, ...(rule.source === 'exception' ? { reason: rule.reason, field: rule.field } : {}) }
-  if (rule.source === 'today' || rule.source === 'exception') return { kind: 'closed', reason: rule.reason, field: rule.field ?? '' }
+  if (rule.source === 'closure') return { kind: 'closed', ...(rule.reason ? { reason: rule.reason } : {}) }
   if (rule.holiday) return { kind: 'holiday', holiday: rule.holiday }
   return { kind: 'restDay' }
 }
 
 /**
  * The notices to show on `today`. A notice that ends today (`until` is today) is about today, so a closure today wins
- * over it: on a day the owner closed ("Heute geschlossen" or a closing exception), such a notice ("Heute sind wir
- * ausgebucht.") is left out. Rest days and public holidays do not hide notices, and notices that end later stay.
+ * over it: on a day the house is closed ("Heute geschlossen" or a closure of several days), such a notice ("Heute sind
+ * wir ausgebucht.") is left out. Rest days and public holidays do not hide notices, and notices that end later stay.
  */
 export function noticesOn<N extends { data: { until?: string | null } }>(notices: readonly N[], ctx: HoursContext, today: string): N[] {
   if (todayState(ctx, today).kind !== 'closed') return [...notices]
@@ -180,14 +182,15 @@ export function noticesOn<N extends { data: { until?: string | null } }>(notices
 
 /**
  * Public holidays on which the house is closed, starting after `today` and within `days` days. A holiday on a day the
- * week (or the running plan) closes anyway is left out: it closes nothing the visitor could have come on.
+ * week of that day (a season's or the normal one) closes anyway is left out: it closes nothing the visitor could have
+ * come on.
  */
 export function upcomingHolidayClosures(ctx: HoursContext, today: string, days: number): HolidayClosure[] {
   const out: HolidayClosure[] = []
   for (let i = 1; i <= days; i++) {
     const date = addDays(today, i)
     const rule = hoursOn(ctx, date)
-    if (rule.source === 'holiday' && rule.closed && rule.holiday && !ruleOfDay(weekFor(ctx, date).week[weekdayOf(date)], 'week').closed) {
+    if (rule.source === 'holiday' && rule.closed && rule.holiday && !ruleOfDay(weekOn(ctx, date)[weekdayOf(date)], 'week').closed) {
       out.push({ _id: `holiday-${date}`, when: { from: date, to: date }, closed: true, holiday: rule.holiday })
     }
   }
@@ -195,71 +198,32 @@ export function upcomingHolidayClosures(ctx: HoursContext, today: string, days: 
 }
 
 /**
- * The day set in "closed on" (`closedOn`) as a closure, when it is after `today`: `_id` `'closedOn'`, its note as
- * `reason`, `field` `'closedNote'`. A closure today is today's state (`todayState`); a past day no longer counts.
+ * Closures that start after `today` and within `days` days: the dated changes of `closed` with an end (`hours.upcoming`;
+ * a yearly one with its next days), and the public holidays that close the house (by `calendarIn(ctx)`). A holiday
+ * entry has `holiday`, an owner's closure its name as `reason`. A closure that holds is today's state (`todayState`).
  */
-export function closedOnClosure(hours: Pick<HoursData, 'closedOn' | 'closedNote'>, today: string): (Exception & { field: string }) | undefined {
-  const day = hours.closedOn
-  return day && day > today ? { _id: 'closedOn', when: { from: day, to: day }, reason: hours.closedNote ?? '', closed: true, field: 'closedNote' } : undefined
-}
-
-/**
- * Closures that start after `today` and within `days` days: the owner's closing exceptions, the day set in "closed
- * on" (`closedOnClosure`), and the public holidays that close the house (by `calendarIn(ctx)`). A holiday entry has
- * `holiday` instead of `reason`. An owner's closure has `field`, the bundle path of its reason, so the page can set the
- * reason's language.
- */
-export function upcomingClosures(ctx: HoursContext, today: string, days: number): Array<(Exception & { field: string }) | HolidayClosure> {
+export function upcomingClosures(ctx: HoursContext, today: string, days: number): Array<Closure | HolidayClosure> {
   const until = addDays(today, days)
-  const { hours } = ctx
-  const closures: Array<(Exception & { field: string }) | HolidayClosure> = (hours.exceptions ?? [])
-    .filter((e) => e.closed && e.when.from > today && e.when.from <= until)
-    .map((e) => ({ ...e, field: `exceptions.${e._id}.reason` }))
-  const closedOn = closedOnClosure(hours, today)
-  if (closedOn && closedOn.when.from <= until) closures.push(closedOn)
+  const closures: Array<Closure | HolidayClosure> = (ctx.hours.upcoming ?? [])
+    .filter((u): u is Upcoming & { until: string } => u.until !== undefined && u.data.closed === true && u.from > today && u.from <= until)
+    .map((u) => ({ _id: `closure-${u.from}`, when: { from: u.from, to: u.until }, closed: true as const, ...(u.name ? { reason: u.name } : {}), ...(u.yearly ? { yearly: true as const } : {}) }))
   closures.push(...upcomingHolidayClosures(ctx, today, days))
   return closures.sort((a, b) => a.when.from.localeCompare(b.when.from))
 }
 
-/** The last day of a plan that starts on `starts`: its `to`, or for a yearly plan the next `to` month-day from there. */
-function endOf(plan: HourPlan, starts: string): string | undefined {
-  if (!plan.to || !plan.yearly) return plan.to
-  const year = Number(starts.slice(0, 4))
-  const md = plan.to.slice(5)
-  // A season that wraps New Year (November to March) ends in the year after its start.
-  return `${md < plan.from.slice(5) ? year + 1 : year}-${md}`
-}
+/** A coming week of hours (see `upcomingWeeks`). */
+export interface UpcomingWeek { starts: string; ends?: string; name?: string; yearly?: true; week: WeekHours }
 
 /**
- * Plans that start after `today` and within `days` days, with their start date (yearly: next occurrence) and, when the
- * plan has an end, its last day `ends` (yearly: the end of that occurrence).
+ * The changes of `week` that start after `today` and within `days` days, in the order of their starts: a season with its
+ * own last day (`ends`, not cut by a later season), or new hours for good (no `ends`). A season that holds is today's.
  */
-export function upcomingPlans(plans: HourPlan[], today: string, days: number): Array<{ plan: HourPlan; starts: string; ends?: string }> {
+export function upcomingWeeks(hours: Pick<HoursItem, 'upcoming'>, today: string, days: number): UpcomingWeek[] {
   const until = addDays(today, days)
-  const out: Array<{ plan: HourPlan; starts: string; ends?: string }> = []
-  for (const plan of plans) {
-    let starts = plan.from
-    if (plan.yearly) {
-      const year = Number(today.slice(0, 4))
-      const md = plan.from.slice(5)
-      starts = `${year}-${md}` > today ? `${year}-${md}` : `${year + 1}-${md}`
-      if (plan.from > starts) starts = plan.from
-    }
-    let ends = endOf(plan, starts)
-    // The range shown ends on the last day `planOn` still gives to this plan, so the table cannot disagree with the
-    // hours: a later plan that takes over the tail cuts it, a nested plan does not, an older yearly plan recurring
-    // inside a newer one does not cut the newer one. A plan without an end is left as it is.
-    if (ends) {
-      for (let day = ends, i = 0; day >= starts && i < 366; day = addDays(day, -1), i++) {
-        if (planOn(plans, day) === plan) {
-          ends = day
-          break
-        }
-      }
-    }
-    if (starts > today && starts <= until) out.push({ plan, starts, ...(ends ? { ends } : {}) })
-  }
-  return out.sort((a, b) => a.starts.localeCompare(b.starts))
+  return (hours.upcoming ?? [])
+    .filter((u) => Object.hasOwn(u.data, 'week') && u.data.week !== null && u.from > today && u.from <= until)
+    .map((u) => ({ starts: u.from, ...(u.until ? { ends: u.until } : {}), ...(u.name ? { name: u.name } : {}), ...(u.yearly ? { yearly: true as const } : {}), week: u.data.week as WeekHours }))
+    .sort((a, b) => a.starts.localeCompare(b.starts))
 }
 
 /**
@@ -280,8 +244,6 @@ export interface HoursLineContext {
   timeZone: string
   /** Default: the current time. */
   now?: Date
-  /** Entries of the hour plans (`hourPlans()`), if the site has them. */
-  plans?: HourPlan[]
   /**
    * `schema.holidays`. Absent: a schema released before `country` existed. Its site may close on Austrian holidays
    * (the gastro preset's 0.4 default) or on none (the neutral pattern), and the schema cannot tell which; on a day where
@@ -294,39 +256,40 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isText = (v: unknown): v is string | Record<string, string> => typeof v === 'string' ? v !== '' : isRecord(v) && Object.values(v).every((x) => typeof x === 'string')
 
-/** Hours data as the server stores it: a week of day rows by key, maybe exceptions and a closed day. */
+/** Hours data as the server stores it: a week of day rows by key, maybe the list of other hours and `closed`. */
 function asHours(data: unknown): HoursData | undefined {
   if (!isRecord(data) || !isRecord(data.week) || !Object.values(data.week).every(isRecord)) return undefined
   if (data.exceptions !== undefined && data.exceptions !== null && !(Array.isArray(data.exceptions) && data.exceptions.every((e) => isRecord(e) && isRecord(e.when)))) return undefined
   return { ...data, exceptions: (data.exceptions ?? []) } as unknown as HoursData
 }
 
-/** `hours` (the single of `hours()`) today in the site's time zone; see `HoursLine`. */
+/**
+ * `hours` (the values of today of the single of `hours()`: a closure or a season that holds today is in them) today in
+ * the site's time zone; see `HoursLine`.
+ */
 export function hoursLine(data: unknown, ctx: HoursLineContext): HoursLine {
   const hours = asHours(data)
   if (!hours) return { state: 'unknown' }
   const today = todayIn(ctx.timeZone, ctx.now)
   if (ctx.holidays === undefined) {
-    const [none, at] = [lineOn(hours, today, ctx.plans, 'none'), lineOn(hours, today, ctx.plans, 'AT')]
+    const [none, at] = [lineOn(hours, today, 'none'), lineOn(hours, today, 'AT')]
     if (JSON.stringify(none) === JSON.stringify(at)) return none
     // Hours missing for today stay missing whatever the calendar; otherwise only the calendar is in doubt.
     return none.state === 'unknown' ? none : at.state === 'unknown' ? at : { state: 'unknown', calendar: true }
   }
-  const rule = hoursOn({ hours, plans: ctx.plans, calendar: ctx.holidays === 'custom' ? 'none' : ctx.holidays }, today)
-  const line = lineOf(rule, hours, today, ctx.plans)
+  const rule = hoursOn({ hours: { data: hours }, today, calendar: ctx.holidays === 'custom' ? 'none' : ctx.holidays }, today)
+  const line = lineOf(rule, hours, today)
   // An owner's rule decides before any holiday; below it, a calendar only the site's code knows could.
-  if (ctx.holidays === 'custom' && line.state !== 'unknown' && rule.source !== 'today' && rule.source !== 'exception') return { state: 'unknown', calendar: true }
+  if (ctx.holidays === 'custom' && line.state !== 'unknown' && rule.source !== 'closure' && rule.source !== 'exception') return { state: 'unknown', calendar: true }
   return line
 }
 
-function lineOn(hours: HoursData, today: string, plans: HourPlan[] | undefined, calendar: 'none' | 'AT'): HoursLine {
-  return lineOf(hoursOn({ hours, plans, calendar }, today), hours, today, plans)
+function lineOn(hours: HoursData, today: string, calendar: 'none' | 'AT'): HoursLine {
+  return lineOf(hoursOn({ hours: { data: hours }, today, calendar }, today), hours, today)
 }
 
-function lineOf(rule: DayRule, hours: HoursData, today: string, plans: HourPlan[] | undefined): HoursLine {
-  if (rule.source === 'week' || rule.source === 'plan') {
-    if (!weekFor({ hours, plans }, today).week[weekdayOf(today)]) return { state: 'unknown' }
-  }
+function lineOf(rule: DayRule, hours: HoursData, today: string): HoursLine {
+  if ((rule.source === 'week' || rule.source === 'season') && !hours.week[weekdayOf(today)]) return { state: 'unknown' }
   if (rule.closed) {
     if (rule.holiday) return { state: 'closed', holiday: { de: rule.holiday.de, en: rule.holiday.en } }
     return isText(rule.reason) ? { state: 'closed', reason: rule.reason } : { state: 'closed' }

@@ -37,7 +37,7 @@ export interface Split { buttons: Task[]; more: Task[] }
  * (`status: { rule, plans: key }`, hourPlans → hours).
  */
 export function planOwner(schema: Schema, key: string): string | undefined {
-  return Object.entries(schema.bricks).find(([, b]) => b.kind === 'single' && b.status?.plans === key)?.[0]
+  return Object.entries(schema.bricks).find(([, b]) => b.kind === 'single' && (b.status as { plans?: string } | undefined)?.plans === key)?.[0]
 }
 
 /**

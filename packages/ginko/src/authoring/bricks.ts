@@ -95,9 +95,9 @@ export type CollectionStatusInput<D extends string = string, K extends string = 
   | { show: 'newest'; field: D }
 /**
  * The line of a single on the Studio's Today page: a status rule of a pattern, by name (`{ rule: 'opening-hours' }`:
- * today's opening hours). `plans` names a collection the rule also reads (`'hourPlans'`: the hours that apply from a date).
+ * today's opening hours).
  */
-export type SingleStatusInput = { rule: StatusRuleName; plans?: string }
+export type SingleStatusInput = { rule: StatusRuleName }
 
 interface Common<F extends Fields> {
   /** The brick's name in the Studio. */
@@ -152,7 +152,15 @@ export interface CollectionInput<F extends Fields> extends Common<F> {
 }
 
 /** What `single` and `collection` return. The names in tasks and keys are typed by `F` where they are written and kept as plain names. */
-interface Def<F extends Fields> { [DEF]: true; label: Label; describe?: Label; item?: Label; fields: F; body?: string; preview?: string; layout?: 'sections' | 'tabs'; tasks?: readonly TaskInput[]; timeline?: BrickTimeline }
+/** Marks the tasks of a made brick (a type only, nothing at runtime). */
+declare const KEPT: unique symbol
+/**
+ * A task of a made brick, kept with plain field names: `extend` takes these beside new tasks, so a site writes
+ * `tasks: [...brick.tasks, { id: 'offer', … }]` and only the new task is checked against the fields. Nothing written
+ * inline is one (it lacks the mark), so a new task never escapes that check.
+ */
+export type KeptTask = TaskInput & { readonly [KEPT]: true }
+interface Def<F extends Fields> { [DEF]: true; label: Label; describe?: Label; item?: Label; fields: F; body?: string; preview?: string; layout?: 'sections' | 'tabs'; tasks?: readonly KeptTask[]; timeline?: BrickTimeline }
 export interface SingleDef<F extends Fields = Fields> extends Def<F> { kind: 'single'; status?: SingleStatusInput }
 export interface CollectionDef<F extends Fields = Fields> extends Def<F> {
   kind: 'collection'
@@ -170,8 +178,8 @@ export type BrickDef = SingleDef | CollectionDef
 
 /** A brick with one entry, such as the home page or the contact details. */
 export function single<const F extends Fields>(input: SingleInput<F>): SingleDef<F> {
-  // The names in tasks and `timeline` are typed by `F` in the input and kept as plain names.
-  return { [DEF]: true, kind: 'single', ...input } as SingleDef<F>
+  // The names in tasks and `timeline` are typed by `F` in the input and kept as plain names (`KeptTask`).
+  return { [DEF]: true, kind: 'single', ...input } as unknown as SingleDef<F>
 }
 
 /**
@@ -179,7 +187,7 @@ export function single<const F extends Fields>(input: SingleInput<F>): SingleDef
  * `current` and `next` of the brick (`useGinko`).
  */
 export function collection<const F extends Fields, const P extends CollectionInput<F>['repeats'] = undefined>(input: CollectionInput<F> & { repeats?: P }): CollectionDef<F> & Repeating<P> {
-  return { [DEF]: true, kind: 'collection', ...input } as CollectionDef<F> & Repeating<P>
+  return { [DEF]: true, kind: 'collection', ...input } as unknown as CollectionDef<F> & Repeating<P>
 }
 /** `{ repeats }` as a required key when the brick repeats, so the types downstream can tell. */
 export type Repeating<P> = P extends Repeats ? { repeats: Repeats } : unknown
@@ -194,7 +202,7 @@ type CollectionChange<F extends Fields, G extends Fields> = {
   item?: Label
   preview?: string
   fields?: G
-  tasks?: readonly TaskInput<Merge<F, G>>[]
+  tasks?: readonly (TaskInput<Merge<F, G>> | KeptTask)[]
   status?: CollectionStatusInput<DateKey<Merge<F, G>>, keyof Merge<F, G> & string>
   listing?: ListingInput<Merge<F, G>>
   untranslated?: 'fallback' | 'hide'
@@ -215,7 +223,7 @@ type CollectionChange<F extends Fields, G extends Fields> = {
  */
 export function extend<const F extends Fields, const G extends Fields = {}>(
   brick: SingleDef<F>,
-  change: { label?: Label; describe?: Label; item?: Label; preview?: string; fields?: G; tasks?: readonly TaskInput<Merge<F, G>>[]; status?: SingleStatusInput },
+  change: { label?: Label; describe?: Label; item?: Label; preview?: string; fields?: G; tasks?: readonly (TaskInput<Merge<F, G>> | KeptTask)[]; status?: SingleStatusInput },
 ): SingleDef<Merge<F, G>>
 // A brick with `repeats` stays one: the page then reads `current` and `next` of it.
 export function extend<const F extends Fields, const G extends Fields = {}>(brick: CollectionDef<F> & { repeats: Repeats }, change: CollectionChange<F, G>): CollectionDef<Merge<F, G>> & { repeats: Repeats }

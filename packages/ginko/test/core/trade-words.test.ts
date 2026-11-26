@@ -43,9 +43,6 @@ const EXCEPTIONS: Exception[] = [
   { file: 'packages/ginko-server/convex/reminders.ts', term: 'work week', until: 'cp3', reason: WORK_WEEK },
   { file: 'packages/ginko-server/convex/sites.ts', term: 'weekly', until: 'cp3', reason: WEEKLY },
   { file: 'packages/ginko-server/convex/uploads.ts', term: 'hour', until: 'stays', reason: CLOCK },
-  { file: 'packages/ginko/src/authoring/bricks.ts', term: 'plans', until: 'cp3', reason: `${PLANS}; ${RULE_PLANS}` },
-  { file: 'packages/ginko/src/authoring/from-stored.ts', term: 'plans', until: 'cp3', reason: `${PLANS}; ${RULE_PLANS}` },
-  { file: 'packages/ginko/src/authoring/site.ts', term: 'plans', until: 'cp3', reason: `${PLANS}; ${RULE_PLANS}` },
   { file: 'packages/ginko/src/core/diff.ts', term: 'holidays', until: 'cp3', reason: CALENDAR },
   { file: 'packages/ginko/src/core/holidays.ts', term: 'holiday', until: 'cp3', reason: CALENDAR },
   { file: 'packages/ginko/src/core/holidays.ts', term: 'holidays', until: 'cp3', reason: CALENDAR },
@@ -59,11 +56,9 @@ const EXCEPTIONS: Exception[] = [
   { file: 'packages/ginko/src/core/seo.ts', term: 'food', until: 'stays', reason: 'schema.org type names are a standard vocabulary' },
   { file: 'packages/ginko/src/core/seo.ts', term: 'restaurant', until: 'stays', reason: 'schema.org type names are a standard vocabulary' },
   { file: 'packages/ginko/src/core/site.ts', term: 'holidays', until: 'cp3', reason: CALENDAR },
-  { file: 'packages/ginko/src/core/status.ts', term: 'plans', until: 'cp3', reason: RULE_PLANS },
   { file: 'packages/ginko/src/core/time.ts', term: 'hour', until: 'stays', reason: CLOCK },
   { file: 'packages/ginko/src/core/time.ts', term: 'work week', until: 'cp3', reason: WORK_WEEK },
   { file: 'packages/ginko/src/core/types.ts', term: 'holidays', until: 'cp3', reason: CALENDAR },
-  { file: 'packages/ginko/src/core/types.ts', term: 'plans', until: 'cp3', reason: PLANS },
 ]
 
 /** Every `.ts` file under `dir`, generated code left out. */

@@ -34,8 +34,6 @@ const cases: [call: string, name: keyof typeof patterns, pattern: BrickDef, stor
   ['faq()', 'faq', patterns.faq(), basics.faq()],
   ['gallery()', 'gallery', patterns.gallery(), basics.gallery()],
   ['hours()', 'hours', patterns.hours(), basics.hours()],
-  ['hours({ plans })', 'hours', patterns.hours({ plans: 'seasons' }), basics.hours({ plans: 'seasons' })],
-  ['hourPlans()', 'hourPlans', patterns.hourPlans(), basics.hourPlans()],
 ]
 
 describe('patterns', () => {
@@ -57,7 +55,7 @@ describe('patterns', () => {
   // Wrong: a site that puts patterns together as the docs say fails the check (a related brick is not found under
   // the key the site gave), or a changed pattern makes labels that do not read as a person would write them.
   it('work together in one site under the site\'s own keys, with pages for entries and a changed brick', () => {
-    const { site, legal, notices, people, posts, jobs, events, sessions, downloads, faq, gallery, hours, hourPlans, changelog } = patterns
+    const { site, legal, notices, people, posts, jobs, events, sessions, downloads, faq, gallery, hours, changelog } = patterns
     const config = defineSite({
       ...base,
       // The opening hours have a row per day of the week.
@@ -67,8 +65,7 @@ describe('patterns', () => {
         news: posts({ authors: 'team' }),
         fairs: events(),
         programme: sessions({ events: 'fairs', people: 'team' }),
-        hours: hours({ plans: 'seasons' }),
-        seasons: hourPlans(),
+        hours: hours(),
         team: extend(people({ pages: true, label: 'Team' }), { tasks: ['add', 'edit', 'remove'] }),
       },
       entries: { legal: '/legal/[slug]', news: '/news/[slug]', jobs: null, fairs: '/fairs/[slug]', team: { de: '/team/[slug]', en: '/people/[slug]' } },

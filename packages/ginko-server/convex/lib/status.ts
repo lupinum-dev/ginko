@@ -40,12 +40,12 @@ export async function statesOf(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, ke
     // A rule may read the live entries of the collection the status names (`plans`), linked by key; only while that
     // brick is a collection that is not retired.
     const plans: Record<string, Json>[] = []
-    const link = brick.status && 'rule' in brick.status ? brick.status.plans : undefined
+    const link = brick.status && 'rule' in brick.status ? (brick.status as { plans?: string }).plans : undefined
     const target = link !== undefined && Object.hasOwn(schema.bricks, link) ? schema.bricks[link]! : undefined
     if (link !== undefined && target?.kind === 'collection' && !target.retired) {
       for (const row of await rowsOf(link)) if (row.state !== 'draft') plans.push({ _id: row._id, ...(row.data as Record<string, Json>) })
     }
-    const status = brickStatus(brick, rows.map((row) => ({ data: row.data as Record<string, Json>, ...(row.state ? { state: row.state } : {}), ...(row.publishAt !== undefined ? { publishAt: row.publishAt } : {}) })), { today, locales: schema.locales, schema, plans }, statusRules)
+    const status = brickStatus(brick, rows.map((row) => ({ data: row.data as Record<string, Json>, ...(row.state ? { state: row.state } : {}), ...(row.publishAt !== undefined ? { publishAt: row.publishAt } : {}) })), { today, locales: schema.locales, schema }, statusRules)
     let missing = false
     // Rule 4 of `repeats`: due while the running period has no online entry; not for a person whose own request for that
     // period waits.

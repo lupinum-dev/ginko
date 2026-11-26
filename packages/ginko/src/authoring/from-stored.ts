@@ -7,7 +7,7 @@
 import type { StatusRuleName } from '../patterns/rules.ts'
 import type { Brick, CollectionBrick, Fields, Label, SingleBrick, Task } from '../core/types.ts'
 import type { Repeats } from '../core/periods.ts'
-import { DEF, type BrickDef, type CollectionDef, type CollectionStatusInput, type SingleDef, type TaskInput } from './bricks.ts'
+import { DEF, type BrickDef, type CollectionDef, type CollectionStatusInput, type KeptTask, type SingleDef, type TaskInput } from './bricks.ts'
 
 /** The written task for a stored task: its id, label, kind and fields are stated, so nothing is made up from a default. */
 function taskOf(task: Task, collection: boolean): TaskInput {
@@ -33,13 +33,14 @@ export function defOf(brick: Brick, more: { item?: Label } = {}): BrickDef {
     ...(brick.body !== undefined ? { body: brick.body } : {}),
     ...(brick.preview !== undefined ? { preview: brick.preview } : {}),
     ...(brick.layout ? { layout: brick.layout } : {}),
-    ...(brick.tasks ? { tasks: brick.tasks.map((task) => taskOf(task, brick.kind === 'collection')) } : {}),
+    // A made brick's tasks keep plain names (`KeptTask`): the stored tasks were checked against these fields.
+    ...(brick.tasks ? { tasks: brick.tasks.map((task) => taskOf(task, brick.kind === 'collection')) as KeptTask[] } : {}),
     ...(brick.timeline ? { timeline: brick.timeline } : {}),
   }
   if (brick.kind === 'single') {
     const status = brick.status
     // A stored rule name is one the pattern itself wrote; `checkSchema` checks it against the known rules.
-    return { ...common, kind: 'single', ...(status ? { status: { rule: status.rule as StatusRuleName, ...(status.plans !== undefined ? { plans: status.plans } : {}) } } : {}) }
+    return { ...common, kind: 'single', ...(status ? { status: { rule: status.rule as StatusRuleName } } : {}) }
   }
   const { showUntil, status } = brick
   const line: CollectionStatusInput | undefined = !status ? undefined
