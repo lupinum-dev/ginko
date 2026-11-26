@@ -1,13 +1,14 @@
-<!-- One section of a Today card (UI.md 3): its state (status line, today flag with Aufheben, the week, the person's own
-     proposals), its task row (the daily task first, the rare ones behind "⋯") and what it has on the website. Buttons
-     come before the rows, so the frequent button keeps its place whatever the number of rows. -->
+<!-- The section of a Today card (UI.md 3): its state (status line, one line per change with an end that holds today
+     with "Aufheben" or "Jetzt beenden" when the person may lift it, the week, the person's own proposals), its task
+     row (the daily task first, the rare ones behind "⋯") and what it has on the website. Buttons come before the
+     rows, so the frequent button keeps its place whatever the number of rows. -->
 <script setup lang="ts">
-import { computed, inject } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { CircleAlertIcon, CircleXIcon, ClockIcon, EllipsisIcon } from '@lucide/vue'
 import { Button } from '@studio/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@studio/components/ui/dropdown-menu'
 import { Skeleton } from '@studio/components/ui/skeleton'
-import type { Section, View } from '../../composables/useTodayAreas'
+import type { HeldView, Section, View } from '../../composables/useTodayAreas'
 import type { Task } from '../../utils/content'
 import { shownLabel } from '../../utils/labels'
 import TodayDrafts from '../TodayDrafts.vue'
@@ -17,10 +18,6 @@ import { TODAY } from './context'
 const props = defineProps<{
   sec: Section
   view: View
-  /** A plan section inside its owner's card: its first task is outline unless due. */
-  plan: boolean
-  /** The card's main section is due: it keeps the card's one filled button. */
-  ownerDue?: boolean
   /** The tinted hours card of an open day: the times stand large, and its buttons are quiet. */
   tinted?: boolean
   ownLine: (p: View['waiting'][number]) => string
@@ -33,16 +30,24 @@ const label = (task: Task) => shownLabel(task.label, ctx.main)
 const area = computed(() => shownLabel(props.sec.brick.label, ctx.main))
 const main = computed(() => props.view.split.buttons[0])
 const others = computed(() => props.view.split.buttons.slice(1))
-// A card's first task is its filled button. A plan's task is filled only when the plan is due and the card is not.
-const mainVariant = computed(() => (props.tinted ? 'outline' : !props.plan || (props.view.due && !props.ownerDue) ? 'default' : 'outline'))
+// A card's first task is its filled button.
+const mainVariant = computed(() => (props.tinted ? 'outline' : 'default'))
 // On a phone the buttons are full width and the cards stand in one column: a filled bar in every card would hide the
 // one that is due. So there only a due section keeps the fill; the others look like outline buttons.
 const calmOnPhone = computed(() => !props.view.due && mainVariant.value === 'default' && '@max-[680px]:border @max-[680px]:border-input @max-[680px]:bg-background @max-[680px]:text-foreground @max-[680px]:hover:bg-muted')
-const day = (date: string) => format.date(date, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 const hasState = computed(() => {
   const v = props.view
-  return !!((v.status && !v.flagIsHours) || v.statusPending || v.flag || v.waiting.length || v.rejected.length)
+  return !!(v.status || v.statusPending || v.held.length || v.waiting.length || v.rejected.length)
 })
+/** The line whose lift asks its question first ("Jetzt beenden", "Änderung aufheben"). */
+const asking = ref<string>()
+function liftPressed(h: HeldView) {
+  if (h.lift?.question && asking.value !== h.id) asking.value = h.id
+  else {
+    asking.value = undefined
+    ctx.lift(h)
+  }
+}
 
 // A task started from "⋯": the menu must not take the focus back while the sheet opens; the sheet gives it to the
 // trigger when it closes (the page's launcher).
@@ -61,8 +66,8 @@ function menuClosed(event: Event) {
 
 <template>
   <!-- A card's state stands close under its heading (the card's gap is for its parts). -->
-  <div v-if="hasState" class="grid gap-1.5" :class="!plan && !(tinted && view.status?.open) && '-mt-2'">
-    <template v-if="view.status && !view.flagIsHours">
+  <div v-if="hasState" class="grid gap-1.5" :class="!(tinted && view.status?.open) && '-mt-2'">
+    <template v-if="view.status">
       <p v-if="view.status.due" class="flex items-start gap-1.5 text-[13px] leading-[1.45] font-semibold text-warning" data-test="status">
         <CircleAlertIcon class="mt-px size-4 flex-none" aria-hidden="true" /><span>{{ view.status.text }}</span>
       </p>
@@ -74,14 +79,18 @@ function menuClosed(event: Event) {
     </template>
     <Skeleton v-else-if="view.statusPending" class="h-5 w-48" />
 
-    <div v-if="view.flag" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg bg-warning/10 px-3 py-2 text-sm">
-      <p class="min-w-0 [overflow-wrap:anywhere]">
-        <span v-if="view.flagIsHours" data-test="status">{{ view.status!.text }}</span>
-        <I18nT v-else-if="view.flag.date === ctx.today" k="site.quick.todayDone" :params="{ task: label(view.flag.task) }"><template #task="{ text }"><strong>{{ text }}</strong></template></I18nT>
-        <I18nT v-else k="site.quick.dayDone" :params="{ field: shownLabel(view.flag.field.label, ctx.main), date: day(view.flag.date) }"><template #task="{ text }"><strong>{{ text }}</strong></template></I18nT>
-        <span v-for="text in view.flagTexts" :key="text" class="mt-0.5 block">{{ t('site.quick.flagText', { text }) }}</span>
-      </p>
-      <Button type="button" variant="outline" size="sm" class="max-sm:min-h-12" :disabled="ctx.lifting" @click="ctx.lift(view.flag, sec.key)">{{ t('site.quick.clearToday') }}</Button>
+    <div v-for="h in view.held" :key="h.id" class="grid gap-2 rounded-lg bg-warning/10 px-3 py-2 text-sm" data-test="dated-today">
+      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p class="min-w-0 font-semibold [overflow-wrap:anywhere]" data-test="dated-today-text">{{ h.text }}</p>
+        <Button v-if="h.lift && asking !== h.id" type="button" variant="outline" size="sm" class="max-sm:min-h-12" :disabled="ctx.lifting" @click="liftPressed(h)">{{ h.lift.label }}</Button>
+      </div>
+      <template v-if="h.lift && asking === h.id">
+        <p role="status">{{ h.lift.question }}</p>
+        <div class="flex flex-wrap gap-2">
+          <Button type="button" variant="destructive" size="sm" class="max-sm:min-h-12" :disabled="ctx.lifting" @click="liftPressed(h)">{{ h.lift.label }}</Button>
+          <Button type="button" variant="outline" size="sm" class="max-sm:min-h-12" @click="asking = undefined">{{ t('site.common.cancel') }}</Button>
+        </div>
+      </template>
     </div>
 
     <p v-for="p in view.waiting" :key="p.proposal" class="flex gap-1.5 text-[13px] text-muted-foreground" data-test="own-waiting">
@@ -94,14 +103,12 @@ function menuClosed(event: Event) {
 
   <!-- Phone: the card's main task full width, the others in two columns; with two card columns they wrap in one row. -->
   <div v-if="main || view.split.more.length" class="grid gap-2 @[680px]:flex @[680px]:flex-wrap @[680px]:items-center">
-    <Button v-if="main && !plan" type="button" :variant="mainVariant" class="w-full @[680px]:w-auto @max-[680px]:min-h-12" :class="calmOnPhone" :disabled="ctx.waits(main)" @click="ctx.start(sec.key, main)">{{ label(main) }}</Button>
-    <div v-if="plan || others.length || view.split.more.length" class="grid gap-2 @[680px]:contents" :class="plan ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-2 [&>:last-child:nth-child(odd):not([aria-haspopup])]:col-span-2'">
-      <!-- A plan's one task shares its phone row with a narrow "⋯": the card's own main task stays the one full-width button. -->
-      <Button v-if="main && plan" type="button" :variant="mainVariant" class="min-w-0 @max-[680px]:min-h-12 @max-[680px]:w-full" :class="!view.split.more.length && 'col-span-2'" :title="label(main)" :disabled="ctx.waits(main)" @click="ctx.start(sec.key, main)"><span class="truncate">{{ label(main) }}</span></Button>
+    <Button v-if="main" type="button" :variant="mainVariant" class="w-full @[680px]:w-auto @max-[680px]:min-h-12" :class="calmOnPhone" :disabled="ctx.waits(main)" @click="ctx.start(sec.key, main)">{{ label(main) }}</Button>
+    <div v-if="others.length || view.split.more.length" class="grid grid-cols-2 gap-2 @[680px]:contents [&>:last-child:nth-child(odd):not([aria-haspopup])]:col-span-2">
       <Button v-for="task in others" :key="task.id" type="button" variant="outline" class="@max-[680px]:h-auto @max-[680px]:min-h-12 @max-[680px]:w-full @max-[680px]:whitespace-normal @max-[680px]:py-1.5 @max-[680px]:leading-[18px]" :disabled="ctx.waits(task)" @click="ctx.start(sec.key, task)">{{ label(task) }}</Button>
       <DropdownMenu v-if="view.split.more.length">
         <DropdownMenuTrigger as-child>
-          <Button :id="triggerId" type="button" variant="outline" size="icon" :class="plan ? '@max-[680px]:size-12' : '@max-[680px]:h-auto @max-[680px]:min-h-12 @max-[680px]:w-full'" :aria-label="t('today.moreTasks', { area })" :title="t('today.moreTasks', { area })">
+          <Button :id="triggerId" type="button" variant="outline" size="icon" class="@max-[680px]:h-auto @max-[680px]:min-h-12 @max-[680px]:w-full" :aria-label="t('today.moreTasks', { area })" :title="t('today.moreTasks', { area })">
             <EllipsisIcon class="size-4" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
@@ -113,7 +120,7 @@ function menuClosed(event: Event) {
   </div>
 
   <!-- Rows that failed to load are unknown: no list and no "nothing listed" (the page shows the load error). -->
-  <TodayRows v-if="ctx.isTimed(sec.brick) && view.rows !== 'unknown'" :sec="sec" :listing="view.listing" :pending="view.rows === 'loading'" :plan="plan" />
+  <TodayRows v-if="ctx.isTimed(sec.brick) && view.rows !== 'unknown'" :sec="sec" :listing="view.listing" :pending="view.rows === 'loading'" />
 
   <TodayDrafts
     :slug="ctx.slug" :brick-key="sec.key" :brick="sec.brick" :entries="ctx.entriesOf(sec.key)" :tasks="sec.tasks"

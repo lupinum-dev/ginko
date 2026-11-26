@@ -337,24 +337,6 @@ describe('own proposals on Schnell ändern', () => {
   })
 })
 
-// Wrong behaviour caught: "Heute geschlossen" saved for tomorrow showed no state at all, so the owner could not tell it
-// was saved (and reopened it, which closed today instead); then the state of a later day named the task "Heute
-// geschlossen" next to Friday's date, not the day's own field.
-test.each([
-  ['tomorrow', '2026-10-16', 'site.quick.dayDone', 'Geschlossen am Freitag, 16. Oktober'],
-  ['today', '2026-10-15', 'site.quick.todayDone', undefined],
-  ['yesterday', '2026-10-14', undefined, undefined],
-])('a closure set for %s: the flag says so', async (_when, closedOn, key, date) => {
-  listed = [{ _id: 'h1', brick: 'hours', kind: 'single', order: 0, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { closedOn } } as never]
-  const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(QuickPage) }) }), {
-    global: { stubs: { TaskSheet: true, PickSheet: true, NuxtLink: true, I18nT: { props: ['k', 'params'], template: '<span class="flag" :data-k="k">{{ params.field }} {{ params.date }}</span>' } } },
-  })
-  await flushPromises()
-  const flag = wrapper.find('.flag')
-  expect(flag.exists() ? [flag.attributes('data-k'), flag.text() || undefined] : [undefined, undefined]).toEqual([key, date])
-  wrapper.unmount()
-})
-
 // Wrong behaviour caught: on a drafts collection that also expires its entries, a draft sat in the list of what is
 // on the website, and nothing on Heute offered to publish it (or, for staff, showed someone else's draft).
 test('a drafts collection lists its drafts apart from what is on the website, staff only their own', async () => {

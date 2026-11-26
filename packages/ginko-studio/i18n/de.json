@@ -384,6 +384,7 @@
     "startsTooFarBack": "„Gilt ab“ darf höchstens ein Jahr zurückliegen.",
     "name": "Name",
     "nameHint": "Zum Beispiel: Sommer",
+    "reason": "Grund",
     "nameTooLong": "Der Name darf höchstens {max} Zeichen haben.",
     "nameControl": "Der Name enthält unsichtbare Zeichen. Tippe ihn neu, statt ihn einzufügen.",
     "publishYearly": "Jedes Jahr {day} bis {until} veröffentlichen",
@@ -448,9 +449,6 @@
     },
     "quick": {
       "nothingForYou": "Für dich gibt es hier noch keine Aufgaben. Frag die Person, die dich eingeladen hat, nach den passenden Rechten.",
-      "todayDone": "<task>{task}</task> ist für heute eingetragen.",
-      "dayDone": "<task>{field} {date}</task> ist eingetragen.",
-      "flagText": "„{text}“",
       "clearToday": "Aufheben",
       "nothingNow": "Gerade nichts eingetragen.",
       "removeNamed": "{title} entfernen",

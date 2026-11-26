@@ -384,6 +384,7 @@
     "startsTooFarBack": "« En vigueur le » peut remonter au plus à un an.",
     "name": "Nom",
     "nameHint": "Par exemple : Été",
+    "reason": "Motif",
     "nameTooLong": "Le nom peut compter au plus {max} caractères.",
     "nameControl": "Le nom contient des caractères invisibles. Saisissez-le au lieu de le coller.",
     "publishYearly": "Publier chaque année du {day} au {until}",
@@ -448,9 +449,6 @@
     },
     "quick": {
       "nothingForYou": "Il n’y a pas encore de tâches pour vous ici. Demandez à la personne qui vous a invité les droits dont vous avez besoin.",
-      "todayDone": "<task>{task}</task> est rempli pour aujourd’hui.",
-      "dayDone": "<task>{field} {date}</task> est rempli.",
-      "flagText": "« {text} »",
       "clearToday": "Effacer",
       "nothingNow": "Rien de saisi pour le moment.",
       "removeNamed": "Supprimer {title}",

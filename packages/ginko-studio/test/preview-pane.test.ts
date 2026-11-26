@@ -27,7 +27,6 @@ test('a preview that never gets ready says so after 8 s and links to the website
 test.each([
   ['menu', 'de', '/speisekarte'],
   ['menu', 'en', '/en/menu'],
-  ['hourPlans', 'de', '/'],
   ['notices', 'en', '/en'],
   ['gallery', 'de', '/'],
   ['gallery', 'en', '/en'],
@@ -36,8 +35,6 @@ test.each([
     locales: ['de', 'en'],
     pages: { events: { de: '/veranstaltungen', en: '/en/events' }, gallery: { de: '/galerie' }, start: { de: '/', en: '/en' }, lunch: { de: '/mittagsmenue' }, menu: { de: '/speisekarte', en: '/en/menu' } },
     bricks: {
-      hours: { kind: 'single', status: { rule: 'opening-hours', plans: 'hourPlans' }, fields: {} },
-      hourPlans: { kind: 'collection', fields: {} },
       notices: { kind: 'collection', fields: {} },
       lunch: { kind: 'single', preview: 'lunch', fields: {} },
       menu: { kind: 'collection', preview: 'menu', fields: {} },

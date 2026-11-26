@@ -1,10 +1,11 @@
 // What the Studio says about an entry's changes with days beside their own notice text (slice 3), in one place for the
-// task sheet, the editor's notices and the editor's fields: two exceptions on the same days (the later start wins), a
-// change without an end that waits for an exception's end, and under a field an exception covers today what the
-// website shows instead (the form always edits the normal value).
+// task sheet, the editor's notices, the editor's fields and Today: two exceptions on the same days (the later start
+// wins), a change without an end that waits for an exception's end, under a field an exception covers today what the
+// website shows instead (the form always edits the normal value), and Today's line of a change that holds (slice 6).
 import type { InjectionKey } from 'vue'
-import type { Fields, Locale } from '@lupinum/ginko'
-import { valuesText, type Data, type ValueWords } from './content'
+import type { Brick, Fields, Json, Locale } from '@lupinum/ginko'
+import { changesText, valuesText, type Data, type ValueWords } from './content'
+import { shownLabel } from './labels'
 
 /** A change that waits or holds (stopped ones left out), as `datedChanges.list` gives it. */
 export interface DatedRow { id: string; from: string; until?: string; holds?: boolean; fields: readonly string[]; values: Data }
@@ -71,3 +72,35 @@ export const coveredId = (path: string) => `f-${path.replace(/[^a-zA-Z0-9_-]/g, 
 
 /** The editor's hint per field (`coveredHint` over the entry's changes), for EntryFields. */
 export const COVERED: InjectionKey<(key: string) => string> = Symbol('ginko:covered')
+
+/** A change that holds today, as Today reads it (entries.ofBricks `holding`): the days of its time of today. */
+export interface HeldLine { from: string; until: string; yearly?: boolean; name?: string; values: Data }
+
+/**
+ * Today's line of a change that holds (slice 6, "Today, the card of a single"). A today-only one is named by the
+ * today-only task whose fixed values it holds ("Heute geschlossen"), else by its values, with its name after it
+ * ("Heute geschlossen · Krankheit"); a longer one by its name, else its values, with its last day ("Betriebsurlaub ·
+ * bis 14. Aug.").
+ */
+export function todayLine(c: HeldLine, brick: Brick, today: string, main: Locale, words: ValueWords): string {
+  const values = () => changesText(brick.fields, Object.keys(c.values), c.values, main, words)
+  if (c.from === today && c.until === today) {
+    const task = (brick.tasks ?? []).find((t) => t.kind === 'edit' && t.when?.from === '@today' && t.set !== undefined && sameValues(t.set, c.values))
+    const head = task ? shownLabel(task.label, main) : values()
+    return c.name ? `${head} · ${c.name}` : head
+  }
+  return `${c.name ?? values()} · ${words.t('site.status.until', { date: dayMonth(c.until, words) })}`
+}
+
+/** The values a task fixes are exactly those of the change. */
+const sameValues = (a: Readonly<Record<string, Json | undefined>>, b: Data) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => JSON.stringify(v) === JSON.stringify(b[k]))
+
+/**
+ * The lift of a change that holds, as the entry form words it: a yearly one goes for good ("Änderung aufheben", slice
+ * 4), a today-only one is lifted ("Aufheben"), a longer one ends now ("Jetzt beenden"). The question asked first, if any.
+ */
+export function liftOf(c: HeldLine, today: string): { label: 'dated.cancel' | 'site.quick.clearToday' | 'dated.endNow'; question?: 'dated.cancelYearlyQuestion' | 'dated.endQuestion' } {
+  if (c.yearly) return { label: 'dated.cancel', question: 'dated.cancelYearlyQuestion' }
+  if (c.from === today && c.until === today) return { label: 'site.quick.clearToday' }
+  return { label: 'dated.endNow', question: 'dated.endQuestion' }
+}

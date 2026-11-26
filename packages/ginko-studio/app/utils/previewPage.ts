@@ -1,25 +1,11 @@
 // Which page of the site the preview opens for an entry of a brick without a page of its own (no `route`): the page the
-// brick names in `preview` (the menu for a dish), else the page of the single whose status reads it (hour plans show
-// where the hours are), else the start page. Nothing is concluded from the brick's key.
+// brick names in `preview` (the menu for a dish), else the start page. Nothing is concluded from the brick's key.
 import type { Locale } from '@lupinum/ginko'
 import { textIn, type Schema } from '@lupinum/ginko/internal'
 
 export function previewPageOf(schema: Schema, brickKey: string, locale: Locale): string {
-  const seen = new Set<string>()
-  let key: string | undefined = brickKey
-  while (key && !seen.has(key)) {
-    seen.add(key)
-    const brick: Schema['bricks'][string] | undefined = schema.bricks[key]
-    if (brick?.preview !== undefined) return schema.pages[brick.preview]?.[locale] ?? startPage(schema, locale)
-    // A plan shows on the page of what it plans: hour plans where the hours are.
-    key = plannedBy(schema, key)
-  }
-  return startPage(schema, locale)
-}
-
-/** The single whose status reads the plans of `key` (`hours({ plans: 'hourPlans' })`: `status: { rule, plans }`). */
-function plannedBy(schema: Schema, key: string): string | undefined {
-  return Object.entries(schema.bricks).find(([, b]) => b.kind === 'single' && (b.status as { plans?: string } | undefined)?.plans === key)?.[0]
+  const preview = schema.bricks[brickKey]?.preview
+  return (preview !== undefined ? schema.pages[preview]?.[locale] : undefined) ?? startPage(schema, locale)
 }
 
 /** The page whose path in the main language is `/`, in `locale`; else `/`. */

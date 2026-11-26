@@ -384,6 +384,7 @@
     "startsTooFarBack": "“Starts on” can be at most a year back.",
     "name": "Name",
     "nameHint": "For example: Summer",
+    "reason": "Reason",
     "nameTooLong": "The name can have at most {max} characters.",
     "nameControl": "The name contains invisible characters. Type it instead of pasting it.",
     "publishYearly": "Publish every year, {day} to {until}",
@@ -448,9 +449,6 @@
     },
     "quick": {
       "nothingForYou": "There are no tasks for you here yet. Ask the person who invited you for the rights you need.",
-      "todayDone": "<task>{task}</task> is filled in for today.",
-      "dayDone": "<task>{field} {date}</task> is filled in.",
-      "flagText": "“{text}”",
       "clearToday": "Clear",
       "nothingNow": "Nothing entered right now.",
       "removeNamed": "Remove {title}",

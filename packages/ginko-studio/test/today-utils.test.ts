@@ -1,49 +1,46 @@
-// Today's pure rules (utils/today.ts) on the restaurant: which card each task lands in, as a button or in "⋯", and
+// Today's pure rules (utils/today.ts) on the restaurant: each task of a card as a button or in "⋯", and
 // what "Wartet auf dich" lists and the verdict counts.
 import { expect, test } from 'vitest'
 import { ordered, serializeSchema } from '@lupinum/ginko/internal'
 import restaurant from '../../../sites/restaurant/ginko.config.ts'
 import type { CollectionBrick } from '@lupinum/ginko'
-import { cardsOf, pressable, rowFlags, valuesToday, verdictCount, waitingOf, type LocalDraftRow, type OwnRow, type StoppedRow } from '../app/utils/today'
+import { pressable, rowFlags, taskSplit, valuesToday, verdictCount, waitingOf, type LocalDraftRow, type OwnRow, type StoppedRow } from '../app/utils/today'
 
 const schema = serializeSchema(restaurant)
 const de = (label: unknown) => (typeof label === 'string' ? label : (label as { de: string }).de)
 
 /** The cards for a person holding `granted` (brick → task ids; '*' all) with `rows` real rows per timed brick (default 3). */
 function layout(granted: Record<string, string[] | '*'>, rows: Record<string, number> = {}) {
-  const parts = ordered(schema.bricks).flatMap(([key, brick]) => {
+  return Object.fromEntries(ordered(schema.bricks).flatMap(([key, brick]) => {
     const held = granted[key]
     const tasks = (brick.tasks ?? []).filter((t) => held === '*' || held?.includes(t.id))
     const timed = brick.kind === 'collection' && !!brick.showUntil
-    return tasks.length ? [{ key, tasks, removeOnRows: timed && (rows[key] ?? 3) <= 10 }] : []
-  })
-  return Object.fromEntries(cardsOf(schema, parts).map((card) => [card.key, card.sections.map((x) => ({
-    key: x.key, buttons: x.split.buttons.map((t) => de(t.label)), more: x.split.more.map((t) => de(t.label)),
-  }))]))
+    if (!tasks.length) return []
+    const split = taskSplit(tasks, timed && (rows[key] ?? 3) <= 10)
+    return [[key, { buttons: split.buttons.map((t) => de(t.label)), more: split.more.map((t) => de(t.label)) }]]
+  }))
 }
 const all = Object.fromEntries(Object.keys(schema.bricks).map((k) => [k, '*' as const]))
 
-// Wrong behaviour caught: a task disappears from Today, a frequent task lands in "⋯", a remove task shows both on the
-// rows and in "⋯", or a plan is merged into a card the person cannot see.
-test.each<[string, Record<string, string[] | '*'>, Record<string, number>, Record<string, { key: string; buttons: string[]; more: string[] }[]>]>([
+// Wrong behaviour caught: a task disappears from Today, a frequent task lands in "⋯", or a remove task shows both on the
+// rows and in "⋯".
+test.each<[string, Record<string, string[] | '*'>, Record<string, number>, Record<string, { buttons: string[]; more: string[] }>]>([
   ['owner, short lists', all, {}, {
-    hours: [
-      { key: 'hours', buttons: ['Heute geschlossen', 'Urlaub oder Ruhetag eintragen', 'Saisonzeiten eintragen', 'Neue Öffnungszeiten ab …', 'Andere Zeiten an einzelnen Tagen', 'Öffnungszeiten an Feiertagen'], more: [] },
-    ],
-    notices: [{ key: 'notices', buttons: ['Heute ausgebucht', 'Hinweis hinzufügen'], more: [] }],
-    lunch: [{ key: 'lunch', buttons: ['Mittagsmenü dieser Woche', 'Nächste Woche eintragen'], more: [] }],
-    menu: [{ key: 'menu', buttons: ['Gericht heute aus', 'Gericht bearbeiten', 'Preis ändern', 'Saisongericht', 'Gericht hinzufügen', 'Aktionspreis', 'Heute nicht auf der Karte'], more: ['Gericht entfernen'] }],
-    events: [{ key: 'events', buttons: ['Veranstaltung hinzufügen', 'Veranstaltung ausgebucht'], more: [] }],
-    gallery: [{ key: 'gallery', buttons: ['Fotos bearbeiten'], more: [] }],
+    hours: { buttons: ['Heute geschlossen', 'Urlaub oder Ruhetag eintragen', 'Saisonzeiten eintragen', 'Neue Öffnungszeiten ab …', 'Andere Zeiten an einzelnen Tagen', 'Öffnungszeiten an Feiertagen'], more: [] },
+    notices: { buttons: ['Heute ausgebucht', 'Hinweis hinzufügen'], more: [] },
+    lunch: { buttons: ['Mittagsmenü dieser Woche', 'Nächste Woche eintragen'], more: [] },
+    menu: { buttons: ['Gericht heute aus', 'Gericht bearbeiten', 'Preis ändern', 'Saisongericht', 'Gericht hinzufügen', 'Aktionspreis', 'Heute nicht auf der Karte'], more: ['Gericht entfernen'] },
+    events: { buttons: ['Veranstaltung hinzufügen', 'Veranstaltung ausgebucht'], more: [] },
+    gallery: { buttons: ['Fotos bearbeiten'], more: [] },
   }],
   ['owner, 11 events: their remove task leaves the rows for "⋯"', { events: '*' }, { events: 11 }, {
-    events: [{ key: 'events', buttons: ['Veranstaltung hinzufügen', 'Veranstaltung ausgebucht'], more: ['Veranstaltung entfernen'] }],
+    events: { buttons: ['Veranstaltung hinzufügen', 'Veranstaltung ausgebucht'], more: ['Veranstaltung entfernen'] },
   }],
   ['staff with only "Gericht entfernen": a button, no menu', { menu: ['remove'] }, {}, {
-    menu: [{ key: 'menu', buttons: ['Gericht entfernen'], more: [] }],
+    menu: { buttons: ['Gericht entfernen'], more: [] },
   }],
   ['staff with only "Neue Öffnungszeiten ab …": the hours card with that button', { hours: ['newHours'] }, {}, {
-    hours: [{ key: 'hours', buttons: ['Neue Öffnungszeiten ab …'], more: [] }],
+    hours: { buttons: ['Neue Öffnungszeiten ab …'], more: [] },
   }],
 ])('%s', (_name, granted, rows, cards) => {
   expect(layout(granted, rows)).toEqual(cards)

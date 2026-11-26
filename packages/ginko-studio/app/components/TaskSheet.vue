@@ -30,7 +30,6 @@ import { PROBLEM, SHEET_DIALOG } from '../utils/sheetDialog'
 import type { Entry } from '../composables/useSiteData'
 import { changesText, valuesText, formatDay, hasTranslation, hidesUntranslated, languageName, leafTranslation, leafValue, taskFields, taskRef, taskTouches, titleOf, type Data, type Task } from '../utils/content'
 import { shownLabel } from '../utils/labels'
-import { planOwner } from '../utils/today'
 import { opErrorOf } from '../composables/useOps'
 import type { DatedExtra } from '../composables/useEntryForm'
 import { messageOf } from '../utils/messageOf'
@@ -385,9 +384,8 @@ async function finish(ok: boolean) {
 const publishStep = computed(() => isCreate.value || (!!props.entry && props.entry.state !== 'draft'))
 /** Only a press on the primary button writes: Enter and Ctrl+S save a draft instead, or (a period sheet, P-1) nothing. */
 const pressOnly = computed(() => publishStep.value || isPeriod.value)
-// A planned week or hours from a date take effect on their own date: "Später veröffentlichen" would be a second time. A
-// plan is a collection that plans a single (`plans`) or that a single's status rule reads (`status: { rule, plans }`).
-const laterOffered = computed(() => isCreate.value && props.brick.kind === 'collection' && planOwner(props.schema, props.brickKey) === undefined)
+// A new entry of a collection may go online later ("Später veröffentlichen").
+const laterOffered = computed(() => isCreate.value && props.brick.kind === 'collection')
 const later = ref(false)
 const at = ref('')
 /** The instant `at` names (ScheduleField); undefined while it names none or two. */
@@ -414,7 +412,8 @@ const when = computed(() => (props.task.kind === 'edit' ? props.task.when : unde
 const taskEnds = computed(() => taskAsksDay.value && endsByThemselves(props.task))
 /** What the task asks besides both days (slice 4): "Jedes Jahr wiederholen" and a name. */
 const asksYearly = computed(() => taskEnds.value && taskAsks(props.task).yearly)
-const asksName = computed(() => taskEnds.value && taskAsks(props.task).name)
+/** A today-only task may ask a name too (slice 6): the reason of "Heute geschlossen". */
+const asksName = computed(() => (taskEnds.value || todayOnly.value) && taskAsks(props.task).name)
 /** The switch is on, where the task asks for it: the days come back every year. */
 const isYearly = computed(() => asksYearly.value && yearly.value)
 /** A today-only task (`when: { from: '@today', until: '@today' }`): one labelled press sends its fixed values for today. */
@@ -640,6 +639,18 @@ async function sendDated(from: string, same?: readonly string[], extra?: DatedEx
  * draft, a change waits unpublished), `later` plans a new entry.
  */
 type Step = 'publish' | 'draft' | 'later'
+/**
+ * The name the save sends, trimmed (empty is no name), or false after showing the platform's refusal of it (core
+ * `nameProblem`, round O4) with the focus on the field.
+ */
+function checkedName(): string | false {
+  const name = asksName.value ? changeName.value.trim() : ''
+  const nameIs = name ? nameProblem(name) : undefined
+  if (!nameIs) return name
+  nameError.value = nameIs === 'control' ? t('dated.nameControl') : t('dated.nameTooLong', { max: NAME_MAX })
+  void focusDay('sheet-name')
+  return false
+}
 /** Every save goes through here: the buttons, Enter and Ctrl+S. A conflict answer never saves (I1). */
 async function save(step: Step = 'publish') {
   // The save button is only aria-disabled (below), so a keyboard press still lands here.
@@ -649,7 +660,11 @@ async function save(step: Step = 'publish') {
   if (asksDay.value && startsOnBad.value && !holdingEdit.value) return focusDay('sheet-starts-on')
   // Enter in a field and Ctrl+S never publish (below), and a change for other days is a publish: the button does it.
   if ((taskEnds.value || todayOnly.value || isPeriod.value) && step === 'draft') return document.getElementById('sheet-primary')?.focus()
-  if (todayOnly.value) return sendDated(today.value, undefined, { until: today.value, empty: true })
+  if (todayOnly.value) {
+    const name = checkedName()
+    if (name === false) return
+    return sendDated(today.value, undefined, { until: today.value, empty: true, ...(name ? { name } : {}) })
+  }
   if (taskEnds.value) {
     // An exception (slice 3): "Gilt ab" empty is today, never before; "Gilt bis" is required, not before it nor today.
     const problem = daysProblem.value
@@ -663,13 +678,8 @@ async function save(step: Step = 'publish') {
       }
       return focusDay('sheet-until')
     }
-    const name = asksName.value ? changeName.value.trim() : ''
-    // The platform's check (core `nameProblem`, round O4); an empty name is no name.
-    const nameIs = name ? nameProblem(name) : undefined
-    if (nameIs) {
-      nameError.value = nameIs === 'control' ? t('dated.nameControl') : t('dated.nameTooLong', { max: NAME_MAX })
-      return focusDay('sheet-name')
-    }
+    const name = checkedName()
+    if (name === false) return
     const from = exceptionFrom.value
     // "Bearbeiten" edits that exception while its start stays (L7): its values are all sent, so it is replaced.
     const was = edited.value?.until !== undefined && edited.value.from === from ? edited.value : undefined
@@ -912,7 +922,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
                   <Switch id="sheet-yearly" v-model="yearly" :disabled="holdingEdit !== undefined" :aria-describedby="describedBy" />
                 </template>
               </FieldFrame>
-              <FieldFrame v-if="asksDay && asksName && !foreign" id="sheet-name" :label="t('dated.name')" optional :hint="t('dated.nameHint')" :errors="nameError ? [nameError] : []">
+              <FieldFrame v-if="(asksDay || todayOnly) && asksName && !foreign" id="sheet-name" :label="t(todayOnly ? 'dated.reason' : 'dated.name')" optional :hint="todayOnly ? undefined : t('dated.nameHint')" :errors="nameError ? [nameError] : []">
                 <template #default="{ describedBy, invalid }">
                   <Input id="sheet-name" v-model="changeName" class="max-w-80" autocomplete="off" :aria-invalid="invalid" :aria-describedby="describedBy" />
                 </template>

@@ -1,8 +1,7 @@
-// Today's pure rules (UI.md 3): which card a plan brick sits in, which tasks are buttons and which go into the
-// section's "⋯" menu, what waits for the person and how many things the verdict line counts. Generic: nothing here
-// knows the restaurant.
+// Today's pure rules (UI.md 3): which tasks are buttons and which go into a card's "⋯" menu, the values of today
+// (rule 3 and the row badges), what waits for the person and how many things the verdict line counts. Generic: nothing
+// here knows the restaurant.
 import type { CollectionBrick, Json } from '@lupinum/ginko'
-import type { Schema } from '@lupinum/ginko/internal'
 import type { FunctionReturnType } from 'convex/server'
 import type { api } from '#convex/api'
 import type { Task } from './content'
@@ -33,45 +32,32 @@ export type StoppedRow = FunctionReturnType<typeof api.entries.stoppedPlans>[num
 export interface Split { buttons: Task[]; more: Task[] }
 
 /**
- * The brick whose card a plan brick `key` sits in: the single whose status rule follows this collection
- * (`status: { rule, plans: key }`, hourPlans → hours).
+ * Buttons and "⋯" of one card. A remove task goes on the rows when the timed list has them (`removeOnRows`, at most
+ * 10 real rows), else into "⋯". A card without any button (staff with only a remove task) shows its "⋯" tasks as buttons.
  */
-export function planOwner(schema: Schema, key: string): string | undefined {
-  return Object.entries(schema.bricks).find(([, b]) => b.kind === 'single' && (b.status as { plans?: string } | undefined)?.plans === key)?.[0]
+export function taskSplit(tasks: readonly Task[], removeOnRows: boolean): Split {
+  const buttons = tasks.filter((t) => t.kind !== 'remove')
+  const more = removeOnRows ? [] : tasks.filter((t) => t.kind === 'remove')
+  return buttons.length ? { buttons, more } : { buttons: more, more: [] }
 }
 
 /**
- * Buttons and "⋯" of one section. A remove task goes on the rows when the timed list has them (`removeOnRows`, at most
- * 10 real rows), else into "⋯". A plan section merged into its owner's card shows only its first task as a button.
+ * The values of today: the entry's normal values with the changes that hold today laid over them, the later start
+ * last (it wins, as on the website). Today's badges and rule 3 read these; the entry form edits the normal values.
  */
-export function taskSplit(tasks: readonly Task[], o: { plan: boolean; removeOnRows: boolean }): Split {
-  const nonRemove = tasks.filter((t) => t.kind !== 'remove')
-  const removes = o.removeOnRows ? [] : tasks.filter((t) => t.kind === 'remove')
-  return o.plan ? { buttons: nonRemove.slice(0, 1), more: [...nonRemove.slice(1), ...removes] } : { buttons: nonRemove, more: removes }
+export function valuesToday(data: Record<string, Json>, holding: readonly { from: string; values: Record<string, Json> }[] | undefined): Record<string, Json> {
+  const over = (holding ?? []).toSorted((a, b) => a.from.localeCompare(b.from)).map((h) => h.values)
+  return Object.assign({}, data, ...over)
 }
-
-/** The splits of one card's sections: a card without any button (staff with only a remove task) shows its "⋯" tasks as buttons. */
-export function cardSplit(parts: readonly Split[]): Split[] {
-  return parts.some((p) => p.buttons.length) ? [...parts] : parts.map((p) => ({ buttons: p.more, more: [] }))
-}
-
-/** A brick with tasks the person may do, in schema order, and whether its timed rows carry "Entfernen". */
-export interface Part { key: string; tasks: readonly Task[]; removeOnRows: boolean }
-/** A card of the grid: its main section first, then the plan sections merged into it. */
-export interface CardLayout { key: string; sections: { key: string; plan: boolean; split: Split }[] }
 
 /**
- * The cards of Today, schema order: a plan brick sits in its owner's card when the person has that card too, else it
- * is a card of its own.
+ * Rule 3 of slice 6 on Today: a today-only task whose fixed values (`set`) all hold today already is not offered (the
+ * server refuses it; the line of the change that gives the values stands in its place). Every other task is.
  */
-export function cardsOf(schema: Schema, parts: readonly Part[]): CardLayout[] {
-  const shown = new Set(parts.map((p) => p.key))
-  const ownerOf = (key: string) => { const o = planOwner(schema, key); return o && shown.has(o) ? o : undefined }
-  return parts.filter((p) => !ownerOf(p.key)).map((main) => {
-    const card = [main, ...parts.filter((p) => ownerOf(p.key) === main.key)]
-    const splits = cardSplit(card.map((p) => taskSplit(p.tasks, { plan: p !== main, removeOnRows: p.removeOnRows })))
-    return { key: main.key, sections: card.map((p, i) => ({ key: p.key, plan: p !== main, split: splits[i]! })) }
-  })
+export function pressable(task: Task, today: Record<string, Json>): boolean {
+  if (task.kind !== 'edit' || task.when?.from !== '@today') return true
+  const fixed = Object.entries(task.set ?? {})
+  return !fixed.length || !fixed.every(([key, value]) => JSON.stringify(today[key] ?? null) === JSON.stringify(value))
 }
 
 /** One tile of "Wartet auf dich", in rank order. */
@@ -115,8 +101,11 @@ export function verdictCount(items: readonly WaitingItem[], dueKeys: readonly st
   return items.filter((x) => x.kind !== 'notLive' && x.kind !== 'stopped').length + dueKeys.length
 }
 
-/** The yes/no fields a row marks with a badge ("Ausgebucht"): set on the entry and changed by an edit task the person holds. */
+/**
+ * The yes/no fields a row marks with a badge ("Ausgebucht", "Aus"): set in `data` (pass the values of today,
+ * `valuesToday`) and changed by an edit task the person holds, through its fields or its fixed values (`set`).
+ */
 export function rowFlags(brick: CollectionBrick, tasks: readonly Task[], data: Record<string, Json>): string[] {
-  const edited = new Set(tasks.flatMap((t) => (t.kind === 'edit' ? t.fields : [])))
+  const edited = new Set(tasks.flatMap((t) => (t.kind === 'edit' ? [...t.fields, ...Object.keys(t.set ?? {})] : [])))
   return Object.entries(brick.fields).filter(([key, field]) => field.type === 'boolean' && edited.has(key) && data[key] === true).map(([key]) => key)
 }
