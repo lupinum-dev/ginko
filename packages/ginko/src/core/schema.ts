@@ -701,6 +701,17 @@ export function taskShape(task: Task): TaskShape {
 }
 
 /**
+ * A today-only task that only fixes values, all of which the website shows today already (`now`: the values of today,
+ * the normal ones with the changes that hold laid over them). Its press would change nothing, so the server refuses it
+ * and Today does not offer it ("Heute geschlossen" on a closed day, "Gericht heute aus" on a dish that is out).
+ */
+export function doneToday(task: Task, now: Readonly<Record<string, Json | undefined>>): boolean {
+  if (task.kind !== 'edit') return false
+  const shape = taskShape(task)
+  return shape.time === 'today' && shape.onlyFixes && Object.entries(task.set ?? {}).every(([key, value]) => stableJson(now[key] ?? null) === stableJson(value ?? null))
+}
+
+/**
  * `when` of a task (D123, slice 3, slice 4): an edit task only, one of `{ from: 'now' }`, `{ from: 'ask' }`, `{ from:
  * 'ask', until: 'ask' }` (with `yearly: 'ask'` and `name: 'ask'` if wanted), `{ from: '@today', until: '@today' }`; a
  * task that dates its values has only fields a change may set (`changeRefusal`), so the form never offers a day for a

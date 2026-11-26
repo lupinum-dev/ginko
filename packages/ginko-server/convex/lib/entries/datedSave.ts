@@ -1,6 +1,6 @@
 // A save with a day (`from`, with `until` an exception): the fields become a dated change of the online entry.
 import type { Brick, Json, Label, Locale } from '@lupinum/ginko'
-import { dataOn, todayIn, type Schema } from '@lupinum/ginko/internal'
+import { dataOn, doneToday, todayIn, type Schema } from '@lupinum/ginko/internal'
 import type { ObjectType } from 'convex/values'
 import type { Doc } from '../../_generated/dataModel'
 import type { MutationCtx } from '../../_generated/server'
@@ -9,7 +9,7 @@ import { mergeField, type Data } from '../content'
 import { msg, recorded } from '../history'
 import { needsProposal, propose } from '../policy'
 import { same } from '../write'
-import { asChanges, baseRows, checkDay, checkLabels, checkUntil, datedOf, dayStart, fieldNames, isHolding, isRowOf, planDated, hasDays, refuseTaskWithoutDay, rowLabels, savedTime, shownChanges, startsOn, taskOf, taskSet, timeOf, writeDated, type DatedLine, type DatedPlan } from '../dated'
+import { asChanges, baseRows, checkDay, checkLabels, checkUntil, datedOf, dayStart, fieldNames, isHolding, isRowOf, planDated, hasDays, refuseTaskWithoutDay, rowLabels, savedTime, shownChanges, startsOn, taskOf, timeOf, writeDated, type DatedLine, type DatedPlan } from '../dated'
 import { entryLabel as labelOf } from '../list'
 import { type Unchanged, stateOf } from './checks'
 import type { saveArgs } from './save'
@@ -83,12 +83,9 @@ export async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entr
  */
 function refuseDoneToday(schema: Schema, ref: string | undefined, entry: Doc<'entries'>, rows: readonly Doc<'datedChanges'>[]) {
   const task = ref === undefined ? undefined : taskOf(schema, ref)
-  if (task?.kind !== 'edit' || task.when?.from !== '@today' || task.fields.length) return
-  const fixed = Object.entries(taskSet(schema, ref))
-  if (!fixed.length) return
+  if (!task) return
   const today = todayIn(schema.timeZone)
-  const now = dataOn(entry.data as Data, shownChanges(rows, today), today)
-  if (fixed.every(([key, value]) => same(now[key], value))) fail('INVALID', 'errors.alreadyToday')
+  if (doneToday(task, dataOn(entry.data as Data, shownChanges(rows, today), today))) fail('INVALID', 'errors.alreadyToday')
 }
 
 /**

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import restaurant from '../../../../sites/restaurant/ginko.config.ts'
 import restaurantSchema from '../../../../contracts/restaurant/schema.json'
 import industrieSchema from '../../../../contracts/industrie/schema.json'
-import { createAsks, serializeSchema, taskShape, type Schema, type Task, type TaskShape } from '../../src/core/index.ts'
+import { createAsks, doneToday, serializeSchema, taskShape, type Schema, type Task, type TaskShape } from '../../src/core/index.ts'
 
 describe('createAsks (what a create task asks)', () => {
   const dishes = serializeSchema(restaurant).bricks.menu!
@@ -53,5 +53,27 @@ describe('taskShape (what a task form is)', () => {
     ['an empty set', { when: { from: '@today', until: '@today' }, set: {} }, { time: 'today', dated: true, ends: true, yearly: false, name: false, onlyFixes: false }],
   ] as const)('%s', (_name, rest, shape) => {
     expect(taskShape({ id: 't', label: 'T', kind: 'edit', fields: [], ...rest } as Task)).toEqual(shape)
+  })
+})
+
+describe('doneToday (a today-only press that would change nothing)', () => {
+  const task = (rest: object) => ({ id: 't', label: 'T', kind: 'edit', fields: [], ...rest }) as Task
+  const today = { when: { from: '@today', until: '@today' } }
+
+  // Wrong behaviour caught: Today offers a press the server refuses ("Heute geschlossen" on a closed day), or hides one
+  // the server takes (a value that differs, a task that asks a field, a task with days).
+  it.each([
+    ['every fixed value holds', task({ ...today, set: { closed: true } }), { closed: true }, true],
+    ['a fixed value differs', task({ ...today, set: { closed: true } }), { closed: false }, false],
+    ['the value is missing', task({ ...today, set: { closed: true } }), {}, false],
+    ['an object in another key order', task({ ...today, set: { price: { amount: 0, unit: 'piece' } } }), { price: { unit: 'piece', amount: 0 } }, true],
+    ['two values, one differs', task({ ...today, set: { closed: true, note: 'x' } }), { closed: true, note: 'y' }, false],
+    ['the task asks a field', task({ ...today, fields: ['note'], set: { closed: true } }), { closed: true }, false],
+    ['nothing fixed', task({ ...today, set: {} }), { closed: true }, false],
+    ['a task with days', task({ when: { from: 'ask', until: 'ask' }, set: { closed: true } }), { closed: true }, false],
+    ['a task without when', task({ set: { closed: true } }), { closed: true }, false],
+    ['a create task', { id: 'add', label: 'Add', kind: 'create' } as Task, { closed: true }, false],
+  ] as const)('%s', (_name, t, now, done) => {
+    expect(doneToday(t, now)).toBe(done)
   })
 })
