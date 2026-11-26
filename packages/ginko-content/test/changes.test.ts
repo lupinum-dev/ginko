@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { collection, defineSite, entryMarkdown, f, serializeSchema, single } from '@lupinum/ginko/internal'
+import { collection, defineSite, entryMarkdown, f, serializeSchema, single, valuesOn } from '@lupinum/ginko/internal'
 import * as bothHomes from '../../ginko/test/fixtures/both-homes.ts'
 import * as bothHomesYearly from '../../ginko/test/fixtures/both-homes-yearly.ts'
+import * as bothHomesHours from '../../ginko/test/fixtures/both-homes-hours.ts'
 import { buildFileBundles, publicBundle, searchIndex } from '../src/index.ts'
 import { hours as hoursPattern, hoursOn, type HoursItem } from '@lupinum/ginko/patterns'
 import { defineSite as defineWritten } from '@lupinum/ginko'
@@ -259,6 +260,25 @@ describe('the hours in a file (slice 6)', () => {
     const hours = bundles.de!.bricks.hours as unknown as HoursItem
     expect(hours.data.closed).not.toBe(true)
     expect(hoursOn({ hours, country: 'AT' }, '2026-10-08')).toMatchObject({ closed: false, source: 'week' })
+  })
+
+  // Number 1 of slice 6, the file home (the platform home: ginko-server/test/dated-yearly.test.ts). Wrong behaviour
+  // caught: a file's closure, new hours or yearly season reaches the page in another form than the platform's, so a page
+  // answers a day differently by where the site keeps its content.
+  it('number 1: the hours of both homes, the file read', async () => {
+    const json = (value: unknown) => JSON.stringify(value)
+    const text = [
+      `week: ${json(bothHomesHours.stored.week)}`, `closed: ${bothHomesHours.stored.closed}`, '$changes:',
+      ...bothHomesHours.changes.flatMap((c) => [
+        `  - from: ${c.from}`, ...(c.until ? [`    until: ${c.until}`] : []), ...(c.yearly ? ['    yearly: true'] : []), ...(c.name ? [`    name: ${c.name}`] : []),
+        `    set: ${json(c.set)}`,
+      ]),
+    ].join('\n')
+    const s = site({ 'content/hours.md': `---\nholidayNoticeDays: 14\n${text}\n---\n` })
+    const { bundles, errors } = await buildFileBundles({ contentDir: s.content, publicDir: s.public, schema: hoursSchema, drafts: false, now: new Date(`${bothHomesHours.savedOn}T10:00:00Z`) })
+    expect(errors).toEqual([])
+    const item = bundles.de!.bricks.hours as unknown as HoursItem
+    expect(bothHomesHours.answers(item, (day) => valuesOn(item, day))).toEqual({ ahead: bothHomesHours.ahead, days: bothHomesHours.days })
   })
 
   it('a closure and a season in $changes reach the page as holding and upcoming, read by the one hoursOn', async () => {
