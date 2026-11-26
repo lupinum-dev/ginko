@@ -2,7 +2,7 @@
 // A key acts as its person with their role and grants at call time. Every write runs through the
 // same operations as the platform (`saveAs`, `createAs`, ...), so rights, checks and history are one.
 import type { Fields, Json } from '@lupinum/ginko'
-import { labelOf as labelIn, checkLinks, fieldsInputSchema, fromToolInput, isSafeHref, isTranslatable, sha256, taskInputSchema, type JsonSchemaObject, type Schema } from '@lupinum/ginko/internal'
+import { labelOf as labelIn, checkLinks, fieldsInputSchema, fromToolInput, isSafeHref, isTranslatable, sha256, taskInputSchema, taskShape, type JsonSchemaObject, type Schema } from '@lupinum/ginko/internal'
 import { ConvexError, v } from 'convex/values'
 import { components } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
@@ -384,7 +384,7 @@ export const stale = internalQuery({
 })
 
 /** A task tool whose form asks from which day its values hold (`when: { from: 'ask' }`, D123). */
-const datesTask = (tool: TaskTool) => tool.task.kind === 'edit' && tool.task.when?.from === 'ask'
+const datesTask = (tool: TaskTool) => taskShape(tool.task).time === 'days'
 
 /** `from` of a write tool: absent or a day; the operation checks the day itself. */
 function fromArg(value: Json | undefined): string | undefined {

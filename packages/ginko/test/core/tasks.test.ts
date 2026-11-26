@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import restaurant from '../../../../sites/restaurant/ginko.config.ts'
-import { createAsks, serializeSchema } from '../../src/core/index.ts'
+import restaurantSchema from '../../../../contracts/restaurant/schema.json'
+import industrieSchema from '../../../../contracts/industrie/schema.json'
+import { createAsks, serializeSchema, taskShape, type Schema, type Task, type TaskShape } from '../../src/core/index.ts'
 
 describe('createAsks (what a create task asks)', () => {
   const dishes = serializeSchema(restaurant).bricks.menu!
@@ -12,5 +14,44 @@ describe('createAsks (what a create task asks)', () => {
     expect(asked({ fields: ['name'] })).toEqual(['name'])
     expect(asked()).toEqual(asked({}))
     expect(asked()).toEqual(['category', 'name', 'description', 'price', 'allergens', 'veg', 'onMenu', 'soldOut'])
+  })
+})
+
+describe('taskShape (what a task form is)', () => {
+  const tasksOf = (schema: Schema) => Object.entries(schema.bricks).flatMap(([brick, b]) => (b.tasks ?? []).map((task) => [`${brick}.${task.id}`, task] as const))
+  const now: TaskShape = { time: 'now', dated: false, ends: false, yearly: false, name: false, onlyFixes: false }
+
+  // Wrong behaviour caught: the sheet and the server read a task differently, e.g. the Studio offers a day, a name or the
+  // yearly switch that the server then refuses, or a task that shows fields hides its values as if it only fixed some.
+  it.each([
+    ['restaurant', restaurantSchema, {
+      'hours.closedToday': { time: 'today', dated: true, ends: true, yearly: false, name: true, onlyFixes: true },
+      'hours.closure': { time: 'days', dated: true, ends: true, yearly: true, name: true, onlyFixes: true },
+      'hours.season': { time: 'days', dated: true, ends: true, yearly: true, name: true, onlyFixes: false },
+      'hours.newHours': { time: 'days', dated: true, ends: false, yearly: false, name: false, onlyFixes: false },
+      'lunch.thisWeek': { ...now, time: 'period' },
+      'lunch.nextWeek': { ...now, time: 'period' },
+      'menu.soldOut': { time: 'today', dated: true, ends: true, yearly: false, name: false, onlyFixes: true },
+      'menu.price': { time: 'days', dated: true, ends: false, yearly: false, name: false, onlyFixes: false },
+      'menu.season': { time: 'days', dated: true, ends: true, yearly: true, name: true, onlyFixes: true },
+      'menu.offer': { time: 'days', dated: true, ends: true, yearly: false, name: false, onlyFixes: false },
+    }],
+    ['industrie', industrieSchema, {
+      'hours.closedToday': { time: 'today', dated: true, ends: true, yearly: false, name: true, onlyFixes: true },
+    }],
+  ] as const)('every task of the %s contract', (_name, schema, special: Record<string, TaskShape>) => {
+    const tasks = tasksOf(schema as Schema)
+    expect(tasks.length).toBeGreaterThan(Object.keys(special).length)
+    for (const [key, task] of tasks) expect([key, taskShape(task)]).toEqual([key, special[key] ?? now])
+  })
+
+  it.each([
+    ['explicit now', { when: { from: 'now' } }, now],
+    ['today only, no name', { when: { from: '@today', until: '@today' }, set: { soldOut: true } }, { time: 'today', dated: true, ends: true, yearly: false, name: false, onlyFixes: true }],
+    ['today only with a field', { fields: ['price'], when: { from: '@today', until: '@today' }, set: { soldOut: true } }, { time: 'today', dated: true, ends: true, yearly: false, name: false, onlyFixes: false }],
+    ['days, yearly without a name', { fields: ['price'], when: { from: 'ask', until: 'ask', yearly: 'ask' } }, { time: 'days', dated: true, ends: true, yearly: true, name: false, onlyFixes: false }],
+    ['an empty set', { when: { from: '@today', until: '@today' }, set: {} }, { time: 'today', dated: true, ends: true, yearly: false, name: false, onlyFixes: false }],
+  ] as const)('%s', (_name, rest, shape) => {
+    expect(taskShape({ id: 't', label: 'T', kind: 'edit', fields: [], ...rest } as Task)).toEqual(shape)
   })
 })

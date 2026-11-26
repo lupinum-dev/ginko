@@ -4,7 +4,7 @@
 // with a day. The day inputs themselves are the sheet's (the form keeps them in its local copy with the input).
 import { api } from '#convex/api'
 import type { Brick, Locale } from '@lupinum/ginko'
-import { NAME_MAX, nameProblem, readValue, stableJson, taskAsks, taskEnds as endsByThemselves, todayIn, type Schema } from '@lupinum/ginko/internal'
+import { NAME_MAX, nameProblem, readValue, stableJson, taskShape, todayIn, type Schema } from '@lupinum/ginko/internal'
 import type { ComputedRef, Ref } from 'vue'
 import type { Entry } from './useSiteData'
 import type { DatedExtra, useEntryForm } from './useEntryForm'
@@ -47,24 +47,31 @@ export function useTaskDays(o: TaskDaysOptions) {
   // "Gilt ab" (D131): a task that asks for the day, on an online entry. Empty is today: the save goes online as without
   // it. A day sends the changed fields as a change that starts on that day; the entry stays as it is until then. Only in
   // the main language's view: a change holds whole values, written in the main language (D119).
-  const taskAsksDay = computed(() => props.task.kind === 'edit' && props.task.when?.from === 'ask' && !o.isCreate.value && !o.removedHere.value)
+  /** What the task's declaration says (core taskShape); the sheet adds what holds only here: a create sheet or a removed entry asks no day. */
+  const shape = computed(() => taskShape(props.task))
+  const dayTask = computed(() => !o.isCreate.value && !o.removedHere.value)
+  const taskAsksDay = computed(() => shape.value.time === 'days' && dayTask.value)
   const when = computed(() => (props.task.kind === 'edit' ? props.task.when : undefined))
   /**
    * The task asks both days (`when.until: 'ask'`): every save is an exception for those days, never a new normal
    * value. Its day fields stay also on an entry that went offline: the save is still an exception, which the server refuses.
    */
-  const taskEnds = computed(() => taskAsksDay.value && endsByThemselves(props.task))
+  const taskEnds = computed(() => taskAsksDay.value && shape.value.ends)
   /** What the task asks besides both days: "Jedes Jahr wiederholen" and a name. */
-  const asksYearly = computed(() => taskEnds.value && taskAsks(props.task).yearly)
+  const asksYearly = computed(() => taskEnds.value && shape.value.yearly)
   /** A today-only task (`when: { from: '@today', until: '@today' }`): one labelled press sends its fixed values for today. */
-  const todayOnly = computed(() => !!when.value && when.value.from === '@today' && !o.isCreate.value && !o.removedHere.value)
+  const todayOnly = computed(() => shape.value.time === 'today' && dayTask.value)
   /** A today-only task may ask a name too: the reason of "Heute geschlossen". */
-  const asksName = computed(() => (taskEnds.value || todayOnly.value) && taskAsks(props.task).name)
+  const asksName = computed(() => (taskEnds.value || todayOnly.value) && shape.value.name)
   /** The switch is on, where the task asks for it: the days come back every year. */
   const isYearly = computed(() => asksYearly.value && yearly.value)
   // The field shows on an online entry, and stays while it holds a day (also half typed) when the entry goes offline
   // meanwhile: the day is still sent, and the server's refusal for a draft says why nothing was saved.
   const asksDay = computed(() => taskAsksDay.value && (taskEnds.value || o.publishStep.value || !!startsOn.value || startsOnBad.value))
+  /** The day fields and the yearly switch: where the task asks a day, and not in another language's view. */
+  const showsDays = computed(() => asksDay.value && !o.foreign.value)
+  /** The name line. A name is asked only with both days or today only, so it shows without a check of the day field. */
+  const showsNameLine = computed(() => asksName.value && !o.foreign.value)
   const startsOnError = ref('')
   watch([startsOn, yearly], () => { startsOnError.value = '' })
   const untilError = ref('')
@@ -76,6 +83,8 @@ export function useTaskDays(o: TaskDaysOptions) {
   // By content: a save puts an equal copy into the draft, which is no change.
   watch(() => `${startsOn.value}\u0000${stableJson(form.draft.value)}`, () => { unchangedDay.value = false })
   const dayOn = computed(() => (taskAsksDay.value && startsOn.value ? startsOn.value : undefined))
+  /** "Speichern" beside the publish press: not with a day, both days or a today-only press, which a draft would drop. */
+  const showsDraftButton = computed(() => !dayOn.value && !taskEnds.value && !todayOnly.value)
   /**
    * A save with a day is on its way: the form goes back to the entry when it lands, so input typed meanwhile would
    * be lost. The fields and the day are inert until then. Set by that save itself, so nothing typed meanwhile ends it.
@@ -97,7 +106,7 @@ export function useTaskDays(o: TaskDaysOptions) {
    * A task that only fixes values ("Heute geschlossen", "Saisongericht"): its title says the values, so the sheet names
    * none ("Nur heute.", a change of the same values by name and days), and its name line is a short reason.
    */
-  const onlyFixes = computed(() => !fields.value.length && Object.keys(taskSet.value).length > 0)
+  const onlyFixes = computed(() => shape.value.onlyFixes)
   const waitingNotices = computed(() => (dated.value ?? []).filter((c) => !c.stopped).flatMap((c) => {
     const ours = c.fields.filter((k) => Object.hasOwn(touched.value, k))
     if (!ours.length) return []
@@ -219,7 +228,7 @@ export function useTaskDays(o: TaskDaysOptions) {
   const alreadyHolds = computed(() => {
     const set = taskSet.value
     const entry = props.entry
-    if (!entry || o.isCreate.value || fields.value.length || !Object.keys(set).length) return ''
+    if (!entry || o.isCreate.value || !onlyFixes.value) return ''
     const holds = Object.keys(set).every((key) => stableJson(readValue(props.brick.fields, entry.data, key)) === stableJson(set[key]))
     return holds ? t('dated.alreadyHolds') : ''
   })
@@ -316,7 +325,7 @@ export function useTaskDays(o: TaskDaysOptions) {
   }
 
   return {
-    when, taskEnds, asksYearly, todayOnly, asksName, isYearly, asksDay, startsOnError, untilError, nameError, dayOn, datedSaving,
+    when, taskEnds, asksYearly, todayOnly, showsDays, showsNameLine, showsDraftButton, isYearly, startsOnError, untilError, nameError, datedSaving,
     shortDay, onlyFixes, waitingNotices, lineOf, coveredHint, mayEdit, editChange, edited, holdingEdit, exceptionFrom,
     daysLabel, secondChange, unchangedDay, unchangedHere, todayValues, alreadyHolds, saveDays,
   }

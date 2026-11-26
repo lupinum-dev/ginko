@@ -45,6 +45,8 @@ export function useTaskPeriod(o: TaskPeriodOptions) {
   })
   /** State C/D, the offline column: the press saves and publishes again, and the button says so. */
   const wentOffline = computed(() => isPeriod.value && !movedOn.value && ((wasOnline.value && props.entry?.state === 'draft') || !!form.periodOffline.value))
+  /** The period's entry is a draft that did not go offline while the sheet was open: the sheet says it is not online. */
+  const showsDraftLine = computed(() => isPeriod.value && !movedOn.value && props.entry?.state === 'draft' && !wentOffline.value)
   /** State C/D, the trash column: who removed the entry, and "Neu eintragen" keeps the input for a new one. */
   const goneLine = computed(() => {
     const gone = form.periodGone.value
@@ -88,5 +90,5 @@ export function useTaskPeriod(o: TaskPeriodOptions) {
     movedOn.value = true
     nextTick(() => o.dialog()?.querySelector<HTMLElement>('[data-test="sheet-fields"] :is(input, textarea, select, [contenteditable="true"]):not([type="hidden"]):not([disabled])')?.focus())
   }
-  return { copied, wasOnline, periodLine, movedOn, copiedLine, wentOffline, goneLine, takenLine, turned, turnedLine, takeOverPeriod, enterAgain }
+  return { copied, wasOnline, periodLine, movedOn, copiedLine, wentOffline, showsDraftLine, goneLine, takenLine, turned, turnedLine, takeOverPeriod, enterAgain }
 }

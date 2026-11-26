@@ -4,7 +4,7 @@
      writes. Generic: nothing here knows the restaurant. -->
 <script setup lang="ts">
 import { provide } from 'vue'
-import { taskDates } from '@lupinum/ginko/internal'
+import { taskShape } from '@lupinum/ginko/internal'
 import type { Entry } from '../../../composables/useSiteData'
 import { useTodayAreas, type HeldView } from '../../../composables/useTodayAreas'
 import { taskRef, titleOf, type Task } from '../../../utils/content'
@@ -83,7 +83,7 @@ function launchedFrom(el?: HTMLElement) {
  * A task waits for the entries: a week's task would open as an empty week without last week's copy, and a task with a
  * day could be pressed although it is entered already (rule 3 reads the values of today from them).
  */
-const waits = (task: Task) => (task.kind === 'period' || taskDates(task)) && areas.shownRead.data.value === undefined
+const waits = (task: Task) => (taskShape(task).time !== 'now') && areas.shownRead.data.value === undefined
 
 function start(key: string, task: Task, from?: HTMLElement) {
   if (waits(task)) return

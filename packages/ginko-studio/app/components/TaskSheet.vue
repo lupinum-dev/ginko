@@ -198,7 +198,7 @@ watch([prefill, own, ownError], ([p]) => {
 }, { immediate: true })
 const today = useToday(computed(() => props.schema.timeZone))
 // The period of a period task's sheet (useTaskPeriod); the start below sets `copied` and `wasOnline`.
-const { copied, wasOnline, periodLine, movedOn, copiedLine, wentOffline, goneLine, takenLine, turned, turnedLine, takeOverPeriod, enterAgain } = useTaskPeriod({
+const { copied, wasOnline, periodLine, copiedLine, wentOffline, showsDraftLine, goneLine, takenLine, turned, turnedLine, takeOverPeriod, enterAgain } = useTaskPeriod({
   props, isPeriod, thisPeriod, sheetPeriod, form, today, t, uiLocale, dialog: () => dialog.value,
 })
 // A period sheet starts from its entry's values, else (`copyLast`) from the newest earlier entry, else from the defaults.
@@ -380,7 +380,7 @@ function toggleLater() {
 const removedHere = computed(() => !isCreate.value && !!props.removed && !!props.entry && !isPeriod.value)
 // The days of a task that asks them, and the one press of a today-only task (useTaskDays).
 const {
-  when, taskEnds, asksYearly, todayOnly, asksName, isYearly, asksDay, startsOnError, untilError, nameError, dayOn, datedSaving, shortDay,
+  when, taskEnds, asksYearly, todayOnly, showsDays, showsNameLine, showsDraftButton, isYearly, startsOnError, untilError, nameError, datedSaving, shortDay,
   onlyFixes, waitingNotices, lineOf, coveredHint, mayEdit, editChange, edited, holdingEdit, exceptionFrom, daysLabel, secondChange,
   unchangedDay, unchangedHere, todayValues, alreadyHolds, saveDays,
 } = useTaskDays({
@@ -462,6 +462,10 @@ const keepBoth = () => afterMerge(form.mergeLists())
  * typed days and its own button.
  */
 const restoreOnly = computed(() => removedHere.value && !!when.value)
+/** The publish step's second presses ("Speichern", "Später"): a restore and a period task have one press. */
+const showsPublishChoices = computed(() => publishStep.value && !restoreOnly.value && !isPeriod.value)
+/** "Wartet auf Freigabe": the person's request waits and the form shows it; the close question and an open request's own line stand in its place. */
+const showsWaiting = computed(() => waiting.value && !dirty.value && !confirmClose.value && mine.value?.status !== 'open')
 async function restoreRemoved(lifeRev: number) {
   const typed = dirty.value
   const task = props.removeTask ? taskRef(props.brickKey, props.removeTask) : undefined
@@ -564,7 +568,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <p class="font-semibold text-warning">{{ goneLine }}</p>
               <Button type="button" variant="outline" size="sm" class="justify-self-start" @click="enterAgain">{{ t('period.enterAgain') }}</Button>
             </div>
-            <p v-else-if="isPeriod && !movedOn && entry?.state === 'draft' && !wentOffline" class="rounded-md bg-muted px-3 py-2.5 text-sm font-medium" data-test="period-draft">{{ t('period.draft') }}</p>
+            <p v-else-if="showsDraftLine" class="rounded-md bg-muted px-3 py-2.5 text-sm font-medium" data-test="period-draft">{{ t('period.draft') }}</p>
             <div v-if="turnedLine" class="grid gap-2 rounded-md bg-warning/10 px-3 py-2.5" role="status" data-test="period-turned">
               <p id="period-turned-line" class="font-semibold text-warning">{{ turnedLine }}</p>
               <Button type="button" variant="outline" size="sm" class="justify-self-start" @click="takeOverPeriod">{{ t('period.takeOver') }}</Button>
@@ -617,21 +621,21 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
                 <p v-if="coveredHint(String(key))" v-show="isShown(field, draft)" :id="coveredId(String(key))" class="-mt-2 text-sm font-medium text-muted-foreground" data-test="covered-hint">{{ coveredHint(String(key)) }}</p>
                 <FactUses v-if="factQuotes(String(key))?.length" v-show="isShown(field, draft)" :slug="site" :quotes="factQuotes(String(key))!" class="-mt-2" />
               </template>
-              <div v-if="asksDay && !foreign && holdingEdit" class="grid gap-1" role="group" aria-labelledby="sheet-fixed-from" data-slot="field" data-test="fixed-from">
+              <div v-if="showsDays && holdingEdit" class="grid gap-1" role="group" aria-labelledby="sheet-fixed-from" data-slot="field" data-test="fixed-from">
                 <p id="sheet-fixed-from" class="text-sm font-medium">{{ t('dated.startsOn') }}</p>
                 <p class="font-semibold">{{ shortDay(holdingEdit.from) }}</p>
                 <p class="text-sm text-muted-foreground">{{ t('dated.fromFixed') }}</p>
               </div>
-              <StartsOnField v-else-if="asksDay && !foreign" id="sheet-starts-on" v-model="startsOn" v-model:bad="startsOnBad" optional :hint="taskEnds ? t(isYearly ? 'dated.yearlyHint' : 'dated.startsOnHintToday') : undefined" :earliest="taskEnds ? earliestStart(today, isYearly) : undefined" :time-zone="schema.timeZone" :error="startsOnError" :status="unchangedDay ? t('dated.nothingChanged') : secondChange" />
-              <StartsOnField v-if="asksDay && taskEnds && !foreign" id="sheet-until" v-model="untilOn" v-model:bad="untilBad" :label="t('dated.until')" :earliest="startsOn || earliestStart(today, isYearly)" :latest="isYearly ? latestYearlyUntil(exceptionFrom) : undefined" :time-zone="schema.timeZone" :error="untilError" />
+              <StartsOnField v-else-if="showsDays" id="sheet-starts-on" v-model="startsOn" v-model:bad="startsOnBad" optional :hint="taskEnds ? t(isYearly ? 'dated.yearlyHint' : 'dated.startsOnHintToday') : undefined" :earliest="taskEnds ? earliestStart(today, isYearly) : undefined" :time-zone="schema.timeZone" :error="startsOnError" :status="unchangedDay ? t('dated.nothingChanged') : secondChange" />
+              <StartsOnField v-if="showsDays && taskEnds" id="sheet-until" v-model="untilOn" v-model:bad="untilBad" :label="t('dated.until')" :earliest="startsOn || earliestStart(today, isYearly)" :latest="isYearly ? latestYearlyUntil(exceptionFrom) : undefined" :time-zone="schema.timeZone" :error="untilError" />
               <!-- Under "Gilt bis", in this order. While the edited row holds, `yearly` stays as it is both ways;
                    the sentence says why for a yearly row only (the one-off case has none yet). -->
-              <FieldFrame v-if="asksDay && asksYearly && !foreign" id="sheet-yearly" inline :label="t('dated.yearly')" :hint="holdingEdit ? (holdingEdit.yearly ? t('dated.yearlyWhileHolding', { area: t('nav.all') }) : t('dated.yearlyOnWhileHolding')) : undefined">
+              <FieldFrame v-if="showsDays && asksYearly" id="sheet-yearly" inline :label="t('dated.yearly')" :hint="holdingEdit ? (holdingEdit.yearly ? t('dated.yearlyWhileHolding', { area: t('nav.all') }) : t('dated.yearlyOnWhileHolding')) : undefined">
                 <template #default="{ describedBy }">
                   <Switch id="sheet-yearly" v-model="yearly" :disabled="holdingEdit !== undefined" :aria-describedby="describedBy" />
                 </template>
               </FieldFrame>
-              <FieldFrame v-if="(asksDay || todayOnly) && asksName && !foreign" id="sheet-name" :label="t(todayOnly || onlyFixes ? 'dated.reason' : 'dated.name')" optional :hint="todayOnly ? undefined : t(onlyFixes ? 'dated.reasonHint' : 'dated.nameHint')" :errors="nameError ? [nameError] : []">
+              <FieldFrame v-if="showsNameLine" id="sheet-name" :label="t(todayOnly || onlyFixes ? 'dated.reason' : 'dated.name')" optional :hint="todayOnly ? undefined : t(onlyFixes ? 'dated.reasonHint' : 'dated.nameHint')" :errors="nameError ? [nameError] : []">
                 <template #default="{ describedBy, invalid }">
                   <Input id="sheet-name" v-model="changeName" class="max-w-80" autocomplete="off" :aria-invalid="invalid" :aria-describedby="describedBy" />
                 </template>
@@ -641,7 +645,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         </div>
 
         <footer class="flex flex-wrap items-center gap-2 border-t bg-card px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          <p v-if="waiting && !dirty && !confirmClose && mine?.status !== 'open'" class="basis-full font-medium text-warning" role="status">{{ t('history.waiting') }}</p>
+          <p v-if="showsWaiting" class="basis-full font-medium text-warning" role="status">{{ t('history.waiting') }}</p>
           <p v-if="offline" class="basis-full text-sm font-medium text-warning" role="status">{{ t('entry.save.offlineKept') }}</p>
           <template v-if="confirmClose">
             <p class="basis-full font-semibold" role="alert">{{ t('entry.discard.question') }}</p>
@@ -659,9 +663,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             <!-- aria-disabled, not disabled: a disabled button cannot keep the focus, so a keyboard save would drop it to the page top. -->
             <!-- On the publish step only a press on this button publishes (Enter in a field saves a draft, like Ctrl+S); with the time open it plans instead, so there is one primary per state. -->
             <Button v-if="!restoreOnly" id="sheet-primary" :type="pressOnly ? 'button' : 'submit'" class="flex-1" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="primaryDescribedBy" :aria-disabled="busy || !ready || removedHere || turned ? 'true' : undefined" @click="pressOnly && save(later ? 'later' : 'publish')">{{ primaryLabel }}</Button>
-            <template v-if="publishStep && !restoreOnly && !isPeriod">
+            <template v-if="showsPublishChoices">
               <!-- With a day, Speichern (unpublished) would drop it: the day's button is the one way. -->
-              <Button v-if="!dayOn && !taskEnds && !todayOnly" type="button" variant="outline" :aria-disabled="busy || !ready || removedHere ? 'true' : undefined" @click="save('draft')">{{ isCreate ? t('entry.publish.asDraft') : t('entry.save.save') }}</Button>
+              <Button v-if="showsDraftButton" type="button" variant="outline" :aria-disabled="busy || !ready || removedHere ? 'true' : undefined" @click="save('draft')">{{ isCreate ? t('entry.publish.asDraft') : t('entry.save.save') }}</Button>
               <Button v-if="laterOffered" type="button" variant="outline" :aria-expanded="later" @click="toggleLater">{{ t('entry.publish.laterOpen') }}</Button>
             </template>
             <Button type="button" variant="ghost" @click="requestClose">{{ t('entry.cancel') }}</Button>

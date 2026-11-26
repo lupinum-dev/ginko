@@ -4,6 +4,7 @@
 // website shows instead (the form always edits the normal value), and Today's line of a change that holds (slice 6).
 import type { InjectionKey } from 'vue'
 import type { Brick, Fields, Json, Locale } from '@lupinum/ginko'
+import { taskShape } from '@lupinum/ginko/internal'
 import { changesText, valuesText, type Data, type Task, type ValueWords } from './content'
 import { shownLabel } from './labels'
 import { dayMonth, shortDay } from './when'
@@ -77,7 +78,7 @@ export interface HeldLine { from: string; until: string; yearly?: boolean; name?
  */
 export function todayLine(c: HeldLine, brick: Brick, today: string, main: Locale, words: ValueWords): string {
   if (c.from === today && c.until === today) {
-    const task = (brick.tasks ?? []).find((t) => t.kind === 'edit' && t.when?.from === '@today' && t.set !== undefined && sameValues(t.set, c.values))
+    const task = (brick.tasks ?? []).find((t) => t.kind === 'edit' && taskShape(t).time === 'today' && t.set !== undefined && sameValues(t.set, c.values))
     const head = task ? shownLabel(task.label, main) : changesText(brick.fields, Object.keys(c.values), c.values, main, words)
     return c.name ? `${head} · ${c.name}` : head
   }
@@ -94,7 +95,7 @@ export const sameValues = (a: Readonly<Record<string, Json | undefined>>, b: Dat
  * change, a change the person may not lift); then the pick list offers no "Aufheben".
  */
 export function pressLift<C extends HeldLine & { id: string; lift?: { task?: string } }>(task: Task, holding: readonly C[] | undefined, today: string): C | undefined {
-  if (task.kind !== 'edit' || task.when?.from !== '@today' || task.set === undefined) return undefined
+  if (task.kind !== 'edit' || taskShape(task).time !== 'today' || task.set === undefined) return undefined
   const set = task.set
   return holding?.find((c) => c.lift !== undefined && c.from === today && c.until === today && sameValues(set, c.values))
 }

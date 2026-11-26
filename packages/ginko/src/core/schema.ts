@@ -669,16 +669,35 @@ function taskIdProblems(key: string, brick: Brick): string[] {
   return problems
 }
 
-/** A task whose form saves a dated change: it asks a day, or holds for today only. */
-export const taskDates = (task: Task): boolean => task.kind === 'edit' && task.when !== undefined && task.when.from !== 'now'
+/**
+ * What a task's form is, read from its declaration: the one place that turns `kind`, `when`, `fields` and `set` into the
+ * facts the Studio and the server act on. `time`: `period` for a period task; for an edit task `days` when it asks a day
+ * (`when.from: 'ask'`), `today` when it holds for today only (`when.from: '@today'`), else `now`, as every other task.
+ * `dated`: its saves are dated changes (`days` or `today`). `ends`: they end by themselves (`when.until`). `yearly` and
+ * `name`: it asks "Jedes Jahr wiederholen" and a name. `onlyFixes`: it shows no field and sets fixed values (`set`), as
+ * "Heute geschlossen" (checkSchema refuses a task field that is retired, so its `fields` are the ones the form shows).
+ */
+export interface TaskShape {
+  time: 'now' | 'days' | 'today' | 'period'
+  dated: boolean
+  ends: boolean
+  yearly: boolean
+  name: boolean
+  onlyFixes: boolean
+}
 
-/** A task whose saves are exceptions that end by themselves (`when.until`). */
-export const taskEnds = (task: Task): boolean => task.kind === 'edit' && task.when !== undefined && 'until' in task.when
-
-/** Which of the keys of slice 4 a task asks: `yearly` (the days come back every year) and `name`. */
-export function taskAsks(task: Task | undefined): { yearly: boolean; name: boolean } {
-  const when = task?.kind === 'edit' ? task.when : undefined
-  return { yearly: when !== undefined && 'yearly' in when && when.yearly === 'ask', name: when !== undefined && 'name' in when && when.name === 'ask' }
+export function taskShape(task: Task): TaskShape {
+  if (task.kind !== 'edit') return { time: task.kind === 'period' ? 'period' : 'now', dated: false, ends: false, yearly: false, name: false, onlyFixes: false }
+  const when = task.when
+  const time = when?.from === 'ask' ? 'days' : when?.from === '@today' ? 'today' : 'now'
+  return {
+    time,
+    dated: time !== 'now',
+    ends: when !== undefined && 'until' in when,
+    yearly: when !== undefined && 'yearly' in when && when.yearly === 'ask',
+    name: when !== undefined && 'name' in when && when.name === 'ask',
+    onlyFixes: task.fields.length === 0 && Object.keys(task.set ?? {}).length > 0,
+  }
 }
 
 /**
@@ -723,7 +742,7 @@ function setProblems(path: string, task: Task, set: unknown, brick: Brick, schem
     const field = Object.hasOwn(brick.fields, name) ? brick.fields[name] : undefined
     if (!field || field.retired) { out.push(`${path}.set: “${name}” is not a field of this brick.`); continue }
     if (task.fields.includes(name)) { out.push(`${path}.set: “${name}” is in the task's fields too. A field is either asked or set.`); continue }
-    const refusal = taskDates(task) ? changeRefusal(schema, brick, name) : undefined
+    const refusal = taskShape(task).dated ? changeRefusal(schema, brick, name) : undefined
     if (refusal === 'changeFixed') { out.push(`${path}.set: “${name}” decides when or where an entry shows, so it cannot start on a day.`); continue }
     if (refusal === 'changeTranslated') { out.push(`${path}.set: “${name}” has text per language. A change from a day is not possible for such a field yet.`); continue }
     for (const p of checkValueIn(schema, field, value, `${path}.set.${name}`)) out.push(`${p.path}: ${coreMessage('en', p.key, p.params)}`)
