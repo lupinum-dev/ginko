@@ -93,7 +93,7 @@ export function statusChanges(rows: readonly Dated[]) {
  * (a yearly one's of this year). Not one that waits, nor one whose last day has passed before its end run: Today reads
  * what the website shows today, and no future value leaves for it (slice 6).
  */
-export function holdingOn(rows: readonly Dated[], today: string): { row: Dated; time: Time }[] {
+export function heldRowsOn(rows: readonly Dated[], today: string): { row: Dated; time: Time }[] {
   return rows.flatMap((row) => {
     const time = isHolding(row) ? timeOf(row, today) : undefined
     return time && time.from <= today && today <= time.until ? [{ row, time }] : []
@@ -101,14 +101,14 @@ export function holdingOn(rows: readonly Dated[], today: string): { row: Dated; 
 }
 
 /**
- * Today's line of each change that holds (`holdingOn`): its days, name and values, and `lift` when `actor` may lift it
+ * Today's line of each change that holds (`heldRowsOn`): its days, name and values, and `lift` when `actor` may lift it
  * (rule 4, the rule of `datedChanges.cancel`): `{}` with the full rights of the brick, else the first task of the brick
  * that could have made it, which the cancel then sends.
  */
 export async function heldToday(ctx: QueryCtx, actor: Actor, schema: Schema, entry: Doc<'entries'>, rows: readonly Dated[], today: string) {
   const tasks = actor.role === 'staff' ? (schema.bricks[entry.brick]?.tasks ?? []).filter((t) => t.kind === 'edit' && taskDates(t)).map((t) => `${entry.brick}.${t.id}`) : []
   const out = []
-  for (const { row, time } of holdingOn(rows, today)) {
+  for (const { row, time } of heldRowsOn(rows, today)) {
     let lift: { task?: string } | undefined
     for (const task of [undefined, ...tasks]) {
       if (await datedRefusal(ctx, actor, schema, task, entry, row, 'cancel')) continue
