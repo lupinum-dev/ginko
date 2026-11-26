@@ -615,7 +615,8 @@ export function applyDefaults(bundle: Bundle, schema: Schema): Bundle {
     const have = Object.hasOwn(bundle.bricks, key) ? bundle.bricks[key] : undefined
     if (brick.kind === 'single') {
       const base = have?.kind === 'single' ? have : { kind: 'single' as const, data: {}, fallback: [] }
-      bricks[key] = { kind: 'single', ...fill(key, brick.fields, base.data, base.fallback) }
+      // The rest of the brick (its `upcoming` and `holding` changes) stays as the bundle has it.
+      bricks[key] = { ...base, kind: 'single', ...fill(key, brick.fields, base.data, base.fallback) }
     } else {
       const items = have?.kind === 'collection' ? have.items : []
       bricks[key] = { kind: 'collection', items: items.map((item) => ({ ...item, ...fill(key, brick.fields, item.data, item.fallback) })) }

@@ -319,15 +319,24 @@ describe('applyDefaults (SPEC 8): the site fills what its config knows and the b
 
   it('fills a new field, builds a missing single, keeps an empty collection and never overwrites bundle data', () => {
     const out = applyDefaults(bundle({
-      hours: { kind: 'single', data: { closedNote: 'Heute zu' }, fallback: [] },
+      hours: { kind: 'single', data: { note: 'Heute zu' }, fallback: [] },
       menu: { kind: 'collection', items: [] },
     }), schema)
     const hours = out.bricks.hours as { data: Record<string, unknown> }
     expect(hours.data.holidayNoticeDays).toBe(14)
-    expect(hours.data.closedNote).toBe('Heute zu')
+    expect(hours.data.note).toBe('Heute zu')
     // seo is missing entirely: built from defaults, English falls back to German.
     expect(out.bricks.seo).toMatchObject({ kind: 'single', data: { title: 'Gasthaus zur Linde, Salzburg' }, fallback: ['title', 'description'] })
     expect(out.bricks.events).toEqual({ kind: 'collection', items: [] })
+  })
+
+  // Wrong behaviour caught: a single's dated changes were dropped while its defaults were filled, so on a site the
+  // reason of today's closure, a coming closure and a season's name never reached the page.
+  it('keeps the upcoming and holding changes of a single', () => {
+    const upcoming = [{ data: { closed: true }, from: '2026-10-20', until: '2026-10-22', name: 'Betriebsurlaub' }]
+    const holding = [{ data: { closed: true }, from: '2026-10-08', until: '2026-10-08', name: 'Krankheit', normal: { closed: null } }]
+    const out = applyDefaults(bundle({ hours: { kind: 'single', data: { closed: true }, fallback: [], upcoming, holding } }), schema)
+    expect(out.bricks.hours).toMatchObject({ upcoming, holding })
   })
 })
 
