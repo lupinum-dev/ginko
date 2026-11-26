@@ -64,7 +64,10 @@ const lastOnOrBefore = (year: number, md: string): Day => (md === '02-29' && !is
  */
 export function occurrence(change: Pick<Change, 'from' | 'until' | 'yearly'>, day: Day): Time | undefined {
   if (change.until === undefined) return undefined
-  const first = { from: change.from, until: change.until }
+  // A yearly rule may name 29 February (`leapDay` in the bundle): in a year without it, its days are real days too.
+  const first = change.yearly
+    ? { from: firstOnOrAfter(Number(change.from.slice(0, 4)), change.from.slice(5)), until: lastOnOrBefore(Number(change.until.slice(0, 4)), change.until.slice(5)) }
+    : { from: change.from, until: change.until }
   if (day <= change.from) return first
   if (!change.yearly) return change.until >= day ? first : undefined
   const [from, until] = [change.from.slice(5), change.until.slice(5)]
@@ -173,7 +176,11 @@ export function dataOn(data: Record<string, Json>, changes: readonly Change[] | 
   return out
 }
 
-/** The time of a change that gives a field on a day, as `valuesOn` names it: its days, its name and `yearly`. */
+/**
+ * The time of a change that gives a field on a day, as `valuesOn` names it: its days, its name and `yearly`. `from` of a
+ * change with an end is the first day of the time that covers the day; of a change without an end (new values for
+ * good), the day the field first shows the change.
+ */
 export interface ChangeTime { from: Day; until?: Day; name?: string; yearly?: true }
 
 /** What `valuesOn` reads: an item of a bundle (a single or an entry of a collection) as a page gets it. */

@@ -221,7 +221,7 @@ describe('timeline in the schema', () => {
   })
 })
 
-const WHEN_FORMS = "dishes.price.when must be { from: 'now' }, { from: 'ask' }, { from: 'ask', until: 'ask' } or { from: '@today', until: '@today' }."
+const WHEN_FORMS = "dishes.price.when must be { from: 'now' }, { from: 'ask' }, { from: 'ask', until: 'ask' } (yearly: 'ask' and name: 'ask' may be added) or { from: '@today', until: '@today' } (name: 'ask' may be added)."
 
 describe('when on a task (D123)', () => {
   const problems = (tasks: unknown[]) => {
@@ -743,6 +743,13 @@ describe('valuesOn: the values of another day from today\'s bundle (slice 6)', (
     // Without the key the bundle's 28 February is the rule: 29 February 2032 is lost.
     const withoutKey = { ...item, upcoming: item.upcoming!.map(({ leapDay: _, ...u }) => u) }
     expect(weeks(withoutKey)).toEqual([5, 1, 1, 5, 1])
+  })
+
+  // Round Q-7. Wrong behaviour caught: on the first day of the time (or before it), the bundle's rule day "29 February"
+  // of a year without it is given as `by.until`, a day that does not exist, so a page prints "bis 29. Februar 2030".
+  it('the first day of a season that ends on 29 February, in a year without it: by.until is 28 February', () => {
+    const item = itemOn([{ from: '2028-02-01', until: '2028-02-29', yearly: true, set: { week: 5 } } as Change], '2029-06-01')
+    expect(valuesOn(item, '2030-02-01').by.week).toEqual({ from: '2030-02-01', until: '2030-02-28', yearly: true })
   })
 
   // Number 1 of the paper: one answer in both forms. For each of the next 400 days, the values a page reads ahead from

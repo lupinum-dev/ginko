@@ -689,7 +689,7 @@ export function taskAsks(task: Task | undefined): { yearly: boolean; name: boole
  */
 function whenProblems(path: string, task: Task, when: unknown, brick: Brick, schema: Schema): string[] {
   if (task.kind !== 'edit') return [`${path}: when is only for an edit task.`]
-  const forms = `${path}.when must be { from: 'now' }, { from: 'ask' }, { from: 'ask', until: 'ask' } or { from: '@today', until: '@today' }.`
+  const forms = `${path}.when must be { from: 'now' }, { from: 'ask' }, { from: 'ask', until: 'ask' } (yearly: 'ask' and name: 'ask' may be added) or { from: '@today', until: '@today' } (name: 'ask' may be added).`
   if (typeof when !== 'object' || when === null || Array.isArray(when) || Object.keys(when).some((k) => !['from', 'until', 'yearly', 'name'].includes(k))) return [forms]
   const { from, until, yearly, name } = when as { from?: unknown; until?: unknown; yearly?: unknown; name?: unknown }
   // Both days asked: a season or a named time. Today only: a name, such as the reason of "Heute geschlossen" (slice 6).
