@@ -1260,7 +1260,8 @@ describe('"Gilt ab" and "Gilt bis" of a task with an end (slice 3)', () => {
   const press = (wrapper: Wrapper, label: string) => wrapper.get('footer').findAll('button').find((b) => b.text() === label)!.trigger('click')
   const inDays = (n: number) => addDays(todayIn('Europe/Vienna'), n)
   // The Studio formats German as the site's de-AT ("4. Jän."), as the shim does.
-  const fmt = (day: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('de-AT', { ...o, timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
+  // A one-off day outside the current year names its year (R12); a yearly day never does.
+  const fmt = (day: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('de-AT', { ...o, ...(day.startsWith(String(new Date().getFullYear())) ? {} : { year: 'numeric' as const }), timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
   /** Money keeps a no-break space before the sign: compared with plain spaces. */
   const plain = (text: string) => text.replace(/\s/g, ' ')
   /** "26. Nov.": the days in the button and the hint. */
@@ -1916,7 +1917,7 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     const wrapper = mountTask(3)
     answer({ data: {} })
     await flushPromises()
-    const withDay = (day: string) => fmt(day, { weekday: 'short', day: 'numeric', month: 'short' })
+    const withDay = (day: string) => fmt(day, { weekday: 'short', day: 'numeric', month: 'short', ...(day.startsWith(String(new Date().getFullYear())) ? {} : { year: 'numeric' as const }) })
     expect([wrapper.get('label[for="sheet-name"]').text(), wrapper.text().includes('Kurz, zum Beispiel: Urlaub.'), wrapper.text().includes('Zum Beispiel: Sommer')])
       .toEqual(['Grund (optional)', true, false])
     expect(wrapper.findAll('[data-test="dated-waiting"]').map((n) => n.text())).toEqual([

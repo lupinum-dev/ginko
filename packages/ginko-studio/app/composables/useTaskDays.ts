@@ -11,7 +11,7 @@ import type { DatedExtra, useEntryForm } from './useEntryForm'
 import { changesText, valuesText, type Data, type Task, type taskFields, type taskTouches } from '../utils/content'
 import { messageOf } from '../utils/messageOf'
 import { earliestStart, exceptionProblem } from '../utils/datedDays'
-import { dayMonth as dayMonthIn, shortDay as shortDayIn, type Words } from '../utils/when'
+import { dayMonth as dayMonthIn, shortDay as shortDayIn, yearlyDay as yearlyDayIn, type Words } from '../utils/when'
 import { coveredHint as coveredText, datedLine, exceptionText, sameValues } from '../utils/datedLines'
 
 /**
@@ -92,6 +92,7 @@ export function useTaskDays(o: TaskDaysOptions) {
   const datedSaving = ref(false)
   const shortDay = (day: string) => shortDayIn(day, format)
   const dayMonth = (day: string) => dayMonthIn(day, format)
+  const yearlyDay = (day: string) => yearlyDayIn(day, format)
 
   // Changes of the form's fields that wait for a later day (datedChanges.list): one notice each, so nobody plans over one
   // without knowing. "Bearbeiten" puts its day and values into the form; cancelling or moving one is done in Alles
@@ -189,7 +190,7 @@ export function useTaskDays(o: TaskDaysOptions) {
    */
   function exceptionLabel({ from, until }: { from: string; until: string }) {
     const verb = props.approval ? 'review' : 'publish'
-    if (isYearly.value) return t(from === until ? `dated.${verb}YearlyOn` : `dated.${verb}Yearly`, { day: dayMonth(from), until: dayMonth(until) })
+    if (isYearly.value) return t(from === until ? `dated.${verb}YearlyOn` : `dated.${verb}Yearly`, { day: yearlyDay(from), until: yearlyDay(until) })
     if (until === today.value) return t(from < today.value ? `dated.${verb}UntilToday` : `dated.${verb}Today`)
     if (from <= today.value) return t(`dated.${verb}Until`, { until: dayMonth(until) })
     return t(`dated.${verb}FromUntil`, { day: dayMonth(from), until: dayMonth(until) })

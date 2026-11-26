@@ -1,11 +1,18 @@
 // "Online ab 9:00" means 9:00 at the restaurant, also when the laptop is elsewhere and across DST.
 import { createFormatters, createTranslator } from '@lupinum/ginko-i18n/core'
 import { compileCatalogs } from '@lupinum/ginko-i18n/compile'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { historyText } from '../../ginko-server/convex/lib/history'
 import server from '../../ginko-server/i18n/de.json'
 import { textOf } from '../app/utils/textOf.ts'
-import { msToZoned, whenFull, whenText, zonedTimes } from '../app/utils/when.ts'
+import { dayMonth, msToZoned, shortDay, whenFull, whenText, yearlyDay, zonedTimes } from '../app/utils/when.ts'
+
+// The formatters name the year only outside the current one (R12), so the clock is fixed.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(Date.parse('2026-11-26T10:00:00Z'))
+})
+afterEach(() => vi.useRealTimers())
 
 describe('zonedTimes / msToZoned', () => {
   it.each([
@@ -27,6 +34,18 @@ describe('zonedTimes / msToZoned', () => {
 
   it('a malformed value is undefined, not a wrong time', () => {
     expect(zonedTimes('14.10.2026 09:00', 'Europe/Vienna')).toBeUndefined()
+  })
+})
+
+describe('the year', () => {
+  // Wrong behaviour caught (R12): in November, "6. Jan." reads like a day that has passed, not January next year; or a
+  // yearly change, which holds every year, names the year of its next time.
+  it('a day outside the current year names its year, a day in it and a yearly day do not', () => {
+    const format = createFormatters('de')
+    expect([
+      dayMonth('2027-01-06', format), shortDay('2027-01-06', format), whenText(Date.UTC(2027, 0, 6, 8, 0), 'Europe/Vienna', format),
+      dayMonth('2026-12-01', format), whenText(Date.UTC(2026, 11, 1, 8, 0), 'Europe/Vienna', format), yearlyDay('2027-01-06', format),
+    ]).toEqual(['6. Jan. 2027', 'Mi., 6. Jan. 2027', '6. Jan. 2027, 09:00', '1. Dez.', '1. Dez., 09:00', '6. Jan.'])
   })
 })
 

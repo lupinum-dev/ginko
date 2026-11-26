@@ -50,25 +50,35 @@ export const twiceOnClock = (ms: number, timeZone: string) => zonedTimes(msToZon
 /** Then the zone's short name says which one ("02:30 MEZ"). */
 const zoneIfTwice = (ms: number, timeZone: string) => (twiceOnClock(ms, timeZone) ? { timeZoneName: 'short' } as const : {})
 
+/**
+ * The year, only for a day outside the current year ("6. Jan. 2027" beside "26. Nov."): the formatters below all say it.
+ * A day ('2026-10-17') has no zone, so it is compared with the device's year; an instant with the site's.
+ */
+const yearOfDay = (day: string) => (day.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: 'numeric' } as const)
+const yearOfTime = (ms: number, timeZone: string) => (msToZoned(ms, timeZone).slice(0, 4) === msToZoned(Date.now(), timeZone).slice(0, 4) ? {} : { year: 'numeric' } as const)
+
 /** "Samstag, 17. Oktober": a day ('2026-10-17', no zone) in the Studio's language, such as the day a dated change starts on. */
 export function dayWords(day: string, format: Words['format']): string {
-  return format.date(day, { weekday: 'long', day: 'numeric', month: 'long' })
+  return format.date(day, { weekday: 'long', day: 'numeric', month: 'long', ...yearOfDay(day) })
 }
 
-/** "26. Nov.": a day in a line, a button or a hint; also a yearly change's day, which has no year. */
-export const dayMonth = (day: string, format: Words['format']) => format.date(day, { day: 'numeric', month: 'short' })
+/** "26. Nov.": a day in a line, a button or a hint. */
+export const dayMonth = (day: string, format: Words['format']) => format.date(day, { day: 'numeric', month: 'short', ...yearOfDay(day) })
+
+/** "1. Dez.": a yearly change's day, which holds every year and so never says one. */
+export const yearlyDay = (day: string, format: Words['format']) => format.date(day, { day: 'numeric', month: 'short' })
 
 /** "So., 6. Dez.": the days of an exception in its notice and its button. */
-export const shortDay = (day: string, format: Words['format']) => format.date(day, { weekday: 'short', day: 'numeric', month: 'short' })
+export const shortDay = (day: string, format: Words['format']) => format.date(day, { weekday: 'short', day: 'numeric', month: 'short', ...yearOfDay(day) })
 
 /** "14. Okt., 09:00" in the site's time zone and the Studio's language: short, for toasts, status and lists. */
 export function whenText(ms: number, timeZone: string, format: Words['format']): string {
-  return format.date(ms, { timeZone, day: 'numeric', month: 'short', ...CLOCK, ...zoneIfTwice(ms, timeZone) })
+  return format.date(ms, { timeZone, day: 'numeric', month: 'short', ...yearOfTime(ms, timeZone), ...CLOCK, ...zoneIfTwice(ms, timeZone) })
 }
 
 /** "Mi., 14. Okt., 09:00" in the site's time zone and the Studio's language: the weekday too, for a draft's age or the day it goes live. */
 export function whenWeekday(ms: number, timeZone: string, format: Words['format']): string {
-  return format.date(ms, { timeZone, weekday: 'short', day: 'numeric', month: 'short', ...CLOCK, ...zoneIfTwice(ms, timeZone) })
+  return format.date(ms, { timeZone, weekday: 'short', day: 'numeric', month: 'short', ...yearOfTime(ms, timeZone), ...CLOCK, ...zoneIfTwice(ms, timeZone) })
 }
 
 /** "02:30 MESZ": a clock with its zone's short name, to tell the two 02:30 of the night the clocks go back apart. */
