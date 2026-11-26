@@ -284,7 +284,7 @@
     "pick": {
       "search": "Rechercher",
       "empty": "Aucun résultat.",
-      "lift": "Annuler pour {name}"
+      "lift": "Retirer : {name}"
     },
     "changes": {
       "undo": "Annuler",
@@ -452,7 +452,7 @@
     },
     "quick": {
       "nothingForYou": "Il n’y a pas encore de tâches pour vous ici. Demandez à la personne qui vous a invité les droits dont vous avez besoin.",
-      "clearToday": "Effacer",
+      "clearToday": "Retirer",
       "nothingNow": "Rien de saisi pour le moment.",
       "removeNamed": "Supprimer {title}",
       "allIn": "Tout voir dans « {brick} »",

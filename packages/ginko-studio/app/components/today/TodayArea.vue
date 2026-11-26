@@ -3,7 +3,7 @@
      row (the daily task first, the rare ones behind "⋯") and what it has on the website. Buttons come before the
      rows, so the frequent button keeps its place whatever the number of rows. -->
 <script setup lang="ts">
-import { computed, inject, ref } from 'vue'
+import { computed, inject, nextTick, ref } from 'vue'
 import { CircleAlertIcon, CircleXIcon, ClockIcon, EllipsisIcon } from '@lucide/vue'
 import { Button } from '@studio/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@studio/components/ui/dropdown-menu'
@@ -39,14 +39,27 @@ const hasState = computed(() => {
   const v = props.view
   return !!(v.status || v.statusPending || v.held.length || v.waiting.length || v.rejected.length)
 })
-/** The line whose lift asks its question first ("Jetzt beenden", "Änderung aufheben"). */
+/** The line whose lift asks its question first ("Jetzt beenden"). */
 const asking = ref<string>()
-function liftPressed(h: HeldView) {
-  if (h.lift?.question && asking.value !== h.id) asking.value = h.id
-  else {
-    asking.value = undefined
-    ctx.lift(h)
+// Ids of a held line's parts: the lift button and the confirm say which line and which question they belong to (Q-14).
+const heldId = (h: HeldView, part: 'text' | 'lift' | 'ask' | 'confirm') => `held-${props.sec.key}-${h.id}-${part}`
+const focus = (id: string) => nextTick(() => document.getElementById(id)?.focus())
+/**
+ * The press of a lift: one with a question asks first and the focus goes to the confirm; then the lift goes. After it
+ * the focus goes to the card's heading (the line is gone), after a refusal back to the lift button (round Q-13).
+ */
+async function liftPressed(h: HeldView) {
+  if (h.lift?.question && asking.value !== h.id) {
+    asking.value = h.id
+    return focus(heldId(h, 'confirm'))
   }
+  const ok = await ctx.lift(h)
+  asking.value = undefined
+  return focus(ok ? `b-${props.sec.key}` : heldId(h, 'lift'))
+}
+function keep(h: HeldView) {
+  asking.value = undefined
+  return focus(heldId(h, 'lift'))
 }
 
 // A task started from "⋯": the menu must not take the focus back while the sheet opens; the sheet gives it to the
@@ -81,14 +94,14 @@ function menuClosed(event: Event) {
 
     <div v-for="h in view.held" :key="h.id" class="grid gap-2 rounded-lg bg-warning/10 px-3 py-2 text-sm" data-test="dated-today">
       <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <p class="min-w-0 font-semibold [overflow-wrap:anywhere]" data-test="dated-today-text">{{ h.text }}</p>
-        <Button v-if="h.lift && asking !== h.id" type="button" variant="outline" size="sm" class="max-sm:min-h-12" :disabled="ctx.lifting" @click="liftPressed(h)">{{ h.lift.label }}</Button>
+        <p :id="heldId(h, 'text')" class="min-w-0 font-semibold [overflow-wrap:anywhere]" data-test="dated-today-text">{{ h.text }}</p>
+        <Button v-if="h.lift && asking !== h.id" :id="heldId(h, 'lift')" type="button" variant="outline" size="sm" class="max-sm:min-h-12" :aria-describedby="heldId(h, 'text')" :disabled="ctx.lifting" @click="liftPressed(h)">{{ h.lift.label }}</Button>
       </div>
       <template v-if="h.lift && asking === h.id">
-        <p role="status">{{ h.lift.question }}</p>
+        <p :id="heldId(h, 'ask')">{{ h.lift.question }}</p>
         <div class="flex flex-wrap gap-2">
-          <Button type="button" variant="destructive" size="sm" class="max-sm:min-h-12" :disabled="ctx.lifting" @click="liftPressed(h)">{{ h.lift.label }}</Button>
-          <Button type="button" variant="outline" size="sm" class="max-sm:min-h-12" @click="asking = undefined">{{ t('site.common.cancel') }}</Button>
+          <Button :id="heldId(h, 'confirm')" type="button" variant="destructive" size="sm" class="max-sm:min-h-12" :aria-describedby="heldId(h, 'ask')" :disabled="ctx.lifting" @click="liftPressed(h)">{{ h.lift.label }}</Button>
+          <Button type="button" variant="outline" size="sm" class="max-sm:min-h-12" @click="keep(h)">{{ t('site.common.cancel') }}</Button>
         </div>
       </template>
     </div>

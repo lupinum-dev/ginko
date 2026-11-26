@@ -86,8 +86,9 @@ vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => {
   return { data: computed(() => undefined) }
 })
 
-async function page() {
+async function page(attachTo?: HTMLElement) {
   const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(QuickPage) }) }), {
+    attachTo,
     global: { stubs: { TaskSheet: true, PickSheet: true, I18nT: { props: ['k'], template: '<span :data-k="k" />' }, NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
   })
   await flushPromises()
@@ -235,6 +236,42 @@ test.each<[string, Record<string, unknown>, HoursToday, string, string | null]>(
   expect(hours.get('[data-test="status"]').text()).toBe('Heute geschlossen')
   wrapper.unmount()
   hoursHolding = []
+})
+
+// Round Q-13, Q-14. Wrong behaviour caught: after "Jetzt beenden" the focus stays on a button that is gone (a screen
+// reader user lands at the top of the page), the question is announced as a status while the confirm button says
+// nothing of it, "Abbrechen" drops the focus, after the end the focus is lost instead of on the card, or a lift button
+// does not say which line it lifts.
+test('"Jetzt beenden" on Today: the focus goes to the confirm, back on Abbrechen, to the card after the end', async () => {
+  states = [{ brick: 'hours', line: { kind: 'rule', rule: 'opening-hours', today: { closed: true } }, due: false }]
+  hoursHolding = [
+    { id: 'c1', from: TODAY, until: TODAY, name: 'Krankheit', values: { closed: true }, lift: { task: 'hours.closedToday' } },
+    { id: 'c2', from: '2026-10-12', until: '2026-10-20', name: 'Betriebsurlaub', values: { closed: true }, lift: {} },
+  ]
+  const wrapper = await page(document.body)
+  const hours = section(wrapper, 'hours')
+  const described = (b: { attributes: (n: string) => string | undefined }) => document.getElementById(b.attributes('aria-describedby') ?? '')?.textContent
+  const lines = () => hours.findAll('[data-test="dated-today"]')
+  expect(lines().map((l) => described(l.get('button')))).toEqual(['Heute geschlossen · Krankheit', 'Betriebsurlaub · bis 20. Okt.'])
+  const end = () => lines()[1]!
+  await end().get('button').trigger('click')
+  await flushPromises()
+  const confirm = end().findAll('button').find((b) => b.text() === 'Jetzt beenden')!
+  expect(document.activeElement).toBe(confirm.element)
+  expect(described(confirm)).toBe('Diese Änderung jetzt beenden? Die Website zeigt dann wieder den normalen Wert. Das lässt sich nicht rückgängig machen.')
+  expect(end().find('[role="status"]').exists()).toBe(false)
+  await end().findAll('button').find((b) => b.text() === 'Abbrechen')!.trigger('click')
+  await flushPromises()
+  expect(document.activeElement).toBe(end().get('button').element)
+  await end().get('button').trigger('click')
+  await flushPromises()
+  await end().findAll('button').find((b) => b.text() === 'Jetzt beenden')!.trigger('click')
+  await flushPromises()
+  expect(cancelChange).toHaveBeenCalledWith('c2', undefined, 'ended')
+  expect(document.activeElement).toBe(document.getElementById('b-hours'))
+  wrapper.unmount()
+  hoursHolding = []
+  cancelChange.mockClear()
 })
 
 // Round Q-16. Wrong behaviour caught: the season stands above today's closure, though the closure (the newer start) is

@@ -284,7 +284,7 @@
     "pick": {
       "search": "Search",
       "empty": "Nothing found.",
-      "lift": "Undo for {name}"
+      "lift": "Take back: {name}"
     },
     "changes": {
       "undo": "Undo",
@@ -452,7 +452,7 @@
     },
     "quick": {
       "nothingForYou": "There are no tasks for you here yet. Ask the person who invited you for the rights you need.",
-      "clearToday": "Clear",
+      "clearToday": "Take back",
       "nothingNow": "Nothing entered right now.",
       "removeNamed": "Remove {title}",
       "allIn": "See all in “{brick}”",

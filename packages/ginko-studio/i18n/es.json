@@ -284,7 +284,7 @@
     "pick": {
       "search": "Buscar",
       "empty": "No se encontró nada.",
-      "lift": "Deshacer para {name}"
+      "lift": "Retirar: {name}"
     },
     "changes": {
       "undo": "Deshacer",
@@ -452,7 +452,7 @@
     },
     "quick": {
       "nothingForYou": "Todavía no tienes tareas aquí. Pide los permisos que necesitas a la persona que te invitó.",
-      "clearToday": "Quitar",
+      "clearToday": "Retirar",
       "nothingNow": "No hay nada introducido por ahora.",
       "removeNamed": "Eliminar {title}",
       "allIn": "Ver todo en “{brick}”",
