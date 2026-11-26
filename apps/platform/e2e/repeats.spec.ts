@@ -60,7 +60,7 @@ async function approveLunch(page: Page) {
   const toggle = row.getByRole('button').first()
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
   await page.getByTestId('proposal-open').or(row).getByRole('button', { name: 'Ja sagen', exact: true }).first().click()
-  await expect(toast(page)).toContainText('Freigegeben')
+  await expect(toast(page)).toContainText('Ja gesagt')
 }
 
 /** Whether each dish is drawn on the site's lunch page. */
@@ -105,7 +105,7 @@ test('2. the owner enters next week ahead; the running week on the page does not
   // The list: newest first, each row named by its week; the seed's newest entry (last week) is over.
   await owner.page.goto('/s/restaurant/all/lunch', { waitUntil: 'networkidle' })
   const rows = owner.page.locator('main ol > li')
-  await expect(rows.first().getByRole('link')).toHaveText(PERIOD_LINE)
+  await expect(rows.first().getByRole('link').first()).toHaveText(PERIOD_LINE)
   await expect(rows.first()).not.toContainText('vorbei')
   await expect(rows.nth(1)).toContainText('vorbei')
   // "Neu" offers the free week only: this week, since next week has its entry now.
@@ -161,7 +161,7 @@ test('4. a person with only "Mittagsmenü dieser Woche" is not offered next week
   await expect(cook.page.getByRole('button', { name: 'Nächste Woche eintragen' })).toHaveCount(0)
   await cook.page.goto('/s/restaurant/all/lunch', { waitUntil: 'networkidle' })
   await expect(cook.page.getByRole('link', { name: 'Neu', exact: true })).toHaveCount(0)
-  await cook.page.locator('main ol > li').first().getByRole('link').click()
+  await cook.page.locator('main ol > li').first().getByRole('link').first().click()
   await expect(cook.page.getByRole('status').filter({ hasText: 'Diesen Eintrag kannst du nicht ändern.' })).toBeVisible()
   await expect(cook.page.getByRole('button', { name: /veröffentlichen|Speichern/ })).toHaveCount(0)
   await cook.context.close()

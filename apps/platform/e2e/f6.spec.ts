@@ -146,7 +146,7 @@ test.describe('Dateien', () => {
 
     // Lunch is a collection with an entry per week: the newest week's entry takes the PDF.
     await open(page, '/s/restaurant/all/lunch')
-    await page.locator('main ol > li').first().getByRole('link').click()
+    await page.locator('main ol > li').first().getByRole('link').first().click()
     await page.waitForURL(/\/s\/restaurant\/all\/lunch\/[^/]+$/)
     const entryPage = new URL(page.url()).pathname
     await pickFromLibrary(page, pdf)
@@ -418,9 +418,9 @@ test.describe('Prüfen und Verlauf', () => {
     await openReview(ownerPage, w)
     const row = await openOldest(ownerPage)
     await row.getByRole('button', { name: 'Nein sagen…' }).click()
-    await row.getByLabel('Warum? Das sieht, wer die Änderung vorgeschlagen hat.').fill(sentence)
+    await row.getByLabel('Warum? Das sieht, wer die Änderung angefragt hat.').fill(sentence)
     await row.getByRole('button', { name: 'Nein sagen', exact: true }).click()
-    await expect(toast(ownerPage)).toContainText('Abgelehnt.')
+    await expect(toast(ownerPage)).toContainText('Nein gesagt.')
     await expect(ownerPage.getByText(w.nothingWaits)).toBeVisible()
     await owner.close()
 
