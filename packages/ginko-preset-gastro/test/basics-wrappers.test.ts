@@ -5,7 +5,7 @@ import { hoursOn, type HoursContext } from '../src/index.ts'
 
 describe('gastro hours keep Austria as the default calendar', () => {
   const week = Object.fromEntries((['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'] as const).map((day) => [day, { closed: false, from1: '09:00', to1: '17:00' }]))
-  const ctx = (over: Partial<HoursContext>): HoursContext => ({ hours: { week, exceptions: [], holidays: 'closed' }, ...over })
+  const ctx = (over: Partial<HoursContext>): HoursContext => ({ hours: { data: { week, exceptions: [], holidays: 'closed' } }, ...over })
   // 26 Oct 2026 is the Austrian National Day, 3 Oct German Unity Day.
   it.each([
     // context, date, closed

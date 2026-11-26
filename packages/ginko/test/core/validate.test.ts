@@ -100,13 +100,13 @@ describe('unknown keys (SPEC 2.3)', () => {
 describe('calendar dates, times and ranges (SPEC 2.2, 2.3)', () => {
   // Wrong behaviour caught: impossible calendar days (30 Feb, 29 Feb in a non-leap year) are stored.
   it.each([
-    ['2026-02-30', [['closedOn', 'DATE']]],
-    ['2026-02-29', [['closedOn', 'DATE']]],
-    ['2026-13-01', [['closedOn', 'DATE']]],
-    ['2026-10-8', [['closedOn', 'DATE']]],
+    ['2026-02-30', [['until', 'DATE']]],
+    ['2026-02-29', [['until', 'DATE']]],
+    ['2026-13-01', [['until', 'DATE']]],
+    ['2026-10-8', [['until', 'DATE']]],
     ['2028-02-29', []],
-  ] as const)('closedOn %s', async (value, expected) => {
-    expect(pairs((await validate(schema, 'hours', hours({ closedOn: value }), check('create'))).errors)).toEqual(expected)
+  ] as const)('a notice until %s', async (value, expected) => {
+    expect(pairs((await validate(schema, 'notices', { until: value }, { mode: 'patch', changed: new Set(['until']) })).errors)).toEqual(expected)
   })
 
   // Wrong behaviour caught: 24:00 or a malformed clock time is accepted as a time of day.
@@ -122,13 +122,13 @@ describe('calendar dates, times and ranges (SPEC 2.2, 2.3)', () => {
     expect(pairs((await validate(schema, 'hours', hours({ week: rows }), check('create'))).errors)).toEqual(expected)
   })
 
-  // Wrong behaviour caught: a holiday period that ends before it starts is saved.
+  // Wrong behaviour caught: days of other hours that end before they start are saved.
   it.each([
     ['2026-12-23', '2026-12-24', []],
     ['2026-12-24', '2026-12-24', []],
     ['2026-12-24', '2026-12-23', [['exceptions.ex00000001.when', 'DATE_ORDER']]],
-  ] as const)('holiday period from %s to %s', async (from, to, expected) => {
-    const exceptions = [{ _id: 'ex00000001', when: { from, to }, reason: { de: 'Betriebsurlaub' }, closed: true }]
+  ] as const)('other hours from %s to %s', async (from, to, expected) => {
+    const exceptions = [{ _id: 'ex00000001', when: { from, to }, reason: { de: 'Betriebsurlaub' } }]
     expect(pairs((await validate(schema, 'hours', hours({ exceptions }), check('create'))).errors)).toEqual(expected)
   })
 })
@@ -220,7 +220,7 @@ describe('localized text (SPEC 2.2)', () => {
 })
 
 describe('list rows (SPEC 2.2, 2.3)', () => {
-  const exception = (id: string) => ({ _id: id, when: { from: '2026-01-01', to: '2026-01-02' }, reason: { de: 'Urlaub' }, closed: true })
+  const exception = (id: string) => ({ _id: id, when: { from: '2026-01-01', to: '2026-01-02' }, reason: { de: 'Urlaub' } })
   // Wrong behaviour caught: a row id that is not 10 safe characters is stored.
   it.each([
     ['too short', 'ex000000'],

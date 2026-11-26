@@ -45,7 +45,7 @@ export interface ValidateOptions {
    * breaks one (release, restore, draft) only warns.
    */
   mode: 'create' | 'patch' | 'release' | 'restore' | 'draft'
-  /** Leaf paths changed by a patch, e.g. `closedNote` or `days.k3Fd9aZ0qx.dish`. */
+  /** Leaf paths changed by a patch, e.g. `note` or `days.k3Fd9aZ0qx.dish`. */
   changed?: ReadonlySet<string>
   /** Whether entry `id` exists in collection brick `brick`. Without it, referenced IDs are not looked up. */
   refs?: (brick: string, id: string) => boolean

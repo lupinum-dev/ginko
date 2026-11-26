@@ -29,8 +29,8 @@ const notices = serializeSchema(defineSite({
     }),
     hours: single({
       label: 'Öffnungszeiten',
-      fields: { closedOn: f.date('Geschlossen am', { optional: true }), closedNote: f.text('Grund für die Gäste', { optional: true }) },
-      tasks: [{ id: 'closedToday', label: 'Heute geschlossen', kind: 'edit', fields: ['closedOn', 'closedNote'], prefill: { closedOn: '@today' } }],
+      fields: { day: f.date('Tag', { optional: true }), note: f.text('Grund für die Gäste', { optional: true }) },
+      tasks: [{ id: 'closedToday', label: 'Heute geschlossen', kind: 'edit', fields: ['day', 'note'], prefill: { day: '@today' } }],
     }),
   },
 }))
@@ -259,6 +259,22 @@ describe('the pick list reads `listing`', () => {
     expect(wrapper.findAll('li').map((li) => li.text())).toEqual(['Mit Vanilleeis', 'Mit Reis'])
     wrapper.unmount()
   })
+
+  // Rule 3 of slice 6 in the pick list (lead's ruling). Wrong behaviour caught: "Gericht heute aus" offers a dish that
+  // is out today already (the server refuses the press), or hides it so nobody can tell why it is missing.
+  test('a today-only task shows a dish that is out today as out, without offering it', () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
+    const today = '2026-10-15'
+    const out = { ...entries[0]!, holding: [{ id: 'c1', from: today, until: today, values: { soldOut: true } }] }
+    const wrapper = mount(PickSheet, { props: { brick: dishes, task: dishes.tasks!.find((t) => t.id === 'soldOut')!, entries: [out, entries[1]!] as never, main: 'de' } })
+    const rows = wrapper.findAll('li')
+    expect(rows.map((li) => [li.text().replace(/\s+/g, ' '), li.find('button').exists()])).toEqual([['LinsencurryAus', false], ['Strudel6,90 €', true]])
+    wrapper.unmount()
+    // Another task offers it as before.
+    const price = mount(PickSheet, { props: { brick: dishes, task: dishes.tasks!.find((t) => t.id === 'price')!, entries: [out] as never, main: 'de' } })
+    expect(price.find('li button').exists()).toBe(true)
+    price.unmount()
+  })
 })
 
 // Wrong behaviour caught: a rare task started from the "⋯" menu left the focus on <body> when its sheet closed, so
@@ -335,24 +351,6 @@ describe('own proposals on Schnell ändern', () => {
       route.query = {}
     }
   })
-})
-
-// Wrong behaviour caught: "Heute geschlossen" saved for tomorrow showed no state at all, so the owner could not tell it
-// was saved (and reopened it, which closed today instead); then the state of a later day named the task "Heute
-// geschlossen" next to Friday's date, not the day's own field.
-test.each([
-  ['tomorrow', '2026-10-16', 'site.quick.dayDone', 'Geschlossen am Freitag, 16. Oktober'],
-  ['today', '2026-10-15', 'site.quick.todayDone', undefined],
-  ['yesterday', '2026-10-14', undefined, undefined],
-])('a closure set for %s: the flag says so', async (_when, closedOn, key, date) => {
-  listed = [{ _id: 'h1', brick: 'hours', kind: 'single', order: 0, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { closedOn } } as never]
-  const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(QuickPage) }) }), {
-    global: { stubs: { TaskSheet: true, PickSheet: true, NuxtLink: true, I18nT: { props: ['k', 'params'], template: '<span class="flag" :data-k="k">{{ params.field }} {{ params.date }}</span>' } } },
-  })
-  await flushPromises()
-  const flag = wrapper.find('.flag')
-  expect(flag.exists() ? [flag.attributes('data-k'), flag.text() || undefined] : [undefined, undefined]).toEqual([key, date])
-  wrapper.unmount()
 })
 
 // Wrong behaviour caught: on a drafts collection that also expires its entries, a draft sat in the list of what is

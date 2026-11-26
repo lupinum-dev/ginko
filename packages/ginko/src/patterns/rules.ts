@@ -3,12 +3,13 @@
 // computes a line (`checkSchema`, `checkSite`, `brickStatus`) passes `statusRules`, so the server knows the rules of the
 // pattern packages it was built with. A site names a rule; it cannot add one.
 import type { Label, StatusLine, StatusRule } from '../core/index.ts'
-import { hoursLine, type HourPlan } from './hours.ts'
+import { hoursLine } from './hours.ts'
 
 /**
- * Today's opening hours of a single with `status: { rule: 'opening-hours' }`: closed (with the owner's reason or the
- * public holiday's name, when there is one), open in `ranges` (`['11:30', '14:30']`), or unknown (the hours give no
- * answer for today, which makes the section due).
+ * Today's opening hours of a single with `status: { rule: 'opening-hours' }`: closed (with the public holiday's name
+ * when a holiday closes the house), open in `ranges` (`['11:30', '14:30']`), or unknown (the hours give no answer for
+ * today, which makes the section due). A closure's reason is the name of its change, not a value: Today shows it in the
+ * change's own line.
  */
 export type HoursToday = { closed: true; reason?: Label } | { ranges: readonly (readonly [string, string])[] } | { unknown: true }
 
@@ -16,18 +17,16 @@ export type HoursToday = { closed: true; reason?: Label } | { ranges: readonly (
 const WEEK = { type: 'rows', rows: 'weekdays' } as const
 
 /**
- * The opening hours of `hours()`: today's hours on `today`, by the hours rules with the site's stored `holidays` and the
- * live entries of the hour plans its status names (`hours({ plans: 'hourPlans' })`). A public holiday's name stands
- * where an owner's reason would. No line (not due) when the hours are entered and only a holiday calendar the server
- * cannot run could decide the day; `unknown` (due) is for hours missing for that day.
+ * The opening hours of `hours()`: today's hours on `today`, by the hours rules with the site's stored `holidays`, from
+ * the values of today (a closure or a season that holds today is in them). A public holiday's name is the `reason`. No
+ * line (not due) when the hours are entered and only a holiday calendar the server cannot run could decide the day;
+ * `unknown` (due) is for hours missing for that day.
  */
 export const openingHours: StatusRule<HoursToday> = {
-  inputs: { week: WEEK, exceptions: { type: 'list' }, closedOn: { type: 'date' }, holidays: { type: 'choice' } },
-  plans: { week: WEEK, from: { type: 'date' }, yearly: { type: 'boolean' } },
-  today(data, { today, plans, schema }) {
-    // hoursLine reads "today" from a clock in a zone; noon UTC of the given day is that day in UTC. The plans are entries
-    // of a collection that `checkSchema` checked for the fields of `plans` above: stored data of the shape of HourPlan.
-    const line = hoursLine(data, { timeZone: 'UTC', now: new Date(`${today}T12:00:00Z`), plans: plans as unknown as HourPlan[], ...(schema.holidays !== undefined ? { holidays: schema.holidays } : {}) })
+  inputs: { week: WEEK, closed: { type: 'boolean' }, exceptions: { type: 'list' }, holidays: { type: 'choice' } },
+  today(data, { today, schema }) {
+    // hoursLine reads "today" from a clock in a zone; noon UTC of the given day is that day in UTC.
+    const line = hoursLine(data, { timeZone: 'UTC', now: new Date(`${today}T12:00:00Z`), ...(schema.holidays !== undefined ? { holidays: schema.holidays } : {}) })
     if (line.state === 'open') return { line: { ranges: line.ranges }, due: false }
     if (line.state === 'unknown') return line.calendar ? null : { line: { unknown: true }, due: true }
     const reason = line.reason ?? (line.holiday && { de: line.holiday.de, en: line.holiday.en })

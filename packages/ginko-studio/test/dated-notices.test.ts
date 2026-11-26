@@ -228,7 +228,7 @@ describe('the notices of a change with an end', () => {
     expect(ops.cancelChange).not.toHaveBeenCalled()
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)
     await press(wrapper, 'Jetzt beenden')
-    expect(ops.cancelChange).toHaveBeenCalledWith('d2', 'items.price')
+    expect(ops.cancelChange).toHaveBeenCalledWith('d2', 'items.price', 'ended')
     expect(ops.unpublishEntry).not.toHaveBeenCalled()
     wrapper.unmount()
   })

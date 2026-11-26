@@ -30,7 +30,6 @@ import { PROBLEM, SHEET_DIALOG } from '../utils/sheetDialog'
 import type { Entry } from '../composables/useSiteData'
 import { changesText, valuesText, formatDay, hasTranslation, hidesUntranslated, languageName, leafTranslation, leafValue, taskFields, taskRef, taskTouches, titleOf, type Data, type Task } from '../utils/content'
 import { shownLabel } from '../utils/labels'
-import { planOwner } from '../utils/today'
 import { opErrorOf } from '../composables/useOps'
 import type { DatedExtra } from '../composables/useEntryForm'
 import { messageOf } from '../utils/messageOf'
@@ -41,7 +40,7 @@ import { refDebounced } from '@vueuse/core'
 import { msToZoned, scheduleProblem, whenFull } from '../utils/when'
 import { whoText } from '../utils/who'
 import { periodDays, periodOfTask, repeatsOf } from '../utils/periods'
-import { coveredHint as coveredText, coveredId, datedLine, exceptionText } from '../utils/datedLines'
+import { coveredHint as coveredText, coveredId, datedLine, exceptionText, sameValues } from '../utils/datedLines'
 import FieldFrame from './fields/FieldFrame.vue'
 import { Input } from '@studio/components/ui/input'
 import { Switch } from '@studio/components/ui/switch'
@@ -385,9 +384,8 @@ async function finish(ok: boolean) {
 const publishStep = computed(() => isCreate.value || (!!props.entry && props.entry.state !== 'draft'))
 /** Only a press on the primary button writes: Enter and Ctrl+S save a draft instead, or (a period sheet, P-1) nothing. */
 const pressOnly = computed(() => publishStep.value || isPeriod.value)
-// A planned week or hours from a date take effect on their own date: "Später veröffentlichen" would be a second time. A
-// plan is a collection that plans a single (`plans`) or that a single's status rule reads (`status: { rule, plans }`).
-const laterOffered = computed(() => isCreate.value && props.brick.kind === 'collection' && planOwner(props.schema, props.brickKey) === undefined)
+// A new entry of a collection may go online later ("Später veröffentlichen").
+const laterOffered = computed(() => isCreate.value && props.brick.kind === 'collection')
 const later = ref(false)
 const at = ref('')
 /** The instant `at` names (ScheduleField); undefined while it names none or two. */
@@ -414,7 +412,8 @@ const when = computed(() => (props.task.kind === 'edit' ? props.task.when : unde
 const taskEnds = computed(() => taskAsksDay.value && endsByThemselves(props.task))
 /** What the task asks besides both days (slice 4): "Jedes Jahr wiederholen" and a name. */
 const asksYearly = computed(() => taskEnds.value && taskAsks(props.task).yearly)
-const asksName = computed(() => taskEnds.value && taskAsks(props.task).name)
+/** A today-only task may ask a name too (slice 6): the reason of "Heute geschlossen". */
+const asksName = computed(() => (taskEnds.value || todayOnly.value) && taskAsks(props.task).name)
 /** The switch is on, where the task asks for it: the days come back every year. */
 const isYearly = computed(() => asksYearly.value && yearly.value)
 /** A today-only task (`when: { from: '@today', until: '@today' }`): one labelled press sends its fixed values for today. */
@@ -535,10 +534,11 @@ const waitingNotices = computed(() => (dated.value ?? []).filter((c) => !c.stopp
   const ours = c.fields.filter((k) => Object.hasOwn(touched.value, k))
   if (!ours.length) return []
   const values = c.values as Data
-  const changes = changesText(touched.value, ours, values, props.main, valueWords.value)
+  // A change that sets this task's own values is named by its name and days only (round Q-17).
+  const changes = onlyFixes.value && sameValues(taskSet.value, values) ? null : changesText(touched.value, ours, values, props.main, valueWords.value)
   const holds = c.holds === true
   let text: string
-  if (c.until === undefined) text = t('dated.waiting', { day: format.date(c.from, { weekday: 'long', day: 'numeric', month: 'long' }), changes })
+  if (c.until === undefined) text = t(changes === null ? 'dated.days.waiting' : 'dated.waiting', { day: format.date(c.from, { weekday: 'long', day: 'numeric', month: 'long' }), changes: changes ?? '' })
   else {
     // What visitors see now, and the normal value it covers ("sonst 12,90 €") when that has a short form.
     const normal = holds && c.normal ? valuesText(touched.value, ours, c.normal as Data, props.main, valueWords.value) : undefined
@@ -597,6 +597,11 @@ const unchangedHere = computed(() => unchangedDay.value && (todayOnly.value || !
 const primaryDescribedBy = computed(() => [turnedLine.value ? 'period-turned-line' : '', shrunk.value.length ? 'sheet-shrunk' : '', unchangedHere.value ? 'sheet-unchanged' : ''].filter(Boolean).join(' ') || undefined)
 /** A today-only task: the values it sets, as the notices write them ("Nur heute: Aus"). */
 const taskSet = computed(() => ((props.task.kind === 'edit' ? props.task.set : undefined) ?? {}) as Data)
+/**
+ * A task that only fixes values ("Heute geschlossen", "Saisongericht"): its title says the values, so the sheet names
+ * none ("Nur heute.", a change of the same values by name and days), and its name line is a short reason (Q-17, Q-18).
+ */
+const onlyFixes = computed(() => !fields.value.length && Object.keys(taskSet.value).length > 0)
 const todayValues = computed(() => {
   const set = taskSet.value
   return Object.keys(set).length ? changesText(props.brick.fields, Object.keys(set), set, props.main, valueWords.value) : ''
@@ -610,7 +615,7 @@ const alreadyHolds = computed(() => {
   const entry = props.entry
   if (!entry || isCreate.value || fields.value.length || !Object.keys(set).length) return ''
   const holds = Object.keys(set).every((key) => stableJson(readValue(props.brick.fields, entry.data, key)) === stableJson(set[key]))
-  return holds ? t('dated.alreadyHolds', { values: todayValues.value }) : ''
+  return holds ? t('dated.alreadyHolds') : ''
 })
 
 /** A day field shows only in the main language's view: switch there before the focus (H1). */
@@ -640,6 +645,18 @@ async function sendDated(from: string, same?: readonly string[], extra?: DatedEx
  * draft, a change waits unpublished), `later` plans a new entry.
  */
 type Step = 'publish' | 'draft' | 'later'
+/**
+ * The name the save sends, trimmed (empty is no name), or false after showing the platform's refusal of it (core
+ * `nameProblem`, round O4) with the focus on the field.
+ */
+function checkedName(): string | false {
+  const name = asksName.value ? changeName.value.trim() : ''
+  const nameIs = name ? nameProblem(name) : undefined
+  if (!nameIs) return name
+  nameError.value = nameIs === 'control' ? t('dated.nameControl') : t('dated.nameTooLong', { max: NAME_MAX })
+  void focusDay('sheet-name')
+  return false
+}
 /** Every save goes through here: the buttons, Enter and Ctrl+S. A conflict answer never saves (I1). */
 async function save(step: Step = 'publish') {
   // The save button is only aria-disabled (below), so a keyboard press still lands here.
@@ -649,7 +666,11 @@ async function save(step: Step = 'publish') {
   if (asksDay.value && startsOnBad.value && !holdingEdit.value) return focusDay('sheet-starts-on')
   // Enter in a field and Ctrl+S never publish (below), and a change for other days is a publish: the button does it.
   if ((taskEnds.value || todayOnly.value || isPeriod.value) && step === 'draft') return document.getElementById('sheet-primary')?.focus()
-  if (todayOnly.value) return sendDated(today.value, undefined, { until: today.value, empty: true })
+  if (todayOnly.value) {
+    const name = checkedName()
+    if (name === false) return
+    return sendDated(today.value, undefined, { until: today.value, empty: true, ...(name ? { name } : {}) })
+  }
   if (taskEnds.value) {
     // An exception (slice 3): "Gilt ab" empty is today, never before; "Gilt bis" is required, not before it nor today.
     const problem = daysProblem.value
@@ -663,13 +684,8 @@ async function save(step: Step = 'publish') {
       }
       return focusDay('sheet-until')
     }
-    const name = asksName.value ? changeName.value.trim() : ''
-    // The platform's check (core `nameProblem`, round O4); an empty name is no name.
-    const nameIs = name ? nameProblem(name) : undefined
-    if (nameIs) {
-      nameError.value = nameIs === 'control' ? t('dated.nameControl') : t('dated.nameTooLong', { max: NAME_MAX })
-      return focusDay('sheet-name')
-    }
+    const name = checkedName()
+    if (name === false) return
     const from = exceptionFrom.value
     // "Bearbeiten" edits that exception while its start stays (L7): its values are all sent, so it is replaced.
     const was = edited.value?.until !== undefined && edited.value.from === from ? edited.value : undefined
@@ -876,7 +892,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <p v-if="lineOf(n)" class="basis-full pb-1.5 text-sm text-warning" :data-test="lineOf(n)!.test">{{ lineOf(n)!.text }}</p>
             </div>
             <template v-if="todayOnly">
-              <p v-if="todayValues" class="font-semibold" data-test="today-values">{{ t('dated.todayOnlyValues', { changes: todayValues }) }}</p>
+              <p v-if="todayValues" class="font-semibold" data-test="today-values">{{ onlyFixes ? t('dated.todayOnlyPlain') : t('dated.todayOnlyValues', { changes: todayValues }) }}</p>
               <p data-test="today-only">{{ t('dated.todayOnly') }}</p>
             </template>
             <p v-if="foreign" class="text-sm text-muted-foreground">{{ t('entry.foreignHint') }}</p>
@@ -912,7 +928,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
                   <Switch id="sheet-yearly" v-model="yearly" :disabled="holdingEdit !== undefined" :aria-describedby="describedBy" />
                 </template>
               </FieldFrame>
-              <FieldFrame v-if="asksDay && asksName && !foreign" id="sheet-name" :label="t('dated.name')" optional :hint="t('dated.nameHint')" :errors="nameError ? [nameError] : []">
+              <FieldFrame v-if="(asksDay || todayOnly) && asksName && !foreign" id="sheet-name" :label="t(todayOnly || onlyFixes ? 'dated.reason' : 'dated.name')" optional :hint="todayOnly ? undefined : t(onlyFixes ? 'dated.reasonHint' : 'dated.nameHint')" :errors="nameError ? [nameError] : []">
                 <template #default="{ describedBy, invalid }">
                   <Input id="sheet-name" v-model="changeName" class="max-w-80" autocomplete="off" :aria-invalid="invalid" :aria-describedby="describedBy" />
                 </template>

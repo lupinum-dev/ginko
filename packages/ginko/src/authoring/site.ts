@@ -194,7 +194,7 @@ function compileBrick(key: string, brick: BrickDef, label: Label, item: Label | 
   if (brick.kind === 'single') {
     // The rule's name and fields are checked with the schema (checkSchema), against the rules the caller knows.
     if (status && typeof status.rule !== 'string') problems.push(`${key}.status: write \`{ rule: '<name of a status rule>' }\`.`)
-    return { kind: 'single', ...common, ...(brick.status ? { status: { rule: brick.status.rule, ...(brick.status.plans !== undefined ? { plans: brick.status.plans } : {}) } } : {}) }
+    return { kind: 'single', ...common, ...(brick.status ? { status: { rule: brick.status.rule } } : {}) }
   }
   if (status && typeof status.show !== 'string') problems.push(`${key}.status: write \`{ show: … }\`, such as \`{ show: 'next', field: 'when' }\`.`)
   const until = typeof brick.showUntil === 'string' ? { field: brick.showUntil } : brick.showUntil
@@ -242,5 +242,7 @@ function compileTask(key: string, input: TaskInput, brick: BrickDef, editable: r
   if (kind === 'remove') return { id: task.id, label, kind, ...approval }
   if (kind === 'create') return { id: task.id, label, kind, ...(task.fields ? { fields: task.fields } : {}), ...prefill, ...approval }
   // An edit task on a collection first asks which entry.
-  return { id: task.id, label, kind, ...(brick.kind === 'collection' ? { pick: true } : {}), fields: task.fields ?? editable, ...prefill, ...approval, ...when, ...set }
+  // A task that only sets values ("Gericht heute aus") asks no field when it names none (slice 6).
+  const fields = task.fields ?? (task.set !== undefined ? [] : editable)
+  return { id: task.id, label, kind, ...(brick.kind === 'collection' ? { pick: true } : {}), fields, ...prefill, ...approval, ...when, ...set }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { dishOn, restaurantJsonLd } from '@lupinum/ginko-preset-gastro'
+import { restaurantJsonLd } from '@lupinum/ginko-preset-gastro'
 import { siteName, telHref } from '../../utils/site'
 
 const path = useGinkoPath()
@@ -14,7 +14,7 @@ const { url: siteUrl } = useGinkoSite()
 
 // Restaurant JSON-LD for search engines: hours from the same rule as the page, the dishes on the menu with today's prices.
 const restaurantLd = computed(() => {
-  const dishes = menu.value.items.filter((i) => dishOn(i.data, today.value).shown)
+  const dishes = menu.value.items.filter((i) => i.data.onMenu !== false)
   const sections = ['starters', 'soups', 'mains', 'desserts', 'drinks'].map((key) => ({
     name: labels.value.categories[key]!,
     items: dishes.filter((i) => i.data.category === key).map((i) => ({ name: i.data.name, description: i.data.description, price: i.data.price })),

@@ -23,7 +23,7 @@ import { errorKind, mailStopped, stoppedChangeLines, stoppedLines } from './lib/
 import { taskFor } from './lib/agentTools'
 import { BUDGET, checkFiles, checkNewFiles, brokenNewLinks, checkNewLinks, commitEntry, entryUses, lookupsFor, overBudget, same, sizeText, syncEntryRefs, syncFileRefs, untrashFilesOf, uploadIdsOf } from './lib/write'
 import { putTrees, readTreesJson } from './lib/trees'
-import { asChanges, baseRows, checkDay, checkLabels, checkUntil, datedByBrick, datedOf, dayStart, fieldNames, isHolding, isRowOf, planDated, hasDays, refuseTaskWithoutDay, rowLabels, savedTime, startsOn, taskHasEnd, taskSet, timeOf, writeDated, type DatedLine, type DatedPlan } from './lib/dated'
+import { asChanges, baseRows, checkDay, checkLabels, checkUntil, datedByBrick, datedOf, dayStart, fieldNames, heldToday, isHolding, isRowOf, planDated, hasDays, refuseTaskWithoutDay, rowLabels, savedTime, shownChanges, startsOn, taskHasEnd, taskOf, taskSet, timeOf, writeDated, type DatedLine, type DatedPlan } from './lib/dated'
 import { advance, stepArgs } from './lib/migrations'
 import { editorEntry, editorEntryWithTranslation, entryLabel as labelOf, listRow, slimEntry, titleOf } from './lib/list'
 import { diffFields, localeDiffs } from './lib/diff'
@@ -371,6 +371,7 @@ async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, 
   if (!editsHolding) checkDay(schema, from, { exception: until !== undefined, yearly, approved: actor.approvedBy !== undefined })
   if (until !== undefined) checkUntil(schema, from, until, { yearly, holding: editsHolding })
   refuseTaskWithoutDay(schema, args.task, { from, until, yearly, name })
+  if (args.change === undefined) refuseDoneToday(schema, args.task, entry, rows)
   // A value is given as for a save of the entry; its other parts are those it has on that day.
   // Read at the time of today for a yearly one whose first day lies back (round N8, `savedTime`).
   const before = dataOn(entry.data as Data, asChanges(baseRows(rows.filter((r) => r._id !== joined?._id), until)), savedTime(schema, from, until, yearly).from)
@@ -401,6 +402,22 @@ async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, 
   if (removed.length) lines.push({ kind: 'datedCancelled', history: recorded(msg('history.datedCancelled', { ...words, fields: fieldNames(schema, entry.brick, removed) }), schema) })
   const written = await writeDated(ctx, actor, entry, plan, {}, lines, args.opId)
   return { entry: entry._id, rev: entry.rev, contentRev: written.contentRev, change: written.change, warnings: [], dated: written.dated ?? null, from: plan.time.from, ...(plan.time.until !== undefined ? { until: plan.time.until } : {}) }
+}
+
+/**
+ * Rule 3 of slice 6: a today-only press that only fixes values (`set`, no field to ask), whose values all hold today
+ * already, by a change that holds or the normal values, does nothing the website would show: it is refused, whoever made
+ * what holds ("Heute geschlossen" on a closed day, "Gericht heute aus" on a dish that is out). Today does not offer such
+ * a task. A save that edits a row (a new reason) is not a press; the caller skips the check for it.
+ */
+function refuseDoneToday(schema: Schema, ref: string | undefined, entry: Doc<'entries'>, rows: readonly Doc<'datedChanges'>[]) {
+  const task = ref === undefined ? undefined : taskOf(schema, ref)
+  if (task?.kind !== 'edit' || task.when?.from !== '@today' || task.fields.length) return
+  const fixed = Object.entries(taskSet(schema, ref))
+  if (!fixed.length) return
+  const today = todayIn(schema.timeZone)
+  const now = dataOn(entry.data as Data, shownChanges(rows, today), today)
+  if (fixed.every(([key, value]) => same(now[key], value))) fail('INVALID', 'errors.alreadyToday')
 }
 
 /**
@@ -2101,13 +2118,18 @@ export const ofBricks = query({
     const schema = actor.site.schema as Schema
     const out = []
     const held = await pendingBySite(ctx, actor.site._id)
+    const today = todayIn(schema.timeZone)
     for (const key of new Set(args.bricks)) {
       const brick = Object.hasOwn(schema.bricks, key) ? schema.bricks[key]! : undefined
       if (!brick) continue
       const dated = await datedByBrick(ctx, actor.site._id, key)
       for (const row of await liveRowsOf(ctx, actor.site._id, key, brick)) {
         const pending = held.get(row._id)
-        const entry = args.slim && brick.kind === 'collection' ? slimEntry(brick, row, pending, actor.user.id, dated.get(row._id)) : editorEntry(row, pending, actor.user.id, dated.get(row._id))
+        const base = args.slim && brick.kind === 'collection' ? slimEntry(brick, row, pending, actor.user.id, dated.get(row._id)) : editorEntry(row, pending, actor.user.id, dated.get(row._id))
+        // The changes with an end that hold today, with their values: Today's lines and row badges (slice 6). `data`
+        // stays the normal values; nothing that waits is sent.
+        const holding = await heldToday(ctx, actor, schema, row, dated.get(row._id) ?? [], today)
+        const entry = holding.length ? { ...base, holding } : base
         // A draft says since when it exists and whether the person made it: Heute lists a person's own drafts (staff see no others).
         out.push(row.state === 'draft' ? { ...entry, since: row._creationTime, ...(createdBy(actor, row) ? { own: true } : {}) } : entry)
       }

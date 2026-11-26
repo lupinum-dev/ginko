@@ -283,7 +283,8 @@
     },
     "pick": {
       "search": "Buscar",
-      "empty": "No se encontró nada."
+      "empty": "No se encontró nada.",
+      "lift": "Retirar: {name}"
     },
     "changes": {
       "undo": "Deshacer",
@@ -376,7 +377,7 @@
     "endQuestion": "¿Terminar este cambio ahora? La web volverá a mostrar el valor normal. No se puede deshacer.",
     "yearly": "Repetir cada año",
     "yearlyHint": "Vale cada año en estos días.",
-    "alreadyHolds": "Esto ya se aplica a esta entrada ({values}). El cambio no muestra nada nuevo en el sitio web mientras siga así.",
+    "alreadyHolds": "Esto ya se aplica a esta entrada. El cambio no muestra nada nuevo en el sitio web mientras siga así.",
     "yearlyWhileHolding": "Este cambio vale ahora y vuelve cada año. Eso no se puede desactivar ahora; puedes anularlo en «{area}».",
     "yearlyOnWhileHolding": "Este cambio está vigente ahora. Si vuelve cada año solo se puede cambiar cuando haya terminado.",
     "yearlyTooLong": "Un cambio que vuelve cada año debe durar menos de un año.",
@@ -384,6 +385,7 @@
     "startsTooFarBack": "«Válido desde» puede estar como máximo un año atrás.",
     "name": "Nombre",
     "nameHint": "Por ejemplo: Verano",
+    "reason": "Motivo",
     "nameTooLong": "El nombre puede tener como máximo {max} caracteres.",
     "nameControl": "El nombre contiene caracteres invisibles. Escríbelo en lugar de pegarlo.",
     "publishYearly": "Publicar cada año del {day} al {until}",
@@ -406,7 +408,24 @@
     "sentYearlyOn": "Enviado a revisión. Planificado cada año el {day}.",
     "liveYearly": "En la web cada año del {day} al {until}, a partir del {first}.",
     "liveYearlyToday": "En la web cada año del {day} al {until}, a partir de hoy.",
-    "sentYearly": "Enviado a revisión. Planificado cada año del {day} al {until}."
+    "sentYearly": "Enviado a revisión. Planificado cada año del {day} al {until}.",
+    "taken": "Retirado.",
+    "ended": "Finalizado.",
+    "todayOnlyPlain": "Solo hoy.",
+    "reasonHint": "Breve, por ejemplo: vacaciones.",
+    "days": {
+      "waiting": "Desde el {day}.",
+      "waitingOn": "El {day}",
+      "waitingOnNamed": "{name}: el {day}",
+      "waitingUntil": "Del {day} al {until}",
+      "waitingUntilNamed": "{name}: del {day} al {until}",
+      "waitingYearly": "Cada año del {day} al {until}",
+      "waitingYearlyNamed": "{name}: cada año del {day} al {until}",
+      "waitingYearlyOn": "Cada año el {day}",
+      "waitingYearlyOnNamed": "{name}: cada año el {day}",
+      "holding": "Hasta el {until}",
+      "holdingNamed": "{name}: hasta el {until}"
+    }
   },
   "site": {
     "zoneNote": "Todas las horas están en la zona horaria del sitio web ({zone}).",
@@ -448,10 +467,7 @@
     },
     "quick": {
       "nothingForYou": "Todavía no tienes tareas aquí. Pide los permisos que necesitas a la persona que te invitó.",
-      "todayDone": "<task>{task}</task> está completado para hoy.",
-      "dayDone": "<task>{field} {date}</task> está completado.",
-      "flagText": "“{text}”",
-      "clearToday": "Quitar",
+      "clearToday": "Retirar",
       "nothingNow": "No hay nada introducido por ahora.",
       "removeNamed": "Eliminar {title}",
       "allIn": "Ver todo en “{brick}”",

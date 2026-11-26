@@ -16,13 +16,11 @@ const props = defineProps<{
   listing: Listing
   /** entries.ofBricks is loading: row skeletons. */
   pending: boolean
-  /** A plan's rows sit under its h3, which names them; a card's main rows get "Auf der Website". */
-  plan: boolean
 }>()
 const { t } = useI18n()
 const ctx = inject(TODAY)!
 
-const labelId = () => (props.plan ? `b-${props.sec.key}` : `b-${props.sec.key}-rows`)
+const labelId = () => `b-${props.sec.key}-rows`
 /** "Entfernen" on each row: the remove task is not in "⋯" (a short timed list). */
 const removeTask = () => (props.sec.removeOnRows ? props.sec.remove : undefined)
 // The whole row is the target (one link or button named by the title); "Entfernen" sits above its stretched area.
@@ -31,9 +29,9 @@ const targetClass = 'flex min-w-0 flex-1 items-center gap-2 bg-transparent p-0 t
 
 <template>
   <!-- In a card the block takes the room that is left, so the "nothing" box fills a card that shares its row's height. -->
-  <div class="flex flex-col gap-2" :class="!plan && 'flex-1'">
+  <div class="flex flex-1 flex-col gap-2">
     <!-- The caption names a list: none when there is no list to name. -->
-    <p v-if="!plan && (pending || listing.rows.length)" :id="labelId()" class="text-xs text-muted-foreground">{{ t('today.rows.label') }}</p>
+    <p v-if="pending || listing.rows.length" :id="labelId()" class="text-xs text-muted-foreground">{{ t('today.rows.label') }}</p>
     <div v-if="pending" class="grid gap-1.5" aria-hidden="true">
       <Skeleton class="h-[54px] rounded-[10px]" />
       <Skeleton class="h-[54px] rounded-[10px]" />
@@ -92,10 +90,10 @@ const targetClass = 'flex min-w-0 flex-1 items-center gap-2 bg-transparent p-0 t
       <div
         v-if="!listing.rows.length || listing.hiddenExpired || listing.more"
         class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]"
-        :class="!plan && !listing.rows.length && 'min-h-[88px] flex-1 flex-col justify-center rounded-[10px] bg-sidebar px-3 py-4 text-center group-data-[tint]/card:bg-background/60'"
+        :class="!listing.rows.length && 'min-h-[88px] flex-1 flex-col justify-center rounded-[10px] bg-sidebar px-3 py-4 text-center group-data-[tint]/card:bg-background/60'"
       >
         <p v-if="!listing.rows.length" class="flex items-center gap-2 text-muted-foreground">
-          <CircleCheckIcon v-if="!plan" class="size-4 flex-none" aria-hidden="true" />{{ listing.hiddenExpired ? t('today.nothingOnline') : t('site.quick.nothingNow') }}
+          <CircleCheckIcon class="size-4 flex-none" aria-hidden="true" />{{ listing.hiddenExpired ? t('today.nothingOnline') : t('site.quick.nothingNow') }}
         </p>
         <Button v-if="listing.hiddenExpired" type="button" variant="link" size="sm" class="h-auto px-0 max-[679px]:min-h-12" @click="ctx.showExpired(sec.key)">{{ t('site.quick.showExpired', { count: listing.hiddenExpired }) }}</Button>
         <Button v-if="listing.more" as-child variant="link" size="sm" class="h-auto px-0 max-[679px]:min-h-12">

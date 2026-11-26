@@ -172,19 +172,12 @@
           "default": [],
           "pos": 1
         },
-        "closedOn": {
-          "type": "date",
-          "label": "Geschlossen am",
+        "closed": {
+          "type": "boolean",
+          "label": "Geschlossen",
           "optional": true,
-          "hint": "Ein einzelner Tag. Für mehrere Tage nimm „Betriebsferien eintragen“.",
+          "default": false,
           "pos": 2
-        },
-        "closedNote": {
-          "type": "text",
-          "label": "Hinweis zur Schließung",
-          "max": 140,
-          "optional": true,
-          "pos": 3
         }
       },
       "tasks": [
@@ -192,12 +185,14 @@
           "id": "closedToday",
           "label": "Heute geschlossen",
           "kind": "edit",
-          "fields": [
-            "closedOn",
-            "closedNote"
-          ],
-          "prefill": {
-            "closedOn": "@today"
+          "fields": [],
+          "when": {
+            "from": "@today",
+            "until": "@today",
+            "name": "ask"
+          },
+          "set": {
+            "closed": true
           }
         },
         {
@@ -209,6 +204,11 @@
           ]
         }
       ],
+      "timeline": {
+        "public": [
+          "closed"
+        ]
+      },
       "pos": 0
     },
     "notices": {

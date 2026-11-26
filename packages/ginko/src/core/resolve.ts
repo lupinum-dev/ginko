@@ -4,7 +4,7 @@ import { entryPeriod } from './periods.ts'
 import { sha256, stableJson } from './sha256.ts'
 import { resolveRouteLinks } from './links.ts'
 import { resolveFileRefs } from './file-refs.ts'
-import { BUNDLE_FORMAT, withMarkdownTrees, type Bundle, type BundleBrick, type BundleItem, type MarkdownTrees, type Holding, type Upcoming } from './bundle.ts'
+import { BUNDLE_FORMAT, withMarkdownTrees, type Bundle, type BundleBrick, type BundleItem, type MarkdownTrees, type Holding, type LeapDay, type Upcoming } from './bundle.ts'
 import { dataOn, holdingOn, isException, occurrence, waitingChanges, type Change } from './changes.ts'
 import type { MarkdownTree } from './markdown.ts'
 import type { Brick, CollectionBrick, Field, Fields, Json, Locale, Schema } from './types.ts'
@@ -477,8 +477,15 @@ export function holdingOf(schema: Schema, key: string, entry: StoredEntry, ctx: 
   return out.length ? out : undefined
 }
 
-/** The name and `yearly` of a change, each only when it has one (slice 4): a page may show "Sommer, jedes Jahr". */
-const labelsOf = (change: Change): { name?: string; yearly?: true } => ({ ...(change.name ? { name: change.name } : {}), ...(change.yearly ? { yearly: true } : {}) })
+/**
+ * The name and `yearly` of a change, each only when it has one (slice 4): a page may show "Sommer, jedes Jahr". A yearly
+ * change that names 29 February says which day (`leapDay`, slice 6), so `valuesOn` reads its leap years right.
+ */
+const labelsOf = (change: Change): { name?: string; yearly?: true; leapDay?: LeapDay } => ({
+  ...(change.name ? { name: change.name } : {}),
+  ...(change.yearly ? { yearly: true } : {}),
+  ...(change.yearly && change.from.endsWith('-02-29') ? { leapDay: 'from' as const } : change.yearly && change.until?.endsWith('-02-29') ? { leapDay: 'until' as const } : {}),
+})
 
 /** An entry as visitors see it today, with its normal values kept for `holding`. */
 type Showing = StoredEntry & { normal?: Record<string, Json> }
@@ -602,16 +609,29 @@ export function applyDefaults(bundle: Bundle, schema: Schema): Bundle {
     const r = resolveEntry(schema, key, { id: `default:${key}`, data: missing }, ctx)
     return { data: { ...r.data, ...data }, fallback: [...fallback, ...r.fallback] }
   }
+  // A change of a field the entry did not store has `null` as its normal value; a field with a default gets the default
+  // back there too, so the day after the change reads what today reads without the change.
+  const normalFilled = (key: string, fields: Fields, holding: readonly Holding[] | undefined) => {
+    if (!holding?.length) return {}
+    const filled = holding.map((h) => {
+      const empty = Object.entries(h.normal).filter(([name, value]) => value === null && fields[name]?.default !== undefined && !fields[name]?.retired)
+      if (!empty.length) return h
+      const r = resolveEntry(schema, key, { id: `default:${key}`, data: Object.fromEntries(empty.map(([name]) => [name, fields[name]!.default!])) }, ctx)
+      return { ...h, normal: { ...h.normal, ...Object.fromEntries(empty.map(([name]) => [name, r.data[name] ?? null])) } }
+    })
+    return { holding: filled }
+  }
   const bricks: Record<string, BundleBrick> = { ...bundle.bricks }
   for (const [key, brick] of Object.entries(schema.bricks)) {
     if (brick.retired) continue
     const have = Object.hasOwn(bundle.bricks, key) ? bundle.bricks[key] : undefined
     if (brick.kind === 'single') {
       const base = have?.kind === 'single' ? have : { kind: 'single' as const, data: {}, fallback: [] }
-      bricks[key] = { kind: 'single', ...fill(key, brick.fields, base.data, base.fallback) }
+      // The rest of the brick (its `upcoming` and `holding` changes) stays as the bundle has it.
+      bricks[key] = { ...base, kind: 'single', ...fill(key, brick.fields, base.data, base.fallback), ...normalFilled(key, brick.fields, base.holding) }
     } else {
       const items = have?.kind === 'collection' ? have.items : []
-      bricks[key] = { kind: 'collection', items: items.map((item) => ({ ...item, ...fill(key, brick.fields, item.data, item.fallback) })) }
+      bricks[key] = { kind: 'collection', items: items.map((item) => ({ ...item, ...fill(key, brick.fields, item.data, item.fallback), ...normalFilled(key, brick.fields, item.holding) })) }
     }
   }
   return { ...bundle, bricks }

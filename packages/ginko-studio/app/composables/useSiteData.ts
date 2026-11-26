@@ -36,6 +36,11 @@ export interface Entry {
   pending?: { since: number; at: number; fields: string[]; own?: boolean }
   /** Its changes for a later day, waiting or stopped (D124; the input of `statusOf`); their values are in datedChanges.list. */
   changes?: StatusInput['changes']
+  /**
+   * Its changes with an end that hold today (entries.ofBricks, slice 6): the days of their time of today, the name, the
+   * values, and `lift` when the person may lift one (`task`: the task the cancel sends, for staff).
+   */
+  holding?: { id: string; from: string; until: string; yearly?: true; name?: string; values: Data; lift?: { task?: string } }[]
 }
 
 export async function useSiteData() {

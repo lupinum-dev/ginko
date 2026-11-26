@@ -539,7 +539,8 @@ describe('2026-11-25-dated-changes (D130)', () => {
     const after = await s.t.run(async (ctx) => ({ restaurant: (await ctx.db.query('pendingChanges').collect())[0]!, second: (await ctx.db.get(second))! }))
     // Nothing of the restaurant is half written: its change keeps its time.
     expect(after.restaurant.publishAt).toBe(Date.parse('2026-10-20T08:00:00Z'))
-    expect((after.second.schema as { bricks: Record<string, { planned?: unknown; timeline?: unknown }> }).bricks.menu).toMatchObject({ timeline: { public: ['price'] } })
+    // The planned field joins the menu's timeline, next to `soldOut` that the stored schema has already (round Q-2).
+    expect((after.second.schema as { bricks: Record<string, { planned?: unknown; timeline?: unknown }> }).bricks.menu).toMatchObject({ timeline: { public: ['price', 'soldOut'] } })
     expect((after.second.schema as { bricks: Record<string, { planned?: unknown }> }).bricks.menu!.planned).toBeUndefined()
 
     // G2. Wrong behaviour caught: the run is done, so nothing ever converts the skipped site, and the list never empties.

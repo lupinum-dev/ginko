@@ -13,9 +13,10 @@ export { offerJsonLd } from './offer.ts'
 
 // Hours and public holidays.
 export {
-  calendarIn, closedOnClosure, holidayOn, hoursLine, hoursOn, noticesOn, planOn, spansOf, spansText, timesOf, todayState, upcomingClosures,
-  upcomingHolidayClosures, upcomingPlans, weekdayOf, weekFor, weekOf,
-  type DayHours, type DayRule, type Exception, type HolidayClosure, type HolidaySetting, type HourPlan, type HoursContext, type HoursData, type WeekHours,
+  calendarIn, holidayOn, hoursLine, hoursOn, noticesOn, spansOf, spansText, timesOf, todayState, upcomingClosures,
+  upcomingHolidayClosures, upcomingWeeks, weekdayOf, weekOf,
+  type Closure, type DayHours, type DayRule, type Exception, type HolidayClosure, type HolidaySetting, type HoursContext, type HoursData, type HoursItem,
+  type UpcomingWeek, type WeekHours,
   type HoursLine, type HoursLineContext, type HoursSource, type Span, type Times, type TodayState, type Weekday,
 } from './hours.ts'
 export {

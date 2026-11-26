@@ -4,8 +4,9 @@
      writes. Generic: nothing here knows the restaurant. -->
 <script setup lang="ts">
 import { provide } from 'vue'
+import { taskDates } from '@lupinum/ginko/internal'
 import type { Entry } from '../../../composables/useSiteData'
-import { useTodayAreas, type TodayFlag } from '../../../composables/useTodayAreas'
+import { useTodayAreas, type HeldView } from '../../../composables/useTodayAreas'
 import { taskRef, titleOf, type Task } from '../../../utils/content'
 import { shownLabel } from '../../../utils/labels'
 import type { OwnRow } from '../../../utils/today'
@@ -17,6 +18,7 @@ import TodayVerdict from '../../../components/today/TodayVerdict.vue'
 import TodayWaiting, { type Tile } from '../../../components/today/TodayWaiting.vue'
 import { TODAY } from '../../../components/today/context'
 import { earlierOf, entryIn, periodOfTask, repeatsOf } from '../../../utils/periods'
+import { useLift } from '../../../composables/useLift'
 
 definePageMeta({ layout: 'site' })
 
@@ -25,7 +27,7 @@ const s = await useSiteData()
 useHead(() => ({ title: t('site.title.quick', { site: s.site.value?.name ?? t('site.fallback.site') }) }))
 const ops = useOps(s.slug)
 const areas = useTodayAreas(s)
-const { sections, cards, views, entriesOf, singleOf, ownRead, ownLine, ownWhen, fixTask, waiting, verdict, loadError } = areas
+const { sections, views, entriesOf, singleOf, ownRead, ownLine, ownWhen, fixTask, waiting, verdict, loadError } = areas
 
 // An owner or admin without quick tasks has nothing to do here: Content is the place.
 watchEffect(() => {
@@ -77,8 +79,11 @@ function launchedFrom(el?: HTMLElement) {
   else if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) launcher = document.activeElement
 }
 
-/** A week's task waits for the entries: before them its sheet would open as an empty week without last week's copy. */
-const waits = (task: Task) => task.kind === 'period' && areas.shownRead.data.value === undefined
+/**
+ * A task waits for the entries: a week's task would open as an empty week without last week's copy, and a task with a
+ * day could be pressed although it is entered already (rule 3 reads the values of today from them).
+ */
+const waits = (task: Task) => (task.kind === 'period' || taskDates(task)) && areas.shownRead.data.value === undefined
 
 function start(key: string, task: Task, from?: HTMLElement) {
   if (waits(task)) return
@@ -166,20 +171,10 @@ async function confirmRemove() {
   }
 }
 
-const lifting = ref(false)
-async function lift(flag: TodayFlag, key: string) {
-  if (flag.task.kind !== 'edit') return
-  lifting.value = true
-  try {
-    const brick = s.schema.value!.bricks[key]!
-    const fields = Object.fromEntries(flag.task.fields.filter((f) => brick.fields[f]?.optional).map((f) => [f, null]))
-    // Aufheben ends what the website shows now ("Heute geschlossen"), so it goes online at once like the task did.
-    await ops.saveEntry({ entry: flag.entry._id, baseRev: flag.entry.rev, fields, task: taskRef(key, flag.task), locale: s.main.value, op: ops.opId(), main: s.main.value, publish: true })
-  } catch (e) {
-    useToast().show((e as { message: string }).message, { tone: 'err' })
-  } finally {
-    lifting.value = false
-  }
+const { lifting, lift: liftChange } = useLift(ops, useToast().show)
+/** "Aufheben" / "Jetzt beenden" on Today: the change goes, the website shows the normal values at once. */
+function lift(held: HeldView): Promise<boolean> {
+  return liftChange(held.id, held.lift?.task, held.lift?.said)
 }
 
 /** A listed entry opens in its edit task's sheet; the row gets the focus back. */
@@ -261,7 +256,7 @@ provide(TODAY, reactive({
     <p v-if="!sections.length && s.schema.value" class="rounded-[14px] border bg-card p-[18px] text-muted-foreground">{{ t('site.quick.nothingForYou') }}</p>
     <!-- A <div>, never a <section>: each card is the section that has its heading. -->
     <div v-else class="grid grid-cols-1 gap-3 @[680px]:grid-cols-2 @[680px]:gap-4 @[1060px]:grid-cols-3">
-      <TodayCard v-for="card in cards" :key="card.key" :card="card" :views="views" :own-line="ownLine" :own-when="ownWhen" />
+      <TodayCard v-for="card in sections" :key="card.key" :card="card" :views="views" :own-line="ownLine" :own-when="ownWhen" />
     </div>
 
     <!-- An edit task opens once its entry is here, so the form starts from the stored values. -->
@@ -298,6 +293,7 @@ provide(TODAY, reactive({
       :task="picking.task"
       :entries="pickRead.data.value"
       :main="s.main.value"
+      :site="s.slug.value"
       @pick="picked"
       @close="picking = null"
     />

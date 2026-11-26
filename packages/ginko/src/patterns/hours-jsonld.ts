@@ -1,13 +1,13 @@
 // schema.org opening hours for search engines. They come from the same rule as the page (`hoursOn`), so Google never
 // shows "open" on a day the site says "closed". For any LocalBusiness type (Restaurant, Physician, Store ...).
-import { addDays, hoursOn, spansOf, weekdayKeys, weekdayOf, weekFor, type HoursContext, type Span, type Weekday } from './hours.ts'
+import { addDays, hoursOn, spansOf, weekdayKeys, weekdayOf, weekOn, type HoursContext, type Span, type Weekday, type WeekHours } from './hours.ts'
 
 const dayNames: Record<Weekday, string> = { mo: 'Monday', tu: 'Tuesday', we: 'Wednesday', th: 'Thursday', fr: 'Friday', sa: 'Saturday', su: 'Sunday' }
 
 const spanKey = (spans: Span[]) => spans.map((s) => `${s.from}-${s.to}`).join(',')
 
 /** The weekly rule: days with the same times share one entry (one entry per time window). */
-function weeklySpecs(week: ReturnType<typeof weekFor>['week']) {
+function weeklySpecs(week: WeekHours) {
   const groups = new Map<string, { spans: Span[]; days: Weekday[] }>()
   for (const key of weekdayKeys) {
     const day = week[key]
@@ -26,7 +26,7 @@ function weeklySpecs(week: ReturnType<typeof weekFor>['week']) {
  * (opens and closes "00:00", the way Google reads "closed all day") or other times. Consecutive days
  * with the same result become one entry with `validFrom` and `validThrough`.
  */
-function specialSpecs(ctx: HoursContext, today: string, days: number, week: ReturnType<typeof weekFor>['week']) {
+function specialSpecs(ctx: HoursContext, today: string, days: number, week: WeekHours) {
   const runs: Array<{ key: string; spans: Span[]; from: string; to: string }> = []
   for (let i = 0; i < days; i++) {
     const date = addDays(today, i)
@@ -49,7 +49,7 @@ function specialSpecs(ctx: HoursContext, today: string, days: number, week: Retu
  * from it, `specialOpeningHoursSpecification`: spread both into a LocalBusiness node.
  */
 export function openingHoursJsonLd(ctx: HoursContext, today: string, days = 60): Record<string, unknown> {
-  const { week } = weekFor(ctx, today)
+  const week = weekOn(ctx, today)
   const special = specialSpecs(ctx, today, days, week)
   return { openingHoursSpecification: weeklySpecs(week), ...(special.length ? { specialOpeningHoursSpecification: special } : {}) }
 }

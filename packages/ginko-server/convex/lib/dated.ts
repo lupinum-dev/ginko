@@ -7,10 +7,12 @@ import { addDays, changeIssues, dataOn, dayStartIn, entryBytes, fitsBudget, isDa
 import { internal } from '../_generated/api'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
-import { byOf, fail, type Actor } from './access'
+import { ConvexError } from 'convex/values'
+import { authorize, byOf, fail, type Actor } from './access'
 import { fileIdsOf, nextPrints, type Data, type Prints } from './content'
 import type { Recorded } from './history'
 import { underRoot } from './pending'
+import { needsProposal } from './policy'
 import { BUDGET, checkNewFiles, checkNewLinks, lookupsFor, overBudget, same as sameValue, syncFileRefs, uploadIdsOf } from './write'
 
 export type Dated = Doc<'datedChanges'>
@@ -21,7 +23,7 @@ export function datedOf(ctx: QueryCtx, entry: Id<'entries'>): Promise<Dated[]> {
 }
 
 /** The dated changes of one brick of a site by entry, in the order of their days: one read for a list (D124). */
-export async function datedByBrick(ctx: QueryCtx, site: Id<'sites'>, brick: string): Promise<Map<string, Dated[]>> {
+export async function datedByBrick(ctx: Pick<QueryCtx, 'db'>, site: Id<'sites'>, brick: string): Promise<Map<string, Dated[]>> {
   const rows = await ctx.db.query('datedChanges').withIndex('by_site_brick', (q) => q.eq('site', site).eq('brick', brick)).collect()
   const out = new Map<string, Dated[]>()
   for (const row of rows.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))) {
@@ -84,6 +86,38 @@ export const isHolding = (r: Dated) => r.until !== undefined && r.holds !== unde
 /** The rows as `statusOf` reads them (`StatusInput.changes`). */
 export function statusChanges(rows: readonly Dated[]) {
   return rows.map((r) => ({ from: r.from, ...(r.until !== undefined ? { until: r.until } : {}), ...(r.yearly ? { yearly: r.yearly } : {}), fields: Object.keys(r.fields), ...(r.by ? { by: r.by } : {}), ...(r.stopped ? { stopped: r.stopped } : {}) }))
+}
+
+/**
+ * The changes with an end that hold on `today`: their start run passed and `today` lies inside the days of their time
+ * (a yearly one's of this year). Not one that waits, nor one whose last day has passed before its end run: Today reads
+ * what the website shows today, and no future value leaves for it (slice 6).
+ */
+export function heldRowsOn(rows: readonly Dated[], today: string): { row: Dated; time: Time }[] {
+  return rows.flatMap((row) => {
+    const time = isHolding(row) ? timeOf(row, today) : undefined
+    return time && time.from <= today && today <= time.until ? [{ row, time }] : []
+  })
+}
+
+/**
+ * Today's line of each change that holds (`heldRowsOn`): its days, name and values, and `lift` when `actor` may lift it
+ * (rule 4, the rule of `datedChanges.cancel`): `{}` with the full rights of the brick, else the first task of the brick
+ * that could have made it, which the cancel then sends.
+ */
+export async function heldToday(ctx: QueryCtx, actor: Actor, schema: Schema, entry: Doc<'entries'>, rows: readonly Dated[], today: string) {
+  const tasks = actor.role === 'staff' ? (schema.bricks[entry.brick]?.tasks ?? []).filter((t) => t.kind === 'edit' && taskDates(t)).map((t) => `${entry.brick}.${t.id}`) : []
+  const out = []
+  for (const { row, time } of heldRowsOn(rows, today)) {
+    let lift: { task?: string } | undefined
+    for (const task of [undefined, ...tasks]) {
+      if (await datedRefusal(ctx, actor, schema, task, entry, row, 'cancel')) continue
+      lift = task === undefined ? {} : { task }
+      break
+    }
+    out.push({ id: row._id, from: time.from, until: time.until, ...(row.yearly ? { yearly: row.yearly } : {}), ...(row.name !== undefined ? { name: row.name } : {}), values: row.fields as Record<string, Json>, ...(lift ? { lift } : {}) })
+  }
+  return out
 }
 
 /** The first instant of `day` in the site's zone, in ms: when a change of that day starts (`dayStartIn`). */
@@ -463,4 +497,45 @@ export async function writeDated(ctx: MutationCtx, actor: Actor, entry: Doc<'ent
     }))
   }
   return { dated: id, change: changes[0]!, contentRev }
+}
+
+/** The days a move gives a row, checked like a save's: `until` as asked, else the row's own end; it keeps yearly and its name. */
+export type Days = { from: string; until: string | undefined; yearly?: true; name?: string }
+
+/**
+ * Who may move or cancel a dated change (D125): who may make it, with the same task (`when: { from: 'ask' }`) or the full
+ * rights of the brick, and the owners and admins. A move is checked at the days the row will have (`days`, round L2),
+ * as a save of those days would be: a task that asks one day moves no end, and a today-only task moves nothing (its
+ * row's days are fixed as today). A cancel is checked as a save of the row's own days: a task cancels only a row it could
+ * have made (round M1), so "Preis ändern" ends no offer and an offer task takes away no change for good.
+ */
+function mayChange(actor: Actor, schema: Schema, task: string | undefined, entry: Doc<'entries'>, row: Dated, days?: Days) {
+  if (actor.role !== 'staff') return
+  const named = taskOf(schema, task)
+  if (days && named?.kind === 'edit' && named.when?.from === '@today') fail('FORBIDDEN', 'errors.todayOnly')
+  // A cancel has no days of its own: the task must be one that could have made the row, checked as a save of the row's
+  // days (round M1). The name is a label, not a right, so it is left out.
+  refuseTaskWithoutDay(schema, task, days ?? { from: row.from, until: row.until, ...(row.yearly ? { yearly: row.yearly } : {}) })
+  // The task's fixed values (`set`) come with it, so its rights cover them.
+  const fixed = taskSet(schema, task)
+  authorize(actor, schema, { task, brick: entry.brick, kind: 'edit', fields: Object.keys(row.fields).filter((root) => !Object.hasOwn(fixed, root)), entry })
+}
+
+/**
+ * Why `actor` may not take `step` on `row` through `task`, as the error the step throws; undefined when it may. One rule
+ * for `cancel`, `setDay` and the list the editor reads (G7): the task's rights over the change's fields; and a person
+ * whose change needs a yes moves none and cancels only their own (taking away someone else's planned values needs one):
+ * a row they saved last that holds no one else's values (`shared`, H2). On a draft nothing needs a yes, as for a save on a
+ * draft (`needsProposal`), so this last rule does not apply there.
+ */
+export async function datedRefusal(ctx: QueryCtx, actor: Actor, schema: Schema, task: string | undefined, entry: Doc<'entries'>, row: Dated, step: 'cancel' | { move: Days }): Promise<ConvexError<Json> | undefined> {
+  try {
+    mayChange(actor, schema, task, entry, row, step === 'cancel' ? undefined : step.move)
+    if (step !== 'cancel' && entry.deletedAt) fail('NOT_FOUND', 'errors.datedNotFound')
+    if ((step !== 'cancel' || row.by !== actor.user.id || row.shared) && await needsProposal(ctx, actor, 'save', task, entry.brick, entry)) fail('FORBIDDEN', 'errors.needsApprovalProposeAgain')
+    return undefined
+  } catch (error) {
+    if (error instanceof ConvexError) return error as ConvexError<Json>
+    throw error
+  }
 }

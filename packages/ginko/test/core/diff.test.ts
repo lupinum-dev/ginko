@@ -124,7 +124,7 @@ const allowed: Row[] = [
       node(s, 'bricks.menu').label = 'Gerichte'
       node(s, 'bricks.menu').describe = 'Alle Gerichte der Karte'
       field(s, 'seo.title').label = 'Seitentitel'
-      field(s, 'hours.closedNote').hint = 'Erscheint auf der Startseite'
+      field(s, 'hours.holidayNoticeDays').hint = 'Erscheint auf der Startseite'
       node(s, 'bricks.hours.fields.week').itemLabel = 'Wochentag'
     },
   },
@@ -542,8 +542,8 @@ describe('checkSchema: limits and structure (SPEC 2.1)', () => {
     },
     {
       name: 'a slug field in a single brick',
-      mutate: (s: Schema) => { fieldsOf(s, 'hours').slug = { type: 'slug', label: 'Adresse', from: 'closedNote' } },
-      problems: ['hours: single bricks have no address (slug).'],
+      mutate: (s: Schema) => { fieldsOf(s, 'contact').slug = { type: 'slug', label: 'Adresse', from: 'street' } },
+      problems: ['contact: single bricks have no address (slug).'],
     },
     {
       name: 'a route without [slug]',

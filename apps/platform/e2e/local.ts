@@ -40,10 +40,10 @@ export function onlinePrice(dish: string): number | undefined {
 }
 
 /** A dish's stored values in the local backend: what a change for certain days never writes. */
-export function storedDish(dish: string): { name?: { de?: string }; price?: { amount: number }; onMenu?: boolean } | undefined {
+export function storedDish(dish: string): { name?: { de?: string }; price?: { amount: number }; onMenu?: boolean; soldOut?: boolean } | undefined {
   assertLocal()
   const rows = execFileSync('npx', ['convex', 'data', 'entries', '--limit', '500', '--format', 'jsonLines'], { cwd: serverDir, encoding: 'utf8' })
-  const entries = rows.trim().split('\n').map((l) => JSON.parse(l) as { brick: string; deletedAt?: number; data: { name?: { de?: string }; price?: { amount: number }; onMenu?: boolean } })
+  const entries = rows.trim().split('\n').map((l) => JSON.parse(l) as { brick: string; deletedAt?: number; data: { name?: { de?: string }; price?: { amount: number }; onMenu?: boolean; soldOut?: boolean } })
   return entries.find((e) => e.brick === 'menu' && !e.deletedAt && e.data.name?.de === dish)?.data
 }
 
@@ -60,7 +60,7 @@ export function datedRowsOf(dish: string): unknown[] {
  * A dish as the website gets it now: the German bundle item from the local backend, with a change that holds for a time
  * laid over its stored values (slice 3). `onlinePrice` reads the stored entry, which such a change never writes.
  */
-export function shownDish(dish: string): { data: { price?: { amount: number }; onMenu?: boolean }; holding?: { from: string; until: string; data: Record<string, unknown> }[] } | undefined {
+export function shownDish(dish: string): { data: { price?: { amount: number }; onMenu?: boolean; soldOut?: boolean }; holding?: { from: string; until: string; data: Record<string, unknown> }[] } | undefined {
   assertLocal()
   const out = execFileSync('npx', ['convex', 'run', 'bundle:build', JSON.stringify({ slug: 'restaurant', locale: 'de' })], { cwd: serverDir, encoding: 'utf8' })
   const bundle = JSON.parse(out.slice(out.indexOf('{'))) as { bricks: Record<string, { items?: { data: { name?: string; price?: { amount: number }; onMenu?: boolean } }[] }> }

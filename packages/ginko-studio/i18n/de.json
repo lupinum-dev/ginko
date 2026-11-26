@@ -283,7 +283,8 @@
     },
     "pick": {
       "search": "Suchen",
-      "empty": "Nichts gefunden."
+      "empty": "Nichts gefunden.",
+      "lift": "{name}: aufheben"
     },
     "changes": {
       "undo": "Rückgängig",
@@ -376,7 +377,7 @@
     "endQuestion": "Diese Änderung jetzt beenden? Die Website zeigt dann wieder den normalen Wert. Das lässt sich nicht rückgängig machen.",
     "yearly": "Jedes Jahr wiederholen",
     "yearlyHint": "Gilt jedes Jahr an diesen Tagen.",
-    "alreadyHolds": "Das gilt für diesen Eintrag schon jetzt ({values}). Auf der Website ändert sich dadurch nichts, solange das so bleibt.",
+    "alreadyHolds": "Das gilt für diesen Eintrag schon jetzt. Auf der Website ändert sich dadurch nichts, solange das so bleibt.",
     "yearlyWhileHolding": "Diese Änderung gilt gerade und kommt jedes Jahr wieder. Das lässt sich jetzt nicht ausschalten; aufheben kannst du sie unter „{area}“.",
     "yearlyOnWhileHolding": "Diese Änderung gilt gerade. Ob sie jedes Jahr wiederkommt, lässt sich erst ändern, wenn sie vorbei ist.",
     "yearlyTooLong": "Eine Änderung, die jedes Jahr wiederkommt, muss kürzer als ein Jahr sein.",
@@ -384,6 +385,7 @@
     "startsTooFarBack": "„Gilt ab“ darf höchstens ein Jahr zurückliegen.",
     "name": "Name",
     "nameHint": "Zum Beispiel: Sommer",
+    "reason": "Grund",
     "nameTooLong": "Der Name darf höchstens {max} Zeichen haben.",
     "nameControl": "Der Name enthält unsichtbare Zeichen. Tippe ihn neu, statt ihn einzufügen.",
     "publishYearly": "Jedes Jahr {day} bis {until} veröffentlichen",
@@ -406,7 +408,24 @@
     "sentYearlyOn": "Zur Prüfung gesendet. Geplant jedes Jahr am {day}.",
     "liveYearly": "Jedes Jahr von {day} bis {until} auf der Website, ab {first}.",
     "liveYearlyToday": "Jedes Jahr von {day} bis {until} auf der Website, ab heute.",
-    "sentYearly": "Zur Prüfung gesendet. Geplant jedes Jahr von {day} bis {until}."
+    "sentYearly": "Zur Prüfung gesendet. Geplant jedes Jahr von {day} bis {until}.",
+    "taken": "Aufgehoben.",
+    "ended": "Beendet.",
+    "todayOnlyPlain": "Nur heute.",
+    "reasonHint": "Kurz, zum Beispiel: Urlaub.",
+    "days": {
+      "waiting": "Ab {day}.",
+      "waitingOn": "Am {day}",
+      "waitingOnNamed": "{name}: am {day}",
+      "waitingUntil": "Von {day} bis {until}",
+      "waitingUntilNamed": "{name}: von {day} bis {until}",
+      "waitingYearly": "Jedes Jahr von {day} bis {until}",
+      "waitingYearlyNamed": "{name}: jedes Jahr von {day} bis {until}",
+      "waitingYearlyOn": "Jedes Jahr am {day}",
+      "waitingYearlyOnNamed": "{name}: jedes Jahr am {day}",
+      "holding": "Bis {until}",
+      "holdingNamed": "{name}: bis {until}"
+    }
   },
   "site": {
     "zoneNote": "Alle Zeiten in der Zeitzone der Website ({zone}).",
@@ -448,9 +467,6 @@
     },
     "quick": {
       "nothingForYou": "Für dich gibt es hier noch keine Aufgaben. Frag die Person, die dich eingeladen hat, nach den passenden Rechten.",
-      "todayDone": "<task>{task}</task> ist für heute eingetragen.",
-      "dayDone": "<task>{field} {date}</task> ist eingetragen.",
-      "flagText": "„{text}“",
       "clearToday": "Aufheben",
       "nothingNow": "Gerade nichts eingetragen.",
       "removeNamed": "{title} entfernen",

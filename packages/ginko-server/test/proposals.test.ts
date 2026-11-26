@@ -193,17 +193,17 @@ describe('approving after the planned publish time', () => {
 })
 
 describe('approving', () => {
-  // Wrong behaviour caught: a copy through a create task with fields is refused for the carried-over soldOutOn, which
+  // Wrong behaviour caught: a copy through a create task with fields is refused for the carried-over soldOut, which
   // the task does not list. A copy is a draft (D60), so it is written at once; its publish is what needs the yes.
   it('a copy made through a create task with fields is a draft with what the original holds', async () => {
     const s = await approvalSetup()
     await s.t.run(async (ctx) => {
       const entry = (await ctx.db.get(s.saibling))!
-      await ctx.db.patch(s.saibling, { data: { ...entry.data, soldOutOn: '2026-10-20' } })
+      await ctx.db.patch(s.saibling, { data: { ...entry.data, soldOut: true } })
     })
     const made = await s.as.cook.mutation(api.entries.duplicate, { site: 'restaurant', opId: opId(), task: 'menu.add', entry: s.saibling })
     expect(made).toMatchObject({ state: 'draft' })
-    const copy = (await s.t.run((ctx) => ctx.db.query('entries').collect())).find((e) => e.brick === 'menu' && e._id !== s.saibling && e.data.soldOutOn === '2026-10-20')
+    const copy = (await s.t.run((ctx) => ctx.db.query('entries').collect())).find((e) => e.brick === 'menu' && e._id !== s.saibling && e.data.soldOut === true)
     expect(copy).toMatchObject({ state: 'draft' })
   })
 

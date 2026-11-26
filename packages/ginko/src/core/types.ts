@@ -134,7 +134,7 @@ export const isPrefillToken = (value: unknown): value is PrefillToken => PREFILL
  * but the slug and the plan of a planned change. The release check wants every required field without a default
  * (and not a slug) in `fields` or in the prefill. `when` on an `edit` task says whether its form asks from which day the
  * values hold, and until which day (`TaskWhen`). `set` on an `edit` task gives fields fixed values that every save of
- * the task writes, such as `{ onMenu: false }` for "Heute nicht auf der Karte"; a field is either in `fields` or in `set`.
+ * the task writes, such as `{ soldOut: true }` for "Gericht heute aus"; a field is either in `fields` or in `set`.
  */
 export type Task<F extends Fields = Fields> =
   | { id: string; label: Label; kind: 'edit'; fields: readonly (keyof F & string)[]; pick?: boolean; prefill?: Prefill<F>; needsApproval?: boolean; when?: TaskWhen; set?: TaskSet<F> }
@@ -155,9 +155,10 @@ export type PeriodTask<F extends Fields = Fields> = { id: string; label: Label; 
  * `{ from: 'ask', until: 'ask' }` the form asks for both days and saves an exception that ends by itself;
  * `{ from: '@today', until: '@today' }` an exception for today only, with no day field. Every field of a task that asks
  * a day must be one a change may set. With both days asked, `yearly: 'ask'` offers "Jedes Jahr wiederholen" (the days
- * come back every year) and `name: 'ask'` a name for the change (slice 4).
+ * come back every year) and `name: 'ask'` a name for the change (slice 4). A today-only task may ask a name too
+ * ("Heute geschlossen" with a reason, slice 6).
  */
-export type TaskWhen = { from: 'now' | 'ask' } | { from: 'ask'; until: 'ask'; yearly?: 'ask'; name?: 'ask' } | { from: '@today'; until: '@today' }
+export type TaskWhen = { from: 'now' | 'ask' } | { from: 'ask'; until: 'ask'; yearly?: 'ask'; name?: 'ask' } | { from: '@today'; until: '@today'; name?: 'ask' }
 
 /** Fixed values of an edit task (`set`), written like the fields' values. */
 type TaskSet<F extends Fields> = Fields extends F
@@ -193,10 +194,8 @@ export type CollectionStatus<D extends string = string, K extends string = strin
 /**
  * The status of a single brick on the Studio's Today page: the line of a status rule, by name (`{ rule: '<name>' }`).
  * The rule comes from a pattern and states the fields it reads; `checkSchema` refuses a name its caller does not know.
- * `plans` names a collection of the site the rule also reads (the rule states its fields): the line follows the entry
- * of it that applies today.
  */
-export type SingleStatus = { rule: string; plans?: string }
+export type SingleStatus = { rule: string }
 
 export type BrickStatus = CollectionStatus | SingleStatus
 
@@ -368,7 +367,7 @@ export interface Schema {
 }
 
 export interface Issue {
-  /** Dotted path; list rows by `_id`, e.g. `days.k3Fd9aZ0qx.dish`; locales as last segment, e.g. `closedNote.en`. */
+  /** Dotted path; list rows by `_id`, e.g. `days.k3Fd9aZ0qx.dish`; locales as last segment, e.g. `note.en`. */
   path: string
   code: string
   /** Catalog key (`issues.tooLong`) and its parameters: translate with `coreMessage(locale, key, params)`. */

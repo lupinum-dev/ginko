@@ -29,14 +29,20 @@ export interface BundleItem {
  * the fields of the brick's `timeline.public`, resolved like `data` (one language, file references, Markdown trees). A
  * field the change clears is `null`.
  */
-export interface Upcoming { from: string; until?: string; name?: string; yearly?: true; data: Record<string, unknown> }
+export interface Upcoming { from: string; until?: string; name?: string; yearly?: true; leapDay?: LeapDay; data: Record<string, unknown> }
+
+/**
+ * Set on a yearly change whose rule names 29 February as its first (`'from'`) or last (`'until'`) day, where `from` or
+ * `until` show the days of one year (1 March or 28 February in a year without it), so the day of the rule is not lost.
+ */
+export type LeapDay = 'from' | 'until'
 
 /**
  * An exception that holds today, as a page may read it to show an offer as an offer ("9,90 € bis 31. Dez., sonst
  * 12,90 €"): its days, its values (already in `data`) and the normal values it covers (`normal`), only the fields of the
  * brick's `timeline.public`, resolved like `data`. A field without a normal value is `null` in `normal`.
  */
-export interface Holding { from: string; until: string; name?: string; yearly?: true; data: Record<string, unknown>; normal: Record<string, unknown> }
+export interface Holding { from: string; until: string; name?: string; yearly?: true; leapDay?: LeapDay; data: Record<string, unknown>; normal: Record<string, unknown> }
 
 /**
  * The name of an entry in a list or a heading (llms.txt, its Markdown twin, the search, the navigation): the value of

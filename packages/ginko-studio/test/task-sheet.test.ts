@@ -1242,6 +1242,8 @@ describe('"Gilt ab" and "Gilt bis" of a task with an end (slice 3)', () => {
           { id: 'offer', label: 'Aktionspreis', kind: 'edit', fields: ['price'], pick: true, when: { from: 'ask', until: 'ask' } },
           { id: 'off', label: 'Heute aus', kind: 'edit', fields: [], pick: true, when: { from: '@today', until: '@today' }, set: { soldOut: true } },
           { id: 'price', label: 'Preis ändern', kind: 'edit', fields: ['price'], pick: true, when: { from: 'ask' } },
+          // Slice 6: "Heute geschlossen" asks for its reason.
+          { id: 'offWhy', label: 'Heute aus', kind: 'edit', fields: [], pick: true, when: { from: '@today', until: '@today', name: 'ask' }, set: { soldOut: true } },
         ],
       }),
     },
@@ -1549,8 +1551,9 @@ describe('"Gilt ab" and "Gilt bis" of a task with an end (slice 3)', () => {
     expect([wrapper.text().includes('Suppe'), wrapper.get('[data-test="today-only"]').text(), wrapper.findAll('[data-test="sheet-fields"] input').length, wrapper.find('#sheet-starts-on').exists()])
       .toEqual([true, catalog.dated.todayOnly, 0, false])
     expect(footer(wrapper)).toEqual(['Für heute veröffentlichen', 'Abbrechen'])
-    // Round L14: the fixed values read "Aus: ja", not "Aus Ja".
-    expect(wrapper.get('[data-test="today-values"]').text()).toBe('Nur heute: Aus: ja')
+    // Round Q-17: a task without fields names no value ("Aus: ja"): the sheet's title says it.
+    expect(wrapper.get('[data-test="today-values"]').text()).toBe('Nur heute.')
+    expect(wrapper.text()).not.toContain(': ja')
     await press(wrapper, 'Für heute veröffentlichen')
     await flushPromises()
     expect(sent().map((s) => [s.fields, s.from, s.until])).toEqual([[{}, inDays(0), inDays(0)]])
@@ -1570,6 +1573,50 @@ describe('"Gilt ab" and "Gilt bis" of a task with an end (slice 3)', () => {
     expect([line.text(), line.attributes('role'), wrapper.get('#sheet-primary').attributes('aria-describedby'), document.activeElement?.id, wrapper.emitted('close')])
       .toEqual([catalog.dated.nothingChanged, 'status', 'sheet-unchanged', 'sheet-primary', undefined])
     wrapper.unmount()
+  })
+
+  // Slice 6 Part B, "the sheet of closedToday" and finding (d). Wrong behaviour caught: a today-only task that asks a name
+  // shows no line for it (the reason is lost), the line has the label of a season's name, Enter in it sends the press,
+  // or the name goes untrimmed.
+  test('a today-only task with name: ask shows one optional reason line; Enter does not send; the button sends the trimmed name', async () => {
+    const wrapper = mountTask(3)
+    answer({ data: {} })
+    await flushPromises()
+    expect([wrapper.get('[data-test="today-only"]').text(), wrapper.get('label[for="sheet-name"]').text(), wrapper.text().includes(catalog.dated.nameHint), wrapper.find('#sheet-starts-on').exists()])
+      .toEqual([catalog.dated.todayOnly, 'Grund (optional)', false, false])
+    await wrapper.get('#sheet-name').setValue('  Krankheit ')
+    await wrapper.get('#sheet-name').trigger('keydown', { key: 'Enter' })
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(ops.saveEntry).not.toHaveBeenCalled()
+    expect(footer(wrapper)).toEqual(['Für heute veröffentlichen', 'Abbrechen'])
+    await press(wrapper, 'Für heute veröffentlichen')
+    await flushPromises()
+    expect(sent().map((s) => [s.fields, s.from, s.until, (s as { name?: string }).name])).toEqual([[{}, inDays(0), inDays(0), 'Krankheit']])
+    wrapper.unmount()
+  })
+
+  // Slice 6 Part C, the keyboard of the same sheet. Wrong behaviour caught: Escape in the reason line sent the press,
+  // dropped a typed reason without asking, or reached the browser as a close request instead of closing the sheet.
+  test('Escape in the reason line of a today-only task sends nothing: it closes an untouched sheet, and asks first about a typed reason', async () => {
+    const untouched = mountTask(3)
+    answer({ data: {} })
+    await flushPromises()
+    const first = escape(untouched.get('#sheet-name').element)
+    await flushPromises()
+    expect([first.defaultPrevented, untouched.emitted('close')?.length]).toEqual([true, 1])
+    untouched.unmount()
+
+    const typed = mountTask(3)
+    answer({ data: {} })
+    await flushPromises()
+    await typed.get('#sheet-name').setValue('Krankheit')
+    const key = escape(typed.get('#sheet-name').element)
+    await flushPromises()
+    expect([key.defaultPrevented, typed.text().includes('Änderungen verwerfen?'), typed.emitted('close')]).toEqual([true, true, undefined])
+    await press(typed, 'Verwerfen')
+    expect([typed.emitted('close')?.length, ops.saveEntry.mock.calls.length]).toEqual([1, 0])
+    typed.unmount()
   })
 
   // Keep: a task that asks one day still has one day field and its labels (as built).
@@ -1858,6 +1905,27 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     wrapper.unmount()
   })
 
+  // Round Q-17, Q-18. Wrong behaviour caught: a task that only fixes values asks for a "Name" with a season's hint
+  // ("Sommer") instead of a short reason, or its list of changes repeats the task's own value ("Auf der Karte: ja") that
+  // the sheet's title says already; a change with other values loses them.
+  test('a task with only fixed values: a reason line with its hint; its own changes by name and days only', async () => {
+    datedRows.value = [
+      row({ id: 'd1', yearly: false, name: 'Winterkarte', fields: ['onMenu'], values: { onMenu: true }, normal: { onMenu: false } }),
+      row({ id: 'd2', from: inDays(50), until: inDays(60), yearly: false, name: 'Pause', fields: ['onMenu'], values: { onMenu: false }, normal: { onMenu: true } }),
+    ]
+    const wrapper = mountTask(3)
+    answer({ data: {} })
+    await flushPromises()
+    const withDay = (day: string) => fmt(day, { weekday: 'short', day: 'numeric', month: 'short' })
+    expect([wrapper.get('label[for="sheet-name"]').text(), wrapper.text().includes('Kurz, zum Beispiel: Urlaub.'), wrapper.text().includes('Zum Beispiel: Sommer')])
+      .toEqual(['Grund (optional)', true, false])
+    expect(wrapper.findAll('[data-test="dated-waiting"]').map((n) => n.text())).toEqual([
+      `Winterkarte: von ${withDay(inDays(10))} bis ${withDay(inDays(40))}`,
+      `Pause: von ${withDay(inDays(50))} bis ${withDay(inDays(60))}: Auf der Karte: nein`,
+    ])
+    wrapper.unmount()
+  })
+
   // Round O1(b). Wrong behaviour caught: a season on a dish that is on the menu anyway (no stored `onMenu`, the field's
   // default is true) is planned without a word, though it changes nothing on the website; or the hint shows for a dish
   // that is off the menu, or reads a missing value without the default; or it blocks the press.
@@ -1875,7 +1943,7 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     })
     answer({ data: {} })
     await flushPromises()
-    const text = 'Das gilt für diesen Eintrag schon jetzt (Auf der Karte: ja). Auf der Website ändert sich dadurch nichts, solange das so bleibt.'
+    const text = 'Das gilt für diesen Eintrag schon jetzt. Auf der Website ändert sich dadurch nichts, solange das so bleibt.'
     expect(wrapper.text().includes(text)).toBe(hint)
     await typeSeason(wrapper, inDays(10), inDays(40))
     await press(wrapper, footer(wrapper)[0]!)

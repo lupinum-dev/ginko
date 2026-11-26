@@ -102,10 +102,11 @@ write them every week together with the week's main file.
 | On the site | File |
 |---|---|
 | Home page: title, lead, photo | `content/home.md` (+ `.de.md`, `.it.md`) |
-| Opening hours: the week (two periods a day), public holidays (`holidays`), closures: one day with `closedOn: 2026-10-20` and `closedNote`, several days as an `exceptions` row with `when: { from, to }` (from = to for one day), `reason`, `closed: true` (or `closed: false` with times for special hours) | `content/hours.md` |
-| Other hours for a season or from a date (winter hours) | `content/hourPlans/<n>.<name>.md` |
+| Opening hours: the week (two periods a day), public holidays (`holidays`), other hours on some days as an `exceptions` row with `when: { from, to }` (from = to for one day), `reason` and the times | `content/hours.md` |
+| Closures (summer holiday, a day off) | `$changes` in `content/hours.md`: `- from: 2027-08-02` with `until: 2027-08-15` (the same day for one day), `name: Summer holiday` (the reason the site shows, in the main language) and `set: { closed: true }` |
+| Other hours for a season or from a date (winter hours) | `$changes` in `content/hours.md`: `from`, `until`, `yearly: true` (the same days every year), `name` and `set: { week: … }` with all seven days, like `week` above; without `until`, the new week holds from that day on |
 | Menu: one file per dish (category, name, description, price, allergens, vegetarian or vegan) | `content/menu/<n>.<name>.md` |
-| A dish sold out today | `soldOutOn: 2026-10-15` in its file (only that day) |
+| A dish sold out today | `$changes` in its file: `- from: 2026-10-15` with `until: 2026-10-15` and `set: { soldOut: true }` (only that day) |
 | A dish off the menu for now | `onMenu: false` in its file |
 | A price change from a date | `$changes` in its file: `- from: 2026-11-01` with `set: { price: 8.5 }` below it; the menu announces it two weeks ahead, and the build on that day shows the new price |
 | Lunch of the week: one file per week, five rows, `day: mo` to `day: fr`, each with one `dish`, an optional `price` and `allergens`; `weekOf` = its Monday. The page shows the running week (from Saturday the coming one); `npm run check` refuses two files for one week and warns when the running week has none. For two dishes a day, write both in `dish` | `content/lunch/<name>.md` |
@@ -184,7 +185,7 @@ prefix.
   address (a page, an event, a legal text) without its `.fr.md` is left out of the French site: no page, no link, not
   in the sitemap. So translate at least `content/legal/*.fr.md` (without them the French site has no imprint, which
   Austria and Germany require), `content/pages/*.fr.md` and `content/events/*.fr.md`. Everything else (dishes,
-  notices, hour plans and the single files `site`, `home`, `reservations`, `gallery`, `hours`, `lunch`) shows the main
+  notices and the single files `site`, `home`, `reservations`, `gallery`, `hours`, `lunch`) shows the main
   language's text until it has a `.fr.md`. Add `fr` labels to `nav`, `footer` and `tagline` in `app/app.config.ts`:
   a link without one shows the main language's label, and the footer shows no tagline.
 
@@ -202,7 +203,7 @@ event (its page then shows "Book a place" instead of phone and email). Name the 
 | Lunch of the week | `content/lunch/`, the `lunch` brick and the `lunch` page in `ginko.config.ts` (with the `lunch` import), `app/pages/lunch.vue`, `app/components/menu/LunchDays.vue`, `useLunch` in `app/composables/useMenu.ts` (and its imports `hoursOn`, `weekdayOf`), the lunch section of `app/pages/index.vue` (`useLunch()`, the `lunchCard` code, the "Today's lunch" card and the hero link to `#lunch`; then the unused `formatMoney`, `isLunchPlaceholder`, `now`, `timeZone`, `language`, `langOf`, `allergenName`), the `$page.lunch` links and the lunch words in `content/pages/1.about*.md`, the lunch words in the `lead` of `content/home*.md` and in `seo.description` of `ginko.config.ts`, the `lunch` entry of `nav` and `segments` |
 | Events | `content/events/`, the `events` brick and page in `ginko.config.ts`, `app/pages/events/`, `app/components/event/`, `app/composables/useEvents.ts`, `i18n/events/`, the `events` key in each `i18n/<language>.json`, `<EventUpcoming />` in `app/pages/index.vue`, the `events` entry of `nav` and `segments` |
 | Gallery | `content/gallery*.md`, the `gallery` brick and page in `ginko.config.ts`, `app/pages/gallery.vue`, `app/components/block/Gallery.vue`, `app/components/site/Lightbox.vue`, `i18n/gallery/`, the gallery section of `app/pages/index.vue` (`useGinko('gallery')` and the photos card), the `gallery` entry of `footer` (leave `footer: []`) and `segments`, the `gallery` import in `ginko.config.ts` |
-| Winter hours | `content/hourPlans/` (keep the `hourPlans` brick: without entries it shows nothing) |
+| Winter hours | the change with `week` in `$changes` of `content/hours.md` |
 | Notices | `content/notices/` (keep the brick: without entries nothing shows) |
 | Print version of the menu | `app/pages/menu/print.vue`, `app/layouts/print.vue`, the print link in `app/pages/menu/index.vue`, the word `print` in `segments` |
 | A legal text | its files in `content/legal/` |

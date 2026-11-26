@@ -102,7 +102,7 @@ async function run(work: () => Promise<void>, gone = false) {
     busy.value = false
   }
 }
-const cancel = (id: string) => run(() => ops.cancelChange(id, props.task), true)
+const cancel = (n: Notice) => run(() => n.ends ? ops.cancelChange(n.id, props.task, 'ended') : ops.cancelChange(n.id, props.task), true)
 function move(n: Notice) {
   if (n.until !== undefined) return moveDays(n)
   const problem = !day.value ? t('dated.dayRequired') : day.value <= todayIn(props.timeZone) ? messageOf({ key: 'errors.dayNotAhead' }) : ''
@@ -135,7 +135,7 @@ function moveDays(n: Notice) {
       <template v-if="open?.id === n.id && open.step === 'cancel'">
         <p class="text-sm font-semibold" role="alert">{{ t(n.question) }}</p>
         <div class="flex flex-wrap gap-2">
-          <Button type="button" variant="destructive" size="sm" :disabled="busy" @click="cancel(n.id)">{{ t(n.ends ? 'dated.endNow' : 'dated.cancel') }}</Button>
+          <Button type="button" variant="destructive" size="sm" :disabled="busy" @click="cancel(n)">{{ t(n.ends ? 'dated.endNow' : 'dated.cancel') }}</Button>
           <Button :id="`dated-keep-${n.id}`" type="button" variant="outline" size="sm" @click="close">{{ t('dated.keep') }}</Button>
         </div>
       </template>

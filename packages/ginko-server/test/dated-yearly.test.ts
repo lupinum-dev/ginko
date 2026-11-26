@@ -2,11 +2,12 @@
 // `yearly` and `name`, a row that lives through the years (waits → holds → waits), its runs over three years on a mocked
 // clock, the limits, the other doors, a request that holds both keys, and what the bundle serves. Next to
 // dated-until.test.ts (slice 3), whose rules stay. Each test names the row of the paper's state table or its number.
-import { dayStartIn, statusOf, type Schema } from '@lupinum/ginko/internal'
+import { dayStartIn, statusOf, valuesOn, type Schema } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import * as bothHomes from '../../ginko/test/fixtures/both-homes-yearly'
+import * as bothHomesHours from '../../ginko/test/fixtures/both-homes-hours'
 import { errorOf, opId, people, renewSession, setup } from './setup'
 
 // Mail is the one thing mocked besides the clock. The table of number 1 is saved on this day, so the days of 2028 (a leap
@@ -419,6 +420,29 @@ describe('numbers 1 (state table: both homes)', () => {
       seen.push([day, shown!.data.price.amount, shown!.data.onMenu ?? true])
     }
     expect(seen).toEqual(bothHomes.days)
+  })
+
+  // Number 1 of slice 6, the platform home (the file home: ginko-content/test/changes.test.ts). Wrong behaviour caught:
+  // the platform's bundle carries a closure, new hours or a yearly season in another form than a file's, so a page
+  // answers a day differently by where the site keeps its content.
+  it('the hours of both homes: the platform bundle of the day gives the table', async () => {
+    const s = await yearlySetup()
+    const hours = s.entries.hours!
+    await s.advanceTo(at(bothHomesHours.savedOn) + 10 * 3600 * 1000)
+    await renewSession(s.t, 'owner')
+    await s.t.run(async (ctx) => {
+      const e = (await ctx.db.get(hours))!
+      await ctx.db.patch(hours, { data: { ...(e.data as object), ...bothHomesHours.stored } })
+    })
+    const baseRev = (await s.row(hours))!.rev
+    for (const c of bothHomesHours.changes) {
+      await s.as.owner.mutation(api.entries.save, {
+        site: 'restaurant', opId: opId(), entry: hours, baseRev, fields: c.set, from: c.from,
+        ...(c.until ? { until: c.until } : {}), ...(c.yearly ? { yearly: true } : {}), ...(c.name ? { name: c.name } : {}),
+      })
+    }
+    const item = (await s.bundle()).bricks.hours as unknown as Parameters<typeof valuesOn>[0] & Parameters<typeof bothHomesHours.answers>[0]
+    expect(bothHomesHours.answers(item, (day) => valuesOn(item, day) as never)).toEqual({ ahead: bothHomesHours.ahead, days: bothHomesHours.days })
   })
 
   // The paper's proof of a rows field. Wrong behaviour caught: the summer week of the opening hours does not come back the

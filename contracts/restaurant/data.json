@@ -48,28 +48,6 @@
         },
         "exceptions": [
           {
-            "_id": "exWinter01",
-            "when": {
-              "from": "2026-12-27",
-              "to": "2027-01-06"
-            },
-            "reason": {
-              "de": "Betriebsurlaub Winter"
-            },
-            "closed": true
-          },
-          {
-            "_id": "exFeiertg1",
-            "when": {
-              "from": "2026-10-26",
-              "to": "2026-10-26"
-            },
-            "reason": {
-              "de": "Nationalfeiertag"
-            },
-            "closed": true
-          },
-          {
             "_id": "exHeilAb01",
             "when": {
               "from": "2026-12-24",
@@ -78,14 +56,72 @@
             "reason": {
               "de": "Heiligabend"
             },
-            "closed": false,
             "from1": "11:00",
             "to1": "14:00"
           }
         ],
         "holidayNoticeDays": 14,
         "holidays": "sunday"
-      }
+      },
+      "changes": [
+        {
+          "from": "2026-10-26",
+          "until": "2026-10-26",
+          "name": "Nationalfeiertag",
+          "set": {
+            "closed": true
+          }
+        },
+        {
+          "from": "2026-11-01",
+          "until": "2027-03-31",
+          "yearly": true,
+          "name": "Winterzeiten",
+          "set": {
+            "week": {
+              "mo": {
+                "closed": true
+              },
+              "tu": {
+                "closed": false,
+                "from1": "17:00",
+                "to1": "21:30"
+              },
+              "we": {
+                "closed": false,
+                "from1": "17:00",
+                "to1": "21:30"
+              },
+              "th": {
+                "closed": false,
+                "from1": "17:00",
+                "to1": "21:30"
+              },
+              "fr": {
+                "closed": false,
+                "from1": "17:00",
+                "to1": "21:30"
+              },
+              "sa": {
+                "closed": false,
+                "from1": "11:30",
+                "to1": "22:00"
+              },
+              "su": {
+                "closed": true
+              }
+            }
+          }
+        },
+        {
+          "from": "2026-12-27",
+          "until": "2027-01-06",
+          "name": "Betriebsurlaub Winter",
+          "set": {
+            "closed": true
+          }
+        }
+      ]
     }
   ],
   "notices": [
@@ -691,53 +727,6 @@
         },
         "description": {
           "en": "a69a2f524465b880fe7a7514720dc6985572096e392400c162a8eb02b602aa23"
-        }
-      }
-    }
-  ],
-  "hourPlans": [
-    {
-      "id": "plan-winter",
-      "order": 1,
-      "data": {
-        "label": {
-          "de": "Winterzeiten"
-        },
-        "from": "2026-11-01",
-        "to": "2027-03-31",
-        "yearly": true,
-        "week": {
-          "mo": {
-            "closed": true
-          },
-          "tu": {
-            "closed": false,
-            "from1": "17:00",
-            "to1": "21:30"
-          },
-          "we": {
-            "closed": false,
-            "from1": "17:00",
-            "to1": "21:30"
-          },
-          "th": {
-            "closed": false,
-            "from1": "17:00",
-            "to1": "21:30"
-          },
-          "fr": {
-            "closed": false,
-            "from1": "17:00",
-            "to1": "21:30"
-          },
-          "sa": {
-            "closed": false,
-            "from1": "11:30",
-            "to1": "22:00"
-          },
-          "su": {
-            "closed": true
-          }
         }
       }
     }

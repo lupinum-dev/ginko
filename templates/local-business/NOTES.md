@@ -9,8 +9,8 @@
   email. With it set, the booking buttons (home, contact, treatment pages) get a third one, "Book online".
 - No `vat` in `app/app.config.ts`: physiotherapy is exempt from VAT in Austria, so the price labels say "Price". A
   business whose prices include VAT sets `vat: 'included'` (README, "Prices").
-- The closures in `content/hours.md` (a team training day, the Christmas break) and the summer hours in
-  `content/hourPlans/` have fixed dates: create-ginko moves only dates of bricks with a `visible` rule (the notices).
+- The closures (a team training day, a practice holiday) and the summer hours in `$changes` of `content/hours.md`
+  have fixed dates: create-ginko moves only dates of bricks with a `visible` rule (the notices).
   Once a closure has passed it simply no longer shows; the summer hours repeat every year.
 - With `holidays: closed`, a public holiday on a day the practice is closed anyway (1 November 2026, a Sunday) is left
   out of the closures (`upcomingClosures` of patterns, shared with the restaurant).

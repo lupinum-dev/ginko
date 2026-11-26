@@ -5,14 +5,13 @@ import { addDays, changeRefusal, dataOn, entryBytes, isDate, readValue, todayIn,
 import { ConvexError, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
-import { actorFor, authorize, byOf, entryOf, fail, idempotent, SYSTEM, type Actor } from './lib/access'
+import { actorFor, byOf, entryOf, fail, idempotent, SYSTEM, type Actor } from './lib/access'
 import type { Data, Prints } from './lib/content'
-import { asChanges, changeOf, checkDay, checkUntil, datedOf, dayStart, dropDated, endOf, fieldNames, insertWaiting, isHolding, isRowOf, newIssues, planDated, refuseTaskWithoutDay, scheduleRun, startsOn, syncDatedRefs, taskOf, taskSet, timeOf, touchesPublic, writeDated, type Dated } from './lib/dated'
+import { asChanges, changeOf, checkDay, checkUntil, datedOf, datedRefusal, dayStart, dropDated, endOf, fieldNames, insertWaiting, isHolding, isRowOf, newIssues, planDated, scheduleRun, startsOn, syncDatedRefs, timeOf, touchesPublic, writeDated, type Dated } from './lib/dated'
 import { msg, recorded } from './lib/history'
 import { entryLabel } from './lib/list'
 import { labeler } from './lib/names'
 import { dropPending, dropPendingRoots, overlay, pendingOf, underRoot } from './lib/pending'
-import { needsProposal } from './lib/policy'
 import { errorKind, mailStoppedChange, stoppedBecause, writeStop } from './lib/stopped'
 import { brokenNewLinks, commitEntry, lookupsFor } from './lib/write'
 import type { StopReason } from './schema'
@@ -28,51 +27,10 @@ async function datedRow(ctx: QueryCtx, actor: Actor, id: string): Promise<{ row:
   return { row, entry: await entryOf(ctx, actor, row.entry) }
 }
 
-/** The days a move gives a row, checked like a save's: `until` as asked, else the row's own end; it keeps yearly and its name. */
-type Days = { from: string; until: string | undefined; yearly?: true; name?: string }
-
 /** The labels a row keeps through a move (slice 4), as `Days` and `planDated` take them. */
 const labelsOf = (row: Dated) => ({ ...(row.yearly ? { yearly: row.yearly } : {}), ...(row.name !== undefined ? { name: row.name } : {}) })
 /** What a task needs the right to over a row it moves: `yearly`; a name is a label, not a right (round N1). */
 const rightsOf = (row: Dated) => (row.yearly ? { yearly: row.yearly } : {})
-
-/**
- * Who may move or cancel a dated change (D125): who may make it, with the same task (`when: { from: 'ask' }`) or the full
- * rights of the brick, and the owners and admins. A move is checked at the days the row will have (`days`, round L2),
- * as a save of those days would be: a task that asks one day moves no end, and a today-only task moves nothing (its
- * row's days are fixed as today). A cancel is checked as a save of the row's own days: a task cancels only a row it could
- * have made (round M1), so "Preis ändern" ends no offer and an offer task takes away no change for good.
- */
-function mayChange(actor: Actor, schema: Schema, task: string | undefined, entry: Doc<'entries'>, row: Dated, days?: Days) {
-  if (actor.role !== 'staff') return
-  const named = taskOf(schema, task)
-  if (days && named?.kind === 'edit' && named.when?.from === '@today') fail('FORBIDDEN', 'errors.todayOnly')
-  // A cancel has no days of its own: the task must be one that could have made the row, checked as a save of the row's
-  // days (round M1). The name is a label, not a right, so it is left out.
-  refuseTaskWithoutDay(schema, task, days ?? { from: row.from, until: row.until, ...(row.yearly ? { yearly: row.yearly } : {}) })
-  // The task's fixed values (`set`) come with it, so its rights cover them.
-  const fixed = taskSet(schema, task)
-  authorize(actor, schema, { task, brick: entry.brick, kind: 'edit', fields: Object.keys(row.fields).filter((root) => !Object.hasOwn(fixed, root)), entry })
-}
-
-/**
- * Why `actor` may not take `step` on `row` through `task`, as the error the step throws; undefined when it may. One rule
- * for `cancel`, `setDay` and the list the editor reads (G7): the task's rights over the change's fields; and a person
- * whose change needs a yes moves none and cancels only their own (taking away someone else's planned values needs one):
- * a row they saved last that holds no one else's values (`shared`, H2). On a draft nothing needs a yes, as for a save on a
- * draft (`needsProposal`), so this last rule does not apply there.
- */
-async function datedRefusal(ctx: QueryCtx, actor: Actor, schema: Schema, task: string | undefined, entry: Doc<'entries'>, row: Dated, step: 'cancel' | { move: Days }): Promise<ConvexError<Json> | undefined> {
-  try {
-    mayChange(actor, schema, task, entry, row, step === 'cancel' ? undefined : step.move)
-    if (step !== 'cancel' && entry.deletedAt) fail('NOT_FOUND', 'errors.datedNotFound')
-    if ((step !== 'cancel' || row.by !== actor.user.id || row.shared) && await needsProposal(ctx, actor, 'save', task, entry.brick, entry)) fail('FORBIDDEN', 'errors.needsApprovalProposeAgain')
-    return undefined
-  } catch (error) {
-    if (error instanceof ConvexError) return error as ConvexError<Json>
-    throw error
-  }
-}
 
 /**
  * Moves a dated change to another day, checked at that day as a new one (a value may fit one day and not another); a

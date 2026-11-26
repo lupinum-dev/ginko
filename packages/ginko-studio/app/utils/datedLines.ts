@@ -1,10 +1,11 @@
 // What the Studio says about an entry's changes with days beside their own notice text (slice 3), in one place for the
-// task sheet, the editor's notices and the editor's fields: two exceptions on the same days (the later start wins), a
-// change without an end that waits for an exception's end, and under a field an exception covers today what the
-// website shows instead (the form always edits the normal value).
+// task sheet, the editor's notices, the editor's fields and Today: two exceptions on the same days (the later start
+// wins), a change without an end that waits for an exception's end, under a field an exception covers today what the
+// website shows instead (the form always edits the normal value), and Today's line of a change that holds (slice 6).
 import type { InjectionKey } from 'vue'
-import type { Fields, Locale } from '@lupinum/ginko'
-import { valuesText, type Data, type ValueWords } from './content'
+import type { Brick, Fields, Json, Locale } from '@lupinum/ginko'
+import { changesText, valuesText, type Data, type Task, type ValueWords } from './content'
+import { shownLabel } from './labels'
 
 /** A change that waits or holds (stopped ones left out), as `datedChanges.list` gives it. */
 export interface DatedRow { id: string; from: string; until?: string; holds?: boolean; fields: readonly string[]; values: Data }
@@ -22,25 +23,21 @@ export interface ExceptionNotice { from: string; until: string; holds?: boolean;
  * shows instead of `normal`. The name leads when there is one; a yearly one names its days without a year and, while
  * it holds, says that it comes back (slice 4).
  */
-export function exceptionText(c: ExceptionNotice, changes: string, normal: string | undefined, words: ValueWords): string {
+export function exceptionText(c: ExceptionNotice, changes: string | null, normal: string | undefined, words: ValueWords): string {
   const { t } = words
   const name = c.name ?? ''
+  // `changes` null: the change sets the sheet's task's own values, which its title says; its name and days say the rest
+  // (round Q-17, `dated.days`).
+  const named = name ? 'Named' : ''
+  const say = (key: 'waitingOn' | 'waitingUntil' | 'waitingYearly' | 'waitingYearlyOn' | 'holding' | 'holdingPlain', params: Record<string, string>) =>
+    t(changes === null && key !== 'holdingPlain' ? `dated.days.${key}${named}` : `dated.${key}${named}`, params)
   if (!c.holds) {
     // One day is named once: "am 24. Dez." (round N8).
     const one = c.from === c.until
-    if (c.yearly) {
-      const days = { day: dayMonth(c.from, words), until: dayMonth(c.until, words), changes, name }
-      if (one) return name ? t('dated.waitingYearlyOnNamed', days) : t('dated.waitingYearlyOn', days)
-      return name ? t('dated.waitingYearlyNamed', days) : t('dated.waitingYearly', days)
-    }
-    const days = { day: shortDay(c.from, words), until: shortDay(c.until, words), changes, name }
-    if (one) return name ? t('dated.waitingOnNamed', days) : t('dated.waitingOn', days)
-    return name ? t('dated.waitingUntilNamed', days) : t('dated.waitingUntil', days)
+    if (c.yearly) return say(one ? 'waitingYearlyOn' : 'waitingYearly', { day: dayMonth(c.from, words), until: dayMonth(c.until, words), changes: changes ?? '', name })
+    return say(one ? 'waitingOn' : 'waitingUntil', { day: shortDay(c.from, words), until: shortDay(c.until, words), changes: changes ?? '', name })
   }
-  const params = { until: shortDay(c.until, words), changes, name, normal: normal ?? '' }
-  const text = normal
-    ? (name ? t('dated.holdingNamed', params) : t('dated.holding', params))
-    : (name ? t('dated.holdingPlainNamed', params) : t('dated.holdingPlain', params))
+  const text = say(normal || changes === null ? 'holding' : 'holdingPlain', { until: shortDay(c.until, words), changes: changes ?? '', name, normal: normal ?? '' })
   // A text that ends with a period gets no second one (round N8).
   return c.yearly ? t('dated.comesBack', { text: text.replace(/\.$/, '') }) : text
 }
@@ -71,3 +68,45 @@ export const coveredId = (path: string) => `f-${path.replace(/[^a-zA-Z0-9_-]/g, 
 
 /** The editor's hint per field (`coveredHint` over the entry's changes), for EntryFields. */
 export const COVERED: InjectionKey<(key: string) => string> = Symbol('ginko:covered')
+
+/** A change that holds today, as Today reads it (entries.ofBricks `holding`): the days of its time of today. */
+export interface HeldLine { from: string; until: string; yearly?: boolean; name?: string; values: Data }
+
+/**
+ * Today's line of a change that holds (slice 6, "Today, the card of a single"). A today-only one is named by the
+ * today-only task whose fixed values it holds ("Heute geschlossen"), else by its values, with its name after it
+ * ("Heute geschlossen · Krankheit"); a longer one by its name, else the labels of its fields (a whole week's values do
+ * not fit a line), with its last day ("Betriebsurlaub · bis 14. Aug.", "Wochenplan · bis 31. März").
+ */
+export function todayLine(c: HeldLine, brick: Brick, today: string, main: Locale, words: ValueWords): string {
+  if (c.from === today && c.until === today) {
+    const task = (brick.tasks ?? []).find((t) => t.kind === 'edit' && t.when?.from === '@today' && t.set !== undefined && sameValues(t.set, c.values))
+    const head = task ? shownLabel(task.label, main) : changesText(brick.fields, Object.keys(c.values), c.values, main, words)
+    return c.name ? `${head} · ${c.name}` : head
+  }
+  const labels = Object.keys(c.values).flatMap((key) => (brick.fields[key] ? [shownLabel(brick.fields[key]!.label, main)] : [])).join(', ')
+  return `${c.name ?? labels} · ${words.t('site.status.until', { date: dayMonth(c.until, words) })}`
+}
+
+/** The values a task fixes are exactly those of the change. */
+export const sameValues = (a: Readonly<Record<string, Json | undefined>>, b: Data) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => JSON.stringify(v) === JSON.stringify(b[k]))
+
+/**
+ * The change a today-only press of `task` made and the person may lift: today only, exactly the task's `set` values,
+ * and `lift` from the server (rule 4). Undefined when the values hold for another reason (the normal value, a longer
+ * change, a change the person may not lift); then the pick list offers no "Aufheben".
+ */
+export function pressLift<C extends HeldLine & { id: string; lift?: { task?: string } }>(task: Task, holding: readonly C[] | undefined, today: string): C | undefined {
+  if (task.kind !== 'edit' || task.when?.from !== '@today' || task.set === undefined) return undefined
+  const set = task.set
+  return holding?.find((c) => c.lift !== undefined && c.from === today && c.until === today && sameValues(set, c.values))
+}
+
+/**
+ * Today's lift of a one-time change that holds: a today-only one is lifted ("Aufheben"), a longer one ends now ("Jetzt
+ * beenden", with its question first). A yearly one has none on Today (round Q-15).
+ */
+export function liftOf(c: HeldLine, today: string): { label: 'site.quick.clearToday' | 'dated.endNow'; question?: 'dated.endQuestion'; said: 'taken' | 'ended' } {
+  if (c.from === today && c.until === today) return { label: 'site.quick.clearToday', said: 'taken' }
+  return { label: 'dated.endNow', question: 'dated.endQuestion', said: 'ended' }
+}

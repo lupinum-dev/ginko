@@ -1,9 +1,9 @@
 // Gasthaus zur Linde: the v1 acceptance target (SPEC 13, DEMOS.md demo 3).
 // Hours, notices, lunch, menu, events and gallery come from the gastro preset; the rest is this house's own.
-import { defineSite, extend, f, single, type TaskInput } from '@lupinum/ginko'
-import { events, gallery, hourPlans, hours, lunch, menu, notices } from '@lupinum/ginko-preset-gastro'
+import { defineSite, extend, f, single } from '@lupinum/ginko'
+import { events, gallery, hours, lunch, menu, notices } from '@lupinum/ginko-preset-gastro'
 
-/** The preset's menu with its own tasks; this house adds two tasks with an end (below). */
+/** The preset's menu with its own tasks; this house adds a task with an end (below). */
 const dishes = menu()
 
 export default defineSite({
@@ -35,9 +35,7 @@ export default defineSite({
   },
   bricks: {
     // Schnell ändern lists bricks in this order, so each plan sits right after the brick it plans.
-    hours: hours({ plans: 'hourPlans' }),
-    // Seasons and "new hours from a date"; data only, no page of its own.
-    hourPlans: hourPlans(),
+    hours: hours(),
     notices: notices(),
     // One lunch menu per week: the cook enters this week or the next; it goes live once the owner approves it (SPEC 17).
     lunch: extend(lunch({ needsApproval: true }), { preview: 'lunch' }),
@@ -45,17 +43,9 @@ export default defineSite({
     menu: extend<typeof dishes.fields>(dishes, {
       preview: 'menu',
       tasks: [
-        // A made brick keeps its tasks with plain field names (`Def.tasks`): typed by the menu's fields again here, as
-        // the preset does for its own `soldOut` task.
-        ...((dishes.tasks ?? []) as readonly TaskInput<typeof dishes.fields>[]),
+        ...(dishes.tasks ?? []),
         // A price for some days; the normal price comes back by itself after the last day.
         { id: 'offer', label: { de: 'Aktionspreis', en: 'Special price' }, fields: ['price'], when: { from: 'ask', until: 'ask' } },
-        // A dish that is on the menu only in its season: the same days every year, with a name ("Marillenzeit"). The entry
-        // keeps "not on the menu"; the website shows the dish on those days (slice 4).
-        { id: 'season', label: { de: 'Saisongericht', en: 'Seasonal dish' }, fields: [], set: { onMenu: true }, when: { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' } },
-        // One press: the dish is off the website today and back tomorrow; the entry keeps "on the menu". It goes in slice 6,
-        // when the preset's "Gericht heute aus" takes this form.
-        { id: 'offToday', label: { de: 'Heute nicht auf der Karte', en: 'Not on the menu today' }, fields: [], when: { from: '@today', until: '@today' }, set: { onMenu: false } },
       ],
     }),
     events: events(),

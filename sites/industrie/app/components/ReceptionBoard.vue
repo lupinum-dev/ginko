@@ -1,16 +1,18 @@
 <!-- Reception today: staffed with times, closed with a reason, or weekend. Next to it the address and phone. -->
 <script setup lang="ts">
-import { telHref, todayState, type Exception, type WeekHours } from '../utils/site'
+import { telHref, todayState, type HoursItem } from '../utils/site'
 
 const langOf = useGinkoLang()
 const { t, format } = useI18n()
 
 const { lang, today } = useSite()
+// The name of a change ("Heute geschlossen" with a reason) is written once, in the site's main language; an exception's
+// reason is translated (its `field`).
+const { mainLocale } = useGinkoSite()
 const hours = useGinko('hours')
 const company = useGinko('company')
 
-const h = computed(() => hours.value.data as unknown as { week: WeekHours; exceptions: Exception[]; closedOn?: string; closedNote?: string })
-const state = computed(() => todayState(h.value, today.value, t('and')))
+const state = computed(() => todayState(hours.value as unknown as HoursItem, today.value, t('and')))
 </script>
 
 <template>
@@ -23,7 +25,7 @@ const state = computed(() => todayState(h.value, today.value, t('and')))
       </p>
       <p v-else class="status" data-test="status">
         <span class="label">{{ state.kind === 'weekend' ? t('weekend') : t('closedToday') }}</span>
-        <span v-if="state.kind === 'closed' && state.reason" class="reason" data-test="note" :lang="langOf(hours, state.field)">{{ state.reason }}</span>
+        <span v-if="state.kind === 'closed' && state.reason" class="reason" data-test="note" :lang="state.field ? langOf(hours, state.field) : mainLocale">{{ state.reason }}</span>
       </p>
     </div>
     <address class="address">

@@ -6,7 +6,7 @@
 // locale is `de` or `en` (exactly: `de-CH` does not count); otherwise it starts without the prefilled texts.
 import { collection, defOf, f, single, type ChoiceOption, type Task } from '@lupinum/ginko/internal'
 import { gallery } from '@lupinum/ginko/patterns'
-import { DAY_KEYS, eventsBrick, hourPlansBrick, hoursBrick, noticesBrick, type ChoicesField, type DateField, type HoursTexts, type RowsField, type WeekDefault } from '@lupinum/ginko/internal'
+import { DAY_KEYS, eventsBrick, hoursBrick, noticesBrick, type BooleanField, type ChoicesField, type HoursTexts, type RowsField, type WeekDefault } from '@lupinum/ginko/internal'
 import { allergenNames } from './names.ts'
 
 /** Allergen codes on dishes: the EU list of 14, none at all (the field is left out), or your own list. */
@@ -60,41 +60,30 @@ const hoursTexts: HoursTexts = {
   opens: both('Öffnet um', 'Opens at'), closes: both('Schließt um', 'Closes at'), opensAgain: both('Öffnet wieder um', 'Opens again at'),
   opensAgainHint: both('Nur wenn du untertags eine Pause machst.', 'Only if you close for a break during the day.'),
   closesAgain: both('Schließt wieder um', 'Closes again at'),
-  exceptions: both('Betriebsurlaub und Ausnahmen', 'Holiday closures and exceptions'), exception: both('Ausnahme', 'Exception'), dates: both('Zeitraum', 'Dates'),
+  closedNow: both('Geschlossen', 'Closed'),
+  otherHours: both('Andere Zeiten an einzelnen Tagen', 'Other hours on single days'), otherHoursItem: both('Andere Zeiten', 'Other hours'), dates: both('Zeitraum', 'Dates'),
   reason: both('Grund', 'Reason'),
-  reasonHint: both('Kurz, z. B. „Betriebsurlaub“ oder „Hochzeit“. Steht so auf der Website.', 'Keep it short, e.g. “Annual holiday” or “Wedding party”. Shown like this on the website.'),
-  exceptionClosed: both('Geschlossen', 'Closed'),
-  closedOn: both('Geschlossen am', 'Closed on'),
-  closedOnHint: both('Ein einzelner Tag. Für mehrere Tage nimm „Betriebsurlaub und Ausnahmen“.', 'A single day. For several days, use “Holiday closure and exceptions”.'),
-  closedNote: both('Grund für die Gäste', 'Reason for guests'),
-  closedNoteHint: both('Steht auf der Website, z. B. „Wegen eines Wasserrohrbruchs“.', 'Shown on the website, e.g. “Because of a burst water pipe”.'),
+  reasonHint: both('Kurz, z. B. „Heiligabend“ oder „Silvester“. Steht so auf der Website.', 'Keep it short, e.g. “Christmas Eve” or “New Year’s Eve”. Shown like this on the website.'),
   noticeDays: both('Schließungen ankündigen (Tage vorher)', 'Announce closures (days ahead)'),
   noticeDaysHint: both('So viele Tage vorher kündigt die Website eine Schließung oder einen geschlossenen Feiertag an.', 'How many days ahead the website announces a closure or a public holiday when you are closed.'),
   holidays: both('An Feiertagen', 'On public holidays'),
   holidaySunday: both('wie am Sonntag', 'same as Sunday'), holidayClosed: both('geschlossen', 'closed'), holidayNormal: both('normale Zeiten des Wochentags', 'the weekday’s usual hours'),
   holidaysHint: both(
-    'Gilt für alle gesetzlichen Feiertage. „Wie am Sonntag“ nimmt die Sonntagszeiten, die an dem Tag gelten. Für andere Zeiten an einem einzelnen Feiertag, z. B. am 26.12., trag unter „Betriebsurlaub und Ausnahmen“ eine Ausnahme ein.',
-    'Applies to every public holiday. “Same as Sunday” uses the Sunday hours that apply on that day. For other hours on a single holiday, such as 26 December, add an exception under “Holiday closure and exceptions”.',
+    'Gilt für alle gesetzlichen Feiertage. „Wie am Sonntag“ nimmt die Sonntagszeiten, die an dem Tag gelten. Für andere Zeiten an einem einzelnen Feiertag, z. B. am 26.12., trag sie unter „Andere Zeiten an einzelnen Tagen“ ein.',
+    'Applies to every public holiday. “Same as Sunday” uses the Sunday hours that apply on that day. For other hours on a single holiday, such as 26 December, add them under “Other hours on single days”.',
   ),
-  closedToday: both('Heute geschlossen', 'Closed today'), holidaySetting: both('Öffnungszeiten an Feiertagen', 'Opening hours on public holidays'),
-  plans: both('Öffnungszeiten ab Datum', 'Opening hours from a date'), planName: both('Name', 'Name'), planFrom: both('Gilt ab', 'Applies from'),
-  planTo: both('Gilt bis', 'Applies until'), yearly: both('Jedes Jahr wiederholen', 'Repeat every year'),
-  planAdd: both('Neue Öffnungszeiten ab …', 'New opening hours from …'), planEdit: both('Öffnungszeiten ab Datum bearbeiten', 'Edit hours from a date'),
-  planRemove: both('Öffnungszeiten ab Datum entfernen', 'Remove hours from a date'),
+  closedToday: both('Heute geschlossen', 'Closed today'), closure: both('Urlaub oder Ruhetag eintragen', 'Enter closed days'),
+  season: both('Saisonzeiten eintragen', 'Enter seasonal hours'), newHours: both('Neue Öffnungszeiten ab …', 'New opening hours from …'),
+  holidaySetting: both('Öffnungszeiten an Feiertagen', 'Opening hours on public holidays'),
 }
 
 /**
- * Weekly hours, closures and the owner's choice for public holidays (the `hours` pattern with restaurant wording and
- * times). Which holidays count is `calendar` or `country` in the context of the hours rules (`hoursOn`, `todayState`);
- * neither means Austria. `plans`: the key of the site's `hourPlans()`, so the Studio's line for today follows them.
+ * Weekly hours, other hours on single days, closures and seasons (dated changes) and the owner's choice for public
+ * holidays (the `hours` pattern with restaurant wording and times). Which holidays count is `calendar` or `country` in
+ * the context of the hours rules (`hoursOn`, `todayState`); neither means Austria.
  */
-export function hours(opts: { plans?: string } = {}) {
-  return defOf(hoursBrick(hoursTexts, weekDefault, opts))
-}
-
-/** Own weekly hours for a date range: a season (yearly) or "new hours from a date" (open end). */
-export function hourPlans() {
-  return defOf(hourPlansBrick(hoursTexts, weekDefault, {}), { item: both('Zeitraum', 'a period') })
+export function hours() {
+  return defOf(hoursBrick(hoursTexts, weekDefault, {}))
 }
 
 /** The `notices` pattern with "Fully booked today" as the first quick task. */
@@ -176,47 +165,50 @@ function storedMenu<const A extends AllergenSet>(opts: { allergens?: A }) {
         { value: 'none', label: both('nicht vegetarisch', 'not vegetarian') }, { value: 'vegetarian', label: both('vegetarisch', 'vegetarian') }, { value: 'vegan', label: both('vegan', 'vegan') },
       ],
     }),
-    // Availability (see `dishOn`) is optional, so dishes stored before it and Markdown files stay valid: a missing
-    // `onMenu` means on the menu, a missing `soldOutOn` (below) means not sold out.
+    // Both switches are optional, so dishes stored before them and Markdown files stay valid: a missing `onMenu` means
+    // on the menu, a missing `soldOut` not sold out. The page reads `onMenu !== false` and `soldOut === true`.
     onMenu: f.boolean(both('Auf der Karte', 'On the menu'), {
       optional: true, default: true,
       hint: both('Ausschalten, wenn es das Gericht eine Zeit lang nicht gibt, z. B. nach der Saison. Es bleibt gespeichert, und du kannst es wieder einschalten.', 'Turn this off when the dish is not offered for a while, e.g. after its season. It stays saved, and you can turn it back on.'),
     }),
-    // Sold out on one day only: the next day the dish is back by itself.
-    soldOutOn: f.date(both('Aus am', 'Sold out on'), {
-      optional: true,
-      hint: both('An diesem Tag steht das Gericht auf der Website als „heute aus“. Am nächsten Tag ist es wieder normal da.', 'On that day the website shows the dish as “sold out today”. The next day it is back as usual.'),
-    }),
+    // "Gericht heute aus" sets it for today only (a dated change): the next day the dish is back by itself.
+    soldOut: f.boolean(both('Aus', 'Sold out'), { optional: true, default: false }),
   }
   // `allergens` exists only when the set is not 'none', which the type cannot see here.
   const dishFields = (choices
     ? ['category', 'name', 'description', 'price', 'allergens', 'veg', 'onMenu']
     : ['category', 'name', 'description', 'price', 'veg', 'onMenu']) as readonly (keyof typeof fields & string)[]
-  // A new dish is on the menu and cannot be sold out yet, so "add" does not ask for `onMenu` and `soldOutOn`. Same cast
-  // as `dishFields`.
+  // A new dish is on the menu and not sold out, so "add" does not ask for `onMenu`. Same cast as `dishFields`.
   const addFields = (choices
     ? ['category', 'name', 'description', 'price', 'allergens', 'veg']
     : ['category', 'name', 'description', 'price', 'veg']) as readonly (keyof typeof fields & string)[]
-  // The allergen set keeps `fields` generic, so the type cannot check a prefill against it (as with `dishFields`).
-  // `satisfies` checks the task against its one date field first; the cast only widens it to the generic fields.
+  // The allergen set keeps `fields` generic, so the type cannot check a fixed value against it (as with `dishFields`).
+  // `satisfies` checks each task against its one switch first; the cast only widens it to the generic fields.
   const soldOut = ({
-    id: 'soldOut', label: both('Gericht heute aus', 'Dish sold out today'), kind: 'edit', pick: true, fields: ['soldOutOn'], prefill: { soldOutOn: '@today' },
-  } satisfies Task<{ soldOutOn: DateField }>) as unknown as Task<typeof fields>
+    id: 'soldOut', label: both('Gericht heute aus', 'Dish sold out today'), kind: 'edit', pick: true, fields: [], set: { soldOut: true }, when: { from: '@today', until: '@today' },
+  } satisfies Task<{ soldOut: BooleanField }>) as unknown as Task<typeof fields>
+  // A dish that is on the menu only in its season: the same days every year, with a name ("Marillenzeit"). The entry
+  // keeps "not on the menu"; the website shows the dish on those days.
+  const season = ({
+    id: 'season', label: both('Saisongericht', 'Seasonal dish'), kind: 'edit', pick: true, fields: [], set: { onMenu: true }, when: { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' },
+  } satisfies Task<{ onMenu: BooleanField }>) as unknown as Task<typeof fields>
   return collection({
     label: both('Speisekarte', 'Menu'),
     listing: { title: 'name', detail: 'price', group: 'category' },
     untranslated: 'fallback', // a dish without an English name is shown in German
     fields,
-    // A new price can start on a later day (a dated change, "Preis ändern" asks the day), and a page may announce it.
-    timeline: { public: ['price'] },
+    // A new price can start on a later day (a dated change, "Preis ändern" asks the day), and a page may announce it;
+    // "Gericht heute aus" is a change of `soldOut` for today, which a page built before today must be able to end.
+    timeline: { public: ['price', 'soldOut'] },
     max: 150,
     order: 'manual',
     tasks: [
-      // The daily job first: it becomes the main quick task.
+      // The daily job first: it becomes the main quick task. One press, today only: the dish is back tomorrow.
       soldOut,
       { id: 'edit', label: both('Gericht bearbeiten', 'Edit a dish'), kind: 'edit', pick: true, fields: dishFields },
       // The price at once or from a day on ("Gilt ab").
       { id: 'price', label: both('Preis ändern', 'Change a price'), kind: 'edit', pick: true, fields: ['price'], when: { from: 'ask' } },
+      season,
       { id: 'add', label: both('Gericht hinzufügen', 'Add a dish'), kind: 'create', fields: addFields },
       { id: 'remove', label: both('Gericht entfernen', 'Remove a dish'), kind: 'remove' },
     ],

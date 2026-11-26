@@ -184,15 +184,25 @@
           },
           "pos": 0
         },
+        "closed": {
+          "type": "boolean",
+          "label": {
+            "de": "Geschlossen",
+            "en": "Closed"
+          },
+          "optional": true,
+          "default": false,
+          "pos": 1
+        },
         "exceptions": {
           "type": "list",
           "label": {
-            "de": "Betriebsurlaub und Ausnahmen",
-            "en": "Holiday closures and exceptions"
+            "de": "Andere Zeiten an einzelnen Tagen",
+            "en": "Other hours on single days"
           },
           "itemLabel": {
-            "de": "Ausnahme",
-            "en": "Exception"
+            "de": "Andere Zeiten",
+            "en": "Other hours"
           },
           "of": {
             "when": {
@@ -211,19 +221,10 @@
               },
               "max": 140,
               "hint": {
-                "de": "Kurz, z. B. „Betriebsurlaub“ oder „Hochzeit“. Steht so auf der Website.",
-                "en": "Keep it short, e.g. “Annual holiday” or “Wedding party”. Shown like this on the website."
+                "de": "Kurz, z. B. „Heiligabend“ oder „Silvester“. Steht so auf der Website.",
+                "en": "Keep it short, e.g. “Christmas Eve” or “New Year’s Eve”. Shown like this on the website."
               },
               "pos": 1
-            },
-            "closed": {
-              "type": "boolean",
-              "label": {
-                "de": "Geschlossen",
-                "en": "Closed"
-              },
-              "default": true,
-              "pos": 2
             },
             "from1": {
               "type": "time",
@@ -232,11 +233,7 @@
                 "en": "Opens at"
               },
               "optional": true,
-              "showWhen": {
-                "field": "closed",
-                "not": true
-              },
-              "pos": 3
+              "pos": 2
             },
             "to1": {
               "type": "time",
@@ -245,11 +242,7 @@
                 "en": "Closes at"
               },
               "optional": true,
-              "showWhen": {
-                "field": "closed",
-                "not": true
-              },
-              "pos": 4
+              "pos": 3
             },
             "from2": {
               "type": "time",
@@ -258,15 +251,11 @@
                 "en": "Opens again at"
               },
               "optional": true,
-              "showWhen": {
-                "field": "closed",
-                "not": true
-              },
               "hint": {
                 "de": "Nur wenn du untertags eine Pause machst.",
                 "en": "Only if you close for a break during the day."
               },
-              "pos": 5
+              "pos": 4
             },
             "to2": {
               "type": "time",
@@ -275,43 +264,12 @@
                 "en": "Closes again at"
               },
               "optional": true,
-              "showWhen": {
-                "field": "closed",
-                "not": true
-              },
-              "pos": 6
+              "pos": 5
             }
           },
           "max": 20,
           "default": [],
-          "pos": 1
-        },
-        "closedOn": {
-          "type": "date",
-          "label": {
-            "de": "Geschlossen am",
-            "en": "Closed on"
-          },
-          "optional": true,
-          "hint": {
-            "de": "Ein einzelner Tag. Für mehrere Tage nimm „Betriebsurlaub und Ausnahmen“.",
-            "en": "A single day. For several days, use “Holiday closure and exceptions”."
-          },
           "pos": 2
-        },
-        "closedNote": {
-          "type": "text",
-          "label": {
-            "de": "Grund für die Gäste",
-            "en": "Reason for guests"
-          },
-          "max": 140,
-          "optional": true,
-          "hint": {
-            "de": "Steht auf der Website, z. B. „Wegen eines Wasserrohrbruchs“.",
-            "en": "Shown on the website, e.g. “Because of a burst water pipe”."
-          },
-          "pos": 3
         },
         "holidayNoticeDays": {
           "type": "number",
@@ -327,7 +285,7 @@
             "de": "So viele Tage vorher kündigt die Website eine Schließung oder einen geschlossenen Feiertag an.",
             "en": "How many days ahead the website announces a closure or a public holiday when you are closed."
           },
-          "pos": 4
+          "pos": 3
         },
         "holidays": {
           "type": "choice",
@@ -338,8 +296,8 @@
           "optional": true,
           "default": "sunday",
           "hint": {
-            "de": "Gilt für alle gesetzlichen Feiertage. „Wie am Sonntag“ nimmt die Sonntagszeiten, die an dem Tag gelten. Für andere Zeiten an einem einzelnen Feiertag, z. B. am 26.12., trag unter „Betriebsurlaub und Ausnahmen“ eine Ausnahme ein.",
-            "en": "Applies to every public holiday. “Same as Sunday” uses the Sunday hours that apply on that day. For other hours on a single holiday, such as 26 December, add an exception under “Holiday closure and exceptions”."
+            "de": "Gilt für alle gesetzlichen Feiertage. „Wie am Sonntag“ nimmt die Sonntagszeiten, die an dem Tag gelten. Für andere Zeiten an einem einzelnen Feiertag, z. B. am 26.12., trag sie unter „Andere Zeiten an einzelnen Tagen“ ein.",
+            "en": "Applies to every public holiday. “Same as Sunday” uses the Sunday hours that apply on that day. For other hours on a single holiday, such as 26 December, add them under “Other hours on single days”."
           },
           "options": [
             {
@@ -364,7 +322,7 @@
               }
             }
           ],
-          "pos": 5
+          "pos": 4
         }
       },
       "tasks": [
@@ -375,19 +333,70 @@
             "en": "Closed today"
           },
           "kind": "edit",
+          "fields": [],
+          "when": {
+            "from": "@today",
+            "until": "@today",
+            "name": "ask"
+          },
+          "set": {
+            "closed": true
+          }
+        },
+        {
+          "id": "closure",
+          "label": {
+            "de": "Urlaub oder Ruhetag eintragen",
+            "en": "Enter closed days"
+          },
+          "kind": "edit",
+          "fields": [],
+          "when": {
+            "from": "ask",
+            "until": "ask",
+            "yearly": "ask",
+            "name": "ask"
+          },
+          "set": {
+            "closed": true
+          }
+        },
+        {
+          "id": "season",
+          "label": {
+            "de": "Saisonzeiten eintragen",
+            "en": "Enter seasonal hours"
+          },
+          "kind": "edit",
           "fields": [
-            "closedOn",
-            "closedNote"
+            "week"
           ],
-          "prefill": {
-            "closedOn": "@today"
+          "when": {
+            "from": "ask",
+            "until": "ask",
+            "yearly": "ask",
+            "name": "ask"
+          }
+        },
+        {
+          "id": "newHours",
+          "label": {
+            "de": "Neue Öffnungszeiten ab …",
+            "en": "New opening hours from …"
+          },
+          "kind": "edit",
+          "fields": [
+            "week"
+          ],
+          "when": {
+            "from": "ask"
           }
         },
         {
           "id": "holiday",
           "label": {
-            "de": "Betriebsurlaub und Ausnahmen",
-            "en": "Holiday closures and exceptions"
+            "de": "Andere Zeiten an einzelnen Tagen",
+            "en": "Other hours on single days"
           },
           "kind": "edit",
           "fields": [
@@ -407,222 +416,16 @@
           ]
         }
       ],
+      "timeline": {
+        "public": [
+          "week",
+          "closed"
+        ]
+      },
       "status": {
-        "rule": "opening-hours",
-        "plans": "hourPlans"
+        "rule": "opening-hours"
       },
       "pos": 0
-    },
-    "hourPlans": {
-      "kind": "collection",
-      "label": {
-        "de": "Öffnungszeiten ab Datum",
-        "en": "Opening hours from a date"
-      },
-      "fields": {
-        "label": {
-          "type": "text",
-          "label": {
-            "de": "Name",
-            "en": "Name"
-          },
-          "max": 80,
-          "pos": 0
-        },
-        "from": {
-          "type": "date",
-          "label": {
-            "de": "Gilt ab",
-            "en": "Applies from"
-          },
-          "pos": 1
-        },
-        "to": {
-          "type": "date",
-          "label": {
-            "de": "Gilt bis",
-            "en": "Applies until"
-          },
-          "optional": true,
-          "pos": 2
-        },
-        "yearly": {
-          "type": "boolean",
-          "label": {
-            "de": "Jedes Jahr wiederholen",
-            "en": "Repeat every year"
-          },
-          "default": false,
-          "pos": 3
-        },
-        "week": {
-          "type": "rows",
-          "label": {
-            "de": "Wochenplan",
-            "en": "Weekly hours"
-          },
-          "rows": "weekdays",
-          "of": {
-            "closed": {
-              "type": "boolean",
-              "label": {
-                "de": "Ruhetag",
-                "en": "Closed all day"
-              },
-              "pos": 0
-            },
-            "from1": {
-              "type": "time",
-              "label": {
-                "de": "Öffnet um",
-                "en": "Opens at"
-              },
-              "optional": true,
-              "showWhen": {
-                "field": "closed",
-                "not": true
-              },
-              "pos": 1
-            },
-            "to1": {
-              "type": "time",
-              "label": {
-                "de": "Schließt um",
-                "en": "Closes at"
-              },
-              "optional": true,
-              "showWhen": {
-                "field": "closed",
-                "not": true
-              },
-              "pos": 2
-            },
-            "from2": {
-              "type": "time",
-              "label": {
-                "de": "Öffnet wieder um",
-                "en": "Opens again at"
-              },
-              "optional": true,
-              "showWhen": {
-                "field": "closed",
-                "not": true
-              },
-              "hint": {
-                "de": "Nur wenn du untertags eine Pause machst.",
-                "en": "Only if you close for a break during the day."
-              },
-              "pos": 3
-            },
-            "to2": {
-              "type": "time",
-              "label": {
-                "de": "Schließt wieder um",
-                "en": "Closes again at"
-              },
-              "optional": true,
-              "showWhen": {
-                "field": "closed",
-                "not": true
-              },
-              "pos": 4
-            }
-          },
-          "default": {
-            "mo": {
-              "closed": true
-            },
-            "tu": {
-              "closed": false,
-              "from1": "11:30",
-              "to1": "14:00",
-              "from2": "17:30",
-              "to2": "22:00"
-            },
-            "we": {
-              "closed": false,
-              "from1": "11:30",
-              "to1": "14:00",
-              "from2": "17:30",
-              "to2": "22:00"
-            },
-            "th": {
-              "closed": false,
-              "from1": "11:30",
-              "to1": "14:00",
-              "from2": "17:30",
-              "to2": "22:00"
-            },
-            "fr": {
-              "closed": false,
-              "from1": "11:30",
-              "to1": "14:00",
-              "from2": "17:30",
-              "to2": "22:00"
-            },
-            "sa": {
-              "closed": false,
-              "from1": "11:30",
-              "to1": "14:00",
-              "from2": "17:30",
-              "to2": "22:00"
-            },
-            "su": {
-              "closed": false,
-              "from1": "11:30",
-              "to1": "14:00",
-              "from2": "17:30",
-              "to2": "22:00"
-            }
-          },
-          "pos": 4
-        }
-      },
-      "tasks": [
-        {
-          "id": "add",
-          "label": {
-            "de": "Neue Öffnungszeiten ab …",
-            "en": "New opening hours from …"
-          },
-          "kind": "create"
-        },
-        {
-          "id": "edit",
-          "label": {
-            "de": "Öffnungszeiten ab Datum bearbeiten",
-            "en": "Edit hours from a date"
-          },
-          "kind": "edit",
-          "pick": true,
-          "fields": [
-            "label",
-            "from",
-            "to",
-            "yearly",
-            "week"
-          ]
-        },
-        {
-          "id": "remove",
-          "label": {
-            "de": "Öffnungszeiten ab Datum entfernen",
-            "en": "Remove hours from a date"
-          },
-          "kind": "remove"
-        }
-      ],
-      "max": 12,
-      "order": {
-        "field": "from",
-        "dir": "asc"
-      },
-      "listing": {
-        "title": "label",
-        "detail": "from"
-      },
-      "untranslated": "fallback",
-      "pos": 1
     },
     "notices": {
       "kind": "collection",
@@ -698,7 +501,7 @@
         "thenDelete": true
       },
       "untranslated": "fallback",
-      "pos": 2
+      "pos": 1
     },
     "lunch": {
       "kind": "collection",
@@ -932,7 +735,7 @@
         "title": "weekOf"
       },
       "untranslated": "fallback",
-      "pos": 3
+      "pos": 2
     },
     "menu": {
       "kind": "collection",
@@ -1167,17 +970,14 @@
           },
           "pos": 6
         },
-        "soldOutOn": {
-          "type": "date",
+        "soldOut": {
+          "type": "boolean",
           "label": {
-            "de": "Aus am",
-            "en": "Sold out on"
+            "de": "Aus",
+            "en": "Sold out"
           },
           "optional": true,
-          "hint": {
-            "de": "An diesem Tag steht das Gericht auf der Website als „heute aus“. Am nächsten Tag ist es wieder normal da.",
-            "en": "On that day the website shows the dish as “sold out today”. The next day it is back as usual."
-          },
+          "default": false,
           "pos": 7
         }
       },
@@ -1191,11 +991,13 @@
           },
           "kind": "edit",
           "pick": true,
-          "fields": [
-            "soldOutOn"
-          ],
-          "prefill": {
-            "soldOutOn": "@today"
+          "fields": [],
+          "when": {
+            "from": "@today",
+            "until": "@today"
+          },
+          "set": {
+            "soldOut": true
           }
         },
         {
@@ -1229,6 +1031,25 @@
           ],
           "when": {
             "from": "ask"
+          }
+        },
+        {
+          "id": "season",
+          "label": {
+            "de": "Saisongericht",
+            "en": "Seasonal dish"
+          },
+          "kind": "edit",
+          "pick": true,
+          "fields": [],
+          "when": {
+            "from": "ask",
+            "until": "ask",
+            "yearly": "ask",
+            "name": "ask"
+          },
+          "set": {
+            "onMenu": true
           }
         },
         {
@@ -1270,47 +1091,12 @@
             "from": "ask",
             "until": "ask"
           }
-        },
-        {
-          "id": "season",
-          "label": {
-            "de": "Saisongericht",
-            "en": "Seasonal dish"
-          },
-          "kind": "edit",
-          "pick": true,
-          "fields": [],
-          "when": {
-            "from": "ask",
-            "until": "ask",
-            "yearly": "ask",
-            "name": "ask"
-          },
-          "set": {
-            "onMenu": true
-          }
-        },
-        {
-          "id": "offToday",
-          "label": {
-            "de": "Heute nicht auf der Karte",
-            "en": "Not on the menu today"
-          },
-          "kind": "edit",
-          "pick": true,
-          "fields": [],
-          "when": {
-            "from": "@today",
-            "until": "@today"
-          },
-          "set": {
-            "onMenu": false
-          }
         }
       ],
       "timeline": {
         "public": [
-          "price"
+          "price",
+          "soldOut"
         ]
       },
       "max": 150,
@@ -1321,7 +1107,7 @@
         "group": "category"
       },
       "untranslated": "fallback",
-      "pos": 4
+      "pos": 3
     },
     "events": {
       "kind": "collection",
@@ -1462,7 +1248,7 @@
         "de": "/veranstaltungen/[slug]",
         "en": "/en/events/[slug]"
       },
-      "pos": 5
+      "pos": 4
     },
     "gallery": {
       "kind": "single",
@@ -1510,7 +1296,7 @@
           ]
         }
       ],
-      "pos": 6
+      "pos": 5
     },
     "contact": {
       "kind": "single",
@@ -1580,7 +1366,7 @@
           "pos": 4
         }
       },
-      "pos": 7
+      "pos": 6
     },
     "legal": {
       "kind": "single",
@@ -1606,7 +1392,7 @@
         }
       },
       "layout": "tabs",
-      "pos": 8
+      "pos": 7
     },
     "seo": {
       "kind": "single",
@@ -1637,7 +1423,7 @@
           "pos": 2
         }
       },
-      "pos": 9
+      "pos": 8
     }
   },
   "migrations": [],

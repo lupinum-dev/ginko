@@ -2,10 +2,11 @@
 // of `repeats`, shown by the Studio (sites.today) and mailed when due (reminders.ts) in the same words.
 // A single's line comes from a status rule of the patterns, by name (`statusRules`).
 import type { Brick, Json } from '@lupinum/ginko'
-import { brickStatus, labelOf, runningPeriod, type Schema, type TodayLine } from '@lupinum/ginko/internal'
+import { brickStatus, dataOn, labelOf, runningPeriod, type Schema, type TodayLine } from '@lupinum/ginko/internal'
 import { statusRules } from '@lupinum/ginko/patterns'
 import type { Doc } from '../_generated/dataModel'
 import type { QueryCtx } from '../_generated/server'
+import { datedByBrick, shownChanges } from './dated'
 import { t } from './i18n'
 import { periodStartOf, repeatsOf, requestPeriod } from './periods'
 
@@ -36,16 +37,10 @@ export async function statesOf(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, ke
     const brick = Object.hasOwn(schema.bricks, key) ? schema.bricks[key]! : undefined
     if (!brick || brick.retired) continue
     const rows = (await rowsOf(key)).filter((row) => own === undefined || row.state !== 'draft' || row.createdBy === own)
-    const single = brick.kind === 'single' ? rows[0] : undefined
-    // A rule may read the live entries of the collection the status names (`plans`), linked by key; only while that
-    // brick is a collection that is not retired.
-    const plans: Record<string, Json>[] = []
-    const link = brick.status && 'rule' in brick.status ? brick.status.plans : undefined
-    const target = link !== undefined && Object.hasOwn(schema.bricks, link) ? schema.bricks[link]! : undefined
-    if (link !== undefined && target?.kind === 'collection' && !target.retired) {
-      for (const row of await rowsOf(link)) if (row.state !== 'draft') plans.push({ _id: row._id, ...(row.data as Record<string, Json>) })
-    }
-    const status = brickStatus(brick, rows.map((row) => ({ data: row.data as Record<string, Json>, ...(row.state ? { state: row.state } : {}), ...(row.publishAt !== undefined ? { publishAt: row.publishAt } : {}) })), { today, locales: schema.locales, schema, plans }, statusRules)
+    // Rule 6 of slice 6: a line reads the values of today, the entry with the changes that hold today laid over it.
+    const dated = await datedByBrick(ctx, site._id, key)
+    const valuesOf = (row: Doc<'entries'>) => dataOn(row.data as Record<string, Json>, shownChanges(dated.get(row._id) ?? [], today), today)
+    const status = brickStatus(brick, rows.map((row) => ({ data: valuesOf(row), ...(row.state ? { state: row.state } : {}), ...(row.publishAt !== undefined ? { publishAt: row.publishAt } : {}) })), { today, locales: schema.locales, schema }, statusRules)
     let missing = false
     // Rule 4 of `repeats`: due while the running period has no online entry; not for a person whose own request for that
     // period waits.

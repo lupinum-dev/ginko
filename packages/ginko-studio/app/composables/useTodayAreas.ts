@@ -1,10 +1,9 @@
 // What Today (UI.md 3) reads and shows per area, without the page: the sections (every brick with tasks the person may
-// do, schema order), the cards they form (a plan brick inside the card of the brick it plans), each section's state
-// (status line, today flag, own proposals, timed rows) as one `View`, "Wartet auf dich" and the verdict line.
+// do, schema order, one card each), each section's state (status line, the lines of the changes that hold today, own
+// proposals, timed rows) as one `View`, "Wartet auf dich" and the verdict line.
 // The sheets and the writes stay on the page. Generic: nothing here knows the restaurant.
-import type { Brick, CollectionBrick, Field, Json } from '@lupinum/ginko'
+import type { Brick, CollectionBrick, Json } from '@lupinum/ginko'
 import { dayStartIn, nextPeriod, runningPeriod, shownUntil, type TodayLine } from '@lupinum/ginko/internal'
-import { textIn } from '@lupinum/ginko-editor'
 import { api } from '#convex/api'
 import type { Entry } from './useSiteData'
 import { allAccess } from './useAll'
@@ -12,7 +11,8 @@ import { useLocalDraftRows } from './useLocalDraftRows'
 import { useTextOf } from './useTextOf'
 import { displayValue, formatDay, taskRef, titleOf, type Task } from '../utils/content'
 import { shownLabel } from '../utils/labels'
-import { cardsOf, rowFlags, verdictCount, waitingOf, type OwnRow, type Split } from '../utils/today'
+import { pressable, rowFlags, taskSplit, valuesToday, verdictCount, waitingOf, type OwnRow, type Split } from '../utils/today'
+import { liftOf, todayLine } from '../utils/datedLines'
 import { whenFull } from '../utils/when'
 import { entryIn, repeatsOf } from '../utils/periods'
 
@@ -26,14 +26,9 @@ export interface Section {
   listed: Entry[]
   /** "Entfernen" on each row (a timed list of at most 10 real rows), else the remove task is in "⋯". */
   removeOnRows: boolean
-  /** The brick whose card this plan section sits in; undefined for a card's main section. */
-  owner?: string
-  /** Buttons and "⋯" (taskSplit, then cardSplit over the card). */
+  /** Buttons and "⋯" (taskSplit), without a today-only press that is entered already (rule 3). */
   split: Split
 }
-
-/** One card of the grid: the main section and the plan sections merged into it, schema order. */
-export interface Card { key: string; main: Section; plans: Section[] }
 
 export interface Row {
   e: Entry
@@ -56,18 +51,22 @@ export interface Listing {
   collapsed: number
 }
 
-/** A single's date preset to @today set to today or later ("Heute geschlossen" is entered), with Aufheben. */
-export interface TodayFlag { task: Task; entry: Entry; date: string; field: Field }
+/**
+ * A change with an end that holds today on a single (slice 6): its line (datedLines `todayLine`) and, when the person
+ * may lift it (rule 4), the button and the question asked first.
+ */
+export interface HeldView {
+  id: string
+  text: string
+  lift?: { label: string; question?: string; task?: string; said: 'taken' | 'ended' }
+}
 
 export interface View {
   /** `open`: the hours line of an open day in two parts ("Open today" and the times), for the large time on the card. */
   status?: { text: string; due: boolean; hours: boolean; open?: { lead: string; times: string; count: number } }
   /** sites.today is loading and this brick can have a line: a skeleton holds its place. */
   statusPending: boolean
-  flag?: TodayFlag
-  /** The flag is for today and the hours line says it: the line stands in the flag box, the status line is hidden. */
-  flagIsHours: boolean
-  flagTexts: string[]
+  held: HeldView[]
   waiting: OwnRow[]
   rejected: OwnRow[]
   listing: Listing
@@ -120,10 +119,13 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
       const listed = isTimed(brick) ? entriesOf(key).filter((e) => e.state !== 'draft') : []
       return { key, brick, tasks, remove: tasks.find((t) => t.id === 'remove'), listed, removeOnRows: removeOnRows(brick, listed) }
     })
-    const placed = new Map(cardsOf(s.schema.value!, parts).flatMap((card) => card.sections.map((x) => [x.key, { owner: x.plan ? card.key : undefined, split: x.split }] as const)))
-    return parts.map((p) => ({ ...p, ...placed.get(p.key)! }))
+    return parts.map((p) => {
+      // Rule 3: a single's today-only press whose values hold today already is no button (its line stands instead).
+      const single = p.brick.kind === 'single' ? singleOf(p.key) : undefined
+      const today = single ? valuesToday(single.data as Record<string, Json>, single.holding) : undefined
+      return { ...p, split: taskSplit(today ? p.tasks.filter((t) => pressable(t, today)) : p.tasks, p.removeOnRows) }
+    })
   })
-  const cards = computed<Card[]>(() => sections.value.filter((sec) => !sec.owner).map((main) => ({ key: main.key, main, plans: sections.value.filter((p) => p.owner === main.key) })))
 
   /** Unsaved input kept in this browser opens where it was typed: Content, or a create task's sheet here. */
   const { editable } = allAccess(s)
@@ -157,7 +159,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
   const listings = computed<Record<string, Listing>>(() => Object.fromEntries(sections.value.map((sec) => {
     const brick = sec.brick as CollectionBrick
     const rows = sec.listed.map((e): Row => {
-      const flags = rowFlags(brick, sec.tasks, e.data as Record<string, Json>).map((f) => shownLabel(brick.fields[f]!.label, s.main.value))
+      const flags = rowFlags(brick, sec.tasks, valuesToday(e.data as Record<string, Json>, e.holding)).map((f) => shownLabel(brick.fields[f]!.label, s.main.value))
       return { e, title: titleOf(brick, e.data, s.main.value), target: rowTarget(sec, e), timing: timing(brick, e), flags }
     })
     const current = rows.filter((r) => !r.timing.dim)
@@ -175,7 +177,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     }]
   })))
 
-  /** The rows list of section `key`: the first list under its heading (a plan's own sub-section, or the card's main). */
+  /** The rows list of section `key`: the first list in its card. */
   const listOf = (key: string) => document.getElementById(`b-${key}`)?.closest('section')?.querySelector<HTMLElement>('ul')
   /**
    * Shows a section's expired entries, after its whole current list. The button goes away, so focus moves to where they
@@ -213,26 +215,21 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
   }
 
   /**
-   * A single's date field preset to @today, set to today or a later day, shows "<task> ist für heute eingetragen" (or
-   * "<field> <day> ist eingetragen") with Aufheben (UI.md 3). A past day no longer counts.
+   * The lines of a single's changes with an end that hold today, the newest start first (the one the website shows),
+   * with the lift the person may send (rule 4). A yearly change has no lift here: it would go for every year, so it is
+   * ended in the entry form (round Q-15).
    */
-  function todayFlag(key: string, brick: Brick, tasks: Task[]): TodayFlag | undefined {
-    const entry = singleOf(key)
-    if (!entry) return undefined
-    for (const t of tasks) {
-      if (t.kind !== 'edit' || !t.prefill) continue
-      for (const [field, token] of Object.entries(t.prefill)) {
-        const date = entry.data[field]
-        if (token === '@today' && brick.fields[field]?.type === 'date' && typeof date === 'string' && date >= s.today.value) return { task: t, entry, date, field: brick.fields[field]! }
+  function heldOf(sec: Section): HeldView[] {
+    const entry = sec.brick.kind === 'single' ? singleOf(sec.key) : undefined
+    const words = { t, format, currency: s.schema.value!.currency }
+    return [...(entry?.holding ?? [])].sort((a, b) => (a.from < b.from ? 1 : a.from > b.from ? -1 : 0)).map((h) => {
+      const lift = liftOf(h, s.today.value)
+      return {
+        id: h.id,
+        text: todayLine(h, sec.brick, s.today.value, s.main.value, words),
+        ...(h.lift && !h.yearly ? { lift: { label: t(lift.label), said: lift.said, ...(lift.question ? { question: t(lift.question) } : {}), ...(h.lift.task ? { task: h.lift.task } : {}) } } : {}),
       }
-    }
-    return undefined
-  }
-
-  /** The texts the person typed for a "today" task (e.g. the closing note), shown with its state. */
-  function flagTexts(brick: Brick, flag: { task: Task; entry: Entry }): string[] {
-    if (flag.task.kind !== 'edit') return []
-    return flag.task.fields.filter((f) => brick.fields[f]?.type === 'text').map((f) => textIn(flag.entry.data[f], s.main.value)).filter(Boolean)
+    })
   }
 
   // Each section's status line and whether it is due (sites.today): browser only, it reads all entries of the task
@@ -339,16 +336,16 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
   /** A read failed before it had data: the state is unknown (an error after data keeps the last state). */
   const loadError = computed(() => [statusRead, shownRead, ownRead, stoppedRead, ...(s.isManager.value ? [reviewRead] : [])].some((q) => !!q.error?.value && q.data.value === undefined))
   const views = computed<Record<string, View>>(() => Object.fromEntries(sections.value.map((sec): [string, View] => {
-    const status = statusOf(sec)
-    const flag = sec.brick.kind === 'single' ? todayFlag(sec.key, sec.brick, sec.tasks) : undefined
-    const flagIsHours = !!flag && flag.date === s.today.value && !!status?.hours
+    const held = heldOf(sec)
+    // A status line that a line of a change already says ("Heute geschlossen" and "Heute geschlossen · Krankheit") is
+    // not said twice.
+    const said = statusOf(sec)
+    const status = said && held.some((h) => h.text === said.text || h.text.startsWith(`${said.text} · `)) ? undefined : said
     const own = ownOf(sec.key)
     return [sec.key, {
       status,
       statusPending: statusRead.data.value === undefined && !loadError.value && canHaveLine(sec.brick),
-      flag,
-      flagIsHours,
-      flagTexts: flag && !flagIsHours ? flagTexts(sec.brick, flag) : [],
+      held,
       waiting: own.waiting,
       rejected: own.rejected,
       listing: listings.value[sec.key]!,
@@ -358,7 +355,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     }]
   })))
 
-  /** The areas that need doing, main and plan sections, schema order: "Fällig:" links in the verdict. */
+  /** The areas that need doing, schema order: "Fällig:" links in the verdict. */
   const dueKeys = computed(() => sections.value.filter((sec) => views.value[sec.key]!.due).map((sec) => sec.key))
   // Planned changes that did not go live stay a week; Convex does not re-run the query as time passes, so the cut is here.
   const waiting = computed(() => {
@@ -382,8 +379,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
 
   return {
     isTimed, withTasks, shownBricks, shownRead, entriesOf, singleOf,
-    sections, cards, views, listings, rowTarget, showExpired, expand, timing,
-    todayFlag, flagTexts,
+    sections, views, listings, rowTarget, showExpired, expand, timing,
     statusRead, stateOf, isDue, statusOf, reviewRead,
     ownRead, ownOf, ownLine, ownWhen, fixTask,
     openable, createTaskOf, localRows,

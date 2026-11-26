@@ -93,11 +93,12 @@ test('the Heute board moves to the new day at midnight in Vienna without a reloa
 })
 
 // Wrong behaviour caught: on a day the owner closed, the site still said "Heute sind wir ausgebucht.", showed today's
-// normal hours in the table and tagged today's lunch "Heute", so a guest read the house as open.
+// normal hours in the table, tagged today's lunch "Heute" or left out the reason, so a guest read the house as open.
 test('a closure today wins on the board, in the hours table and in the lunch week', async ({ page, request }) => {
   await request.get(`${platform}/__control?mode=closedToday`)
   await page.goto('/')
   await expect(page.locator('[data-test=status]')).toContainText('Heute geschlossen')
+  await expect(page.locator('[data-test=status] [data-test=note]')).toHaveText('Wasserrohrbruch')
   await expect(page.locator('[data-test=notice]').filter({ hasText: 'Heute sind wir ausgebucht.' })).toHaveCount(0)
   await expect(page.locator('.hours tr.today td')).toHaveText('Heute geschlossen')
   // On the weekend the lunch list is the coming week, without a row for today.
@@ -105,7 +106,7 @@ test('a closure today wins on the board, in the hours table and in the lunch wee
   if (!weekend) await expect(page.locator('[data-test=lunch][aria-current=date] .tag')).toHaveText('Heute geschlossen')
 })
 
-// Wrong behaviour caught: a day set in "Geschlossen am" for tomorrow was not announced until it was today.
+// Wrong behaviour caught: a closure entered for tomorrow was not announced until it was today.
 test('a closure set for tomorrow is announced on the board and in the hours table', async ({ page, request }) => {
   await request.get(`${platform}/__control?mode=closedTomorrow`)
   await page.goto('/')

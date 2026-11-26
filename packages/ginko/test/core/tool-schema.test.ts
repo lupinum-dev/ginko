@@ -59,9 +59,9 @@ describe('taskInputSchema', () => {
   })
 
   // Wrong behaviour caught: a new dish could be marked sold out or off the menu in the same call that creates it.
-  it('a create task with fields offers only those: a new dish has no sold-out day', () => {
-    const schema = taskInputSchema(bricks.menu!, { id: 'add', label: 'Neu', kind: 'create', fields: ['name', 'price', 'soldOutOn'] }, ctx)
-    expect(Object.keys(schema.properties)).toEqual(['name', 'price', 'soldOutOn'])
+  it('a create task with fields offers only those: a new dish offers sold out only when listed', () => {
+    const schema = taskInputSchema(bricks.menu!, { id: 'add', label: 'Neu', kind: 'create', fields: ['name', 'price', 'soldOut'] }, ctx)
+    expect(Object.keys(schema.properties)).toEqual(['name', 'price', 'soldOut'])
   })
 })
 

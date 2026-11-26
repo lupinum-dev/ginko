@@ -92,17 +92,23 @@ createServer((req, res) => {
     if (match[1] === 'restaurant') {
       const today = todayIn('Europe/Vienna')
       const data = (brick, id) => bundle.bricks[brick].items.find((item) => item.id === id).data
-      // `closedToday`: the owner closed today ("Heute geschlossen"), and the first notice ends today ("Heute sind wir ausgebucht.").
+      // The dated changes below take the form the platform's bundle sends (read from the server's bundle after the press):
+      // a change that holds today is laid over `data` and listed in `holding` with the normal values (`null` for a field
+      // the entry has not set); a coming one is in `upcoming`. A field outside `timeline.public` (a dish's `soldOut`) has
+      // only today's value in `data`.
+      const hours = bundle.bricks.hours
+      // `closedToday`: the owner pressed "Heute geschlossen" with a reason, and the first notice ends today ("Heute sind wir ausgebucht.").
       if (mode === 'closedToday') {
-        Object.assign(bundle.bricks.hours.data, { closedOn: today, closedNote: 'Wasserrohrbruch' })
+        hours.data.closed = true
+        hours.holding = [...(hours.holding ?? []), { data: { closed: true }, from: today, name: 'Wasserrohrbruch', normal: { closed: null }, until: today }]
         bundle.bricks.notices.items[0].data.until = today
       }
-      // `closedTomorrow`: "Geschlossen am" is set for tomorrow.
-      if (mode === 'closedTomorrow') Object.assign(bundle.bricks.hours.data, { closedOn: addDays(today, 1), closedNote: 'Wasserrohrbruch' })
-      // `availability`: Frittatensuppe is off the menu, the Schnitzel sold out today, the Martini-Gansl fully booked.
+      // `closedTomorrow`: the owner entered a closure for tomorrow ("Urlaub oder Ruhetag eintragen").
+      if (mode === 'closedTomorrow') hours.upcoming = [...(hours.upcoming ?? []), { data: { closed: true }, from: addDays(today, 1), name: 'Wasserrohrbruch', until: addDays(today, 1) }]
+      // `availability`: Frittatensuppe is off the menu, the Schnitzel sold out today ("Gericht heute aus"), the Martini-Gansl fully booked.
       if (mode === 'availability') {
         data('menu', 'menu-frittaten').onMenu = false
-        data('menu', 'menu-schnitzel').soldOutOn = today
+        data('menu', 'menu-schnitzel').soldOut = true
         data('events', 'martinigans').soldOut = true
       }
     }

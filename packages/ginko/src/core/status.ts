@@ -17,13 +17,11 @@ export interface RuleField { type: FieldType; rows?: string }
 export interface StatusRule<T = unknown> {
   /** The fields the brick must have, by name. */
   inputs: Readonly<Record<string, RuleField>>
-  /** The fields a collection named in `status.plans` must have. Without it, the rule takes no plans. */
-  plans?: Readonly<Record<string, RuleField>>
   /**
-   * The line on `today` (`YYYY-MM-DD`, the site's day) from the single's data and the live entries of its plans, and
-   * whether the section is due. Null: no line.
+   * The line on `today` (`YYYY-MM-DD`, the site's day) from the single's values of today (a dated change that holds is in
+   * them), and whether the section is due. Null: no line.
    */
-  today(data: Record<string, Json>, ctx: { today: string; plans: readonly Record<string, Json>[]; schema: Schema }): { line: T; due: boolean } | null
+  today(data: Record<string, Json>, ctx: { today: string; schema: Schema }): { line: T; due: boolean } | null
 }
 
 /** The rules a caller knows, by name. */
@@ -56,15 +54,14 @@ const WINDOW = 7
 
 /**
  * The status line of `brick` and whether its section is due (`due`), from the brick's entries (removed ones left out;
- * drafts count only for the drafts line). A single with `status: { rule }` asks the rule of that name in `rules`, with
- * `site.plans`: the live entries of the collection its status names. Due: entries end within 7 days, entries miss the
+ * drafts count only for the drafts line). A single with `status: { rule }` asks the rule of that name in `rules`. Due: entries end within 7 days, entries miss the
  * `missing` field, the next entry starts within 7 days with a required text empty in a site language, or the rule says
  * so.
  */
 export function brickStatus<R extends StatusRules>(
   brick: Brick,
   entries: readonly StatusEntry[],
-  site: { today: string; locales: readonly Locale[]; schema: Schema; plans?: readonly Record<string, Json>[] },
+  site: { today: string; locales: readonly Locale[]; schema: Schema },
   rules: R,
 ): { line: StatusLine<R> | null; due: boolean } {
   const { today, locales } = site
@@ -82,7 +79,7 @@ export function brickStatus<R extends StatusRules>(
   if ('rule' in status) {
     const rule = Object.hasOwn(rules, status.rule) ? rules[status.rule] : undefined
     const data = entries[0]?.data
-    const answer = rule && data ? rule.today(data, { today, plans: site.plans ?? [], schema: site.schema }) : null
+    const answer = rule && data ? rule.today(data, { today, schema: site.schema }) : null
     // `rule` is a key of `rules`, and `today` is what that rule answers: the line of exactly that rule.
     return answer ? { line: { kind: 'rule', rule: status.rule, today: answer.line } as RuleLine<R>, due: answer.due } : { line: null, due: false }
   }

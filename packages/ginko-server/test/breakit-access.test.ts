@@ -294,9 +294,9 @@ describe('2. staff (the cook) outside the grants', () => {
   })
 
   // Wrong behaviour caught: "Gericht hinzufügen" lists the fields it asks for, but a cook (or a crafted request) still
-  // writes any other field through it, such as the sold-out day.
+  // writes any other field through it, such as sold out.
   it.each([
-    ['soldOutOn', { soldOutOn: '2026-10-20' }],
+    ['soldOut', { soldOut: true }],
     ['onMenu: false (a defaulted field takes only its default)', { onMenu: false }],
   ])('entries.create through a create task with fields refuses %s, and takes the listed fields and the default', async (_label, extra) => {
     const s = await setup()
@@ -310,13 +310,13 @@ describe('2. staff (the cook) outside the grants', () => {
 
   // Wrong behaviour caught: "Gericht hinzufügen" lists fields, and the creator's later edit through it was cut to that
   // list too, so a cook could no longer take their own dish off the menu or mark it sold out (D1: the creator edits every field of it).
-  it('a cook who created a dish through a create task with fields still changes onMenu and soldOutOn on it', async () => {
+  it('a cook who created a dish through a create task with fields still changes onMenu and soldOut on it', async () => {
     const s = await setup()
     const dish = { category: 'starters', name: { de: 'Suppe' }, price: { amount: 700 }, allergens: [], veg: 'none' }
     const made = (await s.as.cook.mutation(api.entries.create, { publish: {}, site: 'restaurant', opId: opId(), task: 'menu.add', brick: 'menu', data: dish })) as { entry: Id<'entries'>; rev: number }
-    const code = await outcome(s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.add', entry: made.entry, baseRev: made.rev, fields: { onMenu: false, soldOutOn: '2026-10-20' } }))
+    const code = await outcome(s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.add', entry: made.entry, baseRev: made.rev, fields: { onMenu: false, soldOut: true } }))
     expect(code).toBe('ok')
-    expect((await s.t.run((ctx) => ctx.db.get(made.entry)))!.data).toMatchObject({ onMenu: false, soldOutOn: '2026-10-20' })
+    expect((await s.t.run((ctx) => ctx.db.get(made.entry)))!.data).toMatchObject({ onMenu: false, soldOut: true })
   })
 
   it('entries.create / duplicate / remove / restore / move refuse a cook without the matching task', async () => {
@@ -1072,10 +1072,8 @@ describe('7a. entries.save refuses wrong types, unknown fields and values over t
     ['allergens 5000 entries', { allergens: Array(5000).fill('A') }],
     ['veg outside the options', { veg: 'carnivore' }],
     ['description 501 characters', { description: { de: 'x'.repeat(501) } }],
-    ['soldOutOn impossible date', { soldOutOn: '2026-02-30' }],
-    ['soldOutOn month 13', { soldOutOn: '2026-13-01' }],
-    ['soldOutOn a word', { soldOutOn: 'tomorrow' }],
-    ['soldOutOn a number', { soldOutOn: 20261001 }],
+    ['soldOut a word', { soldOut: 'yes' }],
+    ['soldOut a number', { soldOut: 1 }],
     ['unknown field', { bogus: 1 }],
     ['unknown field with $', { $set: { name: 'x' } }],
     ['unknown field constructor', { constructor: 1 }],

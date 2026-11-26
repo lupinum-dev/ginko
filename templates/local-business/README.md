@@ -87,8 +87,8 @@ row with nothing to translate). `npm run check` reports a translation with a dif
 | On the site | File |
 |---|---|
 | Home page: name, one line about you, photo (optional, 16:9; without one the text takes the full width) | `content/home.md` (and `home.de.md`, which translates the alt text) |
-| Opening hours: the week, closures, public holidays | `content/hours.md`: `week` (each day `closed: true`, or `from1` and `to1`, and `from2` and `to2` for a break), `exceptions` (`when` with `from` and `to`, `reason`, `closed: true`; or `closed: false` with other times for those days), `holidays` (`closed`, `sunday` or `normal`); `hours.de.md` translates the reasons, row by row |
-| Other hours for a time of year or from a date | `content/hourPlans/<n>.<name>.md`: `label`, `from`, `to` (optional; without it the plan runs on with no end), `yearly` (`true`: the same dates every year; `false`: once), `week` (all seven days, like `week` in `hours.md`) |
+| Opening hours: the week, closures, public holidays | `content/hours.md`: `week` (each day `closed: true`, or `from1` and `to1`, and `from2` and `to2` for a break), `exceptions` (`when` with `from` and `to`, `reason`, and the other times for those days), `holidays` (`closed`, `sunday` or `normal`); `hours.de.md` translates the reasons, row by row; `$changes` holds the closures: `from`, `until` (the same day for one day), `name` (the reason, in the main language) and `set: { closed: true }` |
+| Other hours for a time of year or from a date | `$changes` in `content/hours.md`: `from`, `until` (optional; without it the new week holds from that day on), `yearly: true` (the same days every year; leave it out for once), `name`, and `set: { week: … }` with all seven days, like `week` above |
 | Phone hours, online booking, access, parking, public transport | `content/visit.md`: `phoneHours` (short, as people read it; parts separated by commas, `Mon–Fri 08:00–12:00, Mon–Thu also 14:00–17:00`), `bookingUrl` (optional: your booking page elsewhere), `access`, `parking`, `transit` |
 | Treatments or services | `content/services/<n>.<name>.md`: `title`, `summary`, `pricing` (`price` or `onRequest`, always one of the two), `price` (in euros, `65` or `12.50`, required with `pricing: price`), `duration` (minutes), `specs` (rows of `label` and `value`; `<name>.de.md` translates them row by row), `contact` (optional: the person of `content/people/` who gives the treatment, `people/anna-hofer`; the page says "Treated by Anna Hofer"), `image` (3:2; give every entry one, or none), the text |
 | The team | `content/people/<n>.<name>.md`: `name`, `role` (with the qualification), `bio`, `photo` (optional, 4:5; without one the site shows initials), `email` and `phone` (optional, only a person's own) |
@@ -106,14 +106,13 @@ row with nothing to translate). `npm run check` reports a translation with a dif
 today at 07:30", "Closed today" with the reason), the week with today marked, the footer of every page and the
 opening hours search engines read. Public holidays come from `country` in `ginko.config.ts` (`AT`: the Austrian
 holidays); with `holidays: closed` they show as closures, like your own. The list of closures shows the next 90 days,
-and leaves out a public holiday on a day you are closed anyway. To close on a single day, add it to `exceptions` with
-the same `from` and `to`. Times use 24 hours (`'07:30'`).
+and leaves out a public holiday on a day you are closed anyway. To close on some days, add a change to `$changes` in
+`hours.md` with `set: { closed: true }` (the same `from` and `until` for one day). Times use 24 hours (`'07:30'`).
 
-A plan from `content/hourPlans/` replaces the whole week for its dates, so it lists all seven days; to add Saturday
-hours, copy the week of `hours.md` and change Saturday. When two plans cover the same day, the one with the later `from`
-date wins. A yearly plan counts with the `from` in its file, not with this year's date. So new hours that start after
-that date win over the yearly plan every year after. To keep both, move the yearly plan's `from` to the same day and
-month in the year the new hours start, or give the new plan a `to`.
+A season (a change with `week` and `until`) replaces the whole week for its days, so it lists all seven days; to add
+Saturday hours, copy the week of `hours.md` and change Saturday. While a season runs it wins over new hours from a date
+(a change with `week` and no `until`); after its last day the new hours apply. When two seasons cover the same day, the
+one that started later wins.
 
 **Prices.** Every treatment says how it is priced: `pricing: price` with a `price`, or `pricing: onRequest` (the home
 visits). The page shows the price in the visitor's language ("€65", "€ 65"), and search engines get the same price; an
@@ -211,7 +210,6 @@ Links in the content name pages by their key (`[how to find us]($page.contact)`)
 | Questions and answers | `content/faq/`, the `faq` brick and `pages.faq`, `faq` in `segments` of `app/routes.ts`, its `nav` item, in `app/pages/index.vue` the "Questions" section and its script lines (`useGinko('faq')` and `faqItems`), `app/pages/faq.vue`, `app/components/block/Faq.vue`, `app/components/ui/accordion/`, the `faq` keys in `i18n/<language>.json`, `"faq"` in `ginko.features` |
 | Photos | `content/gallery.md` and `content/gallery.*.md`; in `ginko.config.ts` the `gallery` brick and `gallery` in the `@lupinum/ginko/patterns` import; in `app/pages/contact.vue` "The practice" section and its script lines (`useGinko('gallery')` and `images`); `app/components/block/Gallery.vue`, `app/components/site/Lightbox.vue`, `i18n/gallery/`, the `contact.practice` key in `i18n/<language>.json`, `"gallery"` in `package.json` → `ginko.features` |
 | Opening hours | not on its own: the home page, the contact page and the footer are built around them. Without fixed hours ("by appointment only"), keep the feature and mark every day `closed: true`, then remove `<HoursToday />` and the hours sections from `app/pages/index.vue` and `app/pages/contact.vue`, the `openingHoursJsonLd` part of the home page's `usePageSeo`, and `app/components/site/FooterStatus.vue` (else every footer says "Closed today") |
-| Hours from a date | `content/hourPlans/`, the `hourPlans` brick, its import and `plans: 'hourPlans'` of the `hours` brick in `ginko.config.ts`, in `app/composables/useHours.ts` the `useGinko('hourPlans')` line (then `plans` is an empty list: `computed<HourPlan[]>(() => [])`) |
 | Notices | `content/notices/`, the `notices` brick, `<SiteNotice />` in `app/layouts/default.vue`, `app/components/site/Notice.vue` |
 | A language | see "Add or remove a language" |
 | Dark mode | `<SiteThemeToggle />` in `app/components/site/Header.vue`, `app/components/site/ThemeToggle.vue`, and `@nuxtjs/color-mode` with its `colorMode` options in `nuxt.config.ts` and `package.json` |
@@ -225,7 +223,7 @@ Links in the content name pages by their key (`[how to find us]($page.contact)`)
 - [ ] The sample phone numbers and emails are replaced: they reach nobody (the numbers start their local part
       with 0, the emails end in .example), so a forgotten one fails quietly.
 - [ ] `content/hours.md` has your week, your closures for the coming months and your rule for public holidays;
-      `content/hourPlans/` only holds hours you really use.
+      its `$changes` only hold closures and seasons you really have.
 - [ ] Every treatment has your price or `pricing: onRequest`, and the price labels fit your VAT (`vat` in
       `app/app.config.ts`).
 - [ ] `content/visit.md` has your phone hours and your directions; the FAQ states your real cancellation rule.
