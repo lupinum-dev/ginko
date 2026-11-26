@@ -259,6 +259,22 @@ describe('the pick list reads `listing`', () => {
     expect(wrapper.findAll('li').map((li) => li.text())).toEqual(['Mit Vanilleeis', 'Mit Reis'])
     wrapper.unmount()
   })
+
+  // Rule 3 of slice 6 in the pick list (lead's ruling). Wrong behaviour caught: "Gericht heute aus" offers a dish that
+  // is out today already (the server refuses the press), or hides it so nobody can tell why it is missing.
+  test('a today-only task shows a dish that is out today as out, without offering it', () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true }
+    const today = '2026-10-15'
+    const out = { ...entries[0]!, holding: [{ id: 'c1', from: today, until: today, values: { soldOut: true } }] }
+    const wrapper = mount(PickSheet, { props: { brick: dishes, task: dishes.tasks!.find((t) => t.id === 'soldOut')!, entries: [out, entries[1]!] as never, main: 'de' } })
+    const rows = wrapper.findAll('li')
+    expect(rows.map((li) => [li.text().replace(/\s+/g, ' '), li.find('button').exists()])).toEqual([['LinsencurryAus', false], ['Strudel6,90 €', true]])
+    wrapper.unmount()
+    // Another task offers it as before.
+    const price = mount(PickSheet, { props: { brick: dishes, task: dishes.tasks!.find((t) => t.id === 'price')!, entries: [out] as never, main: 'de' } })
+    expect(price.find('li button').exists()).toBe(true)
+    price.unmount()
+  })
 })
 
 // Wrong behaviour caught: a rare task started from the "⋯" menu left the focus on <body> when its sheet closed, so
