@@ -29,7 +29,7 @@ test.each<[string, Record<string, string[] | '*'>, Record<string, number>, Recor
     hours: { buttons: ['Heute geschlossen', 'Urlaub oder Ruhetag eintragen', 'Saisonzeiten eintragen', 'Neue Öffnungszeiten ab …', 'Andere Zeiten an einzelnen Tagen', 'Öffnungszeiten an Feiertagen'], more: [] },
     notices: { buttons: ['Heute ausgebucht', 'Hinweis hinzufügen'], more: [] },
     lunch: { buttons: ['Mittagsmenü dieser Woche', 'Nächste Woche eintragen'], more: [] },
-    menu: { buttons: ['Gericht heute aus', 'Gericht bearbeiten', 'Preis ändern', 'Saisongericht', 'Gericht hinzufügen', 'Aktionspreis', 'Heute nicht auf der Karte'], more: ['Gericht entfernen'] },
+    menu: { buttons: ['Gericht heute aus', 'Gericht bearbeiten', 'Preis ändern', 'Saisongericht', 'Gericht hinzufügen', 'Aktionspreis'], more: ['Gericht entfernen'] },
     events: { buttons: ['Veranstaltung hinzufügen', 'Veranstaltung ausgebucht'], more: [] },
     gallery: { buttons: ['Fotos bearbeiten'], more: [] },
   }],

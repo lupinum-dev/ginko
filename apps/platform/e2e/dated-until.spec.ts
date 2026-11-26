@@ -1,5 +1,5 @@
-// A change with an end (slice 3): "Aktionspreis" for some days and "Heute nicht auf der Karte" for today, as the owner
-// sets them, at 390 and 1440 px. What the website shows is read from the local bundle (`shownDish`); the stored entry
+// A change with an end (slice 3): "Aktionspreis" for some days as the owner sets it, and "Gericht heute aus" for today
+// as service staff press it (slice 6), at 390 and 1440 px. What the website shows is read from the local bundle (`shownDish`); the stored entry
 // (`onlinePrice`) keeps the normal value, because an exception is never written into the entry.
 // The start and end runs on a later day are covered by the server tests (dated-until.test.ts): no clock override here.
 import { addDays, todayIn } from '@lupinum/ginko/internal'
@@ -8,6 +8,7 @@ import { STATE } from './global-setup'
 import { onlinePrice, openQuick, resetContent, shownDish, storedDish } from './local'
 
 const DISH = 'Kürbisrisotto'
+const SITE = 'http://localhost:3000'
 const today = () => todayIn('Europe/Vienna')
 const fmt = (day: string, o: Intl.DateTimeFormatOptions) => new Date(`${day}T12:00:00Z`).toLocaleDateString('de', { ...o, timeZone: 'UTC' })
 /** "26. Nov.": the days in the button and the hint. */
@@ -92,20 +93,52 @@ test('"Jetzt beenden" in Alles bearbeiten asks first, then the normal price is b
   expect(onlinePrice(DISH)).toBe(normal)
 })
 
-// Wrong behaviour caught: the today-only task asked for days or a second confirmation, wrote "off" into the entry (so the
-// dish stays off tomorrow), or did not take the dish off the website today.
-test('"Heute nicht auf der Karte" takes the dish off today with one labelled press and keeps it on the menu in the entry', async ({ page }) => {
-  const sheet = await openTask(page, 'Heute nicht auf der Karte')
-  await expect(sheet.locator('#sheet-starts-on')).toHaveCount(0)
-  await expect(sheet.locator('#sheet-until')).toHaveCount(0)
-  await expect(sheet.locator('[data-test="today-only"]')).toBeVisible()
-  await sheet.getByRole('button', { name: 'Für heute veröffentlichen' }).click()
-  await expect(toast(page)).toBeVisible()
-  await expect(sheet).toHaveCount(0)
-  await expect.poll(() => shownDish(DISH)?.data.onMenu).toBe(false)
-  expect(shownDish(DISH)?.holding).toBeUndefined()
-  // The stored entry stays on the menu: the seed leaves `onMenu` out, which means true (the preset's default).
-  expect(storedDish(DISH)?.onMenu ?? true).toBe(true)
+// Browser test 4 of slice 6, as service staff who hold only "Gericht heute aus". Wrong behaviour caught: the press asked
+// for days or a second confirmation, wrote "out" into the entry (so the dish stays out tomorrow), did not mark the dish
+// on the page, offered the dish again for the same press, or left a wrong tap in place ("Aufheben" in the list).
+test.describe('Service', () => {
+  test.use({ storageState: STATE.service })
+
+  test('"Gericht heute aus": pick the dish, one press, the page marks it, the entry stays as it was; "Aufheben" in the list lifts it', async ({ page, browser }) => {
+    const sheet = await openTask(page, 'Gericht heute aus')
+    await expect(sheet.locator('#sheet-starts-on')).toHaveCount(0)
+    await expect(sheet.locator('#sheet-until')).toHaveCount(0)
+    await expect(sheet.locator('[data-test="today-only"]')).toBeVisible()
+    await sheet.getByRole('button', { name: 'Für heute veröffentlichen' }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect.poll(() => shownDish(DISH)?.data.soldOut).toBe(true)
+    expect(storedDish(DISH)?.soldOut ?? false).toBe(false)
+
+    const site = await browser.newPage()
+    await expect(async () => {
+      await site.goto(`${SITE}/speisekarte`)
+      await expect(site.locator('.dish', { hasText: DISH }).locator('[data-test="sold-out"]')).toBeVisible()
+    }).toPass({ timeout: 30_000 })
+    await site.close()
+
+    // Rule 3: the same press is not offered again for this dish today; rule 4: the one who made it may lift it. The
+    // keyboard path: Tab from the search reaches "Aufheben", Enter presses it once.
+    await openQuick(page)
+    await page.getByRole('button', { name: 'Gericht heute aus' }).click()
+    await page.getByRole('searchbox').fill('risotto')
+    // The dish's pick button (its name with the price); "<dish>: aufheben" is not one.
+    const offered = page.locator('button[data-entry]', { hasText: DISH })
+    await expect(page.locator('[data-test="pick-done"]', { hasText: DISH })).toBeVisible()
+    await expect(offered).toHaveCount(0)
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: `${DISH}: aufheben` })).toBeFocused()
+    await page.keyboard.press('Enter')
+    // The row is offered again and has the focus; the website shows the dish as usual.
+    await expect(offered).toBeFocused()
+    await expect.poll(() => shownDish(DISH)?.data.soldOut ?? false).toBe(false)
+    const after = await browser.newPage()
+    await expect(async () => {
+      await after.goto(`${SITE}/speisekarte`)
+      await expect(after.locator('.dish', { hasText: DISH })).toBeVisible()
+      await expect(after.locator('.dish', { hasText: DISH }).locator('[data-test="sold-out"]')).toHaveCount(0)
+    }).toPass({ timeout: 30_000 })
+    await after.close()
+  })
 })
 
 // Wrong behaviour caught (number 5): the answer to a conflict saved the offer, or saved it without a day; after the

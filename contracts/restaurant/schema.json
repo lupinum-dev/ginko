@@ -1091,23 +1091,6 @@
             "from": "ask",
             "until": "ask"
           }
-        },
-        {
-          "id": "offToday",
-          "label": {
-            "de": "Heute nicht auf der Karte",
-            "en": "Not on the menu today"
-          },
-          "kind": "edit",
-          "pick": true,
-          "fields": [],
-          "when": {
-            "from": "@today",
-            "until": "@today"
-          },
-          "set": {
-            "onMenu": false
-          }
         }
       ],
       "timeline": {

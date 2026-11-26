@@ -134,7 +134,7 @@ export const isPrefillToken = (value: unknown): value is PrefillToken => PREFILL
  * but the slug and the plan of a planned change. The release check wants every required field without a default
  * (and not a slug) in `fields` or in the prefill. `when` on an `edit` task says whether its form asks from which day the
  * values hold, and until which day (`TaskWhen`). `set` on an `edit` task gives fields fixed values that every save of
- * the task writes, such as `{ onMenu: false }` for "Heute nicht auf der Karte"; a field is either in `fields` or in `set`.
+ * the task writes, such as `{ soldOut: true }` for "Gericht heute aus"; a field is either in `fields` or in `set`.
  */
 export type Task<F extends Fields = Fields> =
   | { id: string; label: Label; kind: 'edit'; fields: readonly (keyof F & string)[]; pick?: boolean; prefill?: Prefill<F>; needsApproval?: boolean; when?: TaskWhen; set?: TaskSet<F> }

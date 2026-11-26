@@ -1,5 +1,5 @@
 // Local demo: resets the restaurant site in the LOCAL Convex backend to the contract corpus and
-// prints invite links for the owner and the cook (SPEC 13 roles). Run after `pnpm local:dev` created the site:
+// prints invite links for the owner, the cook and the service staff (SPEC 13 roles). Run after `pnpm local:dev` created the site:
 //   node --experimental-strip-types scripts/seed-local.ts            (content, members and invites)
 //   node --experimental-strip-types scripts/seed-local.ts --content  (content only; members stay)
 //   ... --many menu=140   adds 140 copies of the brick's first corpus entry, each with its own name and a long
@@ -55,6 +55,8 @@ if (many !== -1) {
 const people = [
   { email: 'wirtin@example.test', role: 'owner', grants: [] },
   { email: 'koch@example.test', role: 'staff', grants: ['menu.edit', 'menu.price', 'menu.add', 'menu.remove', 'lunch.thisWeek'] },
+  // Service staff: only "Gericht heute aus" (browser test 4 of slice 6).
+  { email: 'service@example.test', role: 'staff', grants: ['menu.soldOut'] },
 ]
 const args = process.argv.includes('--content') ? { site: 'restaurant', corpus } : { site: 'restaurant', corpus, people }
 const out = execFileSync('npx', ['convex', 'run', 'seed:reset', JSON.stringify(args)], { cwd: server, encoding: 'utf8' })

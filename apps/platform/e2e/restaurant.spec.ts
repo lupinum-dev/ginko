@@ -7,6 +7,21 @@ import { codeFor, onlinePrice, openQuick, resetContent, serverDir } from './loca
 const today = () => todayIn('Europe/Vienna')
 const asOwner = { storageState: STATE.owner }
 const asCook = { storageState: STATE.cook }
+const SITE = 'http://localhost:3000'
+// Made-up texts of slice 6's browser tests; the season's name is not the demo's own "Winterzeiten", so its line is ours.
+const REASON = 'Geschlossene Gesellschaft'
+const SEASON = 'Probezeiten'
+const CLOSURE = 'Betriebsurlaub'
+// The site formats German as its de-AT ("4. Jänner"). A sheet's button is matched by its form: its days are
+// dated-until.spec's and dated-yearly.spec's job.
+const fmt = (day: string, o: Intl.DateTimeFormatOptions) => new Date(`${day}T12:00:00Z`).toLocaleDateString('de-AT', { ...o, timeZone: 'UTC' })
+/** "26. November": a day on the site. */
+const dayMonth = (day: string) => fmt(day, { day: 'numeric', month: 'long' })
+/** Reloads the site until `check` passes: the local site reads the new bundle after the save. */
+const onSite = (site: Page, check: () => Promise<void>) => expect(async () => {
+  await site.goto(SITE)
+  await check()
+}).toPass({ timeout: 30_000 })
 
 test.beforeEach(() => resetContent())
 
@@ -42,30 +57,89 @@ test.describe('Wirtin', () => {
     await expect(notice(page, 'Heute sind wir ausgebucht.')).toHaveCount(before)
   })
 
-  test('2. "Heute geschlossen" with a reason shows the state, and Aufheben ends it; a closure for tomorrow stays when reopened', async ({ page }) => {
+  // Browser test 1 of slice 6. Wrong behaviour caught: the press asked for days, the reason did not reach the page or
+  // Today, or "Aufheben" left the page closed.
+  test('2. "Heute geschlossen" with a reason: one press closes the page with the reason, Today shows the line, Aufheben brings the hours back', async ({ page, browser }) => {
+    const site = await browser.newPage()
+    await site.goto(SITE)
+    const hoursToday = await site.locator('.hours tr.today td').textContent()
+
     await openQuick(page)
     await page.getByRole('button', { name: 'Heute geschlossen' }).click()
-    await expect(page.getByLabel('Geschlossen am')).toHaveValue(today())
-    await page.getByLabel('Grund für die Gäste').fill('Geschlossene Gesellschaft')
-    await page.getByRole('button', { name: 'Veröffentlichen', exact: true }).click()
-    // Today's hours line stands in for the flag sentence and names the reason once (TEMPLATES.md §7.1, D46).
-    const closedToday = page.getByText('Heute geschlossen · Geschlossene Gesellschaft', { exact: true })
-    await expect(closedToday).toBeVisible()
-    await expect(page.getByText('Geschlossene Gesellschaft')).toHaveCount(1)
-    await page.getByRole('button', { name: 'Aufheben' }).click()
-    await expect(closedToday).toHaveCount(0)
+    const sheet = page.getByRole('dialog')
+    await expect(sheet.locator('[data-test="today-only"]')).toBeVisible()
+    await expect(sheet.locator('#sheet-starts-on')).toHaveCount(0)
+    await sheet.getByLabel('Grund').fill(REASON)
+    await sheet.getByRole('button', { name: 'Für heute veröffentlichen' }).click()
+    await expect(sheet).toHaveCount(0)
+    const line = page.locator('[data-test="dated-today"]').filter({ hasText: REASON })
+    await expect(line.locator('[data-test="dated-today-text"]')).toHaveText(`Heute geschlossen · ${REASON}`)
+    await onSite(site, async () => {
+      await expect(site.locator('[data-test=status] [data-test=note]')).toHaveText(REASON)
+    })
 
-    // Tomorrow: the state names the day, and reopening the task keeps tomorrow instead of closing today.
-    await page.getByRole('button', { name: 'Heute geschlossen' }).click()
-    await page.getByRole('button', { name: 'Morgen' }).click()
-    await page.getByRole('button', { name: 'Veröffentlichen', exact: true }).click()
-    await expect(page.getByText(/Geschlossen am .+ ist eingetragen\./)).toBeVisible()
-    await page.getByRole('button', { name: 'Heute geschlossen' }).click()
-    await expect(page.getByLabel('Geschlossen am')).toHaveValue(addDays(today(), 1))
-    // The sheet's own X: the save toast's "Meldung schließen" is still on screen.
-    await page.getByRole('dialog').getByRole('button', { name: 'Schließen', exact: true }).click()
-    await page.getByRole('button', { name: 'Aufheben' }).click()
-    await expect(page.getByText(/Geschlossen am .+ ist eingetragen\./)).toHaveCount(0)
+    await line.getByRole('button', { name: 'Aufheben' }).click()
+    await expect(line).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Heute geschlossen' })).toBeVisible()
+    await onSite(site, async () => {
+      await expect(site.getByText(REASON)).toHaveCount(0)
+      await expect(site.locator('.hours tr.today td')).toHaveText(hoursToday!)
+    })
+    await site.close()
+  })
+
+  // Browser test 2 of slice 6. Wrong behaviour caught: a season that starts later changed today's hours, was not
+  // announced, or lost its name or days on the page.
+  test('28. a season with a name, every year: the page names it with its days and its hours, today keeps its hours', async ({ page, browser }) => {
+    const [from, until] = [addDays(today(), 20), addDays(today(), 60)]
+    const site = await browser.newPage()
+    await site.goto(SITE)
+    const hoursToday = await site.locator('.hours tr.today td').textContent()
+
+    await openQuick(page)
+    await page.getByRole('button', { name: 'Saisonzeiten eintragen' }).click()
+    const sheet = page.getByRole('dialog')
+    await sheet.locator('#sheet-starts-on').fill(from)
+    await sheet.locator('#sheet-until').fill(until)
+    await sheet.locator('#sheet-yearly').click()
+    await sheet.locator('#sheet-name').fill(SEASON)
+    await sheet.locator('[data-row="sa"]').getByRole('textbox', { name: /^Schließt um/ }).fill('20:45')
+    await sheet.getByRole('button', { name: /^Jedes Jahr .+ bis .+ veröffentlichen$/ }).click()
+    await expect(sheet).toHaveCount(0)
+
+    await onSite(site, async () => {
+      const plan = site.locator('.hours .plan').filter({ hasText: SEASON })
+      await expect(plan.locator('h3')).toContainText(dayMonth(from))
+      await expect(plan.locator('h3')).toContainText(dayMonth(until))
+      await expect(plan.locator('tr', { hasText: 'Samstag' })).toContainText('20:45')
+    })
+    await expect(site.locator('.hours tr.today td')).toHaveText(hoursToday!)
+    await site.close()
+  })
+
+  // Browser test 3 of slice 6. Wrong behaviour caught: a closure for days ahead closed the page today, showed a line on
+  // Today before its first day, or was not announced.
+  test('29. a closure for days ahead: the page announces it, Today shows no line before its first day', async ({ page, browser }) => {
+    const [from, until] = [addDays(today(), 5), addDays(today(), 7)]
+    const site = await browser.newPage()
+    await site.goto(SITE)
+    const hoursToday = await site.locator('.hours tr.today td').textContent()
+
+    await openQuick(page)
+    await page.getByRole('button', { name: 'Urlaub oder Ruhetag eintragen' }).click()
+    const sheet = page.getByRole('dialog')
+    await sheet.locator('#sheet-starts-on').fill(from)
+    await sheet.locator('#sheet-until').fill(until)
+    await sheet.locator('#sheet-name').fill(CLOSURE)
+    await sheet.getByRole('button', { name: /^Für .+ bis .+ veröffentlichen$/ }).click()
+    await expect(sheet).toHaveCount(0)
+
+    await onSite(site, async () => {
+      await expect(site.locator('.board .closure').filter({ hasText: `(${CLOSURE})` })).toContainText(dayMonth(until))
+    })
+    await expect(site.locator('.hours tr.today td')).toHaveText(hoursToday!)
+    await expect(page.locator('[data-test="dated-today"]').filter({ hasText: CLOSURE })).toHaveCount(0)
+    await site.close()
   })
 
   test('3. this week\'s lunch starts from last week, and a changed dish asks for its allergens', async ({ page }) => {
@@ -204,11 +278,11 @@ test.describe('Wirtin', () => {
 
   // Wrong behaviour caught (WS-6): a long reason widened its card past the sheet, which then scrolled sideways and cut
   // off the arrows, the remove button and the edge of "Grund".
-  test('27. a long reason in "Betriebsurlaub und Ausnahmen" keeps the row inside the sheet', async ({ page }) => {
+  test('27. a long reason in "Andere Zeiten an einzelnen Tagen" keeps the row inside the sheet', async ({ page }) => {
     await openQuick(page)
-    await page.getByRole('button', { name: 'Betriebsurlaub und Ausnahmen', exact: true }).click()
+    await page.getByRole('button', { name: 'Andere Zeiten an einzelnen Tagen', exact: true }).click()
     const sheet = page.locator('dialog[open]')
-    await sheet.getByRole('button', { name: 'Ausnahme hinzufügen' }).click()
+    await sheet.getByRole('button', { name: 'Andere Zeiten hinzufügen' }).click()
     const row = sheet.locator('[data-row]').last()
     await row.getByLabel('Grund').fill('Betriebsurlaub – die Küche bleibt bis zum 17. November geschlossen, ab dem 18. November sind wir mit der neuen Herbstkarte, dem Mittagstisch und den Abenden auf der Terrasse wieder für euch da.')
     const remove = row.getByRole('button', { name: /entfernen$/ })
@@ -328,9 +402,9 @@ test.describe('Übersetzen in Listen (Astra 11)', () => {
 
   // Wrong behaviour caught (WD-4, F6): a quick task stored German only, so the English site showed the German reason;
   // the English view could also remove or add rows, which belong to the main language.
-  test('18. an English reason typed in the "Betriebsurlaub und Ausnahmen" sheet is saved next to the German one', async ({ page }) => {
+  test('18. an English reason typed in the "Andere Zeiten an einzelnen Tagen" sheet is saved next to the German one', async ({ page }) => {
     await openQuick(page)
-    await page.getByRole('button', { name: 'Betriebsurlaub und Ausnahmen', exact: true }).click()
+    await page.getByRole('button', { name: 'Andere Zeiten an einzelnen Tagen', exact: true }).click()
     const sheet = page.locator('dialog[open]')
     const first = sheet.locator('[data-row]').first()
     const german = await first.getByLabel('Grund').inputValue()
@@ -341,7 +415,7 @@ test.describe('Übersetzen in Listen (Astra 11)', () => {
     await expect(toast(page)).toContainText('Veröffentlicht')
 
     await page.goto('/s/restaurant/all/hours', { waitUntil: 'networkidle' })
-    const row = page.getByRole('group', { name: 'Betriebsurlaub und Ausnahmen' }).locator('[data-row]').first()
+    const row = page.getByRole('group', { name: 'Andere Zeiten an einzelnen Tagen' }).locator('[data-row]').first()
     await expect(row.getByLabel('Grund')).toHaveValue(german)
     await page.getByRole('button', { name: 'Englisch' }).click()
     await expect(row.getByLabel('Grund')).toHaveValue('Winter holidays')
@@ -351,6 +425,7 @@ test.describe('Übersetzen in Listen (Astra 11)', () => {
 test.describe('Koch', () => {
   test.use(asCook)
 
+  // Browser test 5 of slice 6: the cook holds no `hours.closedToday`, so Today offers no "Heute geschlossen".
   test('5. sees only his tasks: no "Heute geschlossen", no Team', async ({ page }) => {
     await openQuick(page)
     await expect(page.getByRole('button', { name: 'Preis ändern' })).toBeVisible()
@@ -501,9 +576,9 @@ test.describe('Gleichzeitig (Astra phase 8)', () => {
   })
 
   test('24. both add a row to the same list; the conflict names both rows and "Beides behalten" saves both', async ({ page, browser }) => {
-    const exceptions = (p: Page) => p.getByRole('group', { name: 'Betriebsurlaub und Ausnahmen' })
+    const exceptions = (p: Page) => p.getByRole('group', { name: 'Andere Zeiten an einzelnen Tagen' })
     const addException = async (p: Page, reason: string, from: string) => {
-      await exceptions(p).getByRole('button', { name: 'Ausnahme hinzufügen' }).click()
+      await exceptions(p).getByRole('button', { name: 'Andere Zeiten hinzufügen' }).click()
       const row = exceptions(p).locator('[data-row]').last()
       await row.getByLabel('von', { exact: true }).fill(from)
       await row.getByLabel('Grund').fill(reason)
