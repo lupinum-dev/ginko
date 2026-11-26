@@ -103,7 +103,7 @@
     "actionIdInvalid": "El ID de la acción no es válido (máximo 64 caracteres: letras, dígitos, _ y -).",
     "actionReusedWithOtherContent": "Esta acción ya se ejecutó con otro contenido.",
     "versionInvalid": "El valor de la versión no es válido.",
-    "needsApprovalProposeAgain": "Esto necesita un sí aquí. Pide el cambio de nuevo.",
+    "needsApprovalProposeAgain": "Esto necesita un sí aquí. Envía una solicitud en su lugar.",
     "agentUndoNeedsReview": "Este sitio revisa los cambios de la IA, así que deshacer no está disponible. Usa ginko_revert para pedir la versión anterior.",
     "proposalTooLarge": "Esta solicitud es demasiado grande.",
     "tooManyOpenProposals": "Ya hay {openMax} solicitudes esperando un sí. Espera a que se respondan algunas.",
@@ -305,13 +305,13 @@
     "publishStoppedInvalid": "“{title}” no se publicó: {count, plural, one {el campo {fields} falta o no es válido} other {los campos {fields} faltan o no son válidos}}.",
     "publishStoppedFailed": "“{title}” no se publicó: se produjo un error al publicarla.",
     "published": "Se publicó “{title}”",
-    "publishedDue": "Se publicó “{title}” (según lo programado)",
-    "publishedLate": "Se publicó “{title}” de inmediato (la hora programada ya había pasado al decir que sí)",
+    "publishedDue": "Se publicó “{title}” (según lo planificado)",
+    "publishedLate": "Se publicó “{title}” de inmediato (la hora planificada ya había pasado al decir que sí)",
     "scheduled": "“{title}”: planificado para el {at, date, ::MMMd}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}",
     "unpublishProposal": "Quitar “{title}” de la web",
     "unscheduleProposal": "“{title}”: cancelar el plan",
     "unpublished": "Se quitó “{title}” de la web",
-    "unscheduled": "“{title}”: programación cancelada",
+    "unscheduled": "“{title}”: plan cancelado",
     "reordered": "Orden cambiado en “{label}”",
     "release": "Actualización {commit}",
     "stateDraft": "Borrador",
@@ -324,7 +324,7 @@
     "staleChanged": "Alguien ha cambiado esto mientras tanto. Pide el cambio de nuevo.",
     "staleAlreadyLive": "Esta entrada ya está en línea.",
     "staleAlreadyDraft": "Esta entrada ya es un borrador.",
-    "staleTimeGone": "Esta solicitud quería quitar una hora planificada. Esa hora ya no existe.",
+    "staleTimeGone": "Esta solicitud quería cancelar un plan. Ese plan ya no existe.",
     "staleApproverNotAllowed": "Quien dijo que sí ya no tiene permiso para hacerlo.",
     "staleNoLonger": "Esto ya no es posible.",
     "staleRefused": "{why} Pide el cambio de nuevo.",
@@ -340,10 +340,10 @@
     "publishChangesProposal": "Publicar cambios en “{title}”: {fields}",
     "publishChangesProposalScheduled": "Publicar cambios en “{title}” ({fields}), planificado para el {at, date, ::MMMd}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}",
     "publishedChanges": "Cambios en “{title}” publicados: {fields}",
-    "publishedChangesDue": "Cambios en “{title}” publicados (programado): {fields}",
-    "publishedChangesLate": "Cambios en “{title}” publicados de inmediato (la hora programada ya había pasado al decir que sí): {fields}",
+    "publishedChangesDue": "Cambios en “{title}” publicados (según lo planificado): {fields}",
+    "publishedChangesLate": "Cambios en “{title}” publicados de inmediato (la hora planificada ya había pasado al decir que sí): {fields}",
     "changesScheduled": "Cambios en “{title}”: planificados para el {at, date, ::MMMd}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}",
-    "changesUnscheduled": "Cambios en “{title}”: programación cancelada",
+    "changesUnscheduled": "Cambios en “{title}”: plan cancelado",
     "requestReopened": "Solicitud para “{title}” abierta de nuevo: tenía un sí para el {at, date, ::MMMd}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. Quien puede decir que sí responde de nuevo.",
     "changesDiscarded": "Cambios sin publicar en “{title}” descartados",
     "changesPublishStopped": "Los cambios en “{title}” no se publicaron: {why}",
@@ -411,12 +411,12 @@
       "viaAiUnnamed": "(vía IA)"
     },
     "notLive": {
-      "subject": "No se publicó: un cambio programado para {site}",
-      "text": "Hola:\n\nun cambio que programaste para “{site}” no se publicó porque ya no encaja:\n\n{what}\n\nEl motivo está en el historial: {path}\n"
+      "subject": "No se publicó: un cambio planificado para {site}",
+      "text": "Hola:\n\nun cambio que planificaste para “{site}” no se publicó porque ya no encaja:\n\n{what}\n\nEl motivo está en el historial: {path}\n"
     },
     "stopped": {
       "subject": "“{title}” no se publicó",
-      "text": "Hola:\n\ntu entrada estaba programada para el {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. No se publicó porque {because}\n\nLa entrada está a salvo. Corrígela y luego publícala o dale un nuevo día.\n\nAbrir la entrada: {path}\n"
+      "text": "Hola:\n\ntu entrada estaba planificada para el {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. No se publicó porque {because}\n\nLa entrada está a salvo. Corrígela y luego publícala o dale un nuevo día.\n\nAbrir la entrada: {path}\n"
     },
     "rejected": {
       "subject": "No a tu cambio para {site}",
@@ -461,6 +461,6 @@
     "closed": "Cerrado hoy",
     "closedBecause": "Cerrado hoy · {reason}",
     "hoursUnknown": "No hay horario de apertura para hoy.",
-    "drafts": "{drafts, plural, one {# borrador} other {# borradores}} · {scheduled} programados"
+    "drafts": "{drafts, plural, one {# borrador} other {# borradores}} · {scheduled} planificados"
   }
 }

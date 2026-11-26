@@ -258,7 +258,7 @@ describe('approving', () => {
     await s.ownerPrice(s.saibling, 1500)
     await s.as.owner.mutation(api.proposals.approve, { proposal })
     expect(await s.as.owner.query(api.proposals.get, { site: 'restaurant', proposal })).toMatchObject({
-      status: 'stale', reason: 'Inzwischen hat jemand das geändert. Bitte frag die Änderung neu an.', reasonMsg: { key: 'history.staleChanged' },
+      status: 'stale', reason: 'Inzwischen hat jemand das geändert. Bitte stell die Anfrage neu.', reasonMsg: { key: 'history.staleChanged' },
     })
   })
 
@@ -430,7 +430,7 @@ describe('reading', () => {
     const newest = await s.as.owner.query(api.proposals.list, { site: 'restaurant', paginationOpts: firstPage })
     expect(newest.page.map((p) => [p.proposal, p.conflict, p.conflictMsg?.key ?? null])).toEqual([
       [second.proposal, null, null],
-      [first.proposal, 'Inzwischen hat jemand das geändert. Bitte frag die Änderung neu an.', 'history.staleChanged'],
+      [first.proposal, 'Inzwischen hat jemand das geändert. Bitte stell die Anfrage neu.', 'history.staleChanged'],
     ])
     expect((await s.as.owner.query(api.proposals.list, { site: 'restaurant', order: 'oldest', paginationOpts: firstPage })).page.map((p) => p.proposal)).toEqual([first.proposal, second.proposal])
   })

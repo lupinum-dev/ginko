@@ -200,7 +200,7 @@
     },
     "publish": {
       "open": "Publish …",
-      "changeSchedule": "Change schedule …",
+      "changeSchedule": "Change the plan …",
       "whenOnline": "When should “{title}” go online?",
       "whenOnlineUntitled": "When should the entry go online?",
       "now": "Now",

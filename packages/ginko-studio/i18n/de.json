@@ -200,7 +200,7 @@
     },
     "publish": {
       "open": "Veröffentlichen …",
-      "changeSchedule": "Zeitplan ändern …",
+      "changeSchedule": "Plan ändern …",
       "whenOnline": "Wann soll „{title}“ online gehen?",
       "whenOnlineUntitled": "Wann soll der Eintrag online gehen?",
       "now": "Jetzt",
@@ -645,8 +645,8 @@
       "memberRemoved": "{email} hat keinen Zugang mehr.",
       "openInvites": "Offene Einladungen",
       "validUntil": "gültig bis {date}",
-      "revokeInvite": "Zurückziehen",
-      "inviteRevoked": "Einladung an {email} zurückgezogen.",
+      "revokeInvite": "Einladung zurücknehmen",
+      "inviteRevoked": "Einladung an {email} zurückgenommen.",
       "invite": "Einladen",
       "role": "Rolle",
       "roleHelp": {

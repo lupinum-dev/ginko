@@ -495,7 +495,7 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     await s.create(THIS, 'Knödel')
     await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! }).catch((e: unknown) => e)
     const row = (await s.proposals())[0]!
-    expect([row.status, row.reason]).toEqual(['stale', 'Für die Woche vom 23. Nov. bis 29. Nov. gibt es schon einen Eintrag. Bitte frag die Änderung neu an.'])
+    expect([row.status, row.reason]).toEqual(['stale', 'Für die Woche vom 23. Nov. bis 29. Nov. gibt es schon einen Eintrag. Bitte stell die Anfrage neu.'])
   })
 
   // Rule 4 on the platform's Today: due while the running week has no online entry; not for the cook whose request waits.

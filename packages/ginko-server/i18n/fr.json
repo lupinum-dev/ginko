@@ -105,7 +105,7 @@
     "actionIdInvalid": "L’identifiant de l’action n’est pas valide (64 caractères au maximum : lettres, chiffres, _ et -).",
     "actionReusedWithOtherContent": "Cette action a déjà été exécutée avec un autre contenu.",
     "versionInvalid": "La valeur de version n’est pas valide.",
-    "needsApprovalProposeAgain": "Cela a besoin d’un oui ici. Demandez plutôt la modification de nouveau.",
+    "needsApprovalProposeAgain": "Cela a besoin d’un oui ici. Envoyez plutôt une demande.",
     "agentUndoNeedsReview": "Ce site fait relire les modifications de l’IA ; l’annulation n’est donc pas disponible. Utilisez ginko_revert pour demander la version précédente.",
     "proposalTooLarge": "Cette demande est trop volumineuse.",
     "tooManyOpenProposals": "{openMax} demandes attendent déjà un oui. Patientez jusqu’à ce que certaines aient reçu une réponse.",
@@ -157,7 +157,7 @@
     "importClosed": "L’import n’est pas ouvert pour ce site.",
     "importNeedsEmptySite": "Seul un site vide peut être ouvert à l’import : celui-ci a des entrées ou des modifications.",
     "importEntryInvalid": "L’entrée « {id} » ne correspond pas au schéma ({count} erreurs, la première à « {path} »). Rien de ce lot n’a été enregistré.",
-    "importTooManyDated": "L’entrée « {id} » a {count} changements planifiés ; au maximum {max} peuvent attendre.",
+    "importTooManyDated": "L’entrée « {id} » a {count} changements prévus ; au maximum {max} peuvent attendre.",
     "importEntryTooLarge": "L’entrée « {id} » est trop volumineuse ({used}, {limit} au maximum).",
     "importSiteTooLarge": "L’export dépasse le stockage de textes d’un site ({used} sur {limit}).",
     "importTrashTooLarge": "Les entrées supprimées de l’export dépassent la corbeille d’un site ({used} sur {limit}).",
@@ -254,7 +254,7 @@
     "taskCannotEnd": "Cette tâche change les valeurs à partir d’un jour, pas pour certains jours.",
     "taskNeedsDays": "Cette tâche vaut seulement pour certains jours. Indiquez le premier et le dernier jour.",
     "fieldsCannotDate": "Ces champs ne peuvent pas commencer à un jour : {fields}. Publiez les modifications maintenant ou abandonnez ces champs.",
-    "tooManyDated": "Une entrée peut avoir au plus {max} changements planifiés.",
+    "tooManyDated": "Une entrée peut avoir au plus {max} changements prévus.",
     "untilBeforeFrom": "« Jusqu’au » doit être le même jour que « À partir du » ou après.",
     "dayBeforeToday": "Le jour ne peut pas être avant aujourd’hui.",
     "datedSameStart": "Une modification temporaire pour ce champ commence déjà le même jour ; elle dure jusqu’au {until, date, ::MMMMd}. Modifiez-la ou choisissez un autre premier jour.",
@@ -275,7 +275,7 @@
     "taskSetFixed": "Cette tâche fixe cette valeur. Elle ne peut pas être changée ici.",
     "liveTakesDay": "Les modifications d’une entrée en ligne commencent à un jour, pas à une heure.",
     "draftTakesTime": "Un brouillon passe en ligne à une heure, pas à partir d’un jour.",
-    "datedNotFound": "Ce changement planifié n’existe plus."
+    "datedNotFound": "Ce changement prévu n’existe plus."
   },
   "history": {
     "changedSingle": "{label} : modification de {fields}",
@@ -311,7 +311,7 @@
     "unpublishProposal": "Mettre « {title} » hors ligne",
     "unscheduleProposal": "« {title} » : annuler le plan",
     "unpublished": "« {title} » mis hors ligne",
-    "unscheduled": "« {title} » : planification annulée",
+    "unscheduled": "« {title} » : plan annulé",
     "reordered": "Ordre modifié dans « {label} »",
     "release": "Mise à jour {commit}",
     "stateDraft": "Brouillon",
@@ -324,7 +324,7 @@
     "staleChanged": "Quelqu’un a modifié cet élément entre-temps. Demandez la modification de nouveau.",
     "staleAlreadyLive": "Cette entrée est déjà en ligne.",
     "staleAlreadyDraft": "Cette entrée est déjà un brouillon.",
-    "staleTimeGone": "Cette demande voulait retirer une heure planifiée. Cette heure n’existe plus.",
+    "staleTimeGone": "Cette demande voulait annuler un plan. Ce plan n’existe plus.",
     "staleApproverNotAllowed": "La personne qui a dit oui n’en a plus le droit.",
     "staleNoLonger": "Ce n’est plus possible.",
     "staleRefused": "{why} Demandez la modification de nouveau.",
@@ -343,18 +343,18 @@
     "publishedChangesDue": "Modifications de « {title} » publiées (comme prévu) : {fields}",
     "publishedChangesLate": "Modifications de « {title} » publiées tout de suite (l’heure prévue était déjà passée au moment du oui) : {fields}",
     "changesScheduled": "Modifications de « {title} » : prévues pour le {at, date, ::MMMd}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}",
-    "changesUnscheduled": "Modifications de « {title} » : programmation annulée",
+    "changesUnscheduled": "Modifications de « {title} » : plan annulé",
     "requestReopened": "Demande pour « {title} » de nouveau ouverte : elle avait un oui pour le {at, date, ::MMMd}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. Une personne qui peut dire oui répond à nouveau.",
     "changesDiscarded": "Modifications non publiées de « {title} » abandonnées",
     "changesPublishStopped": "Les modifications de « {title} » ne sont pas passées en ligne : {why}",
     "datedSaved": "« {title} » : {fields} à partir du {day, date, ::MMMMd}",
     "datedProposal": "Modifier {fields} de « {title} » à partir du {day, date, ::MMMMd}",
     "datedFromPending": "Les modifications de « {title} » commencent le {day, date, ::MMMMd} : {fields}",
-    "planDropped": "« {title} » : la planification non publiée ({fields}) n’existe plus. Planifiez-la à nouveau.",
+    "planDropped": "« {title} » : le plan non publié ({fields}) n’existe plus. Planifiez-le à nouveau.",
     "datedFromPendingProposal": "Publier les modifications de « {title} » à partir du {day, date, ::MMMMd} : {fields}",
-    "datedMoved": "« {title} » : changement planifié ({fields}) déplacé du {was, date, ::MMMMd} au {day, date, ::MMMMd}",
-    "datedCancelled": "« {title} » : changement planifié à partir du {day, date, ::MMMMd} annulé ({fields})",
-    "datedCancelledWithEntry": "« {title} » : {count, plural, one {son changement planifié a été annulé} other {ses # changements planifiés ont été annulés}} avec l’entrée",
+    "datedMoved": "« {title} » : changement prévu ({fields}) déplacé du {was, date, ::MMMMd} au {day, date, ::MMMMd}",
+    "datedCancelled": "« {title} » : changement prévu à partir du {day, date, ::MMMMd} annulé ({fields})",
+    "datedCancelledWithEntry": "« {title} » : {count, plural, one {son changement prévu a été annulé} other {ses # changements prévus ont été annulés}} avec l’entrée",
     "datedEndedWithEntry": "« {title} » : {count, plural, one {sa modification temporaire a été annulée} other {ses # modifications temporaires ont été annulées}} avec l’entrée ; le site ne {count, plural, one {l’affiche} other {les affiche}} plus",
     "datedApplied": "« {title} » : {fields} modifié, comme prévu à partir du {day, date, ::MMMMd}",
     "datedAppliedLate": "« {title} » : {fields} modifié tout de suite (le jour prévu, {day, date, ::MMMMd}, était déjà arrivé au moment du oui)",
@@ -411,19 +411,19 @@
       "viaAiUnnamed": "(via IA)"
     },
     "notLive": {
-      "subject": "Pas passé en ligne : une modification planifiée pour {site}",
-      "text": "Bonjour,\n\nune modification que vous aviez planifiée pour « {site} » n’est pas passée en ligne, car elle ne convient plus :\n\n{what}\n\nLe motif figure dans l’historique : {path}\n"
+      "subject": "Pas passé en ligne : une modification prévue pour {site}",
+      "text": "Bonjour,\n\nune modification que vous aviez prévue pour « {site} » n’est pas passée en ligne, car elle ne convient plus :\n\n{what}\n\nLe motif figure dans l’historique : {path}\n"
     },
     "stopped": {
       "subject": "« {title} » n’est pas passé en ligne",
-      "text": "Bonjour,\n\nvotre entrée était planifiée pour le {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. Elle n’est pas passée en ligne, car {because}\n\nL’entrée est en sécurité. Corrigez-la, puis publiez-la ou donnez-lui un nouveau jour.\n\nOuvrir l’entrée : {path}\n"
+      "text": "Bonjour,\n\nvotre entrée était prévue pour le {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. Elle n’est pas passée en ligne, car {because}\n\nL’entrée est en sécurité. Corrigez-la, puis publiez-la ou donnez-lui un nouveau jour.\n\nOuvrir l’entrée : {path}\n"
     },
     "rejected": {
       "subject": "Non à votre modification pour {site}",
       "text": "Bonjour,\n\nvotre modification pour « {site} » a reçu un non :\n\n{what}\n\nMotif : « {reason} »\n\nCorrigez-la : {path}\n"
     },
     "stoppedChange": {
-      "subject": "Le changement planifié de « {title} » n’a pas été appliqué",
+      "subject": "Le changement prévu de « {title} » n’a pas été appliqué",
       "text": "Bonjour,\n\nun changement de votre entrée était prévu à partir du {day, date, ::EEEEdMMMM} : {fields}. Il n’a pas été appliqué, car {because}\n\nL’entrée est en sécurité : le site affiche les valeurs qu’il avait. Corrigez le changement et donnez-lui un nouveau jour, ou annulez-le.\n\nOuvrir l’entrée : {path}\n"
     }
   },
@@ -461,6 +461,6 @@
     "closed": "Fermé aujourd’hui",
     "closedBecause": "Fermé aujourd’hui · {reason}",
     "hoursUnknown": "Aucun horaire d’ouverture saisi pour aujourd’hui.",
-    "drafts": "{drafts, plural, one {# brouillon} other {# brouillons}} · planifiés : {scheduled}"
+    "drafts": "{drafts, plural, one {# brouillon} other {# brouillons}} · prévus : {scheduled}"
   }
 }
