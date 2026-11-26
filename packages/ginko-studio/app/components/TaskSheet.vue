@@ -37,7 +37,7 @@ import { earliestStart, exceptionProblem, latestYearlyUntil } from '../utils/dat
 import { isModKey } from '../utils/keys'
 import { shrunkHint, shrunkTexts } from '../utils/shrunk'
 import { refDebounced } from '@vueuse/core'
-import { msToZoned, scheduleProblem, whenFull } from '../utils/when'
+import { dayMonth as dayMonthIn, msToZoned, scheduleProblem, shortDay as shortDayIn, whenFull } from '../utils/when'
 import { whoText } from '../utils/who'
 import { periodDays, periodOfTask, repeatsOf } from '../utils/periods'
 import { coveredHint as coveredText, coveredId, datedLine, exceptionText, sameValues } from '../utils/datedLines'
@@ -469,9 +469,8 @@ const dayOn = computed(() => (taskAsksDay.value && startsOn.value ? startsOn.val
  * be lost. The fields and the day are inert until then. Set by that save itself, so nothing typed meanwhile ends it.
  */
 const datedSaving = ref(false)
-const shortDay = (day: string) => format.date(day, { weekday: 'short', day: 'numeric', month: 'short' })
-/** "26. Nov.": the days of an exception in the button and the hint. */
-const dayMonth = (day: string) => format.date(day, { day: 'numeric', month: 'short' })
+const shortDay = (day: string) => shortDayIn(day, format)
+const dayMonth = (day: string) => dayMonthIn(day, format)
 /** The first day of an exception save: "Gilt ab", empty is today; fixed for a holding exception being edited. */
 const exceptionFrom = computed(() => holdingEdit.value?.from ?? (startsOn.value || today.value))
 /**

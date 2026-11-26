@@ -7,7 +7,7 @@ import { isConvexCallError, normalizeConvexError } from '@lupinum/better-convex-
 import type { InjectionKey } from 'vue'
 import type { Json } from '@lupinum/ginko'
 import { occurrence, todayIn, type Place } from '@lupinum/ginko/internal'
-import { dayWords, whenText } from '../utils/when'
+import { dayMonth as dayMonthIn, dayWords, whenText } from '../utils/when'
 import { periodDays } from '../utils/periods'
 import { translationNote } from '../utils/content'
 import { UploadError } from './useUpload'
@@ -131,8 +131,8 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
   const noteOf = (notes: Parameters<typeof translationNote>[0], main: string) => translationNote(notes, t, language.value, main)
   /** "Samstag, 17. Oktober": the day a dated change or a week planned ahead starts on. */
   const dayText = (day: string) => dayWords(day, format)
-  /** "1. Juni": a day of a change that comes back every year, without its year (slice 4). */
-  const dayMonth = (day: string) => format.date(day, { day: 'numeric', month: 'short' })
+  /** "1. Juni": a day of a change that comes back every year, without its year. */
+  const dayMonth = (day: string) => dayMonthIn(day, format)
   /** A change for one day (`from` = `until`) names that day, or "heute" in the site's zone (L13). */
   const oneDay = (from: string, timeZone: string | undefined) => timeZone !== undefined && from === todayIn(timeZone)
   /** A write that became a request (SPEC 17); `from`: it is a change for that day, which the message names (E5). */

@@ -55,6 +55,12 @@ export function dayWords(day: string, format: Words['format']): string {
   return format.date(day, { weekday: 'long', day: 'numeric', month: 'long' })
 }
 
+/** "26. Nov.": a day in a line, a button or a hint; also a yearly change's day, which has no year. */
+export const dayMonth = (day: string, format: Words['format']) => format.date(day, { day: 'numeric', month: 'short' })
+
+/** "So., 6. Dez.": the days of an exception in its notice and its button. */
+export const shortDay = (day: string, format: Words['format']) => format.date(day, { weekday: 'short', day: 'numeric', month: 'short' })
+
 /** "14. Okt., 09:00" in the site's time zone and the Studio's language: short, for toasts, status and lists. */
 export function whenText(ms: number, timeZone: string, format: Words['format']): string {
   return format.date(ms, { timeZone, day: 'numeric', month: 'short', ...CLOCK, ...zoneIfTwice(ms, timeZone) })
