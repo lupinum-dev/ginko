@@ -1,9 +1,9 @@
 // Entry operations (SPEC 4.2). `save` is the reference for the shared flow of SPEC 4.1:
 // actor → repeated op → load → may they → precondition → check → write → record op.
-import type { Brick, CollectionBrick, Field, Fields, Json, Label, Locale } from '@lupinum/ginko'
-import { changeRefusal, dataOn, isDate, blockedSlugs, effectiveMax, nameBase, nameSource, numberedName, SLUG_PATTERN, entryBytes, fitsBudget, isTranslatable, labelOf as labelIn, leavesOf, listHaystack, listSort, deletesEnded, shownOn, searchable, sha256, slugBases, slugify, sortEntries, SITE_BUDGET, slugKeyOf, todayIn, treeFields, treeOf, uniqueSlug, urlsFor, validate, shownUntil, withPublishedOn, planDay, entryPeriod, isPeriodStart, type Period, type Repeats, type Schema, type StoredEntry, type ValidationResult } from '@lupinum/ginko/internal'
+import type { Brick, CollectionBrick, Field, Json, Label, Locale } from '@lupinum/ginko'
+import { dataOn, isDate, effectiveMax, entryBytes, fitsBudget, isTranslatable, labelOf as labelIn, leavesOf, listHaystack, listSort, deletesEnded, shownOn, searchable, sha256, sortEntries, SITE_BUDGET, todayIn, treeFields, treeOf, validate, shownUntil, withPublishedOn, planDay, isPeriodStart, type Period, type Repeats, type Schema, type StoredEntry } from '@lupinum/ginko/internal'
 import { paginationOptsValidator } from 'convex/server'
-import { ConvexError, v, type ObjectType } from 'convex/values'
+import { v, type ObjectType } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import type { StopReason } from './schema'
 import { internal } from './_generated/api'
@@ -14,7 +14,7 @@ import { fieldLabelAt, fileIdsOf, mergeField, newOrder, nextPrints, refIdsIn, ro
 import { labeler, type Who } from './lib/names'
 import { historyText, msg, recorded, undoBlockOf, type HistoryMsg, type Recorded } from './lib/history'
 import { DEFAULT_LOCALE, isLocale, t } from './lib/i18n'
-import { dropPending, dropPendingRoots, keepsPending, overlay, pendingBySite, pendingInfo, pendingOf, syncPendingRefs, underRoot, type Pending } from './lib/pending'
+import { dropPending, dropPendingRoots, keepsPending, overlay, pendingBySite, pendingOf, syncPendingRefs, underRoot, type Pending } from './lib/pending'
 import { countersOf, DELETED_KEPT, NO_PLAN, overflowingTrash, purgeEntry, softRemove, storageSums, writeCounters, type Counters } from './lib/lifecycle'
 import { directWriteRefused, needsProposal, propose, refuseAgentUndo, refuseDirectWrite } from './lib/policy'
 import { publicness } from './lib/publicness'
@@ -27,50 +27,8 @@ import { asChanges, baseRows, checkDay, checkLabels, checkUntil, datedByBrick, d
 import { advance, stepArgs } from './lib/migrations'
 import { editorEntry, editorEntryWithTranslation, entryLabel as labelOf, listRow, slimEntry, titleOf } from './lib/list'
 import { diffFields, localeDiffs } from './lib/diff'
-
-function liveField(brick: Schema['bricks'][string], key: string): Field {
-  const field = Object.hasOwn(brick.fields, key) ? brick.fields[key] : undefined
-  if (!field || field.retired) fail('INVALID', 'errors.fieldNoLongerExists', { key }, { field: key })
-  return field
-}
-
-/** Refuses `roots` when one may not be in a dated change (`changeRefusal`), naming those fields in the brick's order. */
-function refuseUndatable(schema: Schema, entry: Doc<'entries'>, brick: Schema['bricks'][string], roots: readonly string[]) {
-  const refused = roots.filter((r) => changeRefusal(schema, brick, r) !== undefined).sort((a, b) => fieldOrder(brick, a) - fieldOrder(brick, b))
-  if (refused.length) fail('INVALID', 'errors.fieldsCannotDate', { fields: labelIn(fieldNames(schema, entry.brick, refused), schema.locales[0]!, schema.locales[0]!) }, { fields: refused })
-}
-
-function brickOf(schema: Schema, entry: Doc<'entries'>) {
-  const brick = Object.hasOwn(schema.bricks, entry.brick) ? schema.bricks[entry.brick] : undefined
-  if (!brick || brick.retired) fail('INVALID', 'errors.brickNoLongerEditable')
-  return brick
-}
-
-function current(entry: Doc<'entries'>): Json {
-  return { entry: entry._id, rev: entry.rev, data: entry.data as Json, fieldRevs: entry.fieldRevs, deleted: !!entry.deletedAt }
-}
-
-/**
- * Who made the newest change of each conflicting root, for the conflict panel ("anna@… hat „…“ hinzugefügt").
- * Only the changes after the person's base are read, newest first, and only on this failing path.
- */
-async function conflictAuthors(ctx: QueryCtx, actor: Actor, entry: Doc<'entries'>, roots: string[], baseRev: number, held: Pending | null): Promise<Record<string, Who>> {
-  const names = await labeler(ctx, actor)
-  const by: Record<string, Who> = {}
-  const open = new Set(roots)
-  // A field saved as an unpublished change after the base has no history line yet: its saver is the last one.
-  for (const root of roots) {
-    if (held && (held.revs[root] ?? 0) > baseRev && open.delete(root)) by[root] = await names.who(held.by)
-  }
-  for await (const change of ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', entry._id)).order('desc')) {
-    if (!open.size || (change.entryRev !== undefined && change.entryRev <= baseRev)) break
-    for (const root of change.fields ?? []) {
-      if (!open.delete(root)) continue
-      by[root] = await names.who(change.actor)
-    }
-  }
-  return by
-}
+import { type Unchanged, brickOf, conflictAuthors, current, failedFields, fieldOrder, lifeStateOf, liveField, onlineErrors, refuseOnlineErrors, refuseSecondEntry, refuseUndatable, rowsOf, stateOf, structuralBrick } from './lib/entries/checks'
+import { changeSlugArgs, changeSlugHandler, followName, foreignSlugs, freeSlug, moveSlugRows, nameFixedFor, namedFor, plainObject, rootsWith, textOf, undoSlugs, writeFollowedName } from './lib/entries/names'
 
 const saveArgs = {
   site: v.string(),
@@ -149,31 +107,6 @@ function saveMsg(schema: Schema, brick: Schema['bricks'][string], entry: Doc<'en
   const title = labelOf(schema, entry.brick, entry.data as Data)
   return languages ? msg('history.changedEntryIn', { fields, title, languages }) : msg('history.changedEntry', { fields, title })
 }
-
-/**
- * Rule 1 of `repeats`: a brick with `repeats` holds at most one entry per period, counted over drafts, planned and online
- * entries; the trash does not count. Checked on every write that can put an entry on a period: create, save, restore,
- * revert and undo. `self` is the entry being written, `changed` its changed fields (a write that keeps the start is not
- * checked). A create or save is refused at the start field, so the Studio's form shows it there; a restore or undo has
- * no form, so its message says it (`whole`).
- */
-async function refuseSecondEntry(ctx: QueryCtx, actor: Actor, brickKey: string, brick: Brick, data: Data, o: { self?: Id<'entries'>; changed?: readonly string[]; whole?: boolean } = {}) {
-  const repeats = repeatsOf(brick)
-  const field = repeats?.start
-  if (!repeats || !field || data[field] === undefined || (o.changed && !o.changed.includes(field))) return
-  const schema = actor.site.schema as Schema
-  const period = entryPeriod(repeats, schema.week, data)
-  if (!period || !(await rowsOf(ctx, actor.site._id, brickKey)).some((r) => r._id !== o.self && !r.deletedAt && periodStartOf(schema, repeats, r) === period.start)) return
-  const { params, days } = periodParams(period)
-  const issue = { path: field, code: 'periodTaken', key: 'errors.periodTaken', params, message: t(DEFAULT_LOCALE, 'errors.periodTaken', params) }
-  fail('INVALID', o.whole ? 'errors.periodTaken' : 'errors.pleaseCheckMarkedFields', o.whole ? params : undefined, { errors: [issue], ...days })
-}
-
-/**
- * The answer of a save or revert that had nothing to write: the entry as it is, and no history row. A named type, so
- * the answers that wrote one keep `change` as a required field instead of an optional one (which JSON cannot hold).
- */
-type Unchanged = { entry: Id<'entries'>; rev: number; contentRev: number; warnings: Json[] }
 
 /** Whether `id` names a dated change that holds now (a request that edits an offer names its row). */
 async function holdingRow(ctx: QueryCtx, id: string): Promise<boolean> {
@@ -440,95 +373,12 @@ function datedWords(schema: Schema, entry: Doc<'entries'>, plan: DatedPlan) {
 
 const printsOf = (p: Prints, root: string) => Object.fromEntries(Object.entries(p).filter(([leaf]) => underRoot(leaf, root)))
 
-async function moveSlugRows(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, locale: Locale, moved: { slug: string }[]) {
-  const rows = (await ctx.db.query('slugs').withIndex('by_entry', (q) => q.eq('entry', entry._id)).collect()).filter((r) => r.locale === locale && !r.old)
-  for (const { slug } of moved) {
-    // The slugs rows hold no field key: this pairs them by language only, which is exact while a brick has one slug field.
-    const row = rows.shift()
-    if (row) await ctx.db.patch(row._id, { slug })
-    else await ctx.db.insert('slugs', { site: actor.site._id, brick: entry.brick, locale, slug, entry: entry._id })
-  }
-}
-
 /**
  * An owner or admin changes an entry's address in one language (decisions.md D35; a save never sends a slug, D9). When
  * the entry has a page there, the old slug stays as an `old` row: still reserved, and the site forwards it with a 301
  * (bundle `oldUrls`). Taking back one of its own old slugs makes that one current again.
  */
-export const changeSlug = mutation({
-  args: { site: v.string(), opId: v.string(), entry: v.string(), locale: v.string(), slug: v.string() },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    if (actor.role === 'staff') fail('FORBIDDEN', 'errors.ownersOnly')
-    return idempotent(ctx, actor, args, async () => {
-      const entry = await entryOf(ctx, actor, args.entry)
-      if (entry.deletedAt) fail('CHANGED_SINCE', 'errors.thisEntryDeletedSince', undefined, current(entry))
-      const schema = actor.site.schema as Schema
-      const brick = brickOf(schema, entry)
-      const locale = args.locale as Locale
-      if (!schema.locales.includes(locale)) fail('INVALID', 'errors.languageNotSetUp', { locale })
-      const key = slugKeyOf(brick)
-      if (brick.kind !== 'collection' || !brick.route?.[locale] || !key) fail('INVALID', 'errors.addressFixed')
-      const slug = args.slug.trim()
-      if (!SLUG_PATTERN.test(slug)) fail('INVALID', 'errors.addressFormat')
-      const before = entry.data as Data
-      const was = textOf(plainObject(before[key])[locale])
-      if (slug === was) return { entry: entry._id, rev: entry.rev, slug }
-      if ((await freeSlug(ctx, actor, entry.brick, locale, slug, entry._id)) !== slug) fail('INVALID', 'errors.addressTaken')
-
-      await moveSlugRow(ctx, actor, entry, brick, locale, slug)
-
-      const data: Data = { ...before, [key]: { ...plainObject(before[key]), [locale]: slug } }
-      const history = recorded(msg('history.addressChanged', { title: labelOf(schema, entry.brick, data), from: was, to: slug }), schema)
-      const written = await commitEntry(ctx, { actor, entry, fields: brick.fields, roots: [key], data, prints: entry.prints as Prints, kind: 'save', history, opId: args.opId })
-      // Unpublished changes that hold the address would put the old one back when they are published.
-      const held = await pendingOf(ctx, entry._id)
-      if (held && Object.hasOwn(held.fields, key)) await ctx.db.patch(held._id, { fields: { ...held.fields, [key]: { ...plainObject(held.fields[key] as Json), [locale]: slug } } })
-      return { entry: entry._id, rev: written.rev, slug }
-    })
-  },
-})
-
-/**
- * Moves an entry's current slug row in `locale` to `slug`, as `changeSlug` and the undo of an address change do. A page
- * that is online keeps its old address as a forward; one that is not (a draft, an untranslated language) just moves.
- * Taking back one of its own old slugs makes that one current again. Called before the entry's data changes.
- */
-async function moveSlugRow(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, brick: CollectionBrick, locale: Locale, slug: string) {
-  const schema = actor.site.schema as Schema
-  const online = stateOf(entry) === 'live' && !!urlsFor(schema, entry.brick, brick, { id: entry._id, data: entry.data as Data, prints: entry.prints as Prints })[locale]
-  const rows = (await ctx.db.query('slugs').withIndex('by_entry', (q) => q.eq('entry', entry._id)).collect()).filter((r) => r.locale === locale)
-  const currentRow = rows.find((r) => !r.old)
-  const back = rows.find((r) => r.old && r.slug === slug)
-  if (currentRow) {
-    if (online) await ctx.db.patch(currentRow._id, { old: true })
-    else await ctx.db.delete(currentRow._id)
-  }
-  if (back) await ctx.db.patch(back._id, { old: undefined })
-  else await ctx.db.insert('slugs', { site: actor.site._id, brick: entry.brick, locale, slug, entry: entry._id })
-}
-
-/**
- * The slugs an undo brings back (a change that held the address: `changeSlug`, or a title change the slug followed),
- * per language. Each must still be free; the rows move as in `changeSlug`, and unpublished changes that hold the
- * address take the slug that comes back.
- */
-async function undoSlugs(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, brick: Brick, roots: readonly string[], data: Data) {
-  const key = slugKeyOf(brick)
-  if (brick.kind !== 'collection' || key === undefined || !roots.includes(key)) return
-  const now = plainObject((entry.data as Data)[key])
-  const back = plainObject(data[key])
-  const moves = Object.entries(back).flatMap(([locale, value]) => {
-    const slug = textOf(value)
-    return slug && slug !== textOf(now[locale]) ? [{ locale: locale as Locale, slug }] : []
-  })
-  for (const { locale, slug } of moves) {
-    if ((await freeSlug(ctx, actor, entry.brick, locale, slug, entry._id)) !== slug) fail('NOT_UNDOABLE', 'errors.undoAddressTaken', { slug }, { slug })
-  }
-  for (const { locale, slug } of moves) await moveSlugRow(ctx, actor, entry, brick, locale, slug)
-  const held = moves.length ? await pendingOf(ctx, entry._id) : null
-  if (held && Object.hasOwn(held.fields, key)) await ctx.db.patch(held._id, { fields: { ...held.fields, [key]: { ...plainObject(held.fields[key] as Json), ...Object.fromEntries(moves.map((m) => [m.locale, m.slug])) } } })
-}
+export const changeSlug = mutation({ args: changeSlugArgs, handler: changeSlugHandler })
 
 // ---- Unpublished changes (lib/pending.ts): saved, published, scheduled, discarded. ----
 
@@ -616,11 +466,6 @@ async function pendingPlan(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>
     }
   }
   return { brick, roots, data, prints, slugs }
-}
-
-const fieldOrder = (brick: Brick, key: string) => {
-  const at = Object.keys(brick.fields).indexOf(key)
-  return at === -1 ? Number.MAX_SAFE_INTEGER : at
 }
 
 type PendingPlan = Awaited<ReturnType<typeof pendingPlan>>
@@ -919,172 +764,7 @@ export async function revertAs(ctx: MutationCtx, actor: Actor, args: ObjectType<
   })
 }
 
-// ---- Structural operations (SPEC 4.2): create, remove, restore, move. ----
-// They follow the flow of SPEC 4.1 like `save`. The site's counters (`Counters` in lib/lifecycle.ts)
-// are changed in memory and written back once at the end.
-
-const plainObject = (value: Json | undefined): Record<string, Json> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? value : {}
-
-const textOf = (value: Json | undefined): string => (typeof value === 'string' ? value : '')
-
 export { labelOf }
-
-function structuralBrick(schema: Schema, key: string): CollectionBrick {
-  const brick = Object.hasOwn(schema.bricks, key) ? schema.bricks[key] : undefined
-  if (!brick || brick.retired) fail('INVALID', 'errors.brickNoLongerEditable')
-  if (brick.kind !== 'collection') fail('INVALID', 'errors.brickNotCollection', undefined, { brick: key })
-  return brick
-}
-
-/** Every row of a brick in order, deleted ones included: their order values stay in use. */
-function rowsOf(ctx: QueryCtx, site: Id<'sites'>, brick: string) {
-  return ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site).eq('brick', brick)).collect()
-}
-
-const stateOf = (entry: Doc<'entries'>) => entry.state ?? 'live'
-
-/** What the UI needs to show an entry's place in its life: deleted, draft, scheduled or live (SPEC 15). */
-const lifeStateOf = (entry: Doc<'entries'>): Json => ({
-  entry: entry._id, lifeRev: entry.lifeRev, deleted: !!entry.deletedAt, state: stateOf(entry),
-  ...(entry.publishAt === undefined ? {} : { publishAt: entry.publishAt }),
-})
-
-/**
- * The slugs of one brick and locale that `own` may not take: those of the brick's other entries (removed ones keep
- * theirs until they are deleted for good, old forwarding rows count), and those whose URL a static page or another
- * brick's entry has.
- */
-async function slugsTaken(ctx: MutationCtx, actor: Actor, brick: string, locale: Locale, own?: Id<'entries'>) {
-  const schema = actor.site.schema as Schema
-  const rowsOf = (key: string) => ctx.db.query('slugs').withIndex('by_key', (q) => q.eq('site', actor.site._id).eq('brick', key).eq('locale', locale)).collect()
-  const taken = new Set((await rowsOf(brick)).filter((r) => r.entry !== own).map((r) => r.slug))
-  const others: Record<string, string[]> = {}
-  for (const [key, other] of Object.entries(schema.bricks)) if (key !== brick && other.kind === 'collection' && other.route) others[key] = (await rowsOf(key)).map((r) => r.slug)
-  for (const slug of blockedSlugs(schema, brick, locale, others)) taken.add(slug)
-  return taken
-}
-
-/** The first free slug from `base` in one brick and locale (`slugsTaken`). `own` is the entry the slug is for: its own slug in that locale is free for it. */
-async function freeSlug(ctx: MutationCtx, actor: Actor, brick: string, locale: Locale, base: string, own?: Id<'entries'>) {
-  const taken = await slugsTaken(ctx, actor, brick, locale, own)
-  return uniqueSlug(base, (s) => taken.has(s))
-}
-
-/**
- * The first free name from `base` (D96): no other entry of the brick holds it, drafts and the trash included. In a
- * brick with an address field it is also free as the main-language slug, because the two are made together.
- */
-async function freeName(ctx: MutationCtx, actor: Actor, brickKey: string, brick: CollectionBrick, base: string, own?: Id<'entries'>) {
-  const main = (actor.site.schema as Schema).locales[0]!
-  const slugs = slugKeyOf(brick) ? await slugsTaken(ctx, actor, brickKey, main, own) : new Set<string>()
-  for (let n = 1; ; n++) {
-    const name = numberedName(base, n)
-    if (slugs.has(name)) continue
-    const holder = await ctx.db.query('entries').withIndex('by_site_brick_name', (q) => q.eq('site', actor.site._id).eq('brick', brickKey).eq('name', name)).first()
-    if (!holder || holder._id === own) return name
-  }
-}
-
-/**
- * A draft's name follows its title until it is fixed (D96): when a save changes the text the name is made from, the
- * name is made again, and the main-language slug with it while that slug is still the name (one set by hand stays).
- * A foreign slug that is still the old main slug was copied from it (`namedFor`), not made from its own text: it
- * follows the main slug too, free in its language. One made from its own text, or set by hand, stays.
- * Writes the slugs into `data`; returns what the caller writes once the save is committed (`writeFollowedName`).
- */
-export async function followName(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, brick: Brick, before: Data, data: Data) {
-  if (entry.kind !== 'item' || entry.nameFixed || stateOf(entry) !== 'draft' || entry.publishAt !== undefined || brick.kind !== 'collection') return undefined
-  const schema = actor.site.schema as Schema
-  const main = schema.locales[0]!
-  if (entry.name !== undefined && nameSource(brick, data, main) === nameSource(brick, before, main)) return undefined
-  const name = await freeName(ctx, actor, entry.brick, brick, nameBase(entry.brick, brick, data, main), entry._id)
-  const slugKey = slugKeyOf(brick)
-  const slugs: Record<string, string> = {}
-  if (slugKey !== undefined) {
-    const own = plainObject(data[slugKey])
-    const was = textOf(own[main])
-    if (was === entry.name && was !== name) {
-      slugs[main] = name
-      const from = plainObject(data[(brick.fields[slugKey] as { from: string }).from])
-      for (const locale of schema.locales) {
-        if (locale === main || textOf(own[locale]) !== was || slugify(textOf(from[locale])) === was) continue
-        slugs[locale] = await freeSlug(ctx, actor, entry.brick, locale, name, entry._id)
-      }
-      data[slugKey] = { ...own, ...slugs }
-    }
-  }
-  if (name === entry.name && !Object.keys(slugs).length) return undefined
-  return { name, slugs }
-}
-
-/** The roots a write commits: `roots`, plus the address field when `followName` moved a slug, so its revision and the change row carry it. */
-export function rootsWith(roots: string[], brick: Brick, followed: { slugs: Record<string, string> } | undefined): string[] {
-  const slugKey = slugKeyOf(brick)
-  return followed && slugKey !== undefined && Object.keys(followed.slugs).length && !roots.includes(slugKey) ? [...roots, slugKey] : roots
-}
-
-/** Writes what `followName` made: the name, and each followed slug row in place (a draft has no address online, so no old row stays). */
-export async function writeFollowedName(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, followed: { name: string; slugs: Record<string, string> }) {
-  await ctx.db.patch(entry._id, { name: followed.name })
-  const rows = (await ctx.db.query('slugs').withIndex('by_entry', (q) => q.eq('entry', entry._id)).collect()).filter((r) => !r.old)
-  for (const [locale, slug] of Object.entries(followed.slugs)) {
-    const row = rows.find((r) => r.locale === locale)
-    if (row) await ctx.db.patch(row._id, { slug })
-    else await ctx.db.insert('slugs', { site: actor.site._id, brick: entry.brick, locale, slug, entry: entry._id })
-  }
-}
-
-/**
- * The name and slugs of a new entry (SPEC 2.2, D96): the name from the slug's source text in the main language (or
- * from `listing.title`), free as a name and as the main slug, which is the same text; a foreign slug from its own
- * text, unique in the brick and locale. A missing foreign value takes the main-language slug of the same entry until
- * the translated title is saved (`foreignSlugs`).
- */
-async function namedFor(ctx: MutationCtx, actor: Actor, brickKey: string, brick: CollectionBrick, data: Data) {
-  const schema = actor.site.schema as Schema
-  const main = schema.locales[0]!
-  const name = await freeName(ctx, actor, brickKey, brick, nameBase(brickKey, brick, data, main))
-  const out: Data = { ...data }
-  const rows: { locale: string; slug: string }[] = []
-  const slugKey = slugKeyOf(brick)
-  if (slugKey !== undefined) {
-    const from = plainObject(data[(brick.fields[slugKey] as { from: string }).from])
-    const bases = slugBases(schema.locales, Object.fromEntries(schema.locales.map((locale) => [locale, textOf(from[locale])])), name)
-    const made: Record<string, string> = { [main]: name }
-    for (const locale of schema.locales) if (locale !== main) made[locale] = await freeSlug(ctx, actor, brickKey, locale, bases[locale] ?? name)
-    out[slugKey] = made
-    for (const [locale, slug] of Object.entries(made)) rows.push({ locale, slug })
-  }
-  return { name, data: out, slugs: rows }
-}
-
-/**
- * A foreign address comes from the translated title (SPEC 2.2, decisions.md): an entry made in the main language has
- * the main slug in every other language. While the entry has no page in `locale`, a new title there makes its slug
- * there anew; once the page is online, its address stays. The main slug never changes. Writes into `data` and returns
- * the new slugs, whose rows the caller moves once the save is written.
- */
-async function foreignSlugs(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, brick: Schema['bricks'][string], locale: Locale, before: Data, data: Data) {
-  const schema = actor.site.schema as Schema
-  const made: { key: string; slug: string }[] = []
-  if (brick.kind !== 'collection' || !brick.route?.[locale]) return made
-  if (urlsFor(schema, entry.brick, brick, { id: entry._id, data: before, prints: entry.prints as Prints })[locale]) return made
-  for (const [key, field] of Object.entries(brick.fields)) {
-    if (field.type !== 'slug' || field.retired) continue
-    const from = Object.hasOwn(brick.fields, field.from) ? brick.fields[field.from]! : undefined
-    if (!from || from.retired || !isTranslatable(from)) continue
-    const title = textOf(plainObject(data[field.from])[locale])
-    if (!title || title === textOf(plainObject(before[field.from])[locale])) continue
-    const base = slugify(title)
-    if (!base) continue
-    const slug = await freeSlug(ctx, actor, entry.brick, locale, base, entry._id)
-    if (slug === plainObject(data[key])[locale]) continue
-    data[key] = { ...plainObject(data[key]), [locale]: slug }
-    made.push({ key, slug })
-  }
-  return made
-}
 
 /**
  * Room for one more live entry in a collection (SPEC 4.2 create). Returns the expired entries
@@ -1455,98 +1135,100 @@ export async function removeAs(ctx: MutationCtx, actor: Actor, args: ObjectType<
   })
 }
 
-export const restore = mutation({
-  args: { site: v.string(), opId: v.string(), task: v.optional(v.string()), entry: v.string(), lifeRev: v.number() },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    checkRev(args.lifeRev)
-    return idempotent(ctx, actor, args, async () => {
-      const entry = await entryOf(ctx, actor, args.entry)
-      const schema = actor.site.schema as Schema
-      const brick = structuralBrick(schema, entry.brick)
-      // Restoring belongs to the remove task (SPEC 2.7: restore is part of remove).
-      authorize(actor, schema, { task: args.task, brick: entry.brick, kind: 'remove' })
-      refuseDirectWrite(actor, entry.brick, args.task)
-      if (!entry.deletedAt || entry.lifeRev !== args.lifeRev) fail('CHANGED_SINCE', 'errors.entryChangedMeanwhile', undefined, lifeStateOf(entry))
+const restoreArgs = { site: v.string(), opId: v.string(), task: v.optional(v.string()), entry: v.string(), lifeRev: v.number() }
 
-      const rows = await rowsOf(ctx, actor.site._id, entry.brick)
-      const live = rows.filter((r) => !r.deletedAt).length
-      if (brick.max !== undefined && live >= brick.max) fail('INVALID', 'errors.collectionFull', { max: brick.max }, { max: brick.max })
-      // A plan whose week was planned again while it was in the trash would hide one of the two.
-      await refuseSecondEntry(ctx, actor, entry.brick, brick, entry.data as Data, { whole: true })
-      const c = countersOf(actor.site)
-      if (c.entryCount >= BUDGET.entries) fail('TOO_LARGE', 'errors.siteEntryLimitReached')
-      // The trash does not count toward the site's budget, so a restore needs room for the entry again.
-      if (c.bytes + entry.bytes > BUDGET.siteBytes) fail('TOO_LARGE', 'errors.restoreNoRoom', { limit: sizeText(BUDGET.siteBytes) })
-      // The trash keeps no trees: they are made again.
-      const trees = await treesOf(brick.fields, entry.data as Data)
-      if (c.treeBytes + trees.bytes > BUDGET.treeBytes) fail('TOO_LARGE', 'errors.entryTooComplex')
+async function restoreHandler(ctx: MutationCtx, args: ObjectType<typeof restoreArgs>) {
+  const actor = await actorFor(ctx, args.site)
+  checkRev(args.lifeRev)
+  return idempotent(ctx, actor, args, async () => {
+    const entry = await entryOf(ctx, actor, args.entry)
+    const schema = actor.site.schema as Schema
+    const brick = structuralBrick(schema, entry.brick)
+    // Restoring belongs to the remove task (SPEC 2.7: restore is part of remove).
+    authorize(actor, schema, { task: args.task, brick: entry.brick, kind: 'remove' })
+    refuseDirectWrite(actor, entry.brick, args.task)
+    if (!entry.deletedAt || entry.lifeRev !== args.lifeRev) fail('CHANGED_SINCE', 'errors.entryChangedMeanwhile', undefined, lifeStateOf(entry))
 
-      const order = newOrder(brick, rows.map((r) => r.order))
-      const now = Date.now()
-      await ctx.db.patch(entry._id, { deletedAt: undefined, lifeRev: entry.lifeRev + 1, rev: entry.rev + 1, order, treeBytes: trees.bytes })
-      await putTrees(ctx, actor.site._id, entry._id, trees.json)
-      const label = labelOf(schema, entry.brick, entry.data as Data)
-      // An entry that was online comes back online only when it passes the full check and its links lead somewhere
-      // (D109): a field may have become required, or a target removed, while it was in the trash. Else it comes back
-      // as a draft and the history says why. Checked after `deletedAt` is cleared, so its own address counts.
-      let history = msg('history.restored', { title: label })
-      let online = entry.state !== 'draft'
-      if (online) {
-        // Restore fills no `publishedOn`: the entry was online before, and today would be a wrong date on it (D109).
-        const invalid = await onlineErrors(ctx, actor.site._id, schema, entry, false)
-        const broken = invalid.length ? undefined : await brokenNewLinks(ctx, actor.site, [{ entry, fields: brick.fields, before: {}, after: entry.data as Data }])
-        if (invalid.length) history = msg('history.restoredAsDraftInvalid', { title: label, ...failedFields(schema, entry.brick, invalid) })
-        else if (broken) history = msg('history.restoredAsDraftBrokenLink', { title: label, link: broken.href })
-        online = !invalid.length && !broken
-      }
-      // A live entry is online again: its name no longer follows the title (D96), also for one removed before names were fixed.
-      if (online) await ctx.db.patch(entry._id, { contentAt: now, ...nameFixedFor(entry) })
-      else if (entry.state !== 'draft') await ctx.db.patch(entry._id, { state: 'draft' })
-      c.entryCount += 1
-      c.bytes += entry.bytes
-      c.trashBytes -= entry.bytes
-      c.treeBytes += trees.bytes
-      // A restored draft stays out of the bundle (its schedule went with the removal).
-      if (online) c.contentRev += 1
-      await ctx.db.insert('changes', {
-        site: actor.site._id, entry: entry._id, brick: entry.brick, ...byOf(actor), opId: args.opId, kind: 'restore',
-        ...recorded(history, schema), entryRev: entry.rev + 1, contentRev: c.contentRev, at: now,
-      })
-      await writeCounters(ctx, actor.site._id, c)
-      // The new lifeRev lets the UI undo this at once (restore after remove, remove after restore).
-      return { entry: entry._id, contentRev: c.contentRev, lifeRev: entry.lifeRev + 1 }
+    const rows = await rowsOf(ctx, actor.site._id, entry.brick)
+    const live = rows.filter((r) => !r.deletedAt).length
+    if (brick.max !== undefined && live >= brick.max) fail('INVALID', 'errors.collectionFull', { max: brick.max }, { max: brick.max })
+    // A plan whose week was planned again while it was in the trash would hide one of the two.
+    await refuseSecondEntry(ctx, actor, entry.brick, brick, entry.data as Data, { whole: true })
+    const c = countersOf(actor.site)
+    if (c.entryCount >= BUDGET.entries) fail('TOO_LARGE', 'errors.siteEntryLimitReached')
+    // The trash does not count toward the site's budget, so a restore needs room for the entry again.
+    if (c.bytes + entry.bytes > BUDGET.siteBytes) fail('TOO_LARGE', 'errors.restoreNoRoom', { limit: sizeText(BUDGET.siteBytes) })
+    // The trash keeps no trees: they are made again.
+    const trees = await treesOf(brick.fields, entry.data as Data)
+    if (c.treeBytes + trees.bytes > BUDGET.treeBytes) fail('TOO_LARGE', 'errors.entryTooComplex')
+
+    const order = newOrder(brick, rows.map((r) => r.order))
+    const now = Date.now()
+    await ctx.db.patch(entry._id, { deletedAt: undefined, lifeRev: entry.lifeRev + 1, rev: entry.rev + 1, order, treeBytes: trees.bytes })
+    await putTrees(ctx, actor.site._id, entry._id, trees.json)
+    const label = labelOf(schema, entry.brick, entry.data as Data)
+    // An entry that was online comes back online only when it passes the full check and its links lead somewhere
+    // (D109): a field may have become required, or a target removed, while it was in the trash. Else it comes back
+    // as a draft and the history says why. Checked after `deletedAt` is cleared, so its own address counts.
+    let history = msg('history.restored', { title: label })
+    let online = entry.state !== 'draft'
+    if (online) {
+      // Restore fills no `publishedOn`: the entry was online before, and today would be a wrong date on it (D109).
+      const invalid = await onlineErrors(ctx, actor.site._id, schema, entry, false)
+      const broken = invalid.length ? undefined : await brokenNewLinks(ctx, actor.site, [{ entry, fields: brick.fields, before: {}, after: entry.data as Data }])
+      if (invalid.length) history = msg('history.restoredAsDraftInvalid', { title: label, ...failedFields(schema, entry.brick, invalid) })
+      else if (broken) history = msg('history.restoredAsDraftBrokenLink', { title: label, link: broken.href })
+      online = !invalid.length && !broken
+    }
+    // A live entry is online again: its name no longer follows the title (D96), also for one removed before names were fixed.
+    if (online) await ctx.db.patch(entry._id, { contentAt: now, ...nameFixedFor(entry) })
+    else if (entry.state !== 'draft') await ctx.db.patch(entry._id, { state: 'draft' })
+    c.entryCount += 1
+    c.bytes += entry.bytes
+    c.trashBytes -= entry.bytes
+    c.treeBytes += trees.bytes
+    // A restored draft stays out of the bundle (its schedule went with the removal).
+    if (online) c.contentRev += 1
+    await ctx.db.insert('changes', {
+      site: actor.site._id, entry: entry._id, brick: entry.brick, ...byOf(actor), opId: args.opId, kind: 'restore',
+      ...recorded(history, schema), entryRev: entry.rev + 1, contentRev: c.contentRev, at: now,
     })
-  },
-})
+    await writeCounters(ctx, actor.site._id, c)
+    // The new lifeRev lets the UI undo this at once (restore after remove, remove after restore).
+    return { entry: entry._id, contentRev: c.contentRev, lifeRev: entry.lifeRev + 1 }
+  })
+}
+
+export const restore = mutation({ args: restoreArgs, handler: restoreHandler })
+
+const purgeArgs = { site: v.string(), opId: v.string(), entry: v.string(), lifeRev: v.number() }
+
+async function purgeHandler(ctx: MutationCtx, args: ObjectType<typeof purgeArgs>): Promise<Json> {
+  const actor = await actorFor(ctx, args.site)
+  if (actor.role === 'staff') fail('FORBIDDEN', 'errors.purgeOwnersOnly')
+  checkRev(args.lifeRev)
+  return idempotent(ctx, actor, args, async () => {
+    const entry = await entryOf(ctx, actor, args.entry)
+    if (!entry.deletedAt || entry.lifeRev !== args.lifeRev) fail('CHANGED_SINCE', 'errors.entryChangedMeanwhile', undefined, lifeStateOf(entry))
+    const schema = actor.site.schema as Schema
+    const c = countersOf(actor.site)
+    await purgeEntry(ctx, c, entry)
+    await ctx.db.insert('changes', {
+      site: actor.site._id, entry: entry._id, brick: entry.brick, ...byOf(actor), opId: args.opId, kind: 'purge',
+      ...recorded(msg('history.purged', { title: labelOf(schema, entry.brick, entry.data as Data) }), schema), entryRev: entry.rev + 1, contentRev: c.contentRev, at: Date.now(),
+    })
+    await writeCounters(ctx, actor.site._id, c)
+    const result: Json = { entry: entry._id }
+    return result
+  })
+}
 
 /**
  * Deletes a removed entry for good now, as retention does after 30 days (lib/lifecycle purgeEntry): its slugs, file
  * references, trees and the row. Its change rows stay, with their old values, as long as retention keeps them. Owners
  * and admins only, because it cannot be undone; the agent door has no tool for it.
  */
-export const purge = mutation({
-  args: { site: v.string(), opId: v.string(), entry: v.string(), lifeRev: v.number() },
-  handler: async (ctx, args): Promise<Json> => {
-    const actor = await actorFor(ctx, args.site)
-    if (actor.role === 'staff') fail('FORBIDDEN', 'errors.purgeOwnersOnly')
-    checkRev(args.lifeRev)
-    return idempotent(ctx, actor, args, async () => {
-      const entry = await entryOf(ctx, actor, args.entry)
-      if (!entry.deletedAt || entry.lifeRev !== args.lifeRev) fail('CHANGED_SINCE', 'errors.entryChangedMeanwhile', undefined, lifeStateOf(entry))
-      const schema = actor.site.schema as Schema
-      const c = countersOf(actor.site)
-      await purgeEntry(ctx, c, entry)
-      await ctx.db.insert('changes', {
-        site: actor.site._id, entry: entry._id, brick: entry.brick, ...byOf(actor), opId: args.opId, kind: 'purge',
-        ...recorded(msg('history.purged', { title: labelOf(schema, entry.brick, entry.data as Data) }), schema), entryRev: entry.rev + 1, contentRev: c.contentRev, at: Date.now(),
-      })
-      await writeCounters(ctx, actor.site._id, c)
-      const result: Json = { entry: entry._id }
-      return result
-    })
-  },
-})
+export const purge = mutation({ args: purgeArgs, handler: purgeHandler })
 
 // ---- Drafts (SPEC 15): publish, unpublish and the scheduled publishDue. ----
 
@@ -1571,37 +1253,6 @@ function lapsed(actor: Actor, at: number | undefined): boolean {
 
 async function cancelJob(ctx: MutationCtx, entry: Doc<'entries'>) {
   if (entry.publishJob) await ctx.scheduler.cancel(entry.publishJob)
-}
-
-/** Planned or online, an item's name no longer follows its title (D96). */
-const nameFixedFor = (entry: Doc<'entries'>) => (entry.kind === 'item' ? { nameFixed: true as const } : {})
-
-type Issue = ValidationResult['errors'][number]
-
-/**
- * The full check of a draft that goes online or gets a time (D101): every rule of the schema, as a create runs it.
- * A draft may hold what a create refuses (a draft without a time may be incomplete, D115; an import keeps
- * what fits the shape; a referenced entry was removed since; a field became required), so passing as a draft says
- * nothing about going online. The field errors; empty: it passes.
- * `publishedOn`: the day an empty `publishedOn` field gets on the way online, so it counts as filled (D108); `false`
- * where nothing fills it (a restore, D109), so an empty required date fails.
- */
-async function onlineErrors(ctx: QueryCtx, site: Id<'sites'>, schema: Schema, entry: { brick: string; data: unknown }, publishedOn: string | false): Promise<Issue[]> {
-  const fields = structuralBrick(schema, entry.brick).fields
-  const data = publishedOn === false ? entry.data as Data : withPublishedOn(schema, entry.brick, entry.data as Data, publishedOn)
-  return (await validate(schema, entry.brick, data, { mode: 'create', ...(await lookupsFor(ctx, site, fields, data)) })).errors
-}
-
-/** Refuses a write with the field errors of `onlineErrors`, as the form shows them. */
-function refuseOnlineErrors(errors: Issue[]) {
-  if (errors.length) fail('INVALID', 'errors.pleaseCheckMarkedFields', undefined, { errors: errors as unknown as Json })
-}
-
-/** The fields of the errors, by their label in each language: what the history names when a plan stopped. */
-function failedFields(schema: Schema, brickKey: string, errors: Issue[]): { fields: Label; count: number } {
-  const brick = structuralBrick(schema, brickKey)
-  const roots = [...new Set(errors.map((e) => rootOf(e.path)).filter((r) => Object.hasOwn(brick.fields, r)))]
-  return { fields: fieldNames(schema, brickKey, roots), count: roots.length }
 }
 
 /**
@@ -1774,69 +1425,71 @@ export async function unpublishAs(ctx: MutationCtx, actor: Actor, args: ObjectTy
   })
 }
 
+const publishDueArgs = { entry: v.id('entries'), at: v.number() }
+
+async function publishDueHandler(ctx: MutationCtx, args: ObjectType<typeof publishDueArgs>): Promise<null> {
+  const entry = await ctx.db.get(args.entry)
+  // An online entry has no job of its own: unpublished changes for a later day are a dated change (D130).
+  if (!entry || entry.deletedAt || stateOf(entry) === 'live' || entry.publishAt !== args.at) return null
+  const site = await ctx.db.get(entry.site)
+  if (!site || site.deleting) return null
+  const schema = site.schema as Schema
+  const label = labelOf(schema, entry.brick, entry.data as Data)
+  // The full check and the links run again: the entry or what it points to may have changed since it was planned
+  // (D101). A throwing job would fail silently, so the entry stays a draft and the history says why.
+  // The entry stays a draft and keeps why, for its planner and the owners (D103).
+  const stop = async (reason: StopReason, history: HistoryMsg) => {
+    const stopped = { at: args.at, ...(entry.publishBy ? { by: entry.publishBy } : {}), reason }
+    await ctx.db.patch(entry._id, { ...NO_PLAN, stopped })
+    // Telling people never undoes the stop: a throw here would roll the job back and leave the plan for ever.
+    try {
+      await mailStopped(ctx, site, { _id: entry._id, brick: entry.brick, stopped, title: label })
+    } catch (error) {
+      console.error(`Mail stopped ${entry._id} not queued (${errorKind(error)}).`)
+    }
+    await ctx.db.insert('changes', {
+      site: entry.site, entry: entry._id, brick: entry.brick, ...SYSTEM, opId: `publish:${entry._id}:${args.at}`, kind: 'publishStopped',
+      ...recorded(history, schema), entryRev: entry.rev, contentRev: site.contentRev, at: Date.now(),
+    })
+    return null
+  }
+  try {
+    const invalid = await onlineErrors(ctx, site._id, schema, entry, todayIn(schema.timeZone))
+    if (invalid.length) return await stop({ code: 'invalid', fields: [...new Set(invalid.map((e) => e.path))] }, msg('history.publishStoppedInvalid', { title: label, ...failedFields(schema, entry.brick, invalid) }))
+    // A target due at the same time counts as online, whichever job runs first (D106).
+    const broken = await brokenNewLinks(ctx, site, [{ entry, fields: structuralBrick(schema, entry.brick).fields, before: {}, after: entry.data as Data }], args.at)
+    if (broken) return await stop({ code: 'link', href: broken.href }, msg('history.publishStoppedBrokenLink', { title: label, link: broken.href }))
+    await ctx.runMutation(internal.entries.goLiveDue, args)
+  } catch (error) {
+    // Any other error of the run: its writes roll back (`goLiveDue` is a transaction of its own), and the plan stops
+    // with `failed` instead of failing silently and staying planned for a run that never comes again.
+    console.error(`Plan ${entry._id} failed (${errorKind(error)}).`)
+    return await stop({ code: 'failed' }, msg('history.publishStoppedFailed', { title: label }))
+  }
+  return null
+}
+
 /**
  * The scheduled job of a draft (SPEC 15): publishes it when it is still a draft with exactly this
  * `publishAt` (a rescheduled, unpublished or removed entry does nothing). The actor is `system`.
  */
-export const publishDue = internalMutation({
-  args: { entry: v.id('entries'), at: v.number() },
-  handler: async (ctx, args): Promise<null> => {
-    const entry = await ctx.db.get(args.entry)
-    // An online entry has no job of its own: unpublished changes for a later day are a dated change (D130).
-    if (!entry || entry.deletedAt || stateOf(entry) === 'live' || entry.publishAt !== args.at) return null
-    const site = await ctx.db.get(entry.site)
-    if (!site || site.deleting) return null
-    const schema = site.schema as Schema
-    const label = labelOf(schema, entry.brick, entry.data as Data)
-    // The full check and the links run again: the entry or what it points to may have changed since it was planned
-    // (D101). A throwing job would fail silently, so the entry stays a draft and the history says why.
-    // The entry stays a draft and keeps why, for its planner and the owners (D103).
-    const stop = async (reason: StopReason, history: HistoryMsg) => {
-      const stopped = { at: args.at, ...(entry.publishBy ? { by: entry.publishBy } : {}), reason }
-      await ctx.db.patch(entry._id, { ...NO_PLAN, stopped })
-      // Telling people never undoes the stop: a throw here would roll the job back and leave the plan for ever.
-      try {
-        await mailStopped(ctx, site, { _id: entry._id, brick: entry.brick, stopped, title: label })
-      } catch (error) {
-        console.error(`Mail stopped ${entry._id} not queued (${errorKind(error)}).`)
-      }
-      await ctx.db.insert('changes', {
-        site: entry.site, entry: entry._id, brick: entry.brick, ...SYSTEM, opId: `publish:${entry._id}:${args.at}`, kind: 'publishStopped',
-        ...recorded(history, schema), entryRev: entry.rev, contentRev: site.contentRev, at: Date.now(),
-      })
-      return null
-    }
-    try {
-      const invalid = await onlineErrors(ctx, site._id, schema, entry, todayIn(schema.timeZone))
-      if (invalid.length) return await stop({ code: 'invalid', fields: [...new Set(invalid.map((e) => e.path))] }, msg('history.publishStoppedInvalid', { title: label, ...failedFields(schema, entry.brick, invalid) }))
-      // A target due at the same time counts as online, whichever job runs first (D106).
-      const broken = await brokenNewLinks(ctx, site, [{ entry, fields: structuralBrick(schema, entry.brick).fields, before: {}, after: entry.data as Data }], args.at)
-      if (broken) return await stop({ code: 'link', href: broken.href }, msg('history.publishStoppedBrokenLink', { title: label, link: broken.href }))
-      await ctx.runMutation(internal.entries.goLiveDue, args)
-    } catch (error) {
-      // Any other error of the run: its writes roll back (`goLiveDue` is a transaction of its own), and the plan stops
-      // with `failed` instead of failing silently and staying planned for a run that never comes again.
-      console.error(`Plan ${entry._id} failed (${errorKind(error)}).`)
-      return await stop({ code: 'failed' }, msg('history.publishStoppedFailed', { title: label }))
-    }
-    return null
-  },
-})
+export const publishDue = internalMutation({ args: publishDueArgs, handler: publishDueHandler })
+
+const goLiveDueArgs = { entry: v.id('entries'), at: v.number() }
+
+async function goLiveDueHandler(ctx: MutationCtx, args: ObjectType<typeof goLiveDueArgs>): Promise<null> {
+  const entry = (await ctx.db.get(args.entry))!
+  const site = (await ctx.db.get(entry.site))!
+  const schema = site.schema as Schema
+  const c = countersOf(site)
+  // The job is running now, so there is nothing left to cancel.
+  await goLive(ctx, schema, c, { ...entry, publishJob: undefined }, SYSTEM, `publish:${entry._id}:${args.at}`, recorded(msg('history.publishedDue', { title: labelOf(schema, entry.brick, entry.data as Data) }), schema))
+  await writeCounters(ctx, site._id, c)
+  return null
+}
 
 /** The writes of `publishDue` once its checks passed, as a transaction of its own: an error rolls all of them back. */
-export const goLiveDue = internalMutation({
-  args: { entry: v.id('entries'), at: v.number() },
-  handler: async (ctx, args): Promise<null> => {
-    const entry = (await ctx.db.get(args.entry))!
-    const site = (await ctx.db.get(entry.site))!
-    const schema = site.schema as Schema
-    const c = countersOf(site)
-    // The job is running now, so there is nothing left to cancel.
-    await goLive(ctx, schema, c, { ...entry, publishJob: undefined }, SYSTEM, `publish:${entry._id}:${args.at}`, recorded(msg('history.publishedDue', { title: labelOf(schema, entry.brick, entry.data as Data) }), schema))
-    await writeCounters(ctx, site._id, c)
-    return null
-  },
-})
+export const goLiveDue = internalMutation({ args: goLiveDueArgs, handler: goLiveDueHandler })
 
 /**
  * The new order value of `entry` one place up or down: halfway to the live neighbour after the next one, or one past
@@ -1873,50 +1526,58 @@ async function renumber(ctx: MutationCtx, brick: CollectionBrick, site: Id<'site
   }
 }
 
+const moveArgs = { site: v.string(), opId: v.string(), entry: v.string(), direction: v.union(v.literal('up'), v.literal('down')) }
+
+async function moveHandler(ctx: MutationCtx, args: ObjectType<typeof moveArgs>): Promise<Json> {
+  const actor = await actorFor(ctx, args.site)
+  return idempotent(ctx, actor, args, async () => {
+    let entry = await entryOf(ctx, actor, args.entry)
+    const schema = actor.site.schema as Schema
+    const brick = structuralBrick(schema, entry.brick)
+    if (brick.order !== 'manual') fail('INVALID', 'errors.collectionAutoSorted', undefined, { brick: entry.brick })
+    // A navigation tree moves a page with its subpages and headings (navigation.move); one order step would not.
+    if (brick.tree) fail('INVALID', 'errors.moveInNavigationTree')
+    // No task covers reordering (SPEC 2.7), so staff may not reorder.
+    if (actor.role === 'staff') fail('FORBIDDEN', 'errors.notYourTask')
+    if (entry.deletedAt) fail('CHANGED_SINCE', 'errors.thisEntryDeletedSince', undefined, current(entry))
+
+    const c = countersOf(actor.site)
+    let order = await movedOrder(ctx, entry, args.direction)
+    if (order === undefined) {
+      // Rare: equal orders from older data, or about 50 moves into the same gap.
+      await renumber(ctx, brick, actor.site._id, entry.brick)
+      entry = (await ctx.db.get(entry._id))!
+      order = await movedOrder(ctx, entry, args.direction)
+    }
+    // Already first or last: nothing to do.
+    if (order === null || order === undefined) {
+      const result: Json = { order: entry.order, contentRev: c.contentRev }
+      return result
+    }
+    await ctx.db.patch(entry._id, { order, rev: entry.rev + 1 })
+    c.contentRev += 1
+    await ctx.db.insert('changes', {
+      site: actor.site._id, entry: entry._id, brick: entry.brick, ...byOf(actor), opId: args.opId, kind: 'reorder',
+      ...recorded(msg('history.reordered', { label: brick.label }), schema), entryRev: entry.rev + 1, contentRev: c.contentRev, at: Date.now(),
+    })
+    await writeCounters(ctx, actor.site._id, c)
+    const result: Json = { order, contentRev: c.contentRev }
+    return result
+  })
+}
+
 /**
  * Moves one entry of a manually ordered collection one place up or down (SPEC 4.2). It writes one order value
  * between the neighbours, so moves by two people at once both apply. Owners and admins only: no task covers it.
  */
-export const move = mutation({
-  args: { site: v.string(), opId: v.string(), entry: v.string(), direction: v.union(v.literal('up'), v.literal('down')) },
-  handler: async (ctx, args): Promise<Json> => {
-    const actor = await actorFor(ctx, args.site)
-    return idempotent(ctx, actor, args, async () => {
-      let entry = await entryOf(ctx, actor, args.entry)
-      const schema = actor.site.schema as Schema
-      const brick = structuralBrick(schema, entry.brick)
-      if (brick.order !== 'manual') fail('INVALID', 'errors.collectionAutoSorted', undefined, { brick: entry.brick })
-      // A navigation tree moves a page with its subpages and headings (navigation.move); one order step would not.
-      if (brick.tree) fail('INVALID', 'errors.moveInNavigationTree')
-      // No task covers reordering (SPEC 2.7), so staff may not reorder.
-      if (actor.role === 'staff') fail('FORBIDDEN', 'errors.notYourTask')
-      if (entry.deletedAt) fail('CHANGED_SINCE', 'errors.thisEntryDeletedSince', undefined, current(entry))
+export const move = mutation({ args: moveArgs, handler: moveHandler })
 
-      const c = countersOf(actor.site)
-      let order = await movedOrder(ctx, entry, args.direction)
-      if (order === undefined) {
-        // Rare: equal orders from older data, or about 50 moves into the same gap.
-        await renumber(ctx, brick, actor.site._id, entry.brick)
-        entry = (await ctx.db.get(entry._id))!
-        order = await movedOrder(ctx, entry, args.direction)
-      }
-      // Already first or last: nothing to do.
-      if (order === null || order === undefined) {
-        const result: Json = { order: entry.order, contentRev: c.contentRev }
-        return result
-      }
-      await ctx.db.patch(entry._id, { order, rev: entry.rev + 1 })
-      c.contentRev += 1
-      await ctx.db.insert('changes', {
-        site: actor.site._id, entry: entry._id, brick: entry.brick, ...byOf(actor), opId: args.opId, kind: 'reorder',
-        ...recorded(msg('history.reordered', { label: brick.label }), schema), entryRev: entry.rev + 1, contentRev: c.contentRev, at: Date.now(),
-      })
-      await writeCounters(ctx, actor.site._id, c)
-      const result: Json = { order, contentRev: c.contentRev }
-      return result
-    })
-  },
-})
+const usedByArgs = { site: v.string(), entry: v.string() }
+
+async function usedByHandler(ctx: QueryCtx, args: ObjectType<typeof usedByArgs>) {
+  const actor = await actorFor(ctx, args.site)
+  return usesOfEntry(ctx, actor, await entryOf(ctx, actor, args.entry))
+}
 
 /**
  * The live entries that point at an entry through a `ref` field (a single ref, a `multiple` list, a list
@@ -1925,13 +1586,7 @@ export const move = mutation({
  * The referring bricks are read whole; they are part of the site, which its storage budget bounds.
  * Refs in retired fields are not counted: the website no longer shows them. Any member may read (SPEC 2.7).
  */
-export const usedBy = query({
-  args: { site: v.string(), entry: v.string() },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    return usesOfEntry(ctx, actor, await entryOf(ctx, actor, args.entry))
-  },
-})
+export const usedBy = query({ args: usedByArgs, handler: usedByHandler })
 
 /** `usedBy` for an entry of the actor's site already loaded; the agent door's remove names the same uses. */
 export async function usesOfEntry(ctx: QueryCtx, actor: Actor, target: Doc<'entries'>) {
@@ -1959,24 +1614,25 @@ export async function usesOfEntry(ctx: QueryCtx, actor: Actor, target: Doc<'entr
 const pointsAt = (field: Field, brick: string): boolean =>
   (field.type === 'ref' && field.to === brick) || ((field.type === 'list' || field.type === 'rows') && Object.values(field.of).some((inner) => !inner.retired && pointsAt(inner, brick)))
 
+const removedArgs = { site: v.string(), brick: v.string() }
+
+async function removedHandler(ctx: QueryCtx, args: ObjectType<typeof removedArgs>) {
+  const actor = await actorFor(ctx, args.site)
+  const schema = actor.site.schema as Schema
+  const brick = Object.hasOwn(schema.bricks, args.brick) ? schema.bricks[args.brick] : undefined
+  // Absent deletedAt sorts before numbers, so the lower bound keeps live entries out.
+  const rows = await ctx.db.query('entries')
+    .withIndex('by_site_brick_deleted', (q) => q.eq('site', actor.site._id).eq('brick', args.brick).gt('deletedAt', 0))
+    .order('desc')
+    .take(100)
+  return rows.map((e) => ({ _id: e._id, title: brick ? titleOf(schema, brick, e.data as Data, undefined) : null, lifeRev: e.lifeRev, deletedAt: e.deletedAt! }))
+}
+
 /**
  * Removed entries of a brick that can still be restored (30 days, SPEC 12), newest first, with only what the area list
  * shows: the title (null while untitled, as in `list`) and what a restore needs. Any member may read (SPEC 2.7).
  */
-export const removed = query({
-  args: { site: v.string(), brick: v.string() },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    const schema = actor.site.schema as Schema
-    const brick = Object.hasOwn(schema.bricks, args.brick) ? schema.bricks[args.brick] : undefined
-    // Absent deletedAt sorts before numbers, so the lower bound keeps live entries out.
-    const rows = await ctx.db.query('entries')
-      .withIndex('by_site_brick_deleted', (q) => q.eq('site', actor.site._id).eq('brick', args.brick).gt('deletedAt', 0))
-      .order('desc')
-      .take(100)
-    return rows.map((e) => ({ _id: e._id, title: brick ? titleOf(schema, brick, e.data as Data, undefined) : null, lifeRev: e.lifeRev, deletedAt: e.deletedAt! }))
-  },
-})
+export const removed = query({ args: removedArgs, handler: removedHandler })
 
 // ---- What the Studio's pages read (VOL-1): each page subscribes only to the entries it shows. ----
 // Any member may read, as with every Studio read (SPEC 2.7). Each reads only the live rows (by_site_brick_deleted), never
@@ -2008,13 +1664,7 @@ export const LIST_PAGE = 50
 /** Longest search text the list takes; more is cut. */
 const SEARCH_MAX = 200
 
-/**
- * One collection's list (SPEC 4.2): the live entries in the site's order, narrowed by `search` (every word in a text or
- * longtext field, any language, without accents) and sorted by `sort` (a saved view), the first `limit` of them as
- * small rows (lib/list.ts listRow). `total` counts every match.
- */
-export const list = query({
-  args: {
+const listArgs = {
     site: v.string(),
     brick: v.string(),
     search: v.optional(v.string()),
@@ -2022,110 +1672,121 @@ export const list = query({
     limit: v.optional(v.number()),
     /** The person's language, for labels inside a title (a planned week's "Woche ab"); default: the site's main language. */
     language: v.optional(v.string()),
-  },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    const schema = actor.site.schema as Schema
-    const brick = structuralBrick(schema, args.brick)
-    const limit = args.limit !== undefined && Number.isFinite(args.limit) ? Math.min(Math.max(Math.floor(args.limit), 1), SITE_BUDGET.entries) : LIST_PAGE
-    let rows = await liveRowsOf(ctx, actor.site._id, args.brick, brick)
-    const words = searchable((args.search ?? '').trim().slice(0, SEARCH_MAX)).split(/\s+/).filter(Boolean)
-    if (words.length) {
-      rows = rows.filter((row) => {
-        const hay = listHaystack(brick, row.data as Data, schema.locales)
-        return words.every((word) => hay.includes(word))
-      })
-    }
-    if (args.sort) rows = listSort(rows, brick, args.sort, schema.locales[0]!)
-    const held = await pendingBySite(ctx, actor.site._id)
-    const dated = await datedByBrick(ctx, actor.site._id, args.brick)
-    return { total: rows.length, rows: rows.slice(0, limit).map((row) => listRow(schema, args.brick, row, args.language, held.get(row._id), dated.get(row._id))) }
-  },
-})
+  }
+
+async function listHandler(ctx: QueryCtx, args: ObjectType<typeof listArgs>) {
+  const actor = await actorFor(ctx, args.site)
+  const schema = actor.site.schema as Schema
+  const brick = structuralBrick(schema, args.brick)
+  const limit = args.limit !== undefined && Number.isFinite(args.limit) ? Math.min(Math.max(Math.floor(args.limit), 1), SITE_BUDGET.entries) : LIST_PAGE
+  let rows = await liveRowsOf(ctx, actor.site._id, args.brick, brick)
+  const words = searchable((args.search ?? '').trim().slice(0, SEARCH_MAX)).split(/\s+/).filter(Boolean)
+  if (words.length) {
+    rows = rows.filter((row) => {
+      const hay = listHaystack(brick, row.data as Data, schema.locales)
+      return words.every((word) => hay.includes(word))
+    })
+  }
+  if (args.sort) rows = listSort(rows, brick, args.sort, schema.locales[0]!)
+  const held = await pendingBySite(ctx, actor.site._id)
+  const dated = await datedByBrick(ctx, actor.site._id, args.brick)
+  return { total: rows.length, rows: rows.slice(0, limit).map((row) => listRow(schema, args.brick, row, args.language, held.get(row._id), dated.get(row._id))) }
+}
+
+/**
+ * One collection's list (SPEC 4.2): the live entries in the site's order, narrowed by `search` (every word in a text or
+ * longtext field, any language, without accents) and sorted by `sort` (a saved view), the first `limit` of them as
+ * small rows (lib/list.ts listRow). `total` counts every match.
+ */
+export const list = query({ args: listArgs, handler: listHandler })
+
+const getArgs = { site: v.string(), entry: v.string() }
+
+async function getHandler(ctx: QueryCtx, args: ObjectType<typeof getArgs>) {
+  const actor = await actorFor(ctx, args.site)
+  const id = ctx.db.normalizeId('entries', args.entry)
+  const row = id ? await ctx.db.get(id) : null
+  if (!row || row.site !== actor.site._id) return null
+  // `own`: the person created it, so staff may change it with their create task (lib/access.ts `authorize`).
+  return { ...editorEntryWithTranslation(actor.site.schema as Schema, row, await pendingOf(ctx, row._id), actor.user.id, await datedOf(ctx, row._id)), ...(createdBy(actor, row) ? { own: true } : {}) }
+}
 
 /**
  * One entry for an editor, with its translation gaps; `null` when no such entry of this site exists. A removed entry
  * comes back with `deleted: true`, so a form open on it keeps the person's input.
  */
-export const get = query({
-  args: { site: v.string(), entry: v.string() },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    const id = ctx.db.normalizeId('entries', args.entry)
-    const row = id ? await ctx.db.get(id) : null
-    if (!row || row.site !== actor.site._id) return null
-    // `own`: the person created it, so staff may change it with their create task (lib/access.ts `authorize`).
-    return { ...editorEntryWithTranslation(actor.site.schema as Schema, row, await pendingOf(ctx, row._id), actor.user.id, await datedOf(ctx, row._id)), ...(createdBy(actor, row) ? { own: true } : {}) }
-  },
-})
+export const get = query({ args: getArgs, handler: getHandler })
+
+const singleArgs = { site: v.string(), brick: v.string() }
+
+async function singleHandler(ctx: QueryCtx, args: ObjectType<typeof singleArgs>) {
+  const actor = await actorFor(ctx, args.site)
+  const schema = actor.site.schema as Schema
+  if (liveBrick(schema, args.brick).kind !== 'single') return null
+  const row = await liveRowsQuery(ctx, actor.site._id, args.brick).first()
+  return row ? editorEntryWithTranslation(schema, row, await pendingOf(ctx, row._id), actor.user.id, await datedOf(ctx, row._id)) : null
+}
 
 /** The one entry of a single brick for its editor, with its translation gaps; `null` before it exists (and for a collection). */
-export const single = query({
-  args: { site: v.string(), brick: v.string() },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    const schema = actor.site.schema as Schema
-    if (liveBrick(schema, args.brick).kind !== 'single') return null
-    const row = await liveRowsQuery(ctx, actor.site._id, args.brick).first()
-    return row ? editorEntryWithTranslation(schema, row, await pendingOf(ctx, row._id), actor.user.id, await datedOf(ctx, row._id)) : null
-  },
-})
+export const single = query({ args: singleArgs, handler: singleHandler })
+
+const titlesArgs = { site: v.string(), brick: v.string(), language: v.optional(v.string()) }
+
+async function titlesHandler(ctx: QueryCtx, args: ObjectType<typeof titlesArgs>) {
+  const actor = await actorFor(ctx, args.site)
+  const schema = actor.site.schema as Schema
+  const brick = Object.hasOwn(schema.bricks, args.brick) ? schema.bricks[args.brick] : undefined
+  if (!brick) fail('INVALID', 'errors.brickNoLongerEditable')
+  return (await liveRowsOf(ctx, actor.site._id, args.brick, brick)).map((row) => {
+    const until = shownUntil(brick, row.data as Data, schema.week)
+    return {
+      _id: row._id,
+      title: titleOf(schema, brick, row.data as Data, args.language),
+      ...(row.state === undefined ? {} : { state: row.state }),
+      ...(until === undefined ? {} : { until }),
+    }
+  })
+}
 
 /**
  * The live entries of a brick by title (lib/list.ts titleOf; null while untitled), with their state and the last day
  * they show (`until`, for `showUntil`): what a ref picker, a pick list and the duplicate check need. About 60 B a row.
  * A retired brick still answers: a ref field that points at it keeps showing the titles of the entries it holds.
  */
-export const titles = query({
-  args: { site: v.string(), brick: v.string(), language: v.optional(v.string()) },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    const schema = actor.site.schema as Schema
-    const brick = Object.hasOwn(schema.bricks, args.brick) ? schema.bricks[args.brick] : undefined
-    if (!brick) fail('INVALID', 'errors.brickNoLongerEditable')
-    return (await liveRowsOf(ctx, actor.site._id, args.brick, brick)).map((row) => {
-      const until = shownUntil(brick, row.data as Data, schema.week)
-      return {
-        _id: row._id,
-        title: titleOf(schema, brick, row.data as Data, args.language),
-        ...(row.state === undefined ? {} : { state: row.state }),
-        ...(until === undefined ? {} : { until }),
-      }
-    })
-  },
-})
+export const titles = query({ args: titlesArgs, handler: titlesHandler })
+
+const ofBricksArgs = { site: v.string(), bricks: v.array(v.string()), slim: v.optional(v.boolean()) }
+
+async function ofBricksHandler(ctx: QueryCtx, args: ObjectType<typeof ofBricksArgs>) {
+  const actor = await actorFor(ctx, args.site)
+  const schema = actor.site.schema as Schema
+  const out = []
+  const held = await pendingBySite(ctx, actor.site._id)
+  const today = todayIn(schema.timeZone)
+  for (const key of new Set(args.bricks)) {
+    const brick = Object.hasOwn(schema.bricks, key) ? schema.bricks[key]! : undefined
+    if (!brick) continue
+    const dated = await datedByBrick(ctx, actor.site._id, key)
+    for (const row of await liveRowsOf(ctx, actor.site._id, key, brick)) {
+      const pending = held.get(row._id)
+      const base = args.slim && brick.kind === 'collection' ? slimEntry(brick, row, pending, actor.user.id, dated.get(row._id)) : editorEntry(row, pending, actor.user.id, dated.get(row._id))
+      // The changes with an end that hold today, with their values: Today's lines and row badges. `data`
+      // stays the normal values; nothing that waits is sent.
+      const holding = await heldToday(ctx, actor, schema, row, dated.get(row._id) ?? [], today)
+      const entry = holding.length ? { ...base, holding } : base
+      // A draft says since when it exists and whether the person made it: Heute lists a person's own drafts (staff see no others).
+      out.push(row.state === 'draft' ? { ...entry, since: row._creationTime, ...(createdBy(actor, row) ? { own: true } : {}) } : entry)
+    }
+  }
+  return out
+}
 
 /**
  * The live entries of the named bricks for an editor (lib/list.ts editorEntry), each collection in the site's order:
  * Schnell ändern's sections and the preview, which builds the site from them. Names the schema lacks are skipped.
  * `slim`: collection entries carry only their titles and dates (lib/list.ts slimEntry), as Schnell ändern needs.
  */
-export const ofBricks = query({
-  args: { site: v.string(), bricks: v.array(v.string()), slim: v.optional(v.boolean()) },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    const schema = actor.site.schema as Schema
-    const out = []
-    const held = await pendingBySite(ctx, actor.site._id)
-    const today = todayIn(schema.timeZone)
-    for (const key of new Set(args.bricks)) {
-      const brick = Object.hasOwn(schema.bricks, key) ? schema.bricks[key]! : undefined
-      if (!brick) continue
-      const dated = await datedByBrick(ctx, actor.site._id, key)
-      for (const row of await liveRowsOf(ctx, actor.site._id, key, brick)) {
-        const pending = held.get(row._id)
-        const base = args.slim && brick.kind === 'collection' ? slimEntry(brick, row, pending, actor.user.id, dated.get(row._id)) : editorEntry(row, pending, actor.user.id, dated.get(row._id))
-        // The changes with an end that hold today, with their values: Today's lines and row badges. `data`
-        // stays the normal values; nothing that waits is sent.
-        const holding = await heldToday(ctx, actor, schema, row, dated.get(row._id) ?? [], today)
-        const entry = holding.length ? { ...base, holding } : base
-        // A draft says since when it exists and whether the person made it: Heute lists a person's own drafts (staff see no others).
-        out.push(row.state === 'draft' ? { ...entry, since: row._creationTime, ...(createdBy(actor, row) ? { own: true } : {}) } : entry)
-      }
-    }
-    return out
-  },
-})
+export const ofBricks = query({ args: ofBricksArgs, handler: ofBricksHandler })
 
 const TRASH_PAGE = 50
 /** Bytes of removed entries one trash page reads at most (as changes.list): fewer rows when they are large. */
@@ -2135,128 +1796,162 @@ const TRASH_PAGE_BYTES = 2 * 1024 * 1024
 const trashBricks = (schema: Schema, only?: string) =>
   Object.entries(schema.bricks).filter(([key, def]) => def.kind === 'collection' && !def.retired && (only === undefined || only === key)).map(([key]) => key)
 
+const stoppedPlansArgs = { site: v.string() }
+
+async function stoppedPlansHandler(ctx: QueryCtx, args: ObjectType<typeof stoppedPlansArgs>) {
+  const actor = await actorFor(ctx, args.site)
+  const schema = actor.site.schema as Schema
+  // Absent `stopped` sorts before numbers, so the lower bound keeps every other entry out. A staff member reads only
+  // their own (`by_site_stopped_by`), so newer plans of others never hide them; removed rows are left out before the
+  // 50 are taken.
+  const query = actor.role === 'staff'
+    ? ctx.db.query('entries').withIndex('by_site_stopped_by', (q) => q.eq('site', actor.site._id).eq('stopped.by', actor.user.id).gt('stopped.at', 0))
+    : ctx.db.query('entries').withIndex('by_site_stopped', (q) => q.eq('site', actor.site._id).gt('stopped.at', 0))
+  const rows = await query.filter((q) => q.eq(q.field('deletedAt'), undefined)).order('desc').take(50)
+  const plans = rows.flatMap((row) => {
+    const stopped = row.stopped
+    if (!stopped) return []
+    const { title, cause } = stoppedLines(schema, { brick: row.brick, stopped, title: labelOf(schema, row.brick, row.data as Data) })
+    return [{ entry: row._id, brick: row.brick, at: stopped.at, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) }]
+  })
+  const dated = await (actor.role === 'staff'
+    ? ctx.db.query('datedChanges').withIndex('by_site_by_stopped', (q) => q.eq('site', actor.site._id).eq('by', actor.user.id).gt('stopped.at', 0))
+    : ctx.db.query('datedChanges').withIndex('by_site_stopped', (q) => q.eq('site', actor.site._id).gt('stopped.at', 0))).order('desc').take(50)
+  const changes = []
+  for (const row of dated) {
+    const entry = await ctx.db.get(row.entry)
+    if (!entry || !row.stopped) continue
+    const { title, cause } = stoppedChangeLines(schema, { brick: row.brick, title: labelOf(schema, row.brick, entry.data as Data), day: row.stopped.at, fields: Object.keys(row.fields), reason: row.stopped.reason })
+    changes.push({ entry: entry._id, brick: row.brick, at: row.stopped.at, change: { id: row._id, from: row.from }, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) })
+  }
+  return [...plans, ...changes].sort((a, b) => b.at - a.at).slice(0, 50)
+}
+
 /**
  * Plans that did not go online (D103) for Today's "waits for you" (D104), and dated changes that did not take effect on
  * their day (D127, `change` names the row and its day): every one for an owner or admin, a staff member's own. Newest first,
  * at most 50: a stopped plan stays until someone plans, publishes, cancels or removes it; a stopped change until it gets
  * a new day, a save into it, or is cancelled. Each row says it in the catalog's words and, as the fallback, in German.
  */
-export const stoppedPlans = query({
-  args: { site: v.string() },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    const schema = actor.site.schema as Schema
-    // Absent `stopped` sorts before numbers, so the lower bound keeps every other entry out. A staff member reads only
-    // their own (`by_site_stopped_by`), so newer plans of others never hide them; removed rows are left out before the
-    // 50 are taken.
-    const query = actor.role === 'staff'
-      ? ctx.db.query('entries').withIndex('by_site_stopped_by', (q) => q.eq('site', actor.site._id).eq('stopped.by', actor.user.id).gt('stopped.at', 0))
-      : ctx.db.query('entries').withIndex('by_site_stopped', (q) => q.eq('site', actor.site._id).gt('stopped.at', 0))
-    const rows = await query.filter((q) => q.eq(q.field('deletedAt'), undefined)).order('desc').take(50)
-    const plans = rows.flatMap((row) => {
-      const stopped = row.stopped
-      if (!stopped) return []
-      const { title, cause } = stoppedLines(schema, { brick: row.brick, stopped, title: labelOf(schema, row.brick, row.data as Data) })
-      return [{ entry: row._id, brick: row.brick, at: stopped.at, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) }]
-    })
-    const dated = await (actor.role === 'staff'
-      ? ctx.db.query('datedChanges').withIndex('by_site_by_stopped', (q) => q.eq('site', actor.site._id).eq('by', actor.user.id).gt('stopped.at', 0))
-      : ctx.db.query('datedChanges').withIndex('by_site_stopped', (q) => q.eq('site', actor.site._id).gt('stopped.at', 0))).order('desc').take(50)
-    const changes = []
-    for (const row of dated) {
-      const entry = await ctx.db.get(row.entry)
-      if (!entry || !row.stopped) continue
-      const { title, cause } = stoppedChangeLines(schema, { brick: row.brick, title: labelOf(schema, row.brick, entry.data as Data), day: row.stopped.at, fields: Object.keys(row.fields), reason: row.stopped.reason })
-      changes.push({ entry: entry._id, brick: row.brick, at: row.stopped.at, change: { id: row._id, from: row.from }, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) })
+export const stoppedPlans = query({ args: stoppedPlansArgs, handler: stoppedPlansHandler })
+
+const trashArgs = { site: v.string(), brick: v.optional(v.string()), paginationOpts: paginationOptsValidator }
+
+async function trashHandler(ctx: QueryCtx, args: ObjectType<typeof trashArgs>) {
+  const actor = await actorFor(ctx, args.site)
+  const schema = actor.site.schema as Schema
+  if (args.brick !== undefined && !(Object.hasOwn(schema.bricks, args.brick) && schema.bricks[args.brick]!.kind === 'collection')) fail('INVALID', 'errors.brickNotFound')
+  const site = actor.site._id
+  const brick = args.brick
+  const keys = trashBricks(schema, brick)
+  // Absent deletedAt sorts before numbers, so the lower bound keeps live entries out.
+  const rows = (brick === undefined
+    ? ctx.db.query('entries').withIndex('by_site_deleted', (q) => q.eq('site', site).gt('deletedAt', 0))
+    : ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', site).eq('brick', brick).gt('deletedAt', 0)))
+    .filter((q) => (keys.length ? q.or(...keys.map((key) => q.eq(q.field('brick'), key))) : false))
+    .order('desc')
+  const opts = args.paginationOpts
+  let result
+  try {
+    result = await rows.paginate({ ...opts, numItems: Math.min(opts.numItems, TRASH_PAGE), maximumBytesRead: TRASH_PAGE_BYTES })
+  } catch (error) {
+    // The cursor comes from the client; the database refuses one it did not hand out.
+    if (opts.cursor === null) throw error
+    fail('INVALID', 'errors.pageMarkerInvalid')
+  }
+
+  const page = await Promise.all(result.page.map(async (row) => {
+    // Every write refuses a removed entry, so its newest change is the removal (none after an import). Older changes
+    // can hold the full before and after of a 480 KiB entry: reading them made the page pass Convex's read limit.
+    const newest = await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', row._id)).order('desc').first()
+    const removal = newest?.kind === 'remove' ? newest : undefined
+    const member = removal && removal.actor !== 'system'
+      ? await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', removal.actor).eq('site', actor.site._id)).unique()
+      : null
+    const task = actor.role === 'staff' ? taskFor(actor, row.brick, 'remove') : undefined
+    return {
+      entry: row._id, brick: row.brick, brickLabel: labelIn(schema.bricks[row.brick]!.label, schema.locales[0]!, schema.locales[0]!), label: labelOf(schema, row.brick, row.data as Data),
+      lifeRev: row.lifeRev, deletedAt: row.deletedAt!, purgeAt: row.deletedAt! + DELETED_KEPT, wasDraft: row.state === 'draft',
+      deletedBy: removal ? { actor: removal.actor, ...(member?.email ? { email: member.email } : {}), ...(removal.via ? { via: removal.via } : {}) } : null,
+      mayRestore: actor.role !== 'staff' || (task !== undefined && !directWriteRefused(actor, row.brick, task)),
+      mayPurge: actor.role !== 'staff',
+      ...(task === undefined ? {} : { task }),
     }
-    return [...plans, ...changes].sort((a, b) => b.at - a.at).slice(0, 50)
-  },
-})
+  }))
+  return { ...result, page }
+}
 
 /**
  * The trash (SPEC 12): removed entries that can still be restored, newest first, across bricks or in one. A
  * paginated query (`useConvexPaginatedQuery`), at most 50 entries a page. Any member may read; `mayRestore` says
  * whether this person can use `restore` (staff needs the remove task, and it must not need approval).
  */
-export const trash = query({
-  args: { site: v.string(), brick: v.optional(v.string()), paginationOpts: paginationOptsValidator },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    const schema = actor.site.schema as Schema
-    if (args.brick !== undefined && !(Object.hasOwn(schema.bricks, args.brick) && schema.bricks[args.brick]!.kind === 'collection')) fail('INVALID', 'errors.brickNotFound')
-    const site = actor.site._id
-    const brick = args.brick
-    const keys = trashBricks(schema, brick)
-    // Absent deletedAt sorts before numbers, so the lower bound keeps live entries out.
-    const rows = (brick === undefined
-      ? ctx.db.query('entries').withIndex('by_site_deleted', (q) => q.eq('site', site).gt('deletedAt', 0))
-      : ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', site).eq('brick', brick).gt('deletedAt', 0)))
-      .filter((q) => (keys.length ? q.or(...keys.map((key) => q.eq(q.field('brick'), key))) : false))
-      .order('desc')
-    const opts = args.paginationOpts
-    let result
-    try {
-      result = await rows.paginate({ ...opts, numItems: Math.min(opts.numItems, TRASH_PAGE), maximumBytesRead: TRASH_PAGE_BYTES })
-    } catch (error) {
-      // The cursor comes from the client; the database refuses one it did not hand out.
-      if (opts.cursor === null) throw error
-      fail('INVALID', 'errors.pageMarkerInvalid')
-    }
+export const trash = query({ args: trashArgs, handler: trashHandler })
 
-    const page = await Promise.all(result.page.map(async (row) => {
-      // Every write refuses a removed entry, so its newest change is the removal (none after an import). Older changes
-      // can hold the full before and after of a 480 KiB entry: reading them made the page pass Convex's read limit.
-      const newest = await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', row._id)).order('desc').first()
-      const removal = newest?.kind === 'remove' ? newest : undefined
-      const member = removal && removal.actor !== 'system'
-        ? await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', removal.actor).eq('site', actor.site._id)).unique()
-        : null
-      const task = actor.role === 'staff' ? taskFor(actor, row.brick, 'remove') : undefined
-      return {
-        entry: row._id, brick: row.brick, brickLabel: labelIn(schema.bricks[row.brick]!.label, schema.locales[0]!, schema.locales[0]!), label: labelOf(schema, row.brick, row.data as Data),
-        lifeRev: row.lifeRev, deletedAt: row.deletedAt!, purgeAt: row.deletedAt! + DELETED_KEPT, wasDraft: row.state === 'draft',
-        deletedBy: removal ? { actor: removal.actor, ...(member?.email ? { email: member.email } : {}), ...(removal.via ? { via: removal.via } : {}) } : null,
-        mayRestore: actor.role !== 'staff' || (task !== undefined && !directWriteRefused(actor, row.brick, task)),
-        mayPurge: actor.role !== 'staff',
-        ...(task === undefined ? {} : { task }),
-      }
-    }))
-    return { ...result, page }
-  },
-})
+const trashOverflowArgs = { site: v.string(), entry: v.string() }
+
+async function trashOverflowHandler(ctx: QueryCtx, args: ObjectType<typeof trashOverflowArgs>) {
+  const actor = await actorFor(ctx, args.site)
+  const entry = await entryOf(ctx, actor, args.entry)
+  if (entry.deletedAt) return []
+  const schema = actor.site.schema as Schema
+  const rows = await overflowingTrash(ctx, actor.site._id, (actor.site.trashBytes ?? 0) + entry.bytes)
+  return rows.map((row) => ({ entry: row._id, brick: row.brick, title: labelOf(schema, row.brick, row.data as Data) }))
+}
 
 /**
  * The removed entries that removing `entry` now would delete for good, oldest first, because the trash would pass
  * SITE_BUDGET.trashBytes (lib/lifecycle softRemove): the remove question names them. Usually none. Any member may ask.
  */
-export const trashOverflow = query({
-  args: { site: v.string(), entry: v.string() },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    const entry = await entryOf(ctx, actor, args.entry)
-    if (entry.deletedAt) return []
-    const schema = actor.site.schema as Schema
-    const rows = await overflowingTrash(ctx, actor.site._id, (actor.site.trashBytes ?? 0) + entry.bytes)
-    return rows.map((row) => ({ entry: row._id, brick: row.brick, title: labelOf(schema, row.brick, row.data as Data) }))
-  },
-})
+export const trashOverflow = query({ args: trashOverflowArgs, handler: trashOverflowHandler })
+
+const whyNotPublicArgs = { site: v.string(), entry: v.string(), locale: v.optional(v.string()) }
+
+async function whyNotPublicHandler(ctx: QueryCtx, args: ObjectType<typeof whyNotPublicArgs>) {
+  const actor = await actorFor(ctx, args.site)
+  const entry = await entryOf(ctx, actor, args.entry)
+  const schema = actor.site.schema as Schema
+  const locale = schema.locales.find((l) => l === (args.locale ?? schema.locales[0]))
+  if (!locale) fail('INVALID', 'errors.languageNotOnSite', { locale: args.locale ?? '' })
+  if (!Object.hasOwn(schema.bricks, entry.brick)) fail('NOT_FOUND', 'errors.entryNotFound')
+  return { locale, ...publicness(actor.site, entry.brick, entry, locale) }
+}
 
 /** Why an entry is not on the website in a language (default: the main language), in plain German. Any member may ask. */
-export const whyNotPublic = query({
-  args: { site: v.string(), entry: v.string(), locale: v.optional(v.string()) },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    const entry = await entryOf(ctx, actor, args.entry)
-    const schema = actor.site.schema as Schema
-    const locale = schema.locales.find((l) => l === (args.locale ?? schema.locales[0]))
-    if (!locale) fail('INVALID', 'errors.languageNotOnSite', { locale: args.locale ?? '' })
-    if (!Object.hasOwn(schema.bricks, entry.brick)) fail('NOT_FOUND', 'errors.entryNotFound')
-    return { locale, ...publicness(actor.site, entry.brick, entry, locale) }
-  },
-})
+export const whyNotPublic = query({ args: whyNotPublicArgs, handler: whyNotPublicHandler })
 
 /** Change kinds that alter what the public bundle shows: before `contentAt`, the newest of them was an entry's `updatedAt`. */
 const CONTENT_KINDS = new Set(['create', 'save', 'confirm', 'undo', 'restore', 'publish'])
+
+async function migrateStorageHandler(ctx: MutationCtx, args: ObjectType<typeof stepArgs>): Promise<null> {
+  const page = await ctx.db.query('entries').paginate({ cursor: args.cursor, numItems: 10 })
+  const sites = new Map<Id<'sites'>, Doc<'sites'> | null>()
+  const changed = new Set<Id<'sites'>>()
+  for (const row of page.page) {
+    if (!sites.has(row.site)) sites.set(row.site, await ctx.db.get(row.site))
+    const schema = sites.get(row.site)?.schema as Schema | undefined
+    const brick = schema && Object.hasOwn(schema.bricks, row.brick) ? schema.bricks[row.brick]! : undefined
+    const stored = row.trees ?? await readTreesJson(ctx, row._id)
+    const json = row.deletedAt !== undefined ? '' : brick ? (await treesOf(brick.fields, row.data as Data)).json : stored
+    const treeBytes = new TextEncoder().encode(json).byteLength
+    const bytes = entryBytes(row.data, row.prints)
+    let contentAt = row.contentAt
+    if (contentAt === undefined) {
+      const recent = await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', row._id)).order('desc').take(10)
+      contentAt = recent.find((change) => CONTENT_KINDS.has(change.kind))?.at ?? row._creationTime
+    }
+    if (json === stored && row.trees === undefined && bytes === row.bytes && treeBytes === row.treeBytes && contentAt === row.contentAt) continue
+    await ctx.db.patch(row._id, { bytes, treeBytes, contentAt, trees: undefined })
+    if (json !== stored || row.trees !== undefined) await putTrees(ctx, row.site, row._id, json)
+    // New trees change what the bundle serves: its caches must refresh.
+    if (json !== stored && row.deletedAt === undefined && row.state !== 'draft') changed.add(row.site)
+  }
+  for (const id of changed) {
+    const site = sites.get(id)
+    if (site) await ctx.db.patch(id, { contentRev: site.contentRev + 1 })
+  }
+  return advance(ctx, args.run, page.isDone ? null : page.continueCursor)
+}
 
 /**
  * Brings every entry to the storage model of now (internals/migrations.md) and writes its Markdown trees again
@@ -2266,75 +1961,44 @@ const CONTENT_KINDS = new Set(['create', 'save', 'confirm', 'undo', 'restore', '
  * the list runs `recountStorage` after it. Running it again is safe. Entries of a brick the schema no longer has keep
  * the trees they have. After a parser change, add a new list entry that points here.
  */
-export const migrateStorage = internalMutation({
-  args: stepArgs,
-  handler: async (ctx, args): Promise<null> => {
-    const page = await ctx.db.query('entries').paginate({ cursor: args.cursor, numItems: 10 })
-    const sites = new Map<Id<'sites'>, Doc<'sites'> | null>()
-    const changed = new Set<Id<'sites'>>()
-    for (const row of page.page) {
-      if (!sites.has(row.site)) sites.set(row.site, await ctx.db.get(row.site))
-      const schema = sites.get(row.site)?.schema as Schema | undefined
-      const brick = schema && Object.hasOwn(schema.bricks, row.brick) ? schema.bricks[row.brick]! : undefined
-      const stored = row.trees ?? await readTreesJson(ctx, row._id)
-      const json = row.deletedAt !== undefined ? '' : brick ? (await treesOf(brick.fields, row.data as Data)).json : stored
-      const treeBytes = new TextEncoder().encode(json).byteLength
-      const bytes = entryBytes(row.data, row.prints)
-      let contentAt = row.contentAt
-      if (contentAt === undefined) {
-        const recent = await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', row._id)).order('desc').take(10)
-        contentAt = recent.find((change) => CONTENT_KINDS.has(change.kind))?.at ?? row._creationTime
-      }
-      if (json === stored && row.trees === undefined && bytes === row.bytes && treeBytes === row.treeBytes && contentAt === row.contentAt) continue
-      await ctx.db.patch(row._id, { bytes, treeBytes, contentAt, trees: undefined })
-      if (json !== stored || row.trees !== undefined) await putTrees(ctx, row.site, row._id, json)
-      // New trees change what the bundle serves: its caches must refresh.
-      if (json !== stored && row.deletedAt === undefined && row.state !== 'draft') changed.add(row.site)
-    }
-    for (const id of changed) {
-      const site = sites.get(id)
-      if (site) await ctx.db.patch(id, { contentRev: site.contentRev + 1 })
-    }
-    return advance(ctx, args.run, page.isDone ? null : page.continueCursor)
-  },
-})
+export const migrateStorage = internalMutation({ args: stepArgs, handler: migrateStorageHandler })
+
+async function recountStorageHandler(ctx: MutationCtx, args: ObjectType<typeof stepArgs>): Promise<null> {
+  const page = await ctx.db.query('sites').paginate({ cursor: args.cursor, numItems: 1 })
+  for (const site of page.page) {
+    const rows = await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id)).collect()
+    await ctx.db.patch(site._id, storageSums(rows))
+  }
+  return advance(ctx, args.run, page.isDone ? null : page.continueCursor)
+}
 
 /** A migration step after the entry migrations: per site (one per page), `bytes`, `trashBytes` and `treeBytes` become the sums over its entries. */
-export const recountStorage = internalMutation({
-  args: stepArgs,
-  handler: async (ctx, args): Promise<null> => {
-    const page = await ctx.db.query('sites').paginate({ cursor: args.cursor, numItems: 1 })
-    for (const site of page.page) {
-      const rows = await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id)).collect()
-      await ctx.db.patch(site._id, storageSums(rows))
-    }
-    return advance(ctx, args.run, page.isDone ? null : page.continueCursor)
-  },
-})
+export const recountStorage = internalMutation({ args: stepArgs, handler: recountStorageHandler })
+
+const storageStatusArgs = { cursor: v.optional(v.union(v.string(), v.null())) }
+
+async function storageStatusHandler(ctx: QueryCtx, args: ObjectType<typeof storageStatusArgs>) {
+  const page = await ctx.db.query('sites').paginate({ cursor: args.cursor ?? null, numItems: 1 })
+  const sites = []
+  for (const site of page.page) {
+    const rows = await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id)).collect()
+    const sums = storageSums(rows)
+    const counters = { bytes: site.bytes, trashBytes: site.trashBytes, treeBytes: site.treeBytes }
+    sites.push({
+      site: site.slug,
+      legacyRows: rows.filter((row) => row.trees !== undefined || row.contentAt === undefined || row.treeBytes === undefined).length,
+      countersMatch: counters.bytes === sums.bytes && counters.trashBytes === sums.trashBytes && counters.treeBytes === sums.treeBytes,
+      counters,
+      sums,
+      overLimit: rows.filter((row) => entryBytes(row.data, row.prints) > BUDGET.entryBytes).map((row) => row._id),
+    })
+  }
+  return { sites, cursor: page.continueCursor, isDone: page.isDone }
+}
 
 /**
  * Read-only check of the storage migrations, one site per call (repeat with `cursor` until `isDone`): entries that still
  * hold legacy `trees` or have no `contentAt`, counters that differ from the sums over the entries, and entries over
  * the entry limit (expected: none of each).
  */
-export const storageStatus = internalQuery({
-  args: { cursor: v.optional(v.union(v.string(), v.null())) },
-  handler: async (ctx, args) => {
-    const page = await ctx.db.query('sites').paginate({ cursor: args.cursor ?? null, numItems: 1 })
-    const sites = []
-    for (const site of page.page) {
-      const rows = await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id)).collect()
-      const sums = storageSums(rows)
-      const counters = { bytes: site.bytes, trashBytes: site.trashBytes, treeBytes: site.treeBytes }
-      sites.push({
-        site: site.slug,
-        legacyRows: rows.filter((row) => row.trees !== undefined || row.contentAt === undefined || row.treeBytes === undefined).length,
-        countersMatch: counters.bytes === sums.bytes && counters.trashBytes === sums.trashBytes && counters.treeBytes === sums.treeBytes,
-        counters,
-        sums,
-        overLimit: rows.filter((row) => entryBytes(row.data, row.prints) > BUDGET.entryBytes).map((row) => row._id),
-      })
-    }
-    return { sites, cursor: page.continueCursor, isDone: page.isDone }
-  },
-})
+export const storageStatus = internalQuery({ args: storageStatusArgs, handler: storageStatusHandler })

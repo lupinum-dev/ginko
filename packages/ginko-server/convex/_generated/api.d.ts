@@ -32,6 +32,8 @@ import type * as lib_content from "../lib/content.js";
 import type * as lib_corpus from "../lib/corpus.js";
 import type * as lib_dated from "../lib/dated.js";
 import type * as lib_diff from "../lib/diff.js";
+import type * as lib_entries_checks from "../lib/entries/checks.js";
+import type * as lib_entries_names from "../lib/entries/names.js";
 import type * as lib_fail from "../lib/fail.js";
 import type * as lib_files from "../lib/files.js";
 import type * as lib_history from "../lib/history.js";
@@ -112,6 +114,8 @@ declare const fullApi: ApiFromModules<{
   "lib/corpus": typeof lib_corpus;
   "lib/dated": typeof lib_dated;
   "lib/diff": typeof lib_diff;
+  "lib/entries/checks": typeof lib_entries_checks;
+  "lib/entries/names": typeof lib_entries_names;
   "lib/fail": typeof lib_fail;
   "lib/files": typeof lib_files;
   "lib/history": typeof lib_history;
