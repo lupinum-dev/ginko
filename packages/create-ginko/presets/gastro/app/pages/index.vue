@@ -5,7 +5,10 @@ import { timesOf, weekdayNames, type Weekday } from '@lupinum/ginko-preset-gastr
 const hours = useGinko('hours')
 const today = useGinkoToday()
 // Today's values (`valuesOn`): a season or a closure that holds today, also when the page was built before today.
-const week = computed(() => valuesOn(hours.value, today.value).data.week)
+const todays = computed(() => valuesOn(hours.value, today.value))
+const week = computed(() => todays.value.data.week)
+// "Heute geschlossen" in the Studio closes the whole day; its name, when given, is the reason.
+const closedToday = computed(() => (todays.value.data.closed === true ? { reason: todays.value.by.closed?.name } : undefined))
 // The week starts on Monday (`week` in ginko.config.ts).
 const days: Weekday[] = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su']
 const menu = useGinko('menu')
@@ -20,6 +23,7 @@ useGinkoSeo({ title: 'Menu and opening hours' })
 <template>
   <main>
     <h1>Opening hours</h1>
+    <p v-if="closedToday" class="closed-today">{{ closedToday.reason ? `Closed today: ${closedToday.reason}` : 'Closed today' }}</p>
     <table>
       <tbody>
         <tr v-for="day in days" :key="day">
@@ -40,3 +44,7 @@ useGinkoSeo({ title: 'Menu and opening hours' })
     </section>
   </main>
 </template>
+
+<style scoped>
+.closed-today { font-weight: 600; }
+</style>

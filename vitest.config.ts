@@ -15,6 +15,8 @@ const packages = {
       { find: /^@ginko-components\//, replacement: fileURLToPath(new URL('packages/ginko-components/src/runtime/', import.meta.url)) },
       // Feature code of the templates (templates/_features) imports Ginko by package name, as a template does; the folder
       // has no node_modules of its own.
+      // The gastro starters (packages/create-ginko/presets) import the preset by package name too.
+      { find: /^@lupinum\/ginko-preset-gastro$/, replacement: fileURLToPath(new URL('packages/ginko-preset-gastro/src/index.ts', import.meta.url)) },
       { find: /^@lupinum\/ginko\/patterns$/, replacement: fileURLToPath(new URL('packages/ginko/src/patterns/index.ts', import.meta.url)) },
       { find: /^@lupinum\/ginko$/, replacement: fileURLToPath(new URL('packages/ginko/src/index.ts', import.meta.url)) },
       { find: /^#imports$/, replacement: fileURLToPath(new URL('packages/ginko/test/shims/imports.ts', import.meta.url)) },
