@@ -1,6 +1,7 @@
 // The contract corpus (contracts/<site>/bundle.*.json) shows the sites as they were on CORPUS_DAY, its `generatedAt`.
 // The fake platform moves every date in it by the days from then to today, and the specs that check a date move it the
 // same way, so dated content stays where it was on that day: an event eight days ahead stays eight days ahead.
+// The move is in days, not weeks, so weekdays are not kept: a Thursday of the corpus can fall on any weekday now.
 import { addDays, todayIn } from '../packages/ginko/src/core/time.ts'
 
 export const CORPUS_DAY = '2026-10-08'
