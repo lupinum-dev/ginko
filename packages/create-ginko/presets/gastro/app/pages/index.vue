@@ -23,7 +23,7 @@ useGinkoSeo({ title: 'Menu and opening hours' })
 <template>
   <main>
     <h1>Opening hours</h1>
-    <p v-if="closedToday" class="closed-today">{{ closedToday.reason ? `Closed today: ${closedToday.reason}` : 'Closed today' }}</p>
+    <p v-if="closedToday" style="font-weight: 600">{{ closedToday.reason ? `Closed today: ${closedToday.reason}` : 'Closed today' }}</p>
     <table>
       <tbody>
         <tr v-for="day in days" :key="day">
@@ -44,7 +44,3 @@ useGinkoSeo({ title: 'Menu and opening hours' })
     </section>
   </main>
 </template>
-
-<style scoped>
-.closed-today { font-weight: 600; }
-</style>
