@@ -103,9 +103,36 @@ async function holdingRow(ctx: QueryCtx, id: string): Promise<boolean> {
   return !!row && isHolding(row)
 }
 
-/** The save itself, steps 3 to 7 of SPEC 4.1 without the repeated-op step: `revert` wraps it in its own and words the line (`line`). */
+/**
+ * The save itself, steps 3 to 7 of SPEC 4.1 without the repeated-op step: `revert` wraps it in its own and words the line
+ * (`line`). Each kind of save has its own path: a save with a day (datedSave), unpublished changes of a live entry
+ * (pending), a save that changes nothing, and a save that writes the entry (`writeSave`).
+ */
 export async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<typeof saveArgs>, line?: HistoryMsg) {
   const entry = await entryOf(ctx, actor, input.entry)
+  const request = await requestOf(ctx, actor, input)
+  const scope = await refuseRequest(ctx, actor, entry, request)
+  if (request.args.from !== undefined) return await saveDated(ctx, actor, entry, scope.brick, request.args, request.args.from, entry.brick)
+  const plan = await planSave(ctx, actor, entry, request, scope)
+  if (!plan.changed.length) return await saveUnchanged(ctx, actor, entry, request, scope, plan)
+  const warnings = await refuseInvalid(ctx, actor, entry, request, scope, plan)
+  // Nothing goes online: no proposal, no history line yet (publishing writes it).
+  // A foreign address made from a new title (`foreignSlugs`) waits with it; its row moves when it is published.
+  if (plan.toPending) return await savePending(ctx, actor, { entry, held: scope.held, roots: [...new Set([...plan.changed, ...plan.moved.map((m) => m.key)])], data: plan.data, prints: plan.prints, warnings: warnings as unknown as Json })
+  return await writeSave(ctx, actor, entry, request, scope, plan, warnings, line)
+}
+
+/** A save request after a late yes (D127), with the task's fixed values (`set`) merged into its fields. */
+interface SaveRequest {
+  args: ObjectType<typeof saveArgs>
+  /** The day of a dated save whose yes came on or after it: written online at once. */
+  lateDay: string | undefined
+  fixed: ReturnType<typeof taskSet>
+  today: string
+}
+
+/** The request as the save writes it: the refusals of its days and labels, a late yes, and the task's fixed values. */
+async function requestOf(ctx: MutationCtx, actor: Actor, input: ObjectType<typeof saveArgs>): Promise<SaveRequest> {
   const schema = actor.site.schema as Schema
   const today = todayIn(schema.timeZone)
   // A task with an end saves only with both days, whoever calls it: its values lie over the entry for those days and
@@ -129,6 +156,15 @@ export async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<
   for (const [key, value] of Object.entries(input.fields)) if (Object.hasOwn(fixed, key) && !same(value, fixed[key])) fail('FORBIDDEN', 'errors.taskSetFixed')
   const withFixed = Object.keys(fixed).length ? { fields: { ...input.fields, ...fixed } } : {}
   const args: ObjectType<typeof saveArgs> = lateDay !== undefined ? { ...rest, ...withFixed, publish: true } : { ...input, ...withFixed, ...(lateOffer ? { from: today } : {}) }
+  return { args, lateDay, fixed, today }
+}
+
+/** What the refusals found out about the request: its brick, language, confirmed leaves, roots and unpublished changes. */
+type SaveScope = Awaited<ReturnType<typeof refuseRequest>>
+
+/** Refuses a request the entry cannot take: fields, languages, rights, the period start, and a conflict (SPEC 3). */
+async function refuseRequest(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, { args, lateDay, fixed }: SaveRequest) {
+  const schema = actor.site.schema as Schema
   const brick = brickOf(schema, entry)
   const main = schema.locales[0]!
   const locale = args.locale as Locale | undefined
@@ -145,9 +181,8 @@ export async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<
   for (const leaf of confirm) liveField(brick, rootOf(leaf))
   // Confirmed leaves count like a change of their root field: rights and conflicts (SPEC 3).
   const roots = [...new Set([...Object.keys(args.fields), ...confirm.map(rootOf)])]
-  const taskBrick = entry.brick
   // The task's fixed values come with it, so its rights cover them (they were checked against `set` above).
-  authorize(actor, schema, { task: args.task, brick: taskBrick, kind: 'edit', fields: roots.filter((r) => !Object.hasOwn(fixed, r)), entry })
+  authorize(actor, schema, { task: args.task, brick: entry.brick, kind: 'edit', fields: roots.filter((r) => !Object.hasOwn(fixed, r)), entry })
   // Rule 2 of `repeats`: the start of an entry that exists is fixed once it is set, for every door and for a dated
   // change. A draft saved without one may still get it (rule 1 then counts it, refuseSecondEntry).
   const repeats = repeatsOf(brick)
@@ -161,8 +196,14 @@ export async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<
   const conflicts = roots.filter((r) => (entry.fieldRevs[r] ?? 0) > args.baseRev)
   // The conflict panel shows what the Studio shows: unpublished changes over the live version.
   if (conflicts.length) fail('CHANGED_SINCE', 'errors.someoneChangedMeanwhile', undefined, { ...(current(entry) as object), data: overlay(entry, held).data as Json, conflicts, by: await conflictAuthors(ctx, actor, entry, conflicts, args.baseRev, held) })
-  if (args.from !== undefined) return await saveDated(ctx, actor, entry, brick, args, args.from, taskBrick)
+  return { brick, main, locale, confirm, roots, held }
+}
 
+type SavePlan = Awaited<ReturnType<typeof planSave>>
+
+/** The entry's values and prints after the save, which roots it changed, and how it is checked. */
+async function planSave(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, { args, lateDay }: SaveRequest, { brick, main, locale, confirm, roots, held }: SaveScope) {
+  const schema = actor.site.schema as Schema
   // A live entry keeps the save as unpublished changes (SPEC 15): the form showed them, so they are the base.
   // "Show me first" (`forceProposal`) asks for a yes to go online, so it publishes once approved.
   const publishNow = args.publish === true || actor.forceProposal === true
@@ -198,18 +239,26 @@ export async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<
   // its plan, else today.
   const checked = stateOf(entry) === 'draft' ? withPublishedOn(schema, entry.brick, data, planDay(schema, entry.publishAt)) : data
   // A draft without a time may be incomplete, not badly formed (D115, mode `draft`); a revert saves through here too.
-  const mode = stateOf(entry) === 'draft' && entry.publishAt === undefined ? 'draft' : 'patch'
+  const mode = stateOf(entry) === 'draft' && entry.publishAt === undefined ? 'draft' as const : 'patch' as const
   const check = async () => await validate(schema, entry.brick, checked, { mode, changed: new Set(Object.keys(args.fields)), ...(await lookupsFor(ctx, actor.site._id, brick.fields, data)) })
-  if (!changed.length) {
-    // Published as it is online: what waited for these fields is no longer wanted.
-    if (held && !toPending && lateDay === undefined) await dropPendingRoots(ctx, schema, held, roots)
-    // A draft saved unchanged still lacks what it lacked: its warnings come back, so the form keeps its notes (D116).
-    const warnings = stateOf(entry) === 'draft' ? (await check()).warnings as unknown as Json[] : []
-    const unchanged: Unchanged = { entry: entry._id, rev: entry.rev, contentRev: actor.site.contentRev, warnings }
-    return unchanged
-  }
+  return { publishNow, toPending, before, data, moved, prints, changed, checked, mode, check }
+}
 
-  const { errors, warnings } = await check()
+/** A save that changes nothing writes nothing. */
+async function saveUnchanged(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, { lateDay }: SaveRequest, { roots, held }: SaveScope, plan: SavePlan) {
+  // Published as it is online: what waited for these fields is no longer wanted.
+  if (held && !plan.toPending && lateDay === undefined) await dropPendingRoots(ctx, actor.site.schema as Schema, held, roots)
+  // A draft saved unchanged still lacks what it lacked: its warnings come back, so the form keeps its notes (D116).
+  const warnings = stateOf(entry) === 'draft' ? (await plan.check()).warnings as unknown as Json[] : []
+  const unchanged: Unchanged = { entry: entry._id, rev: entry.rev, contentRev: actor.site.contentRev, warnings }
+  return unchanged
+}
+
+/** Refuses values the entry may not hold, today and at its plan's time; the warnings of the values it may hold. */
+async function refuseInvalid(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, { args, today }: SaveRequest, { brick }: SaveScope, plan: SavePlan) {
+  const schema = actor.site.schema as Schema
+  const { before, data, changed, checked, mode, toPending } = plan
+  const { errors, warnings } = await plan.check()
   if (errors.length) fail('INVALID', 'errors.pleaseCheckMarkedFields', undefined, { errors: errors as unknown as Json })
   // While an exception holds, the website shows its values over the normal ones: the save must fit what the
   // website shows today too, not only the stored values.
@@ -228,19 +277,21 @@ export async function saveNow(ctx: MutationCtx, actor: Actor, input: ObjectType<
   // links are checked now against its time (D106), so the plan does not stop at night for a link this save added.
   if (stateOf(entry) === 'live' && !toPending) await checkNewLinks(ctx, actor.site, [{ entry, fields: brick.fields, before, after: data }])
   else if (stateOf(entry) === 'draft' && entry.publishAt !== undefined) await checkNewLinks(ctx, actor.site, [{ entry, fields: brick.fields, before, after: data }], entry.publishAt)
+  return warnings
+}
 
+/** The save writes the entry, or becomes a proposal when it needs a yes (SPEC 17). */
+async function writeSave(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, { args, lateDay }: SaveRequest, { brick, locale, held }: SaveScope, plan: SavePlan, warnings: unknown, line?: HistoryMsg) {
+  const schema = actor.site.schema as Schema
+  const { before, data, prints, changed, moved } = plan
   const onlyConfirm = Object.keys(args.fields).length === 0
-  // Nothing goes online: no proposal, no history line yet (publishing writes it).
-  // A foreign address made from a new title (`foreignSlugs`) waits with it; its row moves when it is published.
-  if (toPending) return await savePending(ctx, actor, { entry, held, roots: [...new Set([...changed, ...moved.map((m) => m.key)])], data, prints, warnings: warnings as unknown as Json })
-
   const late = lateDay === undefined ? undefined : msg('history.datedAppliedLate', { title: labelOf(schema, entry.brick, entry.data as Data), fields: fieldNames(schema, entry.brick, changed), day: dayStart(lateDay, schema.timeZone) })
   const history = recorded(line ?? late ?? saveMsg(schema, brick, entry, changed, data, onlyConfirm), schema)
 
   // Everything is checked: a change that needs a yes becomes a proposal and writes nothing (SPEC 17).
-  if (await needsProposal(ctx, actor, 'save', args.task, taskBrick, entry)) {
+  if (await needsProposal(ctx, actor, 'save', args.task, entry.brick, entry)) {
     return await propose(ctx, actor, {
-      op: 'save', brick: entry.brick, entry: entry._id, args: (publishNow ? { ...args, publish: true } : args) as unknown as Json,
+      op: 'save', brick: entry.brick, entry: entry._id, args: (plan.publishNow ? { ...args, publish: true } : args) as unknown as Json,
       base: { rev: entry.rev, fieldRevs: Object.fromEntries(changed.map((r) => [r, entry.fieldRevs[r] ?? 0])) },
       before: pickRoots(changed, before) as Json, after: pickRoots(changed, data) as Json, ...history,
     })
