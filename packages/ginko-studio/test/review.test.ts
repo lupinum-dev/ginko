@@ -89,6 +89,17 @@ describe('ChangeDiff', () => {
     expect(wrapper.text()).not.toMatch(/##|- |\$file\./)
   })
 
+  // Slice 4, R3. Wrong behaviour caught: the owner says yes to a lunch week and sees only the German dishes, while the
+  // yes puts the English ones online too; or a list in the main language alone gets a needless tag.
+  test.each([
+    ['German and English', { de: 'Gulaschsuppe', en: 'Goulash soup' }, /^Tage\s*DE\s*\+ Gulaschsuppe\s*Preis: 10,90\s*€\s*EN\s*\+ Goulash soup\s*Preis: 10,90\s*€$/],
+    ['German only', { de: 'Gulaschsuppe' }, /^Tage\s*\+ Gulaschsuppe\s*Preis: 10,90\s*€$/],
+  ])('a list with text in %s shows its rows once per language that has text, tagged, the main one first', (_, dish, expected) => {
+    const week = { days: { type: 'list', label: 'Tage', itemLabel: 'Tag', max: 5, of: { dish: { pos: 0, type: 'text', label: 'Gericht' }, price: { pos: 1, type: 'money', label: 'Preis', currency: 'EUR' } } } } as never
+    const rows: DiffField[] = [{ field: 'days', label: 'Tage', kind: 'list', before: null, after: null, rows: [{ id: 'a', change: 'added', before: null, after: { _id: 'a', dish, price: { amount: 1090 } } }] }]
+    expect(mount(ChangeDiff, { props: { diff: rows, fields: week, locale: 'de' } }).text().replace(/\u00a0/g, ' ')).toMatch(expected)
+  })
+
   test('the list field no longer shows a count as Vorher and Nachher', () => {
     const days = { days: { type: 'list', label: 'Tage', itemLabel: 'Tag', max: 5, of: { dish: { type: 'text', label: 'Gericht' } } } } as never
     const rows: DiffField[] = [{ field: 'days', label: 'Tage', kind: 'list', before: null, after: null, rows: [{ id: 'r', change: 'added', before: null, after: { dish: 'Suppe' } }] }]
