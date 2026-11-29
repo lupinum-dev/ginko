@@ -28,6 +28,7 @@ import type * as images from "../images.js";
 import type * as invites from "../invites.js";
 import type * as lib_access from "../lib/access.js";
 import type * as lib_agentTools from "../lib/agentTools.js";
+import type * as lib_approved from "../lib/approved.js";
 import type * as lib_content from "../lib/content.js";
 import type * as lib_corpus from "../lib/corpus.js";
 import type * as lib_dated from "../lib/dated.js";
@@ -123,6 +124,7 @@ declare const fullApi: ApiFromModules<{
   invites: typeof invites;
   "lib/access": typeof lib_access;
   "lib/agentTools": typeof lib_agentTools;
+  "lib/approved": typeof lib_approved;
   "lib/content": typeof lib_content;
   "lib/corpus": typeof lib_corpus;
   "lib/dated": typeof lib_dated;
