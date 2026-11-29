@@ -57,7 +57,7 @@ let hoursHolding: unknown[] = []
 let entriesLoaded = true
 const cancelChange = vi.fn(async () => {})
 /** The lunch weeks in the live list: their first day and state. */
-let lunchWeeks: { week: string; state: string; publishAt?: number; own?: boolean; pending?: { own?: boolean; since: number } }[] = []
+let lunchWeeks: { week: string; state: string; publishAt?: number; own?: boolean; pending?: { own?: boolean; since: number }; requests?: unknown[] }[] = []
 /** proposals.mine `open`: the person's own proposals waiting for approval. */
 let ownOpen: unknown[] = []
 /** entries.stoppedPlans: plans and dated changes that stopped. */
@@ -92,7 +92,7 @@ vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => {
   if (name === 'changes.recent') return { data: computed(() => { recentArgs = typeof args === 'function' ? args() : args; return recentRows }), error: ref(undefined) }
   if (name === 'planned.list') return { data: ref({ rows: plannedRows, capped: false, cap: 50 }), error: ref(undefined) }
   if (name === 'entries.ofBricks') {
-    const weeks = lunchWeeks.map((w, i) => ({ _id: `w${i}`, brick: 'lunch', kind: 'item', order: i, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, state: w.state, ...(w.publishAt === undefined ? {} : { publishAt: w.publishAt }), ...(w.own ? { own: true, since: 1 } : {}), ...(w.pending ? { pending: w.pending } : {}), data: { week: w.week } }))
+    const weeks = lunchWeeks.map((w, i) => ({ _id: `w${i}`, brick: 'lunch', kind: 'item', order: i, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, state: w.state, ...(w.publishAt === undefined ? {} : { publishAt: w.publishAt }), ...(w.own ? { own: true, since: 1 } : {}), ...(w.pending ? { pending: w.pending } : {}), ...(w.requests ? { requests: w.requests } : {}), data: { week: w.week } }))
     return { data: ref(entriesLoaded ? [{ _id: 'h1', brick: 'hours', kind: 'single', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: hoursEntry, ...(hoursHolding.length ? { holding: hoursHolding } : {}) }, ...weeks] : undefined) }
   }
   return { data: computed(() => undefined), error: ref(undefined) }
@@ -388,6 +388,41 @@ test.each<[string, boolean, string, number]>([
   } finally {
     manager = true
     stopped.value = []
+    lunchWeeks = []
+  }
+})
+
+// Slice 5, F1: the cook sent this week's lunch menu for a yes. Wrong behaviour caught: the owner, who can say yes, sees it
+// three times (the review row, a due row and the drafts line), or the card does not say that it waits for them; the
+// cook's view of the same state changes.
+test.each<[string, boolean, string, string | null]>([
+  ['the owner, who decides', true, 'Diese Woche wartet auf dein Ja. Nächste Woche ist ein Entwurf.', 'Noch nicht online: 1 Entwurf'],
+  ['the cook, who asked', false, 'Diese Woche ist eingetragen, aber noch nicht online. Nächste Woche ist ein Entwurf.', null],
+])('a week that waits for a yes is one row: %s', async (_name, isManager, status, drafts) => {
+  manager = isManager
+  toReview = isManager ? 1 : undefined
+  // sites.today: due for neither (rule 4, F1).
+  states = []
+  const request = { op: 'publish', id: 'p1', by: 'cook', at: 1, ...(isManager ? {} : { mine: true }) }
+  ownOpen = isManager ? [] : [{ _id: 'p1', op: 'publish', entry: 'w0', brick: 'lunch', via: 'ui', task: 'lunch.thisWeek', createdAt: 1, msg: null, sentence: 'Mittagsmenü' }]
+  lunchWeeks = [{ week: '2026-10-12', state: 'draft', own: !isManager, requests: [request] }, { week: '2026-10-19', state: 'draft' }]
+  try {
+    const wrapper = await page()
+    const group = wrapper.get('section[aria-labelledby="today-waiting"]')
+    expect(group.findAll('li[data-test="to-review"]')).toHaveLength(isManager ? 1 : 0)
+    expect(group.findAll('li[data-test="due"]')).toHaveLength(0)
+    expect(section(wrapper, 'lunch').get('[data-test="status"]').text()).toBe(status)
+    const line = group.find('[data-test="own-drafts"]')
+    expect(line.exists() ? line.get('p').text() : null).toBe(drafts)
+    if (line.exists()) {
+      await line.get('button').trigger('click')
+      expect(group.findAll('[data-test="today-drafts"] li')).toHaveLength(1)
+    }
+    wrapper.unmount()
+  } finally {
+    manager = true
+    toReview = 0
+    ownOpen = []
     lunchWeeks = []
   }
 })

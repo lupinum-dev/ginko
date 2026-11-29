@@ -10,7 +10,6 @@ import { opErrorOf } from '../composables/useOps'
 import { publishWaits, taskRef, titleOf, type Task } from '../utils/content'
 import { todayDrafts } from '../utils/today'
 import { whenWeekday } from '../utils/when'
-import { Badge } from '@studio/components/ui/badge'
 import { Button } from '@studio/components/ui/button'
 
 const props = defineProps<{
@@ -57,9 +56,6 @@ const line = (e: Entry) => e.pending
   ? t('site.drafts.goesLive', { date: whenWeekday(e.publishAt, props.timeZone, format) })
   : t('site.drafts.since', { date: whenWeekday(e.since ?? 0, props.timeZone, format) })
 
-/** A request to publish the draft that waits for this person's yes (F2): the row leads to it, not to a second yes. */
-const waitingYes = (e: Entry) => (props.isManager && e.state === 'draft' ? e.requests?.find((r) => r.op === 'publish' && r.id && !r.mine)?.id : undefined)
-
 /** Entries whose publish is on its way, one per row. */
 const busy = reactive(new Set<string>())
 async function advance(e: Entry) {
@@ -84,11 +80,7 @@ async function advance(e: Entry) {
           <span class="text-sm font-medium [overflow-wrap:anywhere]">{{ titleOf(brick, e.data, main) }}</span>
           <span class="text-[13px] text-muted-foreground">{{ line(e) }}</span>
         </span>
-        <template v-if="waitingYes(e)">
-          <Badge variant="warning">{{ t('changes.mark.yours') }}</Badge>
-          <Button as-child variant="outline" size="sm"><NuxtLink :to="`/s/${slug}/changes?request=${waitingYes(e)}`" :aria-label="`${t('site.action.look')}: ${titleOf(brick, e.data, main)}`">{{ t('site.action.look') }}</NuxtLink></Button>
-        </template>
-        <Button v-else type="button" variant="outline" size="sm" :disabled="busy.has(e._id)" :aria-label="`${review ? t('entry.publish.review') : t('entry.publish.go')}: ${titleOf(brick, e.data, main)}`" @click="advance(e)">{{ review ? t('entry.publish.review') : t('entry.publish.go') }}</Button>
+        <Button type="button" variant="outline" size="sm" :disabled="busy.has(e._id)" :aria-label="`${review ? t('entry.publish.review') : t('entry.publish.go')}: ${titleOf(brick, e.data, main)}`" @click="advance(e)">{{ review ? t('entry.publish.review') : t('entry.publish.go') }}</Button>
       </li>
     </ul>
     <div v-if="more">

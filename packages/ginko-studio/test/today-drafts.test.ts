@@ -97,14 +97,14 @@ describe('the step of a row', () => {
   })
 })
 
-// F2. Wrong behaviour caught: the owner gets "Veröffentlichen" on a draft whose publish waits for her yes, a second way
-// to say yes beside the request; or the way to the request is offered for the owner's own one.
-test('a draft whose publish waits for the owner\'s yes leads to the request', () => {
+// F2, then slice 5 F1. Wrong behaviour caught: the owner gets "Veröffentlichen" on a draft whose publish waits for her yes,
+// a second way to say yes beside the request, or sees it here beside the review row of "Wartet auf dich"; or her own
+// request hides her draft.
+test('a draft whose publish waits for the owner\'s yes is left to the review row', () => {
   const asked = entry('a', 'Vom Koch', { requests: [{ op: 'publish', id: 'p1', by: 'u-koch', at: BASE }] })
   const own = entry('b', 'Von mir', { since: BASE - HOUR, requests: [{ op: 'publish', id: 'p2', by: 'u-wirtin', at: BASE, mine: true }] })
   const rows = mountDrafts([asked, own], { isManager: true }).findAll('li')
-  expect(rows.map((li) => [li.find('.font-medium').text(), li.find('[data-slot="badge"]').exists() ? li.find('[data-slot="badge"]').text() : null, li.find('a').exists() ? li.get('a').attributes('href') : li.get('button').text()]))
-    .toEqual([['Vom Koch', 'Wartet auf dein Ja', '/s/blog/changes?request=p1'], ['Von mir', null, 'Veröffentlichen']])
+  expect(rows.map((li) => [li.find('.font-medium').text(), li.get('button').text()])).toEqual([['Von mir', 'Veröffentlichen']])
 })
 
 // Wrong behaviour caught: a live page with saved, unpublished changes is forgotten (not listed), listed for staff who did

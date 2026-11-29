@@ -221,9 +221,11 @@ export async function ofBricksHandler(ctx: QueryCtx, args: ObjectType<typeof ofB
       const holding = await heldToday(ctx, actor, schema, row, dated.get(row._id) ?? [], today)
       const entry = holding.length ? { ...base, holding } : base
       // A draft says since when it exists and whether the person made it: Heute lists a person's own drafts (staff see no others).
-      // Its waiting requests too: a draft whose publish waits for this person's yes leads to the request (F2).
-      const asks = row.state === 'draft' ? requests.get(row._id)?.map((p) => rowRequest(p, viewerOf(actor))) : undefined
-      out.push(row.state === 'draft' ? { ...entry, since: row._creationTime, ...(createdBy(actor, row) ? { own: true } : {}), ...(asks?.length ? { requests: asks } : {}) } : entry)
+      // Its waiting requests too, and those of unpublished changes: a draft or a change whose publish waits for this
+      // person's yes leads to the request (F2), and Today leaves it out of the drafts line (slice 5, F1).
+      const asks = row.state === 'draft' || pending ? requests.get(row._id)?.map((p) => rowRequest(p, viewerOf(actor))) : undefined
+      const asked = asks?.length ? { requests: asks } : {}
+      out.push(row.state === 'draft' ? { ...entry, since: row._creationTime, ...(createdBy(actor, row) ? { own: true } : {}), ...asked } : { ...entry, ...asked })
     }
   }
   return out

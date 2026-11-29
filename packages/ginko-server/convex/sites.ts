@@ -54,7 +54,7 @@ export const today = query({
     const schema = actor.site.schema as Schema
     const staff = actor.role === 'staff'
     const keys = ordered(schema.bricks).filter(([key, brick]) => (brick.tasks ?? []).some((task) => !staff || actor.held.includes(`${key}.${task.id}`))).map(([key]) => key)
-    const states = await statesOf(ctx, actor.site, keys, todayIn(schema.timeZone), staff ? actor.user.id : undefined)
+    const states = await statesOf(ctx, actor.site, keys, todayIn(schema.timeZone), staff ? actor.user.id : undefined, staff ? undefined : actor.user.id)
     return states.filter((state) => state.line || state.due)
   },
 })

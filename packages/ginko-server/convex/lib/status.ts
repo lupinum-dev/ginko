@@ -19,9 +19,10 @@ export interface BrickState {
 
 /**
  * The state of each brick in `keys` on `today` (retired and unknown ones left out). `own`: a staff member's user id;
- * their drafts line counts only the drafts they created.
+ * their drafts line counts only the drafts they created. `decider`: the user id of an owner or admin, who says yes to
+ * the requests of others.
  */
-export async function statesOf(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, keys: readonly string[], today: string, own?: string): Promise<BrickState[]> {
+export async function statesOf(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, keys: readonly string[], today: string, own?: string, decider?: string): Promise<BrickState[]> {
   const schema = site.schema as Schema
   const cache = new Map<string, Doc<'entries'>[]>()
   const rowsOf = async (key: string) => {
@@ -43,14 +44,20 @@ export async function statesOf(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, ke
     const status = brickStatus(brick, rows.map((row) => ({ data: valuesOf(row), ...(row.state ? { state: row.state } : {}), ...(row.publishAt !== undefined ? { publishAt: row.publishAt } : {}) })), { today, locales: schema.locales, schema }, statusRules)
     let missing = false
     // Rule 4 of `repeats`: due while the running period has no online entry; not for a person whose own request for that
-    // period waits.
+    // period waits, and not for a person who decides while a request of someone else for it waits (slice 5, F1: Today's
+    // review row says so already).
     const repeats = repeatsOf(brick)
     if (repeats) {
       const running = runningPeriod(repeats, schema.week, today).start
       const entered = rows.some((row) => row.state !== 'draft' && periodStartOf(schema, repeats, row) === running)
+      // A request is for the running period through its period task, or as a request on that period's entry.
+      const forRunning = (p: Doc<'proposals'>) => requestPeriod(p.args) === running || (!!p.entry && rows.some((row) => row._id === p.entry && periodStartOf(schema, repeats, row) === running))
       const asked = own !== undefined && (await ctx.db.query('proposals').withIndex('by_site_author_status_decided', (q) => q.eq('site', site._id).eq('author', own).eq('status', 'open')).take(100))
         .some((p) => p.brick === key && requestPeriod(p.args) === running)
-      missing = !entered && !asked
+      // As isOwnProposal: an agent's request through the person's key is still theirs to decide.
+      const toDecide = decider !== undefined && (await ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', site._id).eq('status', 'open').eq('brick', key)).take(100))
+        .some((p) => (p.author !== decider || p.via === 'agent') && forRunning(p))
+      missing = !entered && !asked && !toDecide
     }
     out.push({ brick: key, line: status.line, due: status.due || missing })
   }

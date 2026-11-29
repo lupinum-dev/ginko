@@ -546,8 +546,9 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     expect([row.status, row.reason]).toEqual(['stale', 'Für die Woche vom 23. Nov. bis 29. Nov. gibt es schon einen Eintrag. Bitte stell die Anfrage neu.'])
   })
 
-  // Rule 4 on the platform's Today: due while the running week has no online entry; not for the cook whose request waits.
-  it('Today: due without an online entry of the running week; entered with one; not due for the person whose request waits', async () => {
+  // Rule 4 on the platform's Today: due while the running week has no online entry; not for the cook whose request waits,
+  // and not for the owner who can say yes to it (slice 5, F1: the request row says it, a due row would say it twice).
+  it('Today: due without an online entry of the running week; entered with one; not due while a request for it waits', async () => {
     const s = await periodSetup({ withYes: true })
     const dueFor = async (person: Person) => {
       const today = await s.as[person].query(api.sites.today, { site: 'restaurant' }) as { brick: string; due: boolean }[]
@@ -555,7 +556,7 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     }
     expect(await dueFor('owner')).toBe(true)
     await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
-    expect([await dueFor('cook'), await dueFor('owner')]).toEqual([false, true])
+    expect([await dueFor('cook'), await dueFor('owner')]).toEqual([false, false])
     const week = (await s.byStart(THIS))!
     await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: week._id, lifeRev: week.lifeRev })
     expect(await dueFor('owner')).toBe(false)
