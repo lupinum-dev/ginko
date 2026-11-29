@@ -409,6 +409,22 @@ describe('approving', () => {
     if (op === 'save') expect(await s.as.owner.mutation(api.proposals.approve, { proposal: asked._id })).toMatchObject({ status: 'applied' })
   })
 
+  // Round T2. Wrong behaviour caught: the owner says yes to one cook's request to publish a draft, and another member's
+  // request to publish the same draft stays open, to go stale later for something that is online.
+  it('a yes to one request to publish a draft answers the other open requests to publish it', async () => {
+    const s = await approvalSetup()
+    const first = await s.as.cook.mutation(api.entries.create, { site: 'restaurant', opId: opId(), publish: {}, task: 'menu.add', brick: 'menu', data: { category: 'starters', name: { de: 'Neu' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } }) as Proposed & { entry: Id<'entries'> }
+    const other = await s.t.run(async (ctx) => {
+      await ctx.db.insert('memberships', { site: s.site, user: 'u-koch2', email: 'koch2@example.com', role: 'kitchen' })
+      return ctx.db.insert('proposals', {
+        site: s.site, op: 'publish', brick: 'menu', entry: first.entry, args: {}, base: {}, before: { state: 'draft' }, after: { state: 'live' },
+        sentence: 'Test', author: 'u-koch2', via: 'ui', status: 'open', createdAt: NOW,
+      })
+    })
+    await approveSeen(s, first.proposal)
+    expect(await s.proposalRow(other)).toMatchObject({ status: 'applied', decidedBy: people.owner })
+  })
+
   it('create and remove proposals apply through their own operations', async () => {
     const s = await approvalSetup()
     const created = await s.as.cook.mutation(api.entries.create, {

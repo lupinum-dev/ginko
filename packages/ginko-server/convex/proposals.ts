@@ -22,7 +22,7 @@ import { localeOfUser, t, type MessageKey } from './lib/i18n'
 import { queueMail, mailAvailable, siteOrigin } from './mail'
 import { labeler, namer, type Labeler } from './lib/names'
 import { pendingOf } from './lib/pending'
-import { isApprover, isOwnProposal, markApplied, taskOf } from './lib/policy'
+import { answerPublishRequests, isApprover, isOwnProposal, markApplied, taskOf } from './lib/policy'
 import type { Shows } from './lib/approved'
 import { dayStart } from './lib/dated'
 import { advance, stepArgs } from './lib/migrations'
@@ -220,6 +220,10 @@ export const approve = mutation({
       return { proposal: p._id, status: 'stale', reason: applied.reason, reasonMsg: applied.msg }
     }
     await markApplied(ctx, p, by, applied.change, applied.shows)
+    // A yes to publish a draft answers the other people's open requests to publish it too (F2, round T2): what they asked
+    // for is done. The inner publish ran as the asker (`approvedBy`), so it answered none.
+    const entry = p.op === 'publish' && (p.before as { state?: unknown } | undefined)?.state === 'draft' && p.entry ? await ctx.db.get(p.entry) : null
+    if (entry && applied.change) await answerPublishRequests(ctx, actor, entry, applied.change, applied.shows)
     // A week planned ahead: the approver is told from when it shows.
     return { proposal: p._id, status: 'applied', change: applied.change ?? null }
   },
