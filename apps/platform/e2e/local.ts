@@ -1,6 +1,7 @@
 // Helpers for the platform e2e tests (UI.md 9). They talk to the LOCAL Convex backend only: the
 // deployment in packages/ginko-server/.env.local must be the anonymous local one, or every helper refuses.
 import { execFileSync } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { deflateSync, crc32 } from 'node:zlib'
 import { expect, type Page } from '@playwright/test'
@@ -74,6 +75,41 @@ export function shownDish(dish: string): { data: { price?: { amount: number }; o
 export function resetContent(many?: { brick: string; count: number; from?: string }) {
   assertLocal()
   script('seed-local.ts', '--content', ...(many ? ['--many', `${many.brick}=${many.count}${many.from ? `@${many.from}` : ''}`] : []))
+}
+
+/** The stored id of a dish in the local backend, by its German name. */
+export function dishId(dish: string): string {
+  assertLocal()
+  const rows = execFileSync('npx', ['convex', 'data', 'entries', '--limit', '500', '--format', 'jsonLines'], { cwd: serverDir, encoding: 'utf8' })
+  const found = rows.trim().split('\n').map((l) => JSON.parse(l) as { _id: string; brick: string; deletedAt?: number; data: { name?: { de?: string } } })
+    .find((e) => e.brick === 'menu' && !e.deletedAt && e.data.name?.de === dish)
+  if (!found) throw new Error(`No dish "${dish}" in the local backend`)
+  return found._id
+}
+
+/** An agent key of a member of the restaurant (local backend only); the token is what an assistant sends. */
+export function agentKeyFor(email: string): string {
+  assertLocal()
+  const token = `ginko_agent_${randomBytes(16).toString('hex')}`
+  const hash = createHash('sha256').update(token).digest('hex')
+  const out = execFileSync('npx', ['convex', 'run', 'agent:devKey', JSON.stringify({ site: 'restaurant', email, hash })], { cwd: serverDir, encoding: 'utf8', env: { ...process.env, CONVEX_AGENT_MODE: 'anonymous' } })
+  if (!out.includes('"ok": true') && !/ok:\s*true/.test(out)) throw new Error(`devKey for ${email} failed: ${out}`)
+  return token
+}
+
+/** One MCP `tools/call` as the key's person (agent door, POST /mcp); returns the tool's text parts. */
+export async function agentCall(token: string, tool: string, args: Record<string, unknown>): Promise<{ isError: boolean; text: string[] }> {
+  assertLocal()
+  const site = /^CONVEX_SITE_URL=(.+)$/m.exec(readFileSync(`${serverDir}.env.local`, 'utf8'))?.[1]?.trim()
+  if (!site) throw new Error('CONVEX_SITE_URL is missing in packages/ginko-server/.env.local')
+  const res = await fetch(`${site}/mcp`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }),
+  })
+  const body = await res.json() as { result?: { isError?: boolean; content: { text: string }[] }; error?: { message: string } }
+  if (!body.result) throw new Error(`MCP ${tool}: ${body.error?.message ?? res.status}`)
+  return { isError: !!body.result.isError, text: body.result.content.map((c) => c.text) }
 }
 
 /** The newest sign-in code mailed to `email` (local outbox, GINKO_MAIL=outbox). */
