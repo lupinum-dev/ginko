@@ -583,12 +583,14 @@ describe('people are told when a plan stops (D104)', () => {
     expect(await outbox(s)).toEqual([])
   })
 
-  // Wrong behaviour caught: a stopped plan is not on Today, or staff see the plans of others.
+  // Wrong behaviour caught: a stopped plan is not on Today, staff see the plans of others, or the row cannot say who
+  // planned it.
   it('Today lists a stopped plan for the owners and for its planner, with the cause as second line', async () => {
     const s = await stoppedBy(people.cook, false)
     const row = { entry: s.draft.entry, brick: 'events', at: s.at, titleText: '„Herbstfest“ ging nicht online', causeText: '„Beschreibung“ fehlt oder ist ungültig.' }
-    expect(await s.as.owner.query(api.entries.stoppedPlans, { site: 'restaurant' })).toMatchObject([row])
-    expect(await s.as.cook.query(api.entries.stoppedPlans, { site: 'restaurant' })).toMatchObject([row])
+    // Who planned it, as each reader may see the person (Today's third line).
+    expect(await s.as.owner.query(api.entries.stoppedPlans, { site: 'restaurant' })).toMatchObject([{ ...row, by: { email: 'koch@example.com' } }])
+    expect(await s.as.cook.query(api.entries.stoppedPlans, { site: 'restaurant' })).toMatchObject([{ ...row, by: { self: true } }])
     await s.t.run((ctx) => ctx.db.patch(s.draft.entry as Id<'entries'>, { stopped: { at: s.at, by: people.owner, reason: { code: 'late' } } }))
     expect(await s.as.cook.query(api.entries.stoppedPlans, { site: 'restaurant' })).toEqual([])
     // Cancelling the plan takes it off Today.
