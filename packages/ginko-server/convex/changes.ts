@@ -131,8 +131,9 @@ type Life = { draft: boolean; removed: boolean }
  * Whether a row changed what the website shows (Today's "Seit gestern"), and the entry's life before it. A row does not
  * store this, and `contentRev` is no sign of it (a dated change of a later day raises it: pages read ahead), so it
  * follows from the row's kind and message and from the entry's life after it: a publish; an unpublish of an online
- * entry; a removal or restore of an online entry; a save, undo or creation of an online entry; a dated change that
- * started, ended or was ended early, or that was saved for a time that holds at once ("heute aus").
+ * entry; a removal or restore of an online entry; a save, undo, creation, new order or navigation write (`place`) of an
+ * online entry; a dated change that started, ended or was ended early, or that was saved for a time that holds at once
+ * ("heute aus"). A schema release is a developer's deploy, not content: it is left out (D161).
  */
 function shownBy(row: Doc<'changes'>, after: Life): { shown: boolean; before: Life } {
   const key = row.msg?.key
@@ -143,7 +144,7 @@ function shownBy(row: Doc<'changes'>, after: Life): { shown: boolean; before: Li
     case 'remove': return { shown: !after.draft, before: { ...after, removed: false } }
     // A restore that found the entry invalid or with a broken link made it a draft; it was online before its removal.
     case 'restore': return { shown: key === 'history.restored' && online, before: { draft: key === 'history.restored' ? after.draft : false, removed: true } }
-    case 'save': case 'undo': case 'confirm': case 'place': case 'create': return { shown: online, before: after }
+    case 'save': case 'undo': case 'confirm': case 'place': case 'reorder': case 'create': return { shown: online, before: after }
     case 'datedStarted': case 'datedEnded': return { shown: true, before: after }
     case 'datedCancelled': return { shown: key === 'history.datedEndedNow' || key === 'history.datedEndedYearlyNow', before: after }
     case 'dated': {

@@ -166,6 +166,27 @@ describe('changes.recent (Today, "Seit gestern")', () => {
     expect(await recent('cook', 2)).toEqual(['u-koch:saibling:yes u-wirtin', 'u-wirtin:frittaten'])
     expect(await recent('owner', 5)).toEqual(['u-koch:frittaten', 'u-koch:saibling:yes u-wirtin'])
   })
+
+  // Lead ruling on D161: a new order (`reorder`) and a navigation write (`place`) change what the website shows. Wrong
+  // behaviour caught: a reorder of an online entry is left out, or either kind counts while the entry is a draft.
+  it.each<[string, 'live' | 'draft', boolean]>([
+    ['reorder', 'live', true],
+    ['reorder', 'draft', false],
+    ['place', 'live', true],
+    ['place', 'draft', false],
+  ])('a %s row of a %s entry shows: %s', async (kind, state, shown) => {
+    const s = await setup()
+    const since = Date.now() - 1
+    const entry = state === 'live'
+      ? s.entries['menu-saibling']!
+      : (await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'menu', data: { category: 'starters', name: { de: 'Entwurf' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } })).entry
+    await s.t.run(async (ctx) => {
+      const site = (await ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'restaurant')).unique())!
+      await ctx.db.insert('changes', { site: site._id, entry, brick: 'menu', actor: 'u-koch', opId: opId(), kind, sentence: kind, contentRev: site.contentRev, at: Date.now() })
+    })
+    const rows = (await s.as.owner.query(api.changes.recent, { site: 'restaurant', since, limit: 5, notMine: true })) as { kind: string }[]
+    expect(rows.some((r) => r.kind === kind)).toBe(shown)
+  })
 })
 
 describe('entries.versionAt', () => {
