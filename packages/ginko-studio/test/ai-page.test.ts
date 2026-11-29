@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// "Mit KI verbinden": the lead's examples and what each key's changes do. The German catalog is the real one; Nuxt's
+// "Mit KI verbinden": the lead's examples and each key's switch "Änderungen warten auf ein Ja". The German catalog is the real one; Nuxt's
 // auto-imports become globals, and Convex is replaced.
 import { flushPromises, mount } from '@vue/test-utils'
 import * as vue from 'vue'
@@ -13,7 +13,9 @@ vi.stubGlobal('definePageMeta', () => {})
 vi.stubGlobal('useHead', () => {})
 vi.stubGlobal('useToast', () => ({ show: () => {} }))
 vi.stubGlobal('useConvexConfig', () => ({ siteUrl: 'https://convex.test' }))
-vi.stubGlobal('useConvexMutation', () => ({ pending: ref(false), mutate: async () => ({}) }))
+/** What the page sent, as [function, args]. */
+const sent: [string, unknown][] = []
+vi.stubGlobal('useConvexMutation', (fn: unknown) => ({ pending: ref(false), mutate: async (args: unknown) => { sent.push([String(fn), args]); return {} } }))
 const keys = ref<unknown[]>([])
 vi.stubGlobal('useConvexQuery', () => ({ data: keys, error: ref(undefined) }))
 
@@ -27,31 +29,63 @@ const bricks: [string, { tasks: Task[] }][] = [
 ]
 const key = (id: string, review: boolean) => ({ id, label: id, createdAt: Date.UTC(2026, 9, 1), lastUsedAt: null, revokedAt: null, review })
 
-// Wrong behaviour caught: an agency site read "zum Beispiel „Setz Heute ausgebucht“ oder „Trag das Mittagsmenü vom
-// Foto ein“", and nothing said whether the assistant's changes need approval; a cook whose lunch menu needs approval
-// read that they go online without. The line names approval only: a change to a draft does not go online at all.
-test.each([
-  {
-    name: 'an owner: her own tasks as examples, and each key says whether it waits',
-    role: 'owner', grants: [], withYes: [], keys: [key('Claude Code', false), key('ChatGPT', true)],
-    examples: 'zum Beispiel „Beitrag schreiben“ oder „Frage hinzufügen“.',
-    lines: ['Änderungen gehen ohne Ja online.', 'Änderungen warten auf ein Ja.'],
-  },
-  {
-    name: 'staff with one task that needs approval: the generic examples, and the key waits where she would',
-    role: 'staff', grants: ['faq.add'], withYes: ['faq.add'], keys: [key('Claude Code', false)],
-    examples: 'zum Beispiel „Korrigier einen Tippfehler“ oder „Kürz den ersten Absatz“.',
-    lines: ['Was bei dir auf ein Ja wartet, wartet auch hier. Alles andere geht ohne Ja online.'],
-  },
-])('$name', async ({ role, grants, withYes, keys: rows, examples, lines }) => {
-  keys.value = rows
+function mountAs(role: string, grants: string[], withYes: string[]) {
   vi.stubGlobal('useSiteData', async () => ({
     slug: ref('lupinum'), schema: ref({ timeZone: 'Europe/Vienna', locales: ['de'] }), site: ref({ name: 'Lupinum' }), main: ref('de'),
-    bricks: ref(bricks), role: ref(role), may: (brick: string, t: Task) => role !== 'staff' || grants.includes(`${brick}.${t.id}`),
+    bricks: ref(bricks), role: ref(role), isManager: ref(role !== 'staff'), may: (brick: string, t: Task) => role !== 'staff' || grants.includes(`${brick}.${t.id}`),
     needsYes: (brick: string, t: Task) => withYes.includes(`${brick}.${t.id}`),
   }))
-  const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(AiPage) }) }))
+  return mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(AiPage) }) }))
+}
+/** Per key row: whether its switch is on, whether it can be used, and its hint (or null). */
+const switches = (wrapper: ReturnType<typeof mountAs>) => wrapper.findAll('section[aria-labelledby="keys-title"] li').map((li) => {
+  const control = li.get('[role="switch"]')
+  const hint = li.find('[data-test="review-hint"]')
+  return [control.attributes('aria-checked') === 'true', control.attributes('disabled') === undefined, hint.exists() ? hint.text() : null]
+})
+
+// Wrong behaviour caught: an agency site read "zum Beispiel „Setz Heute ausgebucht“ oder „Trag das Mittagsmenü vom
+// Foto ein“"; a cook switched off their own key's review, or was not told that what waits for them waits for the key.
+test.each([
+  {
+    name: 'an owner: her own tasks as examples, and each key\'s switch as stored',
+    role: 'owner', grants: [], withYes: [], keys: [key('Claude Code', false), key('ChatGPT', true)],
+    examples: 'zum Beispiel „Beitrag schreiben“ oder „Frage hinzufügen“.',
+    switches: [[false, true, null], [true, true, null]],
+  },
+  {
+    name: 'staff with one task that needs a yes: the generic examples; a key that is on is locked, one that is off says it waits where she would',
+    role: 'staff', grants: ['faq.add'], withYes: ['faq.add'], keys: [key('Claude Code', true), key('Cursor', false)],
+    examples: 'zum Beispiel „Korrigier einen Tippfehler“ oder „Kürz den ersten Absatz“.',
+    switches: [[true, false, 'Nur ein Inhaber kann das ausschalten.'], [false, true, 'Was bei dir auf ein Ja wartet, wartet auch hier. Alles andere geht ohne Ja online.']],
+  },
+])('$name', async ({ role, grants, withYes, keys: rows, examples, switches: expected }) => {
+  keys.value = rows
+  const wrapper = mountAs(role, grants, withYes)
   await flushPromises()
   expect(wrapper.get('h1 + p').text()).toContain(examples)
-  expect(wrapper.findAll('section[aria-labelledby="keys-title"] li').map((li) => li.findAll('p').at(-1)!.text())).toEqual(lines)
+  expect(switches(wrapper)).toEqual(expected)
+})
+
+// Wrong behaviour caught (slice 3): a key went online without a yes from one stray tap, or "Abbrechen" still switched
+// it off; switching back on asked a question nobody needs.
+test('switching a key off asks first and Cancel sends nothing; switching on sends at once', async () => {
+  keys.value = [key('Claude Code', true)]
+  sent.length = 0
+  const wrapper = mountAs('owner', [], [])
+  await flushPromises()
+  const row = () => wrapper.get('section[aria-labelledby="keys-title"] li')
+  await row().get('[role="switch"]').trigger('click')
+  expect([row().text().includes('Dann stellt „Claude Code“ Änderungen ohne Ja online. Das gilt nur für diesen Schlüssel.'), sent]).toEqual([true, []])
+  await row().findAll('button').find((b) => b.text() === 'Abbrechen')!.trigger('click')
+  expect([row().get('[role="switch"]').attributes('aria-checked'), row().text().includes('Dann stellt'), sent]).toEqual(['true', false, []])
+  await row().get('[role="switch"]').trigger('click')
+  await row().findAll('button').find((b) => b.text() === 'Ohne Ja erlauben')!.trigger('click')
+  await flushPromises()
+  expect(sent).toEqual([['agent.setKeyReview', { site: 'lupinum', key: 'Claude Code', review: false }]])
+  keys.value = [key('Claude Code', false)]
+  await flushPromises()
+  await row().get('[role="switch"]').trigger('click')
+  await flushPromises()
+  expect(sent.at(-1)).toEqual(['agent.setKeyReview', { site: 'lupinum', key: 'Claude Code', review: true }])
 })

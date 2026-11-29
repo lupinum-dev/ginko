@@ -232,6 +232,22 @@ describe('members.remove and setRole', () => {
     expect(await rows(as.admin)).toEqual([['wirtin@example.com', false], ['koch@example.com', false]])
   })
 
+  // Wrong behaviour caught (slice 3): the owner could not see a person's AI assistants, saw revoked ones as live, or saw
+  // a switched-off key as waiting for a yes.
+  it("members.list gives each member their live AI assistants with the key's switch", async () => {
+    const { as } = await setup()
+    const used = await as.cook.mutation(api.agent.createKey, { site: 'restaurant', label: 'Claude' })
+    const gone = await as.cook.mutation(api.agent.createKey, { site: 'restaurant', label: 'Alt' })
+    await as.cook.mutation(api.agent.revokeKey, { site: 'restaurant', key: gone.id })
+    const own = await as.owner.mutation(api.agent.createKey, { site: 'restaurant', label: 'Cursor' })
+    await as.owner.mutation(api.agent.setKeyReview, { site: 'restaurant', key: own.id, review: false })
+    const rows = (await as.owner.query(api.members.list, { site: 'restaurant' })).members.map((m) => [m.email, m.assistants])
+    expect(rows).toEqual([
+      ['wirtin@example.com', [{ id: own.id, label: 'Cursor', review: false, createdAt: expect.any(Number), lastUsedAt: null }]],
+      ['koch@example.com', [{ id: used.id, label: 'Claude', review: true, createdAt: expect.any(Number), lastUsedAt: null }]],
+    ])
+  })
+
   it('the last owner cannot be removed', async () => {
     const { t, as } = await setup()
     const owner = await t.run((ctx) => ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', people.owner)).unique())

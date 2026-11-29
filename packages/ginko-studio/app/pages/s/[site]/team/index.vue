@@ -13,6 +13,7 @@ import { budgetSizeText, sizeText } from '../../../../utils/size'
 import { SITE_BUDGET } from '@lupinum/ginko/internal'
 import StudioPage from '../../../../components/StudioPage.vue'
 import RoleSummary from '../../../../components/RoleSummary.vue'
+import KeyReviewSwitch from '../../../../components/KeyReviewSwitch.vue'
 import { useCrumbs } from '../../../../composables/usePageHeader'
 import { Button } from '@studio/components/ui/button'
 import { Badge } from '@studio/components/ui/badge'
@@ -20,8 +21,9 @@ import { Input } from '@studio/components/ui/input'
 import { Label as UiLabel } from '@studio/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@studio/components/ui/radio-group'
 import { Skeleton } from '@studio/components/ui/skeleton'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@studio/components/ui/dropdown-menu'
-import { EllipsisIcon, KeyRoundIcon, LifeBuoyIcon, MailIcon, PencilIcon, PlusIcon, TrashIcon, UserPlusIcon } from '@lucide/vue'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@studio/components/ui/sheet'
+import { ChevronRightIcon, KeyRoundIcon, LifeBuoyIcon, MailIcon, PlusIcon, UserPlusIcon } from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
 import { NativeSelect, NativeSelectOption } from '@studio/components/ui/native-select'
 
 definePageMeta({ layout: 'site' })
@@ -72,66 +74,80 @@ function summaryOf(key: string | null): { alone: string[]; withYes: string[] } {
 /** The round initial in front of a row: the first letter of what the row shows. */
 const initialOf = (m: { name: string | null; email: string | null }) => (m.name ?? m.email ?? '?').trim().charAt(0).toUpperCase() || '?'
 
-/** Member rows: one open editor, one open confirmation, and one error message at a time. */
-const editing = ref<{ id: string; role: string } | null>(null)
-const confirming = ref<string | null>(null)
-const rowError = ref<{ id: string; message: string } | null>(null)
+// A member's panel (slice 3): a tap on the row opens it, from the right from 640px and from the bottom below, as the
+// rest of the Studio. It says what the person may do, changes their role, shows their AI assistants and removes them.
+type Member = (typeof members.value)[number]
+const wide = useMediaQuery('(min-width: 640px)', { ssrWidth: 1024 })
+const open = ref<string | null>(null)
+const person = computed(() => members.value.find((m) => m.id === open.value) ?? null)
+/** The role chosen in the panel; a lost role starts empty: never preselect a role nobody chose (ruling 4). */
+const chosen = ref('')
+const confirming = ref(false)
+const panelError = ref<string | null>(null)
 const memberBusy = computed(() => saveRole.pending.value || removeMember.pending.value)
 
-// A row's menu disappears with the panel it opens, so the focus moves into that panel instead of back to the menu.
-const picked = ref(false)
-function focusPanel(id: string) {
-  picked.value = false
-  void nextTick(() => {
-    const panel = document.getElementById(`member-panel-${id}`)
-    ;(panel?.querySelector<HTMLElement>('input, select, [tabindex="-1"]') ?? panel)?.focus()
-  })
-}
-function onMenuClose(event: Event) {
-  if (picked.value) event.preventDefault()
+function openPanel(m: Member) {
+  chosen.value = m.roleKey !== null && !lostRole(m.roleKey) ? m.roleKey : ''
+  confirming.value = false
+  confirmingAssistant.value = null
+  panelError.value = null
+  open.value = m.id
 }
 
-function startEdit(id: string, role: string | null) {
-  rowError.value = null
-  confirming.value = null
-  // A lost role starts the choice empty: never preselect a role nobody chose (ruling 4).
-  editing.value = { id, role: role !== null && !lostRole(role) ? role : '' }
-  focusPanel(id)
+/** "Maria Huber hat die Rolle Küche"; the own row "Du hast die Rolle Inhaber"; a lost role: the name alone. */
+function headingOf(m: Member) {
+  if (m.role === 'staff' && lostRole(m.roleKey)) return personOf(m)
+  const role = roleName(m.role, m.roleKey)
+  return m.you ? t('site.team.youHaveRole', { role }) : t('site.team.hasRole', { name: personOf(m), role })
 }
 
-function startRemove(id: string) {
-  rowError.value = null
-  editing.value = null
-  confirming.value = id
-  focusPanel(id)
-}
-
-async function saveEditing() {
-  const edit = editing.value
-  if (!edit) return
+async function saveChosen(m: Member) {
+  panelError.value = null
   try {
-    await saveRole.mutate({ site: s.slug.value, member: edit.id, role: edit.role })
-    editing.value = null
+    await saveRole.mutate({ site: s.slug.value, member: m.id, role: chosen.value })
   } catch (error) {
-    rowError.value = { id: edit.id, message: opErrorOf(error).message }
+    panelError.value = opErrorOf(error).message
   }
 }
 
 // The row with the focused button goes away on success: the focus moves to a stable place, and a message says what happened.
 const membersTitle = ref<HTMLElement | null>(null)
 const inviteButton = ref<{ $el: HTMLElement } | null>(null)
+const removed = ref(false)
 
-async function confirmRemove(id: string, person: string) {
+async function confirmRemove(m: Member) {
+  panelError.value = null
   try {
-    await removeMember.mutate({ site: s.slug.value, member: id })
-    confirming.value = null
-    show(t('site.team.memberRemoved', { email: person }))
-    await nextTick()
-    membersTitle.value?.focus()
+    await removeMember.mutate({ site: s.slug.value, member: m.id })
+    show(t('site.team.memberRemoved', { email: personOf(m) }))
+    removed.value = true
+    open.value = null
   } catch (error) {
-    rowError.value = { id, message: opErrorOf(error).message }
+    panelError.value = opErrorOf(error).message
   }
 }
+
+/** Closing the panel returns the focus to its row, unless the row is gone: then to the members heading. */
+function onPanelClosed(event: Event) {
+  if (!removed.value) return
+  event.preventDefault()
+  removed.value = false
+  membersTitle.value?.focus()
+}
+
+// A person's AI assistants: revoking asks once, as on the AI page.
+const revokeAgentKey = useConvexMutation(api.agent.revokeKey)
+const confirmingAssistant = ref<string | null>(null)
+async function revokeAssistant(id: string) {
+  panelError.value = null
+  try {
+    await revokeAgentKey.mutate({ site: s.slug.value, key: id })
+    confirmingAssistant.value = null
+  } catch (error) {
+    panelError.value = opErrorOf(error).message
+  }
+}
+const assistantUsed = (k: { createdAt: number; lastUsedAt: number | null }) => `${t('site.keys.createdAt', { when: day(k.createdAt) })}${k.lastUsedAt ? t('site.keys.lastUsedAt', { when: day(k.lastUsedAt) }) : t('site.keys.neverUsed')}`
 
 /** Invitations: revoking shows the server's message at the list (an owner may not revoke an admin's owner invite). */
 const inviteError = ref<string | null>(null)
@@ -335,53 +351,86 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
               </div>
             </div>
             <ul class="m-0 list-none divide-y p-0">
-              <li v-for="m in members" :key="m.id" class="grid gap-3 px-4 py-3">
-                <div class="flex items-start gap-3">
+              <!-- A row is one button: it opens the person's panel. -->
+              <li v-for="m in members" :key="m.id">
+                <button type="button" aria-haspopup="dialog" class="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/80 focus-visible:ring-inset" @click="openPanel(m)">
                   <span class="flex size-9 flex-none items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground" aria-hidden="true">{{ initialOf(m) }}</span>
-                  <div class="grid min-w-0 flex-1 gap-0.5 min-[640px]:grid-cols-[minmax(0,1fr)_auto] min-[640px]:gap-x-4">
-                    <div class="grid min-w-0 gap-0.5">
-                      <p class="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 font-medium min-[900px]:text-sm"><span class="[overflow-wrap:anywhere]">{{ m.name ?? m.email ?? noEmail }}</span><Badge v-if="m.you" as="span" variant="outline">{{ t('site.team.you') }}</Badge></p>
+                  <span class="grid min-w-0 flex-1 gap-0.5 min-[640px]:grid-cols-[minmax(0,1fr)_auto] min-[640px]:gap-x-4">
+                    <span class="grid min-w-0 gap-0.5">
+                      <span class="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 font-medium min-[900px]:text-sm"><span class="[overflow-wrap:anywhere]">{{ m.name ?? m.email ?? noEmail }}</span><Badge v-if="m.you" as="span" variant="outline">{{ t('site.team.you') }}</Badge></span>
                       <!-- The name the person set (Meine Seiten), with the address below it: owners and admins see both. -->
-                      <p v-if="m.name && m.email" class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ m.email }}</p>
-                      <p v-if="m.role === 'staff' && lostRole(m.roleKey)" class="mt-1 text-[13px] text-muted-foreground">{{ lostRoleText(m.roleKey!) }}</p>
-                    </div>
-                    <div class="flex items-center gap-1 max-[639px]:mt-1 min-[640px]:self-start">
+                      <span v-if="(m.name && m.email) || m.assistants.length" class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ [m.name ? m.email : null, m.assistants.length ? t('site.team.assistants', { count: m.assistants.length }) : null].filter(Boolean).join(' · ') }}</span>
+                      <span v-if="m.role === 'staff' && lostRole(m.roleKey)" class="mt-1 text-[13px] text-muted-foreground">{{ lostRoleText(m.roleKey!) }}</span>
+                    </span>
+                    <span class="flex items-center gap-1 max-[639px]:mt-1 min-[640px]:self-start">
                       <Badge v-if="m.role === 'owner' || !lostRole(m.roleKey)" as="span" :variant="m.role === 'owner' ? 'info' : 'soft'">{{ roleName(m.role, m.roleKey) }}</Badge>
+                    </span>
+                  </span>
+                  <ChevronRightIcon class="mt-2 size-4 flex-none text-muted-foreground" aria-hidden="true" />
+                </button>
+              </li>
+              <!-- The platform's admins have access without a membership: the owner sees that the agency can help. -->
+              <li v-if="team.data.value?.support" class="flex items-start gap-3 px-4 py-3">
+                <span class="flex size-9 flex-none items-center justify-center rounded-full bg-muted text-muted-foreground" aria-hidden="true"><LifeBuoyIcon class="size-4" /></span>
+                <div class="grid min-w-0 gap-0.5">
+                  <p class="font-medium min-[900px]:text-sm">{{ t('who.platform') }}</p>
+                  <p class="text-[13px] text-muted-foreground">{{ t('site.team.supportText') }}</p>
+                </div>
+              </li>
+            </ul>
+            <p class="border-t px-4 py-3 text-[13px] text-muted-foreground">{{ t('site.team.assistantsNote') }}</p>
+          </section>
+
+          <Sheet :open="person !== null" @update:open="(value) => { if (!value) open = null }">
+            <SheetContent v-if="person" :side="wide ? 'right' : 'bottom'" :class="['gap-5 overflow-y-auto p-4', wide ? 'w-full sm:max-w-md' : 'max-h-[85vh] rounded-t-2xl']" aria-describedby="undefined" @close-auto-focus="onPanelClosed">
+              <SheetHeader class="p-0 pr-8"><SheetTitle class="text-[15px] [overflow-wrap:anywhere]">{{ headingOf(person) }}</SheetTitle></SheetHeader>
+
+              <p v-if="person.role === 'owner'" class="text-[13px] text-muted-foreground">{{ t('role.ownerAll') }}</p>
+              <p v-else-if="lostRole(person.roleKey)" class="text-[13px] text-muted-foreground">{{ lostRoleText(person.roleKey!) }}</p>
+              <RoleSummary v-else class="text-[13px]" v-bind="summaryOf(person.roleKey)" voice="owner" rest />
+
+              <div v-if="person.role === 'staff' && roleOptions.length" class="grid gap-1.5">
+                <label :for="`member-role-${person.id}`" class="text-sm leading-snug font-medium">{{ t('site.team.changeRole') }}</label>
+                <NativeSelect :id="`member-role-${person.id}`" v-model="chosen">
+                  <NativeSelectOption v-if="!chosen" value="" disabled>{{ t('site.team.chooseRole') }}</NativeSelectOption>
+                  <NativeSelectOption v-for="r in roleOptions" :key="r.value" :value="r.value">{{ r.label }}</NativeSelectOption>
+                </NativeSelect>
+                <RoleSummary v-if="chosen && chosen !== person.roleKey" class="text-[13px]" v-bind="summaryOf(chosen)" voice="owner" rest />
+                <Button type="button" size="sm" class="justify-self-start" :disabled="memberBusy || !chosen || chosen === person.roleKey" @click="saveChosen(person)">{{ t('site.common.save') }}</Button>
+              </div>
+
+              <section v-if="person.assistants.length" class="grid gap-2" :aria-label="person.you ? t('site.team.yourAssistants') : t('site.team.assistantsOf', { name: personOf(person) })">
+                <h3 class="text-sm font-medium [overflow-wrap:anywhere]">{{ person.you ? t('site.team.yourAssistants') : t('site.team.assistantsOf', { name: personOf(person) }) }}</h3>
+                <ul class="m-0 grid list-none gap-3 p-0">
+                  <li v-for="k in person.assistants" :key="k.id" class="grid gap-2 rounded-lg border px-3 py-2.5">
+                    <div class="flex items-start gap-3">
+                      <div class="grid min-w-0 flex-1 gap-0.5">
+                        <p class="font-medium [overflow-wrap:anywhere] min-[900px]:text-sm">{{ k.label }}</p>
+                        <p class="text-[13px] text-muted-foreground tabular-nums">{{ assistantUsed(k) }}</p>
+                      </div>
+                      <Button v-if="confirmingAssistant !== k.id" type="button" variant="ghost" size="sm" class="-my-1 -mr-2 flex-none text-destructive hover:text-destructive" @click="confirmingAssistant = k.id">{{ t('site.keys.revoke') }}</Button>
                     </div>
-                  </div>
-                  <!-- Not on the own row: removing yourself by mistake locks you out; another owner or the support can do it. -->
-                  <DropdownMenu v-if="editing?.id !== m.id && confirming !== m.id && ((m.role === 'staff' && roleOptions.length) || (!m.you && (m.role !== 'owner' || ownerCount > 1)))">
-                    <DropdownMenuTrigger as-child>
-                      <Button type="button" variant="ghost" size="icon-sm" class="-my-1 -mr-2 flex-none" :aria-label="t('site.team.actionsFor', { name: personOf(m) })"><EllipsisIcon aria-hidden="true" /></Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" @close-auto-focus="onMenuClose">
-                      <DropdownMenuItem v-if="m.role === 'staff' && roleOptions.length" class="min-h-9 pointer-coarse:min-h-11" @select="picked = true; startEdit(m.id, m.roleKey)"><PencilIcon aria-hidden="true" />{{ t('site.team.changeRole') }}</DropdownMenuItem>
-                      <DropdownMenuItem v-if="!m.you && (m.role !== 'owner' || ownerCount > 1)" variant="destructive" class="min-h-9 pointer-coarse:min-h-11" @select="picked = true; startRemove(m.id)"><TrashIcon aria-hidden="true" />{{ t('site.common.remove') }}</DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
+                    <KeyReviewSwitch :site="s.slug.value" :key-id="k.id" :label="k.label" :review="k.review" :may-off="true" :person="person.role === 'staff' && !person.you ? personOf(person) : null" />
+                    <div v-if="confirmingAssistant === k.id" class="grid gap-2 rounded-lg bg-warning/12 px-3 py-2.5">
+                      <p class="text-sm">{{ t('site.ai.revokeConfirm', { label: k.label }) }}</p>
+                      <div class="flex flex-wrap gap-2">
+                        <Button type="button" variant="destructive" size="sm" :disabled="revokeAgentKey.pending.value" @click="revokeAssistant(k.id)">{{ t('site.keys.revoke') }}</Button>
+                        <Button type="button" variant="ghost" size="sm" @click="confirmingAssistant = null">{{ t('site.common.cancel') }}</Button>
+                      </div>
+                    </div>
+                  </li>
+                </ul>
+              </section>
 
-                <div v-if="editing?.id === m.id" :id="`member-panel-${m.id}`" class="grid gap-3 min-[640px]:pl-12">
-                  <div class="grid max-w-md gap-1.5">
-                    <label :for="`member-role-${m.id}`" class="text-sm leading-snug font-medium">{{ t('site.team.role') }}</label>
-                    <NativeSelect :id="`member-role-${m.id}`" v-model="editing.role">
-                      <NativeSelectOption v-if="!editing.role" value="" disabled>{{ t('site.team.chooseRole') }}</NativeSelectOption>
-                      <NativeSelectOption v-for="r in roleOptions" :key="r.value" :value="r.value">{{ r.label }}</NativeSelectOption>
-                    </NativeSelect>
-                    <RoleSummary v-if="editing.role" class="text-[13px]" v-bind="summaryOf(editing.role)" voice="owner" rest />
-                  </div>
-                  <div class="flex flex-wrap gap-2">
-                    <Button type="button" size="sm" :disabled="memberBusy || !editing.role" @click="saveEditing">{{ t('site.common.save') }}</Button>
-                    <Button type="button" variant="ghost" size="sm" :disabled="memberBusy" @click="editing = null">{{ t('site.common.cancel') }}</Button>
-                  </div>
-                </div>
-
-                <div v-else-if="confirming === m.id" :id="`member-panel-${m.id}`" tabindex="-1" class="grid gap-2 rounded-lg bg-warning/12 px-3 py-2.5 outline-none min-[640px]:ml-12">
-                  <p><I18nT k="site.team.losesAccess" :params="{ email: personOf(m), site: s.site.value?.name ?? t('site.fallback.site') }"><template #email="{ text }"><strong>{{ text }}</strong></template></I18nT></p>
-                  <template v-if="keysOf(m.id).length">
-                    <p class="font-medium">{{ t('site.team.keysOfMember', { email: personOf(m), count: keysOf(m.id).length }) }}</p>
+              <!-- Not on the own row: removing yourself by mistake locks you out; another owner or the support can do it. -->
+              <template v-if="!person.you && (person.role !== 'owner' || ownerCount > 1)">
+                <Button v-if="!confirming" type="button" variant="outline" size="sm" class="justify-self-start text-destructive hover:text-destructive" @click="confirming = true">{{ t('site.team.removeFromTeam', { name: personOf(person) }) }}</Button>
+                <div v-else class="grid gap-2 rounded-lg bg-warning/12 px-3 py-2.5">
+                  <p><I18nT k="site.team.losesAccess" :params="{ email: personOf(person), site: s.site.value?.name ?? t('site.fallback.site') }"><template #email="{ text }"><strong>{{ text }}</strong></template></I18nT></p>
+                  <template v-if="keysOf(person.id).length">
+                    <p class="font-medium">{{ t('site.team.keysOfMember', { email: personOf(person), count: keysOf(person.id).length }) }}</p>
                     <ul class="m-0 grid list-none gap-2 p-0">
-                      <li v-for="k in keysOf(m.id)" :key="k.id" class="grid gap-1">
+                      <li v-for="k in keysOf(person.id)" :key="k.id" class="grid gap-1">
                         <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                           <div class="grid min-w-0 gap-0.5">
                             <p class="font-medium [overflow-wrap:anywhere]">{{ k.label }}</p>
@@ -395,23 +444,15 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
                     <p class="text-[13px] text-muted-foreground">{{ t('site.team.keysStay') }}</p>
                   </template>
                   <div class="flex flex-wrap gap-2">
-                    <Button type="button" variant="destructive" size="sm" :disabled="memberBusy" @click="confirmRemove(m.id, personOf(m))">{{ t('site.common.remove') }}</Button>
-                    <Button type="button" variant="ghost" size="sm" :disabled="memberBusy" @click="confirming = null">{{ t('site.common.cancel') }}</Button>
+                    <Button type="button" variant="destructive" size="sm" :disabled="memberBusy" @click="confirmRemove(person)">{{ t('site.common.remove') }}</Button>
+                    <Button type="button" variant="ghost" size="sm" :disabled="memberBusy" @click="confirming = false">{{ t('site.common.cancel') }}</Button>
                   </div>
                 </div>
+              </template>
 
-                <p v-if="rowError?.id === m.id" class="font-semibold text-destructive min-[640px]:pl-12" role="alert">{{ rowError.message }}</p>
-              </li>
-              <!-- The platform's admins have access without a membership: the owner sees that the agency can help. -->
-              <li v-if="team.data.value?.support" class="flex items-start gap-3 px-4 py-3">
-                <span class="flex size-9 flex-none items-center justify-center rounded-full bg-muted text-muted-foreground" aria-hidden="true"><LifeBuoyIcon class="size-4" /></span>
-                <div class="grid min-w-0 gap-0.5">
-                  <p class="font-medium min-[900px]:text-sm">{{ t('who.platform') }}</p>
-                  <p class="text-[13px] text-muted-foreground">{{ t('site.team.supportText') }}</p>
-                </div>
-              </li>
-            </ul>
-          </section>
+              <p v-if="panelError" class="font-semibold text-destructive" role="alert">{{ panelError }}</p>
+            </SheetContent>
+          </Sheet>
 
           <section v-if="invites.length || inviteError" class="overflow-hidden rounded-xl border bg-card" aria-labelledby="invites-title">
             <div class="flex items-baseline gap-2 border-b px-4 py-3">

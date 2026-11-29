@@ -652,6 +652,13 @@
       "roleGone": "Le rôle « {role} » n’existe plus. Cette personne peut seulement consulter.",
       "noRoleYet": "Pas encore de rôle. Cette personne peut seulement consulter.",
       "chooseRole": "Choisir un rôle",
+      "assistants": "a {count, plural, one {# assistant IA} other {# assistants IA}}",
+      "assistantsNote": "Un assistant IA peut faire ce que sa personne peut faire, et jamais plus. Ce qu’il modifie attend un oui, sauf si un propriétaire le désactive pour la clé.",
+      "hasRole": "{name} a le rôle {role}",
+      "youHaveRole": "Vous avez le rôle {role}",
+      "assistantsOf": "Assistants IA de {name}",
+      "yourAssistants": "Vos assistants IA",
+      "removeFromTeam": "Supprimer {name} de l’équipe",
       "supportText": "A accès à tout pour s’occuper du site web et vous aider.",
       "changeRole": "Changer de rôle",
       "losesAccess": "<email>{email}</email> perdra l’accès à {site}.",
@@ -668,8 +675,7 @@
       "sendInvite": "Envoyer l’invitation",
       "inviteSent": "Invitation envoyée à {email}.",
       "keysOfMember": "Clés créées par {email} ({count})",
-      "keysStay": "Ces clés appartiennent au site et continuent de fonctionner jusqu’à ce que vous les révoquiez. Si une clé est encore nécessaire, par exemple pour la publication automatique, conservez-la.",
-      "actionsFor": "Actions pour {name}"
+      "keysStay": "Ces clés appartiennent au site et continuent de fonctionner jusqu’à ce que vous les révoquiez. Si une clé est encore nécessaire, par exemple pour la publication automatique, conservez-la."
     },
     "ai": {
       "lead": "Connectez votre assistant IA avec une clé. Il peut alors effectuer des tâches pour vous, par exemple « {first} » ou « {second} ».",
@@ -696,9 +702,12 @@
       "noneYet": "Aucune pour l’instant.",
       "revokedAt": ", révoquée le {when}",
       "revokeConfirm": "« {label} » ne pourra plus faire aucune modification ensuite.",
-      "reviewOn": "Les modifications attendent un oui.",
-      "reviewOff": "Les modifications passent en ligne sans oui.",
       "reviewLikeYou": "Ce qui attend un oui quand vous le faites l’attend aussi ici. Tout le reste passe en ligne sans oui.",
+      "reviewSwitch": "Les modifications attendent un oui",
+      "reviewLocked": "Seul un propriétaire peut le désactiver.",
+      "offDirect": "Alors « {key} » met des modifications en ligne sans oui. Cela vaut uniquement pour cette clé.",
+      "offLikePerson": "Alors « {key} » peut faire ce que {name} peut faire. Ce que {name} ne peut faire qu’avec un oui attend toujours.",
+      "allowWithoutYes": "Autoriser sans oui",
       "how": {
         "title": "Comment ça marche",
         "tasks": "Votre assistant peut faire exactement ce que vous pouvez faire ici, rien de plus.",

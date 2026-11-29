@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The team page with one open invitation. The German catalog is the real one; Nuxt's auto-imports become globals,
 // and Convex is replaced: a mutation stays pending until the test ends, like a slow server, unless a test settles it.
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type DOMWrapper } from '@vue/test-utils'
 import * as vue from 'vue'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { useI18n } from '#imports'
@@ -25,8 +25,12 @@ let roles: Partial<typeof allRoles> = allRoles
 vi.stubGlobal('useSiteData', async () => ({
   slug: ref('restaurant'), schema: ref({ timeZone: 'Europe/Vienna', bricks: { faq }, roles }), site: ref({ name: 'Restaurant' }), main: ref('de'), bricks: ref([['faq', faq]]), isManager: ref(true), role: ref('owner'),
 }))
+type Assistant = { id: string; label: string; review: boolean; createdAt: number; lastUsedAt: number | null }
+type Member = { id: string; email: string | null; name: string | null; role: 'owner' | 'staff'; roleKey: string | null; you: boolean; assistants: Assistant[] }
+/** A member row as `members.list` gives it; no name and no AI assistants unless the test says so. */
+const member = (m: Pick<Member, 'id' | 'email' | 'role' | 'roleKey' | 'you'> & Partial<Member>): Member => ({ name: null, assistants: [], ...m })
 const team = {
-  members: [] as { id: string; email: string | null; name?: string | null; role: 'owner' | 'staff'; roleKey: string | null; you: boolean }[],
+  members: [] as Member[],
   keys: [] as { id: string; label: string; scopes: string[]; by: { email: string }; member: null; createdAt: number; lastUsedAt: null }[],
   invites: [{ id: 'i1', email: 'anna@example.test', role: 'staff', roleKey: 'readers' as string | null, expiresAt: Date.UTC(2026, 9, 22) }],
 }
@@ -61,16 +65,26 @@ beforeEach(() => {
   roles = allRoles
 })
 
-// A row's menu renders its items in place: each item is a button that runs its action, as choosing it does.
 const pass = { template: '<div><slot /></div>' }
-const menu = {
-  DropdownMenu: pass, DropdownMenuTrigger: pass, DropdownMenuContent: pass,
-  DropdownMenuItem: { emits: ['select'], template: '<button type="button" @click="$emit(\'select\')"><slot /></button>' },
+// The person's panel renders in place while it is open; its title is a heading the tests read.
+const sheet = {
+  Sheet: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
+  SheetContent: { template: '<div data-test="panel"><slot /></div>' },
+  SheetHeader: pass,
+  SheetTitle: { template: '<h2 data-test="panel-title"><slot /></h2>' },
 }
 const mountPage = () => mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(TeamPage) }) }), {
-  global: { stubs: { I18nT: true, SiteBackup: true, DeleteSite: true, ...menu } },
+  global: { stubs: { I18nT: true, SiteBackup: true, DeleteSite: true, ...sheet } },
   attachTo: document.body,
 })
+const rows = (wrapper: ReturnType<typeof mountPage>) => wrapper.findAll('section[aria-labelledby="members-title"] > ul > li')
+/** A tap on the row: its one button opens the person's panel. */
+async function openPanel(wrapper: ReturnType<typeof mountPage>, index: number) {
+  await rows(wrapper)[index]!.get('button').trigger('click')
+  await flushPromises()
+  return wrapper.get('[data-test="panel"]')
+}
+const buttonIn = (el: DOMWrapper<Element>, text: string) => el.findAll('button').find((b) => b.text() === text)
 
 // Wrong behaviour caught: a double click on "Einladung zurückziehen" sent the revoke twice; the second call found
 // no invitation and showed an error although the first one worked.
@@ -97,40 +111,62 @@ test('a revoked invitation is confirmed and the focus moves to "Einladen"', asyn
   wrapper.unmount()
 })
 
-// Wrong behaviour caught (A17): the signed-in owner's own row offered "Entfernen" and looked like everyone else's,
-// so an owner could lock themselves out by mistake.
-test('the own row is marked "Du" and offers no removal', async () => {
+// Wrong behaviour caught (A17): the signed-in owner's own row offered removal and looked like everyone else's, so an
+// owner could lock themselves out by mistake. Slice 3: the panel names the person, by address when they have no name.
+test('the own panel says "Du hast die Rolle Inhaber" and offers no removal', async () => {
   team.members = [
-    { id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true },
-    { id: 'm2', email: 'chef@example.test', role: 'owner', roleKey: null, you: false },
+    member({ id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true }),
+    member({ id: 'm2', email: 'chef@example.test', role: 'owner', roleKey: null, you: false }),
   ]
   const wrapper = mountPage()
   await flushPromises()
-  const [own, other] = wrapper.findAll('section[aria-labelledby="members-title"] > ul > li')
-  expect(own!.text()).toContain('Du')
-  expect(own!.findAll('button').map((b) => b.text())).not.toContain('Entfernen')
-  expect(other!.findAll('button').map((b) => b.text())).toContain('Entfernen')
+  expect(rows(wrapper)[0]!.text()).toContain('Du')
+  const own = await openPanel(wrapper, 0)
+  expect([own.get('[data-test="panel-title"]').text(), own.text().includes('Alles. Sagt Ja oder Nein'), own.findAll('button').some((b) => b.text().includes('entfernen'))]).toEqual(['Du hast die Rolle Inhaber', true, false])
+  const other = await openPanel(wrapper, 1)
+  expect([other.get('[data-test="panel-title"]').text(), other.findAll('button').map((b) => b.text())]).toEqual(['chef@example.test hat die Rolle Inhaber', ['chef@example.test aus dem Team entfernen']])
   wrapper.unmount()
 })
 
 // Wrong behaviour caught: the row shows the name a person set, but the removal said "maria@example.test hat keinen
 // Zugang mehr.", and for a member without an address "Ohne E-Mail-Adresse hat keinen Zugang mehr."
 test.each([
-  { email: 'maria@example.test', name: 'Maria Huber', toast: 'Maria Huber hat keinen Zugang mehr.' },
-  { email: null, name: null, toast: 'Ein Mitglied hat keinen Zugang mehr.' },
-])('a removed member is named as their row names them ($toast)', async ({ email, name, toast }) => {
+  { email: 'maria@example.test', name: 'Maria Huber', person: 'Maria Huber', toast: 'Maria Huber hat keinen Zugang mehr.' },
+  { email: null, name: null, person: 'Ein Mitglied', toast: 'Ein Mitglied hat keinen Zugang mehr.' },
+])('a removed member is named as their row names them ($toast)', async ({ email, name, person, toast }) => {
   settles = true
   team.members = [
-    { id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true },
-    { id: 'm2', email, name, role: 'staff', roleKey: 'readers', you: false },
+    member({ id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true }),
+    member({ id: 'm2', email, name, role: 'staff', roleKey: 'readers', you: false }),
   ]
   const wrapper = mountPage()
   await flushPromises()
-  const row = () => wrapper.findAll('section[aria-labelledby="members-title"] > ul > li')[1]!
-  await row().findAll('button').find((b) => b.text() === 'Entfernen')!.trigger('click')
-  await row().findAll('button').find((b) => b.text() === 'Entfernen')!.trigger('click')
+  const panel = await openPanel(wrapper, 1)
+  await buttonIn(panel, `${person} aus dem Team entfernen`)!.trigger('click')
+  await buttonIn(panel, 'Entfernen')!.trigger('click')
   await flushPromises()
-  expect(toasts).toEqual([toast])
+  expect([toasts, wrapper.find('[data-test="panel"]').exists()]).toEqual([[toast], false])
+  wrapper.unmount()
+})
+
+// Wrong behaviour caught (slice 3): the owner could not see a person's AI assistants, or switching one off said
+// nothing about whose rights it then has.
+test("a member's AI assistants: counted in the row, listed in the panel, and switching one off names the person", async () => {
+  const key = (id: string, label: string) => ({ id, label, review: true, createdAt: Date.UTC(2026, 10, 2), lastUsedAt: null })
+  team.members = [
+    member({ id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true, assistants: [key('k0', 'Cursor')] }),
+    member({ id: 'm2', email: 'maria@example.test', name: 'Maria Huber', role: 'staff', roleKey: 'faqAsk', you: false, assistants: [key('k1', 'Claude'), key('k2', 'ChatGPT')] }),
+    member({ id: 'm3', email: 'koch@example.test', role: 'staff', roleKey: 'faqDesk', you: false }),
+  ]
+  const wrapper = mountPage()
+  await flushPromises()
+  expect(rows(wrapper).map((r) => /(?:maria@example\.test · )?hat \d KI-Assistenten/.exec(r.text())?.[0] ?? null)).toEqual(['hat 1 KI-Assistenten', 'maria@example.test · hat 2 KI-Assistenten', null])
+  expect((await openPanel(wrapper, 0)).get('h3').text()).toBe('Deine KI-Assistenten')
+  expect((await openPanel(wrapper, 2)).find('h3').exists()).toBe(false)
+  const panel = await openPanel(wrapper, 1)
+  expect(panel.get('h3').text()).toBe('KI-Assistenten von Maria Huber')
+  await panel.get('#key-review-k1').trigger('click')
+  expect(panel.text()).toContain('Dann darf „Claude“, was Maria Huber darf. Was Maria Huber nur mit Ja darf, wartet weiter.')
   wrapper.unmount()
 })
 
@@ -198,20 +234,19 @@ test('an invitation is an address and one role', async () => {
 })
 
 // Wrong behaviour caught (slice 2): changing a member's rights still sent ticked tasks instead of the chosen role.
-test('"Rolle ändern" sends the chosen role', async () => {
+test('"Rolle ändern" in the panel sends the chosen role', async () => {
   settles = true
   team.members = [
-    { id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true },
-    { id: 'm2', email: 'koch@example.test', role: 'staff', roleKey: 'readers', you: false },
+    member({ id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true }),
+    member({ id: 'm2', email: 'koch@example.test', role: 'staff', roleKey: 'readers', you: false }),
   ]
   const wrapper = mountPage()
   await flushPromises()
-  const row = () => wrapper.findAll('section[aria-labelledby="members-title"] > ul > li')[1]!
-  expect(row().text()).toContain('Lesen')
-  await row().findAll('button').find((b) => b.text() === 'Rolle ändern')!.trigger('click')
-  await flushPromises()
-  await row().get('#member-role-m2').setValue('faqDesk')
-  await row().findAll('button').find((b) => b.text() === 'Speichern')!.trigger('click')
+  expect(rows(wrapper)[1]!.text()).toContain('Lesen')
+  const panel = await openPanel(wrapper, 1)
+  expect(panel.get('[data-test="panel-title"]').text()).toBe('koch@example.test hat die Rolle Lesen')
+  await panel.get('#member-role-m2').setValue('faqDesk')
+  await buttonIn(panel, 'Speichern')!.trigger('click')
   await flushPromises()
   expect(sent.get('members.setRole')).toEqual({ site: 'restaurant', member: 'm2', role: 'faqDesk' })
   wrapper.unmount()
@@ -219,25 +254,25 @@ test('"Rolle ändern" sends the chosen role', async () => {
 
 // Review R4 (ruling 4). Wrong behaviour caught: a member whose role the site file lost, or who still holds the old
 // value `staff`, shows a raw key; editing them preselects a role, so one click on "Speichern" gives rights nobody chose.
+// Slice 3: the panel's heading is then the name alone, followed by the same sentence.
 test.each([
   ['a role the site file no longer has', 'kitchen', 'Die Rolle „kitchen“ gibt es nicht mehr. Diese Person kann nur ansehen.'],
   ['the old value staff', 'staff', 'Noch keine Rolle. Diese Person kann nur ansehen.'],
 ])('a member with %s: one sentence, and editing starts with no role', async (_, roleKey, sentence) => {
   team.members = [
-    { id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true },
-    { id: 'm2', email: 'koch@example.test', role: 'staff', roleKey, you: false },
+    member({ id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true }),
+    member({ id: 'm2', email: 'koch@example.test', role: 'staff', roleKey, you: false }),
   ]
   const wrapper = mountPage()
   await flushPromises()
-  const row = () => wrapper.findAll('section[aria-labelledby="members-title"] > ul > li')[1]!
-  expect([row().text().includes(sentence), row().text().includes(roleKey)]).toEqual([true, roleKey === 'kitchen'])
-  await row().findAll('button').find((b) => b.text() === 'Rolle ändern')!.trigger('click')
-  await flushPromises()
-  const select = row().get<HTMLSelectElement>('#member-role-m2')
-  const save = row().findAll('button').find((b) => b.text() === 'Speichern')!
-  expect([select.element.value, select.find('option[value=""]').text(), save.attributes('disabled') !== undefined]).toEqual(['', 'Rolle wählen', true])
+  const row = rows(wrapper)[1]!
+  expect([row.text().includes(sentence), row.text().includes(roleKey)]).toEqual([true, roleKey === 'kitchen'])
+  const panel = await openPanel(wrapper, 1)
+  const select = panel.get<HTMLSelectElement>('#member-role-m2')
+  const save = () => buttonIn(panel, 'Speichern')!
+  expect([panel.get('[data-test="panel-title"]').text(), panel.text().includes(sentence), select.element.value, select.find('option[value=""]').text(), save().attributes('disabled') !== undefined]).toEqual(['koch@example.test', true, '', 'Rolle wählen', true])
   await select.setValue('readers')
-  expect(save.attributes('disabled')).toBeUndefined()
+  expect(save().attributes('disabled')).toBeUndefined()
   wrapper.unmount()
 })
 

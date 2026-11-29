@@ -652,6 +652,13 @@
       "roleGone": "Die Rolle „{role}“ gibt es nicht mehr. Diese Person kann nur ansehen.",
       "noRoleYet": "Noch keine Rolle. Diese Person kann nur ansehen.",
       "chooseRole": "Rolle wählen",
+      "assistants": "hat {count, plural, one {# KI-Assistenten} other {# KI-Assistenten}}",
+      "assistantsNote": "Ein KI-Assistent darf, was seine Person darf, und nie mehr. Was er ändert, wartet auf ein Ja, solange ein Inhaber das für den Schlüssel nicht ausschaltet.",
+      "hasRole": "{name} hat die Rolle {role}",
+      "youHaveRole": "Du hast die Rolle {role}",
+      "assistantsOf": "KI-Assistenten von {name}",
+      "yourAssistants": "Deine KI-Assistenten",
+      "removeFromTeam": "{name} aus dem Team entfernen",
       "supportText": "Hat Zugang zu allem, um die Website zu pflegen und dir zu helfen.",
       "changeRole": "Rolle ändern",
       "losesAccess": "<email>{email}</email> verliert den Zugang zu {site}.",
@@ -668,8 +675,7 @@
       "sendInvite": "Einladung senden",
       "inviteSent": "Einladung an {email} gesendet.",
       "keysOfMember": "Schlüssel, die {email} erstellt hat ({count})",
-      "keysStay": "Diese Schlüssel gehören zur Seite und funktionieren weiter, bis du sie widerrufst. Wird ein Schlüssel noch gebraucht, zum Beispiel für die automatische Veröffentlichung, lass ihn bestehen.",
-      "actionsFor": "Aktionen für {name}"
+      "keysStay": "Diese Schlüssel gehören zur Seite und funktionieren weiter, bis du sie widerrufst. Wird ein Schlüssel noch gebraucht, zum Beispiel für die automatische Veröffentlichung, lass ihn bestehen."
     },
     "ai": {
       "lead": "Verbinde deinen KI-Assistenten mit einem Schlüssel. Er kann dann für dich Aufgaben erledigen, zum Beispiel „{first}“ oder „{second}“.",
@@ -696,9 +702,12 @@
       "noneYet": "Noch keiner.",
       "revokedAt": ", widerrufen {when}",
       "revokeConfirm": "„{label}“ kann danach nichts mehr ändern.",
-      "reviewOn": "Änderungen warten auf ein Ja.",
-      "reviewOff": "Änderungen gehen ohne Ja online.",
       "reviewLikeYou": "Was bei dir auf ein Ja wartet, wartet auch hier. Alles andere geht ohne Ja online.",
+      "reviewSwitch": "Änderungen warten auf ein Ja",
+      "reviewLocked": "Nur ein Inhaber kann das ausschalten.",
+      "offDirect": "Dann stellt „{key}“ Änderungen ohne Ja online. Das gilt nur für diesen Schlüssel.",
+      "offLikePerson": "Dann darf „{key}“, was {name} darf. Was {name} nur mit Ja darf, wartet weiter.",
+      "allowWithoutYes": "Ohne Ja erlauben",
       "how": {
         "title": "So funktioniert es",
         "tasks": "Dein Assistent darf genau das, was du hier darfst, nicht mehr.",

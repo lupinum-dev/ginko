@@ -652,6 +652,13 @@
       "roleGone": "El rol «{role}» ya no existe. Esta persona solo puede ver.",
       "noRoleYet": "Todavía no tiene rol. Esta persona solo puede ver.",
       "chooseRole": "Elige un rol",
+      "assistants": "tiene {count, plural, one {# asistente de IA} other {# asistentes de IA}}",
+      "assistantsNote": "Un asistente de IA puede hacer lo que puede hacer su persona, y nunca más. Lo que cambia espera un sí, salvo que un propietario lo desactive para la clave.",
+      "hasRole": "{name} tiene el rol {role}",
+      "youHaveRole": "Tienes el rol {role}",
+      "assistantsOf": "Asistentes de IA de {name}",
+      "yourAssistants": "Tus asistentes de IA",
+      "removeFromTeam": "Eliminar a {name} del equipo",
       "supportText": "Tiene acceso a todo para cuidar el sitio web y ayudarte.",
       "changeRole": "Cambiar rol",
       "losesAccess": "<email>{email}</email> perderá el acceso a {site}.",
@@ -668,8 +675,7 @@
       "sendInvite": "Enviar invitación",
       "inviteSent": "Invitación enviada a {email}.",
       "keysOfMember": "Claves que creó {email} ({count})",
-      "keysStay": "Estas claves pertenecen al sitio y siguen funcionando hasta que las revoques. Si una clave aún se necesita, por ejemplo para la publicación automática, consérvala.",
-      "actionsFor": "Acciones para {name}"
+      "keysStay": "Estas claves pertenecen al sitio y siguen funcionando hasta que las revoques. Si una clave aún se necesita, por ejemplo para la publicación automática, consérvala."
     },
     "ai": {
       "lead": "Conecta tu asistente de IA con una clave. Podrá entonces hacer tareas por ti, por ejemplo “{first}” o “{second}”.",
@@ -696,9 +702,12 @@
       "noneYet": "Ninguna todavía.",
       "revokedAt": ", revocada el {when}",
       "revokeConfirm": "Después, “{label}” ya no podrá hacer cambios.",
-      "reviewOn": "Los cambios esperan un sí.",
-      "reviewOff": "Los cambios se publican sin un sí.",
       "reviewLikeYou": "Lo que espera un sí cuando lo haces tú también espera aquí. Lo demás se publica sin un sí.",
+      "reviewSwitch": "Los cambios esperan un sí",
+      "reviewLocked": "Solo un propietario puede desactivarlo.",
+      "offDirect": "Entonces “{key}” publica cambios sin un sí. Esto vale solo para esta clave.",
+      "offLikePerson": "Entonces “{key}” puede hacer lo que puede hacer {name}. Lo que {name} solo puede hacer con un sí sigue esperando.",
+      "allowWithoutYes": "Permitir sin un sí",
       "how": {
         "title": "Cómo funciona",
         "tasks": "Tu asistente puede hacer exactamente lo que tú puedes hacer aquí, nada más.",
