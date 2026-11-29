@@ -248,6 +248,15 @@ test.each([
   expect(mocks.toasts.map((t) => t.text)).toEqual([text])
 })
 
+// Slice 4, A2b. Wrong behaviour caught: an add that waits for a yes comes back without its draft, so the form forgets the
+// entry it made and a second Speichern adds another one instead of correcting the draft.
+test('an add sent for review hands back its draft with the request', async () => {
+  mocks.toasts.length = 0
+  mocks.results.set('entries.create', { entry: 'e', rev: 1, state: 'draft', ...proposal })
+  expect(await ops.createEntry({ brick: 'b', data: {}, op: 'o', main: 'de', publish: {} })).toEqual({ proposal: 'p1', entry: 'e', rev: 1 })
+  expect(mocks.toasts.map((m) => m.text)).toEqual(['Sent. It waits for a yes from the owner.'])
+})
+
 // Round Q-19. Wrong behaviour caught: a closure that was in effect, taken back or ended on Today, says "Planned change
 // cancelled.", so the owner wonders whether the website changed; the pick sheet, which shows its own result, gets a
 // toast under its modal dialog.

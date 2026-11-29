@@ -782,8 +782,9 @@ async function importThroughDoor(ctx: MutationCtx, actor: Actor, input: Record<s
         : await createThroughDoor(ctx, actor, { ...rest, ...(publish === undefined ? {} : { publish }) }, `${opId}-${i}`, batch)
       copies.push(...batch.copies.map((copy) => ({ ...copy, item: i })))
       const r = done.result as Record<string, Json>
-      // A draft or an unpublished change is saved but not online (SPEC 15): the answer must not promise the website.
-      const waits = r.pending === true || r.state === 'draft'
+      // A draft or an unpublished change is saved but not online (SPEC 15): the answer must not promise the website. An
+      // add that waits for a yes is a draft too (A2b), but the answer counts it once, as a proposal.
+      const waits = !r.proposal && (r.pending === true || r.state === 'draft')
       results.push({ item: i, op: writes ? 'write' : 'create', ...(r.entry ? { entry: r.entry } : {}), ...(r.proposal ? { proposal: r.proposal } : {}), ...(waits ? { waits: true } : {}), ...(r.studio ? { studio: r.studio } : {}) })
     } catch (error) {
       // The item that failed names itself; Convex rolls back the items before it.

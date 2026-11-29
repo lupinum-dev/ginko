@@ -33,7 +33,7 @@ async function approvalSetup(opts: { withYes?: boolean } = {}) {
     s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry, baseRev, fields: { price: { amount } } })
   const row = (id: Id<'entries'>) => s.t.run((ctx) => ctx.db.get(id))
   const proposalRow = (id: Id<'proposals'>) => s.t.run((ctx) => ctx.db.get(id))
-  const rows = (table: 'proposals' | 'changes' | 'outbox') => s.t.run((ctx) => ctx.db.query(table).collect())
+  const rows = (table: 'proposals' | 'changes' | 'outbox' | 'entries') => s.t.run((ctx) => ctx.db.query(table).collect())
   const advanceTo = async (time: number) => {
     vi.advanceTimersByTime(time - Date.now())
     await s.t.finishInProgressScheduledFunctions()
@@ -243,11 +243,12 @@ describe('approving after the planned publish time', () => {
   it('a scheduled create goes live at once when approved after its time', async () => {
     const s = await approvalSetup()
     const sent = await s.as.cook.mutation(api.entries.create, { site: 'restaurant', opId: opId(), task: 'menu.add', brick: 'menu', data: dish, publish: { at: NOW + HOUR } })
-    expect(sent).toMatchObject({ status: 'open' })
-    expect(await s.t.run((ctx) => ctx.db.query('entries').collect()).then((rows) => rows.filter((r) => r.brick === 'menu' && r.data.name?.de === 'Neu'))).toHaveLength(0)
+    // An add that waits for a yes is a draft without a plan, plus the request (slice 4, A2b).
+    expect(sent).toMatchObject({ status: 'open', state: 'draft' })
+    expect(await s.t.run((ctx) => ctx.db.query('entries').collect()).then((rows) => rows.filter((r) => r.brick === 'menu' && r.data.name?.de === 'Neu').map((r) => [r.state, r.publishAt]))).toEqual([['draft', undefined]])
 
     await s.advanceTo(NOW + 2 * HOUR)
-    expect(await s.as.owner.mutation(api.proposals.approve, { proposal: (sent as Proposed).proposal })).toMatchObject({ status: 'applied' })
+    expect(await approveSeen(s, (sent as Proposed).proposal)).toMatchObject({ status: 'applied' })
     const rows = (await s.t.run((ctx) => ctx.db.query('entries').collect())).filter((r) => r.brick === 'menu' && (r.data.name as { de?: string })?.de === 'Neu')
     expect(rows).toHaveLength(1)
     expect(rows[0]!.state ?? 'live').toBe('live')
@@ -258,7 +259,7 @@ describe('approving after the planned publish time', () => {
     const s = await approvalSetup()
     const sent = await s.as.cook.mutation(api.entries.create, { site: 'restaurant', opId: opId(), task: 'menu.add', brick: 'menu', data: dish, publish: { at: NOW + 3 * HOUR } })
     await s.advanceTo(NOW + HOUR)
-    expect(await s.as.owner.mutation(api.proposals.approve, { proposal: (sent as Proposed).proposal })).toMatchObject({ status: 'applied' })
+    expect(await approveSeen(s, (sent as Proposed).proposal)).toMatchObject({ status: 'applied' })
     const rows = (await s.t.run((ctx) => ctx.db.query('entries').collect())).filter((r) => r.brick === 'menu' && (r.data.name as { de?: string })?.de === 'Neu')
     expect(rows).toEqual([expect.objectContaining({ state: 'draft', publishAt: NOW + 3 * HOUR })])
   })
@@ -352,6 +353,24 @@ describe('approving', () => {
     })
   })
 
+  // Slice 4, A2b. Wrong behaviour caught: an add that waits for a yes leaves its asker nothing to correct (only to take
+  // back and send again), the yes puts the values of the first send online instead of the corrected draft, or after a no
+  // the asker keeps a draft they cannot delete.
+  it('an add that waits for a yes is a draft its asker corrects; the yes is for the corrected draft, a no leaves it removable', async () => {
+    const s = await approvalSetup()
+    const add = (name: string) => s.as.cook.mutation(api.entries.create, { site: 'restaurant', opId: opId(), publish: {}, task: 'menu.add', brick: 'menu', data: { category: 'starters', name: { de: name }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } }) as Promise<Proposed & { entry: Id<'entries'>; state: string }>
+    const first = await add('Neu')
+    expect(first).toMatchObject({ status: 'open', state: 'draft' })
+    expect((await s.proposalRow(first.proposal))).toMatchObject({ op: 'publish', entry: first.entry })
+    await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.add', entry: first.entry, baseRev: 1, fields: { price: { amount: 990 } } })
+    expect(await approveSeen(s, first.proposal)).toMatchObject({ status: 'applied' })
+    expect((await s.row(first.entry))).toMatchObject({ state: 'live', data: expect.objectContaining({ price: { amount: 990 } }) })
+    const second = await add('Zweit')
+    await s.as.owner.mutation(api.proposals.reject, { proposal: second.proposal, reason: 'Nicht diese Woche.' })
+    await s.as.cook.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), task: 'menu.add', entry: second.entry, lifeRev: 1 })
+    expect((await s.row(second.entry))!.deletedAt).toBeDefined()
+  })
+
   it('create and remove proposals apply through their own operations', async () => {
     const s = await approvalSetup()
     const created = await s.as.cook.mutation(api.entries.create, {
@@ -362,13 +381,13 @@ describe('approving', () => {
     expect(removed.status).toBe('open')
     const count = (await s.t.run((ctx) => ctx.db.get(s.site)))!.entryCount
 
-    await s.as.owner.mutation(api.proposals.approve, { proposal: created.proposal })
+    await approveSeen(s, created.proposal)
     await s.as.owner.mutation(api.proposals.approve, { proposal: removed.proposal })
-    // One entry added, one removed.
-    expect((await s.t.run((ctx) => ctx.db.get(s.site)))!.entryCount).toBe(count)
+    // The add made its draft at once (one entry more); the yes put it online and the other yes removed one.
+    expect((await s.t.run((ctx) => ctx.db.get(s.site)))!.entryCount).toBe(count - 1)
     expect((await s.row(s.frittaten))!.deletedAt).toBeDefined()
     const changes = await s.rows('changes')
-    expect(changes.map((c) => [c.kind, c.actor, c.approvedBy])).toEqual([['create', 'u-koch', 'u-wirtin'], ['remove', 'u-koch', 'u-wirtin']])
+    expect(changes.map((c) => [c.kind, c.actor, c.approvedBy])).toEqual([['create', 'u-koch', undefined], ['publish', 'u-koch', 'u-wirtin'], ['remove', 'u-koch', 'u-wirtin']])
   })
 
   it('staff cannot undo a change on a task that needs approval to get around the proposal', async () => {
@@ -589,7 +608,9 @@ describe('the agent door', () => {
     expect(done.isError).toBe(false)
     expect(done.text.startsWith(PROPOSED)).toBe(expected)
     expect((await s.rows('proposals')).length).toBe(expected ? 1 : 0)
-    expect((await s.rows('changes')).length).toBe(expected ? 0 : 1)
+    // Under review the add is a draft that waits for the yes (A2b); without, it is online.
+    expect((await s.rows('entries')).filter((e) => e.brick === 'notices' && e.createdBy === undefined && (e.state ?? 'live') === (expected ? 'draft' : 'live')).length).toBeGreaterThan(0)
+    expect((await s.rows('changes')).map((c) => c.kind)).toEqual(['create'])
   })
 
   it('the owner approves a proposal of their own agent ("show me first")', async () => {
@@ -598,8 +619,8 @@ describe('the agent door', () => {
     expect(await call(s, key.key, 'task_notices_soldOut', { publish: true })).toEqual({ text: PROPOSED, isError: false })
     const [proposal] = await s.rows('proposals')
     expect(proposal).toMatchObject({ via: 'agent', agentKey: key.id, author: 'u-wirtin', status: 'open' })
-    expect(await s.as.owner.mutation(api.proposals.approve, { proposal: proposal!._id })).toMatchObject({ status: 'applied' })
-    expect(await s.rows('changes')).toMatchObject([{ kind: 'create', actor: 'u-wirtin', via: 'agent', agentKey: key.id, approvedBy: 'u-wirtin' }])
+    expect(await approveSeen(s, proposal!._id)).toMatchObject({ status: 'applied' })
+    expect(await s.rows('changes')).toMatchObject([{ kind: 'create', actor: 'u-wirtin', via: 'agent', agentKey: key.id }, { kind: 'publish', actor: 'u-wirtin', via: 'agent', agentKey: key.id, approvedBy: 'u-wirtin' }])
   })
 
   // Wrong behaviour caught: staff switch off the review on their own key, or the owner cannot; a revoked key takes a

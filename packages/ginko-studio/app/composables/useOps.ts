@@ -416,7 +416,8 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
         const days = { days: periodDays({ start: args.period, end: args.end }, language.value, args.timeZone === undefined ? args.period : todayIn(args.timeZone)) }
         if (isProposal(result)) {
           show(t('period.sent', days))
-          return { proposal: result.proposal }
+          // A press that made its week waits as that draft and a request to publish it (A2c).
+          return { proposal: result.proposal, entry: 'entry' in result ? (result.entry as string) : undefined, rev: 'rev' in result ? (result.rev as number) : undefined }
         }
         show(t('period.published', days))
         return { proposal: undefined, entry: 'entry' in result ? (result.entry as string) : undefined, rev: 'rev' in result ? (result.rev as number) : undefined }
@@ -430,7 +431,8 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
         const result = await create.mutate({ site: site.value, opId: args.op, task: args.task, brick: args.brick, data: args.data, publish: args.publish })
         if (isProposal(result)) {
           sentForApproval()
-          return { proposal: result.proposal }
+          // An add that waits for a yes is a draft and a request to publish it (A2b): the form goes on with that draft.
+          return { proposal: result.proposal, entry: 'entry' in result ? (result.entry as string) : undefined, rev: 'rev' in result ? (result.rev as number) : undefined }
         }
         // A new entry is a draft unless asked to publish (SPEC 15); the message says which.
         const lead = args.publish ? t('ops.published') : args.label ?? t('ops.created')

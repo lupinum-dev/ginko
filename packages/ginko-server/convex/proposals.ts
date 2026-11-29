@@ -155,7 +155,7 @@ async function staleReason(ctx: QueryCtx, p: Doc<'proposals'>): Promise<Stale | 
   const entry = await ctx.db.get(p.entry)
   if (!entry || entry.site !== p.site) return staleBecause('history.staleEntryGone')
   if (entry.deletedAt) return staleBecause('history.staleEntryDeleted')
-  const args = p.args as { baseRev?: number; lifeRev?: number; rev?: number; fields?: Record<string, Json>; confirm?: string[]; until?: string; yearly?: true }
+  const args = p.args as { baseRev?: number; lifeRev?: number; rev?: number; fields?: Record<string, Json>; confirm?: string[]; until?: string; yearly?: true; seen?: { lifeRev?: number } }
   if (p.op === 'save') {
     // A request for some days whose last day has passed comes too late (as its yes refuses it, round L5); one that comes
     // back every year never does: its yes waits for next year (slice 4).
@@ -165,7 +165,8 @@ async function staleReason(ctx: QueryCtx, p: Doc<'proposals'>): Promise<Stale | 
     if (base > entry.rev || roots.some((r) => (entry.fieldRevs[r] ?? 0) > base)) return retry
     return null
   }
-  if (entry.lifeRev !== args.lifeRev) return retry
+  // A press's request to publish its draft week (A2c) names the draft's life state in `seen`.
+  if (entry.lifeRev !== (isPeriodRequest(p.args) ? args.seen?.lifeRev : args.lifeRev)) return retry
   if (p.op === 'publish' && (entry.state ?? 'live') !== 'draft') {
     // Publishing unpublished changes: they must still be the ones the author sent (the rev moves with every save).
     if (args.rev === undefined) return staleBecause('history.staleAlreadyLive')

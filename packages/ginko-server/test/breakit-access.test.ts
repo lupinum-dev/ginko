@@ -825,7 +825,8 @@ describe('5. agent key with review on cannot change live content directly', () =
     expect(answers.map((a) => a.isError)).toEqual([false, false, false, false, false])
     expect(answers.slice(2).map((a) => a.text)).toEqual(Array(3).fill('Proposed, waiting for approval.'))
     expect(await s.price()).toEqual({ amount: 1450 })
-    expect(await s.changes()).toBe(before)
+    // Only the add wrote something: its draft, which is not on the website and waits for the yes (A2b).
+    expect(await s.changes()).toBe(before + 1)
     expect((await s.t.run((ctx) => ctx.db.get(saibling(s))))!.deletedAt).toBeUndefined()
     expect((await rows(s, 'proposals')).length).toBeGreaterThanOrEqual(3)
   })

@@ -432,12 +432,13 @@ describe('rules 1 and 2, number 2: at most one entry per period, the start is fi
 
 describe('rules 4 to 6: a request, due and a stale yes', () => {
   // State E, press. Wrong behaviour caught: each press of the cook adds a request, so the owner says yes to old values.
+  // The first press made the week as a draft (A2c), so the sheet presses again on that draft.
   it('a second press replaces the person\'s own waiting request', async () => {
     const s = await periodSetup({ withYes: true })
     await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
-    await s.press('cook', 'thisWeek', { dish: 'Knödel' })
+    await s.press('cook', 'thisWeek', { dish: 'Knödel' }, await s.seenOf(THIS))
     const open = (await s.proposals()).filter((p) => p.status === 'open')
-    expect([open.length, JSON.stringify(open[0]!.args).includes('Knödel'), (await s.live()).length]).toEqual([1, true, 0])
+    expect([open.length, JSON.stringify(open[0]!.args).includes('Knödel'), (await s.live()).filter((e) => e.state !== 'draft').length]).toEqual([1, true, 0])
   })
 
   // State E, the yes after the week was taken offline (P-4). Wrong behaviour caught: the yes is refused like a press,
@@ -495,17 +496,21 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     const asked = await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
     await s.advanceTo(at('2026-12-01') + 1000)
     await renewSession(s.t, 'owner')
-    await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! }).catch((e: unknown) => e)
-    expect([(await s.live()).length, (await s.proposals())[0]!.status]).toEqual([0, 'stale'])
+    await approveSeen(s, asked.proposal!).catch((e: unknown) => e)
+    expect([(await s.live()).filter((e) => e.state !== 'draft').length, (await s.proposals())[0]!.status]).toEqual([0, 'stale'])
   })
 
   // Rule 6, the history line a person reads (round O follow-up 4). Wrong behaviour caught: the stale request names the
-  // week by ISO days ("vom 2026-11-23 bis 2026-11-29").
-  it('the yes to a request whose week got an entry meanwhile is stale, and its reason names the week by its days', async () => {
+  // week by ISO days ("vom 2026-11-23 bis 2026-11-29"). A press makes its week as a draft now (A2c); an open request to
+  // add a week from before that still exists (internals/migrations.md), and the week can get an entry meanwhile.
+  it('the yes to an older request whose week got an entry meanwhile is stale, and its reason names the week by its days', async () => {
     const s = await periodSetup({ withYes: true })
-    const asked = await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
+    const asked = { proposal: await s.t.run((ctx) => ctx.db.insert('proposals', {
+      site: s.site, op: 'create', brick: 'weekly', args: { site: 'restaurant', opId: 'old-press', task: 'weekly.thisWeek', period: THIS, fields: { dish: 'Gulasch' } }, base: {},
+      sentence: 'Woche anlegen', author: 'u-koch', via: 'ui', status: 'open', createdAt: Date.now(),
+    })) }
     await s.create(THIS, 'Knödel')
-    await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! }).catch((e: unknown) => e)
+    await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal }).catch((e: unknown) => e)
     const row = (await s.proposals())[0]!
     expect([row.status, row.reason]).toEqual(['stale', 'Für die Woche vom 23. Nov. bis 29. Nov. gibt es schon einen Eintrag. Bitte stell die Anfrage neu.'])
   })
@@ -520,7 +525,8 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     expect(await dueFor('owner')).toBe(true)
     await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
     expect([await dueFor('cook'), await dueFor('owner')]).toEqual([false, true])
-    await s.create(THIS, 'Gulasch')
+    const week = (await s.byStart(THIS))!
+    await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: week._id, lifeRev: week.lifeRev })
     expect(await dueFor('owner')).toBe(false)
   })
 })

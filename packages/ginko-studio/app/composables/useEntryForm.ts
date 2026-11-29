@@ -344,7 +344,8 @@ export function useEntryForm(o: EntryFormOptions) {
         const sent = { task: period.task, period: period.start, fields, seen }
         const result = await ops.savePeriod({ ...sent, end: period.end, op: opFor(sent), timeZone: o.timeZone?.() })
         if (result.proposal !== undefined) waiting.value = true
-        else {
+        // A request that made its week (A2c) leaves a draft the sheet goes on with, like a press that published.
+        if (result.proposal === undefined || result.entry !== undefined) {
           if (!seen && result.entry !== undefined) {
             created.value = result.entry
             loadedId.value = result.entry
@@ -362,8 +363,9 @@ export function useEntryForm(o: EntryFormOptions) {
         const publish = publishAs === true ? {} : publishAs
         const op = opFor({ brick: o.brickKey(), data, task, publish })
         const result = await ops.createEntry({ brick: o.brickKey(), data: data as Record<string, Json>, task, removeTask: o.removeTask?.(), op, label: t('ops.saved'), publish, timeZone: o.timeZone?.(), main: o.main() })
-        if (result.entry === undefined) waiting.value = true
-        else created.value = result.entry
+        // An add that waits for a yes is a draft as well (A2b): the form waits for the yes and goes on with that draft.
+        if (result.proposal !== undefined) waiting.value = true
+        if (result.entry !== undefined) created.value = result.entry
         // A new draft without a time: what it lacks shows as notes, here and on its own page (`handedNotes`).
         notes.value = publish === undefined ? result.warnings ?? [] : []
         if (result.entry !== undefined && result.rev !== undefined && notes.value.length) handedNotes.set(result.entry, { rev: result.rev, notes: notes.value })

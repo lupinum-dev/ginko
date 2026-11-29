@@ -290,6 +290,22 @@ Rules for a new migration:
 - **Removal condition:** the next major version, with step 2.
 - **Tracking issue:** none yet.
 
+## Open add requests from before A2b (request kind `create`, D157)
+
+- **Why:** an add that waits for a yes is now a draft plus a publish request. Requests of the kind `create` (no entry;
+  the call's arguments in `args`, also those of a period press in state E) may still be open on a deployment.
+- **Introduced:** 29 November 2026 (checkpoint 4, slice 4).
+- **Compatibility code:** `convex/proposals.ts` `applyNow` (`case 'create'` replays `createAs`, with `copy`),
+  `staleReason` (a request without an entry has nothing to compare), `convex/lib/list.ts` (`create` reads as `add`),
+  and the kind `create` in the `proposals.op` validator. A yes to such a request creates the entry as before.
+- **Dependents:** deployments with an open add request from before the introduction date.
+- **Steps:**
+  1. Deploy this code. No migration: an open request keeps working until somebody decides it.
+  2. Contract step (next major): when no open `create` request is left (`ops:status` or a query), remove the `create`
+     branch of `applyNow` and the kind from the validator; decided rows keep rendering through their stored sentence.
+- **Removal condition:** the next major version, with no open `create` request on any deployment.
+- **Tracking issue:** none yet.
+
 ## Nuxt 5 nightly: two extra packages in the pack check (`scripts/check-pack.ts` `useTarballs`)
 
 - **Why:** `pnpm check:pack --nuxt5` (CI job `nuxt5`) proves that the released packages build on a Nuxt 5 nightly. The
