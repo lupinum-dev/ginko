@@ -140,6 +140,8 @@ async function askForPeriod(ctx: MutationCtx, actor: Actor, p: { args: PeriodReq
   const { errors } = await validate(schema, p.brickKey, data, { mode: p.entry ? 'patch' : 'create', ...(await lookupsFor(ctx, actor.site._id, p.brick.fields, data)) })
   if (errors.length) fail('INVALID', 'errors.pleaseCheckMarkedFields', undefined, { errors: errors as unknown as Json })
   const draftWeek = p.entry !== undefined && stateOf(p.entry) === 'draft'
+  // A planned draft week and nothing changed: it goes online at its time by itself, so there is nothing to ask (F1 × A5).
+  if (draftWeek && !Object.keys(p.args.fields).length && p.entry!.publishAt !== undefined) return { entry: p.entry!._id, rev: p.entry!.rev, saved: true as const }
   const own = await ctx.db.query('proposals').withIndex('by_site_author_status_decided', (q) => q.eq('site', actor.site._id).eq('author', actor.user.id).eq('status', 'open')).take(100)
   const mine = own.filter((old) => isPeriodRequest(old.args) && old.args.task === p.args.task && old.args.period === p.period.start)
   const waiting = draftWeek ? mine.find((old) => old.op === 'publish' && old.entry === p.entry!._id) : undefined

@@ -460,6 +460,17 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     expect([(again as { planWaits?: number }).planWaits, open.map((p) => [p.op, (p.args as { at?: number }).at ?? null])]).toEqual([at, [['publish', at]]])
   })
 
+  // F1 × A5. Wrong behaviour caught: a press with nothing changed on a planned draft week asks to publish it now, beside
+  // the plan, though there is nothing to ask.
+  it('a press with nothing changed on a planned draft week makes no request', async () => {
+    const s = await periodSetup({ withYes: true })
+    await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
+    const week = (await s.byStart(THIS))!
+    await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: week._id, lifeRev: week.lifeRev, at: Date.now() + 86_400_000 })
+    await s.press('cook', 'thisWeek', {}, await s.seenOf(THIS))
+    expect((await s.proposals()).filter((p) => p.status === 'open')).toEqual([])
+  })
+
   // State E, the yes after the week was taken offline (P-4). Wrong behaviour caught: the yes is refused like a press,
   // though the person who says yes decides; or the request stores another shape of what the sheet saw.
   it('the yes to a request on an online week that went offline since saves and publishes it', async () => {

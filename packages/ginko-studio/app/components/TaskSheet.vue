@@ -37,7 +37,7 @@ import { earliestStart, latestYearlyUntil } from '../utils/datedDays'
 import { isModKey } from '../utils/keys'
 import { shrunkHint, shrunkTexts } from '../utils/shrunk'
 import { refDebounced } from '@vueuse/core'
-import { msToZoned, scheduleProblem, whenFull } from '../utils/when'
+import { msToZoned, scheduleProblem, whenFull, whenWeekday } from '../utils/when'
 import { whoText } from '../utils/who'
 import { repeatsOf } from '../utils/periods'
 import { coveredId } from '../utils/datedLines'
@@ -361,6 +361,11 @@ async function finish(ok: boolean) {
 const publishStep = computed(() => isCreate.value || (!!props.entry && props.entry.state !== 'draft'))
 /** Only a press on the primary button writes: Enter and Ctrl+S save a draft instead, or (a period sheet) nothing. */
 const pressOnly = computed(() => publishStep.value || isPeriod.value)
+/**
+ * The time of a planned draft week, for a person who needs a yes and has typed nothing (F1 × A5): the week goes online
+ * then by itself, so there is nothing to send and the sheet has no press.
+ */
+const plannedWeek = computed(() => (isPeriod.value && props.approval && props.entry?.state === 'draft' && !dirty.value ? props.entry.publishAt : undefined))
 // A new entry of a collection may go online later ("Später veröffentlichen").
 const laterOffered = computed(() => isCreate.value && props.brick.kind === 'collection')
 const later = ref(false)
@@ -571,6 +576,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <p class="font-semibold text-warning">{{ goneLine }}</p>
               <Button type="button" variant="outline" size="sm" class="justify-self-start" @click="enterAgain">{{ t('period.enterAgain') }}</Button>
             </div>
+            <p v-else-if="plannedWeek !== undefined" class="rounded-md bg-muted px-3 py-2.5 text-sm font-medium" role="status" data-test="period-planned">{{ t('period.planned', { day: whenWeekday(plannedWeek, schema.timeZone, format) }) }}</p>
             <p v-else-if="showsDraftLine" class="rounded-md bg-muted px-3 py-2.5 text-sm font-medium" data-test="period-draft">{{ t('period.draft') }}</p>
             <div v-if="turnedLine" class="grid gap-2 rounded-md bg-warning/10 px-3 py-2.5" role="status" data-test="period-turned">
               <p id="period-turned-line" class="font-semibold text-warning">{{ turnedLine }}</p>
@@ -665,7 +671,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             </div>
             <!-- aria-disabled, not disabled: a disabled button cannot keep the focus, so a keyboard save would drop it to the page top. -->
             <!-- On the publish step only a press on this button publishes (Enter in a field saves a draft, like Ctrl+S); with the time open it plans instead, so there is one primary per state. -->
-            <Button v-if="!restoreOnly" id="sheet-primary" :type="pressOnly ? 'button' : 'submit'" class="flex-1" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="primaryDescribedBy" :aria-disabled="busy || !ready || removedHere || turned ? 'true' : undefined" @click="pressOnly && save(later ? 'later' : 'publish')">{{ primaryLabel }}</Button>
+            <Button v-if="!restoreOnly && plannedWeek === undefined" id="sheet-primary" :type="pressOnly ? 'button' : 'submit'" class="flex-1" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="primaryDescribedBy" :aria-disabled="busy || !ready || removedHere || turned ? 'true' : undefined" @click="pressOnly && save(later ? 'later' : 'publish')">{{ primaryLabel }}</Button>
             <template v-if="showsPublishChoices">
               <!-- With a day, Speichern (unpublished) would drop it: the day's button is the one way. -->
               <Button v-if="showsDraftButton" type="button" variant="outline" :aria-disabled="busy || !ready || removedHere ? 'true' : undefined" @click="save('draft')">{{ isCreate ? t('entry.publish.asDraft') : t('entry.save.save') }}</Button>

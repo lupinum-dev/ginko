@@ -1445,6 +1445,7 @@
     "copiedThis": "Copied from the week of {days}: change what is different this week.",
     "copiedNext": "Copied from the week of {days}: change what is different next week.",
     "draft": "Draft, not on the website yet",
+    "planned": "Planned for {day}. It goes online on that day by itself.",
     "publishThis": "Publish for this week",
     "publishNext": "Publish for next week",
     "sendThis": "Send this week for review",

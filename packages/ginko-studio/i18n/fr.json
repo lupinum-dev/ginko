@@ -1445,6 +1445,7 @@
     "copiedThis": "Repris de la semaine du {days} : modifiez ce qui change cette semaine.",
     "copiedNext": "Repris de la semaine du {days} : modifiez ce qui change la semaine prochaine.",
     "draft": "Brouillon, pas encore sur le site",
+    "planned": "Prévu pour {day}. Il passe en ligne ce jour-là de lui-même.",
     "publishThis": "Publier pour cette semaine",
     "publishNext": "Publier pour la semaine prochaine",
     "sendThis": "Envoyer cette semaine",

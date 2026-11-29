@@ -1445,6 +1445,7 @@
     "copiedThis": "Aus der Woche vom {days} übernommen. Ändere, was diese Woche anders ist.",
     "copiedNext": "Aus der Woche vom {days} übernommen. Ändere, was nächste Woche anders ist.",
     "draft": "Entwurf, noch nicht auf der Website",
+    "planned": "Geplant für {day}. Geht an dem Tag von selbst online.",
     "publishThis": "Für diese Woche veröffentlichen",
     "publishNext": "Für nächste Woche veröffentlichen",
     "sendThis": "Für diese Woche zur Prüfung senden",
