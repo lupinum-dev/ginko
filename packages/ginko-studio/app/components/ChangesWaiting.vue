@@ -72,6 +72,11 @@ watch([selected, queue], ([p, rows]) => {
   // The decided one's pane went with the focus in it: the next one's heading takes it.
   if (left && wide.value) void nextTick(() => { if (document.activeElement === document.body) document.getElementById('review-detail-title')?.focus() })
 })
+// Narrow: a row answered or taken back went with the focus in it: the part's heading takes it (round T12).
+watch(() => queue.value.map((p) => p.proposal), (now, before) => {
+  if (wide.value || !before?.some((id) => !now.includes(id))) return
+  void nextTick(() => { if (document.activeElement === document.body) document.getElementById('changes-waiting')?.focus() })
+})
 
 // Wide: the detail is sticky under the page head and never taller than the window below where it starts, so its answer
 // bar is in view without a page scroll (F5). Where the pair starts on the page, measured when the layout moves.
@@ -118,7 +123,7 @@ const when = (at: number) => whenFull(at, props.schema.timeZone, format)
 <template>
   <section class="grid gap-3" aria-labelledby="changes-waiting">
     <div class="grid gap-0.5">
-      <h2 id="changes-waiting" class="text-base font-semibold">{{ t('changes.waiting.title') }}</h2>
+      <h2 id="changes-waiting" tabindex="-1" class="text-base font-semibold outline-none">{{ t('changes.waiting.title') }}</h2>
       <p class="text-[13px] text-muted-foreground">{{ count ? t('changes.count', { count, text: t('changes.waiting.lede') }) : t('changes.waiting.lede') }}</p>
     </div>
     <p v-if="list.error.value" class="font-medium text-destructive" role="alert">{{ opErrorOf(list.error.value, t('basics.loadFailed')).message }}</p>
