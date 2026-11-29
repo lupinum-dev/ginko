@@ -88,7 +88,7 @@ async function openPanel(wrapper: ReturnType<typeof mountPage>, index: number) {
   await flushPromises()
   return wrapper.get('[data-test="panel"]')
 }
-const buttonIn = (el: DOMWrapper<Element>, text: string) => el.findAll('button').find((b) => b.text() === text)
+const buttonIn = (el: Pick<DOMWrapper<Element>, 'findAll'>, text: string) => el.findAll('button').find((b) => b.text() === text)
 
 // Wrong behaviour caught: a double click on "Einladung zurückziehen" sent the revoke twice; the second call found
 // no invitation and showed an error although the first one worked.
