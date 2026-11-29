@@ -36,8 +36,8 @@ export function oldReview(site: Pick<Doc<'sites'>, 'agentReview' | 'schema'>): b
 /** Whether a held task waits for a yes: it is under the role's `withYes` (D145). */
 const waits = (actor: Actor, brick: string, task: Task) => actor.withYes.includes(`${brick}.${task.id}`)
 
-/** The tasks that may publish and unpublish (as `authorizeWriter`): create and edit, a period task only through its door. */
-const writes = (actor: Actor, task: Task) => task.kind === 'create' || task.kind === 'edit' || (task.kind === 'period' && !!actor.periodDoor)
+/** The tasks that may publish and unpublish (as `authorizeWriter`): create and edit (the period door names its task). */
+const writes = (task: Task) => task.kind === 'create' || task.kind === 'edit'
 
 /** The tasks of a brick that the actor holds; `ref` (a `brick.id` TaskRef) narrows to one. */
 function heldTasks(actor: Actor, brick: string, ref?: string): Task[] {
@@ -56,8 +56,8 @@ function heldTasks(actor: Actor, brick: string, ref?: string): Task[] {
  *  (c) the assistant asked for it with `propose: true` (SPEC 16), whatever the entry's state.
  * Owners and admins in the platform are always direct. An approved proposal being applied is too.
  * For publish and unpublish no single task is named, so staff needs approval when any create or
- * edit task of the brick they hold is under `withYes`: the tasks `authorizeWriter` accepts, so a period task counts
- * only through the period door.
+ * edit task of the brick they hold is under `withYes`: the tasks `authorizeWriter` accepts. Through the period door the
+ * named period task alone decides.
  */
 export async function needsProposal(
   ctx: QueryCtx, actor: Actor, op: ProposalOp, taskRef: string | undefined, brick: string, entry: Pick<Doc<'entries'>, 'state'>,
@@ -66,7 +66,10 @@ export async function needsProposal(
   if (actor.forceProposal) return true
   if (entry.state === 'draft' && op !== 'publish' && op !== 'unpublish') return false
   if (actor.role === 'staff') {
-    const tasks = op === 'publish' || op === 'unpublish' ? heldTasks(actor, brick).filter((t) => writes(actor, t)) : heldTasks(actor, brick, taskRef)
+    // Inside the period door the named period task alone decides (review R2): the door asked for it before it saved, so
+    // the publish of the week's draft does not ask again with the other writing tasks the person holds.
+    const all = (op === 'publish' || op === 'unpublish') && !actor.periodDoor
+    const tasks = all ? heldTasks(actor, brick).filter(writes) : heldTasks(actor, brick, taskRef)
     if (tasks.some((t) => waits(actor, brick, t))) return true
   }
   if (actor.agentKey) return effectiveReview(await ctx.db.get(actor.agentKey), actor.site)

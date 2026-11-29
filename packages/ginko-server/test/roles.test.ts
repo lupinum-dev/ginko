@@ -254,6 +254,28 @@ describe('combined rows', () => {
     const draft = (await s.as.owner.mutation(api.entries.create, { ...SITE, opId: opId(), brick: 'lunch', data: { weekOf: '2026-12-07', days: week } })).entry as Id<'entries'>
     expect(await outcome(publish(s, 'lunch.note', draft))).toBe('direct')
   })
+
+  // Review R2. Wrong behaviour caught: the period door decides with the named task, then the publish of the week's
+  // draft asks again with every held writing task, so a press of a task the person does alone becomes a request.
+  it.each([
+    ['the other week under withYes', ['lunch.nextWeek']],
+    ['an edit task under withYes', ['lunch.edit']],
+  ])("a press of this week, done alone, puts the owner's draft of the week online, with %s", async (_, withYes) => {
+    const s = await rolesSetup()
+    const schema = await s.t.run(async (ctx) => {
+      const schema = (await ctx.db.get(s.site))!.schema as Schema
+      schema.bricks.lunch!.tasks = [...(schema.bricks.lunch!.tasks ?? []), { id: 'edit', label: 'Woche ändern', kind: 'edit', fields: ['note'] }]
+      await ctx.db.patch(s.site, { schema })
+      return schema
+    })
+    await cookWith(s, { alone: ['lunch.thisWeek'], withYes })
+    const period = runningPeriod((schema.bricks.lunch as { repeats: Repeats }).repeats, schema.week, todayIn(schema.timeZone)).start
+    const draft = (await s.as.owner.mutation(api.entries.create, { ...SITE, opId: opId(), brick: 'lunch', data: { weekOf: period, days: week } })).entry as Id<'entries'>
+    const row = (await s.t.run((ctx) => ctx.db.get(draft)))!
+    await s.as.cook.mutation(api.entries.savePeriod, { ...SITE, opId: opId(), task: 'lunch.thisWeek', period, fields: { days: week }, seen: { entry: draft, rev: row.rev, lifeRev: row.lifeRev } })
+    const after = await s.t.run(async (ctx) => [(await ctx.db.get(draft))!.state, (await ctx.db.query('proposals').collect()).length])
+    expect(after).toEqual(['live', 0])
+  })
 })
 
 describe('assistant keys', () => {
