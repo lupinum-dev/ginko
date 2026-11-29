@@ -140,7 +140,8 @@ export async function plannedRows(ctx: QueryCtx, actor: Actor): Promise<{ rows: 
         }
       }
     }
-    if (brick.kind !== 'collection' || (!brick.showUntil && !brick.repeats)) continue
+    // An end the person typed (`showUntil`) is a plan; a period's end is the brick's rhythm (`repeats`), not a plan (F3).
+    if (brick.kind !== 'collection' || !brick.showUntil || brick.repeats) continue
     for (const entry of await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', actor.site._id).eq('brick', key).eq('deletedAt', undefined)).collect()) {
       if (stateOf(entry) !== 'live') continue
       const until = shownUntil(brick, entry.data as Record<string, unknown>, schema.week)

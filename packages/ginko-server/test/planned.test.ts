@@ -69,6 +69,16 @@ describe('planned.list', () => {
     expect((await s.list('cook')).rows.map((r) => r.key)).toEqual(owner.rows.map((r) => r.key))
   })
 
+  // F3. Wrong behaviour caught: a week's end, the rhythm of a brick with `repeats`, shows as a plan every week ("verlässt
+  // die Website nach diesem Tag"), while a notice with an end keeps its row.
+  it('a live period entry makes no row', async () => {
+    const s = await plannedSetup()
+    expect((await s.t.run((ctx) => ctx.db.get(s.entries['week-2026-10-12']!)))!.state ?? 'live').toBe('live')
+    await s.as.owner.mutation(api.entries.create, { ...SITE, opId: opId(), brick: 'notices', publish: {}, data: { text: { de: 'Ruhetag am Sonntag' }, until: '2026-10-12' } })
+    const leaves = (await s.list()).rows.filter((r) => r.kind === 'leaves')
+    expect([leaves.filter((r) => r.brick === 'lunch').length, leaves.some((r) => r.title === 'Ruhetag am Sonntag' && r.day === '2026-10-12')]).toEqual([0, true])
+  })
+
   // Wrong behaviour caught: the list offers a step the server would refuse (a person who needs a yes moves someone
   // else's plan), or hides one the person may take; an end row offers a step (ruling 8: only "Eintrag öffnen").
   it.each([
