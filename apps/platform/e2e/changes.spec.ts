@@ -1,6 +1,7 @@
 // Änderungen (slice 4, B2 and the findings of the lead's look): what the component tests cannot show, in the browser.
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { STATE } from './global-setup'
+import { addDays, todayIn } from '@lupinum/ginko/internal'
 import { agentCall, agentKeyFor, dishId, openQuick, resetContent } from './local'
 
 test.beforeEach(() => resetContent())
@@ -156,4 +157,36 @@ test('with more than 100 planned rows the page says it shows only the next 100',
   await planned.getByRole('button', { name: /^Alle \d+ zeigen$/ }).click()
   await expect(planned.locator('li[data-planned]')).toHaveCount(100)
   await owner.context.close()
+})
+
+// Wrong behaviour caught: the cook changes a planned draft week and nothing says the plan now waits for a yes again, so the
+// cook believes it goes online at its time; or the owner is left with two requests for the same week.
+test('a cook who saves a planned draft week is told the plan waits for a yes again, and one request is left', async ({ browser, baseURL }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one viewport is enough for the toast')
+  await cookAsksLunch(browser, baseURL)
+  const owner = await ownerOnChanges(browser, baseURL)
+  await owner.page.getByTestId('proposal-open').getByRole('link', { name: 'Eintrag öffnen' }).click()
+  await owner.page.waitForURL(/\/all\/lunch\//)
+  await owner.page.getByRole('button', { name: 'Veröffentlichen …' }).first().click()
+  await owner.page.getByLabel('An einem Tag …').click()
+  await owner.page.getByLabel('Datum und Uhrzeit').fill(`${addDays(todayIn('Europe/Vienna'), 2)}T12:00`)
+  await owner.page.getByRole('button', { name: 'Planen', exact: true }).click()
+  await expect(toast(owner.page).first()).toBeVisible()
+  await owner.context.close()
+
+  const cook = await pageAs(browser, 'cook', { width: 1440, height: 900 }, baseURL)
+  await openQuick(cook.page)
+  await cook.page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
+  const sheet = cook.page.getByRole('dialog')
+  await expect(sheet.getByText('Lädt …')).toHaveCount(0)
+  await sheet.getByRole('textbox', { name: 'Hinweis' }).fill('Heute mit Salat.')
+  await sheet.locator('#sheet-primary').click()
+  await expect(toast(cook.page)).toContainText(/Gespeichert\. Weil du den Entwurf geändert hast, wartet der Plan für .+ wieder auf ein Ja\./)
+  await cook.context.close()
+
+  const again = await ownerOnChanges(browser, baseURL)
+  const rows = again.page.locator('li[data-proposal]')
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('geplant für')
+  await again.context.close()
 })
