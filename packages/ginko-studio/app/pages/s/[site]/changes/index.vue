@@ -1,9 +1,10 @@
 <!-- Änderungen (slice 4, B2): everything that changes the website, in three groups: what waits for a person (requests),
      what is planned for a day (the website does it by itself), and what is done (the change log, with its ways back).
      Filters on top: Alle / Nur meine / Über KI, and an area. "Nur meine" and the area apply to all three groups; under
-     "Über KI" the planned group is not shown, since a plan cannot be filtered by that. `?entry=<id>` (from the editor)
-     shows one entry's rows; `?request=<id>` (the digest, the Content row) opens one request. The filter and the area stay
-     in the address (`?filter=`, `?area=`), so a reload or a shared link shows the same rows (F11). -->
+     "Über KI" the planned group is not shown, since a plan cannot be filtered by that. `?entry=<id>` (from the editor and
+     the Content row) shows one entry's rows; `?request=<id>` (the digest) opens one request. The filter and the area stay
+     in the address (`?filter=`, `?area=`), so a reload or a shared link shows the same rows (F11), and the page follows the
+     address: the navigation's plain link shows all rows again (round T10). -->
 <script setup lang="ts">
 import { api } from '#convex/api'
 import { labelOf } from '@lupinum/ginko/internal'
@@ -25,14 +26,25 @@ useHead(() => ({ title: t('changes.pageTitle', { site: s.site.value?.name ?? t('
 type Filter = 'all' | 'mine' | 'ai' | 'entry'
 const query = (name: string) => (typeof route.query[name] === 'string' ? route.query[name] as string : undefined)
 const entry = computed(() => query('entry'))
-// An old digest mail links `/review#<id>`: the redirect keeps the hash (internals/migrations.md).
-const request = query('request') ?? (route.hash.slice(1) || undefined)
+const request = computed(() => query('request'))
 /** Without `?filter=`: "Dieser Eintrag" when the page was opened for an entry, else "Alle". */
 const plain = (): Filter => (entry.value ? 'entry' : 'all')
-const asked = query('filter')
-const filter = ref<Filter>(asked === 'all' || asked === 'mine' || asked === 'ai' || (asked === 'entry' && entry.value) ? asked : plain())
-const askedArea = query('area')
-const area = ref(askedArea && Object.hasOwn(s.schema.value?.bricks ?? {}, askedArea) ? askedArea : '')
+const filterOfAddress = (): Filter => {
+  const asked = query('filter')
+  return asked === 'all' || asked === 'mine' || asked === 'ai' || (asked === 'entry' && entry.value) ? asked : plain()
+}
+const areaOfAddress = () => {
+  const asked = query('area')
+  return asked && Object.hasOwn(s.schema.value?.bricks ?? {}, asked) ? asked : ''
+}
+const filter = ref<Filter>(filterOfAddress())
+const area = ref(areaOfAddress())
+// The address leads: a link to the page (the navigation, a link with `?filter=mine`) sets what it shows. The page writes
+// its own choices back into the address, which then reads the same, so the two watchers settle at once.
+watch(() => [route.query.filter, route.query.area, route.query.entry], () => {
+  filter.value = filterOfAddress()
+  area.value = areaOfAddress()
+})
 const router = useRouter()
 watch([filter, area], ([f, a]) => void router.replace({ query: { ...route.query, filter: f === plain() ? undefined : f, area: a || undefined } }))
 const filters = computed<{ id: Filter; label: string }[]>(() => [

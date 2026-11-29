@@ -191,6 +191,19 @@ test('a cook who saves a planned draft week is told the plan waits for a yes aga
   await again.context.close()
 })
 
+// Round T10. Wrong behaviour caught: the page reads the address once, so the navigation's link from `?filter=mine` keeps
+// "Nur meine" selected while the address says all rows.
+test('the filter follows the address: the navigation\'s link from ?filter=mine shows all rows again', async ({ browser, baseURL }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one viewport is enough for the address')
+  const owner = await ownerOnChanges(browser, baseURL, '?filter=mine')
+  const filter = owner.page.getByLabel('Filter')
+  await expect(filter.locator('[data-state=on]')).toHaveText('Nur meine')
+  await owner.page.getByRole('link', { name: /^Änderungen/ }).first().click()
+  await expect(owner.page).toHaveURL(/\/s\/restaurant\/changes$/)
+  await expect(filter.locator('[data-state=on]')).toHaveText('Alle')
+  await owner.context.close()
+})
+
 // Wrong behaviour caught: a bookmark or mail link to the old Review or History page lands on a missing page, or loses its
 // query (the entry filter, a request).
 test('the old /review and /history addresses land on /changes and keep their query', async ({ browser, baseURL }, info) => {
