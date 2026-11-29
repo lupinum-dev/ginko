@@ -73,7 +73,7 @@ describe('rowView', () => {
     ['stopped and a request', draft(stoppedPlan, saveAsked), owner, ['Nicht veröffentlicht', 'Änderungen warten auf ein Ja'], link('fix', 'Beheben', true)],
     ['planned and a change', draft({ kind: 'planned', at: AT }, { kind: 'change', from: '2026-12-01', fields: ['price'] }), owner, ['Geplant für 26. Nov., 09:00', 'Änderungen ab 1. Dez.'], link('day', 'Tag ändern')],
     ['ended and a request: the request comes first', ended(saveAsked), { ...owner, endedOn: '2026-11-25' }, ['Beendet am 25. Nov.', 'Änderungen warten auf ein Ja'], look],
-    ['an approver who asked takes the request back', online({ ...saveAsked, mine: true }), owner, ['Online', 'Änderungen warten auf ein Ja'], { kind: 'withdraw', request: 'p1', label: 'Anfrage zurücknehmen' }],
+    ['an approver who asked looks at the request', online({ ...saveAsked, mine: true }), owner, ['Online', 'Änderungen warten auf ein Ja'], look],
     ['a draft with a save request', draft(saveAsked), owner, ['Entwurf', 'Änderungen warten auf ein Ja'], look],
   ])('%s', (_, status, viewer, badges, action) => {
     const view = rowView(status, viewer, words('de'))

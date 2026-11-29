@@ -94,10 +94,12 @@ function actionOf(first: Waiting | undefined, viewer: RowViewer, t: Words['t']):
   switch (first?.kind) {
     case 'stopped': return open('fix', 'site.action.fix', true)
     case 'request':
-      // The asker takes an open request back, also an owner who asked (through the agent door); another staff member
-      // learns that a request waits, and nothing more (R3).
+      // An approver always looks at a request, also their own (an owner's assistant asks in the owner's name); the Review
+      // page keeps the way to take it back. A staff asker takes an open request back; another staff member learns that a
+      // request waits, and nothing more (R3, R5).
+      if (viewer.approver) return review()
       if (first.mine && first.id && first.yesAt === undefined) return { action: { kind: 'withdraw', request: first.id, label: t('site.action.withdraw') } }
-      return review()
+      return {}
     case 'planned': return first.request ? review() : open('day', 'site.action.day')
     case 'unpublished': return open('publish', 'site.action.publish')
     // "Tage ändern" for a change with an end, as the editor's notice says (S4).

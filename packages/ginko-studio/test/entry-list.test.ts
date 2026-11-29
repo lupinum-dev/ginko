@@ -28,8 +28,10 @@ vi.stubGlobal('useRoute', () => ({ params: { site: 'restaurant', brick: 'dishes'
 // The site's currency as layouts/site.vue provides it: this site is in Swiss francs.
 vi.stubGlobal('useStudioSite', () => ({ shown: (label: string) => label, currency: () => 'CHF' }))
 vi.stubGlobal('useOps', () => ({}))
+/** The viewer approves requests (an owner or admin) unless a test says otherwise. */
+const isManager = ref(true)
 vi.stubGlobal('useSiteData', async () => ({
-  slug: ref('restaurant'), schema: ref(schema), site: ref({ slug: 'restaurant' }), main: ref('de'), today: ref('2026-10-15'), isManager: ref(true),
+  slug: ref('restaurant'), schema: ref(schema), site: ref({ slug: 'restaurant' }), main: ref('de'), today: ref('2026-10-15'), isManager,
 }))
 vi.stubGlobal('allAccess', () => ({ editable: computed(() => [['dishes', brick]]), tasksFor: () => ({ all: true }) }))
 
@@ -271,6 +273,8 @@ test('rows keep the server\'s order and each shows its first action as a link in
 // Wrong behaviour caught (F12): a screen reader hears only "Änderungen veröffentlichen" in a list of many rows, without
 // which entry; and after "Anfrage zurücknehmen" the button is gone and the focus falls to the page body.
 test('a row\'s action names its entry, and taking a request back moves the focus to the row\'s title', async () => {
+  // A staff member who asked: an approver looks at their own request instead (G1).
+  isManager.value = false
   const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(ListPage) }) }), {
     attachTo: document.body,
     global: {
@@ -296,4 +300,5 @@ test('a row\'s action names its entry, and taking a request back moves the focus
   await flushPromises()
   expect(document.activeElement?.id).toBe('row-e3')
   wrapper.unmount()
+  isManager.value = true
 })
