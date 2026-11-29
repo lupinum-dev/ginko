@@ -300,7 +300,8 @@ watch(mine, (now, before) => {
 const pendingText = computed(() => {
   const o = mine.value
   if (o?.status !== 'open') return ''
-  const key = !o.fits ? 'entry.pendingStale' : !form.changed.value.length ? 'entry.pendingSame' : isPeriod.value ? 'period.pending' : 'entry.pending'
+  // A request to publish a draft is for the draft as it is (F1), whatever the form holds: no "wie auf der Website".
+  const key = !o.fits ? 'entry.pendingStale' : o.op === 'publish' ? 'entry.pendingDraft' : !form.changed.value.length ? 'entry.pendingSame' : isPeriod.value ? 'period.pending' : 'entry.pending'
   return t(key, { when: whenFull(o.createdAt, props.schema.timeZone, format) })
 })
 
@@ -391,6 +392,8 @@ const {
 const primaryLabel = computed(() => {
   if (busy.value) return offline.value ? t('entry.save.waiting') : t('entry.save.saving')
   // A period task's button names the period and what happens (paper "The Studio").
+  // While the person's request to publish the draft week waits, the press saves the draft and asks nothing new (F1).
+  if (isPeriod.value && mine.value?.status === 'open' && mine.value.op === 'publish' && mine.value.fits) return t('entry.save.save')
   if (isPeriod.value) return t(`period.${props.approval ? 'send' : wentOffline.value ? 'republish' : 'publish'}${thisPeriod.value ? 'This' : 'Next'}`)
   if (daysLabel.value) return daysLabel.value
   if (!publishStep.value) return t('entry.save.save')

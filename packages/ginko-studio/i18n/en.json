@@ -307,6 +307,7 @@
     "pending": "Waits for a yes, sent {when}. Saving replaces your request.",
     "pendingStale": "Your request (sent {when}) no longer fits: someone has changed this since. This shows the current state.",
     "pendingSame": "Waits for a yes, sent {when}. Your input matches the website again: to drop the request, take it back.",
+    "pendingDraft": "Waits for a yes, sent {when}. The request is for the draft as it is now.",
     "reopenProposal": "Reopen your request",
     "shrunk": {
       "text": "“{field}” is much shorter than before: {after} instead of {before} characters.",

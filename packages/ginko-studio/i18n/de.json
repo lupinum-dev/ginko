@@ -307,6 +307,7 @@
     "pending": "Wartet auf ein Ja, gesendet {when}. Wenn du speicherst, ersetzt das deine Anfrage.",
     "pendingStale": "Deine Anfrage (gesendet {when}) passt nicht mehr: Inzwischen hat jemand das geändert. Hier siehst du den aktuellen Stand.",
     "pendingSame": "Wartet auf ein Ja, gesendet {when}. Deine Eingaben sind wieder wie auf der Website: Um die Anfrage zu verwerfen, nimm sie zurück.",
+    "pendingDraft": "Wartet auf ein Ja, gesendet {when}. Die Anfrage gilt für den Entwurf, wie er gerade ist.",
     "reopenProposal": "Deine Anfrage wieder öffnen",
     "shrunk": {
       "text": "„{field}“ ist viel kürzer als vorher: {after} statt {before} Zeichen.",

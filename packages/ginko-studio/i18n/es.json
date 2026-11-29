@@ -307,6 +307,7 @@
     "pending": "Espera un sí, enviada el {when}. Si guardas, sustituyes tu solicitud.",
     "pendingStale": "Tu solicitud (enviada el {when}) ya no encaja: alguien lo ha cambiado desde entonces. Aquí ves el estado actual.",
     "pendingSame": "Espera un sí, enviada el {when}. Lo que has puesto vuelve a coincidir con la web: para descartar la solicitud, retírala.",
+    "pendingDraft": "Espera un sí, enviada el {when}. La solicitud es para el borrador tal como está ahora.",
     "reopenProposal": "Volver a abrir tu solicitud",
     "shrunk": {
       "text": "“{field}” es mucho más corto que antes: {after} en lugar de {before} caracteres.",

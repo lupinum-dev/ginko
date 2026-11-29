@@ -390,6 +390,8 @@ export const ownFor = query({
     const sent = p.args as { fields?: Record<string, Json>; from?: string; until?: string; yearly?: true; name?: string }
     return {
       proposal: p._id, status: p.status, task: taskOf(p.args) ?? null, fields: sent.fields ?? {}, createdAt: p.createdAt,
+      // What it asks: 'publish' is the request to put a draft online, which is for the draft as it is (F1).
+      op: p.op,
       // The day a dated request starts on: a form that reopens it keeps it (I2).
       from: sent.from ?? null,
       // The last day of a request for an exception (slice 3).

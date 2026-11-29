@@ -307,6 +307,7 @@
     "pending": "Attend un oui, envoyée le {when}. L’enregistrement remplace votre demande.",
     "pendingStale": "Votre demande (envoyée le {when}) ne convient plus : quelqu’un a modifié cela depuis. Vous voyez ici l’état actuel.",
     "pendingSame": "Attend un oui, envoyée le {when}. Votre saisie correspond de nouveau au site web : pour abandonner la demande, retirez-la.",
+    "pendingDraft": "Attend un oui, envoyée le {when}. La demande porte sur le brouillon tel qu’il est maintenant.",
     "reopenProposal": "Rouvrir votre demande",
     "shrunk": {
       "text": "« {field} » est beaucoup plus court qu’avant : {after} caractères au lieu de {before}.",

@@ -431,14 +431,20 @@ describe('rules 1 and 2, number 2: at most one entry per period, the start is fi
 })
 
 describe('rules 4 to 6: a request, due and a stale yes', () => {
-  // State E, press. Wrong behaviour caught: each press of the cook adds a request, so the owner says yes to old values.
-  // The first press made the week as a draft (A2c), so the sheet presses again on that draft.
-  it('a second press replaces the person\'s own waiting request', async () => {
+  // State E, press, and F1. Wrong behaviour caught: each press of the cook adds a request, so the owner says yes to old
+  // values; a press on the week the first press made as a draft asks again, so "gesendet" restarts; or the yes lays the
+  // first press's values over the draft the cook saved since.
+  it('a second press on the draft week saves the draft and keeps the waiting request', async () => {
     const s = await periodSetup({ withYes: true })
-    await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
-    await s.press('cook', 'thisWeek', { dish: 'Knödel' }, await s.seenOf(THIS))
+    const first = await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
+    const asked = (await s.proposals()).find((p) => p.status === 'open')!
+    const again = await s.press('cook', 'thisWeek', { dish: 'Knödel' }, await s.seenOf(THIS))
     const open = (await s.proposals()).filter((p) => p.status === 'open')
-    expect([open.length, JSON.stringify(open[0]!.args).includes('Knödel'), (await s.live()).filter((e) => e.state !== 'draft').length]).toEqual([1, true, 0])
+    const week = (await s.byStart(THIS))!
+    expect([first.proposal !== undefined, again.proposal ?? null, open.map((p) => [p._id, p.op, p.createdAt]), (week.data as { dish: string }).dish, week.state])
+      .toEqual([true, null, [[asked._id, 'publish', asked.createdAt]], 'Knödel', 'draft'])
+    await approveSeen(s, asked._id)
+    expect((await s.live()).map((r) => [(r.data as { dish: string }).dish, r.state ?? 'live'])).toEqual([['Knödel', 'live']])
   })
 
   // State E, the yes after the week was taken offline (P-4). Wrong behaviour caught: the yes is refused like a press,
@@ -477,7 +483,8 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     const s = await periodSetup({ withYes: true })
     const own = (person: Person, period: string) => s.as[person].query(api.proposals.ownFor, { site: 'restaurant', task: 'weekly.thisWeek', period })
     const asked = await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
-    expect(await own('cook', THIS)).toMatchObject({ proposal: asked.proposal, status: 'open', task: 'weekly.thisWeek', fields: { dish: 'Gulasch' } })
+    // The press made the week as a draft, which holds the values: the request is to publish it (F1).
+    expect(await own('cook', THIS)).toMatchObject({ proposal: asked.proposal, status: 'open', task: 'weekly.thisWeek', op: 'publish', fields: {} })
     expect([await own('owner', THIS), await own('cook', NEXT)]).toEqual([null, null])
   })
 
