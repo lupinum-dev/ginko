@@ -73,7 +73,10 @@ test('the owner attaches a PDF to a product, and the product page links it', asy
     // 3. Undo: the product has its old sheet again, then the new file is removed (while a product uses it, the Studio would ask first).
     await attachSheet(page, PRODUCT.oldSheet)
     await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-    await page.getByRole('button', { name: PRODUCT.removeFile, exact: true }).click()
+    // A remove task is behind its area's "⋯" (Weitere Aufgaben) when the area lists no rows (Studio utils/today.ts taskSplit).
+    const area = page.getByRole('region').filter({ has: page.getByRole('button', { name: PRODUCT.addFile, exact: true }) })
+    await area.getByRole('button', { name: /^Weitere Aufgaben in/ }).click()
+    await page.getByRole('menuitem', { name: PRODUCT.removeFile, exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: new RegExp(fileTitle) }).click()
     await expect(page.locator('[data-sonner-toast]').filter({ hasText: fileTitle })).toBeVisible()
   }

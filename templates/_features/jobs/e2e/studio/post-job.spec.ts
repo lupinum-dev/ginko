@@ -18,7 +18,10 @@ test('the owner posts a job with its last day, and the jobs list shows both', as
   await sheet.getByLabel('Titel', { exact: true }).fill(title)
   await sheet.getByLabel(/^Kurzbeschreibung/).fill('Install and service pumps on site, with a company van.')
   await sheet.getByLabel(/^Ort/).fill('Bielefeld')
-  await sheet.getByRole('radio', { name: 'Vollzeit' }).check()
+  // A choice's radio is in its pill but not drawn (21bbb3d3): the pill is what a person taps.
+  const fullTime = sheet.getByRole('radio', { name: 'Vollzeit', exact: true })
+  await sheet.locator('label').filter({ has: fullTime }).click()
+  await expect(fullTime).toBeChecked()
   await sheet.getByLabel(/^Ausgeschrieben bis/).fill(lastDay)
   await sheet.getByRole('textbox', { name: 'Beschreibung', exact: true }).click()
   await page.keyboard.type('You install and service pumps at our customers.')
