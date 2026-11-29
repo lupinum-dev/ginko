@@ -250,7 +250,7 @@ export async function stoppedPlansHandler(ctx: QueryCtx, args: ObjectType<typeof
     const stopped = row.stopped
     if (!stopped) return []
     const { title, cause } = stoppedLines(schema, { brick: row.brick, stopped, title: labelOf(schema, row.brick, row.data as Data) })
-    return [{ entry: row._id, brick: row.brick, at: stopped.at, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) }]
+    return [{ entry: row._id, brick: row.brick, at: stopped.at, mine: stopped.by === actor.user.id, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) }]
   })
   const dated = await (actor.role === 'staff'
     ? ctx.db.query('datedChanges').withIndex('by_site_by_stopped', (q) => q.eq('site', actor.site._id).eq('by', actor.user.id).gt('stopped.at', 0))
@@ -260,7 +260,7 @@ export async function stoppedPlansHandler(ctx: QueryCtx, args: ObjectType<typeof
     const entry = await ctx.db.get(row.entry)
     if (!entry || !row.stopped) continue
     const { title, cause } = stoppedChangeLines(schema, { brick: row.brick, title: labelOf(schema, row.brick, entry.data as Data), day: row.stopped.at, fields: Object.keys(row.fields), reason: row.stopped.reason })
-    changes.push({ entry: entry._id, brick: row.brick, at: row.stopped.at, change: { id: row._id, from: row.from }, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) })
+    changes.push({ entry: entry._id, brick: row.brick, at: row.stopped.at, mine: row.by === actor.user.id, change: { id: row._id, from: row.from }, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) })
   }
   return [...plans, ...changes].sort((a, b) => b.at - a.at).slice(0, 50)
 }

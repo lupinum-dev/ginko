@@ -34,6 +34,8 @@ export interface PlannedRow {
   /** Who planned it; absent when nobody is known (an import, the seed). */
   by?: Who
   change?: Id<'datedChanges'>
+  /** A planned publish: the entry's `lifeRev`, which moving or cancelling the plan sends. */
+  lifeRev?: number
   /** The steps this person may take on the row, with the task to send: only where the server would let them now. */
   move?: { task?: string }
   cancel?: { task?: string }
@@ -98,7 +100,7 @@ export async function plannedRows(ctx: QueryCtx, actor: Actor): Promise<{ rows: 
     const cancel = await planStep(ctx, actor, schema, entry, 'unpublish')
     online.push({
       key: `plan:${entry._id}`, kind: 'online', day, ...(entry.publishAt === dayStartIn(day, schema.timeZone) ? {} : { at: entry.publishAt }),
-      entry: entry._id, brick: entry.brick, title: titleOf(entry), ...(await who(entry.publishBy)), ...(move ? { move } : {}), ...(cancel ? { cancel } : {}),
+      entry: entry._id, brick: entry.brick, title: titleOf(entry), lifeRev: entry.lifeRev, ...(await who(entry.publishBy)), ...(move ? { move } : {}), ...(cancel ? { cancel } : {}),
     })
   }
 

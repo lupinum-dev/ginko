@@ -10,7 +10,8 @@ import { entryPath } from '../utils/basics'
 import { useStudioSite } from '../utils/labels'
 import type { ProposalRow } from '../utils/review'
 
-const props = defineProps<{ site: string; schema: Schema; proposal: ProposalRow; open: boolean; variant?: 'row' | 'select' | 'pane' }>()
+/** `fix`: where "Korrigieren" reopens the asker's request when it no longer fits (Changes). */
+const props = defineProps<{ site: string; schema: Schema; proposal: ProposalRow; open: boolean; variant?: 'row' | 'select' | 'pane'; fix?: string }>()
 const emit = defineEmits<{ toggle: [] }>()
 const { t } = useI18n()
 const textOf = useTextOf(() => ({ timeZone: props.schema.timeZone, main: props.schema.locales[0] }))
@@ -77,6 +78,7 @@ async function reject(reason: string) {
     :site="site"
     :area="area"
     :entry-to="entryTo"
+    :fix="fix"
     @approve="approve"
     @reject="reject"
   />
@@ -93,6 +95,7 @@ async function reject(reason: string) {
     :site="site"
     :area="area"
     :select="variant === 'select'"
+    :fix="fix"
     @toggle="emit('toggle')"
     @approve="approve"
     @reject="reject"

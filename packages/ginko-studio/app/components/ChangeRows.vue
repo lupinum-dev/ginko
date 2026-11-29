@@ -33,15 +33,20 @@ const props = defineProps<{
   /** History filter (UI.md 10.5): `entry` is the list of that entry (see `entry`). */
   filter?: 'all' | 'mine' | 'ai' | 'entry'
   entry?: string
+  /** The area filter of Changes: one brick's rows (sent to the server). */
+  brick?: string
+  /** Plans that did not go online (Changes, B2): each a row of its day, "Nicht online gegangen" with its cause. */
+  stopped?: readonly StoppedRow[]
 }>()
 defineSlots<{ default?(): unknown }>()
+export interface StoppedRow { key: string; at: number; title: string; cause: string; brick: string; to?: string }
 const { t, format, locale } = useI18n()
 
 const PAGE = 50
 const by = (): 'me' | 'ai' | undefined => (props.filter === 'mine' ? 'me' : props.filter === 'ai' ? 'ai' : undefined)
 // A new filter starts the list again by itself. Server rendering may start with a split first page; the list is then
 // idle until the browser takes over, so the empty text waits for status 'success' (skeleton rows until then).
-const list = useConvexPaginatedQuery(api.changes.list, () => ({ site: props.site, entry: props.filter === 'entry' ? props.entry : undefined, by: by() }), { initialNumItems: PAGE })
+const list = useConvexPaginatedQuery(api.changes.list, () => ({ site: props.site, entry: props.filter === 'entry' ? props.entry : undefined, by: by(), brick: props.brick }), { initialNumItems: PAGE })
 const ops = useOps(computed(() => props.site))
 
 type Change = NonNullable<typeof list.data.value>[number]
@@ -61,22 +66,33 @@ const zone = () => props.schema.timeZone
 const fullDate = (at: number) => whenFull(at, zone(), format)
 const clock = (at: number) => whenClock(at, zone(), format)
 
+/**
+ * The change rows with the stopped plans among them, newest first. A stopped plan older than the loaded pages waits
+ * until they reach it, so it never sits above rows that are not loaded yet.
+ */
+type Item = (Change & { stop?: undefined }) | { _id: string; at: number; stop: StoppedRow }
+const items = computed<Item[]>(() => {
+  const oldest = !list.canLoadMore.value && !list.isLoadingMore.value && list.status.value === 'success' ? -Infinity : rows.value.at(-1)?.at ?? Infinity
+  const stops = (props.stopped ?? []).filter((s) => s.at >= oldest).map((stop) => ({ _id: stop.key, at: stop.at, stop }))
+  return [...rows.value, ...stops].toSorted((a, b) => b.at - a.at)
+})
+
 /** The rows by day in the site's time zone (newest first, as the server sends them): Today, Yesterday, then dates. */
 const days = computed(() => {
   const today = msToZoned(now.value, zone()).slice(0, 10)
   const [y, m, d] = today.split('-').map(Number)
   const yesterday = new Date(Date.UTC(y!, m! - 1, d! - 1)).toISOString().slice(0, 10)
-  const groups: { key: string; label: string; rows: Change[] }[] = []
-  for (const change of rows.value) {
-    const key = msToZoned(change.at, zone()).slice(0, 10)
+  const groups: { key: string; label: string; rows: Item[] }[] = []
+  for (const item of items.value) {
+    const key = msToZoned(item.at, zone()).slice(0, 10)
     let group = groups.at(-1)
     if (group?.key !== key) {
       const label = key === today ? t('history.today') : key === yesterday ? t('history.yesterday')
-        : format.date(change.at, { timeZone: zone(), weekday: 'long', day: 'numeric', month: 'long', ...yearUnless(key, today) })
+        : format.date(item.at, { timeZone: zone(), weekday: 'long', day: 'numeric', month: 'long', ...yearUnless(key, today) })
       group = { key, label, rows: [] }
       groups.push(group)
     }
-    group.rows.push(change)
+    group.rows.push(item)
   }
   return groups
 })
@@ -89,7 +105,8 @@ const sentenceOf = (change: Change) => textOf(change.msg, change.sentence)
 const actorName = (change: Change) => byText(change.who, change.via, change.agent, t)
 const whoLine = (change: Change) => (change.approver ? `${actorName(change)} · ${t('history.approval', { who: whoText(change.approver, t) })}` : actorName(change))
 /** The area of the change, as a chip; left out in the history of one entry, where it is always the same. */
-const areaOf = (change: Change) => (props.filter !== 'entry' && Object.hasOwn(props.schema.bricks, change.brick) ? labelOf(props.schema.bricks[change.brick]!.label, locale.value, props.schema.locales[0]!) : undefined)
+const areaOfBrick = (brick: string) => (props.filter !== 'entry' && Object.hasOwn(props.schema.bricks, brick) ? labelOf(props.schema.bricks[brick]!.label, locale.value, props.schema.locales[0]!) : undefined)
+const areaOf = (change: Change) => areaOfBrick(change.brick)
 
 /**
  * The task a staff member needs to go back on this save: one granted edit task that covers all its fields, else, for an
@@ -216,8 +233,27 @@ async function undo(change: Change) {
         <h2 :id="`day-${day.key}`" class="text-[13px] leading-5 font-medium text-muted-foreground">{{ day.label }}</h2>
         <!-- From 640px the rows share the card's columns (subgrid): time, what and who, Show changes, Undo, more. -->
         <ol class="m-0 list-none divide-y rounded-xl border bg-card p-0 min-[640px]:grid min-[640px]:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]">
+          <template v-for="item in day.rows" :key="item._id">
           <li
-            v-for="change in day.rows"
+            v-if="item.stop"
+            class="grid grid-cols-1 gap-y-2 px-4 py-3 min-[640px]:col-span-full min-[640px]:grid-cols-subgrid min-[640px]:gap-x-2 min-[640px]:py-2.5"
+            data-stopped
+          >
+            <time :datetime="new Date(item.at).toISOString()" :title="fullDate(item.at)" class="hidden text-[13px] tabular-nums text-muted-foreground min-[640px]:block min-[640px]:row-start-1 min-[640px]:pr-2 min-[640px]:pt-[7px]">{{ clock(item.at) }}</time>
+            <div class="grid min-w-0 content-center gap-0.5 min-[640px]:col-start-2 min-[640px]:row-start-1 min-[640px]:min-h-9">
+              <p class="text-base font-medium [overflow-wrap:anywhere] min-[900px]:text-sm">
+                {{ item.stop.title }}
+                <Badge as="span" variant="warning" class="ml-1 align-[1px]">{{ t('changes.done.stopped') }}</Badge>
+              </p>
+              <p class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ [areaOfBrick(item.stop.brick), item.stop.cause].filter(Boolean).join(' · ') }}<span class="tabular-nums min-[640px]:hidden"> · {{ clock(item.at) }}</span></p>
+            </div>
+            <div v-if="item.stop.to" class="flex min-[640px]:col-start-3 min-[640px]:col-end-[-1] min-[640px]:row-start-1 min-[640px]:self-start min-[640px]:justify-self-end">
+              <Button as-child variant="outline" size="sm"><NuxtLink :to="item.stop.to">{{ t('review.openEntry') }}</NuxtLink></Button>
+            </div>
+          </li>
+          <template v-else>
+          <li
+            v-for="change in [item]"
             :key="change._id"
             :class="['grid grid-cols-1 gap-y-2 px-4 py-3 min-[640px]:col-span-full min-[640px]:grid-cols-subgrid min-[640px]:gap-x-2 min-[640px]:py-2.5',
                      wide && showing === change._id ? 'bg-foreground/[0.03]' : '']"
@@ -306,9 +342,11 @@ async function undo(change: Change) {
               <ChangeDetail :site="site" :change="change._id" :brick="change.brick" :schema="schema" />
             </section>
           </li>
+          </template>
+          </template>
         </ol>
       </section>
-      <p v-if="!rows.length && list.status.value === 'success'" class="rounded-xl border bg-card px-4 py-8 text-center text-muted-foreground min-[900px]:text-sm">{{ filter === 'entry' ? t('history.entryEmpty') : filter && filter !== 'all' ? t('history.noMatches') : t('entry.changes.empty') }}</p>
+      <p v-if="!items.length && list.status.value === 'success'" class="rounded-xl border bg-card px-4 py-8 text-center text-muted-foreground min-[900px]:text-sm">{{ filter === 'entry' ? t('history.entryEmpty') : filter && filter !== 'all' ? t('history.noMatches') : t('entry.changes.empty') }}</p>
       <div v-if="list.canLoadMore.value || list.isLoadingMore.value">
         <Button type="button" variant="outline" :disabled="!list.canLoadMore.value" @click="list.loadMore(PAGE)">{{ t('site.history.loadOlder') }}</Button>
       </div>

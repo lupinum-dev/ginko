@@ -1,0 +1,140 @@
+<!-- "Geplant für einen Tag" on Changes (slice 4, B2, ruling 9 and the lead's wording ruling): everything the website will do
+     by itself, soonest first (planned.list). The day leads each row (and the time, for a plan with one); the sentence says
+     what happens, then the area, "jedes Jahr" for a yearly change, and who planned it. Five rows, then "Alle {n} zeigen".
+     Steps only where the server allows them: a dated start offers the editor's own steps (DatedNotices, one change), a
+     planned publish "Tag ändern" (the publish panel's date field) and "Plan aufheben". An end or a leave offers only
+     "Eintrag öffnen" (ruling 8). The query has no clock: a row whose day has passed is left out here. -->
+<script setup lang="ts">
+import { api } from '#convex/api'
+import { labelOf, todayIn, type Schema } from '@lupinum/ginko/internal'
+import type { Brick } from '@lupinum/ginko'
+import { Button } from '@studio/components/ui/button'
+import { Skeleton } from '@studio/components/ui/skeleton'
+import { entryPath } from '../utils/basics'
+import { whenClock, yearUnless } from '../utils/when'
+import { whoText } from '../utils/who'
+import DatedNotices from './DatedNotices.vue'
+import ScheduleField from './ScheduleField.vue'
+
+const props = defineProps<{
+  site: string
+  schema: Schema
+  /** "Nur meine": the plans of this person; the area filter: one brick; `?entry=`: one entry. */
+  mine?: boolean
+  brick?: string
+  entry?: string
+}>()
+const { t, format, locale } = useI18n()
+const ops = useOps(computed(() => props.site))
+
+const SHOWN = 5
+const planned = useConvexQuery(api.planned.list, () => ({ site: props.site }))
+type Row = NonNullable<typeof planned.data.value>['rows'][number]
+
+const today = computed(() => todayIn(props.schema.timeZone))
+const rows = computed(() => (planned.data.value?.rows ?? []).filter((r) =>
+  r.day >= today.value && (!props.mine || (r.by !== undefined && 'self' in r.by)) && (!props.brick || r.brick === props.brick) && (!props.entry || r.entry === props.entry)))
+const all = ref(false)
+const shown = computed(() => (all.value ? rows.value : rows.value.slice(0, SHOWN)))
+
+const main = () => props.schema.locales[0]!
+const brickOf = (key: string): Brick | undefined => (Object.hasOwn(props.schema.bricks, key) ? props.schema.bricks[key] as Brick : undefined)
+const areaOf = (r: Row) => { const b = brickOf(r.brick); return b ? labelOf(b.label, locale.value, main()) : undefined }
+const fieldsOf = (r: Row) => {
+  const fields = brickOf(r.brick)?.fields ?? {}
+  return new Intl.ListFormat(locale.value, { type: 'conjunction' }).format((r.fields ?? []).map((k) => (Object.hasOwn(fields, k) ? labelOf(fields[k]!.label, locale.value, main()) : k)))
+}
+function sentence(r: Row): string {
+  const many = (r.fields?.length ?? 0) > 1
+  if (r.kind === 'online') return t('changes.planned.online', { title: r.title })
+  if (r.kind === 'leaves') return t('changes.planned.leaves', { title: r.title })
+  return t(`changes.planned.${r.kind}${many ? 'Many' : 'One'}`, { title: r.title, fields: fieldsOf(r) })
+}
+function meta(r: Row): string {
+  const by = r.by === undefined ? undefined : 'self' in r.by ? t('changes.planned.byYou') : t('changes.planned.by', { name: 'email' in r.by ? (r.by.name ?? r.by.email) : whoText(r.by, t) })
+  return [areaOf(r), r.yearly ? t('changes.planned.yearly') : undefined, by].filter(Boolean).join(' · ')
+}
+/** "Do., 26. Nov.": the day in the Studio's language, with the year only when it is not this year's (utils/when). */
+const dayText = (day: string) => format.date(day, { weekday: 'short', day: 'numeric', month: 'short', ...yearUnless(day, today.value) })
+const clock = (at: number) => whenClock(at, props.schema.timeZone, format)
+const entryTo = (r: Row) => entryPath(props.site, props.schema, r.brick, r.entry)
+
+// A planned publish: one row at a time has its date field open.
+const moving = ref<string>()
+const local = ref('')
+const picked = ref<number>()
+const busy = ref(false)
+const error = ref('')
+/** The row `error` belongs to. */
+const errorAt = ref<string>()
+function startMove(r: Row) {
+  moving.value = r.key
+  local.value = ''
+  picked.value = undefined
+  error.value = ''
+}
+async function run(key: string, work: () => Promise<unknown>) {
+  busy.value = true
+  error.value = ''
+  errorAt.value = key
+  try {
+    await work()
+    moving.value = undefined
+  } catch (e) {
+    error.value = (e as { message?: string }).message ?? String(e)
+  } finally {
+    busy.value = false
+  }
+}
+const movePlan = (r: Row) => run(r.key, () => ops.publishEntry(r.entry, r.lifeRev!, { at: picked.value!, task: r.move?.task, timeZone: props.schema.timeZone, main: main() }))
+const cancelPlan = (r: Row) => run(r.key, () => ops.unpublishEntry(r.entry, r.lifeRev!, { task: r.cancel?.task, timeZone: props.schema.timeZone, wasLive: false, main: main() }))
+</script>
+
+<template>
+  <section class="grid gap-3" aria-labelledby="changes-planned">
+    <div class="grid gap-0.5">
+      <h2 id="changes-planned" class="text-base font-semibold">{{ t('changes.planned.title') }}</h2>
+      <p class="text-[13px] text-muted-foreground">{{ planned.data.value === undefined ? t('changes.planned.lede') : t('changes.count', { count: rows.length, text: t('changes.planned.lede') }) }}</p>
+    </div>
+    <div v-if="planned.data.value === undefined && !planned.error.value" class="divide-y rounded-xl border bg-card" aria-hidden="true">
+      <div v-for="n in 2" :key="n" class="flex gap-4 px-4 py-3.5"><Skeleton class="h-4 w-20" /><Skeleton class="h-4 flex-1" /></div>
+    </div>
+    <p v-else-if="!rows.length" class="rounded-xl border bg-card px-4 py-6 text-muted-foreground min-[900px]:text-sm">{{ t('changes.planned.empty') }}</p>
+    <ol v-else class="m-0 list-none divide-y rounded-xl border bg-card p-0">
+      <li v-for="r in shown" :key="r.key" class="grid gap-x-4 gap-y-2 px-4 py-3 min-[640px]:grid-cols-[7.5rem_minmax(0,1fr)]" :data-planned="r.kind">
+        <p class="text-[13px] font-medium tabular-nums min-[640px]:pt-0.5">{{ dayText(r.day) }}<span v-if="r.at !== undefined" class="text-muted-foreground"> · {{ clock(r.at) }}</span></p>
+        <div class="grid min-w-0 gap-2">
+          <div class="grid gap-0.5">
+            <p class="font-medium [overflow-wrap:anywhere] min-[900px]:text-sm">{{ sentence(r) }}</p>
+            <p v-if="meta(r)" class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ meta(r) }}</p>
+          </div>
+          <!-- A dated start: the editor's own steps for this one change, with the task the server named. -->
+          <DatedNotices
+            v-if="r.kind === 'starts' && r.change && (r.move || r.cancel) && brickOf(r.brick)"
+            :site="site" :entry="r.entry" :brick="brickOf(r.brick)!" :main="main()" :time-zone="schema.timeZone" :currency="schema.currency"
+            :task="r.move?.task ?? r.cancel?.task" :only="r.change" bare
+          />
+          <template v-else-if="r.kind === 'online' && (r.move || r.cancel) && r.lifeRev !== undefined">
+            <div v-if="moving === r.key" class="grid gap-2">
+              <ScheduleField v-model:local="local" v-model:picked="picked" :zone="schema.timeZone" :input-id="`plan-${r.entry}`" class="max-w-80" />
+              <div class="flex flex-wrap gap-2">
+                <Button type="button" size="sm" :disabled="busy || picked === undefined" @click="movePlan(r)">{{ t('entry.publish.schedule') }}</Button>
+                <Button type="button" variant="ghost" size="sm" @click="moving = undefined">{{ t('entry.cancel') }}</Button>
+              </div>
+            </div>
+            <div v-else class="flex flex-wrap gap-2">
+              <Button v-if="r.move" type="button" variant="outline" size="sm" :disabled="busy" @click="startMove(r)">{{ t('dated.changeDay') }}</Button>
+              <Button v-if="r.cancel" type="button" variant="outline" size="sm" :disabled="busy" @click="cancelPlan(r)">{{ t('entry.publish.clearSchedule') }}</Button>
+            </div>
+            <p v-if="error && errorAt === r.key" class="text-sm font-medium text-destructive" role="alert">{{ error }}</p>
+          </template>
+          <div v-else>
+            <Button as-child variant="outline" size="sm"><NuxtLink :to="entryTo(r)">{{ t('review.openEntry') }}</NuxtLink></Button>
+          </div>
+        </div>
+      </li>
+    </ol>
+    <div v-if="rows.length > SHOWN && !all"><Button type="button" variant="outline" size="sm" @click="all = true">{{ t('changes.planned.showAll', { n: rows.length }) }}</Button></div>
+    <p v-if="planned.data.value?.capped" class="text-[13px] text-muted-foreground">{{ t('changes.planned.capped', { n: planned.data.value.cap }) }}</p>
+  </section>
+</template>

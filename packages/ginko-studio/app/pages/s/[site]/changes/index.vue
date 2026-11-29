@@ -1,0 +1,108 @@
+<!-- Änderungen (slice 4, B2): everything that changes the website, in three groups: what waits for a person (requests),
+     what is planned for a day (the website does it by itself), and what is done (the change log, with its ways back).
+     Filters on top: Alle / Nur meine / Über KI, and an area. "Nur meine" and the area apply to all three groups; under
+     "Über KI" the planned group is not shown, since a plan cannot be filtered by that. `?entry=<id>` (from the editor)
+     shows one entry's rows; `?request=<id>` (the digest, the Content row) opens one request. -->
+<script setup lang="ts">
+import { api } from '#convex/api'
+import { labelOf } from '@lupinum/ginko/internal'
+import { NativeSelect, NativeSelectOption } from '@studio/components/ui/native-select'
+import { ToggleGroup, ToggleGroupItem } from '@studio/components/ui/toggle-group'
+import type { StoppedRow } from '../../../../components/ChangeRows.vue'
+import { useTextOf } from '../../../../composables/useTextOf'
+import { entryPath } from '../../../../utils/basics'
+import { titleOf } from '../../../../utils/content'
+
+definePageMeta({ layout: 'site' })
+
+const { t, locale } = useI18n()
+const s = await useSiteData()
+const route = useRoute()
+const { shown } = useStudioSite()
+useHead(() => ({ title: t('changes.pageTitle', { site: s.site.value?.name ?? t('site.fallback.site') }) }))
+
+type Filter = 'all' | 'mine' | 'ai' | 'entry'
+const query = (name: string) => (typeof route.query[name] === 'string' ? route.query[name] as string : undefined)
+const entry = computed(() => query('entry'))
+const request = query('request')
+const filter = ref<Filter>(entry.value ? 'entry' : 'all')
+const area = ref('')
+const filters = computed<{ id: Filter; label: string }[]>(() => [
+  { id: 'all', label: t('changes.filter.all') },
+  { id: 'mine', label: t('changes.filter.mine') },
+  { id: 'ai', label: t('changes.filter.ai') },
+  ...(entry.value ? [{ id: 'entry' as const, label: t('history.filter.entry') }] : []),
+])
+const main = computed(() => s.schema.value?.locales[0] ?? 'de')
+const areas = computed(() => Object.entries(s.schema.value?.bricks ?? {}).filter(([, b]) => !b.retired).map(([key, b]) => ({ key, label: labelOf(b.label, locale.value, main.value) })))
+/** What each group filters by: the entry only under "Dieser Eintrag", the area unless one entry is shown. */
+const by = computed(() => ({
+  mine: filter.value === 'mine',
+  ai: filter.value === 'ai',
+  brick: filter.value !== 'entry' && area.value ? area.value : undefined,
+  entry: filter.value === 'entry' ? entry.value : undefined,
+}))
+
+// The entry the page was opened for: its name in the heading and the way back to it.
+const opened = useConvexQuery(api.entries.get, () => (entry.value ? { site: s.slug.value, entry: entry.value } : 'skip'))
+const entryTitle = computed(() => {
+  const found = opened.data.value
+  const brick = found && s.schema.value && Object.hasOwn(s.schema.value.bricks, found.brick) ? s.schema.value.bricks[found.brick] : undefined
+  if (!found || !brick) return undefined
+  return brick.kind === 'single' ? shown(brick.label) : titleOf(brick, found.data, s.main.value)
+})
+const heading = computed(() => (filter.value === 'entry' && entryTitle.value ? t('changes.entryHeading', { title: entryTitle.value }) : t('changes.title')))
+const back = computed(() => {
+  const found = opened.data.value
+  return found && entryTitle.value ? { to: entryPath(s.slug.value, s.schema.value, found.brick, found._id), label: t('history.backToEntry', { title: entryTitle.value }) } : undefined
+})
+
+// Plans that did not go online, among the done rows (a staff member reads their own; owners every one).
+const stoppedRead = useConvexQuery(api.entries.stoppedPlans, () => ({ site: s.slug.value }))
+const textOf = useTextOf(() => ({ timeZone: s.schema.value?.timeZone, main: s.main.value }))
+const stopped = computed<StoppedRow[]>(() => (filter.value === 'ai' ? [] : (stoppedRead.data.value ?? []))
+  .filter((r) => !('change' in r) && (!by.value.mine || r.mine) && (!by.value.brick || r.brick === by.value.brick) && (!by.value.entry || r.entry === by.value.entry))
+  .map((r) => ({ key: `stopped:${r.entry}`, at: r.at, brick: r.brick, title: textOf(r.title, r.titleText), cause: textOf(r.cause, r.causeText), to: entryPath(s.slug.value, s.schema.value, r.brick, r.entry) })))
+</script>
+
+<template>
+  <StudioPage :title="heading">
+    <template #lede>
+      <NuxtLink v-if="back" :to="back.to" class="inline-flex min-h-11 items-center gap-1.5 font-medium text-foreground underline-offset-4 hover:underline min-[900px]:min-h-0"><span aria-hidden="true">←</span> {{ back.label }}</NuxtLink>
+      <template v-else>{{ t('changes.lede') }}</template>
+    </template>
+    <!-- StudioPage keeps a minimum width for the title, so on narrow screens the filters wrap under it by themselves. -->
+    <template v-if="s.schema.value" #actions>
+      <div class="flex max-w-full flex-wrap items-center gap-2">
+        <ToggleGroup
+          type="single" variant="segmented" size="sm" class="max-w-full flex-wrap max-[899px]:*:flex-auto" :aria-label="t('history.filter.label')"
+          :model-value="filter" @update:model-value="(next) => { if (next) filter = next as Filter }"
+        >
+          <ToggleGroupItem v-for="f in filters" :key="f.id" :value="f.id" class="px-3 pointer-coarse:h-11">{{ f.label }}</ToggleGroupItem>
+        </ToggleGroup>
+        <NativeSelect v-if="filter !== 'entry' && areas.length > 1" v-model="area" class="h-8 pointer-coarse:h-11" :aria-label="t('site.all.colArea')">
+          <NativeSelectOption value="">{{ t('site.all.allAreas') }}</NativeSelectOption>
+          <NativeSelectOption v-for="a in areas" :key="a.key" :value="a.key">{{ a.label }}</NativeSelectOption>
+        </NativeSelect>
+      </div>
+    </template>
+    <div v-if="s.schema.value" class="grid gap-10">
+      <SiteZoneNote :zone="s.schema.value.timeZone" class="-mt-3 -mb-5 min-[900px]:text-[13px]" />
+      <ChangesWaiting
+        :site="s.slug.value" :schema="s.schema.value" :manager="s.isManager.value" :held="s.held.value"
+        :mine="by.mine" :ai="by.ai" :brick="by.brick" :entry="by.entry" :request="request"
+      />
+      <ChangesPlanned v-if="filter !== 'ai'" :site="s.slug.value" :schema="s.schema.value" :mine="by.mine" :brick="by.brick" :entry="by.entry" />
+      <section class="grid gap-3" aria-labelledby="changes-done">
+        <div class="grid gap-0.5">
+          <h2 id="changes-done" class="text-base font-semibold">{{ t('changes.done.title') }}</h2>
+          <p class="text-[13px] text-muted-foreground">{{ t('changes.done.lede') }}</p>
+        </div>
+        <ChangeRows
+          :site="s.slug.value" :schema="s.schema.value" :manager="s.isManager.value" :held="s.held.value" :with-yes="s.withYes.value"
+          :filter="filter" :entry="entry" :brick="by.brick" :stopped="stopped"
+        />
+      </section>
+    </div>
+  </StudioPage>
+</template>

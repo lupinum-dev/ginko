@@ -1525,5 +1525,47 @@
     "invalid": "Dieser Code ist nicht gültig. Starte im Terminal neu.",
     "limited": "Zu viele falsche Codes. Warte 10 Minuten und versuche es dann noch einmal.",
     "noSites": "Du verwaltest keine Seite, darum kannst du keine Website verbinden."
+  },
+  "changes": {
+    "title": "Änderungen",
+    "pageTitle": "{site} · Änderungen",
+    "lede": "Alles, was die Website ändert: was auf eine Person wartet, was für einen Tag geplant ist und was erledigt ist.",
+    "entryHeading": "Änderungen: {title}",
+    "count": "{count} · {text}",
+    "filter": {
+      "all": "Alle",
+      "mine": "Nur meine",
+      "ai": "Über KI"
+    },
+    "waiting": {
+      "title": "Wartet auf eine Person",
+      "lede": "Die Website ändert sich erst, wenn jemand Ja sagt.",
+      "empty": "Nichts wartet auf ein Ja."
+    },
+    "mark": {
+      "yours": "Wartet auf dein Ja",
+      "asked": "Wartet auf ein Ja"
+    },
+    "planned": {
+      "title": "Geplant für einen Tag",
+      "lede": "Das macht die Website von selbst.",
+      "empty": "Nichts ist geplant.",
+      "capped": "Es werden nur die nächsten {n} gezeigt.",
+      "showAll": "Alle {n} zeigen",
+      "online": "„{title}“ geht online",
+      "startsOne": "„{title}“: {fields} ändert sich",
+      "startsMany": "„{title}“: {fields} ändern sich",
+      "endsOne": "„{title}“: {fields} gilt nach diesem Tag wieder wie vorher",
+      "endsMany": "„{title}“: {fields} gelten nach diesem Tag wieder wie vorher",
+      "leaves": "„{title}“ verlässt die Website nach diesem Tag",
+      "yearly": "jedes Jahr",
+      "by": "geplant von {name}",
+      "byYou": "geplant von dir"
+    },
+    "done": {
+      "title": "Erledigt",
+      "lede": "Das Neueste zuerst. Jede Zeile bietet ihren Weg zurück.",
+      "stopped": "Nicht online gegangen"
+    }
   }
 }

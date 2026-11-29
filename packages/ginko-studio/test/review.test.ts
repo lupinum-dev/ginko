@@ -130,10 +130,20 @@ describe('ReviewRow actions', () => {
     expect(enabled(mountRow(row(), { diff }))).toEqual([true, true])
   })
 
-  test('your own proposal says so and has no actions', () => {
-    const wrapper = mountRow(row({ mine: true, canDecide: false }))
-    expect(wrapper.text()).toContain('Deine Anfrage')
-    expect(actions(wrapper)).toEqual([])
+  // Wrong behaviour caught (Changes, ruling 6): the asker saw their request with no way to take it back, or a request that
+  // no longer fits gave them no way to correct it, or no reason.
+  test.each([
+    ['waits', {}, ['Anfrage zurücknehmen']],
+    ['no longer fits', { conflict: 'Der Preis wurde inzwischen geändert.' }, ['Korrigieren', 'Anfrage zurücknehmen']],
+  ] as const)('the asker\'s own request that %s says it waits for a yes and offers %j', (_, over, expected) => {
+    const wrapper = mount(ReviewRow, {
+      props: { proposal: row({ mine: true, canDecide: false, ...over }), detail: { diff }, open: true, busy: false, error: '', fields, locale: 'de', timeZone: 'Europe/Vienna', fix: '/s/r?task=menu.price&reopen=p1' },
+      global: { stubs: { ProposalWithdraw: { template: '<button type="button">Anfrage zurücknehmen</button>' }, NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
+    })
+    expect(wrapper.text()).toContain('Wartet auf ein Ja')
+    expect(wrapper.text()).not.toContain('Wartet auf dein Ja')
+    expect([...wrapper.findAll('a, button').map((b) => b.text())].slice(1)).toEqual(expected)
+    if ('conflict' in over) expect(wrapper.text()).toContain(over.conflict)
   })
 
   // Wrong behaviour caught: a member who calls themselves like a colleague ("Maria Huber") is shown to the owner who

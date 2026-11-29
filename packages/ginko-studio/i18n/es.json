@@ -1525,5 +1525,47 @@
     "invalid": "Este código no es válido. Empieza de nuevo en el terminal.",
     "limited": "Demasiados códigos incorrectos. Espera 10 minutos y vuelve a intentarlo.",
     "noSites": "No gestionas ningún sitio, así que no puedes conectar una web."
+  },
+  "changes": {
+    "title": "Cambios",
+    "pageTitle": "{site} · Cambios",
+    "lede": "Todo lo que cambia el sitio web: lo que espera a una persona, lo que está planificado para un día y lo que está hecho.",
+    "entryHeading": "Cambios: {title}",
+    "count": "{count} · {text}",
+    "filter": {
+      "all": "Todos",
+      "mine": "Solo los míos",
+      "ai": "Por IA"
+    },
+    "waiting": {
+      "title": "Espera a una persona",
+      "lede": "El sitio web no cambia hasta que alguien dice que sí.",
+      "empty": "Nada espera un sí."
+    },
+    "mark": {
+      "yours": "Espera tu sí",
+      "asked": "Espera un sí"
+    },
+    "planned": {
+      "title": "Planificado para un día",
+      "lede": "El sitio web lo hace por sí solo.",
+      "empty": "No hay nada planificado.",
+      "capped": "Solo se muestran los próximos {n}.",
+      "showAll": "Mostrar los {n}",
+      "online": "“{title}” se publica",
+      "startsOne": "“{title}”: cambia {fields}",
+      "startsMany": "“{title}”: cambian {fields}",
+      "endsOne": "“{title}”: {fields} vuelve a ser como antes después de este día",
+      "endsMany": "“{title}”: {fields} vuelven a ser como antes después de este día",
+      "leaves": "“{title}” sale del sitio web después de este día",
+      "yearly": "cada año",
+      "by": "planificado por {name}",
+      "byYou": "planificado por ti"
+    },
+    "done": {
+      "title": "Hecho",
+      "lede": "Lo más reciente primero. Cada fila ofrece su camino de vuelta.",
+      "stopped": "No se publicó"
+    }
   }
 }

@@ -1525,5 +1525,47 @@
     "invalid": "This code is not valid. Start again in the terminal.",
     "limited": "Too many wrong codes. Wait 10 minutes, then try again.",
     "noSites": "You manage no site, so you cannot connect a website."
+  },
+  "changes": {
+    "title": "Changes",
+    "pageTitle": "{site} · Changes",
+    "lede": "Everything that changes the website: what waits for a person, what is planned for a day, and what is done.",
+    "entryHeading": "Changes: {title}",
+    "count": "{count} · {text}",
+    "filter": {
+      "all": "All",
+      "mine": "Only mine",
+      "ai": "Via AI"
+    },
+    "waiting": {
+      "title": "Waits for a person",
+      "lede": "The website does not change until someone says yes.",
+      "empty": "Nothing waits for a yes."
+    },
+    "mark": {
+      "yours": "Waits for your yes",
+      "asked": "Waits for a yes"
+    },
+    "planned": {
+      "title": "Planned for a day",
+      "lede": "The website does these by itself.",
+      "empty": "Nothing is planned.",
+      "capped": "Only the next {n} are shown.",
+      "showAll": "Show all {n}",
+      "online": "“{title}” goes online",
+      "startsOne": "“{title}”: {fields} changes",
+      "startsMany": "“{title}”: {fields} change",
+      "endsOne": "“{title}”: {fields} is back as before after this day",
+      "endsMany": "“{title}”: {fields} are back as before after this day",
+      "leaves": "“{title}” leaves the website after this day",
+      "yearly": "every year",
+      "by": "planned by {name}",
+      "byYou": "planned by you"
+    },
+    "done": {
+      "title": "Done",
+      "lede": "Newest first. Each row offers its way back.",
+      "stopped": "Did not go online"
+    }
   }
 }

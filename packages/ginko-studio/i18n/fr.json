@@ -1525,5 +1525,47 @@
     "invalid": "Ce code n’est pas valide. Recommencez dans le terminal.",
     "limited": "Trop de codes erronés. Attendez 10 minutes, puis réessayez.",
     "noSites": "Vous ne gérez aucun site, vous ne pouvez donc pas connecter de site web."
+  },
+  "changes": {
+    "title": "Modifications",
+    "pageTitle": "{site} · Modifications",
+    "lede": "Tout ce qui modifie le site : ce qui attend une personne, ce qui est prévu pour un jour et ce qui est fait.",
+    "entryHeading": "Modifications : {title}",
+    "count": "{count} · {text}",
+    "filter": {
+      "all": "Toutes",
+      "mine": "Seulement les miennes",
+      "ai": "Par l’IA"
+    },
+    "waiting": {
+      "title": "Attend une personne",
+      "lede": "Le site ne change pas tant que personne n’a dit oui.",
+      "empty": "Rien n’attend un oui."
+    },
+    "mark": {
+      "yours": "Attend ton oui",
+      "asked": "Attend un oui"
+    },
+    "planned": {
+      "title": "Prévu pour un jour",
+      "lede": "Le site le fait tout seul.",
+      "empty": "Rien n’est prévu.",
+      "capped": "Seuls les {n} prochains sont affichés.",
+      "showAll": "Afficher les {n}",
+      "online": "« {title} » est mis en ligne",
+      "startsOne": "« {title} » : {fields} change",
+      "startsMany": "« {title} » : {fields} changent",
+      "endsOne": "« {title} » : {fields} redevient comme avant après ce jour",
+      "endsMany": "« {title} » : {fields} redeviennent comme avant après ce jour",
+      "leaves": "« {title} » quitte le site après ce jour",
+      "yearly": "chaque année",
+      "by": "prévu par {name}",
+      "byYou": "prévu par toi"
+    },
+    "done": {
+      "title": "Fait",
+      "lede": "Le plus récent d’abord. Chaque ligne propose son retour en arrière.",
+      "stopped": "Pas mis en ligne"
+    }
   }
 }
