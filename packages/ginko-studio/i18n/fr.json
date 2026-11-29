@@ -118,17 +118,23 @@
     "lead": "<site>{site}</site> vous invite en tant que {role}.",
     "role": {
       "owner": "propriétaire",
-      "staff": "collaborateur",
-      "admin": "administrateur"
+      "staff": "collaborateur"
     },
     "rightsOwner": "En tant que propriétaire, vous pouvez tout modifier et gérer l’équipe.",
-    "rightsStaff": "Vous pouvez :",
-    "rightsNone": "Les domaines que vous pouvez modifier seront définis plus tard.",
+    "noRole": "Cette invitation n’a pas encore de rôle. Après l’avoir acceptée, vous pourrez seulement consulter.",
     "signInHint": "Connectez-vous avec <email>{email}</email>. Nous vous envoyons un code ; vous n’avez pas besoin de mot de passe.",
     "otherEmail": "Cette invitation est destinée à une autre adresse e-mail. Connectez-vous avec cette adresse.",
     "expired": "Cette invitation a expiré ou a déjà été utilisée. Demandez-en une nouvelle.",
     "accepting": "Acceptation…",
     "nameHint": "Facultatif. Votre équipe voit ainsi qui a modifié quelque chose."
+  },
+  "role": {
+    "alone": "Peut faire de façon autonome",
+    "withYes": "Peut faire avec le oui d’un propriétaire",
+    "youAlone": "Vous pouvez faire de façon autonome",
+    "youWithYes": "Vous pouvez faire avec le oui d’un propriétaire",
+    "rest": "Rien d’autre, ni inviter des personnes ni changer les rôles.",
+    "nothingYet": "Ce rôle n’a encore aucune tâche dans le Studio. L’assistance du site s’occupe encore de ses domaines."
   },
   "entry": {
     "newIn": "Nouveau dans {brick}",

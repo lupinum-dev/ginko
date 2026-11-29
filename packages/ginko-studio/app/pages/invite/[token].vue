@@ -5,6 +5,7 @@
 import { api } from '#convex/api'
 import { Button } from '@studio/components/ui/button'
 import { Input } from '@studio/components/ui/input'
+import RoleSummary from '../../components/RoleSummary.vue'
 
 definePageMeta({ convexAuth: false })
 const { t, locale } = useI18n()
@@ -18,6 +19,8 @@ const { data: offer, pending: loading } = await useConvexQuery(api.invites.peek,
 // The server names the invited address (`offer.email`) only to a caller it sees signed out, so its answer decides which
 // step shows: sign in, or accept. Also when this browser still holds a session the server has ended.
 const error = ref('')
+/** An invitation whose role the site file no longer has (only an old `staff` invitation can be one): no role to name. */
+const noRole = computed(() => offer.value?.role === 'staff' && !offer.value.roleLabel)
 
 // Signed in and invited: the page asks once for the name the team will see (optional; "Meine Seiten" changes it later).
 const { data: settings } = useConvexQuery(api.account.settings, () => (offer.value?.forYou ? {} : 'skip'))
@@ -59,15 +62,12 @@ async function signIn() {
   <main class="grid w-full gap-4 rounded-2xl border bg-card p-6 sm:p-8">
     <template v-if="offer">
       <h1>{{ t('invite.heading', { site: offer.site }) }}</h1>
-      <p class="text-muted-foreground"><I18nT k="invite.lead" :params="{ site: offer.site, role: offer.role === 'owner' ? t('invite.role.owner') : offer.roleLabel ?? t('invite.role.staff') }"><template #site="{ text }"><strong class="font-medium text-foreground">{{ text }}</strong></template></I18nT></p>
-      <p v-if="offer.role === 'owner'">{{ t('invite.rightsOwner') }}</p>
-      <div v-else-if="offer.rights.length" class="grid gap-1">
-        <p>{{ t('invite.rightsStaff') }}</p>
-        <ul class="m-0 grid list-disc gap-0.5 pl-5 text-muted-foreground">
-          <li v-for="line in offer.rights" :key="line">{{ line }}</li>
-        </ul>
-      </div>
-      <p v-else>{{ t('invite.rightsNone') }}</p>
+      <p v-if="noRole">{{ t('invite.noRole') }}</p>
+      <template v-else>
+        <p class="text-muted-foreground"><I18nT k="invite.lead" :params="{ site: offer.site, role: offer.role === 'owner' ? t('invite.role.owner') : offer.roleLabel }"><template #site="{ text }"><strong class="font-medium text-foreground">{{ text }}</strong></template></I18nT></p>
+        <p v-if="offer.role === 'owner'">{{ t('invite.rightsOwner') }}</p>
+        <RoleSummary v-else :alone="offer.summary.alone" :with-yes="offer.summary.withYes" voice="you" />
+      </template>
       <template v-if="offer.email">
         <p class="text-muted-foreground"><I18nT k="invite.signInHint" :params="{ email: offer.email }"><template #email="{ text }"><strong class="font-medium text-foreground [overflow-wrap:anywhere]">{{ text }}</strong></template></I18nT></p>
         <Button class="h-10 w-full" type="button" @click="signIn">{{ t('nav.signIn') }}</Button>

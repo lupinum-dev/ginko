@@ -118,17 +118,23 @@
     "lead": "<site>{site}</site> lädt dich als {role} ein.",
     "role": {
       "owner": "Inhaber",
-      "staff": "Mitarbeiter",
-      "admin": "Admin"
+      "staff": "Mitarbeiter"
     },
     "rightsOwner": "Als Inhaber kannst du alles ändern und das Team verwalten.",
-    "rightsStaff": "Du darfst:",
-    "rightsNone": "Welche Bereiche du ändern darfst, wird noch festgelegt.",
+    "noRole": "Diese Einladung hat noch keine Rolle. Nach dem Annehmen kannst du nur ansehen.",
     "signInHint": "Melde dich mit <email>{email}</email> an. Wir schicken dir einen Code, ein Passwort brauchst du nicht.",
     "otherEmail": "Diese Einladung gilt für eine andere E-Mail-Adresse. Melde dich mit dieser an.",
     "expired": "Diese Einladung ist abgelaufen oder schon benutzt. Bitte frag nach einer neuen.",
     "accepting": "Nimmt an …",
     "nameHint": "Freiwillig. So sieht dein Team, wer etwas geändert hat."
+  },
+  "role": {
+    "alone": "Darf allein",
+    "withYes": "Darf mit dem Ja eines Inhabers",
+    "youAlone": "Das darfst du allein",
+    "youWithYes": "Das darfst du mit dem Ja eines Inhabers",
+    "rest": "Alles andere nicht, auch nicht Personen einladen oder Rollen ändern.",
+    "nothingYet": "Diese Rolle hat im Studio noch keine Aufgabe. Ihre Bereiche pflegt bisher die Website-Betreuung."
   },
   "entry": {
     "newIn": "Neu in {brick}",

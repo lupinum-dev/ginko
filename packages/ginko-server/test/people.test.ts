@@ -82,16 +82,17 @@ describe('invites.accept', () => {
   // Break-it 9: the page before accepting names the site and the role, and says when the link is for another address.
   // Wrong behaviour caught (onboard-4): a signed-out invitee was sent to a bare sign-in page with no word about the
   // invite, typed another address and waited for a code that never came.
+  // Slice 3: the rights come as the role's two lists, so the page says which tasks wait for a yes.
   it('peek names site, address, role and rights, also signed out, tells whether the invite is for this address, and is null once used', async () => {
     const { t, as, site } = await setup()
-    await setRoles({ t, site }, { pricing: ['menu.add', 'menu.price'] })
+    await setRoles({ t, site }, { pricing: { alone: ['menu.add'], withYes: ['menu.price'] } })
     await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'pricing' })
     const token = await tokenMailedTo(t, 'neu@example.com')
     const invited = t.withIdentity({ subject: 'u-neu', email: 'neu@example.com' })
     const stranger = t.withIdentity({ subject: 'u-anders', email: 'anders@example.com' })
-    const offer = { site: 'Gasthaus zur Linde', url: 'https://ginko-demo-restaurant.vercel.app', role: 'staff', roleLabel: 'pricing', rights: ['Speisekarte: Preis ändern, Gericht hinzufügen'] }
+    const offer = { site: 'Gasthaus zur Linde', url: 'https://ginko-demo-restaurant.vercel.app', role: 'staff', roleLabel: 'pricing', summary: { alone: ['Speisekarte: Gericht hinzufügen'], withYes: ['Speisekarte: Preis ändern'] } }
     expect(await t.query(api.invites.peek, { token })).toEqual({ ...offer, email: 'neu@example.com', forYou: false })
-    expect(await t.query(api.invites.peek, { token, language: 'en' })).toMatchObject({ rights: ['Menu: Change a price, Add a dish'] })
+    expect(await t.query(api.invites.peek, { token, language: 'en' })).toMatchObject({ summary: { alone: ['Menu: Add a dish'], withYes: ['Menu: Change a price'] } })
     expect(await invited.query(api.invites.peek, { token })).toEqual({ ...offer, forYou: true })
     expect(await stranger.query(api.invites.peek, { token })).toEqual({ ...offer, forYou: false })
     await invited.mutation(api.invites.accept, { token })
@@ -173,16 +174,27 @@ describe('invites.create', () => {
     expect(await t.run((ctx) => ctx.db.query('invites').collect())).toHaveLength(0)
   })
 
-  // Wrong behaviour caught (onboard-4, admin-7): a mail that names no sender, website or rights reads like phishing.
+  // Wrong behaviour caught (W1 of slice 3): a role whose areas are all in files mailed an empty list, or "you may" with
+  // nothing after it.
+  it('the invite mail of a role with no task in the Studio says so in one sentence', async () => {
+    const { t, as, site } = await setup()
+    await setRoles({ t, site }, { files: [] })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'files' })
+    const mail = (await t.run((ctx) => ctx.db.query('outbox').unique()))!
+    expect(mail.text).toContain('\n\nDiese Rolle hat im Studio noch keine Aufgabe. Ihre Bereiche pflegt bisher die Website-Betreuung.\n\n')
+  })
+
+  // Wrong behaviour caught (onboard-4, admin-7): a mail that names no sender, website or rights reads like phishing;
+  // (slice 3) a mail that says "you may" for a task that waits for a yes.
   it('the invite mail names the inviter, the website and the rights, carries the link, and only the token hash is stored', async () => {
     const { t, as, site } = await setup()
-    await setRoles({ t, site }, { price: ['menu.price'] })
+    await setRoles({ t, site }, { price: { alone: ['menu.soldOut'], withYes: ['menu.price'] } })
     await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'price' })
     const mails = await t.run((ctx) => ctx.db.query('outbox').collect())
     expect(mails).toHaveLength(1)
     expect(mails[0]).toMatchObject({ to: 'neu@example.com', subject: 'Einladung zu Gasthaus zur Linde von wirtin@example.com' })
     expect(mails[0]!.text).toContain('wirtin@example.com lädt dich ein, die Website Gasthaus zur Linde (https://ginko-demo-restaurant.vercel.app) zu bearbeiten.')
-    expect(mails[0]!.text).toContain('Du darfst:\n- Speisekarte: Preis ändern\n')
+    expect(mails[0]!.text).toContain('Das darfst du allein\n- Speisekarte: Gericht heute aus\n\nDas darfst du mit dem Ja eines Inhabers\n- Speisekarte: Preis ändern\n')
     const token = await tokenMailedTo(t, 'neu@example.com')
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/)
     const invite = await t.run((ctx) => ctx.db.query('invites').unique())

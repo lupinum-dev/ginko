@@ -118,17 +118,23 @@
     "lead": "<site>{site}</site> invites you as {role}.",
     "role": {
       "owner": "an owner",
-      "staff": "a staff member",
-      "admin": "an admin"
+      "staff": "a staff member"
     },
     "rightsOwner": "As an owner you can change everything and manage the team.",
-    "rightsStaff": "You may:",
-    "rightsNone": "Which areas you may change will be set later.",
+    "noRole": "This invitation has no role yet. After you accept, you can only look.",
     "signInHint": "Sign in with <email>{email}</email>. We send you a code; you do not need a password.",
     "otherEmail": "This invitation is for another email address. Sign in with that address.",
     "expired": "This invitation has expired or was already used. Please ask for a new one.",
     "accepting": "Accepting …",
     "nameHint": "Optional. This is how your team sees who changed something."
+  },
+  "role": {
+    "alone": "May do alone",
+    "withYes": "May do with an owner's yes",
+    "youAlone": "You may do alone",
+    "youWithYes": "You may do with an owner's yes",
+    "rest": "Nothing else, and no inviting people or changing roles.",
+    "nothingYet": "This role has no task in the Studio yet. Your site support still looks after its areas."
   },
   "entry": {
     "newIn": "New in {brick}",
