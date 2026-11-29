@@ -37,8 +37,7 @@ export type RowRequest = NonNullable<StatusInput['requests']>[number]
 
 /**
  * A request of the store as a row and an editor carry it (R3, F4): every member learns that it waits and what it asks
- * for; its id, who asked, when and for which day only an approver and the asker (`mine`). The time of a yes for later
- * (`yesAt`, a release member) is no secret: a planned draft shows its time to everyone too (R4).
+ * for; its id, who asked, when and for which day only an approver and the asker (`mine`).
  */
 export function rowRequest(p: Doc<'proposals'>, viewer: Viewer): RowRequest {
   const op: RequestOp = p.op === 'create' ? 'add' : p.op
@@ -48,7 +47,6 @@ export function rowRequest(p: Doc<'proposals'>, viewer: Viewer): RowRequest {
   return {
     ...(known ? { id: p._id, by: p.author, at: p.createdAt } : {}),
     op,
-    ...(p.status === 'scheduled' && p.at !== undefined ? { yesAt: p.at } : {}),
     ...(known && typeof from === 'string' ? { from } : {}),
     ...(mine ? { mine: true as const } : {}),
   }

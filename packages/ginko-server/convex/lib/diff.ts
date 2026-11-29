@@ -2,7 +2,7 @@
 // a list of root fields with their old and new value. Pure functions, no Convex. Rows of a list
 // are compared in core (rowDiffs), which the Studio's conflict panel uses too.
 import type { Fields, Json } from '@lupinum/ginko'
-import { isTranslatable, labelOf, keyedRowDiffs, rowDiffs, rowKeysOf, stableJson, type RowDiff, type SiteWeek } from '@lupinum/ginko/internal'
+import { isTranslatable, labelOf, keyedRowDiffs, ordered, rowDiffs, rowKeysOf, stableJson, type RowDiff, type SiteWeek } from '@lupinum/ginko/internal'
 
 export interface LocaleDiff { locale: string; before: Json | null; after: Json | null }
 export interface FieldDiff {
@@ -33,11 +33,14 @@ export function localeDiffs(before: Json | null, after: Json | null): LocaleDiff
 }
 
 /**
- * One entry per root field that appears in `before` or `after`: label and type from the schema,
+ * One entry per root field that appears in `before` or `after`, in the brick's field order (as in the form; stored
+ * data comes back with its keys sorted), then any field the schema no longer has: label and type from the schema,
  * plus the per-locale or per-row detail for translatable fields and lists. `week` orders the rows of day rows fields.
  */
 export function diffFields(fields: Fields | undefined, before: Record<string, Json>, after: Record<string, Json>, main: string, week: SiteWeek): FieldDiff[] {
-  return [...new Set([...Object.keys(before), ...Object.keys(after)])].map((name): FieldDiff => {
+  const names = new Set([...Object.keys(before), ...Object.keys(after)])
+  const inOrder = [...ordered(fields ?? {}).map(([name]) => name).filter((name) => names.has(name)), ...[...names].filter((name) => !fields || !Object.hasOwn(fields, name))]
+  return inOrder.map((name): FieldDiff => {
     const field = fields && Object.hasOwn(fields, name) ? fields[name] : undefined
     const was = before[name] ?? null
     const now = after[name] ?? null

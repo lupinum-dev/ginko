@@ -269,6 +269,58 @@ Rules for a new migration:
 - **Removal condition:** the next major version, with step 2.
 - **Tracking issue:** none yet.
 
+## Groups of requests go (`2026-11-29-no-groups`, D155)
+
+- **Why:** a group of requests (`releases`) and a yes for a later time (request status `scheduled`, `at`) no longer
+  exist. Stored rows may still hold a member with a yes for its group's time, `release` on a request, and group rows.
+- **Introduced:** 29 November 2026 (checkpoint 4, slice 4).
+- **Compatibility code:**
+  - `convex/proposals.ts` `migrateNoGroups`: opens a `scheduled` member again with a history line, clears `release`,
+    cancels the group's waiting job and deletes the group row (ten groups per page).
+  - `convex/schema.ts`: the `releases` table with its indexes, the request fields `release` and `at`, the index
+    `by_release` and the status literal `scheduled` stay, optional, so stored rows still pass the schema on deploy.
+  - `convex/siteDeletion.ts` still sweeps `releases`, for a site deleted before the migration ran.
+- **Dependents:** every deployment with a group row from before the introduction date (no screen made one; tests did).
+- **Window (accepted):** a group run due between the deploy and the migration fails, because its function is gone; the
+  migration then opens its members as described.
+- **Steps:**
+  1. Deploy this code; the list runs `2026-11-29-no-groups`.
+  2. Contract step (next major): remove the `releases` table and its sweep in `siteDeletion.ts`, `release`, `at`,
+     `by_release` and the status `scheduled` from `proposals`, and the migration's step.
+- **Removal condition:** the next major version, with step 2.
+- **Tracking issue:** none yet.
+
+## Open add requests from before A2b (request kind `create`, D157)
+
+- **Why:** an add that waits for a yes is now a draft plus a publish request. Requests of the kind `create` (no entry;
+  the call's arguments in `args`, also those of a period press in state E) may still be open on a deployment.
+- **Introduced:** 29 November 2026 (checkpoint 4, slice 4).
+- **Compatibility code:** `convex/proposals.ts` `applyNow` (`case 'create'` replays `createAs`, with `copy`),
+  `staleReason` (a request without an entry has nothing to compare), `convex/lib/list.ts` (`create` reads as `add`),
+  and the kind `create` in the `proposals.op` validator. A yes to such a request creates the entry as before.
+- **Dependents:** deployments with an open add request from before the introduction date.
+- **Steps:**
+  1. Deploy this code. No migration: an open request keeps working until somebody decides it.
+  2. Contract step (next major): when no open `create` request is left (`ops:status` or a query), remove the `create`
+     branch of `applyNow` and the kind from the validator; decided rows keep rendering through their stored sentence.
+- **Removal condition:** the next major version, with no open `create` request on any deployment.
+- **Tracking issue:** none yet.
+
+## Old Studio addresses `/review` and `/history` lead to Changes (slice 4, B3)
+
+- **Why:** Changes (`/s/<site>/changes`) replaces "Prüfen" and "Verlauf". Mails sent before this version and people's
+  bookmarks still name the old addresses, some with `?entry=<id>`. No mail ever linked a request by a hash: the digest
+  sent plain `/review` (`git log --all -S'/review#'` finds only an old spec text).
+- **Introduced:** 29 November 2026 (checkpoint 4, slice 4, B3).
+- **Compatibility code:** `packages/ginko-studio/app/pages/s/[site]/review/index.vue` and `.../history/index.vue`
+  (only a `definePageMeta` redirect that keeps the query).
+- **Dependents:** digest mails (`/review`), the no-mail of an assistant's request and the not-live mail (`/history`)
+  sent before the mails link to Changes (B4), and bookmarks.
+- **Steps:** none; the redirects work as soon as this version is deployed.
+- **Removal condition:** the next major version, and at least 90 days after the release whose mails link to Changes.
+  Remove the two page files and this entry together.
+- **Tracking issue:** none yet.
+
 ## Nuxt 5 nightly: two extra packages in the pack check (`scripts/check-pack.ts` `useTarballs`)
 
 - **Why:** `pnpm check:pack --nuxt5` (CI job `nuxt5`) proves that the released packages build on a Nuxt 5 nightly. The

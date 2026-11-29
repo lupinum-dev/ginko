@@ -19,6 +19,7 @@ import { followName, foreignSlugs, moveSlugRows, rootsWith, writeFollowedName } 
 import { saveDated } from './datedSave'
 import { saveArgs } from './args'
 import { saveMsg } from './lines'
+import { planToRequest } from './publishing'
 import { pickRoots, printsOf, savePending } from './pending'
 
 /** `save` for an actor already known: the platform's signed-in person, or the agent door's key (SPEC 16). */
@@ -239,9 +240,14 @@ async function writeSave(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, 
   })
   if (followed) await writeFollowedName(ctx, actor, entry, followed)
   if (moved.length) await moveSlugRows(ctx, actor, entry, locale!, moved)
+  // A5: the plan of a draft changed by a person whose publishing waits for a yes becomes their request (planToRequest).
+  const planWaits = stateOf(entry) === 'draft' && entry.publishAt !== undefined && actor.approvedBy === undefined && !onlyConfirm
+    && await needsProposal(ctx, actor, 'publish', args.task, entry.brick, entry)
+    ? await planToRequest(ctx, actor, entry._id, args.task, args.opId)
+    : undefined
   // What is online now no longer waits; the other unpublished fields do.
   if (held && lateDay === undefined) await dropPendingRoots(ctx, schema, held, changed)
   // What the other languages show now (the Studio's message after saving); a draft is not on the website.
   const translation = stateOf(entry) === 'draft' ? [] : translationNotes(schema, entry.brick, { _id: entry._id, data, prints }, before, changed, locale)
-  return { entry: entry._id, rev: written.rev, contentRev: written.contentRev, change: written.change, warnings: warnings as unknown as Json, translation }
+  return { entry: entry._id, rev: written.rev, contentRev: written.contentRev, change: written.change, warnings: warnings as unknown as Json, translation, ...(planWaits === undefined ? {} : { planWaits }) }
 }

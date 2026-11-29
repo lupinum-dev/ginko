@@ -475,12 +475,13 @@ describe('a stopped plan (D103)', () => {
 
 describe('people are told when a plan stops (D104)', () => {
   /** A draft planned by the owner, handed to `planner`, that fails the full check at its time. */
-  async function stoppedBy(planner: string, mail = true, ownerLocale?: string) {
+  async function stoppedBy(planner: string, mail = true, ownerLocale?: string, kitchenRole?: Parameters<typeof setRoles>[1][string]) {
     if (mail) {
       vi.stubEnv('GINKO_MAIL', 'outbox')
       vi.stubEnv('SITE_URL', 'https://ginko.test')
     }
     const s = await draftSetup()
+    if (kitchenRole) await setRoles(s, { kitchen: kitchenRole })
     if (ownerLocale) await s.t.run((ctx) => ctx.db.insert('userSettings', { user: people.owner, remindByMail: false, locale: ownerLocale }))
     const at = Date.parse('2026-10-08T12:30:00Z')
     const draft = await s.createDraft('Herbstfest', { at })
@@ -504,6 +505,40 @@ describe('people are told when a plan stops (D104)', () => {
 
     const left = await stoppedBy('u-weg')
     expect((await outbox(left)).map((m) => m.to)).toEqual(['wirtin@example.com'])
+  })
+
+  const stopText = (fix: 'publish' | 'yes' | 'no', link: string) => fix === 'publish'
+    ? `Hallo,\n\ndein Eintrag war für Donnerstag, 8. Oktober, 14:30 Uhr geplant. Er ging nicht online, weil „Beschreibung“ fehlt oder ungültig ist.\n\nDem Eintrag ist nichts passiert. Korrigiere ihn, dann veröffentliche ihn oder gib ihm einen neuen Tag.\n\nEintrag öffnen: ${link}\n`
+    : `Hallo,\n\n„Herbstfest“ war auf deine Anfrage für Donnerstag, 8. Oktober, 14:30 Uhr geplant. Der Eintrag ging nicht online, weil „Beschreibung“ fehlt oder ungültig ist.\n\nDem Eintrag ist nichts passiert.${fix === 'yes' ? ` Korrigiere ihn und sende ihn noch einmal zur Prüfung.\n\nEintrag öffnen: ${link}` : ''}\n`
+
+  // B4. Wrong behaviour caught: a planner who needs a yes is told to publish the entry, which they cannot; one who may not
+  // change it is told to correct it.
+  it.each([
+    ['may publish events alone', ['events.add'], 'publish'],
+    ['needs a yes for events', { withYes: ['events.add'] }, 'yes'],
+    ['has no task for events', [], 'no'],
+  ] as const)('the planner who %s is told only what they can do', async (_, role, fix) => {
+    const s = await stoppedBy(people.cook, true, undefined, role as Parameters<typeof setRoles>[1][string])
+    const link = `https://ginko.test/s/restaurant/all/events/${s.draft.entry}`
+    const mails = await outbox(s)
+    expect(mails.map((m) => [m.to, m.text])).toEqual([['wirtin@example.com', stopText('publish', link)], ['koch@example.com', stopText(fix, link)]])
+  })
+
+  // B4. Wrong behaviour caught: the owner's plan answered the cook's request (F2), the plan stops, and the cook never hears.
+  // Round T1: also when the owner moved the plan, a second plan that answered nothing new.
+  it.each([['planned once', false], ['planned, then moved', true]] as const)('the person whose request the owner\'s plan answered is told when it stops (%s)', async (_, moved) => {
+    vi.stubEnv('GINKO_MAIL', 'outbox')
+    vi.stubEnv('SITE_URL', 'https://ginko.test')
+    const s = await draftSetup()
+    await setRoles(s, { kitchen: { withYes: ['events.add'] } })
+    const { entry } = await s.as.cook.mutation(api.entries.create, { site: 'restaurant', opId: opId(), task: 'events.add', brick: 'events', data: event('Herbstfest'), publish: {} }) as { entry: Id<'entries'> }
+    const at = Date.parse('2026-10-08T12:30:00Z')
+    if (moved) await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry, lifeRev: (await s.row(entry))!.lifeRev, at: at - HOUR })
+    await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry, lifeRev: (await s.row(entry))!.lifeRev, at })
+    await breakDraft(s, entry)
+    await s.advanceTo(at + 1000)
+    const link = `https://ginko.test/s/restaurant/all/events/${entry}`
+    expect((await outbox(s)).filter((m) => m.subject.includes('ging nicht online')).map((m) => [m.to, m.text])).toEqual([['wirtin@example.com', stopText('publish', link)], ['koch@example.com', stopText('yes', link)]])
   })
 
   it('the owner gets one mail when she planned it herself, in her language', async () => {
@@ -1019,6 +1054,12 @@ describe('unpublished changes of a live entry (save without publishing)', () => 
     const again = await publish(s, dish, { rev: 4, task: 'menu.price' }, 'cook') as unknown as { proposal: string }
     await save(s, dish, 4, { price: { amount: 1800 } }, 'cook', 'menu.price')
     expect(await s.as.owner.mutation(api.proposals.approve, { proposal: again.proposal })).toMatchObject({ status: 'stale' })
+    expect((await s.row(dish))!.data.price).toEqual({ amount: 1500 })
+
+    // Slice 4, ruling 11: another person's save after sending makes it stale too (the yes would publish their value unseen).
+    const third = await publish(s, dish, { rev: 5, task: 'menu.price' }, 'cook') as unknown as { proposal: string }
+    await save(s, dish, 5, { price: { amount: 1900 } })
+    expect(await s.as.owner.mutation(api.proposals.approve, { proposal: third.proposal })).toMatchObject({ status: 'stale' })
     expect((await s.row(dish))!.data.price).toEqual({ amount: 1500 })
   })
 

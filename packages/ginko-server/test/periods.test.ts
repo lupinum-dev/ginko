@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import * as bothHomes from '../../ginko/test/fixtures/both-homes-weekly'
-import { errorOf, kitchen, opId, people, renewSession, setRoles, setup } from './setup'
+import { approveSeen, errorOf, kitchen, opId, people, renewSession, setRoles, setup } from './setup'
 
 /** Wednesday 25 November 2026, 11:00 in Vienna: the running week is 23 to 29 November, the next 30 November to 6 December. */
 const NOW = Date.parse('2026-11-25T10:00:00Z')
@@ -431,13 +431,44 @@ describe('rules 1 and 2, number 2: at most one entry per period, the start is fi
 })
 
 describe('rules 4 to 6: a request, due and a stale yes', () => {
-  // State E, press. Wrong behaviour caught: each press of the cook adds a request, so the owner says yes to old values.
-  it('a second press replaces the person\'s own waiting request', async () => {
+  // State E, press, and F1. Wrong behaviour caught: each press of the cook adds a request, so the owner says yes to old
+  // values; a press on the week the first press made as a draft asks again, so "gesendet" restarts; or the yes lays the
+  // first press's values over the draft the cook saved since.
+  it('a second press on the draft week saves the draft and keeps the waiting request', async () => {
+    const s = await periodSetup({ withYes: true })
+    const first = await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
+    const asked = (await s.proposals()).find((p) => p.status === 'open')!
+    const again = await s.press('cook', 'thisWeek', { dish: 'Knödel' }, await s.seenOf(THIS))
+    const open = (await s.proposals()).filter((p) => p.status === 'open')
+    const week = (await s.byStart(THIS))!
+    expect([first.proposal !== undefined, again.proposal ?? null, open.map((p) => [p._id, p.op, p.createdAt]), (week.data as { dish: string }).dish, week.state])
+      .toEqual([true, null, [[asked._id, 'publish', asked.createdAt]], 'Knödel', 'draft'])
+    await approveSeen(s, asked._id)
+    expect((await s.live()).map((r) => [(r.data as { dish: string }).dish, r.state ?? 'live'])).toEqual([['Knödel', 'live']])
+  })
+
+  // F1 with A5. Wrong behaviour caught: a press on a draft week the owner planned leaves two open requests (the plan
+  // turned into the cook's request, and the older request to publish at once), so a yes to the older one skips the plan.
+  it('a press on a planned draft week leaves one open request: the plan, for its time', async () => {
     const s = await periodSetup({ withYes: true })
     await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
-    await s.press('cook', 'thisWeek', { dish: 'Knödel' })
+    const week = (await s.byStart(THIS))!
+    const at = Date.now() + 86_400_000
+    await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: week._id, lifeRev: week.lifeRev, at })
+    const again = await s.press('cook', 'thisWeek', { dish: 'Knödel' }, await s.seenOf(THIS))
     const open = (await s.proposals()).filter((p) => p.status === 'open')
-    expect([open.length, JSON.stringify(open[0]!.args).includes('Knödel'), (await s.live()).length]).toEqual([1, true, 0])
+    expect([(again as { planWaits?: number }).planWaits, open.map((p) => [p.op, (p.args as { at?: number }).at ?? null])]).toEqual([at, [['publish', at]]])
+  })
+
+  // F1 × A5. Wrong behaviour caught: a press with nothing changed on a planned draft week asks to publish it now, beside
+  // the plan, though there is nothing to ask.
+  it('a press with nothing changed on a planned draft week makes no request', async () => {
+    const s = await periodSetup({ withYes: true })
+    await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
+    const week = (await s.byStart(THIS))!
+    await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: week._id, lifeRev: week.lifeRev, at: Date.now() + 86_400_000 })
+    await s.press('cook', 'thisWeek', {}, await s.seenOf(THIS))
+    expect((await s.proposals()).filter((p) => p.status === 'open')).toEqual([])
   })
 
   // State E, the yes after the week was taken offline (P-4). Wrong behaviour caught: the yes is refused like a press,
@@ -449,8 +480,25 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     const asked = await s.press('cook', 'thisWeek', { dish: 'Knödel' }, seen)
     expect((await s.proposals())[0]!.args).toMatchObject({ seen })
     await s.as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry: seen.entry, lifeRev: seen.lifeRev })
-    await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! })
+    await approveSeen(s, asked.proposal!)
     expect((await s.live()).map((r) => [(r.data as { dish: string }).dish, r.state ?? 'live'])).toEqual([['Knödel', 'live']])
+  })
+
+  // Slice 4, A1. Wrong behaviour caught: the yes to a press on a week that is a draft publishes fields the press did not
+  // send and the owner never saw (a note added after the detail loaded).
+  it('the yes to a press on a draft week is for the week the owner looked at, its other fields included', async () => {
+    const s = await periodSetup({ withYes: true })
+    await s.create(THIS, 'Gulasch')
+    const seen = (await s.seenOf(THIS))!
+    const asked = await s.press('cook', 'thisWeek', { dish: 'Knödel' }, seen)
+    await s.as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry: seen.entry, lifeRev: seen.lifeRev })
+    const looked = await s.as.owner.query(api.proposals.get, { site: 'restaurant', proposal: asked.proposal! })
+    const week = (await s.byStart(THIS))!
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: week._id, baseRev: week.rev, fields: { note: 'Nur mittags' } })
+    expect((await errorOf(s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal!, seen: looked.seen! }))).code).toBe('CHANGED_SINCE')
+    expect((await s.as.owner.query(api.proposals.get, { site: 'restaurant', proposal: asked.proposal! })).diff.find((d) => d.field === 'note')?.after).toBe('Nur mittags')
+    await approveSeen(s, asked.proposal!)
+    expect((await s.live()).map((r) => { const d = r.data as { dish: string; note?: string }; return [d.dish, d.note, r.state ?? 'live'] })).toEqual([['Knödel', 'Nur mittags', 'live']])
   })
 
   // State E, open. Wrong behaviour caught: the sheet of a period task finds no waiting request (it has no entry to ask
@@ -459,7 +507,8 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     const s = await periodSetup({ withYes: true })
     const own = (person: Person, period: string) => s.as[person].query(api.proposals.ownFor, { site: 'restaurant', task: 'weekly.thisWeek', period })
     const asked = await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
-    expect(await own('cook', THIS)).toMatchObject({ proposal: asked.proposal, status: 'open', task: 'weekly.thisWeek', fields: { dish: 'Gulasch' } })
+    // The press made the week as a draft, which holds the values: the request is to publish it (F1).
+    expect(await own('cook', THIS)).toMatchObject({ proposal: asked.proposal, status: 'open', task: 'weekly.thisWeek', op: 'publish', fields: {} })
     expect([await own('owner', THIS), await own('cook', NEXT)]).toEqual([null, null])
   })
 
@@ -478,17 +527,21 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     const asked = await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
     await s.advanceTo(at('2026-12-01') + 1000)
     await renewSession(s.t, 'owner')
-    await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! }).catch((e: unknown) => e)
-    expect([(await s.live()).length, (await s.proposals())[0]!.status]).toEqual([0, 'stale'])
+    await approveSeen(s, asked.proposal!).catch((e: unknown) => e)
+    expect([(await s.live()).filter((e) => e.state !== 'draft').length, (await s.proposals())[0]!.status]).toEqual([0, 'stale'])
   })
 
   // Rule 6, the history line a person reads (round O follow-up 4). Wrong behaviour caught: the stale request names the
-  // week by ISO days ("vom 2026-11-23 bis 2026-11-29").
-  it('the yes to a request whose week got an entry meanwhile is stale, and its reason names the week by its days', async () => {
+  // week by ISO days ("vom 2026-11-23 bis 2026-11-29"). A press makes its week as a draft now (A2c); an open request to
+  // add a week from before that still exists (internals/migrations.md), and the week can get an entry meanwhile.
+  it('the yes to an older request whose week got an entry meanwhile is stale, and its reason names the week by its days', async () => {
     const s = await periodSetup({ withYes: true })
-    const asked = await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
+    const asked = { proposal: await s.t.run((ctx) => ctx.db.insert('proposals', {
+      site: s.site, op: 'create', brick: 'weekly', args: { site: 'restaurant', opId: 'old-press', task: 'weekly.thisWeek', period: THIS, fields: { dish: 'Gulasch' } }, base: {},
+      sentence: 'Woche anlegen', author: 'u-koch', via: 'ui', status: 'open', createdAt: Date.now(),
+    })) }
     await s.create(THIS, 'Knödel')
-    await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! }).catch((e: unknown) => e)
+    await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal }).catch((e: unknown) => e)
     const row = (await s.proposals())[0]!
     expect([row.status, row.reason]).toEqual(['stale', 'Für die Woche vom 23. Nov. bis 29. Nov. gibt es schon einen Eintrag. Bitte stell die Anfrage neu.'])
   })
@@ -503,7 +556,8 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     expect(await dueFor('owner')).toBe(true)
     await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
     expect([await dueFor('cook'), await dueFor('owner')]).toEqual([false, true])
-    await s.create(THIS, 'Gulasch')
+    const week = (await s.byStart(THIS))!
+    await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: week._id, lifeRev: week.lifeRev })
     expect(await dueFor('owner')).toBe(false)
   })
 })

@@ -105,6 +105,7 @@
     "versionInvalid": "El valor de la versión no es válido.",
     "needsYesProposeAgain": "Esto necesita un sí aquí. Envía una solicitud en su lugar.",
     "needsYesMove": "Mover necesita un sí aquí y no existe una solicitud para mover. Anula tu cambio y planifícalo de nuevo para el nuevo día.",
+    "needsYesNoRequest": "Esto necesita un sí aquí y no existe una solicitud para ello. Pídeselo a un propietario.",
     "agentUndoNeedsReview": "Este sitio revisa los cambios de la IA, así que deshacer no está disponible. Usa ginko_revert para pedir la versión anterior.",
     "proposalTooLarge": "Esta solicitud es demasiado grande.",
     "tooManyOpenProposals": "Ya hay {openMax} solicitudes esperando un sí. Espera a que se respondan algunas.",
@@ -118,18 +119,10 @@
     "ownersOnly": "Solo los propietarios pueden hacer eso.",
     "cannotApproveOwnProposal": "No puedes decir que sí a tu propia solicitud.",
     "proposalNotFound": "Esta solicitud no existe.",
-    "releaseNotFound": "Esta actualización no existe.",
     "proposalNoLongerOpen": "Esta solicitud ya no está abierta.",
-    "proposalInReleaseApproveRelease": "Esta solicitud pertenece a una actualización. Di que sí a la actualización.",
+    "draftChangedLookAgain": "El borrador acaba de cambiar. Vuelve a mirarlo.",
     "reasonOneSentence": "Indica el motivo en una frase (máximo {reasonMax} caracteres).",
     "onlyProposerCanWithdraw": "Solo quien hizo la solicitud puede retirarla.",
-    "nameLength1ToMax": "El nombre debe tener entre 1 y {nameMax} caracteres.",
-    "releaseNoLongerOpen": "Esta actualización ya no está abierta.",
-    "proposalInOtherRelease": "Esta solicitud ya pertenece a otra actualización.",
-    "releaseTooManyProposals": "Una actualización tiene como máximo {releaseMax} solicitudes.",
-    "proposalNotInRelease": "Esta solicitud no pertenece a esta actualización.",
-    "releaseEmpty": "La actualización está vacía.",
-    "proposalNoLongerFitsRelease": "Una solicitud ya no encaja. La actualización no se aplicó.",
     "ownersAndAdminsOnly": "Solo los propietarios y administradores pueden hacer eso.",
     "reloadKeyMissing": "Falta la clave para recargar. Pide a un administrador que la configure.",
     "onlyOwnersAdminsManageKeys": "Solo los propietarios y administradores pueden gestionar claves.",
@@ -414,21 +407,26 @@
       "viaAi": "(vía IA: {ai})",
       "viaAiUnnamed": "(vía IA)"
     },
-    "notLive": {
-      "subject": "No se publicó: un cambio planificado para {site}",
-      "text": "Hola:\n\nun cambio que planificaste para “{site}” no se publicó porque ya no encaja:\n\n{what}\n\nEl motivo está en el historial: {path}\n"
-    },
     "stopped": {
       "subject": "“{title}” no se publicó",
-      "text": "Hola:\n\ntu entrada estaba planificada para el {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. No se publicó porque {because}\n\nLa entrada está a salvo. Corrígela y luego publícala o dale un nuevo día.\n\nAbrir la entrada: {path}\n"
+      "text": "Hola:\n\ntu entrada estaba planificada para el {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. No se publicó porque {because}\n\nLa entrada está a salvo. Corrígela y luego publícala o dale un nuevo día.\n\nAbrir la entrada: {path}\n",
+      "asked": "Hola:\n\n“{title}” estaba planificada para el {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}} a petición tuya. La entrada no se publicó porque {because}\n\nLa entrada está a salvo.{fix, select, yes { Corrígela y vuelve a enviarla a revisión.\n\nAbrir la entrada: {path}} other {}}\n"
     },
     "rejected": {
       "subject": "No a tu cambio para {site}",
       "text": "Hola:\n\ntu cambio para “{site}” recibió un no:\n\n{what}\n\nMotivo: “{reason}”\n\nCorregir: {path}\n"
     },
+    "approved": {
+      "subject": "Sí a tu cambio para {site}",
+      "text": "Hola:\n\n{who} dijo que sí a tu cambio para “{site}”:\n\n{what}\n\n{when, select, none {} other {{when}\n\n}}Verlo: {path}\n",
+      "now": "Se aplica en la web desde ahora.",
+      "at": "Se aplica en la web desde el {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}.",
+      "day": "Se aplica en la web desde el {day, date, ::EEEEdMMMM}."
+    },
     "stoppedChange": {
       "subject": "El cambio planificado en “{title}” no se aplicó",
-      "text": "Hola:\n\npara tu entrada estaba planificado un cambio a partir del {day, date, ::EEEEdMMMM}: {fields}. No se aplicó porque {because}\n\nLa entrada está a salvo: la web muestra los valores que tenía. Corrige el cambio y dale un nuevo día, o cancélalo.\n\nAbrir la entrada: {path}\n"
+      "text": "Hola:\n\npara tu entrada estaba planificado un cambio a partir del {day, date, ::EEEEdMMMM}: {fields}. No se aplicó porque {because}\n\nLa entrada está a salvo: la web muestra los valores que tenía. Corrige el cambio y dale un nuevo día, o cancélalo.\n\nAbrir la entrada: {path}\n",
+      "asked": "Hola:\n\npara “{title}” estaba planificado un cambio a partir del {day, date, ::EEEEdMMMM}: {fields}. No se aplicó porque {because}\n\nLa entrada está a salvo: la web muestra los valores de antes.{fix, select, yes { Vuelve a planificar el cambio; entonces necesitará de nuevo un sí.\n\nAbrir la entrada: {path}} other {}}\n"
     }
   },
   "stopped": {

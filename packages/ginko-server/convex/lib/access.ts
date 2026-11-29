@@ -93,15 +93,18 @@ export const byOf = (actor: Actor): By => ({
  * task of this brick and kind whose fields cover every touched root field. A create task without `fields` fills every
  * field; with `fields` it covers those, its prefill keys and, with their default value only,
  * the fields that have a default. One exception: staff
- * may change (never remove) an entry they created themselves (`createdBy`, set by `createAs`) with
+ * may change an entry they created themselves (`createdBy`, set by `createAs`) with
  * a create task of its brick that they still hold. Such an entry is theirs: the create task covers every field of the
- * change, whatever its `fields` list. The platform and the agent door both decide this here.
+ * change, whatever its `fields` list. They may also remove it with that task while it is a draft that was never online
+ * and never planned (`neverOut`), so a no to their add does not leave them a draft they cannot delete (slice 4, A2a).
+ * The platform and the agent door both decide this here.
  */
-export function authorize(actor: Actor, schema: Schema, need: { task?: string; brick: string; kind: Task['kind']; fields?: string[]; values?: Record<string, Json>; entry?: Pick<Doc<'entries'>, 'createdBy'> }) {
+export function authorize(actor: Actor, schema: Schema, need: { task?: string; brick: string; kind: Task['kind']; fields?: string[]; values?: Record<string, Json>; entry?: Pick<Doc<'entries'>, 'createdBy' | 'state' | 'nameFixed' | 'publishAt'> }) {
   if (actor.role !== 'staff') return
   const task = grantedTask(actor, schema, need.brick, need.task)
   const covers = (held: Task) => (need.fields ?? []).every((f) => held.kind === 'edit' ? held.fields.includes(f) : held.kind !== 'create' || createCovers(schema, need.brick, held, f, need.values))
   if (need.kind === 'edit' && task?.kind === 'create' && createdBy(actor, need.entry)) return
+  if (need.kind === 'remove' && task?.kind === 'create' && ownNeverOut(actor, need.entry)) return
   if (actor.periodDoor && task?.kind === 'period' && (need.kind === 'create' || need.kind === 'edit')) return
   if (!task || task.kind !== need.kind || !covers(task)) fail('FORBIDDEN', 'errors.notYourTask')
 }
@@ -114,6 +117,27 @@ function createCovers(schema: Schema, brickKey: string, task: Extract<Task, { ki
   if (!task.fields || task.fields.includes(key) || Object.hasOwn(task.prefill ?? {}, key)) return true
   const field = schema.bricks[brickKey]?.fields[key]
   return field?.default !== undefined && values !== undefined && stableJson(values[key]) === stableJson(field.default)
+}
+
+/**
+ * A draft that never went online and was never planned: `nameFixed` is set the first time an entry is planned or goes
+ * online, and never taken back (D96).
+ */
+const neverOut = (entry: Pick<Doc<'entries'>, 'state' | 'nameFixed' | 'publishAt'>) => entry.state === 'draft' && !entry.nameFixed && entry.publishAt === undefined
+
+/** Staff's own draft that was never out: their create task removes it (`authorize`, A2a). */
+const ownNeverOut = (actor: Actor, entry: Pick<Doc<'entries'>, 'createdBy' | 'state' | 'nameFixed' | 'publishAt'> | undefined) =>
+  !!entry && createdBy(actor, entry) && neverOut(entry)
+
+/**
+ * The create task through which staff may remove this entry (A2a), as `brick.task`; none for anyone else. The editor
+ * offers its remove action with it (slice 4, R2), so the rule stays here.
+ */
+export function removeWith(actor: Actor, schema: Schema, entry: Doc<'entries'>): string | undefined {
+  if (actor.role !== 'staff' || !ownNeverOut(actor, entry)) return undefined
+  const def = Object.hasOwn(schema.bricks, entry.brick) ? schema.bricks[entry.brick] : undefined
+  const task = (def?.tasks ?? []).find((t) => t.kind === 'create' && actor.held.includes(`${entry.brick}.${t.id}`))
+  return task ? `${entry.brick}.${task.id}` : undefined
 }
 
 /** Whether `actor` created this entry. Entries made before `createdBy` existed, and by owners or admins, have none. */

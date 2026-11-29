@@ -122,14 +122,10 @@ const publicCalls: Call[] = [
   { fn: 'proposals.withdraw', kind: 'mutation', args: () => ({ proposal: 'x' }) },
   { fn: 'proposals.list', kind: 'query', args: () => ({ ...SITE, paginationOpts: firstPage }) },
   { fn: 'proposals.mine', kind: 'query', args: () => SITE },
+  { fn: 'planned.list', kind: 'query', args: () => SITE },
   { fn: 'proposals.ownFor', kind: 'query', args: (s) => ({ ...SITE, entry: s.entries['menu-saibling'] }) },
   { fn: 'proposals.count', kind: 'query', args: () => SITE },
   { fn: 'proposals.get', kind: 'query', args: () => ({ ...SITE, proposal: 'x' }) },
-  { fn: 'proposals.releases', kind: 'query', args: () => SITE },
-  { fn: 'proposals.createRelease', kind: 'mutation', args: () => ({ ...SITE, name: 'x' }) },
-  { fn: 'proposals.addToRelease', kind: 'mutation', args: () => ({ release: 'x', proposal: 'y' }) },
-  { fn: 'proposals.removeFromRelease', kind: 'mutation', args: () => ({ release: 'x', proposal: 'y' }) },
-  { fn: 'proposals.approveRelease', kind: 'mutation', args: () => ({ release: 'x' }) },
   { fn: 'release.createPushKey', kind: 'mutation', args: () => ({ ...SITE, label: 'x', scopes: ['release'] }) },
   { fn: 'release.revokePushKey', kind: 'mutation', args: () => ({ ...SITE, key: 'x' }) },
   { fn: 'connect.lookup', kind: 'mutation', args: () => ({ code: 'AAAA-AAAA' }) },
@@ -372,8 +368,6 @@ describe('2. staff (the cook) outside the rights', () => {
       siteToken: await outcome(s.as.cook.mutation(api.sites.createSiteToken, SITE)),
       deleteSite: await outcome(s.as.cook.mutation(api.sites.startDeletion, { ...SITE, confirm: 'restaurant' })),
       createSite: await outcome(s.as.cook.mutation(api.sites.create, { slug: 'meins', name: 'Meins', url: 'https://example.com' })),
-      release: await outcome(s.as.cook.mutation(api.proposals.createRelease, { ...SITE, name: 'x' })),
-      releases: await outcome(s.as.cook.query(api.proposals.releases, SITE)),
       folder: await outcome(s.as.cook.mutation(api.files.createFolder, { ...SITE, name: 'x' })),
       refresh: await outcome(s.t.withIdentity({ subject: 'u-koch', email: 'koch@example.com' }).action(api.refresh.urgentRefresh, { ...SITE, opId: opId() })),
     }
@@ -543,8 +537,8 @@ const cross: CrossCall[] = [
   { fn: 'views.remove', kind: 'mutation', args: (site, f) => ({ site, id: f.view }) },
   { fn: 'proposals.list', kind: 'query', args: (site) => ({ site, paginationOpts: firstPage }) },
   { fn: 'proposals.mine', kind: 'query', args: (site) => ({ site }) },
+  { fn: 'planned.list', kind: 'query', args: (site) => ({ site }) },
   { fn: 'proposals.ownFor', kind: 'query', args: (site, f) => ({ site, entry: f.entry }) },
-  { fn: 'proposals.releases', kind: 'query', args: (site) => ({ site }) },
   { fn: 'sites.translationStatus', kind: 'query', args: (site) => ({ site }) },
   { fn: 'sites.areas', kind: 'query', args: (site) => ({ site }) },
   { fn: 'sites.today', kind: 'query', args: (site) => ({ site }) },
@@ -833,7 +827,8 @@ describe('5. agent key with review on cannot change live content directly', () =
     expect(answers.map((a) => a.isError)).toEqual([false, false, false, false, false])
     expect(answers.slice(2).map((a) => a.text)).toEqual(Array(3).fill('Proposed, waiting for approval.'))
     expect(await s.price()).toEqual({ amount: 1450 })
-    expect(await s.changes()).toBe(before)
+    // Only the add wrote something: its draft, which is not on the website and waits for the yes (A2b).
+    expect(await s.changes()).toBe(before + 1)
     expect((await s.t.run((ctx) => ctx.db.get(saibling(s))))!.deletedAt).toBeUndefined()
     expect((await rows(s, 'proposals')).length).toBeGreaterThanOrEqual(3)
   })

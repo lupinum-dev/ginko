@@ -107,6 +107,7 @@
     "versionInvalid": "La valeur de version n’est pas valide.",
     "needsYesProposeAgain": "Cela a besoin d’un oui ici. Envoyez plutôt une demande.",
     "needsYesMove": "Déplacer a besoin d’un oui ici, et il n’existe pas de demande pour un déplacement. Annulez votre changement et planifiez-le à nouveau pour le nouveau jour.",
+    "needsYesNoRequest": "Cela a besoin d’un oui ici, et il n’existe pas de demande pour cela. Demandez-le à un propriétaire.",
     "agentUndoNeedsReview": "Ce site fait relire les modifications de l’IA ; l’annulation n’est donc pas disponible. Utilisez ginko_revert pour demander la version précédente.",
     "proposalTooLarge": "Cette demande est trop volumineuse.",
     "tooManyOpenProposals": "{openMax} demandes attendent déjà un oui. Patientez jusqu’à ce que certaines aient reçu une réponse.",
@@ -120,18 +121,10 @@
     "ownersOnly": "Seuls les propriétaires peuvent faire cela.",
     "cannotApproveOwnProposal": "Vous ne pouvez pas dire oui à votre propre demande.",
     "proposalNotFound": "Cette demande n’existe pas.",
-    "releaseNotFound": "Cette mise à jour n’existe pas.",
     "proposalNoLongerOpen": "Cette demande n’est plus ouverte.",
-    "proposalInReleaseApproveRelease": "Cette demande fait partie d’une mise à jour. Dites oui à la mise à jour.",
+    "draftChangedLookAgain": "Le brouillon vient d’être modifié. Regardez-le à nouveau.",
     "reasonOneSentence": "Donnez le motif en une phrase ({reasonMax} caractères au maximum).",
     "onlyProposerCanWithdraw": "Seule la personne qui a fait la demande peut la retirer.",
-    "nameLength1ToMax": "Le nom doit comporter de 1 à {nameMax} caractères.",
-    "releaseNoLongerOpen": "Cette mise à jour n’est plus ouverte.",
-    "proposalInOtherRelease": "Cette demande fait déjà partie d’une autre mise à jour.",
-    "releaseTooManyProposals": "Une mise à jour contient {releaseMax} demandes au maximum.",
-    "proposalNotInRelease": "Cette demande ne fait pas partie de cette mise à jour.",
-    "releaseEmpty": "La mise à jour est vide.",
-    "proposalNoLongerFitsRelease": "Une demande ne convient plus. La mise à jour n’a pas été appliquée.",
     "ownersAndAdminsOnly": "Seuls les propriétaires et les administrateurs peuvent faire cela.",
     "reloadKeyMissing": "La clé de rechargement est manquante. Demandez à un administrateur de la définir.",
     "onlyOwnersAdminsManageKeys": "Seuls les propriétaires et les administrateurs peuvent gérer les clés.",
@@ -414,21 +407,26 @@
       "viaAi": "(via IA : {ai})",
       "viaAiUnnamed": "(via IA)"
     },
-    "notLive": {
-      "subject": "Pas passé en ligne : une modification prévue pour {site}",
-      "text": "Bonjour,\n\nune modification que vous aviez prévue pour « {site} » n’est pas passée en ligne, car elle ne convient plus :\n\n{what}\n\nLe motif figure dans l’historique : {path}\n"
-    },
     "stopped": {
       "subject": "« {title} » n’est pas passé en ligne",
-      "text": "Bonjour,\n\nvotre entrée était prévue pour le {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. Elle n’est pas passée en ligne, car {because}\n\nL’entrée est en sécurité. Corrigez-la, puis publiez-la ou donnez-lui un nouveau jour.\n\nOuvrir l’entrée : {path}\n"
+      "text": "Bonjour,\n\nvotre entrée était prévue pour le {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. Elle n’est pas passée en ligne, car {because}\n\nL’entrée est en sécurité. Corrigez-la, puis publiez-la ou donnez-lui un nouveau jour.\n\nOuvrir l’entrée : {path}\n",
+      "asked": "Bonjour,\n\n« {title} » était prévue pour le {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}} à votre demande. L’entrée n’est pas passée en ligne, car {because}\n\nL’entrée est en sécurité.{fix, select, yes { Corrigez-la et envoyez-la de nouveau pour relecture.\n\nOuvrir l’entrée : {path}} other {}}\n"
     },
     "rejected": {
       "subject": "Non à votre modification pour {site}",
       "text": "Bonjour,\n\nvotre modification pour « {site} » a reçu un non :\n\n{what}\n\nMotif : « {reason} »\n\nCorrigez-la : {path}\n"
     },
+    "approved": {
+      "subject": "Oui à votre modification pour {site}",
+      "text": "Bonjour,\n\n{who} a dit oui à votre modification pour « {site} » :\n\n{what}\n\n{when, select, none {} other {{when}\n\n}}Voir : {path}\n",
+      "now": "Elle s’applique sur le site dès maintenant.",
+      "at": "Elle s’applique sur le site à partir du {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}.",
+      "day": "Elle s’applique sur le site à partir du {day, date, ::EEEEdMMMM}."
+    },
     "stoppedChange": {
       "subject": "Le changement prévu de « {title} » n’a pas été appliqué",
-      "text": "Bonjour,\n\nun changement de votre entrée était prévu à partir du {day, date, ::EEEEdMMMM} : {fields}. Il n’a pas été appliqué, car {because}\n\nL’entrée est en sécurité : le site affiche les valeurs qu’il avait. Corrigez le changement et donnez-lui un nouveau jour, ou annulez-le.\n\nOuvrir l’entrée : {path}\n"
+      "text": "Bonjour,\n\nun changement de votre entrée était prévu à partir du {day, date, ::EEEEdMMMM} : {fields}. Il n’a pas été appliqué, car {because}\n\nL’entrée est en sécurité : le site affiche les valeurs qu’il avait. Corrigez le changement et donnez-lui un nouveau jour, ou annulez-le.\n\nOuvrir l’entrée : {path}\n",
+      "asked": "Bonjour,\n\nun changement de « {title} » était prévu à partir du {day, date, ::EEEEdMMMM} : {fields}. Il n’a pas été appliqué, car {because}\n\nL’entrée est en sécurité : le site affiche les valeurs d’avant.{fix, select, yes { Planifiez de nouveau le changement ; il aura alors de nouveau besoin d’un oui.\n\nOuvrir l’entrée : {path}} other {}}\n"
     }
   },
   "stopped": {

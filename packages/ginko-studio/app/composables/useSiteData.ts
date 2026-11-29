@@ -28,6 +28,8 @@ export interface Entry {
   translation?: Record<string, StoredTranslation>
   /** The person created it through a create task, so staff may change it with that task (entries.get, and the drafts entries.ofBricks lists). */
   own?: boolean
+  /** The create task through which this person may remove it, an own draft that was never online (entries.get; slice 4, R2). */
+  removeWith?: string
   /** When a draft was made (entries.ofBricks lists it for drafts only). */
   since?: number
   /**

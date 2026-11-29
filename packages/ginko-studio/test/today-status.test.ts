@@ -81,7 +81,7 @@ vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => {
   const skipped = () => (typeof args === 'function' ? args() : args) === 'skip'
   if (name === 'sites.today') return { data: ref(states) }
   if (name === 'proposals.count') return { data: computed(() => (skipped() ? undefined : toReview)) }
-  if (name === 'proposals.mine') return { data: ref({ open: ownOpen, rejected: [], notLive: [] }) }
+  if (name === 'proposals.mine') return { data: ref({ open: ownOpen, rejected: [] }) }
   if (name === 'entries.stoppedPlans') return { data: stopped }
   if (name === 'entries.ofBricks') {
     const weeks = lunchWeeks.map((w, i) => ({ _id: `w${i}`, brick: 'lunch', kind: 'item', order: i, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, state: w.state, ...(w.publishAt === undefined ? {} : { publishAt: w.publishAt }), data: { week: w.week } }))
@@ -180,7 +180,7 @@ test.each<[boolean, number | undefined, string | null]>([
   const wrapper = await page()
   const tile = wrapper.find('li[data-test="to-review"]')
   expect(tile.exists() ? tile.get('p').text() : null).toBe(text)
-  if (text) expect([tile.get('a').text(), tile.get('a').attributes('href')]).toEqual(['Prüfen', '/s/linde/review'])
+  if (text) expect([tile.get('a').text(), tile.get('a').attributes('href')]).toEqual(['Prüfen', '/s/linde/changes'])
   wrapper.unmount()
   manager = true
   toReview = 0

@@ -435,7 +435,7 @@ describe('translation side by side', () => {
   // Alles bearbeiten passes what the stored entry says; a quick-task sheet passes only `hiddenWithout`.
   const editorView: Partial<TranslationState> = {
     missingNote: (leaf) => (leaf === 'dish' ? 'Noch nicht übersetzt. Ohne diesen Text erscheint die Seite nicht auf Englisch.' : ''),
-    changesUrl: () => '/s/wirt/history?entry=e1', address: () => undefined,
+    changesUrl: () => '/s/wirt/changes?entry=e1', address: () => undefined,
   }
   function translated(state: 'stale' | 'fine' | 'missing', view: Partial<TranslationState> = editorView) {
     const confirm = vi.fn()

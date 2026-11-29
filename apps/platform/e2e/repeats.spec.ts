@@ -53,9 +53,9 @@ test('1. the cook enters this week from last week\'s copy; the owner says yes; t
   await expect.poll(() => dishesOnSite(browser, [monday, 'Rindsgulasch mit Semmelknödel']), { timeout: 60_000 }).toEqual([true, true])
 })
 
-/** The owner says yes to the cook's lunch request on Prüfen. */
+/** The owner says yes to the cook's lunch request on Changes. */
 async function approveLunch(page: Page) {
-  await page.goto('/s/restaurant/review', { waitUntil: 'networkidle' })
+  await page.goto('/s/restaurant/changes', { waitUntil: 'networkidle' })
   const row = page.locator('main ul[aria-label] > li[data-proposal]').filter({ hasText: /Mittagsmenü/ }).first()
   const toggle = row.getByRole('button').first()
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()

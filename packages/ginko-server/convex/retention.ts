@@ -41,13 +41,10 @@ export const daily = internalMutation({
     }
     left -= changes.length
 
-    // Decided proposals and releases go with the changes they led to (SPEC 17). An undecided or scheduled one stays.
+    // Decided proposals go with the changes they led to (SPEC 17). An undecided one stays.
     const decided = await ctx.db.query('proposals').withIndex('by_decided', (q) => q.gt('decidedAt', 0).lt('decidedAt', now - CHANGES_KEPT)).take(left)
-    for (const row of decided) if (row.status !== 'scheduled') await ctx.db.delete(row._id)
+    for (const row of decided) await ctx.db.delete(row._id)
     left -= decided.length
-    const releases = await ctx.db.query('releases').withIndex('by_decided', (q) => q.gt('decidedAt', 0).lt('decidedAt', now - CHANGES_KEPT)).take(left)
-    for (const row of releases) if (row.status !== 'scheduled') await ctx.db.delete(row._id)
-    left -= releases.length
 
     // Replaced files: the storage of an earlier version goes 30 days after the replace. The few rows with `previous` are all looked at.
     for (const row of await ctx.db.query('uploads').withIndex('by_previous', (q) => q.eq('hasPrevious', true)).take(BATCH * 3)) {

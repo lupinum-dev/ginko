@@ -313,12 +313,14 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
   const textOf = useTextOf(() => ({ timeZone: s.schema.value?.timeZone, main: s.main.value }))
   const ownLine = (p: OwnRow) => textOf(p.msg, p.sentence)
   const ownWhen = (at: number) => { const zone = s.schema.value?.timeZone; return zone ? whenFull(at, zone, format) : '' }
-  /** A proposal made in the Studio through a task of `key` (an agent's are in Verlauf). */
+  /** A proposal made in the Studio through a task of `key` (an agent's are on Changes). */
   const ofSection = (key: string) => (p: OwnRow) => p.via === 'ui' && !!p.task?.startsWith(`${key}.`)
   /** Own open proposals and rejections still to fix of section `key`. */
   function ownOf(key: string) {
     return { waiting: (ownRead.data.value?.open ?? []).filter(ofSection(key)), rejected: (ownRead.data.value?.rejected ?? []).filter(ofSection(key)) }
   }
+  /** Entries the person asked to publish and that still wait: their drafts are not offered for sending again (R1). */
+  const askedToPublish = computed(() => new Set((ownRead.data.value?.open ?? []).flatMap((p) => (p.op === 'publish' && p.entry ? [p.entry] : []))))
   /** The task a rejected proposal was made with, when the person still holds it. */
   const fixTask = (key: string, p: OwnRow) => (p.entry ? sections.value.find((x) => x.key === key)?.tasks.find((t) => taskRef(key, t) === p.task) : undefined)
 
@@ -369,8 +371,6 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
       rejected: keyed(ownRead.data.value?.rejected).map((r) => ({ ...r, fix: fixTask(r.key, r.p) })),
       unsaved: localRows.value,
       stopped: stoppedRead.data.value,
-      notLive: keyed(ownRead.data.value?.notLive),
-      now: Date.now(),
     })
   })
 
@@ -381,7 +381,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     isTimed, withTasks, shownBricks, shownRead, entriesOf, singleOf,
     sections, views, listings, rowTarget, showExpired, expand, timing,
     statusRead, stateOf, isDue, sectionStatus, reviewRead,
-    ownRead, ownOf, ownLine, ownWhen, fixTask,
+    ownRead, ownOf, ownLine, ownWhen, fixTask, askedToPublish,
     openable, createTaskOf, localRows,
     waiting, dueKeys, ready, loadError, verdict,
   }

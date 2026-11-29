@@ -15,7 +15,7 @@ const props = defineProps<{
   ready: boolean
   failed?: boolean
   busy: boolean
-  /** No longer fits, or decided with its release: only Reject. */
+  /** No longer fits: only Reject. */
   rejectOnly: boolean
   /** The bigger buttons of the detail footer. */
   large?: boolean
@@ -44,14 +44,14 @@ function sendReject() {
 
 <template>
   <div v-if="!mode" class="flex flex-wrap gap-2">
-    <Button v-if="!rejectOnly" type="button" :size="large ? 'default' : 'sm'" :disabled="busy || !ready" @click="emit('approve')">{{ t('review.approve') }}</Button>
-    <Button :id="`reject-${proposal}`" type="button" variant="outline" :size="large ? 'default' : 'sm'" :disabled="busy || !(ready || failed)" @click="openReject">{{ t('review.reject') }}</Button>
+    <Button v-if="!rejectOnly" type="button" :size="large ? 'default' : 'sm'" :disabled="busy || !ready" @click="emit('approve')">{{ t('changes.approve') }}</Button>
+    <Button :id="`reject-${proposal}`" type="button" variant="outline" :size="large ? 'default' : 'sm'" :disabled="busy || !(ready || failed)" @click="openReject">{{ t('changes.reject') }}</Button>
   </div>
   <div v-else class="grid gap-2">
-    <Label :for="`why-${proposal}`" class="font-medium">{{ t('review.reason') }}</Label>
+    <Label :for="`why-${proposal}`" class="font-medium">{{ t('changes.reason') }}</Label>
     <Textarea :id="`why-${proposal}`" v-model="reason" rows="2" maxlength="300" required />
     <div class="flex flex-wrap gap-2">
-      <Button type="button" variant="destructive" :size="large ? 'default' : 'sm'" :disabled="busy || !reason.trim()" @click="sendReject">{{ t('review.rejectConfirm') }}</Button>
+      <Button type="button" variant="destructive" :size="large ? 'default' : 'sm'" :disabled="busy || !reason.trim()" @click="sendReject">{{ t('changes.rejectConfirm') }}</Button>
       <Button type="button" variant="ghost" :size="large ? 'default' : 'sm'" @click="cancel">{{ t('entry.cancel') }}</Button>
     </div>
   </div>

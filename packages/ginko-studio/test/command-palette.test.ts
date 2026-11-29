@@ -82,14 +82,14 @@ describe('CommandPalette', () => {
     localStorage.setItem('ginko:recent:s', JSON.stringify([{ to: '/s/s/all/menu/e1', label: 'Schnitzel', area: 'Speisekarte' }]))
     const staff = mountPalette({ role: 'staff', held: ['events.add'] })
     await flushPromises()
-    expect(optionTexts()).toEqual(['Schnitzel Speisekarte', 'Neu: Veranstaltungen', 'Dateien', 'Verlauf', 'Papierkorb'])
+    expect(optionTexts()).toEqual(['Schnitzel Speisekarte', 'Neu: Veranstaltungen', 'Dateien', 'Änderungen', 'Papierkorb'])
     staff.unmount()
     document.body.innerHTML = ''
 
     mountPalette({ role: 'owner', held: [] })
     await flushPromises()
-    // Owners also get Review and Update website now; a single (Kontakt) has nothing to create.
-    expect(optionTexts()).toEqual(['Schnitzel Speisekarte', 'Neu: Veranstaltungen', 'Neu: Speisekarte', 'Dateien', 'Verlauf', 'Papierkorb', 'Prüfen', 'Website jetzt aktualisieren'])
+    // Owners also get Update website now; a single (Kontakt) has nothing to create.
+    expect(optionTexts()).toEqual(['Schnitzel Speisekarte', 'Neu: Veranstaltungen', 'Neu: Speisekarte', 'Dateien', 'Änderungen', 'Papierkorb', 'Website jetzt aktualisieren'])
   })
 
   // Wrong behaviour caught: a removed entry has no findable way back; the trash link shows only in the area list once something is removed.

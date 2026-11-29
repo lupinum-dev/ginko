@@ -6,7 +6,7 @@ import { paginationOptsValidator } from 'convex/server'
 import { v, type ObjectType } from 'convex/values'
 import type { Doc, Id } from '../../_generated/dataModel'
 import type { QueryCtx } from '../../_generated/server'
-import { actorFor, createdBy, entryOf, fail, type Actor } from '../access'
+import { actorFor, createdBy, entryOf, fail, removeWith, type Actor } from '../access'
 import { fieldLabelAt, refIdsIn, type Data } from '../content'
 import { historyText } from '../history'
 import { DEFAULT_LOCALE } from '../i18n'
@@ -92,10 +92,9 @@ async function liveRowsOf(ctx: QueryCtx, site: Id<'sites'>, key: string, brick: 
   return sortEntries(brick, rows.map((row): StoredEntry => ({ id: row._id, order: row.order, data: row.data }))).map((stored) => byId.get(stored.id)!)
 }
 
-/** The requests of a brick that wait: open ones and release members with a yes for a later time, oldest first. Two index ranges. */
+/** The requests of a brick that wait (the open ones), oldest first. One index range. */
 async function brickRequests(ctx: QueryCtx, site: Id<'sites'>, brick: string): Promise<Doc<'proposals'>[]> {
-  const range = (status: 'open' | 'scheduled') => ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', site).eq('status', status).eq('brick', brick)).collect()
-  return [...await range('open'), ...await range('scheduled')].sort((a, b) => a.createdAt - b.createdAt)
+  return await ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', site).eq('status', 'open').eq('brick', brick)).collect()
 }
 
 /** `brickRequests` by entry; an add request has no entry yet and stays out (R2). */
@@ -167,7 +166,9 @@ export async function getHandler(ctx: QueryCtx, args: ObjectType<typeof getArgs>
   if (!row || row.site !== actor.site._id) return null
   // `own`: the person created it, so staff may change it with their create task (lib/access.ts `authorize`).
   const requests = await entryRequests(ctx, row, viewerOf(actor))
-  return { ...editorEntryWithTranslation(actor.site.schema as Schema, row, await pendingOf(ctx, row._id), actor.user.id, await datedOf(ctx, row._id), requests), ...(createdBy(actor, row) ? { own: true } : {}) }
+  // `removeWith`: the create task through which this person may remove it (lib/access.ts `removeWith`).
+  const remover = removeWith(actor, actor.site.schema as Schema, row)
+  return { ...editorEntryWithTranslation(actor.site.schema as Schema, row, await pendingOf(ctx, row._id), actor.user.id, await datedOf(ctx, row._id), requests), ...(createdBy(actor, row) ? { own: true } : {}), ...(remover ? { removeWith: remover } : {}) }
 }
 
 export const singleArgs = { site: v.string(), brick: v.string() }
@@ -210,6 +211,7 @@ export async function ofBricksHandler(ctx: QueryCtx, args: ObjectType<typeof ofB
     const brick = Object.hasOwn(schema.bricks, key) ? schema.bricks[key]! : undefined
     if (!brick) continue
     const dated = await datedByBrick(ctx, actor.site._id, key)
+    const requests = await waitingRequests(ctx, actor.site._id, key)
     for (const row of await liveRowsOf(ctx, actor.site._id, key, brick)) {
       const pending = held.get(row._id)
       const base = args.slim && brick.kind === 'collection' ? slimEntry(brick, row, pending, actor.user.id, dated.get(row._id)) : editorEntry(row, pending, actor.user.id, dated.get(row._id))
@@ -218,7 +220,9 @@ export async function ofBricksHandler(ctx: QueryCtx, args: ObjectType<typeof ofB
       const holding = await heldToday(ctx, actor, schema, row, dated.get(row._id) ?? [], today)
       const entry = holding.length ? { ...base, holding } : base
       // A draft says since when it exists and whether the person made it: Heute lists a person's own drafts (staff see no others).
-      out.push(row.state === 'draft' ? { ...entry, since: row._creationTime, ...(createdBy(actor, row) ? { own: true } : {}) } : entry)
+      // Its waiting requests too: a draft whose publish waits for this person's yes leads to the request (F2).
+      const asks = row.state === 'draft' ? requests.get(row._id)?.map((p) => rowRequest(p, viewerOf(actor))) : undefined
+      out.push(row.state === 'draft' ? { ...entry, since: row._creationTime, ...(createdBy(actor, row) ? { own: true } : {}), ...(asks?.length ? { requests: asks } : {}) } : entry)
     }
   }
   return out
@@ -249,7 +253,7 @@ export async function stoppedPlansHandler(ctx: QueryCtx, args: ObjectType<typeof
     const stopped = row.stopped
     if (!stopped) return []
     const { title, cause } = stoppedLines(schema, { brick: row.brick, stopped, title: labelOf(schema, row.brick, row.data as Data) })
-    return [{ entry: row._id, brick: row.brick, at: stopped.at, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) }]
+    return [{ entry: row._id, brick: row.brick, at: stopped.at, mine: stopped.by === actor.user.id, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) }]
   })
   const dated = await (actor.role === 'staff'
     ? ctx.db.query('datedChanges').withIndex('by_site_by_stopped', (q) => q.eq('site', actor.site._id).eq('by', actor.user.id).gt('stopped.at', 0))
@@ -259,7 +263,7 @@ export async function stoppedPlansHandler(ctx: QueryCtx, args: ObjectType<typeof
     const entry = await ctx.db.get(row.entry)
     if (!entry || !row.stopped) continue
     const { title, cause } = stoppedChangeLines(schema, { brick: row.brick, title: labelOf(schema, row.brick, entry.data as Data), day: row.stopped.at, fields: Object.keys(row.fields), reason: row.stopped.reason })
-    changes.push({ entry: entry._id, brick: row.brick, at: row.stopped.at, change: { id: row._id, from: row.from }, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) })
+    changes.push({ entry: entry._id, brick: row.brick, at: row.stopped.at, mine: row.by === actor.user.id, change: { id: row._id, from: row.from }, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) })
   }
   return [...plans, ...changes].sort((a, b) => b.at - a.at).slice(0, 50)
 }

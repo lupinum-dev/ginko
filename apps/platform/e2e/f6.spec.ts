@@ -263,20 +263,20 @@ test.describe('Dateien', () => {
   })
 })
 
-// ---- Review, History, ⌘K, "Why not on the website?" ----
+// ---- Changes (the old Review and History pages), ⌘K, "Why not on the website?" ----
 
 /** The words of the Studio that the tests read, in both languages (packages/ginko-studio/i18n, ginko-server/i18n, the gastro preset). */
 const WORDS = {
   de: {
     locale: 'de-DE', lunchTask: 'Mittagsmenü dieser Woche', tuesday: 'Dienstag', dish: 'Gericht', rightAgain: 'Ja, stimmt', send: 'Für diese Woche zur Prüfung senden', sent: /Die Woche vom .+ ist gesendet und wartet auf ein Ja\./,
-    reviewLink: 'Prüfen (1 zu prüfen)', approve: 'Ja sagen', approved: 'Ja gesagt. Auf der Website in etwa einer Minute.', nothingWaits: 'Nichts wartet auf deine Entscheidung.',
-    search: 'Suche und Aktionen', rowChanged: /Kürbisgulasch/, waiting: 'Wartet auf ein Ja', palettePlaceholder: 'Einträge und Bereiche suchen …',
+    reviewLink: 'Änderungen (1 zu prüfen)', approve: 'Ja sagen', approved: 'Ja gesagt. Auf der Website in etwa einer Minute.', nothingWaits: 'Nichts wartet auf ein Ja.',
+    search: 'Suche und Aktionen', rowChanged: /Kürbisgulasch/, palettePlaceholder: 'Einträge und Bereiche suchen …',
     approvedByYou: 'Ja: Du',
   },
   en: {
     locale: 'en-US', lunchTask: 'This week’s lunch menu', tuesday: 'Tuesday', dish: 'Dish', rightAgain: 'Yes, correct', send: 'Send this week for review', sent: /The week of .+ is sent and waits for a yes\./,
-    reviewLink: 'Review (1 to review)', approve: 'Say yes', approved: 'Said yes. On the website in about a minute.', nothingWaits: 'Nothing waits for your decision.',
-    search: 'Search and actions', rowChanged: /Kürbisgulasch/, waiting: 'Waits for a yes', palettePlaceholder: 'Search entries and areas…',
+    reviewLink: 'Changes (1 to review)', approve: 'Say yes', approved: 'Said yes. On the website in about a minute.', nothingWaits: 'Nothing waits for a yes.',
+    search: 'Search and actions', rowChanged: /Kürbisgulasch/, palettePlaceholder: 'Search entries and areas…',
     approvedByYou: 'Yes: You',
   },
 }
@@ -300,16 +300,19 @@ async function cookProposes(page: Page, w: (typeof WORDS)[Lang], dish: string) {
   await expect(toast(page)).toContainText(w.sent)
 }
 
-/** The owner's way into Review: the "To review (n)" link in the header. */
+/** The owner's way into Changes: the "Changes (n to review)" link in the navigation. */
 async function openReview(page: Page, w: (typeof WORDS)[Lang]) {
   await open(page, '/s/restaurant')
-  // The review view in the rail (wide) or the tab bar (phone), with its count.
+  // The Changes view in the rail (wide) or the tab bar (phone), with its count.
   await page.getByRole('link', { name: w.reviewLink }).click()
-  await page.waitForURL(/\/s\/restaurant\/review$/)
+  await page.waitForURL(/\/s\/restaurant\/changes$/)
 }
 
-/** The loose open proposals of the inbox (the labelled queue list, not the release members), one `li` each, oldest first. */
+/** The open requests of "Wartet auf eine Person" (the labelled queue list), one `li` each, oldest first. */
 const proposalRows = (page: Page) => page.locator('main ul[aria-label] > li[data-proposal]')
+
+/** The rows of "Erledigt" (the change log), newest first; the planned group is an `ol` too, so this is scoped to its section. */
+const doneRows = (page: Page) => page.locator('section[aria-labelledby="changes-done"] ol > li')
 
 /**
  * Opens the oldest proposal and returns where its diff and decisions are: on wide screens the oldest is selected by
@@ -328,7 +331,7 @@ async function openOldest(page: Page) {
 async function emptyReview(browser: Browser, baseURL: string | undefined, viewport: { width: number; height: number }) {
   const owner = await contextOf(browser, 'owner', 'de', viewport, baseURL)
   const page = await owner.newPage()
-  await open(page, '/s/restaurant/review')
+  await open(page, '/s/restaurant/changes')
   const rows = proposalRows(page)
   await expect(rows.or(page.getByText(WORDS.de.nothingWaits))).not.toHaveCount(0)
   for (let left = await rows.count(); left > 0; left = await rows.count()) {
@@ -365,7 +368,7 @@ for (const lang of ['de', 'en'] as const) {
       await row.getByRole('button', { name: w.approve, exact: true }).click()
       await expect(toast(ownerPage)).toContainText(w.approved)
       await expect(ownerPage.getByText(w.nothingWaits)).toBeVisible()
-      // The review link no longer counts anything waiting (its name is "Prüfen (1 zu prüfen)" while one waits).
+      // The review link no longer counts anything waiting (its name is "Änderungen (1 zu prüfen)" while one waits).
       await expect(ownerPage.getByRole('link', { name: /(zu prüfen|to review)\)$/ })).toHaveCount(0)
 
       // Live: the lunch task shows the dish now. The task finds the week's entry by its period (from Saturday the next
@@ -374,16 +377,17 @@ for (const lang of ['de', 'en'] as const) {
       await ownerPage.getByRole('heading', { level: 2 }).first().waitFor()
       await ownerPage.getByRole('button', { name: w.lunchTask }).click()
       await expect(ownerPage.getByRole('dialog').locator('li', { has: ownerPage.getByRole('heading', { name: w.tuesday }) }).getByLabel(w.dish)).toHaveValue(dish)
-      // The owner's History names who made the change (an owner sees the cook's address) and the owner as the approver.
-      await open(ownerPage, '/s/restaurant/history')
-      await expect(ownerPage.locator('main ol li').first()).toContainText('koch@example.test')
-      await expect(ownerPage.locator('main ol li').first()).toContainText(w.approvedByYou)
+      // The owner's "Erledigt" names who made the change (an owner sees the cook's address) and the owner as the approver.
+      await open(ownerPage, '/s/restaurant/changes')
+      await expect(doneRows(ownerPage).first()).toContainText('koch@example.test')
+      await expect(doneRows(ownerPage).first()).toContainText(w.approvedByYou)
       await owner.close()
 
-      // The cook's History: nothing waits any more, and the change is there as done, as their own ("Du", ce0c081d).
-      await open(cookPage, '/s/restaurant/history')
-      await expect(cookPage.getByRole('heading', { name: WORDS.de.waiting })).toHaveCount(0)
-      await expect(cookPage.locator('main ol li').first()).toContainText('Du · Ja: Ein Mitglied')
+      // The cook's Changes: nothing waits any more, and the change is there as done, as their own ("Du", ce0c081d).
+      await open(cookPage, '/s/restaurant/changes')
+      await expect(proposalRows(cookPage)).toHaveCount(0)
+      await expect(cookPage.getByText(WORDS.de.nothingWaits)).toBeVisible()
+      await expect(doneRows(cookPage).first()).toContainText('Du · Ja: Ein Mitglied')
       await cook.close()
     })
 
@@ -404,8 +408,8 @@ for (const lang of ['de', 'en'] as const) {
   })
 }
 
-test.describe('Prüfen und Verlauf', () => {
-  test('6. the owner rejects with a sentence; the cook sees the sentence in History', async ({ browser, baseURL, viewport }) => {
+test.describe('Änderungen: Nein und Erledigt', () => {
+  test('6. the owner rejects with a sentence; the cook sees the sentence on Changes', async ({ browser, baseURL, viewport }) => {
     const w = WORDS.de
     const sentence = `Das Gulasch ist schon vom Plan ${stamp()}.`
     await emptyReview(browser, baseURL, viewport!)
@@ -424,19 +428,19 @@ test.describe('Prüfen und Verlauf', () => {
     await expect(ownerPage.getByText(w.nothingWaits)).toBeVisible()
     await owner.close()
 
-    await open(cookPage, '/s/restaurant/history')
-    await expect(cookPage.getByRole('heading', { name: w.waiting })).toHaveCount(0)
-    await expect(cookPage.getByText(sentence)).toBeVisible({ timeout: 5000 })
+    await open(cookPage, '/s/restaurant/changes')
+    await expect(proposalRows(cookPage)).toHaveCount(0)
+    await expect(cookPage.locator('li[data-rejected]').filter({ hasText: sentence })).toBeVisible({ timeout: 5000 })
     await cook.close()
   })
 
-  test.describe('7. History detail', () => {
+  test.describe('7. Changes: the done rows and their detail', () => {
     test.use({ storageState: STATE.owner })
 
     test('a reader in another time zone is told that the times are the site’s', async ({ browser, baseURL, viewport }) => {
       const away = await browser.newContext({ baseURL, viewport, storageState: STATE.owner, timezoneId: 'America/Los_Angeles' })
       const page = await away.newPage()
-      await open(page, '/s/restaurant/history')
+      await open(page, '/s/restaurant/changes')
       await expect(page.getByText('Alle Zeiten in der Zeitzone der Website (Europe/Vienna).')).toBeVisible()
       await away.close()
     })
@@ -452,8 +456,8 @@ test.describe('Prüfen und Verlauf', () => {
       await setPrice('23,50')
       await setPrice('25,00')
 
-      await open(page, '/s/restaurant/history')
-      const rows = page.locator('main ol > li')
+      await open(page, '/s/restaurant/changes')
+      const rows = doneRows(page)
       // "Zurück zu dieser Version" is a button in the row when the undo is blocked, else it is in the row's menu; the question then opens in the row.
       const askRevert = async (row: typeof rows) => {
         const button = row.getByRole('button', { name: 'Zurück zu dieser Version' })
@@ -463,7 +467,7 @@ test.describe('Prüfen und Verlauf', () => {
       }
       // Newest first: the 25,00 save, then the 23,50 save. The fields show in the row, or in the right column on wide screens.
       await rows.nth(1).getByRole('button', { name: 'Änderungen anzeigen' }).click()
-      const detail = page.getByRole('region', { name: 'Änderungen', exact: true })
+      const detail = page.getByRole('region', { name: 'Vorher und Nachher', exact: true })
       await expect(detail).toContainText('Vorher')
       await expect(detail).toContainText('21,90')
       await expect(detail).toContainText('Nachher')
@@ -483,7 +487,7 @@ test.describe('Prüfen und Verlauf', () => {
       await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
       await expect(priceField()).toHaveValue('23,50')
 
-      await open(page, '/s/restaurant/history')
+      await open(page, '/s/restaurant/changes')
       await rows.first().getByRole('button', { name: 'Rückgängig' }).click()
       // Undo is a save of its own at the top; the row it undid is marked.
       await expect(rows.first()).toContainText('Rückgängig: ')
@@ -496,7 +500,7 @@ test.describe('Prüfen und Verlauf', () => {
 
       // After a later save the undo row is a step back (R6): going back to it shows what changes and saves it.
       await setPrice('26,00')
-      await open(page, '/s/restaurant/history')
+      await open(page, '/s/restaurant/changes')
       const undoRow = rows.nth(1)
       await expect(undoRow).toContainText('Rückgängig: ')
       await askRevert(undoRow)

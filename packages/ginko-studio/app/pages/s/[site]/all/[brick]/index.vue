@@ -203,7 +203,7 @@ const ops = useOps(s.slug)
               <template v-for="a in actionsOf(e)" :key="a.kind">
                 <ProposalWithdraw v-if="a.kind === 'withdraw'" :proposal="a.request" :label="a.label" :aria-label="t('site.action.named', { action: a.label, title: rowTitle(e) })" @withdrawn="focusRow(e._id)" />
                 <Button v-else as-child :variant="a.needed ? 'outline' : 'ghost'" class="h-11 min-[900px]:h-9" data-test="row-action">
-                  <NuxtLink :to="a.kind === 'review' ? `/s/${s.slug.value}/review` : `/s/${s.slug.value}/all/${key}/${e._id}?do=${a.do}`" :aria-label="t('site.action.named', { action: a.label, title: rowTitle(e) })">{{ a.label }}</NuxtLink>
+                  <NuxtLink :to="a.kind === 'review' ? `/s/${s.slug.value}/changes?entry=${e._id}` : `/s/${s.slug.value}/all/${key}/${e._id}?do=${a.do}`" :aria-label="t('site.action.named', { action: a.label, title: rowTitle(e) })">{{ a.label }}</NuxtLink>
                 </Button>
               </template>
             </div>

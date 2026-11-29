@@ -56,7 +56,7 @@ const route = reactive({ path: '/s/restaurant', query: {} as Record<string, stri
 vi.stubGlobal('useRoute', () => route)
 vi.stubGlobal('useConvexAuth', () => ({ user: ref({ id: 'u1' }) }))
 /** The person's own proposals (proposals.mine). */
-let own: unknown = { open: [], rejected: [], notLive: [] }
+let own: unknown = { open: [], rejected: [] }
 vi.stubGlobal('useKeptEntry', (_id: unknown, live: () => unknown) => ({ entry: computed(live), removed: ref(false) }))
 // The page's live reads: the listed entries, and the one entry a sheet opens on.
 vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => ({
@@ -326,7 +326,7 @@ describe('own proposals on Schnell ändern', () => {
   test('a waiting proposal says so; a rejection shows the reason, and Korrigieren opens the task on it', async () => {
     schema = serializeSchema(restaurant)
     listed = [hours]
-    own = { open: [proposal({ proposal: 'p2', brick: 'menu', entry: 'm1', task: 'menu.price', sentence: 'Preis von „Saibling“ geändert' })], rejected: [proposal({ status: 'rejected', reason: 'Bitte mit Preis.' })], notLive: [] }
+    own = { open: [proposal({ proposal: 'p2', brick: 'menu', entry: 'm1', task: 'menu.price', sentence: 'Preis von „Saibling“ geändert' })], rejected: [proposal({ status: 'rejected', reason: 'Bitte mit Preis.' })] }
     try {
       const wrapper = await page()
       expect(wrapper.get('[data-test="own-waiting"]').text()).toBe('Preis von „Saibling“ geändert · Wartet auf ein Ja, gesendet 15.10.2026, 10:00.')
@@ -347,7 +347,7 @@ describe('own proposals on Schnell ändern', () => {
       linked.unmount()
     } finally {
       schema = notices
-      own = { open: [], rejected: [], notLive: [] }
+      own = { open: [], rejected: [] }
       route.query = {}
     }
   })

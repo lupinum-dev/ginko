@@ -37,7 +37,7 @@ import { earliestStart, latestYearlyUntil } from '../utils/datedDays'
 import { isModKey } from '../utils/keys'
 import { shrunkHint, shrunkTexts } from '../utils/shrunk'
 import { refDebounced } from '@vueuse/core'
-import { msToZoned, scheduleProblem, whenFull } from '../utils/when'
+import { msToZoned, scheduleProblem, whenFull, whenWeekday } from '../utils/when'
 import { whoText } from '../utils/who'
 import { repeatsOf } from '../utils/periods'
 import { coveredId } from '../utils/datedLines'
@@ -284,7 +284,7 @@ provide(TRANSLATION, {
 const typed = refDebounced(draft, 300)
 const shrunk = computed(() => (dirty.value ? shrunkTexts(fields.value, baseline.value, typed.value, props.main).map((s) => shrunkHint(s, shown(fields.value[s.key]!.label), { t, format })) : []))
 
-// "Zurückziehen" (here or in Verlauf), a decision, or a change that makes it no longer fit ends the open proposal the
+// "Zurückziehen" (here or on Changes), a decision, or a change that makes it no longer fit ends the open proposal the
 // untouched form shows (it started from it, or just sent it): the form goes back to the stored values, so nothing
 // suggests the old ones are on their way and Speichern does not send them again. Typed input stays.
 const startable = (o: typeof mine.value) => o?.status === 'open' && o.fits
@@ -300,7 +300,8 @@ watch(mine, (now, before) => {
 const pendingText = computed(() => {
   const o = mine.value
   if (o?.status !== 'open') return ''
-  const key = !o.fits ? 'entry.pendingStale' : !form.changed.value.length ? 'entry.pendingSame' : isPeriod.value ? 'period.pending' : 'entry.pending'
+  // A request to publish a draft is for the draft as it is (F1), whatever the form holds: no "wie auf der Website".
+  const key = !o.fits ? 'entry.pendingStale' : o.op === 'publish' ? 'entry.pendingDraft' : !form.changed.value.length ? 'entry.pendingSame' : isPeriod.value ? 'period.pending' : 'entry.pending'
   return t(key, { when: whenFull(o.createdAt, props.schema.timeZone, format) })
 })
 
@@ -360,6 +361,11 @@ async function finish(ok: boolean) {
 const publishStep = computed(() => isCreate.value || (!!props.entry && props.entry.state !== 'draft'))
 /** Only a press on the primary button writes: Enter and Ctrl+S save a draft instead, or (a period sheet) nothing. */
 const pressOnly = computed(() => publishStep.value || isPeriod.value)
+/**
+ * The time of a planned draft week, for a person who needs a yes and has typed nothing (F1 × A5): the week goes online
+ * then by itself, so there is nothing to send and the sheet has no press.
+ */
+const plannedWeek = computed(() => (isPeriod.value && props.approval && props.entry?.state === 'draft' && !dirty.value ? props.entry.publishAt : undefined))
 // A new entry of a collection may go online later ("Später veröffentlichen").
 const laterOffered = computed(() => isCreate.value && props.brick.kind === 'collection')
 const later = ref(false)
@@ -391,6 +397,8 @@ const {
 const primaryLabel = computed(() => {
   if (busy.value) return offline.value ? t('entry.save.waiting') : t('entry.save.saving')
   // A period task's button names the period and what happens (paper "The Studio").
+  // While the person's request to publish the draft week waits, the press saves the draft and asks nothing new (F1).
+  if (isPeriod.value && mine.value?.status === 'open' && mine.value.op === 'publish' && mine.value.fits) return t('entry.save.save')
   if (isPeriod.value) return t(`period.${props.approval ? 'send' : wentOffline.value ? 'republish' : 'publish'}${thisPeriod.value ? 'This' : 'Next'}`)
   if (daysLabel.value) return daysLabel.value
   if (!publishStep.value) return t('entry.save.save')
@@ -568,6 +576,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <p class="font-semibold text-warning">{{ goneLine }}</p>
               <Button type="button" variant="outline" size="sm" class="justify-self-start" @click="enterAgain">{{ t('period.enterAgain') }}</Button>
             </div>
+            <p v-else-if="plannedWeek !== undefined" class="rounded-md bg-muted px-3 py-2.5 text-sm font-medium" role="status" data-test="period-planned">{{ t('period.planned', { day: whenWeekday(plannedWeek, schema.timeZone, format) }) }}</p>
             <p v-else-if="showsDraftLine" class="rounded-md bg-muted px-3 py-2.5 text-sm font-medium" data-test="period-draft">{{ t('period.draft') }}</p>
             <div v-if="turnedLine" class="grid gap-2 rounded-md bg-warning/10 px-3 py-2.5" role="status" data-test="period-turned">
               <p id="period-turned-line" class="font-semibold text-warning">{{ turnedLine }}</p>
@@ -588,7 +597,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <ProposalWithdraw :proposal="mine.proposal" />
             </div>
             <div v-else-if="mine?.status === 'rejected'" class="grid gap-2 rounded-md bg-warning/10 px-3 py-2.5" data-test="own-proposal">
-              <p class="font-semibold text-warning [overflow-wrap:anywhere]">{{ t('history.rejectedBy', { who: mine.decidedBy ? whoText(mine.decidedBy, t) : t('who.member'), reason: mine.reason ?? '' }) }}</p>
+              <p class="font-semibold text-warning [overflow-wrap:anywhere]">{{ t('changes.rejectedBy', { who: mine.decidedBy ? whoText(mine.decidedBy, t) : t('who.member'), reason: mine.reason ?? '' }) }}</p>
               <Button v-if="!fromProposal && !dirty" type="button" variant="outline" size="sm" class="justify-self-start" @click="reopenOwn">{{ t('entry.reopenProposal') }}</Button>
             </div>
             <p v-if="problem" :class="PROBLEM" role="alert">{{ problem }}</p>
@@ -645,7 +654,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         </div>
 
         <footer class="flex flex-wrap items-center gap-2 border-t bg-card px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          <p v-if="showsWaiting" class="basis-full font-medium text-warning" role="status">{{ t('history.waiting') }}</p>
+          <p v-if="showsWaiting" class="basis-full font-medium text-warning" role="status">{{ t('changes.waitsForYes') }}</p>
           <p v-if="offline" class="basis-full text-sm font-medium text-warning" role="status">{{ t('entry.save.offlineKept') }}</p>
           <template v-if="confirmClose">
             <p class="basis-full font-semibold" role="alert">{{ t('entry.discard.question') }}</p>
@@ -662,7 +671,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             </div>
             <!-- aria-disabled, not disabled: a disabled button cannot keep the focus, so a keyboard save would drop it to the page top. -->
             <!-- On the publish step only a press on this button publishes (Enter in a field saves a draft, like Ctrl+S); with the time open it plans instead, so there is one primary per state. -->
-            <Button v-if="!restoreOnly" id="sheet-primary" :type="pressOnly ? 'button' : 'submit'" class="flex-1" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="primaryDescribedBy" :aria-disabled="busy || !ready || removedHere || turned ? 'true' : undefined" @click="pressOnly && save(later ? 'later' : 'publish')">{{ primaryLabel }}</Button>
+            <Button v-if="!restoreOnly && plannedWeek === undefined" id="sheet-primary" :type="pressOnly ? 'button' : 'submit'" class="flex-1" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="primaryDescribedBy" :aria-disabled="busy || !ready || removedHere || turned ? 'true' : undefined" @click="pressOnly && save(later ? 'later' : 'publish')">{{ primaryLabel }}</Button>
             <template v-if="showsPublishChoices">
               <!-- With a day, Speichern (unpublished) would drop it: the day's button is the one way. -->
               <Button v-if="showsDraftButton" type="button" variant="outline" :aria-disabled="busy || !ready || removedHere ? 'true' : undefined" @click="save('draft')">{{ isCreate ? t('entry.publish.asDraft') : t('entry.save.save') }}</Button>

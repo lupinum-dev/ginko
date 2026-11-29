@@ -11,7 +11,7 @@ import { taskRef } from '../utils/content'
 
 export function allAccess(s: Awaited<ReturnType<typeof useSiteData>>) {
   const editable = computed(() => s.bricks.value.filter(([key, brick]) => s.isManager.value || (brick.tasks ?? []).some((t) => s.may(key, t))))
-  function tasksFor(key: string, brick: Brick, entry?: { own?: boolean }) {
+  function tasksFor(key: string, brick: Brick, entry?: { own?: boolean; removeWith?: string }) {
     if (s.isManager.value) return { all: true as const }
     const mine = (brick.tasks ?? []).filter((t) => s.may(key, t))
     const edits = mine.filter((t): t is Extract<Task, { kind: 'edit' }> => t.kind === 'edit').sort((a, b) => b.fields.length - a.fields.length)
@@ -33,7 +33,8 @@ export function allAccess(s: Awaited<ReturnType<typeof useSiteData>>) {
       // Undefined: every field (the create task made the whole entry).
       fields: own ? undefined : edits[0]?.fields ?? [],
       create: add ? taskRef(key, add) : undefined,
-      remove: remove ? taskRef(key, remove) : undefined,
+      // Without a remove task: the add task, where the server names it for this entry (an own draft never online, R2).
+      remove: remove ? taskRef(key, remove) : entry?.removeWith,
       /** The tasks of this brick the person holds: the read-only note names them. */
       held: mine,
       /** Those under the role's withYes (`brick.task`): a publish through one goes to review. */

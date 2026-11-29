@@ -20,8 +20,11 @@ import StartsOnField from './StartsOnField.vue'
 import { datedLine, exceptionText, type DatedRow } from '../utils/datedLines'
 import { earliestStart, exceptionProblem, latestYearlyUntil } from '../utils/datedDays'
 
-/** `lastFocus`: the id of the element (the entry's title) that takes the focus when a cancel leaves no notice. */
-const props = defineProps<{ site: string; entry: string; brick: Brick; main: string; timeZone: string; currency: Currency; task?: string; lastFocus?: string }>()
+/**
+ * `lastFocus`: the id of the element (the entry's title) that takes the focus when a cancel leaves no notice. `only`: one
+ * change of the entry; with `bare` its steps alone, for a row that already says what the change is (Changes, "Geplant").
+ */
+const props = defineProps<{ site: string; entry: string; brick: Brick; main: string; timeZone: string; currency: Currency; task?: string; lastFocus?: string; only?: string; bare?: boolean }>()
 const { t, format } = useI18n()
 const ops = useOps(computed(() => props.site))
 const { data } = useConvexQuery(api.datedChanges.list, () => ({ site: props.site, entry: props.entry, ...(props.task ? { task: props.task } : {}) }), { server: false })
@@ -37,7 +40,7 @@ function textOf(c: NonNullable<typeof data.value>[number]) {
 }
 /** The changes that wait or hold, for the line under each notice (datedLines, as the task sheet shows it). */
 const active = computed<DatedRow[]>(() => (data.value ?? []).filter((c) => !c.stopped).map((c) => ({ id: c.id, from: c.from, until: c.until, holds: c.holds === true, fields: c.fields, values: c.values as Data })))
-const notices = computed(() => (data.value ?? []).map((c) => ({
+const notices = computed(() => (data.value ?? []).filter((c) => props.only === undefined || c.id === props.only).map((c) => ({
   id: c.id,
   from: c.from,
   until: c.until,
@@ -129,10 +132,12 @@ function moveDays(n: Notice) {
 
 <template>
   <div v-if="notices.length" class="grid gap-2" data-test="dated-notices">
-    <div v-for="n in notices" :key="n.id" class="grid gap-2 rounded-md bg-warning/10 px-3 py-2.5" role="status" :data-notice="n.id" :data-stopped="n.stopped || undefined" :data-from="n.from" :data-holds="n.holds || undefined" :data-yearly="n.yearly || undefined">
-      <p class="font-semibold text-warning [overflow-wrap:anywhere]">{{ n.text }}</p>
-      <p v-if="n.since" class="text-sm text-warning">{{ n.since }}</p>
-      <p v-if="n.line" class="text-sm text-warning" :data-test="n.line.test">{{ n.line.text }}</p>
+    <div v-for="n in notices" :key="n.id" class="grid gap-2" :class="!bare && 'rounded-md bg-warning/10 px-3 py-2.5'" :role="bare ? undefined : 'status'" :data-notice="n.id" :data-stopped="n.stopped || undefined" :data-from="n.from" :data-holds="n.holds || undefined" :data-yearly="n.yearly || undefined">
+      <template v-if="!bare">
+        <p class="font-semibold text-warning [overflow-wrap:anywhere]">{{ n.text }}</p>
+        <p v-if="n.since" class="text-sm text-warning">{{ n.since }}</p>
+        <p v-if="n.line" class="text-sm text-warning" :data-test="n.line.test">{{ n.line.text }}</p>
+      </template>
       <template v-if="open?.id === n.id && open.step === 'cancel'">
         <p class="text-sm font-semibold" role="alert">{{ t(n.question) }}</p>
         <div class="flex flex-wrap gap-2">

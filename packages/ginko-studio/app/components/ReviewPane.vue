@@ -14,6 +14,7 @@ import { byText } from '../utils/who'
 import { whenFull } from '../utils/when'
 import type { DiffField, ProposalRow } from '../utils/review'
 import ChangeDiff from './ChangeDiff.vue'
+import ProposalWithdraw from './ProposalWithdraw.vue'
 import ReviewDecide from './ReviewDecide.vue'
 
 const props = defineProps<{
@@ -28,6 +29,8 @@ const props = defineProps<{
   area?: string
   /** Where the entry is edited; none for a new entry that does not exist yet. */
   entryTo?: string
+  /** For the asker of a request that no longer fits: where "Korrigieren" reopens it (Changes, ruling 6). */
+  fix?: string
 }>()
 const emit = defineEmits<{ approve: []; reject: [reason: string] }>()
 const { t, format } = useI18n()
@@ -40,6 +43,9 @@ const staleReason = computed(() => {
   const [text, msg] = status === 'stale' ? [reason, reasonMsg] : [conflict, conflictMsg]
   return text ? textOf(msg, text) : ''
 })
+// The asker's own open request: they take it back; the one who may decide sees "Wartet auf dein Ja" (Changes, B2).
+const asker = computed(() => props.proposal.mine && !props.proposal.canDecide && props.proposal.status === 'open')
+const mark = computed(() => (props.proposal.canDecide ? t('changes.mark.yours') : asker.value ? t('changes.mark.asked') : ''))
 const who = computed(() => byText(props.proposal.author, props.proposal.via, props.proposal.agent, t))
 const when = computed(() => whenFull(props.proposal.createdAt, props.timeZone, format))
 </script>
@@ -48,7 +54,7 @@ const when = computed(() => whenFull(props.proposal.createdAt, props.timeZone, f
   <section
     id="review-detail"
     data-testid="proposal-open"
-    class="sticky top-[calc(var(--studio-header-height)+1.5rem)] flex max-h-[calc(100dvh-var(--studio-header-height)-3rem)] min-w-0 flex-col overflow-hidden rounded-xl border bg-card"
+    class="sticky top-[calc(var(--studio-header-height)+1rem)] flex max-h-[calc(100dvh-var(--pair-top,calc(var(--studio-header-height)+1rem))-1rem)] min-w-0 flex-col overflow-hidden rounded-xl border bg-card"
     aria-labelledby="review-detail-title"
   >
     <header class="grid gap-3 border-b px-5 py-4">
@@ -58,13 +64,13 @@ const when = computed(() => whenFull(props.proposal.createdAt, props.timeZone, f
           <p class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ who }} · <span class="tabular-nums">{{ when }}</span></p>
         </div>
         <Button v-if="entryTo" as-child variant="ghost" size="sm" class="-mt-1 -mr-2 shrink-0 text-muted-foreground">
-          <NuxtLink :to="entryTo">{{ t('review.openEntry') }}<ArrowUpRightIcon class="size-4" aria-hidden="true" /></NuxtLink>
+          <NuxtLink :to="entryTo">{{ t('changes.openEntry') }}<ArrowUpRightIcon class="size-4" aria-hidden="true" /></NuxtLink>
         </Button>
       </div>
-      <div v-if="area || stale || (proposal.mine && !proposal.canDecide)" class="flex flex-wrap items-center gap-1.5">
+      <div v-if="area || stale || mark" class="flex flex-wrap items-center gap-1.5">
         <Badge v-if="area" variant="outline" class="font-normal text-muted-foreground">{{ area }}</Badge>
-        <Badge v-if="stale" variant="warning">{{ t('review.stale') }}</Badge>
-        <Badge v-if="proposal.mine && !proposal.canDecide" variant="soft">{{ t('review.mine') }}</Badge>
+        <Badge v-if="stale" variant="warning">{{ t('changes.stale') }}</Badge>
+        <Badge v-if="mark" :variant="proposal.canDecide ? 'warning' : 'soft'">{{ mark }}</Badge>
       </div>
       <p v-if="stale && staleReason" class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ staleReason }}</p>
     </header>
@@ -82,12 +88,16 @@ const when = computed(() => whenFull(props.proposal.createdAt, props.timeZone, f
 
     <!-- The hint above the buttons: beside them, it would squeeze the reason form that replaces them. -->
     <footer v-if="proposal.canDecide" class="grid gap-2 border-t bg-sidebar px-5 py-3">
-      <p v-if="stale" class="text-[13px] text-muted-foreground">{{ t('review.onlyReject') }}</p>
+      <p v-if="stale" class="text-[13px] text-muted-foreground">{{ t('changes.onlyReject') }}</p>
       <ReviewDecide
         :proposal="proposal.proposal" :ready="!!detail" :failed="!!error" :busy="busy"
         :reject-only="stale" large
         @approve="emit('approve')" @reject="(reason) => emit('reject', reason)"
       />
+    </footer>
+    <footer v-else-if="asker" class="flex flex-wrap items-center gap-2 border-t bg-sidebar px-5 py-3">
+      <Button v-if="stale && fix" as-child variant="outline"><NuxtLink :to="fix">{{ t('changes.fix') }}</NuxtLink></Button>
+      <ProposalWithdraw :proposal="proposal.proposal" />
     </footer>
   </section>
 </template>

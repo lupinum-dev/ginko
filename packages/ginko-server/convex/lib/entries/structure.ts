@@ -17,7 +17,7 @@ import { putTrees } from '../trees'
 import { entryLabel as labelOf } from '../list'
 import { current, failedFields, lifeStateOf, liveField, onlineErrors, refuseSecondEntry, rowsOf, structuralBrick } from './checks'
 import { nameFixedFor, namedFor, plainObject } from './names'
-import { checkFuture, lapsed } from './publishing'
+import { checkFuture, lapsed, publishAs } from './publishing'
 
 /**
  * Room for one more live entry in a collection (SPEC 4.2 create). Returns the expired entries
@@ -93,15 +93,17 @@ export async function createAs(ctx: MutationCtx, actor: Actor, args: ObjectType<
     const files = fileIdsOf(brick.fields, data, { isUploadId: uploadIdsOf(ctx) })
     await checkFiles(ctx, actor.site._id, files, fileIdsOf(brick.fields, data, { only: 'image' }))
 
-    // A plain draft is not live; a live or scheduled entry is (SPEC 17).
+    // A plain draft is not live; a live or scheduled entry is (SPEC 17). An add that waits for a yes is a draft plus a
+    // request to publish it (slice 4, A2b): the draft is the asker's to correct, and the yes is for the draft the owner
+    // looks at (D153). The request is checked as the publish is (the full check, its links), now and again at the yes.
     if (await needsProposal(ctx, actor, 'create', args.task, args.brick, { state: draft && at === undefined ? 'draft' : 'live' })) {
-      // A proposal that would go live with a broken link is refused now, not only when approved. The entry does not exist yet: it joins the link check under a temporary id.
-      if (!draft || at !== undefined) await checkNewLinks(ctx, actor.site, [{ entry: { _id: 'proposed' as Id<'entries'>, brick: args.brick }, fields: brick.fields, before: {}, after: data, isNew: true }], at)
-      return await propose(ctx, actor, {
-        // A copy keeps its flag, so applying the proposal skips the fields check like the direct write.
-        op: 'create', brick: args.brick, args: { ...args, ...(publish ? { publish } : {}), ...(opts.copy ? { copy: true } : {}) } as unknown as Json, base: {}, after: data as Json,
-        ...recorded(msg('history.createProposal', { title: labelOf(schema, args.brick, data) }), schema),
-      })
+      const made = await createAs(ctx, { ...actor, forceProposal: false }, { ...args, publish: undefined }, { ...opts, inner: true }) as { entry: Id<'entries'>; rev: number; contentRev: number; state: 'draft'; warnings: Json }
+      const { lifeRev } = (await ctx.db.get(made.entry))!
+      const asked = await publishAs(ctx, actor, { site: args.site, opId: `${args.opId}:publish`, ...(args.task === undefined ? {} : { task: args.task }), entry: made.entry, lifeRev, ...(at === undefined ? {} : { at }) }, { inner: true }) as { proposal?: Id<'proposals'>; status?: string }
+      // The add waits for a yes, so its publish must be a request too. Any other answer would put the entry online
+      // without a yes: fail, so the whole call rolls back, draft included (roles and keys: proposals.test, P1).
+      if (asked.status !== 'open' || asked.proposal === undefined) throw new Error('An add that waits for a yes was published without one.')
+      return { ...made, proposal: asked.proposal, status: 'open' as const }
     }
 
     for (const expired of removing) {
@@ -223,7 +225,7 @@ export async function removeAs(ctx: MutationCtx, actor: Actor, args: ObjectType<
     const entry = await entryOf(ctx, actor, args.entry)
     const schema = actor.site.schema as Schema
     structuralBrick(schema, entry.brick)
-    authorize(actor, schema, { task: args.task, brick: entry.brick, kind: 'remove' })
+    authorize(actor, schema, { task: args.task, brick: entry.brick, kind: 'remove', entry })
     if (entry.deletedAt || entry.lifeRev !== args.lifeRev) fail('CHANGED_SINCE', 'errors.entryChangedMeanwhile', undefined, lifeStateOf(entry))
 
     const label = labelOf(schema, entry.brick, entry.data as Data)
@@ -251,8 +253,9 @@ export async function restoreHandler(ctx: MutationCtx, args: ObjectType<typeof r
     const entry = await entryOf(ctx, actor, args.entry)
     const schema = actor.site.schema as Schema
     const brick = structuralBrick(schema, entry.brick)
-    // Restoring belongs to the remove task (SPEC 2.7: restore is part of remove).
-    authorize(actor, schema, { task: args.task, brick: entry.brick, kind: 'remove' })
+    // Restoring belongs to the remove task (SPEC 2.7: restore is part of remove); so the maker of a draft that was never
+    // out may restore it with their add task, as they may remove it (D156).
+    authorize(actor, schema, { task: args.task, brick: entry.brick, kind: 'remove', entry })
     refuseDirectWrite(actor, entry.brick, args.task)
     if (!entry.deletedAt || entry.lifeRev !== args.lifeRev) fail('CHANGED_SINCE', 'errors.entryChangedMeanwhile', undefined, lifeStateOf(entry))
 

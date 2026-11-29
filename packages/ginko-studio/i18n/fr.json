@@ -3,9 +3,9 @@
     "claim": "Gardez votre site à jour.",
     "quick": "Aujourd’hui",
     "all": "Contenu",
-    "review": "Relecture",
+    "changes": "Modifications",
+    "review": "Relire",
     "files": "Fichiers",
-    "history": "Historique",
     "team": "Équipe",
     "ai": "IA",
     "mySites": "Mes sites",
@@ -55,7 +55,7 @@
     "language": "Langue",
     "deleteAccount": {
       "title": "Supprimer le compte",
-      "text": "Votre compte, vos appartenances et votre connexion sont supprimés. Vos modifications restent dans l’historique sous « Ancien membre ».",
+      "text": "Votre compte, vos appartenances et votre connexion sont supprimés. Ce que vous avez modifié reste sous Modifications comme « Ancien membre ».",
       "button": "Supprimer mon compte"
     },
     "lede": "Choisissez un site pour modifier son contenu.",
@@ -307,6 +307,7 @@
     "pending": "Attend un oui, envoyée le {when}. L’enregistrement remplace votre demande.",
     "pendingStale": "Votre demande (envoyée le {when}) ne convient plus : quelqu’un a modifié cela depuis. Vous voyez ici l’état actuel.",
     "pendingSame": "Attend un oui, envoyée le {when}. Votre saisie correspond de nouveau au site web : pour abandonner la demande, retirez-la.",
+    "pendingDraft": "Attend un oui, envoyée le {when}. La demande porte sur le brouillon tel qu’il est maintenant.",
     "reopenProposal": "Rouvrir votre demande",
     "shrunk": {
       "text": "« {field} » est beaucoup plus court qu’avant : {after} caractères au lieu de {before}.",
@@ -439,7 +440,6 @@
       "all": "{site} · Contenu",
       "team": "{site} · Équipe",
       "ai": "{site} · Connecter l’IA",
-      "history": "{site} · Historique",
       "area": "{area} · Contenu"
     },
     "fallback": {
@@ -478,7 +478,6 @@
       "notPublished": "Non publié",
       "changeStopped": "La modification n’a pas pris effet",
       "expired": "Terminé le {date}",
-      "yesFor": "Oui pour {when}",
       "changesName": "Modifications"
     },
     "quick": {
@@ -629,7 +628,7 @@
     },
     "delete": {
       "title": "Supprimer le site",
-      "text": "Tout le contenu, les fichiers, l’historique et les accès de {site} sont supprimés 7 jours après votre confirmation. D’ici là, vous pouvez annuler.",
+      "text": "Tout le contenu, les fichiers, la liste des modifications et les accès de {site} sont supprimés 7 jours après votre confirmation. D’ici là, vous pouvez annuler.",
       "confirmLabel": "Saisissez <slug>{slug}</slug> pour confirmer",
       "button": "Supprimer le site"
     },
@@ -696,7 +695,7 @@
       "copyFailed": "La copie n’a pas fonctionné. Sélectionnez le texte et copiez-le vous-même.",
       "newKey": "Nouvelle clé",
       "forWhich": "Pour quel assistant ?",
-      "labelHint": "Le nom apparaît dans l’historique, par exemple « Claude Code » ou « ChatGPT sur ordinateur portable ».",
+      "labelHint": "Le nom apparaît sous Modifications, par exemple « Claude Code » ou « ChatGPT sur ordinateur portable ».",
       "createKey": "Créer la clé",
       "yourKeys": "Vos clés",
       "noneYet": "Aucune pour l’instant.",
@@ -711,8 +710,8 @@
       "how": {
         "title": "Comment ça marche",
         "tasks": "Votre assistant peut faire exactement ce que vous pouvez faire ici, rien de plus.",
-        "history": "Chaque modification apparaît dans l’historique avec la mention « via IA » et peut être annulée.",
-        "review": "Si une modification a besoin d’un oui, elle attend dans Relecture, comme les vôtres.",
+        "history": "Ce qu’un assistant modifie apparaît sous Modifications avec la mention « via IA » et peut être annulé.",
+        "review": "Si une modification a besoin d’un oui, elle attend sous Modifications, comme les vôtres.",
         "assistants": "Fonctionne avec les assistants compatibles MCP, par exemple Claude, ChatGPT ou Cursor."
       }
     },
@@ -739,7 +738,6 @@
       "revoked": "Clé « {label} » révoquée."
     },
     "history": {
-      "heading": "Historique",
       "loadOlder": "Charger les plus anciennes"
     },
     "storage": {
@@ -769,7 +767,7 @@
     },
     "backup": {
       "heading": "Sauvegarde",
-      "lead": "Télécharge tout le contenu (brouillons et corbeille compris) ainsi que toutes les images et tous les PDF dans un fichier ZIP. L’équipe, l’historique et les clés n’y figurent pas.",
+      "lead": "Télécharge tout le contenu (brouillons et corbeille compris) ainsi que toutes les images et tous les PDF dans un fichier ZIP. L’équipe, la liste des modifications et les clés n’y figurent pas.",
       "button": "Télécharger la sauvegarde",
       "size": "{count, plural, one {# fichier} other {# fichiers}}, {size} au total.",
       "progress": "Chargement de {done} fichiers sur {total}…",
@@ -1130,6 +1128,7 @@
   "ops": {
     "saved": "Enregistré.",
     "draftSaved": "Brouillon enregistré.",
+    "planWaitsAgain": "Enregistré. Comme vous avez modifié le brouillon, le plan pour le {day} attend de nouveau un oui.",
     "liveHint": "Sur le site web dans environ une minute.",
     "liveFrom": "Sur le site web à partir du {date}.",
     "translation": {
@@ -1179,81 +1178,6 @@
     "changesScheduled": "Modifications à partir du {time}.",
     "changesDiscarded": "Modifications abandonnées. La version du site s’applique de nouveau."
   },
-  "review": {
-    "title": "{site} · Relecture",
-    "heading": "Relecture",
-    "empty": "Rien n’attend votre décision.",
-    "releases": "Mises à jour",
-    "plannedAt": "prévu pour le {time}",
-    "approveRelease": "Dire oui à la mise à jour",
-    "releaseBlocked": "Une modification de cette mise à jour ne convient plus ; la mise à jour ne peut donc pas passer en ligne. Retirez cette modification de la mise à jour, puis dites oui de nouveau.",
-    "removeFromRelease": "Retirer de la mise à jour",
-    "releaseApproved": "Oui à la mise à jour. Sur le site web dans environ une minute.",
-    "approve": "Dire oui",
-    "reject": "Dire non…",
-    "rejectConfirm": "Dire non",
-    "reason": "Pourquoi ? La personne qui a fait la demande le verra.",
-    "mine": "Votre demande",
-    "stale": "Ne convient plus",
-    "approved": "Vous avez dit oui.",
-    "rejected": "Vous avez dit non.",
-    "sent": "Envoyé. Cela attend un oui du propriétaire.",
-    "diff": {
-      "before": "Avant",
-      "after": "Après",
-      "reordered": "L’ordre a changé",
-      "picture": "Image"
-    },
-    "countOne": "1 modification attend votre décision.",
-    "countMany": "{count} modifications attendent votre décision.",
-    "emptyHint": "Quand un membre de votre équipe ou une IA demande une modification, elle apparaît ici, la plus ancienne en premier.",
-    "queue": "Modifications à relire",
-    "openEntry": "Ouvrir l’entrée",
-    "gone": "Cette demande a déjà reçu une réponse ou a été retirée.",
-    "onlyReject": "Elle ne convient plus, donc la seule réponse possible est non."
-  },
-  "history": {
-    "filter": {
-      "label": "Filtre",
-      "all": "Tout",
-      "mine": "Mes modifications",
-      "ai": "Via IA",
-      "entry": "Cette entrée"
-    },
-    "entryHeading": "Historique : {title}",
-    "backToEntry": "Retour à « {title} »",
-    "noMatches": "Aucune modification ne correspond à ce filtre.",
-    "entryEmpty": "Pas encore de modifications. Ce qui est enregistré à partir de maintenant apparaît ici.",
-    "showChanges": "Afficher les modifications",
-    "hideChanges": "Masquer les modifications",
-    "openTrash": "Ouvrir la corbeille",
-    "revert": "Revenir à cette version",
-    "revertConfirm": "Revenir à l’état juste après cette modification ({date}) ? Cela est enregistré comme une nouvelle modification ; vous pouvez donc l’annuler.",
-    "revertChanges": "Cela modifie :",
-    "reverted": "Retour à la version précédente effectué.",
-    "alreadyThere": "C’est déjà la version actuelle.",
-    "waiting": "Attend un oui",
-    "withdraw": "Retirer la demande",
-    "withdrawn": "Demande retirée.",
-    "notApproved": "La réponse a été non",
-    "rejectedBy": "{who} a dit non : « {reason} »",
-    "rejectedByYou": "Vous avez dit non : « {reason} »",
-    "notLive": "Pas passé en ligne",
-    "notLiveBecause": "Prévu pour le {when}. {reason}",
-    "undoBlocked": {
-      "changed": "Modifié de nouveau depuis. Revenez plutôt à une version antérieure.",
-      "removed": "Entrée supprimée, restaurez-la d’abord",
-      "schema": "Les champs ont été restructurés depuis"
-    },
-    "loadFailed": "L’historique n’a pas pu être chargé. Rechargez la page.",
-    "fix": "Corriger",
-    "approval": "Oui : {who}",
-    "today": "Aujourd’hui",
-    "yesterday": "Hier",
-    "more": "Plus d’actions",
-    "detail": "Modifications",
-    "detailEmpty": "Choisis « Afficher les modifications » sur une modification pour voir ici l’avant et l’après."
-  },
   "basics": {
     "search": {
       "button": "Rechercher…",
@@ -1271,7 +1195,6 @@
       "areas": "Domaines",
       "sites": "Sites",
       "newIn": "Nouveau : {area}",
-      "review": "Relecture",
       "empty": "Aucun résultat pour « {query} ».",
       "failed": "La recherche n’a pas fonctionné à l’instant.",
       "keyOpen": "Ouvrir",
@@ -1292,7 +1215,7 @@
       "sent": "Envoyé. Cela attend un oui."
     },
     "history": {
-      "ofEntry": "Historique de cette entrée"
+      "ofEntry": "Modifications de cette entrée"
     },
     "why": {
       "link": "Pourquoi pas sur le site web ?",
@@ -1310,7 +1233,7 @@
       "deleteNow": "Supprimer maintenant",
       "deleteNowNamed": "Supprimer maintenant : « {title} »",
       "confirmTitle": "Supprimer « {title} » définitivement ?",
-      "confirmBody": "Vous ne pourrez plus la restaurer ensuite. L’historique montre encore les versions antérieures pendant un an au plus.",
+      "confirmBody": "Vous ne pourrez plus la restaurer ensuite. Les versions antérieures restent sous Modifications pendant un an au plus.",
       "confirm": "Supprimer définitivement",
       "keeps": "Les entrées supprimées restent 30 jours tant que la corbeille ne contient pas plus de {limit}. Quand elle est pleine, les plus anciennes partent en premier.",
       "usedIn": "Ces entrées l’utilisent encore. Elle manquera à ces endroits sur le site web :"
@@ -1467,6 +1390,7 @@
     "copiedThis": "Repris de la semaine du {days} : modifiez ce qui change cette semaine.",
     "copiedNext": "Repris de la semaine du {days} : modifiez ce qui change la semaine prochaine.",
     "draft": "Brouillon, pas encore sur le site",
+    "planned": "Prévu pour {day}. Il passe en ligne ce jour-là de lui-même.",
     "publishThis": "Publier pour cette semaine",
     "publishNext": "Publier pour la semaine prochaine",
     "sendThis": "Envoyer cette semaine",
@@ -1505,7 +1429,7 @@
     "waiting": {
       "label": "Vous attend",
       "more": "{count} de plus",
-      "inHistory": "Voir dans l’historique",
+      "inHistory": "Voir dans Modifications",
       "open": "Ouvrir"
     },
     "due": {
@@ -1532,5 +1456,97 @@
     "invalid": "Ce code n’est pas valide. Recommencez dans le terminal.",
     "limited": "Trop de codes erronés. Attendez 10 minutes, puis réessayez.",
     "noSites": "Vous ne gérez aucun site, vous ne pouvez donc pas connecter de site web."
+  },
+  "changes": {
+    "title": "Modifications",
+    "pageTitle": "{site} · Modifications",
+    "lede": "Tout ce qui modifie le site : ce qui attend une personne, ce qui est prévu pour un jour et ce qui est fait.",
+    "entryHeading": "Modifications : {title}",
+    "entryEmpty": "Rien pour cette entrée pour l’instant.",
+    "count": "{count} · {text}",
+    "filter": {
+      "all": "Toutes",
+      "mine": "Seulement les miennes",
+      "ai": "Par l’IA",
+      "label": "Filtre",
+      "entry": "Cette entrée"
+    },
+    "waiting": {
+      "title": "Attend une personne",
+      "lede": "Le site ne change pas tant que personne n’a dit oui.",
+      "empty": "Rien n’attend un oui."
+    },
+    "mark": {
+      "yours": "Attend ton oui",
+      "asked": "Attend un oui"
+    },
+    "planned": {
+      "title": "Prévu pour un jour",
+      "lede": "Le site le fait tout seul.",
+      "empty": "Rien n’est prévu.",
+      "capped": "Seuls les {n} prochains sont affichés.",
+      "showAll": "Afficher les {n}",
+      "online": "« {title} » est mis en ligne",
+      "startsOne": "« {title} » : {fields} change",
+      "startsMany": "« {title} » : {fields} changent",
+      "endsOne": "« {title} » : {fields} redevient comme avant après ce jour",
+      "endsMany": "« {title} » : {fields} redeviennent comme avant après ce jour",
+      "leaves": "« {title} » quitte le site après ce jour",
+      "yearly": "chaque année",
+      "by": "prévu par {name}",
+      "byYou": "prévu par toi"
+    },
+    "done": {
+      "title": "Fait",
+      "lede": "Le plus récent d’abord.",
+      "stopped": "Pas mis en ligne",
+      "entryEmpty": "Pas encore de modifications. Ce qui est enregistré à partir de maintenant apparaît ici."
+    },
+    "approve": "Dire oui",
+    "reject": "Dire non…",
+    "rejectConfirm": "Dire non",
+    "reason": "Pourquoi ? La personne qui a fait la demande le verra.",
+    "stale": "Ne convient plus",
+    "approved": "Vous avez dit oui.",
+    "rejected": "Vous avez dit non.",
+    "sent": "Envoyé. Cela attend un oui du propriétaire.",
+    "diff": {
+      "before": "Avant",
+      "after": "Après",
+      "reordered": "L’ordre a changé",
+      "picture": "Image"
+    },
+    "openEntry": "Ouvrir l’entrée",
+    "gone": "Cette demande a déjà reçu une réponse ou a été retirée.",
+    "onlyReject": "Elle ne convient plus, donc la seule réponse possible est non.",
+    "backToEntry": "Retour à « {title} »",
+    "noMatches": "Aucune modification ne correspond à ce filtre.",
+    "showChanges": "Afficher les modifications",
+    "hideChanges": "Masquer les modifications",
+    "openTrash": "Ouvrir la corbeille",
+    "revert": "Revenir à cette version",
+    "revertConfirm": "Revenir à l’état juste après cette modification ({date}) ? Cela est enregistré comme une nouvelle modification ; vous pouvez donc l’annuler.",
+    "revertChanges": "Cela modifie :",
+    "reverted": "Retour à la version précédente effectué.",
+    "alreadyThere": "C’est déjà la version actuelle.",
+    "waitsForYes": "Attend un oui",
+    "withdraw": "Retirer la demande",
+    "withdrawn": "Demande retirée.",
+    "notApproved": "La réponse a été non",
+    "rejectedBy": "{who} a dit non : « {reason} »",
+    "rejectedByYou": "Vous avez dit non : « {reason} »",
+    "notLiveBecause": "Prévu pour le {when}. {reason}",
+    "undoBlocked": {
+      "changed": "Modifié de nouveau depuis. Revenez plutôt à une version antérieure.",
+      "removed": "Entrée supprimée, restaurez-la d’abord",
+      "schema": "Les champs ont été restructurés depuis"
+    },
+    "loadFailed": "Les modifications n’ont pas pu être chargées. Rechargez la page.",
+    "fix": "Corriger",
+    "approval": "Oui : {who}",
+    "today": "Aujourd’hui",
+    "yesterday": "Hier",
+    "more": "Plus d’actions",
+    "detail": "Avant et après"
   }
 }

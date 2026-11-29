@@ -32,7 +32,7 @@ import { ticketFor } from './uploads'
 /** SPEC 16: 60 calls per minute and key. */
 export const AGENT_RATE_LIMIT = 60
 const KEYS_PER_PERSON = 10
-const PROPOSAL_STATUS = ['open', 'scheduled', 'applied', 'rejected', 'stale', 'withdrawn']
+const PROPOSAL_STATUS = ['open', 'applied', 'rejected', 'stale', 'withdrawn']
 
 // ---- Keys: created, listed and revoked by the person in the platform ("Mit KI verbinden"). ----
 
@@ -357,7 +357,7 @@ export const lookup = internalQuery({
           proposal: p.proposal, status: p.status, sentence: lineFor(p, schema), op: p.op, brick: p.brick, entry: p.entry, via: p.via,
           createdAt: new Date(p.createdAt).toISOString(), reason: p.reason, change: p.change,
         }))
-        const waiting = mine.filter((p) => p.status === 'open' || p.status === 'scheduled').length
+        const waiting = mine.filter((p) => p.status === 'open').length
         return { text: waiting ? `${waiting} proposals wait for approval.` : 'Nothing waits for approval.', result: mine }
       }
     }
@@ -782,8 +782,9 @@ async function importThroughDoor(ctx: MutationCtx, actor: Actor, input: Record<s
         : await createThroughDoor(ctx, actor, { ...rest, ...(publish === undefined ? {} : { publish }) }, `${opId}-${i}`, batch)
       copies.push(...batch.copies.map((copy) => ({ ...copy, item: i })))
       const r = done.result as Record<string, Json>
-      // A draft or an unpublished change is saved but not online (SPEC 15): the answer must not promise the website.
-      const waits = r.pending === true || r.state === 'draft'
+      // A draft or an unpublished change is saved but not online (SPEC 15): the answer must not promise the website. An
+      // add that waits for a yes is a draft too (A2b), but the answer counts it once, as a proposal.
+      const waits = !r.proposal && (r.pending === true || r.state === 'draft')
       results.push({ item: i, op: writes ? 'write' : 'create', ...(r.entry ? { entry: r.entry } : {}), ...(r.proposal ? { proposal: r.proposal } : {}), ...(waits ? { waits: true } : {}), ...(r.studio ? { studio: r.studio } : {}) })
     } catch (error) {
       // The item that failed names itself; Convex rolls back the items before it.

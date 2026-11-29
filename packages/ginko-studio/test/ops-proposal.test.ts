@@ -49,6 +49,15 @@ const paths: [string, string, unknown, () => Promise<unknown>, number][] = [
   ['revertEntry', 'entries.revert', { entry: 'e', change: 'c3' }, () => ops.revertEntry('e', 'c1'), 1],
 ]
 
+// Slice 4, A5. Wrong behaviour caught: the person changed a planned draft, its plan now waits for a yes, and the message
+// still says only "Draft saved", so they think it goes online at its time.
+test('a saved draft whose plan waits for a yes again says so, with the plan\'s time', async () => {
+  mocks.toasts.length = 0
+  mocks.results.set('entries.save', { entry: 'e', rev: 3, change: 'c1', planWaits: Date.UTC(2026, 11, 6, 10) })
+  await ops.saveEntry({ entry: 'e', baseRev: 2, fields: { price: { amount: 950 } }, op: 'o', main: 'de', draft: true, timeZone: 'Europe/Vienna' })
+  expect(mocks.toasts.map((m) => m.text)).toEqual(['Saved. Because you changed the draft, the plan for 6 Dec, 11:00 waits for a yes again.'])
+})
+
 // Wrong behaviour caught (E5): a change for a later day sent for review said only "Sent for approval", so the person
 // could not tell that it is planned for a day and not meant to go online at once.
 test('a change for a later day sent for review names its day', async () => {
@@ -237,6 +246,15 @@ test.each([
   mocks.results.set('entries.create', result)
   await ops.createEntry({ brick: 'b', data: {}, op: 'o', main: 'de', timeZone: 'Europe/Vienna', label: 'Saved.', ...options })
   expect(mocks.toasts.map((t) => t.text)).toEqual([text])
+})
+
+// Slice 4, A2b. Wrong behaviour caught: an add that waits for a yes comes back without its draft, so the form forgets the
+// entry it made and a second Speichern adds another one instead of correcting the draft.
+test('an add sent for review hands back its draft with the request', async () => {
+  mocks.toasts.length = 0
+  mocks.results.set('entries.create', { entry: 'e', rev: 1, state: 'draft', ...proposal })
+  expect(await ops.createEntry({ brick: 'b', data: {}, op: 'o', main: 'de', publish: {} })).toEqual({ proposal: 'p1', entry: 'e', rev: 1 })
+  expect(mocks.toasts.map((m) => m.text)).toEqual(['Sent. It waits for a yes from the owner.'])
 })
 
 // Round Q-19. Wrong behaviour caught: a closure that was in effect, taken back or ended on Today, says "Planned change

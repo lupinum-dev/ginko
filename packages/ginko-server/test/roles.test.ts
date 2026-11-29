@@ -6,7 +6,7 @@ import { collection, defineSite, f, runningPeriod, serializeSchema, todayIn, typ
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { errorOf, giveRole, opId, people, setRoles, setup } from './setup'
+import { approveSeen, errorOf, giveRole, opId, people, setRoles, setup } from './setup'
 
 /** Wednesday 25 November 2026, 11:00 in Vienna: no lunch week of the corpus is this week. */
 const NOW = Date.parse('2026-11-25T10:00:00Z')
@@ -226,9 +226,42 @@ describe('combined rows', () => {
     await cookWith(s, role)
     const own = await draftOf(s, 'cook', 'menu.add')
     const asked = await publish(s, 'menu.add', own) as { proposal?: Id<'proposals'> }
-    if (asked.proposal) await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal })
+    if (asked.proposal) await approveSeen(s, asked.proposal)
     const rev = (await s.t.run((ctx) => ctx.db.get(own)))!.rev
     expect(await outcome(save(s, 'menu.add', { price: { amount: 950 } }, own, rev))).toBe(expected)
+  })
+
+  // Slice 4, A2a. Wrong behaviour caught: after a no to their add, the person cannot delete the draft they made with
+  // the add task (it needed a remove task); or the add task lets them remove an entry that was online or planned, or
+  // one somebody else made.
+  it.each([
+    ['their own draft that was never online', 'own', 'direct'],
+    ['their own entry that was online once', 'ownOnlineOnce', 'refused'],
+    ['their own draft with a plan', 'ownPlanned', 'refused'],
+    ['a draft somebody else made', 'other', 'refused'],
+  ] as const)('the add task removes %s: %s', async (_, which, expected) => {
+    const s = await rolesSetup()
+    await cookWith(s, { withYes: ['menu.add'] })
+    const entry = which === 'other' ? await draftOf(s, 'owner') : await draftOf(s, 'cook', 'menu.add')
+    if (which === 'ownOnlineOnce') {
+      await s.as.owner.mutation(api.entries.publish, { ...SITE, opId: opId(), entry, lifeRev: 1 })
+      await s.as.owner.mutation(api.entries.unpublish, { ...SITE, opId: opId(), entry, lifeRev: 2 })
+    }
+    if (which === 'ownPlanned') await s.as.owner.mutation(api.entries.publish, { ...SITE, opId: opId(), entry, lifeRev: 1, at: Date.now() + 86_400_000 })
+    const lifeRev = (await s.t.run((ctx) => ctx.db.get(entry)))!.lifeRev
+    // The editor learns from the read whether to offer its remove action, and with which task (R2).
+    expect((await s.as.cook.query(api.entries.get, { ...SITE, entry }))?.removeWith).toBe(expected === 'direct' ? 'menu.add' : undefined)
+    expect(await outcome(s.as.cook.mutation(api.entries.remove, { ...SITE, opId: opId(), task: 'menu.add', entry, lifeRev }))).toBe(expected)
+  })
+
+  // Wrong behaviour caught: the person removes their own draft with the add task, and the Undo of that removal (a
+  // restore) is refused because restoring needed a remove task.
+  it('the add task restores the own draft it removed, as an undo', async () => {
+    const s = await rolesSetup()
+    await cookWith(s, { alone: ['menu.add'] })
+    const entry = await draftOf(s, 'cook', 'menu.add')
+    const removed = await s.as.cook.mutation(api.entries.remove, { ...SITE, opId: opId(), task: 'menu.add', entry, lifeRev: 1 }) as { lifeRev: number }
+    expect(await outcome(s.as.cook.mutation(api.entries.restore, { ...SITE, opId: opId(), task: 'menu.add', entry, lifeRev: removed.lifeRev }))).toBe('direct')
   })
 
   // Wrong behaviour caught: a role's yes reaches into drafts, which are not on the website.

@@ -46,30 +46,25 @@ test.each<[string, Record<string, string[] | '*'>, Record<string, number>, Recor
   expect(layout(granted, rows)).toEqual(cards)
 })
 
-const own = (proposal: string, over: Partial<OwnRow> = {}) => ({ proposal, task: 'lunch.thisWeek', via: 'ui', decidedAt: null, at: null, ...over }) as OwnRow
+const own = (proposal: string, over: Partial<OwnRow> = {}) => ({ proposal, task: 'lunch.thisWeek', via: 'ui', decidedAt: null, ...over }) as OwnRow
 const stopped = (entry: string, at: number) => ({ entry, at, brick: 'events' }) as StoppedRow
 const draft = (key: string) => ({ key, text: key, label: key, name: key, area: 'Hinweise', time: '14:20', to: `/s/linde/all/notices/${key}` }) satisfies LocalDraftRow
 const NOW = Date.UTC(2026, 9, 20, 12)
 const DAY = 86_400_000
 
-// Wrong behaviour caught: a rejected proposal ranks under a draft, staff see "Prüfen", a not-live change from weeks ago
-// stays, or the verdict counts a not-live change (information) or each waiting review instead of one tile.
+// Wrong behaviour caught: a rejected proposal ranks under a draft, staff see "Prüfen", or the verdict counts a stopped
+// plan (information) or each waiting review instead of one tile.
 test.each<[string, Parameters<typeof waitingOf>[0], string[], string[], number]>([
-  // A stopped plan (D104) stays however old it is and, like a change that did not go live, is not counted.
-  ['rank: rejected (newest first), review, unsaved, stopped (newest first), not live (newest first)', {
-    manager: true, review: 4, now: NOW,
+  // A stopped plan (D104) stays however old it is and is not counted.
+  ['rank: rejected (newest first), review, unsaved, stopped (newest first)', {
+    manager: true, review: 4,
     rejected: [{ key: 'lunch', p: own('r-old', { decidedAt: NOW - 2 * DAY }) }, { key: 'lunch', p: own('r-new', { decidedAt: NOW - DAY }) }],
     unsaved: [draft('e1'), draft('e2')],
     stopped: [stopped('s-old', NOW - 30 * DAY), stopped('s-new', NOW - DAY)],
-    notLive: [{ key: 'menu', p: own('n-old', { at: NOW - 3 * DAY }) }, { key: 'menu', p: own('n-new', { decidedAt: NOW - DAY }) }],
-  }, [], ['rejected r-new', 'rejected r-old', 'review 4', 'unsaved e1', 'unsaved e2', 'stopped s-new', 'stopped s-old', 'notLive n-new', 'notLive n-old'], 5],
-  ['staff with a count get no review tile', { manager: false, review: 3, now: NOW, rejected: [], unsaved: [], notLive: [] }, [], [], 0],
-  ['a manager with nothing to review gets none', { manager: true, review: 0, now: NOW, rejected: [], unsaved: [], notLive: [] }, [], [], 0],
-  ['not live for more than 7 days is dropped; not live never counts', {
-    manager: true, now: NOW, rejected: [], unsaved: [],
-    notLive: [{ key: 'menu', p: own('n8', { decidedAt: NOW - 8 * DAY }) }, { key: 'menu', p: own('n6', { decidedAt: NOW - 6 * DAY }) }],
-  }, [], ['notLive n6'], 0],
-  ['due areas count once each', { manager: true, review: 2, now: NOW, rejected: [], unsaved: [], notLive: [] }, ['hours', 'lunch'], ['review 2'], 3],
+  }, [], ['rejected r-new', 'rejected r-old', 'review 4', 'unsaved e1', 'unsaved e2', 'stopped s-new', 'stopped s-old'], 5],
+  ['staff with a count get no review tile', { manager: false, review: 3, rejected: [], unsaved: [] }, [], [], 0],
+  ['a manager with nothing to review gets none', { manager: true, review: 0, rejected: [], unsaved: [] }, [], [], 0],
+  ['due areas count once each', { manager: true, review: 2, rejected: [], unsaved: [] }, ['hours', 'lunch'], ['review 2'], 3],
 ])('%s', (_name, input, due, items, count) => {
   const waiting = waitingOf(input)
   expect(waiting.map((x) => `${x.kind} ${x.kind === 'review' ? x.count : x.kind === 'unsaved' ? x.row.key : x.kind === 'stopped' ? x.row.entry : x.p.proposal}`)).toEqual(items)

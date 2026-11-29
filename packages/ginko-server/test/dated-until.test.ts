@@ -432,7 +432,7 @@ describe('moving and ending (state table: Tage ändern, Änderung aufheben, Jetz
     const s = await untilSetup({ withYes: true })
     await s.offer(990, TODAY, '2026-10-31')
     const [row] = await s.dated(s.saibling)
-    expect(await errorOf(s.as.cook.mutation(api.datedChanges.cancel, { site: 'restaurant', opId: opId(), task: 'menu.offer', change: row!._id }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsYesProposeAgain' })
+    expect(await errorOf(s.as.cook.mutation(api.datedChanges.cancel, { site: 'restaurant', opId: opId(), task: 'menu.offer', change: row!._id }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsYesNoRequest' })
     expect(await s.shownPrice(s.saibling)).toBe(990)
   })
 })

@@ -533,8 +533,9 @@ export async function datedRefusal(ctx: QueryCtx, actor: Actor, schema: Schema, 
     mayChange(actor, schema, task, entry, row, step === 'cancel' ? undefined : step.move)
     if (step !== 'cancel' && entry.deletedAt) fail('NOT_FOUND', 'errors.datedNotFound')
     const own = row.by === actor.user.id && !row.shared
-    // A move has no request form, so a person moving their own change reads what works: cancel it, plan it again (R8).
-    if ((step !== 'cancel' || !own) && await needsProposal(ctx, actor, 'save', task, entry.brick, entry)) fail('FORBIDDEN', step !== 'cancel' && own ? 'errors.needsYesMove' : 'errors.needsYesProposeAgain')
+    // Neither a move nor a cancel has a request form: a person moving their own change reads what works (cancel it, plan it
+    // again, R8); one taking away another person's planned values is sent to an owner (B5).
+    if ((step !== 'cancel' || !own) && await needsProposal(ctx, actor, 'save', task, entry.brick, entry)) fail('FORBIDDEN', own ? 'errors.needsYesMove' : 'errors.needsYesNoRequest')
     return undefined
   } catch (error) {
     if (error instanceof ConvexError) return error as ConvexError<Json>

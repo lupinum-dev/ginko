@@ -11,7 +11,7 @@ import type { Data } from '../content'
 import { msg, recorded, type HistoryMsg, type Recorded } from '../history'
 import { dropPending, overlay, pendingOf } from '../pending'
 import { countersOf, NO_PLAN, writeCounters, type Counters } from '../lifecycle'
-import { needsProposal, propose } from '../policy'
+import { answerPublishRequests, needsProposal, propose, withdrawOlderPublish } from '../policy'
 import { translationNotes } from '../translation'
 import { errorKind, mailStopped } from '../stopped'
 import { brokenNewLinks, checkNewLinks, commitEntry } from '../write'
@@ -115,6 +115,7 @@ export async function publishAs(ctx: MutationCtx, actor: Actor, args: ObjectType
 
     const label = labelOf(schema, entry.brick, entry.data as Data)
     if (await needsProposal(ctx, actor, 'publish', args.task, entry.brick, entry)) {
+      await withdrawOlderPublish(ctx, actor, entry._id)
       return await propose(ctx, actor, {
         op: 'publish', brick: entry.brick, entry: entry._id, args: args as unknown as Json, base: { lifeRev: entry.lifeRev },
         before: { state: 'draft' }, after: at === undefined ? { state: 'live' } : { state: 'draft', publishAt: at },
@@ -135,6 +136,8 @@ export async function publishAs(ctx: MutationCtx, actor: Actor, args: ObjectType
         ...recorded(msg('history.scheduled', { title: label, at }), schema), entryRev: entry.rev + 1, contentRev: c.contentRev, at: Date.now(),
       })
     }
+    // Publishing now or planning a time: either is the decider's answer to the open requests to publish this draft (F2).
+    await answerPublishRequests(ctx, actor, entry, change, at ?? 'now')
     await writeCounters(ctx, actor.site._id, c)
     // What the other languages show of the entry that went online now (the Studio's message after publishing, as after a create).
     const translation = at === undefined ? translationNotes(schema, entry.brick, entry, {}, Object.keys(structuralBrick(schema, entry.brick).fields)) : []
@@ -195,6 +198,29 @@ export async function unpublishAs(ctx: MutationCtx, actor: Actor, args: ObjectTy
     }
     return { entry: entry._id, lifeRev: entry.lifeRev + 1, rev: entry.rev + 1, contentRev: c.contentRev, change, state: 'draft' }
   })
+}
+
+/**
+ * A5 (slice 4): a person whose publishing waits for a yes changed a draft that has a plan. The plan becomes that person's
+ * request to publish the draft at the same time, so nothing goes online that nobody who may publish has looked at; a
+ * person who may publish alone keeps the plan (D105). Runs after the save is written; returns the plan's time.
+ */
+export async function planToRequest(ctx: MutationCtx, actor: Actor, id: Id<'entries'>, task: string | undefined, opId: string): Promise<number> {
+  const entry = (await ctx.db.get(id))!
+  const at = entry.publishAt!
+  const schema = actor.site.schema as Schema
+  await cancelJob(ctx, entry)
+  const lifeRev = entry.lifeRev + 1
+  await ctx.db.patch(entry._id, { ...NO_PLAN, lifeRev })
+  const args: ObjectType<typeof publishArgs> = { site: actor.site.slug, opId: `${opId}:plan`, ...(task === undefined ? {} : { task }), entry: entry._id, lifeRev, at }
+  // This request is the person's only one to publish the draft: an older "publish now" would be a second yes for it.
+  await withdrawOlderPublish(ctx, actor, entry._id)
+  await propose(ctx, actor, {
+    op: 'publish', brick: entry.brick, entry: entry._id, args: args as unknown as Json, base: { lifeRev },
+    before: { state: 'draft' }, after: { state: 'draft', publishAt: at },
+    ...recorded(msg('history.publishProposalScheduled', { title: labelOf(schema, entry.brick, entry.data as Data), at }), schema),
+  })
+  return at
 }
 
 export const publishDueArgs = { entry: v.id('entries'), at: v.number() }

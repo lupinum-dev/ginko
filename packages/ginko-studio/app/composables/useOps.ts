@@ -137,7 +137,7 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
   const oneDay = (from: string, timeZone: string | undefined) => timeZone !== undefined && from === todayIn(timeZone)
   /** A write that became a request (SPEC 17); `from`: it is a change for that day, which the message names (E5). */
   const sentForApproval = (from?: string, until?: string, timeZone?: string) => show(
-    from === undefined ? t('review.sent')
+    from === undefined ? t('changes.sent')
     : until === undefined ? t('dated.sentFrom', { day: dayText(from) })
     : until !== from ? t('dated.sentFromUntil', { day: dayText(from), until: dayText(until) })
     : oneDay(from, timeZone) ? t('dated.sentToday') : t('dated.sentOn', { day: dayText(from) }),
@@ -324,10 +324,10 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
     try {
       const result = await revert.mutate({ site: site.value, opId: opId(), task, entry, change })
       if (isProposal(result)) sentForApproval()
-      else if (!('change' in result)) show(t('history.alreadyThere'))
+      else if (!('change' in result)) show(t('changes.alreadyThere'))
       else {
         const made = result.change
-        show(withRestored(`${t('history.reverted')} ${liveText(result)}`, result), { action: { label: t('ops.undo'), run: () => undoChange(made, task) } })
+        show(withRestored(`${t('changes.reverted')} ${liveText(result)}`, result), { action: { label: t('ops.undo'), run: () => undoChange(made, task) } })
       }
     } catch (error) {
       show(opErrorOf(error).message, { tone: 'err' })
@@ -393,6 +393,11 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
           show(result.pending ? t('ops.changesSaved') : t('ops.savedLikeLive'))
           return { proposal: undefined, rev: result.rev }
         }
+        // A5: the person changed a planned draft and may not publish alone, so its plan waits for a yes again.
+        if ('planWaits' in result && result.planWaits !== undefined) {
+          show(t('ops.planWaitsAgain', { day: whenText(result.planWaits, args.timeZone ?? 'UTC', format) }))
+          return { proposal: undefined, rev: result.rev, warnings: warningsOf(result) }
+        }
         // A draft is not on the website, so the message does not promise it (SPEC 15).
         const text = args.draft ? t('ops.draftSaved') : [args.publish ? t('ops.published') : t('ops.saved'), liveText(result), noteOf('translation' in result ? result.translation : undefined, args.main)].filter(Boolean).join(' ')
         show(text, change ? { action: { label: t('ops.undo'), run: () => undoChange(change, args.task) } } : {})
@@ -411,9 +416,13 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
         const days = { days: periodDays({ start: args.period, end: args.end }, language.value, args.timeZone === undefined ? args.period : todayIn(args.timeZone)) }
         if (isProposal(result)) {
           show(t('period.sent', days))
-          return { proposal: result.proposal }
+          // A press that made its week waits as that draft and a request to publish it (A2c).
+          return { proposal: result.proposal, entry: 'entry' in result ? (result.entry as string) : undefined, rev: 'rev' in result ? (result.rev as number) : undefined }
         }
-        show(t('period.published', days))
+        // A press on a planned draft week: the plan waits for a yes again, as the person's request (A5).
+        if ('planWaits' in result && result.planWaits !== undefined) show(t('ops.planWaitsAgain', { day: whenText(result.planWaits, args.timeZone ?? 'UTC', format) }))
+        // A press on a draft week whose request waits saves the draft only (F1): the request stays as it was sent.
+        else show('saved' in result ? t('ops.saved') : t('period.published', days))
         return { proposal: undefined, entry: 'entry' in result ? (result.entry as string) : undefined, rev: 'rev' in result ? (result.rev as number) : undefined }
       } catch (error) {
         throw opErrorOf(error)
@@ -425,7 +434,8 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
         const result = await create.mutate({ site: site.value, opId: args.op, task: args.task, brick: args.brick, data: args.data, publish: args.publish })
         if (isProposal(result)) {
           sentForApproval()
-          return { proposal: result.proposal }
+          // An add that waits for a yes is a draft and a request to publish it (A2b): the form goes on with that draft.
+          return { proposal: result.proposal, entry: 'entry' in result ? (result.entry as string) : undefined, rev: 'rev' in result ? (result.rev as number) : undefined }
         }
         // A new entry is a draft unless asked to publish (SPEC 15); the message says which.
         const lead = args.publish ? t('ops.published') : args.label ?? t('ops.created')

@@ -2,7 +2,7 @@
 import type { Brick, Json } from '@lupinum/ginko'
 import { isDate, validate, isPeriodStart, type Period, type Repeats, type Schema } from '@lupinum/ginko/internal'
 import { v, type ObjectType } from 'convex/values'
-import type { Doc } from '../../_generated/dataModel'
+import type { Doc, Id } from '../../_generated/dataModel'
 import type { MutationCtx } from '../../_generated/server'
 import { checkRev, entryOf, fail, idempotent, type Actor } from '../access'
 import { periodFields, periodOfTask, periodParams, periodStartOf, periodTaskOf, requestPeriod } from '../periods'
@@ -127,7 +127,11 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
 
 /**
  * A press that needs a yes (state E): checked as the write would be, then one request per person, task and period. A
- * second press replaces the person's own waiting one, so the yes never puts older values online.
+ * second press on an online week replaces the person's own waiting one, so the yes never puts older values online.
+ * A week that is a draft is visible work, and saving it needs no yes (A2, F1): the press saves the draft, and the
+ * request is to publish the draft as it is. An open one of this person stays, with its time; otherwise one is made.
+ * A draft with a plan is the exception (A5, D154): the save made the plan this person's request for its time, so that
+ * one waits alone and an older request to publish at once is withdrawn.
  */
 async function askForPeriod(ctx: MutationCtx, actor: Actor, p: { args: PeriodRequest; brickKey: string; brick: Brick; repeats: Repeats; period: Period; entry?: Doc<'entries'> }) {
   const schema = actor.site.schema as Schema
@@ -135,18 +139,42 @@ async function askForPeriod(ctx: MutationCtx, actor: Actor, p: { args: PeriodReq
   const data: Data = { ...before, ...p.args.fields, [p.repeats.start]: p.period.start }
   const { errors } = await validate(schema, p.brickKey, data, { mode: p.entry ? 'patch' : 'create', ...(await lookupsFor(ctx, actor.site._id, p.brick.fields, data)) })
   if (errors.length) fail('INVALID', 'errors.pleaseCheckMarkedFields', undefined, { errors: errors as unknown as Json })
+  const draftWeek = p.entry !== undefined && stateOf(p.entry) === 'draft'
+  // A planned draft week and nothing changed: it goes online at its time by itself, so there is nothing to ask (F1 × A5).
+  if (draftWeek && !Object.keys(p.args.fields).length && p.entry!.publishAt !== undefined) return { entry: p.entry!._id, rev: p.entry!.rev, saved: true as const }
   const own = await ctx.db.query('proposals').withIndex('by_site_author_status_decided', (q) => q.eq('site', actor.site._id).eq('author', actor.user.id).eq('status', 'open')).take(100)
-  for (const old of own) {
-    if (isPeriodRequest(old.args) && old.args.task === p.args.task && old.args.period === p.period.start) await ctx.db.patch(old._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now(), release: undefined })
-  }
+  const mine = own.filter((old) => isPeriodRequest(old.args) && old.args.task === p.args.task && old.args.period === p.period.start)
+  const waiting = draftWeek ? mine.find((old) => old.op === 'publish' && old.entry === p.entry!._id) : undefined
+  for (const old of mine) if (old !== waiting) await ctx.db.patch(old._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
   const roots = Object.keys(p.args.fields)
   const pick = (d: Data) => Object.fromEntries(roots.filter((r) => d[r] !== undefined).map((r) => [r, d[r]!]))
   const request: PeriodRequest = { ...p.args, ...(p.args.seen ? { baseRev: p.args.seen.rev } : {}) }
+  const door: Actor = { ...actor, periodDoor: true, forceProposal: false }
+  // The request to publish a draft week names the draft's state in `seen` and carries no values of its own: the draft
+  // holds them, so a later save of the draft is what the yes puts online (laid over, old values would undo it).
+  const toPublish = (draft: Doc<'entries'>) => ({ ...request, fields: {}, seen: { entry: draft._id, rev: draft.rev, lifeRev: draft.lifeRev }, baseRev: draft.rev }) as unknown as Json
+  const askToPublish = async (draft: Doc<'entries'>) => ({ entry: draft._id, rev: draft.rev, ...await propose(ctx, actor, {
+    op: 'publish', brick: p.brickKey, entry: draft._id, args: toPublish(draft),
+    base: { lifeRev: draft.lifeRev }, before: { state: 'draft' }, after: { state: 'live' },
+    ...recorded(msg('history.publishProposal', { title: labelOf(schema, p.brickKey, draft.data as Data) }), schema),
+  }) })
+  // State E: the week is made as a draft, and the request is to publish it (slice 4, A2c). The yes goes through the door
+  // again with that draft, like a press of state C. The sheet goes on with the draft: its id and rev come back.
   if (!p.entry) {
-    return await propose(ctx, actor, {
-      op: 'create', brick: p.brickKey, args: request as unknown as Json, base: {}, after: data as Json,
-      ...recorded(msg('history.createProposal', { title: labelOf(schema, p.brickKey, data) }), schema),
-    })
+    const made = await createAs(ctx, door, { site: p.args.site, opId: `${p.args.opId}:draft`, task: p.args.task, brick: p.brickKey, data }, { inner: true }) as { entry: Id<'entries'> }
+    return await askToPublish((await ctx.db.get(made.entry))!)
+  }
+  if (draftWeek) {
+    const saved = roots.length ? await saveNow(ctx, door, { site: p.args.site, opId: `${p.args.opId}:draft`, task: p.args.task, entry: p.entry._id, baseRev: p.args.seen!.rev, fields: p.args.fields }) : undefined
+    const draft = (await ctx.db.get(p.entry._id))!
+    // The save made the plan this person's request, which withdrew the waiting one (planToRequest).
+    if (saved && 'planWaits' in saved && saved.planWaits !== undefined) {
+      const planned: { entry: Id<'entries'>; rev: number; planWaits: number } = { entry: draft._id, rev: draft.rev, planWaits: saved.planWaits }
+      return planned
+    }
+    if (!waiting) return await askToPublish(draft)
+    await ctx.db.patch(waiting._id, { args: { ...(waiting.args as Record<string, Json>), ...(toPublish(draft) as Record<string, Json>), opId: (waiting.args as { opId: string }).opId } })
+    return { entry: draft._id, rev: draft.rev, saved: true as const }
   }
   const entry = p.entry
   return await propose(ctx, actor, {

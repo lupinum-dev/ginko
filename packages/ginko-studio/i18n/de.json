@@ -3,9 +3,9 @@
     "claim": "Halte deine Website aktuell.",
     "quick": "Heute",
     "all": "Inhalte",
+    "changes": "Änderungen",
     "review": "Prüfen",
     "files": "Dateien",
-    "history": "Verlauf",
     "team": "Team",
     "ai": "KI",
     "mySites": "Meine Seiten",
@@ -55,7 +55,7 @@
     "language": "Sprache",
     "deleteAccount": {
       "title": "Konto löschen",
-      "text": "Dein Konto, deine Mitgliedschaften und deine Anmeldung werden entfernt. Änderungen von dir bleiben im Verlauf als „Ehemaliges Mitglied“ erhalten.",
+      "text": "Dein Konto, deine Mitgliedschaften und deine Anmeldung werden entfernt. Was du geändert hast, bleibt unter Änderungen stehen, als „Ehemaliges Mitglied“.",
       "button": "Mein Konto löschen"
     },
     "lede": "Wähle eine Seite, um ihre Inhalte zu bearbeiten.",
@@ -307,6 +307,7 @@
     "pending": "Wartet auf ein Ja, gesendet {when}. Wenn du speicherst, ersetzt das deine Anfrage.",
     "pendingStale": "Deine Anfrage (gesendet {when}) passt nicht mehr: Inzwischen hat jemand das geändert. Hier siehst du den aktuellen Stand.",
     "pendingSame": "Wartet auf ein Ja, gesendet {when}. Deine Eingaben sind wieder wie auf der Website: Um die Anfrage zu verwerfen, nimm sie zurück.",
+    "pendingDraft": "Wartet auf ein Ja, gesendet {when}. Die Anfrage gilt für den Entwurf, wie er gerade ist.",
     "reopenProposal": "Deine Anfrage wieder öffnen",
     "shrunk": {
       "text": "„{field}“ ist viel kürzer als vorher: {after} statt {before} Zeichen.",
@@ -439,7 +440,6 @@
       "all": "{site} · Inhalte",
       "team": "{site} · Team",
       "ai": "{site} · Mit KI verbinden",
-      "history": "{site} · Verlauf",
       "area": "{area} · Inhalte"
     },
     "fallback": {
@@ -478,7 +478,6 @@
       "notPublished": "Nicht veröffentlicht",
       "changeStopped": "Änderung nicht übernommen",
       "expired": "Beendet am {date}",
-      "yesFor": "Ja für {when}",
       "changesName": "Änderungen"
     },
     "quick": {
@@ -629,7 +628,7 @@
     },
     "delete": {
       "title": "Seite löschen",
-      "text": "Alle Inhalte, Dateien, der Verlauf und der Zugang von {site} werden 7 Tage nach deiner Bestätigung gelöscht. Bis dahin kannst du abbrechen.",
+      "text": "Alle Inhalte, Dateien, die Liste der Änderungen und der Zugang von {site} werden 7 Tage nach deiner Bestätigung gelöscht. Bis dahin kannst du abbrechen.",
       "confirmLabel": "Zur Bestätigung <slug>{slug}</slug> eingeben",
       "button": "Seite löschen"
     },
@@ -696,7 +695,7 @@
       "copyFailed": "Kopieren ging nicht. Bitte markieren und selbst kopieren.",
       "newKey": "Neuer Schlüssel",
       "forWhich": "Für welchen Assistenten?",
-      "labelHint": "Der Name steht im Verlauf, z. B. „Claude Code“ oder „ChatGPT am Laptop“.",
+      "labelHint": "Der Name steht unter Änderungen, z. B. „Claude Code“ oder „ChatGPT am Laptop“.",
       "createKey": "Schlüssel erstellen",
       "yourKeys": "Deine Schlüssel",
       "noneYet": "Noch keiner.",
@@ -711,8 +710,8 @@
       "how": {
         "title": "So funktioniert es",
         "tasks": "Dein Assistent darf genau das, was du hier darfst, nicht mehr.",
-        "history": "Jede Änderung steht im Verlauf, markiert mit „über KI“, und lässt sich rückgängig machen.",
-        "review": "Braucht eine Änderung ein Ja, wartet sie unter Prüfen, wie deine eigenen.",
+        "history": "Was ein Assistent ändert, steht unter Änderungen, markiert mit „über KI“, und lässt sich rückgängig machen.",
+        "review": "Braucht eine Änderung ein Ja, wartet sie unter Änderungen, wie deine eigenen.",
         "assistants": "Funktioniert mit Assistenten, die MCP unterstützen, zum Beispiel Claude, ChatGPT oder Cursor."
       }
     },
@@ -739,7 +738,6 @@
       "revoked": "Schlüssel „{label}“ widerrufen."
     },
     "history": {
-      "heading": "Verlauf",
       "loadOlder": "Ältere laden"
     },
     "storage": {
@@ -769,7 +767,7 @@
     },
     "backup": {
       "heading": "Sicherung",
-      "lead": "Lädt alle Inhalte (auch Entwürfe und den Papierkorb) und alle Bilder und PDFs als ZIP-Datei. Team, Verlauf und Schlüssel sind nicht dabei.",
+      "lead": "Lädt alle Inhalte (auch Entwürfe und den Papierkorb) und alle Bilder und PDFs als ZIP-Datei. Das Team, die Liste der Änderungen und die Schlüssel sind nicht dabei.",
       "button": "Sicherung herunterladen",
       "size": "{count, plural, one {# Datei} other {# Dateien}}, zusammen {size}.",
       "progress": "Lädt {done} von {total} Dateien …",
@@ -1130,6 +1128,7 @@
   "ops": {
     "saved": "Gespeichert.",
     "draftSaved": "Entwurf gespeichert.",
+    "planWaitsAgain": "Gespeichert. Weil du den Entwurf geändert hast, wartet der Plan für {day} wieder auf ein Ja.",
     "liveHint": "Auf der Website in etwa einer Minute.",
     "liveFrom": "Auf der Website ab {date}.",
     "translation": {
@@ -1179,81 +1178,6 @@
     "changesScheduled": "Änderungen ab {time}.",
     "changesDiscarded": "Änderungen verworfen. Es gilt wieder die Fassung auf der Website."
   },
-  "review": {
-    "title": "{site} · Prüfen",
-    "heading": "Prüfen",
-    "empty": "Nichts wartet auf deine Entscheidung.",
-    "releases": "Releases",
-    "plannedAt": "geplant für {time}",
-    "approveRelease": "Ja zum Release",
-    "releaseBlocked": "Eine Änderung in diesem Release passt nicht mehr, deshalb kann es nicht online gehen. Nimm sie aus dem Release und sag dann erneut Ja.",
-    "removeFromRelease": "Aus Release nehmen",
-    "releaseApproved": "Ja zum Release. Auf der Website in etwa einer Minute.",
-    "approve": "Ja sagen",
-    "reject": "Nein sagen…",
-    "rejectConfirm": "Nein sagen",
-    "reason": "Warum? Das sieht, wer die Änderung angefragt hat.",
-    "mine": "Deine Anfrage",
-    "stale": "Passt nicht mehr",
-    "approved": "Ja gesagt.",
-    "rejected": "Nein gesagt.",
-    "sent": "Gesendet. Es wartet auf ein Ja der Inhaberin oder des Inhabers.",
-    "diff": {
-      "before": "Vorher",
-      "after": "Nachher",
-      "reordered": "Die Reihenfolge wurde geändert",
-      "picture": "Bild"
-    },
-    "countOne": "1 Änderung wartet auf dich.",
-    "countMany": "{count} Änderungen warten auf dich.",
-    "emptyHint": "Wenn jemand aus deinem Team oder eine KI eine Änderung anfragt, steht sie hier, die älteste zuerst.",
-    "queue": "Änderungen zum Prüfen",
-    "openEntry": "Eintrag öffnen",
-    "gone": "Diese Anfrage wurde schon beantwortet oder zurückgenommen.",
-    "onlyReject": "Sie passt nicht mehr, deshalb geht nur noch Nein."
-  },
-  "history": {
-    "filter": {
-      "label": "Filter",
-      "all": "Alle",
-      "mine": "Meine",
-      "ai": "Über KI",
-      "entry": "Dieser Eintrag"
-    },
-    "entryHeading": "Verlauf: {title}",
-    "backToEntry": "Zurück zu „{title}“",
-    "noMatches": "Keine Änderungen für diesen Filter.",
-    "entryEmpty": "Noch keine Änderungen. Was ab jetzt gespeichert wird, steht hier.",
-    "showChanges": "Änderungen anzeigen",
-    "hideChanges": "Änderungen ausblenden",
-    "openTrash": "Papierkorb öffnen",
-    "revert": "Zurück zu dieser Version",
-    "revertConfirm": "Zum Stand direkt nach dieser Änderung ({date}) zurück? Das wird als neue Änderung gespeichert, du kannst es rückgängig machen.",
-    "revertChanges": "Das ändert sich:",
-    "reverted": "Zur früheren Version zurückgegangen.",
-    "alreadyThere": "Das ist schon der aktuelle Stand.",
-    "waiting": "Wartet auf ein Ja",
-    "withdraw": "Anfrage zurücknehmen",
-    "withdrawn": "Anfrage zurückgenommen.",
-    "notApproved": "Die Antwort war Nein",
-    "rejectedBy": "{who} hat Nein gesagt: „{reason}“",
-    "rejectedByYou": "Du hast Nein gesagt: „{reason}“",
-    "notLive": "Nicht live gegangen",
-    "notLiveBecause": "Geplant für {when}. {reason}",
-    "undoBlocked": {
-      "changed": "Danach noch einmal geändert. Geh stattdessen zu einer früheren Version zurück.",
-      "removed": "Eintrag entfernt, erst wiederherstellen",
-      "schema": "Die Felder wurden seither umgebaut"
-    },
-    "loadFailed": "Der Verlauf konnte nicht geladen werden. Bitte die Seite neu laden.",
-    "fix": "Korrigieren",
-    "approval": "Ja: {who}",
-    "today": "Heute",
-    "yesterday": "Gestern",
-    "more": "Weitere Aktionen",
-    "detail": "Änderungen",
-    "detailEmpty": "Wähle bei einer Änderung „Änderungen anzeigen“, dann siehst du hier Vorher und Nachher."
-  },
   "basics": {
     "search": {
       "button": "Suchen …",
@@ -1271,7 +1195,6 @@
       "areas": "Bereiche",
       "sites": "Seiten",
       "newIn": "Neu: {area}",
-      "review": "Prüfen",
       "empty": "Nichts gefunden für „{query}“.",
       "failed": "Die Suche hat gerade nicht geklappt.",
       "keyOpen": "Öffnen",
@@ -1292,7 +1215,7 @@
       "sent": "Gesendet. Es wartet auf ein Ja."
     },
     "history": {
-      "ofEntry": "Verlauf dieses Eintrags"
+      "ofEntry": "Änderungen an diesem Eintrag"
     },
     "why": {
       "link": "Warum nicht auf der Website?",
@@ -1310,7 +1233,7 @@
       "deleteNow": "Jetzt löschen",
       "deleteNowNamed": "Jetzt löschen: „{title}“",
       "confirmTitle": "„{title}“ endgültig löschen?",
-      "confirmBody": "Du kannst den Eintrag danach nicht mehr wiederherstellen. Der Verlauf zeigt frühere Fassungen noch bis zu einem Jahr.",
+      "confirmBody": "Du kannst den Eintrag danach nicht mehr wiederherstellen. Unter Änderungen stehen frühere Fassungen noch bis zu einem Jahr.",
       "confirm": "Endgültig löschen",
       "keeps": "Entfernte Einträge bleiben 30 Tage, solange der Papierkorb nicht mehr als {limit} fasst. Ist er voll, gehen die ältesten zuerst.",
       "usedIn": "Diese Einträge verwenden ihn noch. Dort fehlt er danach auf der Website:"
@@ -1467,6 +1390,7 @@
     "copiedThis": "Aus der Woche vom {days} übernommen. Ändere, was diese Woche anders ist.",
     "copiedNext": "Aus der Woche vom {days} übernommen. Ändere, was nächste Woche anders ist.",
     "draft": "Entwurf, noch nicht auf der Website",
+    "planned": "Geplant für {day}. Geht an dem Tag von selbst online.",
     "publishThis": "Für diese Woche veröffentlichen",
     "publishNext": "Für nächste Woche veröffentlichen",
     "sendThis": "Für diese Woche zur Prüfung senden",
@@ -1505,7 +1429,7 @@
     "waiting": {
       "label": "Wartet auf dich",
       "more": "{count} weitere",
-      "inHistory": "Im Verlauf ansehen",
+      "inHistory": "Unter Änderungen ansehen",
       "open": "Öffnen"
     },
     "due": {
@@ -1532,5 +1456,97 @@
     "invalid": "Dieser Code ist nicht gültig. Starte im Terminal neu.",
     "limited": "Zu viele falsche Codes. Warte 10 Minuten und versuche es dann noch einmal.",
     "noSites": "Du verwaltest keine Seite, darum kannst du keine Website verbinden."
+  },
+  "changes": {
+    "title": "Änderungen",
+    "pageTitle": "{site} · Änderungen",
+    "lede": "Alles, was die Website ändert: was auf eine Person wartet, was für einen Tag geplant ist und was erledigt ist.",
+    "entryHeading": "Änderungen: {title}",
+    "entryEmpty": "Zu diesem Eintrag gibt es noch nichts.",
+    "count": "{count} · {text}",
+    "filter": {
+      "all": "Alle",
+      "mine": "Nur meine",
+      "ai": "Über KI",
+      "label": "Filter",
+      "entry": "Dieser Eintrag"
+    },
+    "waiting": {
+      "title": "Wartet auf eine Person",
+      "lede": "Die Website ändert sich erst, wenn jemand Ja sagt.",
+      "empty": "Nichts wartet auf ein Ja."
+    },
+    "mark": {
+      "yours": "Wartet auf dein Ja",
+      "asked": "Wartet auf ein Ja"
+    },
+    "planned": {
+      "title": "Geplant für einen Tag",
+      "lede": "Das macht die Website von selbst.",
+      "empty": "Nichts ist geplant.",
+      "capped": "Es werden nur die nächsten {n} gezeigt.",
+      "showAll": "Alle {n} zeigen",
+      "online": "„{title}“ geht online",
+      "startsOne": "„{title}“: {fields} ändert sich",
+      "startsMany": "„{title}“: {fields} ändern sich",
+      "endsOne": "„{title}“: {fields} gilt nach diesem Tag wieder wie vorher",
+      "endsMany": "„{title}“: {fields} gelten nach diesem Tag wieder wie vorher",
+      "leaves": "„{title}“ verlässt die Website nach diesem Tag",
+      "yearly": "jedes Jahr",
+      "by": "geplant von {name}",
+      "byYou": "geplant von dir"
+    },
+    "done": {
+      "title": "Erledigt",
+      "lede": "Das Neueste zuerst.",
+      "stopped": "Nicht online gegangen",
+      "entryEmpty": "Noch keine Änderungen. Was ab jetzt gespeichert wird, steht hier."
+    },
+    "approve": "Ja sagen",
+    "reject": "Nein sagen…",
+    "rejectConfirm": "Nein sagen",
+    "reason": "Warum? Das sieht, wer die Änderung angefragt hat.",
+    "stale": "Passt nicht mehr",
+    "approved": "Ja gesagt.",
+    "rejected": "Nein gesagt.",
+    "sent": "Gesendet. Es wartet auf ein Ja der Inhaberin oder des Inhabers.",
+    "diff": {
+      "before": "Vorher",
+      "after": "Nachher",
+      "reordered": "Die Reihenfolge wurde geändert",
+      "picture": "Bild"
+    },
+    "openEntry": "Eintrag öffnen",
+    "gone": "Diese Anfrage wurde schon beantwortet oder zurückgenommen.",
+    "onlyReject": "Sie passt nicht mehr, deshalb geht nur noch Nein.",
+    "backToEntry": "Zurück zu „{title}“",
+    "noMatches": "Keine Änderungen für diesen Filter.",
+    "showChanges": "Änderungen anzeigen",
+    "hideChanges": "Änderungen ausblenden",
+    "openTrash": "Papierkorb öffnen",
+    "revert": "Zurück zu dieser Version",
+    "revertConfirm": "Zum Stand direkt nach dieser Änderung ({date}) zurück? Das wird als neue Änderung gespeichert, du kannst es rückgängig machen.",
+    "revertChanges": "Das ändert sich:",
+    "reverted": "Zur früheren Version zurückgegangen.",
+    "alreadyThere": "Das ist schon der aktuelle Stand.",
+    "waitsForYes": "Wartet auf ein Ja",
+    "withdraw": "Anfrage zurücknehmen",
+    "withdrawn": "Anfrage zurückgenommen.",
+    "notApproved": "Die Antwort war Nein",
+    "rejectedBy": "{who} hat Nein gesagt: „{reason}“",
+    "rejectedByYou": "Du hast Nein gesagt: „{reason}“",
+    "notLiveBecause": "Geplant für {when}. {reason}",
+    "undoBlocked": {
+      "changed": "Danach noch einmal geändert. Geh stattdessen zu einer früheren Version zurück.",
+      "removed": "Eintrag entfernt, erst wiederherstellen",
+      "schema": "Die Felder wurden seither umgebaut"
+    },
+    "loadFailed": "Die Änderungen konnten nicht geladen werden. Bitte die Seite neu laden.",
+    "fix": "Korrigieren",
+    "approval": "Ja: {who}",
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "more": "Weitere Aktionen",
+    "detail": "Vorher und Nachher"
   }
 }

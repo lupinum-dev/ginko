@@ -107,6 +107,7 @@
     "versionInvalid": "Die Versionsangabe ist ungültig.",
     "needsYesProposeAgain": "Das braucht hier ein Ja. Stell stattdessen eine Anfrage.",
     "needsYesMove": "Verschieben braucht hier ein Ja, und dafür gibt es keine Anfrage. Hebe deine Änderung auf und plane sie für den neuen Tag neu.",
+    "needsYesNoRequest": "Das braucht hier ein Ja, und dafür gibt es keine Anfrage. Bitte einen Inhaber darum.",
     "agentUndoNeedsReview": "Diese Website prüft Änderungen der KI, darum geht Rückgängig hier nicht. Frag mit ginko_revert die frühere Version an.",
     "proposalTooLarge": "Diese Anfrage ist zu groß.",
     "tooManyOpenProposals": "Es warten schon {openMax} Anfragen auf ein Ja. Bitte warte, bis einige beantwortet sind.",
@@ -120,18 +121,10 @@
     "ownersOnly": "Das dürfen nur Inhaber.",
     "cannotApproveOwnProposal": "Zu deiner eigenen Anfrage kannst du nicht Ja sagen.",
     "proposalNotFound": "Diese Anfrage gibt es nicht.",
-    "releaseNotFound": "Diesen Release gibt es nicht.",
     "proposalNoLongerOpen": "Diese Anfrage ist nicht mehr offen.",
-    "proposalInReleaseApproveRelease": "Diese Anfrage gehört zu einem Release. Sag Ja zum Release.",
+    "draftChangedLookAgain": "Der Entwurf wurde gerade geändert. Sieh ihn dir noch einmal an.",
     "reasonOneSentence": "Bitte nenne den Grund in einem Satz (höchstens {reasonMax} Zeichen).",
     "onlyProposerCanWithdraw": "Nur wer gefragt hat, kann die Anfrage zurücknehmen.",
-    "nameLength1ToMax": "Der Name braucht 1 bis {nameMax} Zeichen.",
-    "releaseNoLongerOpen": "Dieser Release ist nicht mehr offen.",
-    "proposalInOtherRelease": "Diese Anfrage gehört schon zu einem anderen Release.",
-    "releaseTooManyProposals": "Ein Release hat höchstens {releaseMax} Anfragen.",
-    "proposalNotInRelease": "Diese Anfrage gehört nicht zu diesem Release.",
-    "releaseEmpty": "Der Release ist leer.",
-    "proposalNoLongerFitsRelease": "Eine Anfrage passt nicht mehr. Der Release wurde nicht angewendet.",
     "ownersAndAdminsOnly": "Das dürfen nur Owner und Admins.",
     "reloadKeyMissing": "Der Schlüssel zum Neuladen fehlt. Bitte einen Admin bitten, ihn zu setzen.",
     "onlyOwnersAdminsManageKeys": "Nur Besitzer und Admins dürfen Schlüssel verwalten.",
@@ -414,21 +407,26 @@
       "viaAi": "(über KI: {ai})",
       "viaAiUnnamed": "(über KI)"
     },
-    "notLive": {
-      "subject": "Nicht live gegangen: eine geplante Änderung für {site}",
-      "text": "Hallo,\n\neine Änderung, die du für „{site}“ geplant hast, ist nicht live gegangen, weil sie nicht mehr passt:\n\n{what}\n\nDen Grund findest du im Verlauf: {path}\n"
-    },
     "stopped": {
       "subject": "„{title}“ ging nicht online",
-      "text": "Hallo,\n\ndein Eintrag war für {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm} Uhr}} geplant. Er ging nicht online, weil {because}\n\nDem Eintrag ist nichts passiert. Korrigiere ihn, dann veröffentliche ihn oder gib ihm einen neuen Tag.\n\nEintrag öffnen: {path}\n"
+      "text": "Hallo,\n\ndein Eintrag war für {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm} Uhr}} geplant. Er ging nicht online, weil {because}\n\nDem Eintrag ist nichts passiert. Korrigiere ihn, dann veröffentliche ihn oder gib ihm einen neuen Tag.\n\nEintrag öffnen: {path}\n",
+      "asked": "Hallo,\n\n„{title}“ war auf deine Anfrage für {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm} Uhr}} geplant. Der Eintrag ging nicht online, weil {because}\n\nDem Eintrag ist nichts passiert.{fix, select, yes { Korrigiere ihn und sende ihn noch einmal zur Prüfung.\n\nEintrag öffnen: {path}} other {}}\n"
     },
     "rejected": {
       "subject": "Nein zu deiner Änderung für {site}",
       "text": "Hallo,\n\ndeine Änderung für „{site}“ hat ein Nein bekommen:\n\n{what}\n\nGrund: „{reason}“\n\nKorrigieren: {path}\n"
     },
+    "approved": {
+      "subject": "Ja zu deiner Änderung für {site}",
+      "text": "Hallo,\n\n{who} hat Ja gesagt zu deiner Änderung für „{site}“:\n\n{what}\n\n{when, select, none {} other {{when}\n\n}}Ansehen: {path}\n",
+      "now": "Das gilt ab jetzt auf der Website.",
+      "at": "Das gilt ab {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm} Uhr}} auf der Website.",
+      "day": "Das gilt ab {day, date, ::EEEEdMMMM} auf der Website."
+    },
     "stoppedChange": {
       "subject": "Geplante Änderung an „{title}“ wurde nicht übernommen",
-      "text": "Hallo,\n\nfür deinen Eintrag war ab {day, date, ::EEEEdMMMM} eine Änderung geplant: {fields}. Sie wurde nicht übernommen, weil {because}\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte. Korrigiere die Änderung und gib ihr einen neuen Tag, oder streiche sie.\n\nEintrag öffnen: {path}\n"
+      "text": "Hallo,\n\nfür deinen Eintrag war ab {day, date, ::EEEEdMMMM} eine Änderung geplant: {fields}. Sie wurde nicht übernommen, weil {because}\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte. Korrigiere die Änderung und gib ihr einen neuen Tag, oder streiche sie.\n\nEintrag öffnen: {path}\n",
+      "asked": "Hallo,\n\nfür „{title}“ war ab {day, date, ::EEEEdMMMM} eine Änderung geplant: {fields}. Sie wurde nicht übernommen, weil {because}\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte.{fix, select, yes { Plane die Änderung neu; sie braucht dann wieder ein Ja.\n\nEintrag öffnen: {path}} other {}}\n"
     }
   },
   "stopped": {

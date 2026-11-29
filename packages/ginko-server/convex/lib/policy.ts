@@ -8,6 +8,7 @@ import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import { fail, type Actor } from './access'
 import { rootOf } from './content'
+import { mailApproved, type Shows } from './approved'
 import type { Recorded } from './history'
 
 export type ProposalOp = Doc<'proposals'>['op']
@@ -160,7 +161,56 @@ async function withdrawReplaced(ctx: MutationCtx, actor: Actor, entry: Id<'entri
     if (old.op !== 'save' || old.entry !== entry || old.via !== via) continue
     const was = scopeOf(schema, old.args)
     if (was.task !== now.task || was.locale !== now.locale || [...was.roots].some((r) => !now.roots.has(r))) continue
-    await ctx.db.patch(old._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now(), release: undefined })
+    await ctx.db.patch(old._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
+  }
+}
+
+/** Approvers are owners and admins. Staff reads and proposes, never decides. */
+export const isApprover = (actor: Actor) => actor.role !== 'staff'
+
+/** Nobody approves their own proposal, except one made by their own agent key: that is "show me first". */
+export const isOwnProposal = (actor: Actor, p: Doc<'proposals'>) => p.author === actor.user.id && p.via !== 'agent'
+
+/**
+ * A proposal decided with a yes and carried out: by `approve`, or by a direct publish or plan of the draft it asks for
+ * (F2). The asker is told (B4), with `shows`: from when the website shows it.
+ */
+export async function markApplied(ctx: MutationCtx, p: Doc<'proposals'>, by: string, change: Id<'changes'> | undefined, shows: Shows) {
+  await ctx.db.patch(p._id, { status: 'applied', decidedBy: by, decidedAt: Date.now(), ...(change ? { change } : {}) })
+  await mailApproved(ctx, p, by, shows)
+}
+
+/**
+ * What a member may do now with an entry of `brick` through `op`: do it alone, change it and ask for a yes, or neither
+ * (no task that writes it). The mails about a stopped plan or change say only what the reader can do (B4).
+ */
+export async function rightsOf(ctx: QueryCtx, actor: Actor, op: 'publish' | 'save', brick: string, entry: Pick<Doc<'entries'>, 'state'>): Promise<'alone' | 'withYes' | 'none'> {
+  if (isApprover(actor)) return 'alone'
+  if (!heldTasks(actor, brick).some(writes)) return 'none'
+  return (await needsProposal(ctx, actor, op, undefined, brick, entry)) ? 'withYes' : 'alone'
+}
+
+/**
+ * A person who may say yes publishes a draft themselves, now or with a plan (F2): the open requests to publish that draft
+ * are answered by it, as if they had said yes. Only requests on the living draft (op 'publish'); a snapshot request (a save, also a period
+ * one on an online week) is not what went online and keeps its own pins. The history row stays the publish's own.
+ */
+export async function answerPublishRequests(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, change: Id<'changes'>, shows: Shows) {
+  if (!isApprover(actor) || actor.agentKey || actor.approvedBy !== undefined) return
+  const open = await ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', actor.site._id).eq('status', 'open').eq('brick', entry.brick)).take(OPEN_MAX)
+  for (const p of open) if (p.entry === entry._id && p.op === 'publish' && !isOwnProposal(actor, p)) await markApplied(ctx, p, actor.user.id, change, shows)
+}
+
+/**
+ * A person asks again to publish the same draft (a second press, another time, or the plan that A5 turns into their
+ * request): their older open publish requests of that entry are withdrawn, as a newer save withdraws an older one, so
+ * the owner decides once and the asker gets one yes (slice 4, R1, round T3).
+ */
+export async function withdrawOlderPublish(ctx: MutationCtx, actor: Actor, entry: Id<'entries'>) {
+  const via = actor.agentKey ? 'agent' : 'ui'
+  const open = await ctx.db.query('proposals').withIndex('by_site_author_status_decided', (q) => q.eq('site', actor.site._id).eq('author', actor.user.id).eq('status', 'open')).take(OPEN_MAX)
+  for (const old of open) {
+    if (old.op === 'publish' && old.entry === entry && old.via === via) await ctx.db.patch(old._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
   }
 }
 

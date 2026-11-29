@@ -9,7 +9,9 @@ import { knownSiteOrigin, mailAvailable, queueMail } from '../mail'
 import type { StopReason } from '../schema'
 import { rootOf } from './content'
 import { historyText, msg, type HistoryMsg } from './history'
+import { memberOf } from './access'
 import { localeOfUser } from './i18n'
+import { rightsOf } from './policy'
 
 /** Quotes around a field's label, as each language writes them; another language gets the English ones. */
 const QUOTES: Record<string, [string, string]> = { de: ['„', '“'], en: ['“', '”'], es: ['“', '”'], fr: ['« ', ' »'] }
@@ -82,31 +84,63 @@ export function stoppedChangeLines(schema: Schema, change: StoppedChange): { tit
 export const stoppedBecause = (schema: Schema, brickKey: string, reason: StopReason) => causeOf(schema, brickKey, reason, 'because', 'change')
 
 /**
- * Tells the planner, while that person is still a member of the site, and the owners that a plan stopped, each in their
- * language, with a link that opens the entry. Without mail set up, Today's row is the only sign.
+ * Tells the planner and the people whose request the plan answered (F2), while they are members of the site, and the
+ * owners that a plan stopped, each in their language, with a link that opens the entry. A reader who may publish the
+ * entry is asked to fix and publish it; one who needs a yes, to correct it and send it again; one who may not change it
+ * gets no step (B4). Without mail set up, Today's row is the only sign.
  */
 export async function mailStopped(ctx: MutationCtx, site: Doc<'sites'>, entry: Stopped & Pick<Doc<'entries'>, '_id'>) {
   const schema = site.schema as Schema
-  await mailOwnersAnd(ctx, site, entry.stopped.by, entry, (locale, path) => ({
+  const because = causeOf(schema, entry.brick, entry.stopped.reason, 'because', 'plan')
+  await mailOwnersAnd(ctx, site, [entry.stopped.by, ...await askersOfPlan(ctx, site, entry._id)], entry, 'publish', (locale, path, may) => ({
     subject: historyText(msg('mail.stopped.subject', { title: entry.title }), locale, schema),
-    text: historyText(msg('mail.stopped.text', { at: entry.stopped.at, because: causeOf(schema, entry.brick, entry.stopped.reason, 'because', 'plan'), path }), locale, schema),
+    text: historyText(may === 'alone'
+      ? msg('mail.stopped.text', { at: entry.stopped.at, because, path })
+      : msg('mail.stopped.asked', { title: entry.title, at: entry.stopped.at, because, fix: may === 'withYes' ? 'yes' : 'no', path }), locale, schema),
   }))
+}
+
+/** A mutation runs at most a second (Convex's limit): its writes fall within that time after the plan's change. */
+const MUTATION_SPAN = 1_000
+
+/**
+ * The authors of the requests a person who may decide answered with a plan of the entry (F2: `answerPublishRequests`):
+ * every plan since the entry was last online (its last 'publish' change) or made. A plan moved to a new time answers
+ * nothing new, so the askers of the first plan are still the people waiting for it.
+ */
+async function askersOfPlan(ctx: MutationCtx, site: Doc<'sites'>, entry: Doc<'entries'>['_id']): Promise<string[]> {
+  const askers = new Set<string>()
+  for await (const step of ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', entry)).order('desc')) {
+    if (step.kind === 'publish') break
+    if (step.kind !== 'schedule') continue
+    // They were marked applied in the plan's own write, so within that mutation.
+    const answered = await ctx.db.query('proposals').withIndex('by_site_status_decided', (q) => q.eq('site', site._id).eq('status', 'applied').gte('decidedAt', step.at).lte('decidedAt', step.at + MUTATION_SPAN)).take(100)
+    for (const p of answered) if (p.change === step._id) askers.add(p.author)
+  }
+  return [...askers]
 }
 
 /** `mailStopped` for a dated change that did not take effect (D127): to the person who made it and the owners. */
 export async function mailStoppedChange(ctx: MutationCtx, site: Doc<'sites'>, entry: Pick<Doc<'entries'>, '_id' | 'brick'>, by: string | undefined, change: StoppedChange) {
   const schema = site.schema as Schema
-  await mailOwnersAnd(ctx, site, by, entry, (locale, path) => ({
+  const words = { title: change.title, day: change.day, fields: quotedFields(schema, change.brick, change.fields).fields, because: causeOf(schema, change.brick, change.reason, 'because', 'change') }
+  await mailOwnersAnd(ctx, site, [by], entry, 'save', (locale, path, may) => ({
     subject: historyText(msg('mail.stoppedChange.subject', { title: change.title }), locale, schema),
-    text: historyText(msg('mail.stoppedChange.text', { day: change.day, fields: quotedFields(schema, change.brick, change.fields).fields, because: causeOf(schema, change.brick, change.reason, 'because', 'change'), path }), locale, schema),
+    text: historyText(may === 'alone'
+      ? msg('mail.stoppedChange.text', { ...words, path })
+      : msg('mail.stoppedChange.asked', { ...words, fix: may === 'withYes' ? 'yes' : 'no', path }), locale, schema),
   }))
 }
 
 /**
- * Mails the owners and `by` (while a member) in their language, with a link that opens the entry. Without mail set up,
- * or without the Studio's address for the link, nobody gets one and Today's row is the sign.
+ * Mails the owners and `others` (while members) in their language, with a link that opens the entry; `words` gets what
+ * the reader may do with the entry through `op` now. Without mail set up, or without the Studio's address for the link,
+ * nobody gets one and Today's row is the sign.
  */
-async function mailOwnersAnd(ctx: MutationCtx, site: Doc<'sites'>, by: string | undefined, entry: Pick<Doc<'entries'>, '_id' | 'brick'>, words: (locale: string, path: string) => { subject: string; text: string }) {
+async function mailOwnersAnd(
+  ctx: MutationCtx, site: Doc<'sites'>, others: (string | undefined)[], entry: Pick<Doc<'entries'>, '_id' | 'brick'>, op: 'publish' | 'save',
+  words: (locale: string, path: string, may: 'alone' | 'withYes' | 'none') => { subject: string; text: string },
+) {
   if (!mailAvailable()) return
   const origin = knownSiteOrigin()
   if (!origin) {
@@ -115,11 +149,14 @@ async function mailOwnersAnd(ctx: MutationCtx, site: Doc<'sites'>, by: string | 
   }
   const members = await ctx.db.query('memberships').withIndex('by_site', (q) => q.eq('site', site._id)).collect()
   const path = `${origin}/s/${site.slug}/all/${entry.brick}/${entry._id}`
+  const stored = await ctx.db.get(entry._id)
   // Every read and every text first, then the queue: a read that throws queues no mail at all, never some of them.
   const mails: { to: string; subject: string; text: string }[] = []
   for (const member of members) {
-    if (!member.email || (member.role !== 'owner' && member.user !== by)) continue
-    mails.push({ to: member.email, ...words(await localeOfUser(ctx, member.user), path) })
+    if (!member.email || (member.role !== 'owner' && !others.includes(member.user))) continue
+    const reader = member.role === 'owner' ? undefined : await memberOf(ctx, site, { id: member.user })
+    const may = reader === undefined ? 'alone' : reader ? await rightsOf(ctx, reader, op, entry.brick, stored ?? { state: 'draft' }) : 'none'
+    mails.push({ to: member.email, ...words(await localeOfUser(ctx, member.user), path, may) })
   }
   for (const mail of mails) await queueMail(ctx, 'stopped', mail)
 }

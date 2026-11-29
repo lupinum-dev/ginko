@@ -34,8 +34,8 @@ const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0
 
 <template>
   <div :style="{ width: '100%', height: '100%', display: 'flex', position: 'relative', backgroundColor: rgb, color: ink }">
-    <img v-if="image" :src="image" :style="{ position: 'absolute', right: '0px', top: '0px', width: '760px', height: '630px', objectFit: 'cover' }">
-    <div v-if="image" :style="{ position: 'absolute', right: '0px', top: '0px', width: '760px', height: '630px', backgroundImage: `linear-gradient(90deg, ${rgb} 0%, ${rgb}cc 30%, ${rgb}00 75%)` }" />
+    <img v-if="image" :src="image" :style="{ position: 'absolute', right: '0px', top: '0px', width: '760px', height: '100%', objectFit: 'cover' }">
+    <div v-if="image" :style="{ position: 'absolute', right: '0px', top: '0px', width: '760px', height: '100%', backgroundImage: `linear-gradient(90deg, ${rgb} 0%, ${rgb}cc 30%, ${rgb}00 75%)` }" />
     <img v-else-if="logo" :src="logo" :style="{ position: 'absolute', right: '-110px', bottom: '-150px', width: '620px', height: '620px', objectFit: 'contain', opacity: 0.14 }">
     <div :style="{ position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: image ? '700px' : '1060px', padding: '64px 0 56px 72px' }">
       <div :style="{ display: 'flex', alignItems: 'center' }">
