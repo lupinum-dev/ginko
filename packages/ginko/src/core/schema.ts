@@ -231,9 +231,17 @@ function refsOf(fields: Fields, at: string): [string, Extract<Field, { type: 're
     field.type === 'ref' ? [[`${at}.${name}`, field]] : isTable(field) ? refsOf(field.of, `${at}.${name}`) : [])
 }
 
-/** The schema the platform stores: without file bricks, which only the site's build reads (CONTENT.md). */
+/**
+ * The schema the platform stores: without file bricks, which only the site's build reads (CONTENT.md). A role item on
+ * such a brick (`brick` or `brick.task`) is left out with it: it does nothing until the brick is in the Studio, like a
+ * task of a file brick (review R1). The role stays, also with no item left; `checkSite` on the whole model still
+ * refuses an item that names no brick.
+ */
 export function platformSchema(schema: Schema): Schema {
-  return { ...schema, bricks: Object.fromEntries(Object.entries(schema.bricks).filter(([, brick]) => brick.source !== 'files')) }
+  const inFiles = (item: string) => schema.bricks[item.split('.')[0]!]?.source === 'files'
+  const kept = (items: readonly string[]) => items.filter((item) => !inFiles(item))
+  const roles = schema.roles && Object.fromEntries(Object.entries(schema.roles).map(([key, role]) => [key, { ...role, alone: kept(role.alone), withYes: kept(role.withYes) }]))
+  return { ...schema, bricks: Object.fromEntries(Object.entries(schema.bricks).filter(([, brick]) => brick.source !== 'files')), ...(roles ? { roles } : {}) }
 }
 
 /** Entries of bricks or fields in config order (`pos`), for anything that shows them in sequence. */

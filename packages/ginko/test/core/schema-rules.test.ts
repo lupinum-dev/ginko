@@ -759,6 +759,16 @@ describe('roles (slice 2)', () => {
     expect(checkSchema(schema, statusRules)).toEqual(problems)
   })
 
+  // Review R1. Wrong behaviour caught: the platform model keeps role items on bricks that live in files, so a site whose
+  // roles name such bricks is refused at its first push; or it drops a role that is left with no item, or an item on a
+  // Studio brick.
+  it('the platform model leaves out the items on bricks that live in files, in both forms, and keeps every role', () => {
+    const schema = withRoles({ kitchen: role(['menu', 'lunch.thisWeek'], ['menu.price']), service: role(['menu.soldOut']) })
+    schema.bricks.menu!.source = 'files'
+    expect(platformSchema(schema).roles).toEqual({ kitchen: role(['lunch.thisWeek']), service: role() })
+    expect(checkSchema(platformSchema(schema), statusRules)).toEqual([])
+  })
+
   // Wrong behaviour caught: a role written without one of its lists is stored with a hole the server must guess; a
   // site without roles gets a `roles` key and so a changed contract.
   it('stores both lists of every role, and no key for a site without roles', () => {
