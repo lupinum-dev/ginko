@@ -17,6 +17,7 @@ import EntryEditor from '../app/components/EntryEditor.vue'
 import PreviewPane from '../app/components/PreviewPane.vue'
 import AppToast from '../app/components/AppToast.vue'
 import { providePanelBar } from '../app/composables/usePageHeader'
+import restaurantTemplate from '../../../templates/restaurant/ginko.config.ts'
 
 const { computed, defineComponent, inject, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } = vue
 Object.entries({ computed, inject, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch, useI18n, useEntryForm }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
@@ -552,6 +553,25 @@ test.each([
   await flushPromises()
   expect(wrapper.get('[role="status"]').text()).toBe(note)
   expect(wrapper.find('button[type="submit"]').exists()).toBe(false)
+})
+
+// The restaurant template's lunch week for a person who holds only "Mittagsmenü dieser Woche" (moved here from the e2e
+// repeats.spec test 4, review of slice 2). Wrong behaviour caught: a period task opens the list's "Neu" (a create
+// right) or the full editor of a week, so the person enters next week past the task.
+test('staff who hold only this week\'s lunch task get no Neu and a week they cannot change, with no Speichern or Veröffentlichen', async () => {
+  const lunchSchema = serializeSchema(restaurantTemplate)
+  const brick = lunchSchema.bricks.lunch!
+  const { tasksFor } = allAccess({ isManager: ref(false), bricks: ref([['lunch', brick]]), may: (_: string, task: { id: string }) => task.id === 'thisWeek', needsYes: () => false } as never)
+  const entry = { _id: 'w1', brick: 'lunch', kind: 'item' as const, order: 0, data: { weekOf: '2026-11-23' }, rev: 1, fieldRevs: {}, lifeRev: 1, prints: {}, state: 'live' as const }
+  const tasks = tasksFor('lunch', brick, entry)
+  expect(tasks).toMatchObject({ create: undefined, save: undefined })
+  const wrapper = mount(EntryEditor, {
+    props: { site: { slug: 'restaurant', url: 'https://restaurant.test', previewOrigins: [], schemaRev: 1, contentRev: 1, name: 'Restaurant' }, schema: lunchSchema, brickKey: 'lunch', brick, entry, tasks, canRemove: false },
+    global: { stubs: { EntryFields: true, PreviewPane: true, NuxtLink: true } },
+  })
+  await flushPromises()
+  expect(wrapper.get('[role="status"]').text()).toBe('Diesen Eintrag kannst du nicht ändern. Deine Rechte in „Mittagsmenü“: Mittagsmenü dieser Woche. Muss hier etwas geändert werden, frag die Person, die dich eingeladen hat.')
+  expect(wrapper.findAll('button').map((b) => b.text()).filter((text) => /veröffentlichen|speichern/i.test(text))).toEqual([])
 })
 
 // Wrong behaviour caught: on an entry they created, staff who also hold an edit task saved every change through the

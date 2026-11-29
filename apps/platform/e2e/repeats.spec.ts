@@ -147,25 +147,9 @@ test('3. two people enter the same week: one entry, and the second keeps the typ
   await expect.poll(() => dishesOnSite(browser, ['Kaspressknödelsuppe']), { timeout: 60_000 }).toEqual([true])
 })
 
-// Browser test 4. Wrong behaviour caught: the grant for this week opens a door to next week's entry (a Today button,
-// "Neu" in the list, or a form on the entry). The direct server calls are refused in the server tests (periods.test.ts,
-// "number 3 and the bold rows").
-test('4. a person with only "Mittagsmenü dieser Woche" is not offered next week\'s entry', async ({ browser, viewport, baseURL }) => {
-  const owner = await pageAs(browser, 'owner', viewport, baseURL)
-  await enterNextWeek(owner.page, 'Kürbisrisotto')
-  await owner.context.close()
-
-  const cook = await pageAs(browser, 'cook', viewport, baseURL)
-  await openQuick(cook.page)
-  await expect(cook.page.getByRole('button', { name: 'Mittagsmenü dieser Woche' })).toBeVisible()
-  await expect(cook.page.getByRole('button', { name: 'Nächste Woche eintragen' })).toHaveCount(0)
-  await cook.page.goto('/s/restaurant/all/lunch', { waitUntil: 'networkidle' })
-  await expect(cook.page.getByRole('link', { name: 'Neu', exact: true })).toHaveCount(0)
-  await cook.page.locator('main ol > li').first().getByRole('link').first().click()
-  await expect(cook.page.getByRole('status').filter({ hasText: 'Diesen Eintrag kannst du nicht ändern.' })).toBeVisible()
-  await expect(cook.page.getByRole('button', { name: /veröffentlichen|Speichern/ })).toHaveCount(0)
-  await cook.context.close()
-})
+// Browser test 4 (a person with only this week's task) is proven without the browser since slice 2 gave the demo's
+// kitchen all of lunch (ruling 10): Today in ginko-studio test/today-status.test.ts, "Neu" and the read-only week in
+// test/entry-editor.test.ts, the server's refusals in ginko-server test/periods.test.ts ("number 3").
 
 // Browser test 5. Wrong behaviour caught: Today does not call the empty running week due, or still calls it due once
 // the week is online.

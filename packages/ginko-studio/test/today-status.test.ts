@@ -9,6 +9,7 @@ import { collection, defineSite, f, single } from '@lupinum/ginko/internal'
 import { serializeSchema, type HoursToday, type StatusLine } from '@lupinum/ginko/internal'
 import { useI18n } from '#imports'
 import QuickPage from '../app/pages/s/[site]/index.vue'
+import restaurantTemplate from '../../../templates/restaurant/ginko.config.ts'
 
 const { computed, defineComponent, h, nextTick, onMounted, reactive, ref, Suspense, watch, watchEffect } = vue
 Object.entries({ computed, nextTick, onMounted, reactive, ref, watch, watchEffect, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
@@ -42,6 +43,9 @@ const schema = serializeSchema(defineSite({
   },
 }))
 
+/** The model useSiteData gives the page and what the person may do; one table below swaps both. */
+let siteSchema = schema
+let may: (brick: string, task: { id: string }) => boolean = () => true
 /** sites.today; undefined while it loads. */
 let states: { brick: string; line: StatusLine | null; due: boolean }[] | undefined = []
 let manager = true
@@ -69,8 +73,8 @@ vi.stubGlobal('useRoute', () => reactive({ path: '/s/linde', query: {} }))
 vi.stubGlobal('useConvexAuth', () => ({ user: ref({ id: 'u1' }) }))
 vi.stubGlobal('useKeptEntry', () => ({ entry: computed(() => undefined), removed: ref(false) }))
 vi.stubGlobal('useSiteData', async () => ({
-  slug: ref('linde'), schema: ref(schema), site: ref({ name: 'Linde' }), main: ref('de'), today: ref(TODAY),
-  isManager: ref(manager), may: () => true, bricks: computed(() => Object.entries(schema.bricks)),
+  slug: ref('linde'), schema: ref(siteSchema), site: ref({ name: 'Linde' }), main: ref('de'), today: ref(TODAY),
+  isManager: ref(manager), may: (brick: string, task: { id: string }) => may(brick, task), bricks: computed(() => Object.entries(siteSchema.bricks)),
 }))
 vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => {
   const name = String(fn)
@@ -346,4 +350,23 @@ test('two stopped changes of one entry are two tiles, keyed by the change', asyn
   expect(wrapper.findComponent({ name: 'TodayWaiting' }).props('tiles').map((tile: { id: string }) => tile.id)).toEqual(['s-c1', 's-c2'])
   wrapper.unmount()
   stopped.value = []
+})
+
+// The restaurant template's lunch brick (gastro preset) on Today for a person who holds some of its period tasks (review
+// of slice 2: the e2e "a person with only this week" went when the demo's kitchen got all of lunch, ruling 10). Wrong
+// behaviour caught: Today offers a period task the person does not hold, or hides one they hold.
+test.each<[string, string[], string[]]>([
+  ['only this week', ['thisWeek'], ['Mittagsmenü dieser Woche']],
+  ['only next week', ['nextWeek'], ['Nächste Woche eintragen']],
+  ['both weeks', ['thisWeek', 'nextWeek'], ['Mittagsmenü dieser Woche', 'Nächste Woche eintragen']],
+])('the lunch card holds the period tasks the person holds: %s', async (_name, held, buttons) => {
+  siteSchema = serializeSchema(restaurantTemplate)
+  may = (brick, task) => brick === 'lunch' && held.includes(task.id)
+  const wrapper = await page()
+  const labels = section(wrapper, 'lunch').findAll('button').map((b) => b.text())
+  expect(labels.filter((label) => ['Mittagsmenü dieser Woche', 'Nächste Woche eintragen'].includes(label))).toEqual(buttons)
+  expect(wrapper.findAll('section[aria-labelledby^="b-"]').map((sec) => sec.attributes('aria-labelledby'))).toEqual(['b-lunch'])
+  wrapper.unmount()
+  siteSchema = schema
+  may = () => true
 })
