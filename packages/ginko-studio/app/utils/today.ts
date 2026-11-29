@@ -9,7 +9,7 @@ import type { Task } from './content'
 
 /** One row of the person's unsaved input that this browser kept (useLocalDraftRows reads them). */
 export interface LocalDraftRow {
-  /** The draft's target: an entry id, `new:<brick>` or `task:<brick>.<task>`. */
+  /** The draft's target: an entry id, `new:<brick>`, `task:<brick>.<task>` or `period:<brick>:<start>`. */
   key: string
   /** "„title“ · time", or "area: new entry · time". */
   text: string
@@ -20,7 +20,7 @@ export interface LocalDraftRow {
   time: string
   /** Where the input was typed: an entry or a new entry in Content… */
   to?: string
-  /** …or a create task's sheet. */
+  /** …or a create task's sheet, or a period task's sheet. */
   task?: { brick: string; task: Task }
 }
 

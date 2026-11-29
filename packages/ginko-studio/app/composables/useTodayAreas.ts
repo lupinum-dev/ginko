@@ -14,7 +14,7 @@ import { shownLabel } from '../utils/labels'
 import { pressable, rowFlags, taskSplit, valuesToday, verdictCount, waitingOf, type OwnRow, type Split } from '../utils/today'
 import { liftOf, todayLine } from '../utils/datedLines'
 import { whenFull } from '../utils/when'
-import { entryIn, repeatsOf } from '../utils/periods'
+import { entryIn, periodOfTask, repeatsOf } from '../utils/periods'
 
 export interface Section {
   key: string
@@ -137,6 +137,11 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     get main() { return s.main.value },
     get bricks() { return openable.value },
     taskOf: createTaskOf,
+    periodTaskOf: (key, start) => {
+      const sec = sections.value.find((x) => x.key === key)
+      const repeats = sec && repeatsOf(sec.brick)
+      return repeats ? sec.tasks.find((t) => t.kind === 'period' && periodOfTask(s.schema.value!, repeats, t, s.today.value).start === start) : undefined
+    },
   })
 
   /**
@@ -359,7 +364,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
 
   /** The areas that need doing, schema order: "Fällig:" links in the verdict. */
   const dueKeys = computed(() => sections.value.filter((sec) => views.value[sec.key]!.due).map((sec) => sec.key))
-  // Planned changes that did not go live stay a week; Convex does not re-run the query as time passes, so the cut is here.
+  // A plan that did not go online stays until someone acts on it (publishes, plans again, removes the entry): no age cut.
   const waiting = computed(() => {
     const keyed = (list: readonly OwnRow[] | undefined) => (list ?? []).flatMap((p) => {
       const sec = sections.value.find((x) => ofSection(x.key)(p))

@@ -93,7 +93,7 @@ vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => {
 async function page(attachTo?: HTMLElement) {
   const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(QuickPage) }) }), {
     attachTo,
-    global: { stubs: { TaskSheet: true, PickSheet: true, I18nT: { props: ['k'], template: '<span :data-k="k" />' }, NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
+    global: { stubs: { TaskSheet: { props: ['brickKey', 'task', 'period'], template: '<div data-test="sheet" :data-brick="brickKey" :data-task="task.id" :data-period="period?.start" />' }, PickSheet: true, I18nT: { props: ['k'], template: '<span :data-k="k" />' }, NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
   })
   await flushPromises()
   return wrapper
@@ -165,6 +165,26 @@ test.each([[true], [false]])('a card fills only its first task; due: %s shows as
   expect(events.findAll('[data-slot="badge"]').some((b) => b.text() === 'Fällig')).toBe(due)
   expect(section(wrapper, 'hours').get('button[data-slot="button"]').attributes('data-variant')).toBe('default')
   wrapper.unmount()
+})
+
+// Wrong behaviour caught: unsaved input of a week's sheet (`period:<brick>:<start>`) links to Content with that key as
+// an entry id, a page that does not exist. The row opens the sheet of that week.
+test('unsaved input of a week opens that week\'s sheet', async () => {
+  const key = 'ginko:draft:v1:linde:u1:period:lunch:2026-10-12'
+  localStorage.setItem(key, JSON.stringify({ v: 1, savedAt: Date.now(), baseRev: 0, locale: 'de', fields: { dishes: 'Suppe' }, brick: 'lunch' }))
+  states = []
+  const wrapper = await page()
+  const tile = wrapper.get('li[data-test="unsaved"]')
+  expect(tile.find('a').exists()).toBe(false)
+  try {
+    await tile.get('button').trigger('click')
+    await flushPromises()
+    const sheet = wrapper.get('[data-test="sheet"]')
+    expect([sheet.attributes('data-brick'), sheet.attributes('data-task'), sheet.attributes('data-period')]).toEqual(['lunch', 'thisWeek', '2026-10-12'])
+  } finally {
+    wrapper.unmount()
+    localStorage.removeItem(key)
+  }
 })
 
 // Wrong behaviour caught: staff see a tile about proposals they cannot approve, or managers see "0 waiting".
