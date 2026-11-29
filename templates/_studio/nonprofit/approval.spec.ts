@@ -37,7 +37,8 @@ test('a volunteer sends a news post for review, and it is online only after a ma
   await expect(sheet.getByRole('status')).toHaveText('Wartet auf ein Ja')
   await sheet.getByRole('button', { name: 'Schließen', exact: true }).click()
   await expect(sheet).toHaveCount(0)
-  await expect(page.getByText(`„${title}“ anlegen · Wartet auf ein Ja`)).toBeVisible()
+  // The add is a draft and a request to publish it (D157).
+  await expect(page.getByText(`„${title}“ veröffentlichen · Wartet auf ein Ja`)).toBeVisible()
 
   // Wrong behaviour caught: the post is online although nobody approved it. A short wait only; that the site does
   // update within a minute is shown by the approval step below.
