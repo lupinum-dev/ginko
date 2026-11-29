@@ -1438,7 +1438,17 @@
     "nothingOnline": "Ahora no hay nada en el sitio web.",
     "rejectedNote": "{line} · La respuesta fue no, ver arriba.",
     "groups": {
-      "quick": "Cambios rápidos"
+      "quick": "Cambios rápidos",
+      "auto": "Pasa por sí solo"
+    },
+    "next": {
+      "title": "A continuación",
+      "all": "Todo lo planificado, en Cambios"
+    },
+    "since": {
+      "title": "Desde ayer",
+      "empty": "No ha pasado nada desde ayer.",
+      "all": "Todos los cambios"
     },
     "stopped": {
       "by": "Planificado por {who}. El sitio web sigue como antes.",

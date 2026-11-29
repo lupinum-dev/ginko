@@ -1438,7 +1438,17 @@
     "nothingOnline": "Gerade nichts auf der Website.",
     "rejectedNote": "{line} · Die Antwort war Nein, siehe oben.",
     "groups": {
-      "quick": "Schnell ändern"
+      "quick": "Schnell ändern",
+      "auto": "Passiert von selbst"
+    },
+    "next": {
+      "title": "Als Nächstes",
+      "all": "Alles Geplante unter Änderungen"
+    },
+    "since": {
+      "title": "Seit gestern",
+      "empty": "Seit gestern ist nichts passiert.",
+      "all": "Alle Änderungen"
     },
     "stopped": {
       "by": "Geplant von {who}. Die Website ist wie vorher.",

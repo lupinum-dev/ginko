@@ -1438,7 +1438,17 @@
     "nothingOnline": "Nothing on the website right now.",
     "rejectedNote": "{line} · The answer was no, see above.",
     "groups": {
-      "quick": "Quick changes"
+      "quick": "Quick changes",
+      "auto": "Happens by itself"
+    },
+    "next": {
+      "title": "Next",
+      "all": "Everything planned, under Changes"
+    },
+    "since": {
+      "title": "Since yesterday",
+      "empty": "Nothing has happened since yesterday.",
+      "all": "All changes"
     },
     "stopped": {
       "by": "Planned by {who}. The website is as before.",

@@ -66,6 +66,7 @@ vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => ({
     const a = typeof args === 'function' ? args() : args
     return String(fn) === 'entries.get' && a !== 'skip' ? listed.find((e) => (e as { _id: string })._id === (a as { entry: string }).entry) : undefined
   }),
+  error: ref(undefined),
 }))
 // No entry points at these: "Entfernen" removes at once.
 vi.stubGlobal('useConvex', () => ({ query: async () => [] }))

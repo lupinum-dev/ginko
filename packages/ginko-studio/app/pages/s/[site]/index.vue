@@ -1,6 +1,7 @@
 <!-- Heute (UI.md 3, slice 5) in groups: "Wartet auf dich" (what needs the person and is not a task button), then
      "Schnell ändern", one grid of area cards in schema order, every brick with tasks the person may do, each task
-     button once; a plan brick sits in the card of the brick it plans. What the cards read and show is useTodayAreas;
+     button once; a plan brick sits in the card of the brick it plans; then "Passiert von selbst" (the next planned
+     things and what changed since yesterday). What the cards read and show is useTodayAreas;
      this page owns the sheets and the writes. Generic: nothing here knows the restaurant. -->
 <script setup lang="ts">
 import { provide } from 'vue'
@@ -14,7 +15,9 @@ import { useTextOf } from '../../../composables/useTextOf'
 import { whoText } from '../../../utils/who'
 import { api } from '#convex/api'
 import EntryRemoveDialog, { type EntryUses, type TrashOverflow } from '../../../components/EntryRemoveDialog.vue'
+import ChangesPlanned from '../../../components/ChangesPlanned.vue'
 import TodayCard from '../../../components/today/TodayCard.vue'
+import TodayRecent from '../../../components/today/TodayRecent.vue'
 import TodayDrafts from '../../../components/TodayDrafts.vue'
 import TodayWaiting, { type WaitRow } from '../../../components/today/TodayWaiting.vue'
 import { Button } from '@studio/components/ui/button'
@@ -306,6 +309,15 @@ provide(TODAY, reactive({
         <div class="grid grid-cols-1 gap-3 @[680px]:grid-cols-2 @[680px]:gap-4 @[1060px]:grid-cols-3">
           <TodayCard v-for="card in sections" :key="card.key" :card="card" :views="views" :own-line="ownLine" :own-when="ownWhen" />
         </div>
+      </section>
+      <!-- What the website does at its time, and what changed it since yesterday without the person's own press. -->
+      <section v-if="s.schema.value && s.today.value" class="grid gap-6" aria-labelledby="today-auto">
+        <h2 id="today-auto" class="text-base font-semibold">{{ t('today.groups.auto') }}</h2>
+        <div class="grid gap-3">
+          <ChangesPlanned :site="s.slug.value" :schema="s.schema.value" :title="t('today.next.title')" :limit="5" />
+          <div><Button as-child variant="outline" size="sm" class="max-[639px]:min-h-12"><NuxtLink :to="changes">{{ t('today.next.all') }}</NuxtLink></Button></div>
+        </div>
+        <TodayRecent :site="s.slug.value" :schema="s.schema.value" :today="s.today.value" />
       </section>
     </div>
 

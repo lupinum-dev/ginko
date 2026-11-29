@@ -62,6 +62,11 @@ let lunchWeeks: { week: string; state: string; publishAt?: number; own?: boolean
 let ownOpen: unknown[] = []
 /** entries.stoppedPlans: plans and dated changes that stopped. */
 const stopped = ref<unknown[]>([])
+/** changes.recent ("Seit gestern"): its rows, and the arguments the page sent. */
+let recentRows: unknown[] = []
+let recentArgs: unknown
+/** planned.list ("Als Nächstes"): its rows. */
+let plannedRows: unknown[] = []
 
 vi.stubGlobal('definePageMeta', () => {})
 vi.stubGlobal('useHead', () => {})
@@ -84,11 +89,13 @@ vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => {
   if (name === 'proposals.count') return { data: computed(() => (skipped() ? undefined : toReview)) }
   if (name === 'proposals.mine') return { data: ref({ open: ownOpen, rejected: [] }) }
   if (name === 'entries.stoppedPlans') return { data: stopped }
+  if (name === 'changes.recent') return { data: computed(() => { recentArgs = typeof args === 'function' ? args() : args; return recentRows }), error: ref(undefined) }
+  if (name === 'planned.list') return { data: ref({ rows: plannedRows, capped: false, cap: 50 }), error: ref(undefined) }
   if (name === 'entries.ofBricks') {
     const weeks = lunchWeeks.map((w, i) => ({ _id: `w${i}`, brick: 'lunch', kind: 'item', order: i, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, state: w.state, ...(w.publishAt === undefined ? {} : { publishAt: w.publishAt }), ...(w.own ? { own: true, since: 1 } : {}), ...(w.pending ? { pending: w.pending } : {}), data: { week: w.week } }))
     return { data: ref(entriesLoaded ? [{ _id: 'h1', brick: 'hours', kind: 'single', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: hoursEntry, ...(hoursHolding.length ? { holding: hoursHolding } : {}) }, ...weeks] : undefined) }
   }
-  return { data: computed(() => undefined) }
+  return { data: computed(() => undefined), error: ref(undefined) }
 })
 
 async function page(attachTo?: HTMLElement) {
@@ -244,7 +251,7 @@ test('"Wartet auf dich" waits for the state of the areas before it says nothing 
   const loaded = await page()
   expect(loaded.get('section[aria-labelledby="today-waiting"]').text()).toBe('Wartet auf dichHeute braucht dich nichts.')
   expect(loaded.find('[data-test="verdict"]').exists()).toBe(false)
-  expect(loaded.findAll('h2').map((h) => h.text()).slice(0, 2)).toEqual(['Wartet auf dich', 'Schnell ändern'])
+  expect(loaded.findAll('h2').map((h) => h.text())).toEqual(['Wartet auf dich', 'Schnell ändern', 'Passiert von selbst'])
   loaded.unmount()
 })
 
@@ -286,6 +293,54 @@ test('without areas, "Wartet auf dich" shows only when something waits', async (
     manager = true
     may = () => true
     stopped.value = []
+  }
+})
+
+// Slice 5, "Passiert von selbst". Wrong behaviour caught: "Seit gestern" reads from another time than the start of
+// yesterday in the site's zone, shows the person's own presses (no `notMine`) or more than five rows, loses the day
+// labels, or drops who said yes to the person's own request (paper, judged by 5).
+test('"Seit gestern": since the start of yesterday in the site\'s zone, not the own presses, under Heute and Gestern', async () => {
+  states = []
+  recentRows = [
+    { _id: 'c1', at: Date.UTC(2026, 9, 15, 8), brick: 'events', sentence: '„Lesung“ ist online gegangen', who: { kind: 'system' }, agent: null },
+    { _id: 'c2', at: Date.UTC(2026, 9, 14, 16), brick: 'events', sentence: '„Konzert“: Bild geändert', who: { self: true }, approver: { kind: 'member', name: 'Kim' }, agent: null },
+  ]
+  try {
+    const wrapper = await page()
+    // 14 Oct 00:00 in Vienna (summer time) is 13 Oct 22:00 UTC.
+    expect(recentArgs).toEqual({ site: 'linde', since: Date.UTC(2026, 9, 13, 22), limit: 5, notMine: true })
+    const since = wrapper.get('section[aria-labelledby="today-since"]')
+    expect(since.findAll('h4').map((h) => h.text())).toEqual(['Heute', 'Gestern'])
+    expect(since.findAll('[data-test="since-row"]').map((row) => row.findAll('p').map((p) => p.text()))).toEqual([
+      ['„Lesung“ ist online gegangen Veranstaltungen', 'System'],
+      ['„Konzert“: Bild geändert Veranstaltungen', 'Du · Ja: Kim'],
+    ])
+    expect(since.get('a').attributes('href')).toBe('/s/linde/changes')
+    wrapper.unmount()
+    recentRows = []
+    const empty = await page()
+    expect(empty.get('section[aria-labelledby="today-since"]').text()).toContain('Seit gestern ist nichts passiert.')
+    empty.unmount()
+  } finally {
+    recentRows = []
+  }
+})
+
+// Wrong behaviour caught: "Als Nächstes" lists every planned thing (a long page) or offers "Alle {n} zeigen" instead of
+// the link to Changes.
+test('"Als Nächstes" shows the next five planned things and links to Changes for the rest', async () => {
+  states = []
+  plannedRows = Array.from({ length: 7 }, (_, i) => ({ key: `p${i}`, kind: 'online', day: `2099-01-0${i + 1}`, title: `Plan ${i}`, brick: 'events', entry: `e${i}` }))
+  try {
+    const wrapper = await page()
+    const next = wrapper.get('section[aria-labelledby="today-next"]')
+    expect([next.get('h3').text(), next.findAll('li[data-planned]').length]).toEqual(['Als Nächstes', 5])
+    expect(next.text()).not.toContain('Alle 7 zeigen')
+    const link = wrapper.get('section[aria-labelledby="today-auto"]').findAll('a').find((a) => a.text() === 'Alles Geplante unter Änderungen')
+    expect(link?.attributes('href')).toBe('/s/linde/changes')
+    wrapper.unmount()
+  } finally {
+    plannedRows = []
   }
 })
 

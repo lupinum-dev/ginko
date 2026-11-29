@@ -1438,7 +1438,17 @@
     "nothingOnline": "Rien sur le site pour le moment.",
     "rejectedNote": "{line} · La réponse a été non, voir plus haut.",
     "groups": {
-      "quick": "Modifications rapides"
+      "quick": "Modifications rapides",
+      "auto": "Se fait tout seul"
+    },
+    "next": {
+      "title": "À venir",
+      "all": "Tout ce qui est prévu, dans Modifications"
+    },
+    "since": {
+      "title": "Depuis hier",
+      "empty": "Rien ne s’est passé depuis hier.",
+      "all": "Toutes les modifications"
     },
     "stopped": {
       "by": "Planifié par {who}. Le site est comme avant.",
