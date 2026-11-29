@@ -211,6 +211,7 @@ export async function ofBricksHandler(ctx: QueryCtx, args: ObjectType<typeof ofB
     const brick = Object.hasOwn(schema.bricks, key) ? schema.bricks[key]! : undefined
     if (!brick) continue
     const dated = await datedByBrick(ctx, actor.site._id, key)
+    const requests = await waitingRequests(ctx, actor.site._id, key)
     for (const row of await liveRowsOf(ctx, actor.site._id, key, brick)) {
       const pending = held.get(row._id)
       const base = args.slim && brick.kind === 'collection' ? slimEntry(brick, row, pending, actor.user.id, dated.get(row._id)) : editorEntry(row, pending, actor.user.id, dated.get(row._id))
@@ -219,7 +220,9 @@ export async function ofBricksHandler(ctx: QueryCtx, args: ObjectType<typeof ofB
       const holding = await heldToday(ctx, actor, schema, row, dated.get(row._id) ?? [], today)
       const entry = holding.length ? { ...base, holding } : base
       // A draft says since when it exists and whether the person made it: Heute lists a person's own drafts (staff see no others).
-      out.push(row.state === 'draft' ? { ...entry, since: row._creationTime, ...(createdBy(actor, row) ? { own: true } : {}) } : entry)
+      // Its waiting requests too: a draft whose publish waits for this person's yes leads to the request (F2).
+      const asks = row.state === 'draft' ? requests.get(row._id)?.map((p) => rowRequest(p, viewerOf(actor))) : undefined
+      out.push(row.state === 'draft' ? { ...entry, since: row._creationTime, ...(createdBy(actor, row) ? { own: true } : {}), ...(asks?.length ? { requests: asks } : {}) } : entry)
     }
   }
   return out
