@@ -80,7 +80,7 @@ const stopped = computed<StoppedRow[]>(() => (filter.value === 'ai' ? [] : (stop
         >
           <ToggleGroupItem v-for="f in filters" :key="f.id" :value="f.id" class="px-3 pointer-coarse:h-11">{{ f.label }}</ToggleGroupItem>
         </ToggleGroup>
-        <NativeSelect v-if="filter !== 'entry' && areas.length > 1" v-model="area" class="h-8 pointer-coarse:h-11" :aria-label="t('site.all.colArea')">
+        <NativeSelect v-if="filter !== 'entry' && areas.length > 1" v-model="area" :aria-label="t('site.all.colArea')">
           <NativeSelectOption value="">{{ t('site.all.allAreas') }}</NativeSelectOption>
           <NativeSelectOption v-for="a in areas" :key="a.key" :value="a.key">{{ a.label }}</NativeSelectOption>
         </NativeSelect>
