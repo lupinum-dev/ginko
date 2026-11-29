@@ -167,8 +167,8 @@ async function askForPeriod(ctx: MutationCtx, actor: Actor, p: { args: PeriodReq
   if (draftWeek) {
     const saved = roots.length ? await saveNow(ctx, door, { site: p.args.site, opId: `${p.args.opId}:draft`, task: p.args.task, entry: p.entry._id, baseRev: p.args.seen!.rev, fields: p.args.fields }) : undefined
     const draft = (await ctx.db.get(p.entry._id))!
+    // The save made the plan this person's request, which withdrew the waiting one (planToRequest).
     if (saved && 'planWaits' in saved && saved.planWaits !== undefined) {
-      if (waiting) await ctx.db.patch(waiting._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
       const planned: { entry: Id<'entries'>; rev: number; planWaits: number } = { entry: draft._id, rev: draft.rev, planWaits: saved.planWaits }
       return planned
     }

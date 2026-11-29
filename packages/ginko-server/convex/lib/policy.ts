@@ -202,9 +202,9 @@ export async function answerPublishRequests(ctx: MutationCtx, actor: Actor, entr
 }
 
 /**
- * A person asks again to publish the same draft (a second press, or another time): their older open publish requests
- * of that entry are withdrawn, as a newer save withdraws an older one, so the owner decides once (slice 4, R1). The plan
- * that A5 turns into a request does not call this: it stays beside an older "publish now", which then no longer fits.
+ * A person asks again to publish the same draft (a second press, another time, or the plan that A5 turns into their
+ * request): their older open publish requests of that entry are withdrawn, as a newer save withdraws an older one, so
+ * the owner decides once and the asker gets one yes (slice 4, R1, round T3).
  */
 export async function withdrawOlderPublish(ctx: MutationCtx, actor: Actor, entry: Id<'entries'>) {
   const via = actor.agentKey ? 'agent' : 'ui'

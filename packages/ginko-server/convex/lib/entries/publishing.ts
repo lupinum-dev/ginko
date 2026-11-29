@@ -213,6 +213,8 @@ export async function planToRequest(ctx: MutationCtx, actor: Actor, id: Id<'entr
   const lifeRev = entry.lifeRev + 1
   await ctx.db.patch(entry._id, { ...NO_PLAN, lifeRev })
   const args: ObjectType<typeof publishArgs> = { site: actor.site.slug, opId: `${opId}:plan`, ...(task === undefined ? {} : { task }), entry: entry._id, lifeRev, at }
+  // This request is the person's only one to publish the draft: an older "publish now" would be a second yes for it.
+  await withdrawOlderPublish(ctx, actor, entry._id)
   await propose(ctx, actor, {
     op: 'publish', brick: entry.brick, entry: entry._id, args: args as unknown as Json, base: { lifeRev },
     before: { state: 'draft' }, after: { state: 'draft', publishAt: at },
