@@ -107,9 +107,7 @@ test('2. the owner enters next week ahead; the running week on the page does not
   const rows = owner.page.locator('main ol > li')
   await expect(rows.first().getByRole('link').first()).toHaveText(PERIOD_LINE)
   await expect(rows.first()).not.toContainText('Vorbei')
-  // An `afterWorkdays` week reads Online after its last workday; fixed in W-weekend. Until then Sat and Sun assert nothing.
-  const weekday = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Vienna', weekday: 'short' }).format(new Date())
-  if (weekday !== 'Sat' && weekday !== 'Sun') await expect(rows.nth(1)).toContainText('Vorbei')
+  await expect(rows.nth(1)).toContainText('Vorbei')
   // "Neu" offers the free week only: this week, since next week has its entry now.
   await owner.page.getByRole('link', { name: 'Neu', exact: true }).click()
   const pick = owner.page.locator('[data-test="period-pick"]')
