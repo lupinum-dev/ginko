@@ -20,7 +20,7 @@ export interface PlannedRow {
   key: string
   /** `online`: a planned publish; `starts`/`ends`: a dated change (an exception's two ends); `leaves`: the entry's end. */
   kind: 'online' | 'starts' | 'ends' | 'leaves'
-  /** The day it happens, in the site's zone. */
+  /** The day it happens, in the site's zone; for `ends` and `leaves` the last day (it happens after that day). */
   day: string
   /** A clock time (ms), for a planned publish that is not at the start of its day; absent: all day. */
   at?: number
@@ -39,7 +39,9 @@ export interface PlannedRow {
   cancel?: { task?: string }
 }
 
-const byDay = (a: PlannedRow, b: PlannedRow) => (a.day < b.day ? -1 : a.day > b.day ? 1 : (a.at ?? 0) - (b.at ?? 0))
+/** An end or a leave is "after this day": within a day it comes after what starts (ruling of 29 Nov). */
+const last = (row: PlannedRow) => (row.kind === 'ends' || row.kind === 'leaves' ? 1 : 0)
+const byDay = (a: PlannedRow, b: PlannedRow) => (a.day < b.day ? -1 : a.day > b.day ? 1 : last(a) - last(b) || (a.at ?? 0) - (b.at ?? 0))
 
 /** The first `PLANNED_CAP` rows of a source by day, and whether it had more. */
 function capped(rows: PlannedRow[]): { rows: PlannedRow[]; more: boolean } {
@@ -101,7 +103,7 @@ export async function plannedRows(ctx: QueryCtx, actor: Actor): Promise<{ rows: 
   }
 
   // 2. Dated changes, of entries that are online or planned (a plain draft's change does not reach the website).
-  // 3. Entries with an end (a lunch week, a notice with a last day) that are online: the day after their last day.
+  // 3. Entries with an end (a lunch week, a notice with a last day) that are online: on their last day.
   const dated: PlannedRow[] = []
   const leaves: PlannedRow[] = []
   for (const [key, brick] of Object.entries(schema.bricks)) {
@@ -119,7 +121,7 @@ export async function plannedRows(ctx: QueryCtx, actor: Actor): Promise<{ rows: 
           return { key: `dated:${row._id}:starts`, kind: 'starts', day, ...base, ...(move ? { move } : {}), ...(cancel ? { cancel } : {}) }
         }
         // An end row offers no step of its own (ruling 8): "Eintrag öffnen".
-        const ends = (until: string): PlannedRow => ({ key: `dated:${row._id}:ends`, kind: 'ends', day: addDays(until, 1), ...base })
+        const ends = (until: string): PlannedRow => ({ key: `dated:${row._id}:ends`, kind: 'ends', day: until, ...base })
         if (row.until === undefined) {
           if (row.from > today) dated.push(await starts(row.from))
           continue
@@ -139,9 +141,9 @@ export async function plannedRows(ctx: QueryCtx, actor: Actor): Promise<{ rows: 
     if (brick.kind !== 'collection' || (!brick.showUntil && !brick.repeats)) continue
     for (const entry of await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', actor.site._id).eq('brick', key).eq('deletedAt', undefined)).collect()) {
       if (stateOf(entry) !== 'live') continue
-      const last = shownUntil(brick, entry.data as Record<string, unknown>, schema.week)
-      if (last === undefined || last < today) continue
-      leaves.push({ key: `end:${entry._id}`, kind: 'leaves', day: addDays(last, 1), entry: entry._id, brick: key, title: titleOf(entry) })
+      const until = shownUntil(brick, entry.data as Record<string, unknown>, schema.week)
+      if (until === undefined || until < today) continue
+      leaves.push({ key: `end:${entry._id}`, kind: 'leaves', day: until, entry: entry._id, brick: key, title: titleOf(entry) })
     }
   }
 

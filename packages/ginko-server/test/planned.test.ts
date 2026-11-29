@@ -48,7 +48,7 @@ describe('planned.list', () => {
     const draft = await s.as.owner.mutation(api.entries.create, { ...SITE, opId: opId(), brick: 'menu', data: { category: 'starters', name: { de: 'Kürbissuppe' }, price: { amount: 690 }, allergens: ['G'], veg: 'none' } }) as { entry: Id<'entries'> }
     const at = dayStartIn('2026-10-10', 'Europe/Vienna') + 11 * 3_600_000
     await s.as.owner.mutation(api.entries.publish, { ...SITE, opId: opId(), entry: draft.entry, lifeRev: 1, at })
-    await s.as.owner.mutation(api.entries.create, { ...SITE, opId: opId(), brick: 'notices', publish: {}, data: { text: { de: 'Ruhetag am Sonntag' }, until: '2026-10-11' } })
+    await s.as.owner.mutation(api.entries.create, { ...SITE, opId: opId(), brick: 'notices', publish: {}, data: { text: { de: 'Ruhetag am Sonntag' }, until: '2026-10-12' } })
 
     const owner = await s.list()
     expect(owner.rows.map((r) => [r.day, r.kind, r.title, r.at ?? null, r.yearly ?? null])).toEqual(expect.arrayContaining([
@@ -56,11 +56,13 @@ describe('planned.list', () => {
       ['2026-10-12', 'starts', expect.any(String), null, null],
       ['2026-10-12', 'leaves', 'Ruhetag am Sonntag', null, null],
       ['2026-10-15', 'starts', expect.any(String), null, null],
-      ['2026-10-21', 'ends', expect.any(String), null, null],
+      ['2026-10-20', 'ends', expect.any(String), null, null],
       ['2026-12-01', 'starts', expect.any(String), null, true],
-      ['2027-03-01', 'ends', expect.any(String), null, true],
+      ['2027-02-28', 'ends', expect.any(String), null, true],
     ]))
     expect(owner.rows.map((r) => r.day)).toEqual(owner.rows.map((r) => r.day).toSorted())
+    // An end or a leave is on its last day (the day the person typed) and, within a day, after what starts.
+    expect(owner.rows.filter((r) => r.day === '2026-10-12').map((r) => r.kind)).toEqual(['starts', 'leaves'])
     expect(owner.rows.find((r) => r.kind === 'online')).toMatchObject({ by: { self: true } })
     expect(owner.capped).toBe(false)
     // Every member sees every plan; only the steps differ.
@@ -76,7 +78,7 @@ describe('planned.list', () => {
   ] as const)('the start of the owner\'s exception, read by %s', async (_, who, withYes, steps) => {
     const s = await plannedSetup({ withYes })
     await s.as.owner.mutation(api.entries.save, { ...SITE, opId: opId(), entry: s.entries['menu-saibling']!, baseRev: 1, fields: { price: { amount: 1290 } }, from: '2026-10-15', until: '2026-10-20' })
-    const rows = (await s.list(who)).rows.filter((r) => r.day === '2026-10-15' || r.day === '2026-10-21')
+    const rows = (await s.list(who)).rows.filter((r) => r.day === '2026-10-15' || r.day === '2026-10-20')
     expect(rows.map((r) => [r.kind, r.move ?? null, r.cancel ?? null])).toEqual([
       ['starts', steps.move ?? null, steps.cancel ?? null],
       ['ends', null, null],
