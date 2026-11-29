@@ -17,13 +17,13 @@ vi.stubGlobal('useConvexMutation', () => ({ pending: ref(false), mutate: async (
 const keys = ref<unknown[]>([])
 vi.stubGlobal('useConvexQuery', () => ({ data: keys, error: ref(undefined) }))
 
-interface Task { id: string; kind: string; label: { de: string }; needsApproval?: boolean }
-const task = (id: string, kind: string, de: string, needsApproval?: boolean): Task => ({ id, kind, label: { de }, ...(needsApproval ? { needsApproval } : {}) })
+interface Task { id: string; kind: string; label: { de: string } }
+const task = (id: string, kind: string, de: string): Task => ({ id, kind, label: { de } })
 // An agency site: removing comes first in the schema, but the examples name creating and editing first.
 const bricks: [string, { tasks: Task[] }][] = [
   ['team', { tasks: [task('remove', 'remove', 'Person entfernen')] }],
   ['posts', { tasks: [task('write', 'create', 'Beitrag schreiben')] }],
-  ['faq', { tasks: [task('add', 'create', 'Frage hinzufügen', true)] }],
+  ['faq', { tasks: [task('add', 'create', 'Frage hinzufügen')] }],
 ]
 const key = (id: string, reviewEffective: boolean) => ({ id, label: id, createdAt: Date.UTC(2026, 9, 1), lastUsedAt: null, revokedAt: null, review: null, reviewEffective })
 
@@ -33,21 +33,22 @@ const key = (id: string, reviewEffective: boolean) => ({ id, label: id, createdA
 test.each([
   {
     name: 'an owner: her own tasks as examples, and each key says whether it waits',
-    role: 'owner', grants: [], keys: [key('Claude Code', false), key('ChatGPT', true)],
+    role: 'owner', grants: [], withYes: [], keys: [key('Claude Code', false), key('ChatGPT', true)],
     examples: 'zum Beispiel „Beitrag schreiben“ oder „Frage hinzufügen“.',
     lines: ['Änderungen gehen ohne Ja online.', 'Änderungen warten auf ein Ja.'],
   },
   {
     name: 'staff with one task that needs approval: the generic examples, and the key waits where she would',
-    role: 'staff', grants: ['faq.add'], keys: [key('Claude Code', false)],
+    role: 'staff', grants: ['faq.add'], withYes: ['faq.add'], keys: [key('Claude Code', false)],
     examples: 'zum Beispiel „Korrigier einen Tippfehler“ oder „Kürz den ersten Absatz“.',
     lines: ['Was bei dir auf ein Ja wartet, wartet auch hier. Alles andere geht ohne Ja online.'],
   },
-])('$name', async ({ role, grants, keys: rows, examples, lines }) => {
+])('$name', async ({ role, grants, withYes, keys: rows, examples, lines }) => {
   keys.value = rows
   vi.stubGlobal('useSiteData', async () => ({
     slug: ref('lupinum'), schema: ref({ timeZone: 'Europe/Vienna', locales: ['de'] }), site: ref({ name: 'Lupinum' }), main: ref('de'),
     bricks: ref(bricks), role: ref(role), may: (brick: string, t: Task) => role !== 'staff' || grants.includes(`${brick}.${t.id}`),
+    needsYes: (brick: string, t: Task) => withYes.includes(`${brick}.${t.id}`),
   }))
   const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(AiPage) }) }))
   await flushPromises()

@@ -8,7 +8,7 @@ import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import * as bothHomes from '../../ginko/test/fixtures/both-homes-yearly'
 import * as bothHomesHours from '../../ginko/test/fixtures/both-homes-hours'
-import { errorOf, opId, people, renewSession, setup } from './setup'
+import { errorOf, kitchen, opId, people, renewSession, setRoles, setup } from './setup'
 
 // Mail is the one thing mocked besides the clock. The table of number 1 is saved on this day, so the days of 2028 (a leap
 // year) lie within a year.
@@ -32,7 +32,6 @@ async function yearlySetup(opts: { needsApproval?: boolean } = {}) {
   vi.stubEnv('GINKO_MAIL', 'outbox')
   vi.stubEnv('SITE_URL', 'https://ginko.test')
   const s = await setup()
-  const approval = opts.needsApproval ? { needsApproval: true } : {}
   await s.t.run(async (ctx) => {
     const schema = (await ctx.db.get(s.site))!.schema as Schema
     const menu = schema.bricks.menu! as { timeline?: { public: string[] }; tasks: { id: string }[] }
@@ -40,14 +39,15 @@ async function yearlySetup(opts: { needsApproval?: boolean } = {}) {
     // The demo's own tasks of these ids (its "Saisongericht" sets onMenu) give way to the ones of this table.
     menu.tasks = menu.tasks.filter((task) => !['season', 'offer', 'offToday'].includes(task.id))
     menu.tasks.push(
-      { id: 'season', label: 'Saisonpreis', kind: 'edit', pick: true, fields: ['price'], when: { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' }, ...approval },
-      { id: 'offer', label: 'Aktionspreis', kind: 'edit', pick: true, fields: ['price'], when: { from: 'ask', until: 'ask' }, ...approval },
+      { id: 'season', label: 'Saisonpreis', kind: 'edit', pick: true, fields: ['price'], when: { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' } },
+      { id: 'offer', label: 'Aktionspreis', kind: 'edit', pick: true, fields: ['price'], when: { from: 'ask', until: 'ask' } },
       { id: 'offToday', label: 'Heute nicht auf der Karte', kind: 'edit', pick: true, fields: [], when: { from: '@today', until: '@today' }, set: { onMenu: false } },
     )
     await ctx.db.patch(s.site, { schema })
-    const cook = (await ctx.db.query('memberships').collect()).find((m) => m.user === people.cook)!
-    await ctx.db.patch(cook._id, { grants: [...cook.grants, 'menu.season', 'menu.offer', 'menu.offToday'] })
   })
+  // needsApproval: "Saisonpreis" and "Aktionspreis" sit under withYes; "Heute nicht auf der Karte" stays alone.
+  const asked = opts.needsApproval ? ['menu.season', 'menu.offer'] : []
+  await setRoles(s, { kitchen: { alone: [...kitchen.alone, ...['menu.season', 'menu.offer'].filter((i) => !asked.includes(i)), 'menu.offToday'], withYes: [...kitchen.withYes, ...asked] } })
   const saibling = s.entries['menu-saibling']!
   const row = (id: Id<'entries'>) => s.t.run((ctx) => ctx.db.get(id))
   const dated = (entry: Id<'entries'>) => s.t.run((ctx) => ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', entry)).collect())

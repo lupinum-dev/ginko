@@ -559,10 +559,10 @@ test.each([
 // directly through the edit task).
 test('staff save an entry they created through the edit task that covers the change, and through the create task otherwise', async () => {
   const brick = { ...schema.bricks.blog!, tasks: [
-    { id: 'write', label: 'Beitrag schreiben', kind: 'create' as const, needsApproval: true },
+    { id: 'write', label: 'Beitrag schreiben', kind: 'create' as const },
     { id: 'title', label: 'Titel ändern', kind: 'edit' as const, fields: ['title'] },
   ] }
-  const { tasksFor } = allAccess({ isManager: ref(false), bricks: ref([['blog', brick]]), may: () => true } as never)
+  const { tasksFor } = allAccess({ isManager: ref(false), bricks: ref([['blog', brick]]), may: () => true, needsYes: (_: string, task: { id: string }) => task.id === 'write' } as never)
   const sent: (string | undefined)[] = []
   vi.stubGlobal('useOps', () => ({ opId: () => `op${sent.length}`, saveEntry: async ({ task }: { task?: string }) => ({ rev: sent.push(task) + 1 }) }))
   try {
@@ -740,7 +740,7 @@ describe('the footer of a live entry with unpublished changes', () => {
   // Wrong behaviour caught (H1.10): under approval the day's button said "Planen", so staff could not tell the changes
   // go to review, not online on that day.
   test('under approval the day\'s button names review and the day', async () => {
-    const tasks = { save: 'blog.edit', held: [{ id: 'edit', label: 'Bearbeiten', kind: 'edit' as const, needsApproval: true }] }
+    const tasks = { save: 'blog.edit', held: [{ id: 'edit', label: 'Bearbeiten', kind: 'edit' as const }], withYes: ['blog.edit'] }
     const wrapper = mount(EntryEditor, { props: { site, schema, brickKey: 'blog', brick: schema.bricks.blog!, entry: entryOf({ pending: { since: at, at, fields: ['title'] } }), canRemove: false, tasks }, global: { stubs } })
     await flushPromises()
     await wrapper.findAll('button').find((b) => b.text() === 'Veröffentlichen …')!.trigger('click')

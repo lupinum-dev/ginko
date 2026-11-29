@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import * as bothHomes from '../../ginko/test/fixtures/both-homes'
-import { errorOf, opId, people, setup } from './setup'
+import { errorOf, kitchen, opId, people, setRoles, setup } from './setup'
 
 // Mail is the one thing mocked besides the clock.
 const NOW = Date.parse('2026-10-08T10:00:00Z')
@@ -35,13 +35,15 @@ async function untilSetup(opts: { needsApproval?: boolean } = {}) {
     menu.timeline = { public: ['price'] }
     for (const task of schema.bricks.menu!.tasks ?? []) if (task.id === 'price') (task as { when?: unknown }).when = { from: 'ask' }
     menu.tasks.push(
-      { id: 'offer', label: 'Aktionspreis', kind: 'edit', pick: true, fields: ['price'], when: { from: 'ask', until: 'ask' }, ...(opts.needsApproval ? { needsApproval: true } : {}) },
-      { id: 'offToday', label: 'Heute nicht auf der Karte', kind: 'edit', pick: true, fields: [], when: { from: '@today', until: '@today' }, set: { onMenu: false }, ...(opts.needsApproval ? { needsApproval: true } : {}) },
+      { id: 'offer', label: 'Aktionspreis', kind: 'edit', pick: true, fields: ['price'], when: { from: 'ask', until: 'ask' } },
+      { id: 'offToday', label: 'Heute nicht auf der Karte', kind: 'edit', pick: true, fields: [], when: { from: '@today', until: '@today' }, set: { onMenu: false } },
     )
     await ctx.db.patch(s.site, { schema })
-    const cook = (await ctx.db.query('memberships').collect()).find((m) => m.user === people.cook)!
-    await ctx.db.patch(cook._id, { grants: [...cook.grants, 'menu.offer', 'menu.offToday'] })
   })
+  // needsApproval: both new tasks sit under withYes (the price task only through the test at the end that asks for it).
+  await setRoles(s, { kitchen: opts.needsApproval
+    ? { alone: kitchen.alone, withYes: [...kitchen.withYes, 'menu.offer', 'menu.offToday'] }
+    : { alone: [...kitchen.alone, 'menu.offer', 'menu.offToday'], withYes: kitchen.withYes } })
   const saibling = s.entries['menu-saibling']!
   const row = (id: Id<'entries'>) => s.t.run((ctx) => ctx.db.get(id))
   const dated = (entry: Id<'entries'>) => s.t.run((ctx) => ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', entry)).collect())
@@ -545,9 +547,8 @@ describe('task keys on the server', () => {
       const schema = (await ctx.db.get(s.site))!.schema as Schema
       ;(schema.bricks.menu!.tasks as unknown[]).push({ id: 'offNow', label: 'Von der Karte', kind: 'edit', pick: true, fields: [], set: { onMenu: false } })
       await ctx.db.patch(s.site, { schema })
-      const cook = (await ctx.db.query('memberships').collect()).find((m) => m.user === people.cook)!
-      await ctx.db.patch(cook._id, { grants: [...cook.grants, 'menu.offNow'] })
     })
+    await setRoles(s, { kitchen: { alone: [...kitchen.alone, 'menu.offer', 'menu.offToday', 'menu.offNow'], withYes: kitchen.withYes } })
     await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.price', entry: s.saibling, baseRev: 1, fields: { price: { amount: 1490 } }, publish: true })
     await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.offNow', entry: s.saibling, baseRev: 2, fields: {}, publish: true })
     expect((await s.stored(s.saibling)).data).toMatchObject({ price: { amount: 1490 }, onMenu: false })
@@ -593,11 +594,7 @@ describe('a request that holds both days (state table: the person needs a yes)',
   // (its `before`), so the request names the offer as the value it replaces, and merged parts of it reach the entry.
   it('a request for a new normal value on a day an offer holds names the normal value as the one it replaces', async () => {
     const s = await untilSetup()
-    await s.t.run(async (ctx) => {
-      const schema = (await ctx.db.get(s.site))!.schema as Schema
-      for (const task of schema.bricks.menu!.tasks ?? []) if (task.id === 'price') (task as { needsApproval?: boolean }).needsApproval = true
-      await ctx.db.patch(s.site, { schema })
-    })
+    await setRoles(s, { kitchen: { alone: kitchen.alone.filter((i) => i !== 'menu.price'), withYes: [...kitchen.withYes, 'menu.price', 'menu.offer', 'menu.offToday'] } })
     await s.offer(990, TODAY, '2026-10-31')
     const sent = await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.price', entry: s.saibling, baseRev: 1, fields: { price: { amount: 1490 } }, from: '2026-10-20' }) as unknown as Proposed
     const proposal = await s.t.run((ctx) => ctx.db.get(sent.proposal))

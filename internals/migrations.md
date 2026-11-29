@@ -228,3 +228,20 @@ Rules for a new migration:
   format, which the new `checkSchema` refuses; a site without these things is left as it is (same schema, `schemaRev`,
   `contentRev`, no history row); a site it cannot convert is reported by its slug, nothing of it is half written, and
   the other sites are converted.
+
+## Rights lists of members and invitations before roles (`grants`, D145)
+
+- **Why:** a member and an invitation now store one role key (`owner` or a key of `studio.roles`); what the person may
+  do is computed from the role and the current model. Stored rows still hold the old `grants` list, and the old `role`
+  value `staff`. Nothing reads `grants`, and a member with the stored role `staff` holds no task (fail closed).
+- **Introduced:** 29 November 2026 (checkpoint 4, slice 2).
+- **Compatibility code:** `convex/schema.ts`: `memberships.grants` and `invites.grants` are optional (`oldGrants`).
+- **Dependents:** every deployment with members or invitations stored before the introduction date (local backends,
+  hosted production).
+- **Steps:**
+  1. Deploy this code. Nothing writes `grants` from now on.
+  2. Convert the stored rows (checkpoint 6, the rule written in slice 2, rehearsed on copies first): each `staff` row
+     gets a role key from its `grants`, and the field is unset.
+  3. Remove `oldGrants` from `convex/schema.ts`. Convex refuses this deploy while any row still has the field.
+- **Removal condition:** step 2 has run on every deployment (checkpoint 6).
+- **Tracking issue:** none yet.

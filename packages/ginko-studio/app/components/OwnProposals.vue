@@ -19,7 +19,7 @@ const props = defineProps<{
   schema: Schema
   filter: 'all' | 'mine' | 'ai' | 'entry'
   entry?: string
-  /** Owners and admins hold every task; staff hold their grants: "Korrigieren" needs the proposal's task. */
+  /** Owners and admins hold every task; staff hold their role's tasks: "Korrigieren" needs the proposal's task. */
   manager: boolean
   grants: ReadonlySet<string>
 }>()

@@ -4,7 +4,7 @@ import { api, internal } from '../convex/_generated/api'
 import type { Schema } from '@lupinum/ginko/internal'
 import type { Id } from '../convex/_generated/dataModel'
 import { suggest } from '../convex/lib/agentTools'
-import { errorOf, firstPage, opId, setup, upload, withFacts } from './setup'
+import { errorOf, firstPage, opId, setRoles, setup, upload, withFacts } from './setup'
 
 type Setup = Awaited<ReturnType<typeof setup>>
 type ToolAnswer = { content: { type: 'text'; text: string }[]; isError: boolean }
@@ -206,10 +206,8 @@ const names = async (s: Setup, key: string) => ((await rpc(s, key, 'tools/list')
 const saveOwner = (s: Setup, entry: Id<'entries'>, fields: Record<string, unknown>, baseRev: number) =>
   s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry, baseRev, fields, sentence: 'Test' }) as Promise<{ change: string; rev: number }>
 const entryRow = (s: Setup, id: Id<'entries'>) => s.t.run((ctx) => ctx.db.get(id))
-const grantCook = (s: Setup, grants: string[]) => s.t.run(async (ctx) => {
-  const member = await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', 'u-koch').eq('site', s.site)).unique()
-  await ctx.db.patch(member!._id, { grants })
-})
+/** The cook's role holds exactly these items alone (no yes needed). */
+const grantCook = (s: Setup, items: string[]) => setRoles(s, { kitchen: items })
 const patchSchema = (s: Setup, edit: (schema: Schema) => void) => s.t.run(async (ctx) => {
   const schema = (await ctx.db.get(s.site))!.schema as Schema
   edit(schema)

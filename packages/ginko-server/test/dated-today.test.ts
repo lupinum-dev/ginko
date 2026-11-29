@@ -9,7 +9,7 @@ import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import de from '../i18n/de.json' with { type: 'json' }
 import en from '../i18n/en.json' with { type: 'json' }
-import { errorOf, opId, people, setup } from './setup'
+import { errorOf, kitchen, opId, people, setRoles, setup } from './setup'
 
 // Thursday 8 October 2026, 12:00 in Vienna: the restaurant is open 11:30–14:00 and 17:30–22:00.
 const NOW = Date.parse('2026-10-08T10:00:00Z')
@@ -23,22 +23,16 @@ const evenings = Object.fromEntries(['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'].m
 type Held = { id: string; from: string; until: string; name?: string; yearly?: true; values: Record<string, unknown>; lift?: { task?: string } }
 type Proposed = { proposal: Id<'proposals'> }
 
-/** The restaurant on a fake clock; the cook holds "Heute geschlossen" (`grants` adds more, `approval` makes it a request). */
+/** The restaurant on a fake clock; the cook's role holds "Heute geschlossen" (`grants` adds more items, `approval` puts "Heute geschlossen" under withYes). */
 async function todaySetup(opts: { grants?: string[]; approval?: boolean } = {}) {
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
   vi.stubEnv('GINKO_MAIL', 'outbox')
   vi.stubEnv('SITE_URL', 'https://ginko.test')
   const s = await setup()
-  await s.t.run(async (ctx) => {
-    if (opts.approval) {
-      const schema = (await ctx.db.get(s.site))!.schema as Schema
-      for (const task of schema.bricks.hours!.tasks ?? []) if (task.id === 'closedToday') (task as { needsApproval?: boolean }).needsApproval = true
-      await ctx.db.patch(s.site, { schema })
-    }
-    const cook = (await ctx.db.query('memberships').collect()).find((m) => m.user === people.cook)!
-    await ctx.db.patch(cook._id, { grants: [...cook.grants, ...(opts.grants ?? ['hours.closedToday'])] })
-  })
+  const items = opts.grants ?? ['hours.closedToday']
+  const yes = opts.approval ? items.filter((i) => i === 'hours.closedToday') : []
+  await setRoles(s, { kitchen: { alone: [...kitchen.alone, ...items.filter((i) => !yes.includes(i))], withYes: [...kitchen.withYes, ...yes] } })
   const hours = s.entries.hours!
   const saibling = s.entries['menu-saibling']!
   const rows = (entry: Id<'entries'> = hours) => s.t.run((ctx) => ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', entry)).collect())

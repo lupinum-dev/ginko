@@ -61,6 +61,7 @@ const filters = computed<{ id: Filter; label: string }[]>(() => [
       :schema="s.schema.value"
       :manager="s.isManager.value"
       :grants="s.grants.value"
+      :with-yes="s.withYes.value"
       :filter="filter"
       :entry="entry"
     >

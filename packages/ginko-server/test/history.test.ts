@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { historyText, type HistoryMsg } from '../convex/lib/history'
-import { errorOf, firstPage, opId, setup } from './setup'
+import { errorOf, firstPage, kitchen, opId, setRoles, setup } from './setup'
 
 type Backend = Awaited<ReturnType<typeof setup>>
 type Diff = { field: string; label: string; kind: string; before: Json; after: Json; locales?: { locale: string; before: Json; after: Json }[]; rows?: { id: string; change: string; fields?: string[] }[] }
@@ -225,11 +225,7 @@ describe('entries.revert', () => {
   it('staff on a task that needs approval propose the revert and write nothing', async () => {
     vi.stubEnv('GINKO_MAIL', 'outbox')
     const s = await setup()
-    await s.t.run(async (ctx) => {
-      const schema = (await ctx.db.get(s.site))!.schema as Schema
-      for (const task of schema.bricks.menu!.tasks ?? []) (task as { needsApproval?: boolean }).needsApproval = true
-      await ctx.db.patch(s.site, { schema })
-    })
+    await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
     const entry = s.entries['menu-saibling']!
     const c1 = await save(s, entry, { price: { amount: 1450 } })
     await save(s, entry, { price: { amount: 1500 } })

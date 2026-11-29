@@ -1,0 +1,287 @@
+// Roles on the server (checkpoint 4 slice 2, D145): what a person may do and what waits for a yes comes from their
+// role in the site file, computed from the current model at each call. The state table of the slice paper, on the
+// restaurant's own bricks: `menu` (a collection), `lunch` (a collection with `repeats`) and, for the tree, a `docs`
+// collection added to the model as in the navigation tests.
+import { collection, defineSite, f, runningPeriod, serializeSchema, todayIn, type Repeats, type Schema } from '@lupinum/ginko/internal'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../convex/_generated/api'
+import type { Id } from '../convex/_generated/dataModel'
+import { giveRole, opId, people, setRoles, setup } from './setup'
+
+/** Wednesday 25 November 2026, 11:00 in Vienna: no lunch week of the corpus is this week. */
+const NOW = Date.parse('2026-11-25T10:00:00Z')
+const SITE = { site: 'restaurant' } as const
+
+type Setup = Awaited<ReturnType<typeof setup>>
+type Who = 'owner' | 'cook'
+type Outcome = 'direct' | 'request' | 'refused' | 'refused, says why'
+
+/** What a call did: wrote, made a request, or was refused (with the sentence "propose it again" as "says why"). */
+async function outcome(call: Promise<unknown>): Promise<Outcome> {
+  try {
+    const result = await call
+    return (result as { status?: string } | null)?.status === 'open' ? 'request' : 'direct'
+  } catch (error) {
+    const data = (error as { data?: { code?: string; key?: string } }).data
+    if (data?.code !== 'FORBIDDEN') throw error
+    return data.key === 'errors.needsApprovalProposeAgain' ? 'refused, says why' : 'refused'
+  }
+}
+
+const dish = { category: 'starters', name: { de: 'Neu' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' }
+/** A lunch week: one dish per workday. */
+const week = Object.fromEntries(['mo', 'tu', 'we', 'th', 'fr'].map((day) => [day, { dish: { de: 'Gulasch' }, allergens: ['A'] }]))
+
+const docsBrick = serializeSchema(defineSite({
+  site: 'x', name: 'x', url: 'https://x.test', timeZone: 'Europe/Vienna', locales: ['de', 'en'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: {},
+  bricks: { docs: collection({ label: 'Doku', max: 100, order: 'manual', listing: { title: 'title' }, tree: { parent: 'parent' }, fields: { title: f.text('Titel', { translate: false }), parent: f.ref('Übergeordnete Seite', { to: 'docs', optional: true }) } }) },
+})).bricks.docs!
+
+/**
+ * One operation of the table: the role items its staff rows hold (`items`), what the owner prepares before (`prepare`)
+ * and the call of the person (`run`).
+ */
+interface Operation {
+  items: string[]
+  prepare?: (s: Setup) => Promise<Record<string, Id<'entries'> | string>>
+  run: (s: Setup, who: Who, ready: Record<string, Id<'entries'> | string>) => Promise<unknown>
+}
+
+const saibling = (s: Setup) => s.entries['menu-saibling']!
+const frittaten = (s: Setup) => s.entries['menu-frittaten']!
+
+const OPERATIONS: Record<string, Operation> = {
+  'save live': {
+    items: ['menu.price'],
+    run: (s, who) => s.as[who].mutation(api.entries.save, { ...SITE, opId: opId(), task: 'menu.price', entry: saibling(s), baseRev: 1, fields: { price: { amount: 1450 } }, publish: true }),
+  },
+  'create live': {
+    items: ['menu.add'],
+    run: (s, who) => s.as[who].mutation(api.entries.create, { ...SITE, opId: opId(), task: 'menu.add', brick: 'menu', data: dish, publish: {} }),
+  },
+  publish: {
+    items: ['menu.price'],
+    prepare: async (s) => ({ draft: (await s.as.owner.mutation(api.entries.create, { ...SITE, opId: opId(), brick: 'menu', data: dish })).entry as Id<'entries'> }),
+    run: (s, who, ready) => s.as[who].mutation(api.entries.publish, { ...SITE, opId: opId(), task: 'menu.price', entry: ready.draft as Id<'entries'>, lifeRev: 1 }),
+  },
+  unpublish: {
+    items: ['menu.price'],
+    run: (s, who) => s.as[who].mutation(api.entries.unpublish, { ...SITE, opId: opId(), task: 'menu.price', entry: saibling(s), lifeRev: 1 }),
+  },
+  remove: {
+    items: ['menu.remove'],
+    run: (s, who) => s.as[who].mutation(api.entries.remove, { ...SITE, opId: opId(), task: 'menu.remove', entry: frittaten(s), lifeRev: 1 }),
+  },
+  'dated change': {
+    items: ['menu.offer'],
+    run: (s, who) => s.as[who].mutation(api.entries.save, { ...SITE, opId: opId(), task: 'menu.offer', entry: saibling(s), baseRev: 1, fields: { price: { amount: 990 } }, from: '2026-11-27', until: '2026-11-29' }),
+  },
+  'period press': {
+    items: ['lunch.thisWeek'],
+    run: async (s, who) => {
+      const schema = (await s.t.run((ctx) => ctx.db.get(s.site)))!.schema as Schema
+      const lunch = schema.bricks.lunch as { repeats: Repeats }
+      const period = runningPeriod(lunch.repeats, schema.week, todayIn(schema.timeZone)).start
+      return s.as[who].mutation(api.entries.savePeriod, { ...SITE, opId: opId(), task: 'lunch.thisWeek', period, fields: { days: week }, seen: null })
+    },
+  },
+  undo: {
+    items: ['menu.price'],
+    prepare: async (s) => {
+      await s.as.owner.mutation(api.entries.save, { ...SITE, opId: opId(), entry: saibling(s), baseRev: 1, fields: { price: { amount: 1500 } }, publish: true })
+      const change = await s.t.run(async (ctx) => (await ctx.db.query('changes').collect()).find((c) => c.entry === saibling(s))!._id)
+      return { change }
+    },
+    run: (s, who, ready) => s.as[who].mutation(api.entries.undo, { ...SITE, opId: opId(), task: 'menu.price', change: ready.change as string }),
+  },
+  restore: {
+    items: ['menu.remove'],
+    prepare: async (s) => {
+      await s.as.owner.mutation(api.entries.remove, { ...SITE, opId: opId(), entry: frittaten(s), lifeRev: 1 })
+      return {}
+    },
+    run: (s, who) => s.as[who].mutation(api.entries.restore, { ...SITE, opId: opId(), task: 'menu.remove', entry: frittaten(s), lifeRev: 2 }),
+  },
+  'move in the tree': {
+    items: ['docs'],
+    prepare: async (s) => {
+      await s.t.run(async (ctx) => {
+        const schema = (await ctx.db.get(s.site))!.schema as Schema
+        schema.bricks.docs = docsBrick
+        await ctx.db.patch(s.site, { schema })
+      })
+      const intro = (await s.as.owner.mutation(api.entries.create, { ...SITE, opId: opId(), brick: 'docs', data: { title: 'Einführung' }, publish: {} })).entry as Id<'entries'>
+      const setup = (await s.as.owner.mutation(api.entries.create, { ...SITE, opId: opId(), brick: 'docs', data: { title: 'Einrichten' }, publish: {} })).entry as Id<'entries'>
+      return { intro, setup }
+    },
+    run: async (s, who, ready) => {
+      const rev = (await s.t.run((ctx) => ctx.db.get(ready.setup as Id<'entries'>)))!.rev
+      return s.as[who].mutation(api.navigation.move, { ...SITE, opId: opId(), entry: ready.setup as Id<'entries'>, baseRev: rev, place: { parent: ready.intro as Id<'entries'> } })
+    },
+  },
+}
+
+/** The people of the table: the owner, and the cook with a role that holds the operation's items in one way. */
+const PERSONS = {
+  owner: undefined,
+  'role, task alone': (items: string[]) => ({ alone: items }),
+  'role, task under withYes': (items: string[]) => ({ withYes: items }),
+  'role without the task': () => ({ alone: ['notices.add'] }),
+  'role key the model does not have': null,
+} as const
+
+type Person = keyof typeof PERSONS
+
+const TABLE: Record<Person, Record<keyof typeof OPERATIONS, Outcome>> = {
+  owner: { 'save live': 'direct', 'create live': 'direct', publish: 'direct', unpublish: 'direct', remove: 'direct', 'dated change': 'direct', 'period press': 'direct', undo: 'direct', restore: 'direct', 'move in the tree': 'direct' },
+  'role, task alone': { 'save live': 'direct', 'create live': 'direct', publish: 'direct', unpublish: 'direct', remove: 'direct', 'dated change': 'direct', 'period press': 'direct', undo: 'direct', restore: 'direct', 'move in the tree': 'refused' },
+  'role, task under withYes': { 'save live': 'request', 'create live': 'request', publish: 'request', unpublish: 'request', remove: 'request', 'dated change': 'request', 'period press': 'request', undo: 'refused, says why', restore: 'refused, says why', 'move in the tree': 'refused' },
+  'role without the task': { 'save live': 'refused', 'create live': 'refused', publish: 'refused', unpublish: 'refused', remove: 'refused', 'dated change': 'refused', 'period press': 'refused', undo: 'refused', restore: 'refused', 'move in the tree': 'refused' },
+  'role key the model does not have': { 'save live': 'refused', 'create live': 'refused', publish: 'refused', unpublish: 'refused', remove: 'refused', 'dated change': 'refused', 'period press': 'refused', undo: 'refused', restore: 'refused', 'move in the tree': 'refused' },
+}
+
+async function rolesSetup() {
+  vi.useFakeTimers()
+  vi.setSystemTime(NOW)
+  vi.stubEnv('GINKO_MAIL', 'outbox')
+  vi.stubEnv('SITE_URL', 'https://ginko.test')
+  return setup()
+}
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+})
+
+/** The cook with a role `r` that holds these items (or with a key the model has no role for). */
+async function cookWith(s: Setup, role: { alone?: string[]; withYes?: string[] } | null) {
+  if (role === null) return giveRole(s, people.cook, 'gone')
+  await setRoles(s, { r: role })
+  await giveRole(s, people.cook, 'r')
+}
+
+describe('the state table', () => {
+  // Wrong behaviour caught: a role's task under `withYes` writes directly (or alone makes a request); a role without
+  // the task, or with a key the model does not have, can still write; undo or restore gets around the yes; staff
+  // rearrange the tree, which no task covers.
+  const cells = (Object.keys(TABLE) as Person[]).flatMap((person) => (Object.keys(OPERATIONS) as (keyof typeof OPERATIONS)[]).map((op) => [person, op, TABLE[person][op]] as const))
+  it.each(cells)('%s, %s: %s', async (person, op, expected) => {
+    const s = await rolesSetup()
+    const operation = OPERATIONS[op]!
+    const ready = (await operation.prepare?.(s)) ?? {}
+    const rule = PERSONS[person]
+    if (rule !== undefined) await cookWith(s, rule === null ? null : rule(operation.items))
+    expect(await outcome(operation.run(s, person === 'owner' ? 'owner' : 'cook', ready))).toBe(expected)
+  })
+})
+
+describe('combined rows', () => {
+  const save = (s: Setup, task: string, fields: Record<string, unknown>, entry = saibling(s), baseRev = 1) =>
+    s.as.cook.mutation(api.entries.save, { ...SITE, opId: opId(), task, entry, baseRev, fields, publish: true })
+  const draftOf = async (s: Setup, who: Who = 'owner', task?: string) =>
+    (await s.as[who].mutation(api.entries.create, { ...SITE, opId: opId(), brick: 'menu', data: dish, ...(task ? { task } : {}) })).entry as Id<'entries'>
+  const publish = (s: Setup, task: string, entry: Id<'entries'>) => s.as.cook.mutation(api.entries.publish, { ...SITE, opId: opId(), task, entry, lifeRev: 1 })
+
+  // Wrong behaviour caught: one task under `withYes` makes every task of the brick wait, or none; publish forgets that
+  // a held edit task waits.
+  it('two edit tasks of one brick, one alone and one under withYes', async () => {
+    const s = await rolesSetup()
+    await cookWith(s, { alone: ['menu.edit'], withYes: ['menu.price'] })
+    expect(await outcome(save(s, 'menu.edit', { onMenu: false }, frittaten(s)))).toBe('direct')
+    expect(await outcome(save(s, 'menu.price', { price: { amount: 1450 } }))).toBe('request')
+    expect(await outcome(publish(s, 'menu.edit', await draftOf(s)))).toBe('request')
+  })
+
+  // Wrong behaviour caught: a remove task under `withYes` makes a plain save or publish wait.
+  it('only the remove task under withYes', async () => {
+    const s = await rolesSetup()
+    await cookWith(s, { alone: ['menu.price'], withYes: ['menu.remove'] })
+    expect(await outcome(save(s, 'menu.price', { price: { amount: 1450 } }))).toBe('direct')
+    expect(await outcome(publish(s, 'menu.price', await draftOf(s)))).toBe('direct')
+    expect(await outcome(s.as.cook.mutation(api.entries.remove, { ...SITE, opId: opId(), task: 'menu.remove', entry: frittaten(s), lifeRev: 1 }))).toBe('request')
+  })
+
+  // Wrong behaviour caught: the brick's item wins over the task's, so "the menu alone, the price with a yes" lets the
+  // price go out directly, or the reverse lets the rest go out.
+  it.each([
+    ['brick alone, the price under withYes', { alone: ['menu'], withYes: ['menu.price'] }, 'request', 'direct'],
+    ['the price alone, the brick under withYes', { alone: ['menu.price'], withYes: ['menu'] }, 'direct', 'request'],
+  ])('%s', async (_, role, price, edit) => {
+    const s = await rolesSetup()
+    await cookWith(s, role)
+    expect(await outcome(save(s, 'menu.price', { price: { amount: 1450 } }))).toBe(price)
+    expect(await outcome(save(s, 'menu.edit', { onMenu: false }, frittaten(s)))).toBe(edit)
+  })
+
+  // Wrong behaviour caught: a person changes their own entry through the create task directly although that task
+  // waits for a yes, or must ask although it does not.
+  it.each([
+    ['alone', { alone: ['menu.add'] }, 'direct'],
+    ['under withYes', { withYes: ['menu.add'] }, 'request'],
+  ])('own entry with the create task %s', async (_, role, expected) => {
+    const s = await rolesSetup()
+    await cookWith(s, role)
+    const own = await draftOf(s, 'cook', 'menu.add')
+    const asked = await publish(s, 'menu.add', own) as { proposal?: Id<'proposals'> }
+    if (asked.proposal) await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal })
+    const rev = (await s.t.run((ctx) => ctx.db.get(own)))!.rev
+    expect(await outcome(save(s, 'menu.add', { price: { amount: 950 } }, own, rev))).toBe(expected)
+  })
+
+  // Wrong behaviour caught: a role's yes reaches into drafts, which are not on the website.
+  it.each([
+    ['owner', undefined],
+    ['role, task alone', { alone: ['menu.price'] }],
+    ['role, task under withYes', { withYes: ['menu.price'] }],
+  ] as const)('a draft: %s saves directly', async (person, role) => {
+    const s = await rolesSetup()
+    const draft = await draftOf(s)
+    if (role) await cookWith(s, role)
+    const who = person === 'owner' ? 'owner' : 'cook'
+    expect(await outcome(s.as[who].mutation(api.entries.save, { ...SITE, opId: opId(), task: 'menu.price', entry: draft, baseRev: 1, fields: { price: { amount: 950 } } }))).toBe('direct')
+  })
+
+  // Ruling 5. Wrong behaviour caught: a period task under `withYes` makes a plain publish of the brick wait, although
+  // a period task cannot publish outside its own door.
+  it('a period task under withYes does not make a plain publish wait', async () => {
+    const s = await rolesSetup()
+    await s.t.run(async (ctx) => {
+      const schema = (await ctx.db.get(s.site))!.schema as Schema
+      schema.bricks.lunch!.tasks = [...(schema.bricks.lunch!.tasks ?? []), { id: 'note', label: 'Hinweis ändern', kind: 'edit', fields: ['note'] }]
+      await ctx.db.patch(s.site, { schema })
+    })
+    await cookWith(s, { alone: ['lunch.note'], withYes: ['lunch.thisWeek'] })
+    const draft = (await s.as.owner.mutation(api.entries.create, { ...SITE, opId: opId(), brick: 'lunch', data: { weekOf: '2026-12-07', days: week } })).entry as Id<'entries'>
+    expect(await outcome(publish(s, 'lunch.note', draft))).toBe('direct')
+  })
+})
+
+describe('assistant keys', () => {
+  let rpcId = 0
+  /** A task call through the agent door; true when it made a request. */
+  async function asks(s: Setup, key: string): Promise<boolean> {
+    const response = await s.t.fetch('/mcp', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method: 'tools/call', params: { name: 'task_menu_price', arguments: { publish: true, entry: saibling(s), price: 14.5 } } }),
+    })
+    const answer = ((await response.json()) as { result: { content: { text: string }[]; isError: boolean } }).result
+    expect(answer.isError).toBe(false)
+    return (await s.t.run((ctx) => ctx.db.query('proposals').collect())).length > 0
+  }
+
+  // Wrong behaviour caught: an owner's key ignores its own switch; a key with the switch off lets a person's task under
+  // `withYes` go out directly, so the key gets around the role.
+  it.each<[string, Who, boolean, boolean]>([
+    ['an owner\'s key, switch on', 'owner', true, true],
+    ['an owner\'s key, switch off', 'owner', false, false],
+    ['the key of a person whose task is under withYes, switch on', 'cook', true, true],
+    ['the key of a person whose task is under withYes, switch off', 'cook', false, true],
+  ])('%s', async (_, who, review, expected) => {
+    const s = await rolesSetup()
+    if (who === 'cook') await cookWith(s, { withYes: ['menu.price'] })
+    const key = await s.as[who].mutation(api.agent.createKey, { ...SITE, label: 'Claude Code' })
+    await s.t.run((ctx) => ctx.db.patch(key.id, { review }))
+    expect(await asks(s, key.key)).toBe(expected)
+  })
+})

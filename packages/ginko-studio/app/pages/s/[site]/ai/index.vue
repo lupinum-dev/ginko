@@ -38,8 +38,8 @@ const examples = computed(() => {
   return first && second ? { first, second } : { first: t('site.ai.exampleOne'), second: t('site.ai.exampleTwo') }
 })
 // Whether a key's changes wait for approval (SPEC 17). With review off it acts like the person: what waits for
-// approval when she does it (staff tasks with needsApproval) waits for the key too.
-const waitsForSome = computed(() => s.role.value === 'staff' && s.bricks.value.some(([key, brick]) => (brick.tasks ?? []).some((task) => task.needsApproval && s.may(key, task))))
+// approval when she does it (her role's withYes tasks) waits for the key too.
+const waitsForSome = computed(() => s.role.value === 'staff' && s.bricks.value.some(([key, brick]) => (brick.tasks ?? []).some((task) => s.needsYes(key, task) && s.may(key, task))))
 const reviewText = (review: boolean) => t(review ? 'site.ai.reviewOn' : waitsForSome.value ? 'site.ai.reviewLikeYou' : 'site.ai.reviewOff')
 
 // Creating: a name, then the key once. Leaving the page loses it; that is said next to it.

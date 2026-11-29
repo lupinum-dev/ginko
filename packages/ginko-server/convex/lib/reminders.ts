@@ -1,11 +1,15 @@
 // The reach of the weekly reminder (SPEC 10): which content it can mail about, and to whom. The reminder itself
 // (reminders.ts) and "Meine Seiten" (sites.mine, whether the reminder switch shows) read this one rule.
 import { repeatsOf } from './periods'
-import type { Brick, Schema } from '@lupinum/ginko/internal'
+import { roleTasks, type Brick, type Schema } from '@lupinum/ginko/internal'
 import type { Doc } from '../_generated/dataModel'
 
-/** Who the reminder mails about a brick: owners, and staff who hold one of the tasks that fix it (SPEC 2.7). */
-export const isReminded = (member: Pick<Doc<'memberships'>, 'role' | 'grants'>, refs: readonly string[]) => member.role === 'owner' || refs.some((ref) => member.grants.includes(ref))
+/** Who the reminder mails about a brick: owners, and staff whose role holds one of the tasks that fix it (SPEC 2.7, D145). */
+export function isReminded(member: Pick<Doc<'memberships'>, 'role'>, schema: Schema, refs: readonly string[]): boolean {
+  if (member.role === 'owner') return true
+  const { held } = roleTasks(schema, member.role)
+  return refs.some((ref) => held.includes(ref))
+}
 
 export interface ReminderBrick {
   key: string

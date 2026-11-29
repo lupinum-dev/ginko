@@ -28,6 +28,8 @@ const props = defineProps<{
   schema: Schema
   manager: boolean
   grants: ReadonlySet<string>
+  /** The held tasks under withYes: undo writes at once, which the server refuses for them. */
+  withYes: ReadonlySet<string>
   /** History filter (UI.md 10.5): `entry` is the list of that entry (see `entry`). */
   filter?: 'all' | 'mine' | 'ai' | 'entry'
   entry?: string
@@ -92,13 +94,13 @@ const areaOf = (change: Change) => (props.filter !== 'entry' && Object.hasOwn(pr
 /**
  * The task a staff member needs to go back on this save: one granted edit task that covers all its fields, else, for an
  * entry they created, their create task of the brick (lib/access.ts `authorize`, the agent door's `taskFor`). `direct`
- * asks for one without approval (undo writes at once, which the server refuses on such a task). Owners and admins need none.
+ * asks for one not under withYes (undo writes at once, which the server refuses on such a task). Owners and admins need none.
  */
 function taskFor(change: Change, direct = false): string | undefined {
   if (props.manager) return undefined
   const fields = change.fields ?? []
   const held = (props.schema.bricks[change.brick]?.tasks ?? [])
-    .filter((task) => props.grants.has(`${change.brick}.${task.id}`) && !(direct && task.needsApproval))
+    .filter((task) => props.grants.has(`${change.brick}.${task.id}`) && !(direct && props.withYes.has(`${change.brick}.${task.id}`)))
   const found = held.find((task) => task.kind === 'edit' && fields.every((field) => task.fields.includes(field)))
     ?? (change.own ? held.find((task) => task.kind === 'create') : undefined)
   return found ? `${change.brick}.${found.id}` : undefined

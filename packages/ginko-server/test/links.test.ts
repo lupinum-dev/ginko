@@ -1,9 +1,8 @@
 // A save or publish that ADDS a broken link is refused (V1: link check blocks on error); old links, warnings and drafts never block.
-import type { Schema } from '@lupinum/ginko/internal'
 import { describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { cookGrants, errorOf, opId, setup } from './setup'
+import { errorOf, kitchen, opId, setRoles, setup } from './setup'
 
 const BROKEN = '[Karte]($page.unknown)'
 const OK = '[Karte]($page.menu)'
@@ -104,14 +103,8 @@ describe('links when a write is not live yet', () => {
 
   it('a create that needs approval with a broken link is refused when proposed', async () => {
     const s = await linkSetup()
-    await s.t.run(async (ctx) => {
-      const site = (await ctx.db.get(s.site))!
-      const schema = site.schema as Schema
-      for (const task of schema.bricks.events!.tasks ?? []) (task as { needsApproval?: boolean }).needsApproval = true
-      await ctx.db.patch(s.site, { schema })
-      const cook = (await ctx.db.query('memberships').collect()).find((m) => m.role === 'staff')!
-      await ctx.db.patch(cook._id, { grants: [...cookGrants, 'events.add'] })
-    })
+    // The cook's events.add needs a yes.
+    await setRoles(s, { kitchen: { alone: kitchen.alone, withYes: [...kitchen.withYes, 'events.add'] } })
     const propose = (description: string) => s.as.cook.mutation(api.entries.create, {
       site: 'restaurant', opId: opId(), task: 'events.add', brick: 'events', publish: {},
       data: { title: { de: 'Fest' }, when: { from: '2026-11-20', to: '2026-11-20' }, description: { de: description } },

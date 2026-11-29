@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import * as bothHomes from '../../ginko/test/fixtures/both-homes-weekly'
-import { errorOf, opId, people, renewSession, setup } from './setup'
+import { errorOf, kitchen, opId, people, renewSession, setRoles, setup } from './setup'
 
 /** Wednesday 25 November 2026, 11:00 in Vienna: the running week is 23 to 29 November, the next 30 November to 6 December. */
 const NOW = Date.parse('2026-11-25T10:00:00Z')
@@ -25,7 +25,6 @@ async function periodSetup(opts: { repeats?: Partial<Repeats>; needsApproval?: b
   vi.stubEnv('SITE_URL', 'https://ginko.test')
   const s = await setup()
   const repeats: Repeats = { every: 'week', start: 'weekOf', early: 'afterWorkdays', copyLast: true, keep: 12, remind: { daysBefore: 1, at: '17:00' }, ...opts.repeats }
-  const approval = opts.needsApproval ? { needsApproval: true } : {}
   await s.t.run(async (ctx) => {
     const schema = (await ctx.db.get(s.site))!.schema as Schema
     schema.week = { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }
@@ -38,15 +37,17 @@ async function periodSetup(opts: { repeats?: Partial<Repeats>; needsApproval?: b
       fields: { weekOf: { type: 'date', label: 'Woche ab' }, dish: { type: 'text', label: 'Gericht', max: 80, translate: false }, note: { type: 'text', label: 'Hinweis', max: 200, optional: true, translate: false } },
       listing: { title: 'weekOf' }, order: { field: 'weekOf', dir: 'desc' }, repeats,
       tasks: [
-        { id: 'thisWeek', label: 'Mittagsmenü dieser Woche', kind: 'period', period: 'current', ...(opts.taskFields ? { fields: opts.taskFields } : {}), ...approval },
-        { id: 'nextWeek', label: 'Nächste Woche eintragen', kind: 'period', period: 'next', ...approval },
+        { id: 'thisWeek', label: 'Mittagsmenü dieser Woche', kind: 'period', period: 'current', ...(opts.taskFields ? { fields: opts.taskFields } : {}) },
+        { id: 'nextWeek', label: 'Nächste Woche eintragen', kind: 'period', period: 'next' },
         { id: 'edit', label: 'Bearbeiten', kind: 'edit', fields: ['dish', 'note'] },
       ],
     }
     await ctx.db.patch(s.site, { schema })
-    const cook = (await ctx.db.query('memberships').collect()).find((m) => m.user === people.cook)!
-    await ctx.db.patch(cook._id, { grants: opts.grants ?? [...cook.grants, 'weekly.thisWeek'] })
   })
+  // The cook's role: the kitchen items plus the period tasks; `opts.grants` replaces the kitchen items, `needsApproval` puts the period tasks under withYes.
+  const base = opts.grants ? { alone: [], withYes: [] } : kitchen
+  const items = opts.grants ?? ['weekly.thisWeek']
+  await setRoles(s, { kitchen: opts.needsApproval ? { alone: base.alone, withYes: [...base.withYes, ...items] } : { alone: [...base.alone, ...items], withYes: base.withYes } })
   const rows = () => s.t.run(async (ctx) => (await ctx.db.query('entries').collect()).filter((e) => e.brick === 'weekly'))
   const live = async () => (await rows()).filter((e) => !e.deletedAt)
   const byStart = async (start: string) => (await live()).find((e) => (e.data as { weekOf?: string }).weekOf === start)
@@ -347,13 +348,7 @@ describe('rules 1 and 2, number 2: at most one entry per period, the start is fi
       return s.as.owner.mutation(api.entries.undo, { site: 'restaurant', opId: opId(), change: removal._id })
     }, 'errors.changeNotUndoable'],
     ['the yes to a request made while the period was free', async (s) => {
-      await s.t.run(async (ctx) => { const m = (await ctx.db.query('memberships').collect()).find((x) => x.user === people.cook)!; await ctx.db.patch(m._id, { grants: ['weekly.thisWeek'] }) })
-      await s.t.run(async (ctx) => {
-        const schema = (await ctx.db.get(s.site))!.schema as Schema
-        const tasks = schema.bricks.weekly!.tasks as { id: string; needsApproval?: boolean }[]
-        tasks[0]!.needsApproval = true
-        await ctx.db.patch(s.site, { schema })
-      })
+      await setRoles(s, { kitchen: { withYes: ['weekly.thisWeek'] } })
       const asked = await s.press('cook', 'thisWeek', { dish: 'Knödel' })
       await s.create(THIS)
       return s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! })

@@ -18,7 +18,16 @@ export default defineSite({
   // Austrian public holidays for the opening hours (stored as `holidays: 'AT'`).
   country: 'AT',
   // The site's id on the platform. Every brick is edited in Ginko Studio.
-  studio: { id: 'restaurant', bricks: 'all' },
+  studio: {
+    id: 'restaurant',
+    bricks: 'all',
+    // The kitchen keeps the menu and enters the lunch week, which goes live after the owner's yes; the service marks
+    // a dish as sold out for today.
+    roles: {
+      kitchen: { label: { de: 'Küche', en: 'Kitchen' }, alone: ['menu.edit', 'menu.price', 'menu.add', 'menu.remove'], withYes: ['lunch.thisWeek'] },
+      service: { label: { de: 'Service', en: 'Service' }, alone: ['menu.soldOut'] },
+    },
+  },
   // Paths are written without the language prefix: Ginko adds `/en`.
   pages: {
     home: '/',

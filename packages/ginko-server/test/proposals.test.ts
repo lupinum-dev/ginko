@@ -1,12 +1,12 @@
 // Approvals and releases against SPEC 17: when a write becomes a proposal, how it is decided and
 // applied through the normal path, and the digest mail. The menu tasks of the restaurant are
-// switched to `needsApproval` for the cook; the owner and admin stay direct.
+// put under `withYes` of the cook's role; the owner and admin stay direct.
 import type { Schema } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { tick } from './clock'
-import { errorOf, firstPage, opId, people, setup } from './setup'
+import { errorOf, firstPage, kitchen, opId, people, setRoles, setup } from './setup'
 
 const NOW = Date.parse('2026-10-08T10:00:00Z')
 const MINUTE = 60 * 1000
@@ -16,19 +16,14 @@ const YEAR = 365 * 24 * HOUR
 type Setup = Awaited<ReturnType<typeof setup>>
 type Proposed = { proposal: Id<'proposals'>; status: 'open' }
 
-/** The restaurant with `needsApproval` on every menu task. Fake timers run first: the scheduler of convex-test uses setTimeout. */
+/** The restaurant with every menu task of the cook under withYes. Fake timers run first: the scheduler of convex-test uses setTimeout. */
 async function approvalSetup(opts: { needsApproval?: boolean } = {}) {
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
   vi.stubEnv('GINKO_MAIL', 'outbox')
   vi.stubEnv('SITE_URL', 'https://ginko.test')
   const s = await setup()
-  await s.t.run(async (ctx) => {
-    const site = (await ctx.db.get(s.site))!
-    const schema = site.schema as Schema
-    for (const task of schema.bricks.menu!.tasks ?? []) (task as { needsApproval?: boolean }).needsApproval = opts.needsApproval ?? true
-    await ctx.db.patch(s.site, { schema })
-  })
+  if (opts.needsApproval ?? true) await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
   const saibling = s.entries['menu-saibling']!
   const frittaten = s.entries['menu-frittaten']!
   /** The cook changes a price: a proposal when the task needs approval. */
@@ -63,7 +58,7 @@ describe('when a write needs a yes', () => {
     expect(await s.rows('proposals')).toHaveLength(0)
   })
 
-  it('with needsApproval a staff save returns the proposal and writes nothing', async () => {
+  it('under withYes a staff save returns the proposal and writes nothing', async () => {
     const s = await approvalSetup()
     const result = await s.cookPrice(s.saibling, 1450)
     expect(result).toEqual({ proposal: expect.any(String), status: 'open' })
@@ -557,10 +552,7 @@ describe('releases', () => {
     const at = NOW + 2 * HOUR
     await s.as.owner.mutation(api.proposals.approveRelease, { release, at })
     // The cook loses the task in between: the pre-check passes, the save itself refuses.
-    await s.t.run(async (ctx) => {
-      const cook = (await ctx.db.query('memberships').collect()).find((m) => m.grants.includes('menu.price'))!
-      await ctx.db.patch(cook._id, { grants: [] })
-    })
+    await setRoles(s, { kitchen: [] })
     await s.advanceTo(at + MINUTE)
     expect((await s.row(s.saibling))!.data.price).toEqual({ amount: 1350 })
     expect(await s.t.run((ctx) => ctx.db.get(release))).toMatchObject({ status: 'stale' })
@@ -723,7 +715,8 @@ describe('a request on the list row (checkpoint 4, R1 to R4)', () => {
   // request waits; or the asker is not told the request is theirs.
   it('a staff member who did not ask sees only that a request waits; the asker sees it is theirs', async () => {
     const s = await approvalSetup()
-    await s.t.run((ctx) => ctx.db.insert('memberships', { site: s.site, user: 'u-anders', email: 'anders@example.com', role: 'staff', grants: ['menu.price'] }))
+    await setRoles(s, { helper: { withYes: ['menu.price'] } })
+    await s.t.run((ctx) => ctx.db.insert('memberships', { site: s.site, user: 'u-anders', email: 'anders@example.com', role: 'helper' }))
     const other = s.t.withIdentity({ subject: 'u-anders', email: 'anders@example.com' })
     const asked = (await s.cookPrice(s.saibling, 1450)) as Proposed
     const onSingle = await insertRequest(s, { brick: 'contact', entry: s.entries.contact!, status: 'open', op: 'save', args: { fields: { phone: '+43 1 999 000' } } })

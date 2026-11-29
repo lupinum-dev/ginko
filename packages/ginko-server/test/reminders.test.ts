@@ -1,7 +1,7 @@
 // The weekly reminder (SPEC 10): who is mailed, when, and never twice.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
-import { setup } from './setup'
+import { setRoles, setup } from './setup'
 
 const SUNDAY_17_VIENNA = Date.parse('2026-10-11T15:30:00Z')
 const SATURDAY_17_VIENNA = Date.parse('2026-10-10T15:30:00Z')
@@ -42,9 +42,10 @@ async function setStatus({ t, site }: Backend, brick: string, status: unknown) {
   })
 }
 
-/** A staff member without the lunch task: signed in, member, but cannot fix it. */
-async function addStaffWithoutTask({ t, site }: Backend) {
-  await t.run((ctx) => ctx.db.insert('memberships', { site, user: 'u-neu', email: 'neu@example.com', role: 'staff', grants: ['menu.price'] }))
+/** A staff member whose role holds another task, not the lunch one: signed in, member, but cannot fix it. */
+async function addStaffWithoutTask(s: Backend) {
+  await setRoles(s, { pricing: ['menu.price'] })
+  await s.t.run((ctx) => ctx.db.insert('memberships', { site: s.site, user: 'u-neu', email: 'neu@example.com', role: 'pricing' }))
 }
 
 describe('reminders.sweep', () => {

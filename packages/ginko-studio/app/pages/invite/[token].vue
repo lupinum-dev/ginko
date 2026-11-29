@@ -59,7 +59,7 @@ async function signIn() {
   <main class="grid w-full gap-4 rounded-2xl border bg-card p-6 sm:p-8">
     <template v-if="offer">
       <h1>{{ t('invite.heading', { site: offer.site }) }}</h1>
-      <p class="text-muted-foreground"><I18nT k="invite.lead" :params="{ site: offer.site, role: t(offer.role === 'owner' ? 'invite.role.owner' : 'invite.role.staff') }"><template #site="{ text }"><strong class="font-medium text-foreground">{{ text }}</strong></template></I18nT></p>
+      <p class="text-muted-foreground"><I18nT k="invite.lead" :params="{ site: offer.site, role: offer.role === 'owner' ? t('invite.role.owner') : offer.roleLabel ?? t('invite.role.staff') }"><template #site="{ text }"><strong class="font-medium text-foreground">{{ text }}</strong></template></I18nT></p>
       <p v-if="offer.role === 'owner'">{{ t('invite.rightsOwner') }}</p>
       <div v-else-if="offer.rights.length" class="grid gap-1">
         <p>{{ t('invite.rightsStaff') }}</p>

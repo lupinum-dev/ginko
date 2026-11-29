@@ -639,8 +639,9 @@
       "you": "Vous",
       "noEmail": "Pas d’adresse e-mail",
       "noRights": "Aucun droit.",
+      "noRoles": "Ce site n’a pas encore de rôles. Les rôles se définissent dans le fichier du site, sous studio.roles.",
       "supportText": "A accès à tout pour s’occuper du site web et vous aider.",
-      "changeRights": "Modifier les droits",
+      "changeRole": "Changer de rôle",
       "losesAccess": "<email>{email}</email> perdra l’accès à {site}.",
       "memberRemoved": "{email} n’a plus accès.",
       "openInvites": "Invitations en attente",
@@ -650,10 +651,8 @@
       "invite": "Inviter",
       "role": "Rôle",
       "roleHelp": {
-        "staff": "Cette personne ne modifie que ce que vous cochez ci-dessous.",
         "owner": "Cette personne peut tout modifier, gérer l’équipe et supprimer le site."
       },
-      "rights": "Droits",
       "sendInvite": "Envoyer l’invitation",
       "inviteSent": "Invitation envoyée à {email}.",
       "keysOfMember": "Clés créées par {email} ({count})",

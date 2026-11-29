@@ -10,7 +10,7 @@ import type { Id } from '../convex/_generated/dataModel'
 import { MIGRATIONS } from '../convex/lib/migrations'
 import schema from '../convex/schema'
 import restaurant from '../../../sites/restaurant/ginko.config.ts'
-import { opId, people, setup } from './setup'
+import { kitchen, opId, people, setRoles, setup } from './setup'
 
 type Backend = Awaited<ReturnType<typeof setup>>['t']
 
@@ -29,11 +29,7 @@ async function oneStep(t: Backend) {
 
 /** The cook asks for a new description of `entry`: a request, because "Gericht bearbeiten" needs approval here. */
 async function cookAsks(s: Awaited<ReturnType<typeof setup>>, entry: Id<'entries'>) {
-  await s.t.run(async (ctx) => {
-    const schema = structuredClone((await ctx.db.get(s.site))!.schema) as Schema
-    for (const task of schema.bricks.menu!.tasks ?? []) if (task.id === 'edit') Object.assign(task, { needsApproval: true })
-    await ctx.db.patch(s.site, { schema })
-  })
+  await setRoles(s, { kitchen: { alone: kitchen.alone.filter((item) => item !== 'menu.edit'), withYes: ['menu.edit', ...kitchen.withYes] } })
   return (await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.edit', entry, baseRev: 1, fields: { description: { de: 'Neu' } } }) as { proposal: Id<'proposals'> }).proposal
 }
 

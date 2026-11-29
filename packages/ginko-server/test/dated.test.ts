@@ -6,7 +6,7 @@ import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { ConvexError } from 'convex/values'
 import { writeStop } from '../convex/lib/stopped'
-import { errorOf, opId, people, setup, upload } from './setup'
+import { errorOf, kitchen, opId, people, setRoles, setup, upload } from './setup'
 
 // Mail is the one thing mocked besides the clock: the outbox records it.
 const NOW = Date.parse('2026-10-08T10:00:00Z')
@@ -29,10 +29,11 @@ async function datedSetup(opts: { needsApproval?: boolean } = {}) {
     menu.timeline = { public: ['price'] }
     for (const task of schema.bricks.menu!.tasks ?? []) {
       if (task.id === 'price') (task as { when?: { from: 'ask' } }).when = { from: 'ask' }
-      if (opts.needsApproval) (task as { needsApproval?: boolean }).needsApproval = true
     }
     await ctx.db.patch(s.site, { schema })
   })
+  // needsApproval: every menu task of the cook sits under withYes (exact items, not the brick).
+  if (opts.needsApproval) await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
   const saibling = s.entries['menu-saibling']!
   const row = (id: Id<'entries'>) => s.t.run((ctx) => ctx.db.get(id))
   const dated = (entry: Id<'entries'>) => s.t.run((ctx) => ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', entry)).collect())
@@ -723,9 +724,8 @@ describe('a price fact changed for a later day', () => {
       await ctx.db.patch(s.site, { schema })
       const row = (await ctx.db.get(contact))!
       await ctx.db.patch(contact, { data: { ...row.data, price: { amount: 9000 } } })
-      const cook = (await ctx.db.query('memberships').collect()).find((m) => m.user === people.cook)!
-      await ctx.db.patch(cook._id, { grants: [...cook.grants, 'contact.price'] })
     })
+    await setRoles(s, { kitchen: { alone: [...kitchen.alone, 'contact.price'], withYes: kitchen.withYes } })
     const rev = (await s.row(contact))!.rev
     const fact = async () => (await s.as.owner.query(api.facts.values, { site: 'restaurant' })).find((f) => f.name === 'contact.price')!
     const page = async () => ((await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json()) as { bricks: { contact: { data: Record<string, unknown>; upcoming?: unknown[] } } }).bricks.contact

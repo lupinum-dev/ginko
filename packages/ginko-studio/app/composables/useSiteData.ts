@@ -1,4 +1,4 @@
-// The open site: schema, settings, the caller's role and grants (sites.meta), plus what the caller may do. Every page
+// The open site: schema, settings, the caller's role and the tasks it holds (sites.meta), plus what the caller may do. Every page
 // under /s/[site] reads this one query. It carries no entries: each page reads the ones it shows (entries.list, get,
 // single, titles, ofBricks), so a save elsewhere does not send the whole site again.
 import { api } from '#convex/api'
@@ -60,17 +60,21 @@ export async function useSiteData() {
   const schema = computed(() => query.data.value?.site.schema as Schema | undefined)
   const role = computed(() => query.data.value?.role)
   const grants = computed(() => new Set(query.data.value?.grants ?? []))
+  /** The held tasks the role puts under withYes: they make a request instead of writing (server lib/policy.ts `waits`). */
+  const withYes = computed(() => new Set(query.data.value?.withYes ?? []))
   const main = computed(() => schema.value?.locales[0] ?? 'de')
   // The site's day, '' while the model loads (D114): a day in another zone would be wrong, and nothing has ended on ''.
   const zoned = useToday(() => schema.value?.timeZone ?? 'UTC')
   const today = computed(() => (schema.value ? zoned.value : ''))
 
-  /** owner and admin may do everything; staff only granted tasks (SPEC 2.7). */
+  /** owner and admin may do everything; staff only the tasks their role holds (SPEC 2.7). */
   const may = (brick: string, task: Task) => role.value === 'owner' || role.value === 'admin' || grants.value.has(taskRef(brick, task))
+  /** The task waits for a yes when this person does it (owners and admins hold none under withYes). */
+  const needsYes = (brick: string, task: Task) => withYes.value.has(taskRef(brick, task))
   const isManager = computed(() => role.value === 'owner' || role.value === 'admin')
 
   /** Live bricks in schema order. */
   const bricks = computed(() => ordered(schema.value?.bricks ?? {}).filter(([, b]) => !b.retired) as [string, Brick][])
 
-  return { slug, query, site: computed(() => query.data.value?.site), schema, role, grants, main, today, may, isManager, bricks }
+  return { slug, query, site: computed(() => query.data.value?.site), schema, role, grants, withYes, main, today, may, needsYes, isManager, bricks }
 }

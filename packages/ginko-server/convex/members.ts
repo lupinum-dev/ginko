@@ -3,7 +3,7 @@ import type { Schema } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
-import { actorFor, fail, type Actor } from './lib/access'
+import { actorFor, fail, kindOf, type Actor } from './lib/access'
 import { labeler, namer, type Who } from './lib/names'
 
 /** Emails are compared lowercased and trimmed everywhere (invites, admins, sign-up). */
@@ -16,17 +16,10 @@ export function adminEmails(): string[] {
   return (process.env.GINKO_ADMIN_EMAILS ?? '').split(',').map(normalizeEmail).filter(Boolean)
 }
 
-/** Every grant must name an existing task of a live brick, `brick.task` (SPEC 2.7). Returns the grants without duplicates. */
-export function checkGrants(schema: Schema, grants: string[]): string[] {
-  const refs = new Set(
-    Object.entries(schema.bricks)
-      .filter(([, brick]) => !brick.retired)
-      .flatMap(([id, brick]) => (brick.tasks ?? []).map((task) => `${id}.${task.id}`)),
-  )
-  for (const grant of grants) {
-    if (!refs.has(grant)) fail('INVALID', 'errors.grantNotFound', { grant }, { grant })
-  }
-  return [...new Set(grants)]
+/** A role a person may be given: one of the model's roles (D145); `owner` is given by an invitation only. */
+export function checkRole(schema: Schema, role: string): string {
+  if (!schema.roles || !Object.hasOwn(schema.roles, role)) fail('INVALID', 'errors.roleNotFound', { role }, { role })
+  return role
 }
 
 /** Owners and admins only; a staff member gets FORBIDDEN. */
@@ -71,10 +64,10 @@ export const list = query({
     return {
       // `you`: the caller's own row, by user id (an email can differ from the account's), so the page offers no self-removal.
       // `name`: the name the person gave themselves (account.setName), null until then.
-      members: await Promise.all(members.map(async (m) => ({ id: m._id, email: m.email ?? null, name: (await nameOf(m.user)) ?? null, role: m.role, grants: m.grants, you: m.user === actor.user.id }))),
+      members: await Promise.all(members.map(async (m) => ({ id: m._id, email: m.email ?? null, name: (await nameOf(m.user)) ?? null, role: kindOf(m.role), roleKey: m.role === 'owner' ? null : m.role, you: m.user === actor.user.id }))),
       invites: invites
         .filter((i) => i.acceptedAt === undefined)
-        .map((i) => ({ id: i._id, email: i.email, role: i.role, grants: i.grants, expiresAt: i.expiresAt })),
+        .map((i) => ({ id: i._id, email: i.email, role: kindOf(i.role), roleKey: i.role === 'owner' ? null : i.role, expiresAt: i.expiresAt })),
       support,
       keys: await Promise.all(
         pushKeys
@@ -93,15 +86,16 @@ export const list = query({
   },
 })
 
-export const setGrants = mutation({
-  args: { site: v.string(), member: v.string(), grants: v.array(v.string()) },
+/** Gives a staff member another role of the site file. Owners and admins only; an owner keeps every right. */
+export const setRole = mutation({
+  args: { site: v.string(), member: v.string(), role: v.string() },
   handler: async (ctx, args) => {
     const actor = await managerOf(ctx, args.site)
     const member = await memberOf(ctx, actor, args.member)
     if (member.role === 'owner') fail('INVALID', 'errors.ownersHaveAllRights')
-    const grants = checkGrants(actor.site.schema as Schema, args.grants)
-    await ctx.db.patch(member._id, { grants })
-    return { member: member._id, grants }
+    const role = checkRole(actor.site.schema as Schema, args.role)
+    await ctx.db.patch(member._id, { role })
+    return { member: member._id, role }
   },
 })
 

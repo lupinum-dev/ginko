@@ -67,7 +67,7 @@ const props = defineProps<{
    * save task covers (none: every field), and the tasks of this brick they hold. `saveFor` picks the task of one save
    * by the fields it changes (an entry they created, useAll.ts). Owners pass none.
    */
-  tasks?: { save?: string; saveFor?: (roots: readonly string[]) => string | undefined; fields?: readonly string[]; create?: string; remove?: string; held?: readonly Task[] }
+  tasks?: { save?: string; saveFor?: (roots: readonly string[]) => string | undefined; fields?: readonly string[]; create?: string; remove?: string; held?: readonly Task[]; withYes?: readonly string[] }
   canRemove: boolean
   /** Someone removed `entry` while it was open (useKeptEntry): the form keeps the input and offers a way out. */
   removed?: boolean
@@ -606,7 +606,7 @@ const statusNote = computed(() => {
 /** Publishing belongs to the brick's create and edit tasks (staff need one of them). */
 const publishTask = computed(() => props.tasks?.save ?? props.tasks?.create)
 /** That task needs a yes: the publish goes to review (owners and managers hold no tasks here). */
-const publishReviewed = computed(() => props.tasks?.held?.find((task) => taskRef(props.brickKey, task) === publishTask.value)?.needsApproval === true)
+const publishReviewed = computed(() => !!publishTask.value && !!props.tasks?.withYes?.includes(publishTask.value))
 
 const publishing = ref(false)
 const when = ref<'now' | 'later'>('now')

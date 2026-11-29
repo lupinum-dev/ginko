@@ -103,7 +103,7 @@ async function remindSite(ctx: MutationCtx, site: Doc<'sites'>, schema: Schema, 
   for (const member of members) {
     const items: typeof due = []
     for (const item of due) {
-      if (!isReminded(member, item.refs)) continue
+      if (!isReminded(member, schema, item.refs)) continue
       const done = await ctx.db.query('reminders').withIndex('by_site_brick_week_user', (q) => q.eq('site', site._id).eq('brick', item.key).eq('week', item.week).eq('user', member.user)).first()
       if (!done) items.push(item)
     }

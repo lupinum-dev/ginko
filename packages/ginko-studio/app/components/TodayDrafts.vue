@@ -1,7 +1,7 @@
 <!-- The drafts of one collection on Heute (TEMPLATES 7.2), and its live entries with unpublished changes (of a single:
      its one entry): staff see the drafts they made and the changes they saved last, owners and admins all of them;
-     newest first, at most five, each with the one step that moves it on. The step follows the person's task: with
-     needsApproval the draft goes to review, otherwise it goes online. -->
+     newest first, at most five, each with the one step that moves it on. The step follows the person's task: one under
+     withYes sends the draft to review, otherwise it goes online. -->
 <script setup lang="ts">
 import type { Brick } from '@lupinum/ginko'
 import type { Entry } from '../composables/useSiteData'
@@ -18,6 +18,8 @@ const props = defineProps<{
   entries: readonly Entry[]
   /** The tasks of this brick the person may do. */
   tasks: readonly Task[]
+  /** The held tasks under the role's withYes (`brick.task`). */
+  withYes: ReadonlySet<string>
   /** Owners and admins see every draft; staff only their own. */
   isManager: boolean
   main: string
@@ -35,8 +37,8 @@ const drafts = computed(() => props.entries
 const rows = computed(() => drafts.value.slice(0, SHOWN))
 const more = computed(() => drafts.value.length > SHOWN)
 
-/** The same rule as the server's publish: any create or edit task the staff holds that needs approval sends it to review. */
-const review = computed(() => !props.isManager && props.tasks.some((task) => task.kind !== 'remove' && task.needsApproval === true))
+/** The same rule as the server's publish: any create or edit task the person holds under withYes sends it to review. */
+const review = computed(() => !props.isManager && props.tasks.some((task) => task.kind !== 'remove' && props.withYes.has(taskRef(props.brickKey, task))))
 /**
  * Publishing belongs to the brick's edit and create tasks: a rights search, not "the standard task". The server's
  * publish takes any create or edit task the person holds (lib/access.ts `authorizeWriter`), so any of them will do.

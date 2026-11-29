@@ -5,7 +5,7 @@
 // An entry the staff member created (`own`, from entries.get) shows every field, as their create task made it (SPEC 2.7,
 // lib/access.ts `authorize`: any held create task gives that right, so this is a rights search too). Its saves still go
 // through a held edit task when one covers the changed fields, and through the create task only otherwise, as in the
-// agent door (lib/agentTools.ts `taskFor`): the approval rule of an edit task stays the same for the fields it covers.
+// agent door (lib/agentTools.ts `taskFor`): whether an edit task waits for a yes stays the same for the fields it covers.
 import type { Brick, Task } from '@lupinum/ginko'
 import { taskRef } from '../utils/content'
 
@@ -36,6 +36,8 @@ export function allAccess(s: Awaited<ReturnType<typeof useSiteData>>) {
       remove: remove ? taskRef(key, remove) : undefined,
       /** The tasks of this brick the person holds: the read-only note names them. */
       held: mine,
+      /** Those under the role's withYes (`brick.task`): a publish through one goes to review. */
+      withYes: mine.filter((t) => s.needsYes(key, t)).map((t) => taskRef(key, t)),
     }
   }
   return { editable, tasksFor }

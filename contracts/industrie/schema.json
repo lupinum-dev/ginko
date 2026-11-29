@@ -857,5 +857,17 @@
     }
   },
   "migrations": [],
-  "retired": {}
+  "retired": {},
+  "roles": {
+    "hr": {
+      "label": {
+        "de": "Personal",
+        "en": "HR"
+      },
+      "alone": [
+        "jobs"
+      ],
+      "withYes": []
+    }
+  }
 }

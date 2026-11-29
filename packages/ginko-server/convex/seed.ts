@@ -68,7 +68,7 @@ export const reset = internalMutation({
     site: v.string(),
     corpus: v.any(),
     /** Without people, only the content is reset; members and invites stay (e2e tests between runs). */
-    people: v.optional(v.array(v.object({ email: v.string(), role: v.union(v.literal('owner'), v.literal('staff')), grants: v.array(v.string()) }))),
+    people: v.optional(v.array(v.object({ email: v.string(), role: v.string() }))),
   },
   handler: async (ctx, args) => {
     localOnly()

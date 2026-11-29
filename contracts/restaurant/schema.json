@@ -1427,5 +1427,32 @@
     }
   },
   "migrations": [],
-  "retired": {}
+  "retired": {},
+  "roles": {
+    "kitchen": {
+      "label": {
+        "de": "Küche",
+        "en": "Kitchen"
+      },
+      "alone": [
+        "menu.edit",
+        "menu.price",
+        "menu.add",
+        "menu.remove"
+      ],
+      "withYes": [
+        "lunch.thisWeek"
+      ]
+    },
+    "service": {
+      "label": {
+        "de": "Service",
+        "en": "Service"
+      },
+      "alone": [
+        "menu.soldOut"
+      ],
+      "withYes": []
+    }
+  }
 }

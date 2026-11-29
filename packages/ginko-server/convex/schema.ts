@@ -4,7 +4,10 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v, type Infer } from 'convex/values'
 
-const role = v.union(v.literal('owner'), v.literal('staff'))
+/** `owner`, or the key of a role of the site file (`studio.roles`, D145). A key the model has no role for gives no task. */
+const role = v.string()
+/** Rights lists of before roles (D145): nothing reads them; they stay until the stored members are converted. */
+const oldGrants = v.optional(v.array(v.string()))
 /**
  * A history line as catalog key plus params (`HistoryMsg`, lib/history.ts), read in the reader's language.
  * Param values are text, numbers (dates in ms), labels per locale or nested messages: v.any() because
@@ -70,14 +73,14 @@ export default defineSchema({
     /** Normalized email of the accepted invite; shown in member lists. */
     email: v.optional(v.string()),
     role,
-    grants: v.array(v.string()),
+    grants: oldGrants,
   }).index('by_user_site', ['user', 'site']).index('by_site', ['site']),
 
   invites: defineTable({
     site: v.id('sites'),
     email: v.string(),
     role,
-    grants: v.array(v.string()),
+    grants: oldGrants,
     tokenHash: v.string(),
     invitedBy: v.string(),
     expiresAt: v.number(),
