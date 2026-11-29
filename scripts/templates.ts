@@ -639,7 +639,7 @@ import { statusRules } from '@lupinum/ginko/patterns'
 const site = withoutFiles((await import('./ginko.config.ts')).default)
 const problems = checkSite(site, statusRules)
 const schema = serializeSchema(site)
-const empty = { site: schema.site, name: schema.name, url: schema.url, timeZone: schema.timeZone, locales: schema.locales, currency: schema.currency, week: schema.week, pages: {}, bricks: {}, migrations: [], retired: {} }
+const empty = { format: schema.format, site: schema.site, name: schema.name, url: schema.url, timeZone: schema.timeZone, locales: schema.locales, currency: schema.currency, week: schema.week, pages: {}, bricks: {}, migrations: [], retired: {} }
 for (const r of diffSchema(empty, schema).rejected) problems.push(\`first release: \${r.path}: \${coreMessage('en', r.key, r.params)}\`)
 if (problems.length) { console.error(problems.join('\\n')); process.exit(1) }
 `)

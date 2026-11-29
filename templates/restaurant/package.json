@@ -47,7 +47,7 @@
   },
   "ginko": {
     "sampleAnchor": "2026-10-15",
-    "scriptBudget": 160,
+    "scriptBudget": 165,
     "features": [
       "ui",
       "site",

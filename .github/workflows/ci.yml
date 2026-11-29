@@ -242,9 +242,13 @@ jobs:
       matrix:
         template: [starter, restaurant, nonprofit, company, events, blog, portfolio, local-business, saas, docs]
     steps:
+      # Gate 2 asks `changeset status` for the next version, and that compares with the local branch `main`: it needs
+      # the history and the branch, which a pull request's checkout does not have.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - run: git branch main origin/main
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
