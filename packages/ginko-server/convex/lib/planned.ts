@@ -88,7 +88,7 @@ async function datedStep(ctx: QueryCtx, actor: Actor, schema: Schema, entry: Doc
   return undefined
 }
 
-/** What the page shows (round T7): the person's own plans, one area, one entry. */
+/** What the page shows (round T7): what the person planned, one area, one entry. */
 export interface PlannedFilter {
   mine?: boolean
   brick?: string
@@ -108,17 +108,17 @@ export async function plannedRows(ctx: QueryCtx, actor: Actor, only: PlannedFilt
     (one === undefined || entry._id === one) && (only.brick === undefined || entry.brick === only.brick) && (!only.mine || by === actor.user.id)
 
   // 1. Planned publishing: one index range, soonest first, the filters before the cap.
-  const plans: Doc<'entries'>[] = []
+  const scheduled: Doc<'entries'>[] = []
   if (one) {
     const entry = await ctx.db.get(one)
-    if (entry && entry.site === actor.site._id && entry.publishAt !== undefined) plans.push(entry)
+    if (entry && entry.site === actor.site._id && entry.publishAt !== undefined) scheduled.push(entry)
   } else {
     for await (const entry of ctx.db.query('entries').withIndex('by_site_publishAt', (q) => q.eq('site', actor.site._id).gte('publishAt', 0))) {
-      if (!entry.deletedAt && passes(entry, entry.publishBy) && plans.push(entry) > PLANNED_CAP) break
+      if (!entry.deletedAt && passes(entry, entry.publishBy) && scheduled.push(entry) > PLANNED_CAP) break
     }
   }
   const online: Row[] = []
-  for (const entry of plans.slice(0, PLANNED_CAP)) {
+  for (const entry of scheduled.slice(0, PLANNED_CAP)) {
     if (entry.deletedAt || entry.publishAt === undefined || !passes(entry, entry.publishBy)) continue
     const day = todayIn(schema.timeZone, new Date(entry.publishAt))
     const move = await planStep(ctx, actor, schema, entry, 'publish')
@@ -177,7 +177,7 @@ export async function plannedRows(ctx: QueryCtx, actor: Actor, only: PlannedFilt
     }
   }
 
-  const sources = [{ rows: online.toSorted(byDay), more: plans.length > PLANNED_CAP }, capped(dated), capped(leaves)]
+  const sources = [{ rows: online.toSorted(byDay), more: scheduled.length > PLANNED_CAP }, capped(dated), capped(leaves)]
   const open = (brick: string) => actor.role !== 'staff' || (schema.bricks[brick]?.tasks ?? []).some((t) => actor.held.includes(`${brick}.${t.id}`))
   const rows = sources.flatMap((s) => s.rows).toSorted(byDay).map((row) => ({ ...row, open: open(row.brick) }))
   return { rows, cap: PLANNED_CAP, capped: sources.some((s) => s.more) }
