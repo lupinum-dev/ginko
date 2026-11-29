@@ -623,6 +623,27 @@ describe('the agent door', () => {
     expect(await s.rows('changes')).toMatchObject([{ kind: 'create', actor: 'u-wirtin', via: 'agent', agentKey: key.id }, { kind: 'publish', actor: 'u-wirtin', via: 'agent', agentKey: key.id, approvedBy: 'u-wirtin' }])
   })
 
+  // The rule the add relies on (D157): when an add waits for a yes, so does the publish of its draft, for every kind of
+  // actor that gets a request. Wrong behaviour caught: some actor's add goes online without a yes because the publish
+  // after the draft answered directly.
+  it.each<[string, (s: Awaited<ReturnType<typeof approvalSetup>>) => Promise<unknown>]>([
+    ['a person whose add task is under withYes', (s) => s.as.cook.mutation(api.entries.create, { site: 'restaurant', opId: opId(), publish: {}, task: 'menu.add', brick: 'menu', data: { category: 'starters', name: { de: 'Neu' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } })],
+    ['a key with review on', async (s) => call(s, (await s.as.owner.mutation(api.agent.createKey, { site: 'restaurant', label: 'Claude Code' })).key, 'task_notices_soldOut', { publish: true })],
+    ['a key with review off that asks with propose: true', async (s) => {
+      const key = await s.as.owner.mutation(api.agent.createKey, { site: 'restaurant', label: 'Claude Code' })
+      await s.as.owner.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: false })
+      return call(s, key.key, 'task_notices_soldOut', { publish: true, propose: true })
+    }],
+  ])('an add by %s is a draft and an open request to publish it; nothing goes online', async (_name, add) => {
+    const s = await approvalSetup()
+    const before = new Set((await s.rows('entries')).map((e) => e._id))
+    await add(s)
+    const made = (await s.rows('entries')).filter((e) => !before.has(e._id))
+    expect(made.map((e) => e.state ?? 'live')).toEqual(['draft'])
+    expect((await s.rows('proposals')).map((p) => [p.op, p.entry, p.status])).toEqual([['publish', made[0]!._id, 'open']])
+    expect((await s.rows('changes')).map((c) => c.kind)).toEqual(['create'])
+  })
+
   // Wrong behaviour caught: staff switch off the review on their own key, or the owner cannot; a revoked key takes a
   // switch that looks as if it did something.
   it('staff switch their key on but not off; the owner switches it off; a revoked key is refused', async () => {

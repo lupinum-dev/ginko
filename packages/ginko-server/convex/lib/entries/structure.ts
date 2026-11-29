@@ -98,9 +98,12 @@ export async function createAs(ctx: MutationCtx, actor: Actor, args: ObjectType<
     // looks at (D153). The request is checked as the publish is (the full check, its links), now and again at the yes.
     if (await needsProposal(ctx, actor, 'create', args.task, args.brick, { state: draft && at === undefined ? 'draft' : 'live' })) {
       const made = await createAs(ctx, { ...actor, forceProposal: false }, { ...args, publish: undefined }, { ...opts, inner: true }) as { entry: Id<'entries'>; rev: number; contentRev: number; state: 'draft'; warnings: Json }
-      const asked = await publishAs(ctx, actor, { site: args.site, opId: `${args.opId}:publish`, ...(args.task === undefined ? {} : { task: args.task }), entry: made.entry, lifeRev: 1, ...(at === undefined ? {} : { at }) }, { inner: true })
-      // The add waits for a yes, so the publish is a request (`needsProposal` asks the same for publish).
-      return { ...made, ...(asked as { proposal: Id<'proposals'>; status: 'open' }) }
+      const { lifeRev } = (await ctx.db.get(made.entry))!
+      const asked = await publishAs(ctx, actor, { site: args.site, opId: `${args.opId}:publish`, ...(args.task === undefined ? {} : { task: args.task }), entry: made.entry, lifeRev, ...(at === undefined ? {} : { at }) }, { inner: true }) as { proposal?: Id<'proposals'>; status?: string }
+      // The add waits for a yes, so its publish must be a request too. Any other answer would put the entry online
+      // without a yes: fail, so the whole call rolls back, draft included (roles and keys: proposals.test, P1).
+      if (asked.status !== 'open' || asked.proposal === undefined) throw new Error('An add that waits for a yes was published without one.')
+      return { ...made, proposal: asked.proposal, status: 'open' as const }
     }
 
     for (const expired of removing) {
