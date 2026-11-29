@@ -1245,8 +1245,7 @@
     "today": "Today",
     "yesterday": "Yesterday",
     "more": "More actions",
-    "detail": "Changes",
-    "detailEmpty": "Choose “Show changes” on a change to see before and after here."
+    "detail": "Before and after"
   },
   "basics": {
     "search": {

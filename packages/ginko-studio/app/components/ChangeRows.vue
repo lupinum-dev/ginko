@@ -53,8 +53,6 @@ type Change = NonNullable<typeof list.data.value>[number]
 
 const rows = computed<readonly Change[]>(() => list.data.value ?? [])
 const loading = computed(() => !rows.value.length && list.status.value !== 'success' && !list.error.value)
-// The detail column stays while a new filter or the first page loads, so the list keeps its width when rows arrive.
-const asideShown = computed(() => wide.value && (rows.value.length > 0 || loading.value))
 
 // Ticks so "Today" turns into "Yesterday" while the page stays open.
 const now = ref(Date.now())
@@ -136,12 +134,14 @@ function undoBlockedText(change: Change): string | undefined {
   return undefined
 }
 
-/** The change whose fields are shown: in the right column from 1280px, else under its row. One at a time. */
-const wide = useMediaQuery('(min-width: 1280px)', { ssrWidth: 1024 })
+/** The change whose fields are shown: beside the list from 1100px, else under its row. One at a time. Until one is
+ *  chosen the list has the full width: no empty detail column (F8). */
+const wide = useMediaQuery('(min-width: 1100px)', { ssrWidth: 1024 })
 const showing = ref<string | null>(null)
 const toggleShow = (id: string) => { showing.value = showing.value === id ? null : id }
 /** The shown change while it is in the list (a new filter can drop it). */
 const shownRow = computed(() => rows.value.find((c) => c._id === showing.value))
+const asideShown = computed(() => wide.value && !!shownRow.value)
 
 const confirming = ref<string | null>(null)
 /**
@@ -367,7 +367,6 @@ async function undo(change: Change) {
           <ChangeDetail :site="site" :change="shownRow._id" :brick="shownRow.brick" :schema="schema" />
         </div>
       </section>
-      <p v-else class="self-start rounded-xl border border-dashed px-4 py-6 text-[13px] text-muted-foreground">{{ t('history.detailEmpty') }}</p>
     </aside>
   </div>
 </template>
