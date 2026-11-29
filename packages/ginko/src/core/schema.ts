@@ -292,6 +292,17 @@ export function roleTasks(schema: Pick<Schema, 'bricks' | 'roles'>, key: string)
   return { held, withYes }
 }
 
+/**
+ * What a role may do, as the screens and the invitation mail say it: the role's tasks that go out alone and those that
+ * wait for an owner's yes, each grouped by area as `grantGroups` groups them. Built from `roleTasks`, so the words
+ * cannot differ from the rule; a key the model has no role for gives two empty lists.
+ */
+export function roleSummary(schema: Pick<Schema, 'bricks' | 'roles'>, key: string): { alone: ReturnType<typeof grantGroups>; withYes: ReturnType<typeof grantGroups> } {
+  const { held, withYes } = roleTasks(schema, key)
+  const waits = new Set(withYes)
+  return { alone: grantGroups(schema, held.filter((ref) => !waits.has(ref))), withYes: grantGroups(schema, withYes) }
+}
+
 /** Problems of `roles` in a stored model: keys, labels, and every item naming a live brick or one of its tasks. */
 function roleProblems(schema: Schema, main: string): string[] {
   const roles: unknown = schema.roles

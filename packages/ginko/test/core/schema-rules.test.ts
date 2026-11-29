@@ -4,7 +4,7 @@ import restaurant from '../../../../sites/restaurant/ginko.config.ts'
 import { plan } from '../../src/cli/plan.ts'
 import { defineSite as defineWritten } from '../../src/index.ts'
 import {
-  buildBundle, checkSchema, checkSite, isShown, collection, defineComponents, defineSite, diffSchema, f, grantGroups, roleTasks, isCurrency, isLocale, labelOf, platformSchema, serializeSchema, single, validate,
+  buildBundle, checkSchema, checkSite, isShown, collection, defineComponents, defineSite, diffSchema, f, grantGroups, roleSummary, roleTasks, isCurrency, isLocale, labelOf, platformSchema, serializeSchema, single, validate,
   type Fields, type RouteTemplate, type Schema, type SiteInput,
 } from '../../src/core/index.ts'
 
@@ -817,6 +817,21 @@ describe('roles (slice 2)', () => {
     const model = base()
     delete model.roles
     expect(roleTasks(model, 'kitchen')).toEqual({ held: [], withYes: [] })
+  })
+
+  // Wrong behaviour caught: the screens say "alone" for a task that waits for a yes (or the reverse), a brick held
+  // whole hides its tasks behind its label, or a key without a role reads as if it held something.
+  it.each<[string, Record<string, unknown>, string, string[], string[]]>([
+    ['a brick alone, one of its tasks with a yes', { kitchen: role(['menu'], ['menu.price']) }, 'kitchen',
+      ['Speisekarte: Gericht heute aus, Gericht bearbeiten, Saisongericht, Gericht hinzufügen, Gericht entfernen, Aktionspreis'], ['Speisekarte: Preis ändern']],
+    ['a brick with a yes prints every task', { kitchen: role([], ['lunch']) }, 'kitchen', [], ['Mittagsmenü: Mittagsmenü dieser Woche, Nächste Woche eintragen']],
+    ['two bricks alone, in schema order', { kitchen: role(['lunch', 'notices.add']) }, 'kitchen', ['Hinweise: Hinweis hinzufügen', 'Mittagsmenü: Mittagsmenü dieser Woche, Nächste Woche eintragen'], []],
+    ['a key the model does not have', { kitchen: role(['menu']) }, 'staff', [], []],
+  ])('roleSummary: %s', (_, roles, key, alone, withYes) => {
+    const de = (label: unknown) => (typeof label === 'string' ? label : (label as { de: string }).de)
+    const lines = (groups: ReturnType<typeof roleSummary>['alone']) => groups.map((g) => `${de(g.label)}: ${g.tasks.map(de).join(', ')}`)
+    const summary = roleSummary(withRoles(roles), key)
+    expect([lines(summary.alone), lines(summary.withYes)]).toEqual([alone, withYes])
   })
 })
 
