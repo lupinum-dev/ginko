@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import * as bothHomes from '../../ginko/test/fixtures/both-homes-weekly'
-import { errorOf, opId, people, renewSession, setup } from './setup'
+import { errorOf, kitchen, opId, people, renewSession, setRoles, setup } from './setup'
 
 /** Wednesday 25 November 2026, 11:00 in Vienna: the running week is 23 to 29 November, the next 30 November to 6 December. */
 const NOW = Date.parse('2026-11-25T10:00:00Z')
@@ -18,14 +18,13 @@ type Person = 'owner' | 'cook'
 type Saved = { entry: Id<'entries'>; rev: number; change?: string; proposal?: Id<'proposals'> }
 type Seen = { entry: Id<'entries'>; rev: number; lifeRev: number } | null
 
-async function periodSetup(opts: { repeats?: Partial<Repeats>; needsApproval?: boolean; taskFields?: string[]; grants?: string[]; now?: number } = {}) {
+async function periodSetup(opts: { repeats?: Partial<Repeats>; withYes?: boolean; taskFields?: string[]; grants?: string[]; now?: number } = {}) {
   vi.useFakeTimers()
   vi.setSystemTime(opts.now ?? NOW)
   vi.stubEnv('GINKO_MAIL', 'outbox')
   vi.stubEnv('SITE_URL', 'https://ginko.test')
   const s = await setup()
   const repeats: Repeats = { every: 'week', start: 'weekOf', early: 'afterWorkdays', copyLast: true, keep: 12, remind: { daysBefore: 1, at: '17:00' }, ...opts.repeats }
-  const approval = opts.needsApproval ? { needsApproval: true } : {}
   await s.t.run(async (ctx) => {
     const schema = (await ctx.db.get(s.site))!.schema as Schema
     schema.week = { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }
@@ -38,15 +37,17 @@ async function periodSetup(opts: { repeats?: Partial<Repeats>; needsApproval?: b
       fields: { weekOf: { type: 'date', label: 'Woche ab' }, dish: { type: 'text', label: 'Gericht', max: 80, translate: false }, note: { type: 'text', label: 'Hinweis', max: 200, optional: true, translate: false } },
       listing: { title: 'weekOf' }, order: { field: 'weekOf', dir: 'desc' }, repeats,
       tasks: [
-        { id: 'thisWeek', label: 'Mittagsmenü dieser Woche', kind: 'period', period: 'current', ...(opts.taskFields ? { fields: opts.taskFields } : {}), ...approval },
-        { id: 'nextWeek', label: 'Nächste Woche eintragen', kind: 'period', period: 'next', ...approval },
+        { id: 'thisWeek', label: 'Mittagsmenü dieser Woche', kind: 'period', period: 'current', ...(opts.taskFields ? { fields: opts.taskFields } : {}) },
+        { id: 'nextWeek', label: 'Nächste Woche eintragen', kind: 'period', period: 'next' },
         { id: 'edit', label: 'Bearbeiten', kind: 'edit', fields: ['dish', 'note'] },
       ],
     }
     await ctx.db.patch(s.site, { schema })
-    const cook = (await ctx.db.query('memberships').collect()).find((m) => m.user === people.cook)!
-    await ctx.db.patch(cook._id, { grants: opts.grants ?? [...cook.grants, 'weekly.thisWeek'] })
   })
+  // The cook's role: the kitchen items plus the period tasks; `opts.grants` replaces the kitchen items, `withYes` puts the period tasks under withYes.
+  const base = opts.grants ? { alone: [], withYes: [] } : kitchen
+  const items = opts.grants ?? ['weekly.thisWeek']
+  await setRoles(s, { kitchen: opts.withYes ? { alone: base.alone, withYes: [...base.withYes, ...items] } : { alone: [...base.alone, ...items], withYes: base.withYes } })
   const rows = () => s.t.run(async (ctx) => (await ctx.db.query('entries').collect()).filter((e) => e.brick === 'weekly'))
   const live = async () => (await rows()).filter((e) => !e.deletedAt)
   const byStart = async (start: string) => (await live()).find((e) => (e.data as { weekOf?: string }).weekOf === start)
@@ -347,13 +348,7 @@ describe('rules 1 and 2, number 2: at most one entry per period, the start is fi
       return s.as.owner.mutation(api.entries.undo, { site: 'restaurant', opId: opId(), change: removal._id })
     }, 'errors.changeNotUndoable'],
     ['the yes to a request made while the period was free', async (s) => {
-      await s.t.run(async (ctx) => { const m = (await ctx.db.query('memberships').collect()).find((x) => x.user === people.cook)!; await ctx.db.patch(m._id, { grants: ['weekly.thisWeek'] }) })
-      await s.t.run(async (ctx) => {
-        const schema = (await ctx.db.get(s.site))!.schema as Schema
-        const tasks = schema.bricks.weekly!.tasks as { id: string; needsApproval?: boolean }[]
-        tasks[0]!.needsApproval = true
-        await ctx.db.patch(s.site, { schema })
-      })
+      await setRoles(s, { kitchen: { withYes: ['weekly.thisWeek'] } })
       const asked = await s.press('cook', 'thisWeek', { dish: 'Knödel' })
       await s.create(THIS)
       return s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! })
@@ -438,7 +433,7 @@ describe('rules 1 and 2, number 2: at most one entry per period, the start is fi
 describe('rules 4 to 6: a request, due and a stale yes', () => {
   // State E, press. Wrong behaviour caught: each press of the cook adds a request, so the owner says yes to old values.
   it('a second press replaces the person\'s own waiting request', async () => {
-    const s = await periodSetup({ needsApproval: true })
+    const s = await periodSetup({ withYes: true })
     await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
     await s.press('cook', 'thisWeek', { dish: 'Knödel' })
     const open = (await s.proposals()).filter((p) => p.status === 'open')
@@ -448,7 +443,7 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
   // State E, the yes after the week was taken offline (P-4). Wrong behaviour caught: the yes is refused like a press,
   // though the person who says yes decides; or the request stores another shape of what the sheet saw.
   it('the yes to a request on an online week that went offline since saves and publishes it', async () => {
-    const s = await periodSetup({ needsApproval: true })
+    const s = await periodSetup({ withYes: true })
     await s.create(THIS, 'Gulasch')
     const seen = (await s.seenOf(THIS))!
     const asked = await s.press('cook', 'thisWeek', { dish: 'Knödel' }, seen)
@@ -461,7 +456,7 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
   // State E, open. Wrong behaviour caught: the sheet of a period task finds no waiting request (it has no entry to ask
   // by), or finds another person's, so the cook sees someone else's values as his own.
   it('ownFor by task and period gives the person\'s own open request for that period, never another person\'s', async () => {
-    const s = await periodSetup({ needsApproval: true })
+    const s = await periodSetup({ withYes: true })
     const own = (person: Person, period: string) => s.as[person].query(api.proposals.ownFor, { site: 'restaurant', task: 'weekly.thisWeek', period })
     const asked = await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
     expect(await own('cook', THIS)).toMatchObject({ proposal: asked.proposal, status: 'open', task: 'weekly.thisWeek', fields: { dish: 'Gulasch' } })
@@ -470,7 +465,7 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
 
   // The call's shape (lead ruling for B3). Wrong behaviour caught: a call with both or neither answers something.
   it('ownFor takes exactly one of { entry } or { task, period }; every other shape is refused', async () => {
-    const s = await periodSetup({ needsApproval: true })
+    const s = await periodSetup({ withYes: true })
     const entry = (await s.create(THIS)).entry
     const shapes = [{}, { entry, task: 'weekly.thisWeek', period: THIS }, { entry, period: THIS }, { task: 'weekly.thisWeek' }, { period: THIS }, { task: 'weekly.thisWeek', period: '23.11.2026' }]
     const codes = await Promise.all(shapes.map(async (shape) => (await errorOf(s.as.cook.query(api.proposals.ownFor, { site: 'restaurant', ...shape }))).code))
@@ -479,7 +474,7 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
 
   // Rule 6. Wrong behaviour caught: a yes after the week is over puts last week's menu online as an entry.
   it('the yes after the period is over changes nothing and marks the request stale', async () => {
-    const s = await periodSetup({ needsApproval: true })
+    const s = await periodSetup({ withYes: true })
     const asked = await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
     await s.advanceTo(at('2026-12-01') + 1000)
     await renewSession(s.t, 'owner')
@@ -490,7 +485,7 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
   // Rule 6, the history line a person reads (round O follow-up 4). Wrong behaviour caught: the stale request names the
   // week by ISO days ("vom 2026-11-23 bis 2026-11-29").
   it('the yes to a request whose week got an entry meanwhile is stale, and its reason names the week by its days', async () => {
-    const s = await periodSetup({ needsApproval: true })
+    const s = await periodSetup({ withYes: true })
     const asked = await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
     await s.create(THIS, 'Knödel')
     await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! }).catch((e: unknown) => e)
@@ -500,7 +495,7 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
 
   // Rule 4 on the platform's Today: due while the running week has no online entry; not for the cook whose request waits.
   it('Today: due without an online entry of the running week; entered with one; not due for the person whose request waits', async () => {
-    const s = await periodSetup({ needsApproval: true })
+    const s = await periodSetup({ withYes: true })
     const dueFor = async (person: Person) => {
       const today = await s.as[person].query(api.sites.today, { site: 'restaurant' }) as { brick: string; due: boolean }[]
       return today.find((x) => x.brick === 'weekly')?.due ?? false

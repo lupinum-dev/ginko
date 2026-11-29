@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { statusRules } from '@lupinum/ginko/patterns'
 import {
   addDays, buildBundle, checkSchema, collection, defineSite, entryPeriod, f, isPeriodStart, nextPeriod, periodEntries, periodOf, runningPeriod,
-  serializeSchema, single, validate, workWeekOf, weekInfo,
+  serializeSchema, shownOn, shownUntil, single, statusOf, validate, workWeekOf, weekInfo,
   type Repeats, type Schema, type SiteInput, type SiteWeek,
 } from '../../src/core/index.ts'
 
@@ -174,7 +174,9 @@ describe('what a page gets (rule 5, number 5)', () => {
   // Rule 5. Wrong behaviour caught: last week's menu is still in what a page gets, or a week ends a day early.
   it.each([
     ['Wednesday of week 48', '2026-11-25', ['w49', 'w48']],
-    ['Sunday of week 48 (its last day)', '2026-11-29', ['w49', 'w48']],
+    ['Friday of week 48 (its last workday)', '2026-11-27', ['w49', 'w48']],
+    // W-weekend: after the last workday the website shows the coming week, so the week that is over leaves.
+    ['Saturday of week 48 (after its last workday)', '2026-11-28', ['w49']],
     ['Monday of week 49', '2026-11-30', ['w49']],
   ])('on %s the bundle carries the entries whose period is not over', (_, today, expected) => {
     expect(ids(today)).toEqual(expected)
@@ -192,5 +194,56 @@ describe('what a page gets (rule 5, number 5)', () => {
     const items = b.kind === 'collection' ? b.items : []
     const got = periodEntries(repeats(), MON_FRI, today, items)
     expect([got.current?.id, got.next?.id]).toEqual([current, next])
+  })
+})
+
+// W-weekend (D113: the status says what visitors see now). An entry of a `repeats` brick is shown until the running
+// period passes it: with `early: 'never'` the last day of its period, with `early: 'afterWorkdays'` the last workday of
+// its week. Wrong behaviour caught: on Saturday the website shows the coming week while the Studio calls the week that
+// is over "Online", or the end moves for a brick without `early`, or for a week that does not start on Monday.
+describe('the end of a week entry follows the running period (W-weekend)', () => {
+  const brickOf = (early: Repeats['early'], week: SiteWeek) => serializeSchema({ ...site({ repeats: repeats({ early }) }), week }).bricks.lunch!
+  const SU_TH: SiteWeek = { firstDay: 'su', workdays: ['su', 'mo', 'tu', 'we', 'th'] }
+  const TU_SA: SiteWeek = { firstDay: 'mo', workdays: ['tu', 'we', 'th', 'fr', 'sa'] }
+  const cell = (early: Repeats['early'], week: SiteWeek, a: string, b: string, today: string) => {
+    const brick = brickOf(early, week)
+    const A = { id: 'A', data: { weekOf: a } }
+    const B = { id: 'B', data: { weekOf: b } }
+    const r = repeats({ early })
+    return [shownOn(brick, A.data, today, week), statusOf(brick, { data: A.data, state: 'live' }, today, week).now, periodEntries(r, week, today, [A, B]).current?.id]
+  }
+
+  it.each<[string, Repeats['early'], SiteWeek, string, string, string, [boolean, string, string]]>([
+    ['Mon 23', 'afterWorkdays', MON_FRI, '2026-11-23', '2026-11-30', '2026-11-23', [true, 'online', 'A']],
+    ['Tue 24', 'afterWorkdays', MON_FRI, '2026-11-23', '2026-11-30', '2026-11-24', [true, 'online', 'A']],
+    ['Wed 25', 'afterWorkdays', MON_FRI, '2026-11-23', '2026-11-30', '2026-11-25', [true, 'online', 'A']],
+    ['Thu 26', 'afterWorkdays', MON_FRI, '2026-11-23', '2026-11-30', '2026-11-26', [true, 'online', 'A']],
+    ['Fri 27', 'afterWorkdays', MON_FRI, '2026-11-23', '2026-11-30', '2026-11-27', [true, 'online', 'A']],
+    ['Sat 28', 'afterWorkdays', MON_FRI, '2026-11-23', '2026-11-30', '2026-11-28', [false, 'ended', 'B']],
+    ['Sun 29', 'afterWorkdays', MON_FRI, '2026-11-23', '2026-11-30', '2026-11-29', [false, 'ended', 'B']],
+    ['Mon 23', 'never', MON_FRI, '2026-11-23', '2026-11-30', '2026-11-23', [true, 'online', 'A']],
+    ['Tue 24', 'never', MON_FRI, '2026-11-23', '2026-11-30', '2026-11-24', [true, 'online', 'A']],
+    ['Wed 25', 'never', MON_FRI, '2026-11-23', '2026-11-30', '2026-11-25', [true, 'online', 'A']],
+    ['Thu 26', 'never', MON_FRI, '2026-11-23', '2026-11-30', '2026-11-26', [true, 'online', 'A']],
+    ['Fri 27', 'never', MON_FRI, '2026-11-23', '2026-11-30', '2026-11-27', [true, 'online', 'A']],
+    ['Sat 28', 'never', MON_FRI, '2026-11-23', '2026-11-30', '2026-11-28', [true, 'online', 'A']],
+    ['Sun 29', 'never', MON_FRI, '2026-11-23', '2026-11-30', '2026-11-29', [true, 'online', 'A']],
+    ['Sat 28, workdays tu–sa', 'afterWorkdays', TU_SA, '2026-11-23', '2026-11-30', '2026-11-28', [true, 'online', 'A']],
+    ['Sun 29, workdays tu–sa', 'afterWorkdays', TU_SA, '2026-11-23', '2026-11-30', '2026-11-29', [false, 'ended', 'B']],
+    ['Thu 26, week from Sunday, workdays su–th', 'afterWorkdays', SU_TH, '2026-11-22', '2026-11-29', '2026-11-26', [true, 'online', 'A']],
+    ['Fri 27, week from Sunday, workdays su–th', 'afterWorkdays', SU_TH, '2026-11-22', '2026-11-29', '2026-11-27', [false, 'ended', 'B']],
+    ['Sat 28, week from Sunday, workdays su–th', 'afterWorkdays', SU_TH, '2026-11-22', '2026-11-29', '2026-11-28', [false, 'ended', 'B']],
+  ])('%s (early: %s): shown, status and current', (_, early, week, a, b, today, expected) => {
+    expect(cell(early, week, a, b, today)).toEqual(expected)
+  })
+
+  // The day it ends: what a published bundle and a cached page compare `today` with (no boundary is scheduled).
+  it('ends on Friday with afterWorkdays and on Sunday without', () => {
+    expect([shownUntil(brickOf('afterWorkdays', MON_FRI), { weekOf: '2026-11-23' }, MON_FRI), shownUntil(brickOf('never', MON_FRI), { weekOf: '2026-11-23' }, MON_FRI)]).toEqual(['2026-11-27', '2026-11-29'])
+  })
+
+  // The start side stays: next week's published entry reads online (with its end) before it runs. Pinned as it reads.
+  it.each([['Wednesday', '2026-11-25'], ['Saturday', '2026-11-28']])("next week's published entry on %s", (_, today) => {
+    expect(statusOf(brickOf('afterWorkdays', MON_FRI), { data: { weekOf: '2026-11-30' }, state: 'live' }, today, MON_FRI)).toEqual({ now: 'online', waiting: [{ kind: 'ends', on: '2026-12-04' }] })
   })
 })

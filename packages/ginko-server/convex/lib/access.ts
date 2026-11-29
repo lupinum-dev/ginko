@@ -1,7 +1,7 @@
 // Steps 1, 2 and 4 of the shared write flow (SPEC 4.1): who, repeated op, may they.
 // Every write operation goes through `beginOp` and ends with `finishOp`.
 import type { Json, Task } from '@lupinum/ginko'
-import { sha256, stableJson, type Schema } from '@lupinum/ginko/internal'
+import { roleTasks, sha256, stableJson, type Schema } from '@lupinum/ginko/internal'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { ActionCtx, MutationCtx, QueryCtx } from '../_generated/server'
 import { auth } from '../auth'
@@ -29,8 +29,14 @@ export async function currentUser(ctx: QueryCtx | ActionCtx): Promise<User> {
 export interface Actor {
   user: User
   site: Doc<'sites'>
+  /** `staff`: a member with a role key (`roleKey`); owners and admins hold every right without one. */
   role: 'admin' | 'owner' | 'staff'
+  /** A staff member's role, as stored on the membership. */
+  roleKey?: string
+  /** The `brick.task` refs a staff member holds, computed from the role and the current model at every call (D145). */
   grants: string[]
+  /** The part of `grants` that waits for a yes (`withYes` of the role). */
+  withYes: string[]
   /** Set when the call came through the agent door (SPEC 16): the person's key, for the change log. */
   agentKey?: Id<'agentKeys'>
   /** Set only while an approved proposal is applied (SPEC 17): the approver. The write goes direct and names them in the change row. */
@@ -55,17 +61,23 @@ export async function actorFor(ctx: QueryCtx, siteSlug: string): Promise<Actor> 
 }
 
 /**
- * Role and grants of a user on a site right now, or null when they are neither admin nor member. A site that is
+ * Role and rights (from the role and the current model, D145) of a user on a site right now, or null when they are neither admin nor member. A site that is
  * being deleted has no access for anyone (also not for agent keys and scheduled approvals), unless `deleting`
  * is set: only the cancel and status calls of `sites.ts` do that.
  */
 export async function memberOf(ctx: QueryCtx, site: Doc<'sites'>, user: User, opts: { deleting?: boolean } = {}): Promise<Actor | null> {
   if (site.deleting && !opts.deleting) return null
   const admin = await ctx.db.query('admins').withIndex('by_user', (q) => q.eq('user', user.id)).unique()
-  if (admin) return { user, site, role: 'admin', grants: [] }
+  if (admin) return { user, site, role: 'admin', grants: [], withYes: [] }
   const member = await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', user.id).eq('site', site._id)).unique()
-  return member ? { user, site, role: member.role, grants: member.grants } : null
+  if (!member) return null
+  if (member.role === 'owner') return { user, site, role: 'owner', grants: [], withYes: [] }
+  const { held, withYes } = roleTasks(site.schema as Schema, member.role)
+  return { user, site, role: 'staff', roleKey: member.role, grants: held, withYes }
 }
+
+/** What a stored role is to the platform: an owner, or staff with a role key. */
+export const kindOf = (role: string): 'owner' | 'staff' => (role === 'owner' ? 'owner' : 'staff')
 
 /** Who a change row names: a person (with their agent key when the agent door made the call), or the system. */
 export interface By { actor: string; via?: 'agent'; agentKey?: Id<'agentKeys'>; approvedBy?: string }

@@ -5,20 +5,15 @@ import type { Schema } from '@lupinum/ginko/internal'
 import type { FunctionReference } from 'convex/server'
 import { describe, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
-import { firstPage, opId, publicFunctions, setup, upload } from './setup'
+import { firstPage, kitchen, opId, publicFunctions, setRoles, setup, upload } from './setup'
 
 type S = Awaited<ReturnType<typeof setup>>
 
 async function fixtures(s: S) {
   vi.stubEnv('GINKO_MAIL', 'outbox')
   vi.stubEnv('SITE_URL', 'https://ginko.test')
-  // The cook's menu tasks need approval so that a proposal exists.
-  await s.t.run(async (ctx) => {
-    const site = (await ctx.db.get(s.site))!
-    const schema = site.schema as Schema
-    for (const task of schema.bricks.menu!.tasks ?? []) (task as { needsApproval?: boolean }).needsApproval = true
-    await ctx.db.patch(s.site, { schema })
-  })
+  // The cook's menu tasks need a yes so that a proposal exists.
+  await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
   const entry = s.entries['menu-saibling']!
   const file = await upload(s, { person: 'owner', ready: true })
   const folder = await s.as.owner.mutation(api.files.createFolder, { site: 'restaurant', name: 'GEHEIM-ORDNER' })
@@ -27,7 +22,7 @@ async function fixtures(s: S) {
   const dated = (await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: s.entries['menu-frittaten']!, baseRev: 2, fields: { price: { amount: 1234 } }, from: '2026-11-01' }) as { dated: string }).dated
   const release = (await s.as.owner.mutation(api.proposals.createRelease, { site: 'restaurant', name: 'GEHEIM-RELEASE' }) as { release: string }).release
   const member = await s.t.run(async (ctx) => (await ctx.db.query('memberships').collect()).find((m) => m.user === 'u-koch')!._id)
-  const invite = (await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'geheim@example.com', role: 'staff', grants: [] }) as { invite: string }).invite
+  const invite = (await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'geheim@example.com', role: 'kitchen' }) as { invite: string }).invite
   const pushKey = await s.as.owner.mutation(api.release.createPushKey, { site: 'restaurant', label: 'ci', scopes: ['release'] })
   const agentKey = await s.as.owner.mutation(api.agent.createKey, { site: 'restaurant', label: 'ownerkey' })
   // A computer's pending `ginko connect` request; the stranger knows its code but may approve it only for their own site.
@@ -81,7 +76,7 @@ const calls: Call[] = [
   { fn: 'files.trash', kind: 'mutation', args: (site, f) => ({ site, files: [f.file] }) },
   { fn: 'files.restore', kind: 'mutation', args: (site, f) => ({ site, files: [f.file] }) },
   { fn: 'files.replace', kind: 'mutation', args: (site, f) => ({ site, file: f.file, upload: f.file }) },
-  { fn: 'invites.create', kind: 'mutation', args: (site) => ({ site, email: 'evil@example.com', role: 'staff', grants: [] }) },
+  { fn: 'invites.create', kind: 'mutation', args: (site) => ({ site, email: 'evil@example.com', role: 'kitchen' }) },
   { fn: 'invites.revoke', kind: 'mutation', args: (site, f) => ({ site, invite: f.invite }) },
   { fn: 'invites.acceptMine', kind: 'mutation', args: (_s, f) => ({ invite: f.invite }) },
   { fn: 'entries.save', kind: 'mutation', args: (site, f) => ({ site, opId: o(), entry: f.entry, baseRev: 1, fields: { price: { amount: 1 } } }) },
@@ -120,7 +115,7 @@ const calls: Call[] = [
   { fn: 'connect.approve', kind: 'mutation', args: (site, f) => ({ site, code: f.connectCode }) },
   { fn: 'release.revokePushKey', kind: 'mutation', args: (site, f) => ({ site, key: f.pushKey.id }) },
   { fn: 'members.list', kind: 'query', args: (site) => ({ site }) },
-  { fn: 'members.setGrants', kind: 'mutation', args: (site, f) => ({ site, member: f.member, grants: [] }) },
+  { fn: 'members.setRole', kind: 'mutation', args: (site, f) => ({ site, member: f.member, role: 'kitchen' }) },
   { fn: 'members.remove', kind: 'mutation', args: (site, f) => ({ site, member: f.member }) },
   { fn: 'search.studio', kind: 'query', args: (site) => ({ site, query: 'Saibling' }) },
   { fn: 'proposals.approve', kind: 'mutation', args: (_s, f) => ({ proposal: f.proposal }) },
@@ -144,7 +139,6 @@ const calls: Call[] = [
   { fn: 'sites.meta', kind: 'query', args: (site) => ({ site }) },
   { fn: 'facts.values', kind: 'query', args: (site) => ({ site }) },
   { fn: 'facts.uses', kind: 'query', args: (site) => ({ site, brick: 'contact' }) },
-  { fn: 'sites.setAgentReview', kind: 'mutation', args: (site) => ({ site, review: false }) },
   { fn: 'sites.deletion', kind: 'query', args: (site) => ({ site }) },
   // A wrong confirmation: against "andere" the call stops there instead of really starting the deletion of the attacker's own site.
   { fn: 'sites.startDeletion', kind: 'mutation', args: (site) => ({ site, confirm: 'nope' }) },

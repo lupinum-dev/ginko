@@ -92,7 +92,7 @@ describe('mail', () => {
   it('sends the invitation in the language of the inviter', async () => {
     const { t: backend, as } = await setup()
     await as.owner.mutation(api.account.setLocale, { locale: 'en' })
-    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: [] })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'kitchen' })
     const [mail] = await backend.run((ctx) => ctx.db.query('outbox').withIndex('by_to', (q) => q.eq('to', 'neu@example.com')).collect())
     expect(mail!.subject).toMatch(/^Invitation to /)
     expect(mail!.text).toContain('valid for 7 days')

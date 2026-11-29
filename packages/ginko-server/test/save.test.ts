@@ -3,7 +3,7 @@ import { entryBytes } from '@lupinum/ginko/internal'
 import { describe, expect, it } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { errorOf, firstPage, opId, setup, upload } from './setup'
+import { errorOf, firstPage, opId, setRoles, setup, upload } from './setup'
 
 describe('entries.save', () => {
   it('writes a price, bumps rev, fieldRevs and contentRev, and logs one change', async () => {
@@ -81,10 +81,7 @@ describe('staff change the entries they created (SPEC 2.7)', () => {
   // can then not correct its date: the server refused every save of it. Others' events must stay theirs.
   it('the creator saves and undoes with the create task; entries of others, removing and a lost create right stay refused', async () => {
     const { t, as, site, entries } = await setup()
-    await t.run(async (ctx) => {
-      const cook = (await ctx.db.query('memberships').withIndex('by_site', (q) => q.eq('site', site)).collect()).find((m) => m.user === 'u-koch')!
-      await ctx.db.patch(cook._id, { grants: ['events.add'] })
-    })
+    await setRoles({ t, site }, { kitchen: ['events.add'] })
     const event = { title: { de: 'Weinabend' }, when: { from: '2026-10-25', to: '2026-10-25' }, description: { de: 'Mit Musik.' } }
     const made = (await as.cook.mutation(api.entries.create, { publish: {}, site: 'restaurant', opId: opId(), task: 'events.add', brick: 'events', data: event })) as { entry: Id<'entries'> }
     const theirs = (await as.owner.mutation(api.entries.create, { publish: {}, site: 'restaurant', opId: opId(), brick: 'events', data: event })) as { entry: Id<'entries'> }
@@ -110,11 +107,8 @@ describe('staff change the entries they created (SPEC 2.7)', () => {
       remove: (await errorOf(as.cook.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), task: 'events.add', entry: made.entry, lifeRev: 1 }))).code,
     }
     expect(refused).toEqual({ others: 'FORBIDDEN', seeded: 'FORBIDDEN', remove: 'FORBIDDEN' })
-    // Rights never outlive their grant: without the create task the own entry is read-only too.
-    await t.run(async (ctx) => {
-      const cook = (await ctx.db.query('memberships').withIndex('by_site', (q) => q.eq('site', site)).collect()).find((m) => m.user === 'u-koch')!
-      await ctx.db.patch(cook._id, { grants: ['events.remove'] })
-    })
+    // Rights never outlive their role's task: without the create task the own entry is read-only too.
+    await setRoles({ t, site }, { kitchen: ['events.remove'] })
     expect((await errorOf(save(made.entry, 3))).code).toBe('FORBIDDEN')
   })
 })

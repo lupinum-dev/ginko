@@ -648,13 +648,16 @@ test.describe('Anmelden und Einladung', () => {
     await expect(page.getByText('Der Code stimmt nicht oder ist abgelaufen.')).toBeVisible()
   })
 
+  // Wrong behaviour caught: an invited person gets no tasks or the wrong ones (the role is lost on the way, or the
+  // invite page names another role).
   test('9. a new staff member accepts the invite and lands on their tasks', async ({ page, browser }, info) => {
     const email = `neu-${info.project.name}-${Date.now()}@example.test`
     const owner = await browser.newPage({ storageState: STATE.owner })
     await owner.goto('/s/restaurant/team', { waitUntil: 'networkidle' })
     await owner.getByRole('button', { name: 'Einladen' }).click()
     await owner.getByLabel('E-Mail-Adresse').fill(email)
-    await owner.getByRole('checkbox', { name: 'Mittagsmenü dieser Woche' }).check()
+    // The form is the address and one role (slice 2); the role is chosen in words, not left at the preselected first one.
+    await owner.getByLabel('Rolle').selectOption({ label: 'Küche' })
     await owner.getByRole('button', { name: 'Einladung senden' }).click()
     await expect(owner.getByText(email).first()).toBeVisible()
     await owner.close()
@@ -665,7 +668,7 @@ test.describe('Anmelden und Einladung', () => {
 
     // Signed out, the link shows the invite and starts the sign-in with the invited address, then comes back (3f7a05a4).
     await page.goto(link, { waitUntil: 'networkidle' })
-    await expect(page.getByText('Gasthaus zur Linde lädt dich als Mitarbeiter ein.')).toBeVisible()
+    await expect(page.getByText('Gasthaus zur Linde lädt dich als Küche ein.')).toBeVisible()
     const invitePath = new URL(link).pathname
     await page.getByRole('button', { name: 'Anmelden' }).click()
     await expect(page).toHaveURL((url) => url.pathname === '/login' && url.searchParams.get('redirect') === invitePath)
@@ -677,7 +680,10 @@ test.describe('Anmelden und Einladung', () => {
     await page.waitForURL((url) => url.pathname === invitePath)
     await page.getByRole('button', { name: 'Einladung annehmen' }).click()
     await page.waitForURL(/\/s\/restaurant$/)
+    // The kitchen's tasks and only those: the price and the lunch week, no "Heute geschlossen" (hours) and no Team.
+    await expect(page.getByRole('button', { name: 'Preis ändern' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Mittagsmenü dieser Woche' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Preis ändern' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Heute geschlossen' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Team' })).toHaveCount(0)
   })
 })

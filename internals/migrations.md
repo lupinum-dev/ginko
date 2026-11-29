@@ -229,6 +229,46 @@ Rules for a new migration:
   `contentRev`, no history row); a site it cannot convert is reported by its slug, nothing of it is half written, and
   the other sites are converted.
 
+## Rights lists of members and invitations before roles (`grants`, D145)
+
+- **Why:** a member and an invitation now store one role key (`owner` or a key of `studio.roles`); what the person may
+  do is computed from the role and the current model. Stored rows still hold the old `grants` list, and the old `role`
+  value `staff`. Nothing reads `grants`, and a member with the stored role `staff` holds no task (fail closed).
+- **Introduced:** 29 November 2026 (checkpoint 4, slice 2).
+- **Compatibility code:** `convex/schema.ts`: `memberships.grants` and `invites.grants` are optional (`oldGrants`).
+- **Dependents:** every deployment with members or invitations stored before the introduction date (local backends,
+  hosted production).
+- **Steps:**
+  1. Deploy this code. Nothing writes `grants` from now on.
+  2. Convert the stored rows (checkpoint 6, the rule written in slice 2, rehearsed on copies first): each `staff` row
+     gets a role key from its `grants`, and the field is unset.
+  3. Remove `oldGrants` from `convex/schema.ts`. Convex refuses this deploy while any row still has the field.
+- **Removal condition:** step 2 has run on every deployment (checkpoint 6).
+- **Tracking issue:** none yet.
+
+## The assistant's review switch moves to each key (`2026-11-29-key-review`, D145)
+
+- **Why:** whether an assistant key's writes wait for a yes was decided by the key, then the site (`sites.agentReview`),
+  then `agents.review` of the site file. Now the key's own switch decides alone, and a new key has it on. Keys stored
+  before have no value, and site rows and stored models may still hold the old settings.
+- **Introduced:** 29 November 2026 (checkpoint 4, slice 2).
+- **Compatibility code:**
+  - `convex/lib/policy.ts` `oldReview`: a key without a value reads what held before, until the migration gives it
+    that value (`agent:migrateKeyReview`, which also unsets `sites.agentReview`).
+  - `convex/schema.ts`: `agentKeys.review` and `sites.agentReview` are optional.
+  - core `SCHEMA_KEYS` keeps `agents`: a stored model may still hold `agents.review`, so the site's next release drops
+    it without a refused diff; `checkSchema` refuses it in a new model.
+- **Dependents:** every deployment with assistant keys or a site setting from before the introduction date.
+- **Window (accepted):** a release between the deploy and the migration drops `agents.review` from the stored model,
+  so an old key without a value would then read "off"; accepted because 0 of the 11 real stored models hold `agents`
+  and no screen ever set the site switch.
+- **Steps:**
+  1. Deploy this code; the list runs `2026-11-29-key-review` (one page).
+  2. Contract step (next major): make `agentKeys.review` required, remove `sites.agentReview` and `oldReview`, and
+     remove `agents` from `SCHEMA_KEYS` once every stored model has had a release since.
+- **Removal condition:** the next major version, with step 2.
+- **Tracking issue:** none yet.
+
 ## Nuxt 5 nightly: two extra packages in the pack check (`scripts/check-pack.ts` `useTarballs`)
 
 - **Why:** `pnpm check:pack --nuxt5` (CI job `nuxt5`) proves that the released packages build on a Nuxt 5 nightly. The

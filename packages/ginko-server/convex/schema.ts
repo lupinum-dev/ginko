@@ -4,7 +4,10 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v, type Infer } from 'convex/values'
 
-const role = v.union(v.literal('owner'), v.literal('staff'))
+/** `owner`, or the key of a role of the site file (`studio.roles`, D145). A key the model has no role for gives no task. */
+const role = v.string()
+/** Rights lists of before roles (D145): nothing reads them; they stay until the stored members are converted. */
+const oldGrants = v.optional(v.array(v.string()))
 /**
  * A history line as catalog key plus params (`HistoryMsg`, lib/history.ts), read in the reader's language.
  * Param values are text, numbers (dates in ms), labels per locale or nested messages: v.any() because
@@ -49,7 +52,7 @@ export default defineSchema({
     release: v.union(v.null(), v.object({ commit: v.string(), schemaRev: v.number(), contentRev: v.number(), at: v.number() })),
     /** Vercel bypass token of the site; never returned by a query. */
     refreshToken: v.optional(v.string()),
-    /** Site setting for the agent door (SPEC 17): `true` makes agent writes proposals. Between the key's `review` and `agents.review` of the config. */
+    /** The site's switch for the agent door before it was on the key (D145): unread; `2026-11-29-key-review` moves it to the keys and unsets it. */
     agentReview: v.optional(v.boolean()),
     /** When the pending digest mail of open proposals goes out (ms); absent when none is scheduled. */
     digestAt: v.optional(v.number()),
@@ -70,14 +73,14 @@ export default defineSchema({
     /** Normalized email of the accepted invite; shown in member lists. */
     email: v.optional(v.string()),
     role,
-    grants: v.array(v.string()),
+    grants: oldGrants,
   }).index('by_user_site', ['user', 'site']).index('by_site', ['site']),
 
   invites: defineTable({
     site: v.id('sites'),
     email: v.string(),
     role,
-    grants: v.array(v.string()),
+    grants: oldGrants,
     tokenHash: v.string(),
     invitedBy: v.string(),
     expiresAt: v.number(),
@@ -313,7 +316,7 @@ export default defineSchema({
     revokedAt: v.optional(v.number()),
     minute: v.optional(v.number()),
     calls: v.optional(v.number()),
-    /** Whether this key's writes are proposals (SPEC 17). Absent: the site's setting decides. */
+    /** Whether this key's writes are proposals (SPEC 17, D145): on for a new key. Absent only on keys stored before the switch, until `2026-11-29-key-review`. */
     review: v.optional(v.boolean()),
   }).index('by_hash', ['hash']).index('by_site_user', ['site', 'user']).index('by_user', ['user']),
 

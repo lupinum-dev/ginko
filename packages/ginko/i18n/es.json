@@ -160,7 +160,9 @@
     "timezoneChanged": "La zona horaria no se puede cambiar.",
     "valueChanged": "{name} ha cambiado.",
     "pagesChanged": "Las páginas estáticas han cambiado.",
-    "agentsChanged": "Ha cambiado la revisión de los cambios de IA.",
+    "roleAdded": "Rol «{key}» añadido.",
+    "roleRemoved": "Rol «{key}» eliminado.",
+    "roleChanged": "Rol «{key}» cambiado.",
     "tasksChanged": "Las tareas han cambiado.",
     "retiredBack": "“{path}” se retiró y no puede volver.",
     "unretired": "“{path}” se retiró.",
@@ -235,9 +237,11 @@
       "newList": "Añade una lista nueva y rellénala con una migración.",
       "retireRow": "Conserva la fila, o escribe {line}: la publicación la quita entonces de todas las entradas guardadas.",
       "rowDefaults": "Da a cada columna obligatoria un valor predeterminado o hazla opcional.",
-      "factInUse": "Quita primero el dato de esos textos o déjalo en `facts`."
+      "factInUse": "Quita primero el dato de esos textos o déjalo en `facts`.",
+      "roleInUse": "Primero da a esas personas otro rol en el Studio y retira esas invitaciones, o deja el rol en `studio.roles`."
     },
-    "factInUse": "El dato «{fact}» falta en `facts`, pero aún se cita en {count, plural, one {un texto} other {# textos}}: {texts}."
+    "factInUse": "El dato «{fact}» falta en `facts`, pero aún se cita en {count, plural, one {un texto} other {# textos}}: {texts}.",
+    "roleInUse": "El rol «{role}» falta en `studio.roles`, pero aún está asignado a {count, plural, one {una persona o invitación} other {# personas e invitaciones}}."
   },
   "preview": {
     "notFound": "Esta página no existe.",

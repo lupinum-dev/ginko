@@ -22,6 +22,13 @@ export interface Migration {
   compute: (entry: Record<string, Json>, ctx: MigrationContext) => Json | undefined
 }
 
+/** A role as a site states it: lists left out are empty. */
+export interface RoleInput {
+  label: Label
+  alone?: readonly string[]
+  withYes?: readonly string[]
+}
+
 export interface SiteInput {
   site: string
   name: string
@@ -86,10 +93,8 @@ export interface SiteInput {
      */
     noindex?: string[]
   }
-  /** Text for AI agents (`/llms.txt`, `<page>.md`) and the agent door's default. Only `review` is part of the schema contract. */
+  /** Text for AI agents (`/llms.txt`, `<page>.md`). Whether an assistant's writes wait for a yes is a switch on each key (D145). */
   agents?: {
-    /** Default for the agent door (SPEC 17): `true` makes every agent write a proposal that needs a yes. Default `false`. */
-    review?: boolean
     /** The line below the site name in `/llms.txt`; default: `seo.description`. */
     description?: string
     /** `false` turns all of it off. Default `true`. */
@@ -104,6 +109,8 @@ export interface SiteInput {
    * lists with one column.
    */
   facts?: readonly string[]
+  /** What a person with a role may do (the site file's `studio.roles`). Items: `brick` or `brick.task`. */
+  roles?: Record<string, RoleInput>
   migrations?: Record<string, Migration>
   retired?: Record<string, RetiredRule>
 }

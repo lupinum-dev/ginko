@@ -6,7 +6,7 @@ import type { FunctionReference } from 'convex/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { errorOf, firstPage, opId, publicFunctions, setup } from './setup'
+import { errorOf, firstPage, kitchen, opId, publicFunctions, setRoles, setup } from './setup'
 
 type S = Awaited<ReturnType<typeof setup>>
 
@@ -109,13 +109,13 @@ const publicCalls: Call[] = [
   { fn: 'files.trash', kind: 'mutation', args: () => ({ ...SITE, files: ['x'] }) },
   { fn: 'files.restore', kind: 'mutation', args: () => ({ ...SITE, files: ['x'] }) },
   { fn: 'files.replace', kind: 'mutation', args: () => ({ ...SITE, file: 'x', upload: 'y' }) },
-  { fn: 'invites.create', kind: 'mutation', args: () => ({ ...SITE, email: 'a@example.com', role: 'staff', grants: [] }) },
+  { fn: 'invites.create', kind: 'mutation', args: () => ({ ...SITE, email: 'a@example.com', role: 'kitchen' }) },
   { fn: 'invites.accept', kind: 'mutation', args: () => ({ token: 'x' }) },
   { fn: 'invites.mine', kind: 'query', args: () => ({}) },
   { fn: 'invites.acceptMine', kind: 'mutation', args: () => ({ invite: 'x' }) },
   { fn: 'invites.revoke', kind: 'mutation', args: () => ({ ...SITE, invite: 'x' }) },
   { fn: 'members.list', kind: 'query', args: () => SITE },
-  { fn: 'members.setGrants', kind: 'mutation', args: () => ({ ...SITE, member: 'x', grants: [] }) },
+  { fn: 'members.setRole', kind: 'mutation', args: () => ({ ...SITE, member: 'x', role: 'kitchen' }) },
   { fn: 'members.remove', kind: 'mutation', args: () => ({ ...SITE, member: 'x' }) },
   { fn: 'proposals.approve', kind: 'mutation', args: () => ({ proposal: 'x' }) },
   { fn: 'proposals.reject', kind: 'mutation', args: () => ({ proposal: 'x', reason: 'x' }) },
@@ -144,7 +144,6 @@ const publicCalls: Call[] = [
   { fn: 'sites.meta', kind: 'query', args: () => SITE },
   { fn: 'facts.values', kind: 'query', args: () => SITE },
   { fn: 'facts.uses', kind: 'query', args: () => ({ ...SITE, brick: 'contact' }) },
-  { fn: 'sites.setAgentReview', kind: 'mutation', args: () => ({ ...SITE, review: false }) },
   { fn: 'sites.createSiteToken', kind: 'mutation', args: () => SITE },
   { fn: 'sites.create', kind: 'mutation', args: () => ({ slug: 'neu-seite', name: 'Neu', url: 'https://example.com' }) },
   { fn: 'sites.translationStatus', kind: 'query', args: () => SITE },
@@ -247,26 +246,26 @@ async function call(s: S, key: string, name: string, args: Record<string, unknow
   const data = answer.content[1] ? JSON.parse(answer.content[1].text) : undefined
   return { text: answer.content[0]!.text, data, isError: answer.isError }
 }
-const keyOf = async (s: S, person: 'owner' | 'cook' | 'stranger', site = 'restaurant') => (await s.as[person].mutation(api.agent.createKey, { site, label: 'Claude Code' })).key
+/** A key of `person`; its switch off unless `review` (a new key has it on, D145), so writes go online as the person's own. */
+async function keyOf(s: S, person: 'owner' | 'cook' | 'stranger', site = 'restaurant', review = false) {
+  const made = await s.as[person].mutation(api.agent.createKey, { site, label: 'Claude Code' })
+  if (!review) await s.t.run((ctx) => ctx.db.patch(made.id, { review: false }))
+  return made.key
+}
 
-/** Every menu task needs approval, so a cook's save becomes a proposal. */
-async function needApproval(s: S, brick = 'menu') {
-  await s.t.run(async (ctx) => {
-    const site = (await ctx.db.get(s.site))!
-    const schema = site.schema as Schema
-    for (const task of schema.bricks[brick]!.tasks ?? []) (task as { needsApproval?: boolean }).needsApproval = true
-    await ctx.db.patch(s.site, { schema })
-  })
+/** Every menu task of the cook needs a yes (`withYes`), so a cook's save becomes a proposal. */
+async function needApproval(s: S) {
+  await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
 }
 const saibling = (s: S) => s.entries['menu-saibling']!
 const saveMenu = (s: S, who: keyof S['as'], over: Record<string, unknown>) =>
   s.as[who].mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: saibling(s), baseRev: 1, fields: { price: { amount: 1450 } }, ...over } as never)
 
 // ---------------------------------------------------------------------------------------------
-// 2. Staff outside their grants
+// 2. Staff outside their rights
 // ---------------------------------------------------------------------------------------------
 
-describe('2. staff (the cook) outside the grants', () => {
+describe('2. staff (the cook) outside the rights', () => {
   it.each([
     ['price task writing the name', { task: 'menu.price', fields: { name: { de: 'Gehackt' } } }],
     ['price task writing price and name together', { task: 'menu.price', fields: { price: { amount: 1 }, name: { de: 'Gehackt' } } }],
@@ -350,10 +349,7 @@ describe('2. staff (the cook) outside the grants', () => {
     expect(await call1()).toBe('FORBIDDEN')
     expect(await call1('events.add')).toBe('FORBIDDEN')
     // The cook gets only the remove task of events: still no right to publish.
-    await s.t.run(async (ctx) => {
-      const m = (await ctx.db.query('memberships').collect()).find((x) => x.user === 'u-koch')!
-      await ctx.db.patch(m._id, { grants: [...m.grants, 'events.remove'] })
-    })
+    await setRoles(s, { kitchen: { alone: [...kitchen.alone, 'events.remove'], withYes: kitchen.withYes } })
     expect(await call1('events.remove')).toBe('FORBIDDEN')
     expect(await call1()).toBe('FORBIDDEN')
     // A published event cannot be taken off by the same cook either.
@@ -367,13 +363,12 @@ describe('2. staff (the cook) outside the grants', () => {
     const member = (await rows(s, 'memberships')).find((m) => m.user === 'u-koch')!
     const owner = (await rows(s, 'memberships')).find((m) => m.user === 'u-wirtin')!
     const attempts = {
-      invite: await outcome(s.as.cook.mutation(api.invites.create, { ...SITE, email: 'x@example.com', role: 'staff', grants: [] })),
-      inviteOwner: await outcome(s.as.cook.mutation(api.invites.create, { ...SITE, email: 'x@example.com', role: 'owner', grants: [] })),
+      invite: await outcome(s.as.cook.mutation(api.invites.create, { ...SITE, email: 'x@example.com', role: 'kitchen' })),
+      inviteOwner: await outcome(s.as.cook.mutation(api.invites.create, { ...SITE, email: 'x@example.com', role: 'owner' })),
       list: await outcome(s.as.cook.query(api.members.list, SITE)),
-      grantSelf: await outcome(s.as.cook.mutation(api.members.setGrants, { ...SITE, member: member._id, grants: ['notices.add', 'menu.edit'] })),
+      grantSelf: await outcome(s.as.cook.mutation(api.members.setRole, { ...SITE, member: member._id, role: 'kitchen' })),
       removeOwner: await outcome(s.as.cook.mutation(api.members.remove, { ...SITE, member: owner._id })),
       pushKey: await outcome(s.as.cook.mutation(api.release.createPushKey, { ...SITE, label: 'x', scopes: ['release'] })),
-      siteReview: await outcome(s.as.cook.mutation(api.sites.setAgentReview, { ...SITE, review: false })),
       siteToken: await outcome(s.as.cook.mutation(api.sites.createSiteToken, SITE)),
       deleteSite: await outcome(s.as.cook.mutation(api.sites.startDeletion, { ...SITE, confirm: 'restaurant' })),
       createSite: await outcome(s.as.cook.mutation(api.sites.create, { slug: 'meins', name: 'Meins', url: 'https://example.com' })),
@@ -384,8 +379,8 @@ describe('2. staff (the cook) outside the grants', () => {
     }
     expect(attempts).toEqual(Object.fromEntries(Object.keys(attempts).map((k) => [k, 'FORBIDDEN'])))
     const after = (await rows(s, 'memberships')).find((m) => m.user === 'u-koch')!
-    expect(after.grants).toEqual(member.grants)
-    expect(after.role).toBe('staff')
+    expect(after.role).toBe(member.role)
+    expect(after.role).toBe('kitchen')
     expect(await rows(s, 'invites')).toHaveLength(0)
   })
 
@@ -418,15 +413,13 @@ describe('2. staff (the cook) outside the grants', () => {
 
   it('staff cannot take review off their own agent key, only owners and admins can', async () => {
     const s = await setup()
-    await s.as.owner.mutation(api.sites.setAgentReview, { ...SITE, review: true })
     const own = await s.as.cook.mutation(api.agent.createKey, { ...SITE, label: 'mine' })
     expect(await outcome(s.as.cook.mutation(api.agent.setKeyReview, { ...SITE, key: own.id, review: false }))).toBe('FORBIDDEN')
-    expect(await outcome(s.as.cook.mutation(api.agent.setKeyReview, { ...SITE, key: own.id, review: null }))).toBe('FORBIDDEN')
     const ownerKey = await s.as.owner.mutation(api.agent.createKey, { ...SITE, label: 'wirtin' })
     expect(await outcome(s.as.cook.mutation(api.agent.revokeKey, { ...SITE, key: ownerKey.id }))).toBe('NOT_FOUND')
     expect(await outcome(s.as.cook.mutation(api.agent.setKeyReview, { ...SITE, key: ownerKey.id, review: true }))).toBe('NOT_FOUND')
     const view = await s.as.cook.query(api.agent.keys, SITE)
-    expect(view.map((k) => [k.label, k.reviewEffective])).toEqual([['mine', true]])
+    expect(view.map((k) => [k.label, k.review])).toEqual([['mine', true]])
   })
 
   it("the cook's agent key offers and runs only the cook's tasks", async () => {
@@ -434,7 +427,7 @@ describe('2. staff (the cook) outside the grants', () => {
     const key = await keyOf(s, 'cook')
     const names = ((await rpc(s, key, 'tools/list')).body.result.tools as { name: string }[]).map((t) => t.name)
     expect(names).toContain('task_menu_price')
-    expect(names.filter((n) => n.startsWith('task_') && !/^task_(menu_(edit|price|add|remove)|lunch_thisWeek)$/.test(n))).toEqual([])
+    expect(names.filter((n) => n.startsWith('task_') && !/^task_(menu_(edit|price|add|remove)|lunch_(thisWeek|nextWeek))$/.test(n))).toEqual([])
     const forbidden = await call(s, key, 'task_notices_add', { publish: true, text: 'Hallo' })
     expect(forbidden.isError).toBe(true)
     const notOffered = await call(s, key, 'task_menu_priceFrom', { publish: true, entry: saibling(s), price: 5 })
@@ -480,7 +473,7 @@ async function fixtures(s: S) {
   const file = ((await upload.json()) as { upload: string }).upload
   await s.t.run((ctx) => ctx.db.patch(file as Id<'uploads'>, { status: 'ready', processedId: undefined }))
   const member = (await rows(s, 'memberships')).find((m) => m.user === 'u-koch')!._id
-  await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'geheim@example.com', role: 'staff', grants: [] })
+  await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'geheim@example.com', role: 'kitchen' })
   const invite = (await rows(s, 'invites'))[0]!._id
   const pushKey = await s.as.owner.mutation(api.release.createPushKey, { ...SITE, label: 'ci', scopes: ['release', 'export', 'pull', 'check'] })
   const agentKey = await s.as.owner.mutation(api.agent.createKey, { ...SITE, label: 'ownerkey' })
@@ -538,7 +531,7 @@ const cross: CrossCall[] = [
   { fn: 'uploads.get', kind: 'query', args: (site, f) => ({ site, upload: f.file }) },
   { fn: 'uploads.retryOne', kind: 'mutation', args: (site, f) => ({ site, upload: f.file }) },
   { fn: 'members.list', kind: 'query', args: (site) => ({ site }) },
-  { fn: 'members.setGrants', kind: 'mutation', args: (site, f) => ({ site, member: f.member, grants: [] }) },
+  { fn: 'members.setRole', kind: 'mutation', args: (site, f) => ({ site, member: f.member, role: 'kitchen' }) },
   { fn: 'members.remove', kind: 'mutation', args: (site, f) => ({ site, member: f.member }) },
   { fn: 'invites.revoke', kind: 'mutation', args: (site, f) => ({ site, invite: f.invite }) },
   { fn: 'agent.keys', kind: 'query', args: (site) => ({ site }) },
@@ -648,7 +641,7 @@ const memberOfUser = async (s: S, user: string) => (await rows(s, 'memberships')
 describe('4a. invitations', () => {
   it('an invite meant for another address is refused and stays open', async () => {
     const s = await setup()
-    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'staff', grants: [] })
+    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'kitchen' })
     const token = await tokenMailedTo(s, 'neu@example.com')
     const wrong = as(s, 'u-anders', 'anders@example.com')
     expect(await outcome(wrong.mutation(api.invites.accept, { token }))).toBe('FORBIDDEN')
@@ -663,7 +656,7 @@ describe('4a. invitations', () => {
   it("an e-mail claim in the token cannot stand in for the account's own address (live user row decides)", async () => {
     // u-anders signed in with anders@example.com. A token that claims neu@example.com must not accept neu's invite.
     const s = await setup()
-    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'staff', grants: [] })
+    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'kitchen' })
     const token = await tokenMailedTo(s, 'neu@example.com')
     const claimed = s.t.withIdentity({ subject: 'u-anders', email: 'neu@example.com' })
     expect(await outcome(claimed.mutation(api.invites.accept, { token }))).toBe('FORBIDDEN')
@@ -672,12 +665,13 @@ describe('4a. invitations', () => {
 
   it('an accepted invite cannot be used again, also not after the member was removed', async () => {
     const s = await setup()
-    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'staff', grants: ['menu.price'] })
+    await setRoles(s, { price: ['menu.price'] })
+    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'price' })
     const token = await tokenMailedTo(s, 'neu@example.com')
     const neu = as(s, 'u-neu', 'neu@example.com')
     expect(await neu.mutation(api.invites.accept, { token })).toMatchObject({ already: false })
     const m = await memberOfUser(s, 'u-neu')
-    expect(m).toMatchObject({ role: 'staff', grants: ['menu.price'] })
+    expect(m).toMatchObject({ role: 'price' })
     await s.as.owner.mutation(api.members.remove, { ...SITE, member: m!._id })
     expect(await outcome(neu.mutation(api.invites.accept, { token }))).toBe('NOT_FOUND')
     const id = (await rows(s, 'invites'))[0]!._id
@@ -691,7 +685,7 @@ describe('4a. invitations', () => {
 
   it('an expired invite cannot be accepted, peeked, listed, and gets no sign-in code', async () => {
     const s = await setup()
-    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'staff', grants: [] })
+    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'kitchen' })
     const token = await tokenMailedTo(s, 'neu@example.com')
     const id = (await rows(s, 'invites'))[0]!._id
     await s.t.run((ctx) => ctx.db.patch(id, { expiresAt: Date.now() - 1 }))
@@ -705,9 +699,10 @@ describe('4a. invitations', () => {
 
   it('a replaced or revoked invite link no longer works', async () => {
     const s = await setup()
-    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'staff', grants: [] })
+    await setRoles(s, { price: ['menu.price'] })
+    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'kitchen' })
     const first = await tokenMailedTo(s, 'neu@example.com')
-    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'staff', grants: ['menu.price'] })
+    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'price' })
     const neu = as(s, 'u-neu', 'neu@example.com')
     expect(await outcome(neu.mutation(api.invites.accept, { token: first }))).toBe('NOT_FOUND')
     const second = await tokenMailedTo(s, 'neu@example.com')
@@ -718,30 +713,30 @@ describe('4a. invitations', () => {
 
   it('the plain token is never stored', async () => {
     const s = await setup()
-    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'staff', grants: [] })
+    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'kitchen' })
     const token = await tokenMailedTo(s, 'neu@example.com')
     expect(JSON.stringify(await rows(s, 'invites'))).not.toContain(token)
   })
 
   it.each([
-    ['an owner invites an owner', 'owner', { role: 'owner', grants: [], email: 'x@example.com' }, 'FORBIDDEN'],
-    ['an admin invites an owner with grants', 'admin', { role: 'owner', grants: ['menu.price'], email: 'x@example.com' }, 'INVALID'],
-    ['an invite with a grant that does not exist', 'owner', { role: 'staff', grants: ['menu.nope'], email: 'x@example.com' }, 'INVALID'],
-    ['an invite with a grant of a brick that does not exist', 'owner', { role: 'staff', grants: ['__proto__.edit'], email: 'x@example.com' }, 'INVALID'],
-    ['an invite for a member already on the team', 'owner', { role: 'staff', grants: [], email: 'KOCH@example.com ' }, 'INVALID'],
-    ['an address without a domain dot', 'owner', { role: 'staff', grants: [], email: 'a@b' }, 'INVALID'],
-    ['an address with a space', 'owner', { role: 'staff', grants: [], email: 'a b@example.com' }, 'INVALID'],
-    ['an address longer than 254 characters', 'owner', { role: 'staff', grants: [], email: `${'a'.repeat(250)}@example.com` }, 'INVALID'],
-    ['two addresses in one field', 'owner', { role: 'staff', grants: [], email: 'a@example.com,b@example.com' }, 'INVALID'],
+    ['an owner invites an owner', 'owner', { role: 'owner', email: 'x@example.com' }, 'FORBIDDEN'],
+    ['an invite with a role the model does not have', 'owner', { role: 'nope', email: 'x@example.com' }, 'INVALID'],
+    ['an invite with a role named like an object property', 'owner', { role: '__proto__', email: 'x@example.com' }, 'INVALID'],
+    ['an invite with the old role word staff', 'owner', { role: 'staff', email: 'x@example.com' }, 'INVALID'],
+    ['an invite for a member already on the team', 'owner', { role: 'kitchen', email: 'KOCH@example.com ' }, 'INVALID'],
+    ['an address without a domain dot', 'owner', { role: 'kitchen', email: 'a@b' }, 'INVALID'],
+    ['an address with a space', 'owner', { role: 'kitchen', email: 'a b@example.com' }, 'INVALID'],
+    ['an address longer than 254 characters', 'owner', { role: 'kitchen', email: `${'a'.repeat(250)}@example.com` }, 'INVALID'],
+    ['two addresses in one field', 'owner', { role: 'kitchen', email: 'a@example.com,b@example.com' }, 'INVALID'],
   ] as const)('invites.create refuses %s', async (_label, who, args, code) => {
     const s = await setup()
-    expect(await outcome(s.as[who].mutation(api.invites.create, { ...SITE, ...args, grants: [...args.grants] }))).toBe(code)
+    expect(await outcome(s.as[who].mutation(api.invites.create, { ...SITE, ...args }))).toBe(code)
     expect(await rows(s, 'invites')).toHaveLength(0)
   })
 
   it('an owner cannot revoke the pending owner invite of an admin', async () => {
     const s = await setup()
-    await s.as.admin.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'owner', grants: [] })
+    await s.as.admin.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'owner' })
     const id = (await rows(s, 'invites'))[0]!._id
     expect(await outcome(s.as.owner.mutation(api.invites.revoke, { ...SITE, invite: id }))).toBe('FORBIDDEN')
     expect(await rows(s, 'invites')).toHaveLength(1)
@@ -759,7 +754,7 @@ describe('4b. the last owner', () => {
 
   it('with two owners, one can go and the other then cannot', async () => {
     const s = await setup()
-    await s.as.admin.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'owner', grants: [] })
+    await s.as.admin.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'owner' })
     await as(s, 'u-neu', 'neu@example.com').mutation(api.invites.accept, { token: await tokenMailedTo(s, 'neu@example.com') })
     const [first, second] = [(await memberOfUser(s, 'u-wirtin'))!, (await memberOfUser(s, 'u-neu'))!]
     expect(await outcome(s.as.owner.mutation(api.members.remove, { ...SITE, member: second._id }))).toBe('ok')
@@ -771,7 +766,7 @@ describe('4b. the last owner', () => {
     const s = await setup()
     expect(await outcome(s.as.owner.mutation(api.account.deleteAccount, {}))).toBe('INVALID')
     expect(await memberOfUser(s, 'u-wirtin')).toBeDefined()
-    await s.as.admin.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'owner', grants: [] })
+    await s.as.admin.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'owner' })
     const neu = as(s, 'u-neu', 'neu@example.com')
     await neu.mutation(api.invites.accept, { token: await tokenMailedTo(s, 'neu@example.com') })
     expect(await outcome(s.as.owner.mutation(api.account.deleteAccount, {}))).toBe('ok')
@@ -779,14 +774,14 @@ describe('4b. the last owner', () => {
     expect((await rows(s, 'memberships')).filter((m) => m.site === s.site && m.role === 'owner')).toHaveLength(1)
   })
 
-  it('members.setGrants cannot change an owner and no function changes a role', async () => {
+  it('members.setRole cannot change an owner and nobody can be made an owner', async () => {
     const s = await setup()
     const owner = (await memberOfUser(s, 'u-wirtin'))!
-    expect(await outcome(s.as.admin.mutation(api.members.setGrants, { ...SITE, member: owner._id, grants: ['menu.edit'] }))).toBe('INVALID')
+    expect(await outcome(s.as.admin.mutation(api.members.setRole, { ...SITE, member: owner._id, role: 'kitchen' }))).toBe('INVALID')
     const cook = (await memberOfUser(s, 'u-koch'))!
-    // A role smuggled into the arguments is rejected by the argument validator.
-    expect(await outcome(s.as.owner.mutation(api.members.setGrants, { ...SITE, member: cook._id, grants: [], role: 'owner' } as never))).not.toBe('ok')
-    expect((await memberOfUser(s, 'u-koch'))!.role).toBe('staff')
+    // `owner` is no role of the site model, so it is not a role to give.
+    expect(await outcome(s.as.owner.mutation(api.members.setRole, { ...SITE, member: cook._id, role: 'owner' }))).not.toBe('ok')
+    expect((await memberOfUser(s, 'u-koch'))!.role).toBe('kitchen')
   })
 })
 
@@ -796,8 +791,7 @@ describe('4b. the last owner', () => {
 
 async function reviewSetup() {
   const s = await setup()
-  await s.as.owner.mutation(api.sites.setAgentReview, { ...SITE, review: true })
-  const key = await keyOf(s, 'owner')
+  const key = await keyOf(s, 'owner', 'restaurant', true)
   const price = async () => (await s.t.run((ctx) => ctx.db.get(saibling(s))))!.data.price
   const changes = async () => (await rows(s, 'changes')).length
   return { ...s, key, price, changes }
@@ -872,7 +866,8 @@ describe('5. agent key with review on cannot change live content directly', () =
 
   it('a key stops working when its person leaves the site, when it is revoked, and after 60 calls a minute', async () => {
     const s = await setup()
-    await s.as.admin.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'staff', grants: ['menu.price'] })
+    await setRoles(s, { price: ['menu.price'] })
+    await s.as.admin.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'price' })
     const neu = as(s, 'u-neu', 'neu@example.com')
     await neu.mutation(api.invites.accept, { token: await tokenMailedTo(s, 'neu@example.com') })
     const key = (await neu.mutation(api.agent.createKey, { ...SITE, label: 'k' })).key
@@ -996,7 +991,7 @@ describe('6. push keys', () => {
     // Push keys are CI secrets of the site (decided): removing the person who made one does not end it.
     // The Team page lists every live key with who made it, so an owner can revoke it on purpose.
     const s = await setup()
-    await s.as.admin.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'owner', grants: [] })
+    await s.as.admin.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'owner' })
     const neu = as(s, 'u-neu', 'neu@example.com')
     await neu.mutation(api.invites.accept, { token: await tokenMailedTo(s, 'neu@example.com') })
     const made = await neu.mutation(api.release.createPushKey, { ...SITE, label: 'ci', scopes: ['export'] })
@@ -1483,11 +1478,11 @@ describe('8. sign-in: who gets an account and a code', () => {
     const s = await setup()
     vi.stubEnv('GINKO_ADMIN_EMAILS', ' Chef@Example.com , zweite@example.com ')
     const may = async (email: string) => s.t.query(internal.invites.mayJoin, { email })
-    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'gast@example.com', role: 'staff', grants: [] })
-    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'alt@example.com', role: 'staff', grants: [] })
+    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'gast@example.com', role: 'kitchen' })
+    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'alt@example.com', role: 'kitchen' })
     const old = (await rows(s, 'invites')).find((i) => i.email === 'alt@example.com')!
     await s.t.run((ctx) => ctx.db.patch(old._id, { expiresAt: Date.now() - 1 }))
-    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'benutzt@example.com', role: 'staff', grants: [] })
+    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'benutzt@example.com', role: 'kitchen' })
     await as(s, 'u-neu', 'benutzt@example.com').mutation(api.invites.accept, { token: await tokenMailedTo(s, 'benutzt@example.com') }).catch(() => undefined)
     const used = (await rows(s, 'invites')).find((i) => i.email === 'benutzt@example.com')!
     await s.t.run((ctx) => ctx.db.patch(used._id, { acceptedAt: Date.now() }))
@@ -1513,7 +1508,7 @@ describe('8. sign-in: who gets an account and a code', () => {
   it('queueCode sends a code only to a known account, an admin address or an open invite, and to exactly that address', async () => {
     const s = await setup()
     vi.stubEnv('GINKO_ADMIN_EMAILS', 'chef@example.com')
-    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'gast@example.com', role: 'staff', grants: [] })
+    await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'gast@example.com', role: 'kitchen' })
     const targets = ['gast@example.com', 'chef@example.com', 'wirtin@example.com', 'fremd-ohne-einladung@example.com', 'gast+x@example.com', 'gast@example.com,evil@example.com', 'gast@example.com\nbcc: evil@example.com', 'GAST@example.com ']
     for (const to of targets) await s.t.mutation(internal.mail.queueCode, { to, otp: '123456' })
     const codes = (await rows2(s)).filter((m) => m.subject === 'Dein Anmeldecode').map((m) => m.to).sort()
@@ -1522,7 +1517,7 @@ describe('8. sign-in: who gets an account and a code', () => {
 
   it('a deleted account loses the right to a code, and an account with no invite and no admin listing gets none', async () => {
     const s = await setup()
-    await s.as.admin.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'owner', grants: [] })
+    await s.as.admin.mutation(api.invites.create, { ...SITE, email: 'neu@example.com', role: 'owner' })
     await as(s, 'u-neu', 'neu@example.com').mutation(api.invites.accept, { token: await tokenMailedTo(s, 'neu@example.com') })
     await as(s, 'u-neu', 'neu@example.com').mutation(api.account.deleteAccount, {})
     const before = (await rows2(s)).length

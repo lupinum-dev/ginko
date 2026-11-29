@@ -116,15 +116,16 @@ function lunchDays<A extends AllergenSet>(allergens: A | undefined) {
  * The lunch menu, one entry per week (`repeats`): `current` on the page is the running week, `next` the coming one. A
  * week shows from its first day and is over after its last; after the last workday the coming week is the running one.
  * The form of a missing week starts from the week before. 12 past weeks stay; older ones go to the trash by themselves.
- * The mail goes out at 17:00 the day before a week that has no menu. `needsApproval`: a week a staff member enters
- * waits for the owner's yes.
+ * The mail goes out at 17:00 the day before a week that has no menu. Whether a week a staff member enters waits for a
+ * yes, the site's roles say (`withYes: ['lunch']`).
  */
-export function lunch<const A extends AllergenSet = 'EU'>(opts: { allergens?: A; needsApproval?: boolean } = {}) {
+export function lunch<const A extends AllergenSet = 'EU'>(opts: { allergens?: A } = {}) {
+  // A site of before that passes it would silently let staff publish a week without a yes; stop instead.
+  if (Object.hasOwn(opts, 'needsApproval')) throw new Error("lunch({ needsApproval }) is gone: whether a week waits for a yes comes from the roles. Remove the option and write withYes: ['lunch'] in a role of studio.roles.")
   return defOf(storedLunch(opts), { item: both('Woche', 'a week') })
 }
 
-function storedLunch<const A extends AllergenSet>(opts: { allergens?: A; needsApproval?: boolean }) {
-  const approval = opts.needsApproval ? { needsApproval: true } : {}
+function storedLunch<const A extends AllergenSet>(opts: { allergens?: A }) {
   return collection({
     label: both('Mittagsmenü', 'Lunch menu'),
     listing: { title: 'weekOf' },
@@ -139,8 +140,8 @@ function storedLunch<const A extends AllergenSet>(opts: { allergens?: A; needsAp
     order: { field: 'weekOf', dir: 'desc' },
     repeats: { every: 'week', start: 'weekOf', early: 'afterWorkdays', copyLast: true, keep: 12, remind: { daysBefore: 1, at: '17:00' } },
     tasks: [
-      { id: 'thisWeek', label: both('Mittagsmenü dieser Woche', 'This week’s lunch menu'), kind: 'period', period: 'current', fields: ['days', 'note'], ...approval },
-      { id: 'nextWeek', label: both('Nächste Woche eintragen', 'Enter next week'), kind: 'period', period: 'next', fields: ['days', 'note'], ...approval },
+      { id: 'thisWeek', label: both('Mittagsmenü dieser Woche', 'This week’s lunch menu'), kind: 'period', period: 'current', fields: ['days', 'note'] },
+      { id: 'nextWeek', label: both('Nächste Woche eintragen', 'Enter next week'), kind: 'period', period: 'next', fields: ['days', 'note'] },
     ],
   })
 }

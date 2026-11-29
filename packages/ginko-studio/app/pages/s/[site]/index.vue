@@ -237,7 +237,7 @@ function stoppedChangeId(row: object): string | undefined {
 provide(TODAY, reactive({
   slug: s.slug, main: s.main, isManager: s.isManager, today: s.today, timeZone: computed(() => s.schema.value?.timeZone ?? 'UTC'),
   removing, lifting, entriesOf, isTimed: areas.isTimed,
-  start, waits, openRow, remove: removeEntry, lift, showExpired: areas.showExpired, expand: areas.expand,
+  start, waits, withYes: s.withYes, openRow, remove: removeEntry, lift, showExpired: areas.showExpired, expand: areas.expand,
 }))
 </script>
 
@@ -275,7 +275,7 @@ provide(TODAY, reactive({
       :may-restore="s.isManager.value || !!sections.find((x) => x.key === open!.key)?.remove"
       :existing="existing"
       :reopen="open.reopen"
-      :approval="!s.isManager.value && open.task.needsApproval === true"
+      :approval="!s.isManager.value && s.needsYes(open.key, open.task)"
       :period="open.period"
       :copy-from="copyEntry"
       @entry="(id) => { if (open) Object.assign(open, { entryId: id, adopted: true }) }"

@@ -22,7 +22,7 @@ const services = collection({ untranslated: 'fallback',
   timeline: { public: ['price'] },
   showUntil: { field: 'until', plusDays: 2, thenDelete: true },
   status: { show: 'ending' },
-  tasks: ['add', 'edit', { id: 'price', label: 'Preis ändern', fields: ['price'], when: { from: 'ask' } }, { id: 'editAll', label: 'Alles ändern', needsApproval: true }, 'remove'],
+  tasks: ['add', 'edit', { id: 'price', label: 'Preis ändern', fields: ['price'], when: { from: 'ask' } }, { id: 'editAll', label: 'Alles ändern' }, 'remove'],
 })
 
 describe('defineSite writes the stored form', () => {
@@ -61,7 +61,7 @@ describe('defineSite writes the stored form', () => {
       { id: 'add', label: { de: 'Leistung hinzufügen', en: 'Add a service' }, kind: 'create' },
       { id: 'edit', label: { de: 'Leistung bearbeiten', en: 'Edit a service' }, kind: 'edit', pick: true, fields: ['title', 'until', 'price'] },
       { id: 'price', label: { de: 'Preis ändern', en: 'Change a price' }, kind: 'edit', pick: true, fields: ['price'], when: { from: 'ask' } },
-      { id: 'editAll', label: 'Alles ändern', kind: 'edit', pick: true, fields: ['title', 'until', 'price'], needsApproval: true },
+      { id: 'editAll', label: 'Alles ändern', kind: 'edit', pick: true, fields: ['title', 'until', 'price'] },
       { id: 'remove', label: { de: 'Leistung entfernen', en: 'Remove a service' }, kind: 'remove' },
     ])
     expect(site.bricks.home.tasks).toEqual([{ id: 'edit', label: 'Startseite bearbeiten', kind: 'edit', fields: ['title'] }])
@@ -73,6 +73,20 @@ describe('defineSite writes the stored form', () => {
     expect(defineSite({ ...base, locales: ['de'], bricks: { services: stored.defOf(site.bricks.services) }, entries: { services: '/leistungen/[slug]' } }).bricks.services.tasks?.[2]).toMatchObject({ id: 'price', when: { from: 'ask' } })
     const add = collection({ listing: { title: 'title' }, label: 'News', max: 5, order: 'manual', fields: { title: f.text('Titel') }, tasks: [{ id: 'add', when: { from: 'ask' } }] })
     expect(() => defineSite({ ...base, locales: ['de'], bricks: { add } })).toThrow('add.tasks.add: when is only for an edit task.')
+  })
+
+  // Wrong (slice 2): a site file of before keeps `needsApproval`, the flag is dropped without a word, and staff
+  // publish what used to wait for a yes.
+  // Review R5. Wrong: a preset made from a stored brick of before (`defOf`) drops the flag without a word, and the
+  // tasks it meant to wait for a yes go out directly.
+  it('defOf stops on a stored task that still says needsApproval', () => {
+    const old = { ...site.bricks.services, tasks: [{ id: 'add', label: 'Neu', kind: 'create', needsApproval: true }] }
+    expect(() => stored.defOf(old as never)).toThrow('needsApproval is gone: whether a task waits for a yes comes from the roles. Remove needsApproval and list the task under withYes of a role in studio.roles.')
+  })
+
+  it('refuses needsApproval on a task and says where the rule is now', () => {
+    const news = collection({ listing: { title: 'title' }, label: 'News', max: 5, order: 'manual', fields: { title: f.text('Titel') }, tasks: [{ id: 'add', needsApproval: true } as never] })
+    expect(() => defineSite({ ...base, locales: ['de'], bricks: { news } })).toThrow('news.tasks.add: needsApproval is gone: whether a task waits for a yes comes from the roles. Remove needsApproval and list the task under withYes of a role in studio.roles.')
   })
 
   // Wrong: a `timeline` of the wrong shape crashes with a TypeError, or loses its unknown keys and passes, instead of
@@ -324,5 +338,31 @@ describe('the id of a site without a Studio', () => {
     ['1. FC Linde', 'site-1-fc-linde'],
   ])('%j is %j', (name, expected) => {
     expect(defineSite({ ...base, name, locales: ['de'], bricks: {} }).site).toBe(expected)
+  })
+})
+
+describe('roles in the site file (slice 2)', () => {
+  const site = (roles: Record<string, unknown>) => defineSite({
+    ...base,
+    locales: ['de', 'en'],
+    bricks: { services },
+    pages: { home: '/' },
+    entries: { services: '/leistungen/[slug]' },
+    studio: { id: 'halden', bricks: 'all', roles: roles as never },
+  })
+
+  // Wrong behaviour caught: `studio.roles` is dropped with the rest of `studio`, so the stored model has no roles and
+  // every person with a role can do nothing.
+  it('stores the roles of `studio` with both lists', () => {
+    const written = site({ office: { label: 'Büro', alone: ['services'], withYes: ['services.editAll'] }, guest: { label: 'Gast' } })
+    expect(stored.serializeSchema(written).roles).toEqual({ office: { label: 'Büro', alone: ['services'], withYes: ['services.editAll'] }, guest: { label: 'Gast', alone: [], withYes: [] } })
+    expect(checkSite(written, statusRules).filter((p) => p.startsWith('roles'))).toEqual([])
+  })
+
+  // Wrong behaviour caught: a role that names a brick the site does not have passes the type check and the build.
+  it('names a brick of the site only', () => {
+    // @ts-expect-error `drinks` is no brick of this site.
+    defineSite({ ...base, locales: ['de'], bricks: { services }, pages: { home: '/' }, entries: { services: '/l/[slug]' }, studio: { id: 'halden', bricks: 'all', roles: { office: { label: 'Büro', alone: ['drinks'] } } } })
+    expect(checkSite(site({ office: { label: 'Büro', alone: ['drinks'] } }), statusRules)).toContain('roles.office.alone: “drinks” names no brick.')
   })
 })

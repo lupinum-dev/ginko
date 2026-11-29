@@ -1,12 +1,12 @@
 // Approvals and releases against SPEC 17: when a write becomes a proposal, how it is decided and
 // applied through the normal path, and the digest mail. The menu tasks of the restaurant are
-// switched to `needsApproval` for the cook; the owner and admin stay direct.
+// put under `withYes` of the cook's role; the owner and admin stay direct.
 import type { Schema } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { tick } from './clock'
-import { errorOf, firstPage, opId, people, setup } from './setup'
+import { errorOf, firstPage, kitchen, opId, people, setRoles, setup } from './setup'
 
 const NOW = Date.parse('2026-10-08T10:00:00Z')
 const MINUTE = 60 * 1000
@@ -16,19 +16,14 @@ const YEAR = 365 * 24 * HOUR
 type Setup = Awaited<ReturnType<typeof setup>>
 type Proposed = { proposal: Id<'proposals'>; status: 'open' }
 
-/** The restaurant with `needsApproval` on every menu task. Fake timers run first: the scheduler of convex-test uses setTimeout. */
-async function approvalSetup(opts: { needsApproval?: boolean } = {}) {
+/** The restaurant with every menu task of the cook under withYes. Fake timers run first: the scheduler of convex-test uses setTimeout. */
+async function approvalSetup(opts: { withYes?: boolean } = {}) {
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
   vi.stubEnv('GINKO_MAIL', 'outbox')
   vi.stubEnv('SITE_URL', 'https://ginko.test')
   const s = await setup()
-  await s.t.run(async (ctx) => {
-    const site = (await ctx.db.get(s.site))!
-    const schema = site.schema as Schema
-    for (const task of schema.bricks.menu!.tasks ?? []) (task as { needsApproval?: boolean }).needsApproval = opts.needsApproval ?? true
-    await ctx.db.patch(s.site, { schema })
-  })
+  if (opts.withYes ?? true) await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
   const saibling = s.entries['menu-saibling']!
   const frittaten = s.entries['menu-frittaten']!
   /** The cook changes a price: a proposal when the task needs approval. */
@@ -57,13 +52,13 @@ afterEach(() => {
 
 describe('when a write needs a yes', () => {
   it('without the flag a staff save writes directly and no proposal exists', async () => {
-    const s = await approvalSetup({ needsApproval: false })
+    const s = await approvalSetup({ withYes: false })
     expect(await s.cookPrice(s.saibling, 1450)).toMatchObject({ rev: 2, contentRev: 2 })
     expect((await s.row(s.saibling))!.data.price).toEqual({ amount: 1450 })
     expect(await s.rows('proposals')).toHaveLength(0)
   })
 
-  it('with needsApproval a staff save returns the proposal and writes nothing', async () => {
+  it('under withYes a staff save returns the proposal and writes nothing', async () => {
     const s = await approvalSetup()
     const result = await s.cookPrice(s.saibling, 1450)
     expect(result).toEqual({ proposal: expect.any(String), status: 'open' })
@@ -557,10 +552,7 @@ describe('releases', () => {
     const at = NOW + 2 * HOUR
     await s.as.owner.mutation(api.proposals.approveRelease, { release, at })
     // The cook loses the task in between: the pre-check passes, the save itself refuses.
-    await s.t.run(async (ctx) => {
-      const cook = (await ctx.db.query('memberships').collect()).find((m) => m.grants.includes('menu.price'))!
-      await ctx.db.patch(cook._id, { grants: [] })
-    })
+    await setRoles(s, { kitchen: [] })
     await s.advanceTo(at + MINUTE)
     expect((await s.row(s.saibling))!.data.price).toEqual({ amount: 1350 })
     expect(await s.t.run((ctx) => ctx.db.get(release))).toMatchObject({ status: 'stale' })
@@ -588,24 +580,23 @@ describe('the agent door', () => {
   }
   const PROPOSED = 'Proposed, waiting for approval.'
 
-  type Level = boolean | undefined
-  /** Key setting, site setting, config default → does a "Heute ausgebucht" call from the owner's agent become a proposal? */
-  it.each<[string, Level, Level, Level, boolean]>([
-    ['everything unset: off', undefined, undefined, undefined, false],
-    ['config on', undefined, undefined, true, true],
-    ['site off beats config on', undefined, false, true, false],
-    ['site on beats config unset', undefined, true, undefined, true],
-    ['key off beats site on', false, true, true, false],
-    ['key on beats site off and config off', true, false, false, true],
-  ])('review precedence key, site, config: %s', async (_name, keySetting, siteSetting, configSetting, expected) => {
+  // Ruling 8 (D145): the key's own switch alone decides; a new key waits. The old site and config settings, still on
+  // a stored row until the migration clears them, no longer count. Wrong behaviour caught: a new key writes online
+  // at once, or a site setting lifts the review the key holds.
+  // Each row sets the old site and config settings to the opposite of the expected result.
+  it.each<[string, boolean | 'new', boolean]>([
+    ['a new key waits, though the old settings say off', 'new', true],
+    ['the key on, though the old settings say off', true, true],
+    ['the key off, though the old settings say on', false, false],
+  ])('review comes from the key alone: %s', async (_name, keySetting, expected) => {
     const s = await approvalSetup()
     const key = await s.as.owner.mutation(api.agent.createKey, { site: 'restaurant', label: 'Claude Code' })
     await s.t.run(async (ctx) => {
       const site = (await ctx.db.get(s.site))!
-      const schema = site.schema as Schema
-      if (configSetting !== undefined) schema.agents = { review: configSetting }
-      await ctx.db.patch(s.site, { schema, agentReview: siteSetting })
-      await ctx.db.patch(key.id, { review: keySetting })
+      const schema = structuredClone(site.schema) as Schema & { agents?: { review?: boolean } }
+      schema.agents = { review: !expected }
+      await ctx.db.patch(s.site, { schema, agentReview: !expected })
+      if (keySetting !== 'new') await ctx.db.patch(key.id, { review: keySetting })
     })
     const done = await call(s, key.key, 'task_notices_soldOut', { publish: true })
     expect(done.isError).toBe(false)
@@ -617,7 +608,6 @@ describe('the agent door', () => {
   it('the owner approves a proposal of their own agent ("show me first")', async () => {
     const s = await approvalSetup()
     const key = await s.as.owner.mutation(api.agent.createKey, { site: 'restaurant', label: 'Claude Code' })
-    await s.as.owner.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: true })
     expect(await call(s, key.key, 'task_notices_soldOut', { publish: true })).toEqual({ text: PROPOSED, isError: false })
     const [proposal] = await s.rows('proposals')
     expect(proposal).toMatchObject({ via: 'agent', agentKey: key.id, author: 'u-wirtin', status: 'open' })
@@ -625,15 +615,14 @@ describe('the agent door', () => {
     expect(await s.rows('changes')).toMatchObject([{ kind: 'create', actor: 'u-wirtin', via: 'agent', agentKey: key.id, approvedBy: 'u-wirtin' }])
   })
 
-  it('staff can switch review on for their key but not off; the site setting is for owners', async () => {
+  // Wrong behaviour caught: staff switch off the review on their own key, or the owner cannot.
+  it('staff switch their key on but not off; the owner switches it off', async () => {
     const s = await approvalSetup()
     const key = await s.as.cook.mutation(api.agent.createKey, { site: 'restaurant', label: 'Koch' })
     await expect(s.as.cook.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: true })).resolves.toMatchObject({ review: true })
-    expect((await errorOf(s.as.cook.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: false }))).code).toBe('FORBIDDEN')
-    await expect(s.as.owner.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: null })).resolves.toMatchObject({ review: null })
-    expect((await errorOf(s.as.cook.mutation(api.sites.setAgentReview, { site: 'restaurant', review: false }))).code).toBe('FORBIDDEN')
-    await s.as.owner.mutation(api.sites.setAgentReview, { site: 'restaurant', review: true })
-    expect((await s.t.run((ctx) => ctx.db.get(s.site)))!.agentReview).toBe(true)
+    expect(await errorOf(s.as.cook.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: false }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.onlyOwnersCanDisableReview' })
+    await expect(s.as.owner.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: false })).resolves.toMatchObject({ review: false })
+    expect((await s.t.run((ctx) => ctx.db.get(key.id)))!.review).toBe(false)
   })
 })
 
@@ -723,7 +712,8 @@ describe('a request on the list row (checkpoint 4, R1 to R4)', () => {
   // request waits; or the asker is not told the request is theirs.
   it('a staff member who did not ask sees only that a request waits; the asker sees it is theirs', async () => {
     const s = await approvalSetup()
-    await s.t.run((ctx) => ctx.db.insert('memberships', { site: s.site, user: 'u-anders', email: 'anders@example.com', role: 'staff', grants: ['menu.price'] }))
+    await setRoles(s, { helper: { withYes: ['menu.price'] } })
+    await s.t.run((ctx) => ctx.db.insert('memberships', { site: s.site, user: 'u-anders', email: 'anders@example.com', role: 'helper' }))
     const other = s.t.withIdentity({ subject: 'u-anders', email: 'anders@example.com' })
     const asked = (await s.cookPrice(s.saibling, 1450)) as Proposed
     const onSingle = await insertRequest(s, { brick: 'contact', entry: s.entries.contact!, status: 'open', op: 'save', args: { fields: { phone: '+43 1 999 000' } } })

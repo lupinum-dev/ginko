@@ -4,7 +4,7 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import type { Doc } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
-import { actorFor, currentUser, fail, memberOf, type Actor } from './lib/access'
+import { actorFor, currentUser, fail, kindOf, memberOf, type Actor } from './lib/access'
 import { NAME_MAX, SLUG } from './lib/input'
 import { secret } from './release'
 import { isReminded, reminderReach } from './lib/reminders'
@@ -26,9 +26,9 @@ export const mine = query({
   handler: async (ctx) => {
     const user = await currentUser(ctx)
     const memberships = await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', user.id)).collect()
-    const row = (site: Doc<'sites'>, role: 'admin' | Doc<'memberships'>['role']) => {
+    const row = (site: Doc<'sites'>, role: 'admin' | 'owner' | 'staff') => {
       const member = memberships.find((m) => m.site === site._id)
-      const weekly = !!member && reminderReach(site.schema as Schema).some((refs) => isReminded(member, refs))
+      const weekly = !!member && reminderReach(site.schema as Schema).some((refs) => isReminded(member, site.schema as Schema, refs))
       return { slug: site.slug, name: site.name, url: site.url, role, deleting: !!site.deleting, weekly }
     }
     const admin = await ctx.db.query('admins').withIndex('by_user', (q) => q.eq('user', user.id)).unique()
@@ -36,7 +36,7 @@ export const mine = query({
     const sites = await Promise.all(memberships.map((member) => ctx.db.get(member.site)))
     return memberships.flatMap((member, index) => {
       const site = sites[index]
-      return site && (!site.deleting || member.role === 'owner') ? [row(site, member.role)] : []
+      return site && (!site.deleting || member.role === 'owner') ? [row(site, kindOf(member.role))] : []
     })
   },
 })
@@ -118,6 +118,8 @@ export const cancelDeletion = mutation({
  * reads. No entries: each page reads the ones it shows (entries.list, get, single, titles, ofBricks), so a save
  * does not send the whole site to every open tab. `refreshToken` is never returned.
  */
+const schemaRole = (schema: Schema, key: string) => (schema.roles && Object.hasOwn(schema.roles, key) ? schema.roles[key] : undefined)
+
 export const meta = query({
   args: { site: v.string() },
   handler: async (ctx, args) => {
@@ -137,27 +139,19 @@ export const meta = query({
         /** Whether the trash holds removed entries (Alles bearbeiten links to it). From the trash's byte counter, so no read of the trash; removed entries of retired bricks count too. */
         hasTrash: (site.trashBytes ?? 0) > 0,
         release: site.release,
-        /** The site setting for agent review (SPEC 17); null: the config's `agents.review` decides. */
-        agentReview: site.agentReview ?? null,
         /** When the live site last proved it shows the current revision (an urgent refresh that every page confirmed); null: never. */
         lastRefreshAt: site.lastRefreshAt ?? null,
         /** Whether the site has a site token (`refreshToken`); the token itself is never returned. */
         hasSiteToken: site.refreshToken !== undefined,
       },
       role: actor.role,
+      /** A staff member's role key, and its label; null for an owner or admin, or a key the model has no role for (the label). */
+      roleKey: actor.roleKey ?? null,
+      roleLabel: actor.roleKey && schemaRole(site.schema as Schema, actor.roleKey)?.label || null,
+      /** The tasks the role gives (`brick.task`), and the part that waits for a yes. */
       grants: actor.grants,
+      withYes: actor.withYes,
     }
-  },
-})
-
-/** Switches review of agent writes for the whole site (SPEC 17); `null` hands the decision back to the config. Owners and admins only. */
-export const setAgentReview = mutation({
-  args: { site: v.string(), review: v.union(v.boolean(), v.null()) },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    if (actor.role === 'staff') fail('FORBIDDEN', 'errors.ownersOnly')
-    await ctx.db.patch(actor.site._id, { agentReview: args.review ?? undefined })
-    return { review: args.review }
   },
 })
 

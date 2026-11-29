@@ -17,6 +17,7 @@ import EntryEditor from '../app/components/EntryEditor.vue'
 import PreviewPane from '../app/components/PreviewPane.vue'
 import AppToast from '../app/components/AppToast.vue'
 import { providePanelBar } from '../app/composables/usePageHeader'
+import restaurantTemplate from '../../../templates/restaurant/ginko.config.ts'
 
 const { computed, defineComponent, inject, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch } = vue
 Object.entries({ computed, inject, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch, useI18n, useEntryForm }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
@@ -554,15 +555,34 @@ test.each([
   expect(wrapper.find('button[type="submit"]').exists()).toBe(false)
 })
 
+// The restaurant template's lunch week for a person who holds only "Mittagsmenü dieser Woche" (moved here from the e2e
+// repeats.spec test 4, review of slice 2). Wrong behaviour caught: a period task opens the list's "Neu" (a create
+// right) or the full editor of a week, so the person enters next week past the task.
+test('staff who hold only this week\'s lunch task get no Neu and a week they cannot change, with no Speichern or Veröffentlichen', async () => {
+  const lunchSchema = serializeSchema(restaurantTemplate)
+  const brick = lunchSchema.bricks.lunch!
+  const { tasksFor } = allAccess({ isManager: ref(false), bricks: ref([['lunch', brick]]), may: (_: string, task: { id: string }) => task.id === 'thisWeek', needsYes: () => false } as never)
+  const entry = { _id: 'w1', brick: 'lunch', kind: 'item' as const, order: 0, data: { weekOf: '2026-11-23' }, rev: 1, fieldRevs: {}, lifeRev: 1, prints: {}, state: 'live' as const }
+  const tasks = tasksFor('lunch', brick, entry)
+  expect(tasks).toMatchObject({ create: undefined, save: undefined })
+  const wrapper = mount(EntryEditor, {
+    props: { site: { slug: 'restaurant', url: 'https://restaurant.test', previewOrigins: [], schemaRev: 1, contentRev: 1, name: 'Restaurant' }, schema: lunchSchema, brickKey: 'lunch', brick, entry, tasks, canRemove: false },
+    global: { stubs: { EntryFields: true, PreviewPane: true, NuxtLink: true } },
+  })
+  await flushPromises()
+  expect(wrapper.get('[role="status"]').text()).toBe('Diesen Eintrag kannst du nicht ändern. Deine Rechte in „Mittagsmenü“: Mittagsmenü dieser Woche. Muss hier etwas geändert werden, frag die Person, die dich eingeladen hat.')
+  expect(wrapper.findAll('button').map((b) => b.text()).filter((text) => /veröffentlichen|speichern/i.test(text))).toEqual([])
+})
+
 // Wrong behaviour caught: on an entry they created, staff who also hold an edit task saved every change through the
 // create task, so a typo fix waited for approval when only the create task needs it (the agent door saved it
 // directly through the edit task).
 test('staff save an entry they created through the edit task that covers the change, and through the create task otherwise', async () => {
   const brick = { ...schema.bricks.blog!, tasks: [
-    { id: 'write', label: 'Beitrag schreiben', kind: 'create' as const, needsApproval: true },
+    { id: 'write', label: 'Beitrag schreiben', kind: 'create' as const },
     { id: 'title', label: 'Titel ändern', kind: 'edit' as const, fields: ['title'] },
   ] }
-  const { tasksFor } = allAccess({ isManager: ref(false), bricks: ref([['blog', brick]]), may: () => true } as never)
+  const { tasksFor } = allAccess({ isManager: ref(false), bricks: ref([['blog', brick]]), may: () => true, needsYes: (_: string, task: { id: string }) => task.id === 'write' } as never)
   const sent: (string | undefined)[] = []
   vi.stubGlobal('useOps', () => ({ opId: () => `op${sent.length}`, saveEntry: async ({ task }: { task?: string }) => ({ rev: sent.push(task) + 1 }) }))
   try {
@@ -740,7 +760,7 @@ describe('the footer of a live entry with unpublished changes', () => {
   // Wrong behaviour caught (H1.10): under approval the day's button said "Planen", so staff could not tell the changes
   // go to review, not online on that day.
   test('under approval the day\'s button names review and the day', async () => {
-    const tasks = { save: 'blog.edit', held: [{ id: 'edit', label: 'Bearbeiten', kind: 'edit' as const, needsApproval: true }] }
+    const tasks = { save: 'blog.edit', held: [{ id: 'edit', label: 'Bearbeiten', kind: 'edit' as const }], withYes: ['blog.edit'] }
     const wrapper = mount(EntryEditor, { props: { site, schema, brickKey: 'blog', brick: schema.bricks.blog!, entry: entryOf({ pending: { since: at, at, fields: ['title'] } }), canRemove: false, tasks }, global: { stubs } })
     await flushPromises()
     await wrapper.findAll('button').find((b) => b.text() === 'Veröffentlichen …')!.trigger('click')
@@ -748,6 +768,21 @@ describe('the footer of a live entry with unpublished changes', () => {
     await wrapper.get('#publish-later').trigger('click')
     await flushPromises()
     expect(buttons(wrapper)).toContain('Planen')
+    await wrapper.get('#publish-day').setValue(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10))
+    expect(buttons(wrapper).filter((b) => /^Ab .+ zur Prüfung senden$/.test(b))).toHaveLength(1)
+  })
+
+  // Review R3. Wrong behaviour caught: the button reads one task (the save task) while the server asks for a yes when
+  // any held create or edit task of the brick is under withYes, so it says "Veröffentlichen" and makes a request.
+  test('a publish by day names review when another held edit task is under withYes', async () => {
+    const held = [{ id: 'edit', label: 'Bearbeiten', kind: 'edit' as const, fields: ['title'] }, { id: 'price', label: 'Preis ändern', kind: 'edit' as const, fields: ['title'] }]
+    const tasks = { save: 'blog.edit', held, withYes: ['blog.price'] }
+    const wrapper = mount(EntryEditor, { props: { site, schema, brickKey: 'blog', brick: schema.bricks.blog!, entry: entryOf({ pending: { since: at, at, fields: ['title'] } }), canRemove: false, tasks }, global: { stubs } })
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === 'Veröffentlichen …')!.trigger('click')
+    await flushPromises()
+    await wrapper.get('#publish-later').trigger('click')
+    await flushPromises()
     await wrapper.get('#publish-day').setValue(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10))
     expect(buttons(wrapper).filter((b) => /^Ab .+ zur Prüfung senden$/.test(b))).toHaveLength(1)
   })

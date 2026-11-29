@@ -38,8 +38,8 @@ const examples = computed(() => {
   return first && second ? { first, second } : { first: t('site.ai.exampleOne'), second: t('site.ai.exampleTwo') }
 })
 // Whether a key's changes wait for approval (SPEC 17). With review off it acts like the person: what waits for
-// approval when she does it (staff tasks with needsApproval) waits for the key too.
-const waitsForSome = computed(() => s.role.value === 'staff' && s.bricks.value.some(([key, brick]) => (brick.tasks ?? []).some((task) => task.needsApproval && s.may(key, task))))
+// approval when she does it (her role's withYes tasks) waits for the key too.
+const waitsForSome = computed(() => s.role.value === 'staff' && s.bricks.value.some(([key, brick]) => (brick.tasks ?? []).some((task) => s.needsYes(key, task) && s.may(key, task))))
 const reviewText = (review: boolean) => t(review ? 'site.ai.reviewOn' : waitsForSome.value ? 'site.ai.reviewLikeYou' : 'site.ai.reviewOff')
 
 // Creating: a name, then the key once. Leaving the page loses it; that is said next to it.
@@ -132,7 +132,7 @@ async function revoke(id: string) {
                   <p class="text-[13px] text-muted-foreground tabular-nums">
                     {{ t('site.keys.createdAt', { when: when(k.createdAt) }) }}<template v-if="k.revokedAt">{{ t('site.ai.revokedAt', { when: when(k.revokedAt) }) }}</template><template v-else>{{ k.lastUsedAt ? t('site.keys.lastUsedAt', { when: when(k.lastUsedAt) }) : t('site.keys.neverUsed') }}</template>
                   </p>
-                  <p v-if="!k.revokedAt" class="text-[13px] text-muted-foreground">{{ reviewText(k.reviewEffective) }}</p>
+                  <p v-if="!k.revokedAt" class="text-[13px] text-muted-foreground">{{ reviewText(k.review) }}</p>
                 </div>
                 <Button v-if="!k.revokedAt && confirming !== k.id" type="button" variant="ghost" size="sm" class="-my-1 -mr-2 flex-none text-destructive hover:text-destructive" @click="confirming = k.id">{{ t('site.keys.revoke') }}</Button>
               </div>

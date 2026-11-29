@@ -160,7 +160,9 @@
     "timezoneChanged": "Zeitzone kann nicht geändert werden.",
     "valueChanged": "{name} geändert.",
     "pagesChanged": "Statische Seiten geändert.",
-    "agentsChanged": "Prüfung für KI-Änderungen geändert.",
+    "roleAdded": "Rolle „{key}“ hinzugefügt.",
+    "roleRemoved": "Rolle „{key}“ entfernt.",
+    "roleChanged": "Rolle „{key}“ geändert.",
     "tasksChanged": "Aufgaben geändert.",
     "retiredBack": "„{path}“ war zurückgezogen und kann nicht zurückkommen.",
     "unretired": "„{path}“ war zurückgezogen.",
@@ -235,9 +237,11 @@
       "newList": "Neue Liste anlegen und mit einer Migration füllen.",
       "retireRow": "Zeile behalten, oder {line} schreiben: Dann entfernt das Release sie aus allen gespeicherten Einträgen.",
       "rowDefaults": "Gib jeder Pflichtspalte ein default oder mach sie optional.",
-      "factInUse": "Nimm die Angabe zuerst aus diesen Texten oder lass sie in `facts`."
+      "factInUse": "Nimm die Angabe zuerst aus diesen Texten oder lass sie in `facts`.",
+      "roleInUse": "Gib diesen Personen im Studio zuerst eine andere Rolle und nimm diese Einladungen zurück, oder lass die Rolle in `studio.roles`."
     },
-    "factInUse": "Die Angabe „{fact}“ fehlt in `facts`, steht aber noch in {count, plural, one {einem Text} other {# Texten}}: {texts}."
+    "factInUse": "Die Angabe „{fact}“ fehlt in `facts`, steht aber noch in {count, plural, one {einem Text} other {# Texten}}: {texts}.",
+    "roleInUse": "Die Rolle „{role}“ fehlt in `studio.roles`, ist aber noch {count, plural, one {einer Person oder Einladung} other {# Personen und Einladungen}} zugeteilt."
   },
   "preview": {
     "notFound": "Diese Seite gibt es nicht.",

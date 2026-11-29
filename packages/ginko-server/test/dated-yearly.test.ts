@@ -8,7 +8,7 @@ import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import * as bothHomes from '../../ginko/test/fixtures/both-homes-yearly'
 import * as bothHomesHours from '../../ginko/test/fixtures/both-homes-hours'
-import { errorOf, opId, people, renewSession, setup } from './setup'
+import { errorOf, kitchen, opId, people, renewSession, setRoles, setup } from './setup'
 
 // Mail is the one thing mocked besides the clock. The table of number 1 is saved on this day, so the days of 2028 (a leap
 // year) lie within a year.
@@ -26,13 +26,12 @@ type Proposed = { proposal: Id<'proposals'> }
  * The restaurant on a fake clock: the menu's price may be read ahead; "Saisonpreis" asks both days, yearly and a name;
  * "Aktionspreis" asks both days only; "Heute nicht auf der Karte" is for today only.
  */
-async function yearlySetup(opts: { needsApproval?: boolean } = {}) {
+async function yearlySetup(opts: { withYes?: boolean } = {}) {
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
   vi.stubEnv('GINKO_MAIL', 'outbox')
   vi.stubEnv('SITE_URL', 'https://ginko.test')
   const s = await setup()
-  const approval = opts.needsApproval ? { needsApproval: true } : {}
   await s.t.run(async (ctx) => {
     const schema = (await ctx.db.get(s.site))!.schema as Schema
     const menu = schema.bricks.menu! as { timeline?: { public: string[] }; tasks: { id: string }[] }
@@ -40,14 +39,15 @@ async function yearlySetup(opts: { needsApproval?: boolean } = {}) {
     // The demo's own tasks of these ids (its "Saisongericht" sets onMenu) give way to the ones of this table.
     menu.tasks = menu.tasks.filter((task) => !['season', 'offer', 'offToday'].includes(task.id))
     menu.tasks.push(
-      { id: 'season', label: 'Saisonpreis', kind: 'edit', pick: true, fields: ['price'], when: { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' }, ...approval },
-      { id: 'offer', label: 'Aktionspreis', kind: 'edit', pick: true, fields: ['price'], when: { from: 'ask', until: 'ask' }, ...approval },
+      { id: 'season', label: 'Saisonpreis', kind: 'edit', pick: true, fields: ['price'], when: { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' } },
+      { id: 'offer', label: 'Aktionspreis', kind: 'edit', pick: true, fields: ['price'], when: { from: 'ask', until: 'ask' } },
       { id: 'offToday', label: 'Heute nicht auf der Karte', kind: 'edit', pick: true, fields: [], when: { from: '@today', until: '@today' }, set: { onMenu: false } },
     )
     await ctx.db.patch(s.site, { schema })
-    const cook = (await ctx.db.query('memberships').collect()).find((m) => m.user === people.cook)!
-    await ctx.db.patch(cook._id, { grants: [...cook.grants, 'menu.season', 'menu.offer', 'menu.offToday'] })
   })
+  // withYes: "Saisonpreis" and "Aktionspreis" sit under withYes; "Heute nicht auf der Karte" stays alone.
+  const asked = opts.withYes ? ['menu.season', 'menu.offer'] : []
+  await setRoles(s, { kitchen: { alone: [...kitchen.alone, ...['menu.season', 'menu.offer'].filter((i) => !asked.includes(i)), 'menu.offToday'], withYes: [...kitchen.withYes, ...asked] } })
   const saibling = s.entries['menu-saibling']!
   const row = (id: Id<'entries'>) => s.t.run((ctx) => ctx.db.get(id))
   const dated = (entry: Id<'entries'>) => s.t.run((ctx) => ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', entry)).collect())
@@ -632,7 +632,7 @@ describe('a request that holds yearly and a name (state table: the person needs 
   // Wrong behaviour caught: the request loses yearly or the name (the yes makes a one-off change), or a yes after this
   // year's end is refused as stale although the season comes back.
   it('the request holds days, yearly and name; a yes after this year\'s end makes a row that waits for next year', async () => {
-    const s = await yearlySetup({ needsApproval: true })
+    const s = await yearlySetup({ withYes: true })
     // Its days end today; the yes comes after midnight (sessions last 24 hours, so not later).
     const sent = await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.season', entry: s.saibling, baseRev: 1, fields: { price: { amount: 990 } }, from: '2027-10-01', until: TODAY, yearly: true, name: 'Kürbiswochen' }) as unknown as Proposed
     expect(await s.as.cook.query(api.proposals.ownFor, { site: 'restaurant', entry: s.saibling })).toMatchObject({ from: '2027-10-01', until: TODAY, yearly: true, name: 'Kürbiswochen' })
@@ -646,7 +646,7 @@ describe('a request that holds yearly and a name (state table: the person needs 
   // Round N5: "a year back" is checked when the request is sent, not at the yes. Wrong behaviour caught: a request that
   // starts exactly a year back (allowed when sent) is refused at a yes two days later, and nobody can fix its day.
   it('a request from exactly a year back: the yes two days later saves it', async () => {
-    const s = await yearlySetup({ needsApproval: true })
+    const s = await yearlySetup({ withYes: true })
     const yearBack = `${Number(TODAY.slice(0, 4)) - 1}${TODAY.slice(4)}`
     const sent = await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.season', entry: s.saibling, baseRev: 1, fields: { price: { amount: 990 } }, from: yearBack, until: '2026-10-31', yearly: true }) as unknown as Proposed
     await s.advanceTo(NOW + 2 * 86_400_000)

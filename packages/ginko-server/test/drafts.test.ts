@@ -6,7 +6,7 @@ import { ConvexError } from 'convex/values'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { errorOf, opId, people, setup, upload } from './setup'
+import { errorOf, kitchen, opId, people, setRoles, setup, upload } from './setup'
 
 // Mail is the one thing mocked: `mail.throws` makes queueing throw it, as a broken mail setup would.
 const mail = vi.hoisted(() => ({ throws: undefined as unknown }))
@@ -1002,14 +1002,10 @@ describe('unpublished changes of a live entry (save without publishing)', () => 
     expect(await liveTitle(s, entry)).toBe('Online geändert')
   })
 
-  // Wrong behaviour caught: with needsApproval the save goes to review, or the publish skips it; an approval puts live a newer save.
-  it('with needsApproval the save needs no yes, the publish does, and a save after sending makes it stale', async () => {
+  // Wrong behaviour caught: when the task waits for a yes the save goes to review, or the publish skips it; an approval puts live a newer save.
+  it('when the task waits for a yes the save needs no yes, the publish does, and a save after sending makes it stale', async () => {
     const s = await draftSetup()
-    await s.t.run(async (ctx) => {
-      const site = (await ctx.db.get(s.site))!
-      for (const task of (site.schema as Schema).bricks.menu!.tasks ?? []) (task as { needsApproval?: boolean }).needsApproval = true
-      await ctx.db.patch(s.site, { schema: site.schema })
-    })
+    await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
     const dish = s.entries['menu-saibling']!
     expect(await save(s, dish, 1, { price: { amount: 1500 } }, 'cook', 'menu.price')).toMatchObject({ pending: true })
     const sent = await publish(s, dish, { rev: 2, task: 'menu.price' }, 'cook') as unknown as { proposal: string; status: string }

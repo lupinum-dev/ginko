@@ -13,4 +13,4 @@ Each fact of a site is said once, in one place:
 - A label can be one text in the main language; the other editor languages come from `i18n/studio/<locale>.json`, passed as `texts`.
 - `@lupinum/ginko/patterns` has the ready-made bricks as functions with options: `site()`, `legal()`, `notices()`, `people({ pages: true })`, `posts({ authors: 'people' })`, `jobs()`, `events()`, `sessions({ events: 'events', people: 'people' })`, `hours({ plans: 'hourPlans' })` and more. A brick that points to another brick takes that brick's key as an option. `extend` adds fields to one, replaces its tasks or changes its line on Today.
 
-`@lupinum/ginko-preset-gastro`: `events()` no longer needs `route` (in the new form the address is a line in `entries`), and `lunch({ needsApproval: true })` makes the week a staff member enters wait for the owner's yes.
+`@lupinum/ginko-preset-gastro`: `events()` no longer needs `route` (in the new form the address is a line in `entries`).

@@ -9,7 +9,7 @@ import { errorOf, setup } from './setup'
 
 afterEach(() => vi.unstubAllEnvs())
 
-const people = [{ email: 'wirtin@example.test', role: 'owner' as const, grants: [] }]
+const people = [{ email: 'wirtin@example.test', role: 'owner' as const }]
 
 it('fills a freshly released site once, with .test people only, and refuses a site with content', async () => {
   const s = await setup()
@@ -18,7 +18,7 @@ it('fills a freshly released site once, with .test people only, and refuses a si
   const platform = createPlatform({ url: 'https://platform.test', key, fetch: async (url, init) => { const { pathname, search } = new URL(url); return s.t.fetch(pathname + search, init) } })
   await release({ config: { ...restaurant, site: 'linde' }, commit: 'c1', platform, branchHead: async () => 'c1', sleep: async () => undefined, log: () => undefined })
 
-  expect(await errorOf(s.t.mutation(internal.demo.fill, { site: 'linde', corpus, people: [{ email: 'echt@example.com', role: 'owner', grants: [] }] }))).toMatchObject({ code: 'INVALID' })
+  expect(await errorOf(s.t.mutation(internal.demo.fill, { site: 'linde', corpus, people: [{ email: 'echt@example.com', role: 'owner' }] }))).toMatchObject({ code: 'INVALID' })
   const filled = await s.t.mutation(internal.demo.fill, { site: 'linde', corpus, people })
   expect(filled.entries).toBeGreaterThan(10)
   expect(filled.links).toHaveLength(1)
@@ -42,10 +42,10 @@ it('a local reset empties the rate-limit buckets', async () => {
 // `.test` demo people, touches another site, or runs on the client platform (no GINKO_DEMO).
 it('dropGuests removes the members and invites without a .test address of one site, only on the demo platform', async () => {
   const s = await setup()
-  const invite = (site: typeof s.site, email: string, expiresAt: number) => ({ site, email, role: 'staff' as const, grants: [], tokenHash: email, invitedBy: 'u-admin', expiresAt })
+  const invite = (site: typeof s.site, email: string, expiresAt: number) => ({ site, email, role: 'kitchen', tokenHash: email, invitedBy: 'u-admin', expiresAt })
   const day = 24 * 60 * 60 * 1000
   await s.t.run(async (ctx) => {
-    await ctx.db.insert('memberships', { site: s.site, user: 'u-demo', email: 'koch@example.test', role: 'staff', grants: [] })
+    await ctx.db.insert('memberships', { site: s.site, user: 'u-demo', email: 'koch@example.test', role: 'kitchen' })
     await ctx.db.insert('invites', invite(s.site, 'gast@example.org', Date.now() + day))
     await ctx.db.insert('invites', invite(s.site, 'neu@example.test', Date.now() + day))
     await ctx.db.insert('invites', invite(s.site, 'alt@example.test', Date.now() - day))

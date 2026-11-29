@@ -4,7 +4,7 @@ import type { Json } from '@lupinum/ginko'
 import { changeIssues, dataOn, entryBytes, namesOf, sha256, isException, keptChanges, todayIn, type Change, type Schema } from '@lupinum/ginko/internal'
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
-import { checkGrants, normalizeEmail } from '../members'
+import { checkRole, normalizeEmail } from '../members'
 import { treesOf } from './content'
 import { insertWaiting } from './dated'
 import { putTrees } from './trees'
@@ -35,7 +35,8 @@ function withoutFiles(schema: Schema, brick: string, data: Record<string, Json>)
 }
 
 export type Corpus = Record<string, CorpusEntry[]>
-export type Person = { email: string; role: 'owner' | 'staff'; grants: string[] }
+/** A person of a demo or seed: `owner`, or the key of a role of the site file. */
+export type Person = { email: string; role: string }
 
 /** Inserts the corpus entries of the bricks the site knows; sets the byte counters and entryCount, and raises contentRev. */
 export async function insertCorpus(ctx: MutationCtx, site: Doc<'sites'>, corpus: Corpus) {
@@ -90,7 +91,7 @@ export async function invitePeople(ctx: MutationCtx, site: Doc<'sites'>, people:
     const token = btoa(String.fromCharCode(...bytes32)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
     const email = normalizeEmail(person.email)
     await ctx.db.insert('invites', {
-      site: site._id, email, role: person.role, grants: person.role === 'owner' ? [] : checkGrants(schema, person.grants),
+      site: site._id, email, role: person.role === 'owner' ? 'owner' : checkRole(schema, person.role),
       tokenHash: sha256(token), invitedBy, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
     })
     links.push({ email, role: person.role, link: `${origin}/invite/${token}` })

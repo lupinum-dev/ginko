@@ -10,7 +10,7 @@ import type { Id } from '../convex/_generated/dataModel'
 import { MIGRATIONS } from '../convex/lib/migrations'
 import schema from '../convex/schema'
 import restaurant from '../../../sites/restaurant/ginko.config.ts'
-import { opId, people, setup } from './setup'
+import { kitchen, opId, people, setRoles, setup } from './setup'
 
 type Backend = Awaited<ReturnType<typeof setup>>['t']
 
@@ -29,11 +29,7 @@ async function oneStep(t: Backend) {
 
 /** The cook asks for a new description of `entry`: a request, because "Gericht bearbeiten" needs approval here. */
 async function cookAsks(s: Awaited<ReturnType<typeof setup>>, entry: Id<'entries'>) {
-  await s.t.run(async (ctx) => {
-    const schema = structuredClone((await ctx.db.get(s.site))!.schema) as Schema
-    for (const task of schema.bricks.menu!.tasks ?? []) if (task.id === 'edit') Object.assign(task, { needsApproval: true })
-    await ctx.db.patch(s.site, { schema })
-  })
+  await setRoles(s, { kitchen: { alone: kitchen.alone.filter((item) => item !== 'menu.edit'), withYes: ['menu.edit', ...kitchen.withYes] } })
   return (await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.edit', entry, baseRev: 1, fields: { description: { de: 'Neu' } } }) as { proposal: Id<'proposals'> }).proposal
 }
 
@@ -48,7 +44,7 @@ describe('migrations.runPending', () => {
       await ctx.db.patch(entry, { trees: '{}', bytes: 99_999, treeBytes: undefined, contentAt: undefined })
       await ctx.db.patch(s.site, { bytes: 1, trashBytes: undefined, treeBytes: undefined, orderRevs: { menu: 3 } })
     })
-    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe(`Migrations: started ${MIGRATIONS[0]!.name} (6 pending). Progress: npx convex run ops:status`)
+    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe(`Migrations: started ${MIGRATIONS[0]!.name} (7 pending). Progress: npx convex run ops:status`)
     await s.t.finishAllScheduledFunctions(vi.runAllTimers)
 
     expect((await runs(s.t)).map((r) => [r.name, r.state])).toEqual(MIGRATIONS.map((m) => [m.name, 'done']))
@@ -58,7 +54,7 @@ describe('migrations.runPending', () => {
     // The recount ran after the entry migration: the counters are the sums over the migrated entries.
     const status = await s.t.query(internal.entries.storageStatus, { cursor: null })
     expect(status.sites).toMatchObject([{ site: 'restaurant', legacyRows: 0, countersMatch: true }])
-    expect((await s.t.query(internal.ops.status, {}))!.migrations).toEqual({ done: 6, pending: [], running: null, stopped: null, skipped: [] })
+    expect((await s.t.query(internal.ops.status, {}))!.migrations).toEqual({ done: 7, pending: [], running: null, stopped: null, skipped: [] })
   })
 
   // Wrong behaviour caught: every deploy runs the finished migrations again.
@@ -68,7 +64,7 @@ describe('migrations.runPending', () => {
     await s.t.mutation(internal.migrations.runPending, {})
     await s.t.finishAllScheduledFunctions(vi.runAllTimers)
     const before = (await jobs(s.t)).length
-    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe('Migrations: all 6 done.')
+    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe('Migrations: all 7 done.')
     expect(await jobs(s.t)).toHaveLength(before)
   })
 
@@ -85,7 +81,7 @@ describe('migrations.runPending', () => {
   // Wrong behaviour caught: a fresh install starts the chain over empty tables or reports work that does not exist.
   it('records every migration as done on a fresh deployment without running any', async () => {
     const t = convexTest(schema, modules)
-    expect(await t.mutation(internal.migrations.runPending, {})).toBe('Migrations: fresh deployment, 6 recorded as done.')
+    expect(await t.mutation(internal.migrations.runPending, {})).toBe('Migrations: fresh deployment, 7 recorded as done.')
     expect((await runs(t)).map((r) => [r.name, r.state, r.baseline])).toEqual(MIGRATIONS.map((m) => [m.name, 'done', true]))
     expect(await jobs(t)).toEqual([])
   })
@@ -111,7 +107,7 @@ describe('migrations.runPending', () => {
     expect(row!.cursor).not.toBeNull()
     expect((await runs(s.t))[0]).toMatchObject({ attempts: 2 })
     await s.t.finishAllScheduledFunctions(vi.runAllTimers)
-    expect((await s.t.query(internal.ops.status, {}))!.migrations).toMatchObject({ done: 6, stopped: null })
+    expect((await s.t.query(internal.ops.status, {}))!.migrations).toMatchObject({ done: 7, stopped: null })
   })
 })
 
@@ -119,7 +115,7 @@ describe('2026-11-25-dated-changes (D130)', () => {
   /** The earlier migrations as done, so runPending starts this one alone; then its pages, one step at a time. */
   async function runThisOne(s: Awaited<ReturnType<typeof setup>>) {
     await s.t.run(async (ctx) => {
-      for (const m of MIGRATIONS.slice(0, -1)) await ctx.db.insert('serverMigrations', { name: m.name, state: 'done', cursor: null, pages: 0, attempts: 0, startedAt: 0, finishedAt: 0 })
+      for (const m of MIGRATIONS.slice(0, MIGRATIONS.findIndex((m) => m.name === '2026-11-25-dated-changes'))) await ctx.db.insert('serverMigrations', { name: m.name, state: 'done', cursor: null, pages: 0, attempts: 0, startedAt: 0, finishedAt: 0 })
     })
     expect(await s.t.mutation(internal.migrations.runPending, {})).toMatch('started 2026-11-25-dated-changes')
     for (let page = 0; page < 5 && (await runs(s.t)).some((r) => r.state === 'running'); page++) await oneStep(s.t)
@@ -555,5 +551,35 @@ describe('2026-11-25-dated-changes (D130)', () => {
     const fixed = (await s.t.run((ctx) => ctx.db.get(s.site)))!.schema as { bricks: Record<string, { planned?: unknown; timeline?: unknown }> }
     expect([fixed.bricks.menu!.planned, fixed.bricks.menu!.timeline]).toEqual([undefined, { public: ['price'] }])
     expect(await datedRows(s)).toEqual([[s.entries['menu-risotto']!, '2026-10-20', { price: { amount: 1500 } }]])
+  })
+})
+
+describe('2026-11-29-key-review (D145, ruling 8)', () => {
+  // Wrong behaviour caught: after the upgrade an existing key's writes change behaviour (they suddenly wait, or stop
+  // waiting) because the site and config settings no longer count; or the site row keeps its old setting.
+  it.each<[string, boolean | undefined, boolean | undefined, boolean | undefined, boolean]>([
+    ['nothing set: off', undefined, undefined, undefined, false],
+    ['the config on', undefined, undefined, true, true],
+    ['the site off beats the config on', undefined, false, true, false],
+    ['the site on', undefined, true, undefined, true],
+    ['the key keeps its own value', false, true, true, false],
+  ])('each key gets the value that held for it: %s', async (_name, keyReview, siteReview, configReview, expected) => {
+    vi.useFakeTimers()
+    const s = await setup()
+    const key = await s.as.owner.mutation(api.agent.createKey, { site: 'restaurant', label: 'Claude Code' })
+    await s.t.run(async (ctx) => {
+      const site = (await ctx.db.get(s.site))!
+      const schema = structuredClone(site.schema) as Schema & { agents?: { review?: boolean } }
+      if (configReview !== undefined) schema.agents = { review: configReview }
+      await ctx.db.patch(s.site, { schema, agentReview: siteReview })
+      await ctx.db.patch(key.id, { review: keyReview })
+      for (const m of MIGRATIONS) if (m.name !== '2026-11-29-key-review') await ctx.db.insert('serverMigrations', { name: m.name, state: 'done', cursor: null, pages: 0, attempts: 0, startedAt: 0, finishedAt: 0 })
+    })
+    expect(await s.t.mutation(internal.migrations.runPending, {})).toMatch('started 2026-11-29-key-review')
+    await s.t.finishAllScheduledFunctions(vi.runAllTimers)
+    expect((await runs(s.t)).every((r) => r.state === 'done')).toBe(true)
+    expect((await s.t.run((ctx) => ctx.db.get(key.id)))!.review).toBe(expected)
+    expect((await s.t.run((ctx) => ctx.db.get(s.site)))!.agentReview).toBeUndefined()
+    vi.useRealTimers()
   })
 })

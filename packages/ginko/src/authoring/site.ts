@@ -4,6 +4,7 @@
 // patterns and the presets are made that way); a brick in the stored form is refused with a sentence.
 import type { Repeats } from '../core/periods.ts'
 import type { RouteTemplate, SiteInput } from '../core/site.ts'
+import { NEEDS_APPROVAL_GONE } from '../core/schema.ts'
 import { trimDashes } from '../core/slug.ts'
 import type { Brick, CollectionBrick, Label, Locale, SingleBrick, Task } from '../core/types.ts'
 import { DEF, type BrickDef, type CollectionDef, type SingleDef, type StandardTask, type TaskInput } from './bricks.ts'
@@ -41,7 +42,7 @@ type Site<B, L extends string, E, P> = Omit<SiteInput, 'bricks' | 'locales' | 'p
 }
 
 /** The site keys that are written in another way than they are stored. */
-type Replaced = 'site' | 'platform' | 'pages' | 'bricks' | 'locales'
+type Replaced = 'site' | 'platform' | 'pages' | 'bricks' | 'locales' | 'roles'
 
 export interface StudioInput<K extends string = string> {
   /** The site's id on the platform: letters, digits and `-`. */
@@ -50,7 +51,16 @@ export interface StudioInput<K extends string = string> {
   url?: string
   /** The bricks the owner edits in the Studio, or `'all'`. Every other brick lives in files. */
   bricks: readonly K[] | 'all'
+  /**
+   * What a person with a role may do. An item is a brick (every task of it, also later ones) or one task
+   * (`'menu.price'`); a task's item wins over its brick's. `alone`: done directly; `withYes`: waits for a yes. A role
+   * with no item may only look. `owner`, `admin` and `staff` are no keys of it.
+   */
+  roles?: Record<string, { label: Label; alone?: readonly RoleItem<K>[]; withYes?: readonly RoleItem<K>[] }>
 }
+
+/** A role's item: a brick of the site, or one of its tasks (the task is checked when the site is checked). */
+export type RoleItem<K extends string> = K | `${K}.${string}`
 
 export function defineSite<
   const B extends Record<string, BrickDef>,
@@ -130,6 +140,7 @@ export function defineSite<
     // The stored form has an id for every site. A site without a Studio gets one from its name.
     site: studio?.id ?? slugOf(site.name),
     ...(studio?.url ? { platform: studio.url } : {}),
+    ...(studio?.roles ? { roles: studio.roles } : {}),
     pages: storedPages,
     bricks: compiled,
   }
@@ -226,7 +237,7 @@ function compileTask(key: string, input: TaskInput, brick: BrickDef, editable: r
   const kind = written === 'add' || (written as string) === 'create' ? 'create' as const : written
   // A standard label is made from the word for one entry; a text for the task in the label file replaces it.
   const label = task.label ?? replaceTexts(standardLabel(task.id as StandardTask, words, main), main, taskTexts(task.id))
-  const approval = task.needsApproval ? { needsApproval: true } : {}
+  if (Object.hasOwn(task, 'needsApproval')) problems.push(`${key}.tasks.${task.id}: ${NEEDS_APPROVAL_GONE}`)
   if (task.when !== undefined && kind !== 'edit') problems.push(`${key}.tasks.${task.id}: when is only for an edit task.`)
   if (task.set !== undefined && kind !== 'edit') problems.push(`${key}.tasks.${task.id}: set is only for an edit task.`)
   // `checkSchema` checks the form of `when` and the values of `set` against the fields.
@@ -236,13 +247,13 @@ function compileTask(key: string, input: TaskInput, brick: BrickDef, editable: r
   const prefill = task.prefill ? { prefill: task.prefill as Extract<Task, { kind: 'edit' }>['prefill'] } : {}
   // A period task (`repeats`, slice 5) names its period; the server finds or makes the entry of it.
   if (task.period !== undefined) {
-    if (task.kind !== undefined || task.prefill !== undefined || task.when !== undefined || task.set !== undefined) problems.push(`${key}.tasks.${task.id}: a task with period takes only label, fields and needsApproval.`)
-    return { id: task.id, label, kind: 'period', period: task.period, ...(task.fields ? { fields: task.fields } : {}), ...approval }
+    if (task.kind !== undefined || task.prefill !== undefined || task.when !== undefined || task.set !== undefined) problems.push(`${key}.tasks.${task.id}: a task with period takes only label and fields.`)
+    return { id: task.id, label, kind: 'period', period: task.period, ...(task.fields ? { fields: task.fields } : {}) }
   }
-  if (kind === 'remove') return { id: task.id, label, kind, ...approval }
-  if (kind === 'create') return { id: task.id, label, kind, ...(task.fields ? { fields: task.fields } : {}), ...prefill, ...approval }
+  if (kind === 'remove') return { id: task.id, label, kind }
+  if (kind === 'create') return { id: task.id, label, kind, ...(task.fields ? { fields: task.fields } : {}), ...prefill }
   // An edit task on a collection first asks which entry.
   // A task that only sets values ("Gericht heute aus") asks no field when it names none (slice 6).
   const fields = task.fields ?? (task.set !== undefined ? [] : editable)
-  return { id: task.id, label, kind, ...(brick.kind === 'collection' ? { pick: true } : {}), fields, ...prefill, ...approval, ...when, ...set }
+  return { id: task.id, label, kind, ...(brick.kind === 'collection' ? { pick: true } : {}), fields, ...prefill, ...when, ...set }
 }

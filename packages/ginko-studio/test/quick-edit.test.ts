@@ -49,7 +49,7 @@ let manager = false
 let siteRow: Record<string, unknown> = { name: 'Restaurant' }
 vi.stubGlobal('useSiteData', async () => ({
   slug: ref('restaurant'), schema: ref(schema), site: ref(siteRow), main: ref('de'), today: ref('2026-10-15'),
-  isManager: ref(manager), may: () => true, bricks: computed(() => Object.entries(schema.bricks)),
+  isManager: ref(manager), may: () => true, needsYes: () => false, withYes: ref(new Set<string>()), bricks: computed(() => Object.entries(schema.bricks)),
 }))
 /** The page's address: Verlauf and the rejection mail link here with ?task=&reopen=. */
 const route = reactive({ path: '/s/restaurant', query: {} as Record<string, string> })

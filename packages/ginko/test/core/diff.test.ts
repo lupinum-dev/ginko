@@ -137,8 +137,10 @@ const allowed: Row[] = [
   },
   { name: 'a status line added', mutate: (s) => { node(s, 'bricks.events').status = { next: 'when' } } },
   { name: 'a status line removed', prod: (s) => { node(s, 'bricks.events').status = { next: 'when' } }, mutate: (s) => { delete node(s, 'bricks.events').status } },
-  { name: 'needsApproval set on a task', mutate: (s) => { (node(s, 'bricks.hours').tasks as { needsApproval?: boolean }[])[0]!.needsApproval = true } },
-  { name: 'agent review switched on', mutate: (s) => { s.agents = { review: true } } },
+  // Slice 2: a stored model of before may mark a task with needsApproval; the next release drops it.
+  { name: 'a stored needsApproval dropped from a task', prod: (s) => { Object.assign((node(s, 'bricks.hours').tasks as object[])[0]!, { needsApproval: true }) }, mutate: (s) => { delete ((node(s, 'bricks.hours').tasks as object[])[0] as { needsApproval?: boolean }).needsApproval } },
+  // D145: a stored model of before may hold `agents`; the next release drops it.
+  { name: 'a stored agents setting dropped', prod: (s) => { (s as { agents?: unknown }).agents = { review: true } }, mutate: (s) => { delete (s as { agents?: unknown }).agents } },
   { name: 'tasks changed', mutate: (s) => { node(s, 'bricks.hours').tasks = [] } },
   { name: 'static pages changed', mutate: (s) => { s.pages.neu = { de: '/neu' } } },
   {

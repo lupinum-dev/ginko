@@ -443,7 +443,7 @@ describe('devPush on a fresh local backend', () => {
     const schema = { ...copy(await storedSchema(s)), site: 'neu', name: 'Neue Seite' }
     await s.t.mutation(internal.release.devPush, { site: 'neu', schema })
     const site = (await s.t.run((ctx) => ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'neu')).unique()))!
-    await s.t.run((ctx) => ctx.db.insert('memberships', { site: site._id, user: people.owner, role: 'owner', grants: [] }))
+    await s.t.run((ctx) => ctx.db.insert('memberships', { site: site._id, user: people.owner, role: 'owner' }))
     const singles = (await s.t.run((ctx) => ctx.db.query('entries').collect())).filter((e) => e.site === site._id)
     expect(singles.map((e) => e.brick).sort()).toEqual(['contact', 'gallery', 'hours', 'legal', 'seo'])
     expect(site.entryCount).toBe(5)

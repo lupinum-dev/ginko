@@ -1102,7 +1102,30 @@ export const compiled: Record<string, MessageTree> = {
     " geändert."
    ],
    "pagesChanged": "Statische Seiten geändert.",
-   "agentsChanged": "Prüfung für KI-Änderungen geändert.",
+   "roleAdded": [
+    "Rolle „",
+    [
+     "a",
+     "key"
+    ],
+    "“ hinzugefügt."
+   ],
+   "roleRemoved": [
+    "Rolle „",
+    [
+     "a",
+     "key"
+    ],
+    "“ entfernt."
+   ],
+   "roleChanged": [
+    "Rolle „",
+    [
+     "a",
+     "key"
+    ],
+    "“ geändert."
+   ],
    "tasksChanged": "Aufgaben geändert.",
    "retiredBack": [
     "„",
@@ -1519,7 +1542,8 @@ export const compiled: Record<string, MessageTree> = {
      " schreiben: Dann entfernt das Release sie aus allen gespeicherten Einträgen."
     ],
     "rowDefaults": "Gib jeder Pflichtspalte ein default oder mach sie optional.",
-    "factInUse": "Nimm die Angabe zuerst aus diesen Texten oder lass sie in `facts`."
+    "factInUse": "Nimm die Angabe zuerst aus diesen Texten oder lass sie in `facts`.",
+    "roleInUse": "Gib diesen Personen im Studio zuerst eine andere Rolle und nimm diese Einladungen zurück, oder lass die Rolle in `studio.roles`."
    },
    "factInUse": [
     "Die Angabe „",
@@ -1551,6 +1575,32 @@ export const compiled: Record<string, MessageTree> = {
      "texts"
     ],
     "."
+   ],
+   "roleInUse": [
+    "Die Rolle „",
+    [
+     "a",
+     "role"
+    ],
+    "“ fehlt in `studio.roles`, ist aber noch ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "einer Person oder Einladung"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " Personen und Einladungen"
+      ]
+     },
+     0
+    ],
+    " zugeteilt."
    ]
   },
   "preview": {
@@ -2659,7 +2709,30 @@ export const compiled: Record<string, MessageTree> = {
     " changed."
    ],
    "pagesChanged": "Static pages changed.",
-   "agentsChanged": "Review for AI changes changed.",
+   "roleAdded": [
+    "Role “",
+    [
+     "a",
+     "key"
+    ],
+    "” added."
+   ],
+   "roleRemoved": [
+    "Role “",
+    [
+     "a",
+     "key"
+    ],
+    "” removed."
+   ],
+   "roleChanged": [
+    "Role “",
+    [
+     "a",
+     "key"
+    ],
+    "” changed."
+   ],
    "tasksChanged": "Tasks changed.",
    "retiredBack": [
     "“",
@@ -3076,7 +3149,8 @@ export const compiled: Record<string, MessageTree> = {
      ": the release then removes it from every stored entry."
     ],
     "rowDefaults": "Give every required column a default, or make it optional.",
-    "factInUse": "Take the fact out of these texts first, or keep it in `facts`."
+    "factInUse": "Take the fact out of these texts first, or keep it in `facts`.",
+    "roleInUse": "First give these people another role in the Studio and take back these invitations, or keep the role in `studio.roles`."
    },
    "factInUse": [
     "The fact “",
@@ -3106,6 +3180,32 @@ export const compiled: Record<string, MessageTree> = {
     [
      "a",
      "texts"
+    ],
+    "."
+   ],
+   "roleInUse": [
+    "The role “",
+    [
+     "a",
+     "role"
+    ],
+    "” is missing from `studio.roles` but is still given to ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "one person or invitation"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " people and invitations"
+      ]
+     },
+     0
     ],
     "."
    ]
@@ -4218,7 +4318,30 @@ export const compiled: Record<string, MessageTree> = {
     " ha cambiado."
    ],
    "pagesChanged": "Las páginas estáticas han cambiado.",
-   "agentsChanged": "Ha cambiado la revisión de los cambios de IA.",
+   "roleAdded": [
+    "Rol «",
+    [
+     "a",
+     "key"
+    ],
+    "» añadido."
+   ],
+   "roleRemoved": [
+    "Rol «",
+    [
+     "a",
+     "key"
+    ],
+    "» eliminado."
+   ],
+   "roleChanged": [
+    "Rol «",
+    [
+     "a",
+     "key"
+    ],
+    "» cambiado."
+   ],
    "tasksChanged": "Las tareas han cambiado.",
    "retiredBack": [
     "“",
@@ -4635,7 +4758,8 @@ export const compiled: Record<string, MessageTree> = {
      ": la publicación la quita entonces de todas las entradas guardadas."
     ],
     "rowDefaults": "Da a cada columna obligatoria un valor predeterminado o hazla opcional.",
-    "factInUse": "Quita primero el dato de esos textos o déjalo en `facts`."
+    "factInUse": "Quita primero el dato de esos textos o déjalo en `facts`.",
+    "roleInUse": "Primero da a esas personas otro rol en el Studio y retira esas invitaciones, o deja el rol en `studio.roles`."
    },
    "factInUse": [
     "El dato «",
@@ -4665,6 +4789,32 @@ export const compiled: Record<string, MessageTree> = {
     [
      "a",
      "texts"
+    ],
+    "."
+   ],
+   "roleInUse": [
+    "El rol «",
+    [
+     "a",
+     "role"
+    ],
+    "» falta en `studio.roles`, pero aún está asignado a ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "una persona o invitación"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " personas e invitaciones"
+      ]
+     },
+     0
     ],
     "."
    ]
@@ -5776,7 +5926,30 @@ export const compiled: Record<string, MessageTree> = {
     " a changé."
    ],
    "pagesChanged": "Les pages statiques ont changé.",
-   "agentsChanged": "La relecture des modifications par IA a changé.",
+   "roleAdded": [
+    "Rôle « ",
+    [
+     "a",
+     "key"
+    ],
+    " » ajouté."
+   ],
+   "roleRemoved": [
+    "Rôle « ",
+    [
+     "a",
+     "key"
+    ],
+    " » supprimé."
+   ],
+   "roleChanged": [
+    "Rôle « ",
+    [
+     "a",
+     "key"
+    ],
+    " » modifié."
+   ],
    "tasksChanged": "Les tâches ont changé.",
    "retiredBack": [
     "« ",
@@ -6193,7 +6366,8 @@ export const compiled: Record<string, MessageTree> = {
      " : la publication la supprime alors de toutes les entrées enregistrées."
     ],
     "rowDefaults": "Donnez une valeur par défaut à chaque colonne obligatoire, ou rendez-la facultative.",
-    "factInUse": "Retirez d’abord la donnée de ces textes ou gardez-la dans `facts`."
+    "factInUse": "Retirez d’abord la donnée de ces textes ou gardez-la dans `facts`.",
+    "roleInUse": "Donnez d’abord un autre rôle à ces personnes dans le Studio et retirez ces invitations, ou gardez le rôle dans `studio.roles`."
    },
    "factInUse": [
     "La donnée « ",
@@ -6223,6 +6397,32 @@ export const compiled: Record<string, MessageTree> = {
     [
      "a",
      "texts"
+    ],
+    "."
+   ],
+   "roleInUse": [
+    "Le rôle « ",
+    [
+     "a",
+     "role"
+    ],
+    " » manque dans `studio.roles`, mais il est encore attribué à ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "une personne ou invitation"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " personnes et invitations"
+      ]
+     },
+     0
     ],
     "."
    ]
@@ -7335,7 +7535,30 @@ export const compiled: Record<string, MessageTree> = {
     " è cambiato."
    ],
    "pagesChanged": "Le pagine statiche sono cambiate.",
-   "agentsChanged": "La revisione delle modifiche dell’IA è cambiata.",
+   "roleAdded": [
+    "Ruolo «",
+    [
+     "a",
+     "key"
+    ],
+    "» aggiunto."
+   ],
+   "roleRemoved": [
+    "Ruolo «",
+    [
+     "a",
+     "key"
+    ],
+    "» rimosso."
+   ],
+   "roleChanged": [
+    "Ruolo «",
+    [
+     "a",
+     "key"
+    ],
+    "» modificato."
+   ],
    "tasksChanged": "Le attività sono cambiate.",
    "retiredBack": [
     "“",
@@ -7752,7 +7975,8 @@ export const compiled: Record<string, MessageTree> = {
      ": la pubblicazione la rimuove allora da tutte le voci salvate."
     ],
     "rowDefaults": "Dai a ogni colonna obbligatoria un valore predefinito o rendila facoltativa.",
-    "factInUse": "Togli prima il dato da questi testi o lascialo in `facts`."
+    "factInUse": "Togli prima il dato da questi testi o lascialo in `facts`.",
+    "roleInUse": "Prima dai a queste persone un altro ruolo nello Studio e ritira questi inviti, oppure lascia il ruolo in `studio.roles`."
    },
    "factInUse": [
     "Il dato «",
@@ -7782,6 +8006,32 @@ export const compiled: Record<string, MessageTree> = {
     [
      "a",
      "texts"
+    ],
+    "."
+   ],
+   "roleInUse": [
+    "Il ruolo «",
+    [
+     "a",
+     "role"
+    ],
+    "» manca in `studio.roles`, ma è ancora assegnato a ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "una persona o un invito"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " persone e inviti"
+      ]
+     },
+     0
     ],
     "."
    ]
@@ -9079,7 +9329,30 @@ export const compiled: Record<string, MessageTree> = {
     "."
    ],
    "pagesChanged": "تغيّرت الصفحات الثابتة.",
-   "agentsChanged": "تغيّرت مراجعة تغييرات الذكاء الاصطناعي.",
+   "roleAdded": [
+    "أُضيف الدور „",
+    [
+     "a",
+     "key"
+    ],
+    "“."
+   ],
+   "roleRemoved": [
+    "أُزيل الدور „",
+    [
+     "a",
+     "key"
+    ],
+    "“."
+   ],
+   "roleChanged": [
+    "تغيّر الدور „",
+    [
+     "a",
+     "key"
+    ],
+    "“."
+   ],
    "tasksChanged": "تغيّرت المهام.",
    "retiredBack": [
     "تم إيقاف «",
@@ -9496,7 +9769,8 @@ export const compiled: Record<string, MessageTree> = {
      ": عندها يزيله الإصدار من كل الإدخالات المحفوظة."
     ],
     "rowDefaults": "أعطِ كل عمود مطلوب قيمة افتراضية أو اجعله اختياريًا.",
-    "factInUse": "احذف المعلومة من هذه النصوص أولًا، أو أبقِها في `facts`."
+    "factInUse": "احذف المعلومة من هذه النصوص أولًا، أو أبقِها في `facts`.",
+    "roleInUse": "امنح هؤلاء الأشخاص دورًا آخر في الاستوديو أولًا واسحب هذه الدعوات، أو أبقِ الدور في `studio.roles`."
    },
    "factInUse": [
     "المعلومة «",
@@ -9526,6 +9800,32 @@ export const compiled: Record<string, MessageTree> = {
     [
      "a",
      "texts"
+    ],
+    "."
+   ],
+   "roleInUse": [
+    "الدور «",
+    [
+     "a",
+     "role"
+    ],
+    "» غير موجود في `studio.roles`، لكنه ما زال مُسندًا إلى ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "شخص أو دعوة"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " من الأشخاص والدعوات"
+      ]
+     },
+     0
     ],
     "."
    ]

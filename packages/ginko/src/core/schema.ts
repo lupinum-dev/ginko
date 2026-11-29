@@ -23,7 +23,7 @@ const LINK_HEADS = new Set(['page', 'file'])
 const UNSAFE_PATH = /\.\.|\/\/|[?#]/
 
 // The serialized schema grammar. Unknown properties are rejected here and in diffSchema (deny by default).
-export const SCHEMA_KEYS = new Set(['format', 'site', 'name', 'url', 'timeZone', 'locales', 'languages', 'currency', 'week', 'holidays', 'pages', 'bricks', 'migrations', 'retired', 'components', 'agents'])
+export const SCHEMA_KEYS = new Set(['format', 'site', 'name', 'url', 'timeZone', 'locales', 'languages', 'currency', 'week', 'holidays', 'pages', 'bricks', 'migrations', 'retired', 'components', 'roles', 'agents'])
 export const COMPONENT_KEYS = new Set(['kind', 'label', 'describe', 'props', 'slots', 'children', 'parents', 'editor', 'open'])
 // `drafts` is no option since 0.13 (every collection keeps changes until they are published), but schemas released
 // before carry it: it stays known, so they still pass checkSchema and diffSchema, and nothing reads it.
@@ -80,7 +80,10 @@ export function serializeSchema(site: SiteInput): Schema {
     migrations,
     retired,
     ...withComponents(site),
-    ...(site.agents?.review !== undefined ? { agents: { review: site.agents.review } } : {}),
+    // Both lists of every role are stored, so no reader guesses a missing one.
+    ...(site.roles && Object.keys(site.roles).length
+      ? { roles: Object.fromEntries(Object.entries(site.roles).map(([key, role]) => [key, { label: role.label, alone: [...(role.alone ?? [])], withYes: [...(role.withYes ?? [])] }])) }
+      : {}),
   }, [], []) as Schema
 }
 
@@ -228,9 +231,17 @@ function refsOf(fields: Fields, at: string): [string, Extract<Field, { type: 're
     field.type === 'ref' ? [[`${at}.${name}`, field]] : isTable(field) ? refsOf(field.of, `${at}.${name}`) : [])
 }
 
-/** The schema the platform stores: without file bricks, which only the site's build reads (CONTENT.md). */
+/**
+ * The schema the platform stores: without file bricks, which only the site's build reads (CONTENT.md). A role item on
+ * such a brick (`brick` or `brick.task`) is left out with it: it does nothing until the brick is in the Studio, like a
+ * task of a file brick (review R1). The role stays, also with no item left; `checkSite` on the whole model still
+ * refuses an item that names no brick.
+ */
 export function platformSchema(schema: Schema): Schema {
-  return { ...schema, bricks: Object.fromEntries(Object.entries(schema.bricks).filter(([, brick]) => brick.source !== 'files')) }
+  const inFiles = (item: string) => schema.bricks[item.split('.')[0]!]?.source === 'files'
+  const kept = (items: readonly string[]) => items.filter((item) => !inFiles(item))
+  const roles = schema.roles && Object.fromEntries(Object.entries(schema.roles).map(([key, role]) => [key, { ...role, alone: kept(role.alone), withYes: kept(role.withYes) }]))
+  return { ...schema, bricks: Object.fromEntries(Object.entries(schema.bricks).filter(([, brick]) => brick.source !== 'files')), ...(roles ? { roles } : {}) }
 }
 
 /** Entries of bricks or fields in config order (`pos`), for anything that shows them in sequence. */
@@ -251,6 +262,81 @@ export function grantGroups(schema: Pick<Schema, 'bricks'>, grants: readonly str
     .filter((group) => group.tasks.length > 0)
 }
 
+/** The keys of the roles every site has; a site's own role may not take them. */
+const FIXED_ROLES = new Set(['owner', 'admin', 'staff'])
+
+/**
+ * The tasks a role gives (`held`, as `brick.task`, live bricks in schema order, tasks in task order) and the part of
+ * them that waits for a yes (`withYes`). A `brick.task` item wins over its brick's item, in both directions; a brick
+ * item covers every task of the brick, also one added later. Fail closed: a key the model has no role for (also
+ * `owner`, or the old `staff`), a retired brick or an item that no longer resolves gives nothing. The one reading of
+ * roles for the server, the Studio, `ginko check` and the upgrade.
+ */
+export function roleTasks(schema: Pick<Schema, 'bricks' | 'roles'>, key: string): { held: string[]; withYes: string[] } {
+  const role = schema.roles && Object.hasOwn(schema.roles, key) ? schema.roles[key] : undefined
+  if (!role) return { held: [], withYes: [] }
+  const alone = new Set(role.alone)
+  const yes = new Set(role.withYes)
+  const held: string[] = []
+  const withYes: string[] = []
+  for (const [brickKey, brick] of ordered(schema.bricks)) {
+    if (brick.retired) continue
+    for (const task of brick.tasks ?? []) {
+      const ref = `${brickKey}.${task.id}`
+      const place = yes.has(ref) ? 'yes' : alone.has(ref) ? 'alone' : yes.has(brickKey) ? 'yes' : alone.has(brickKey) ? 'alone' : undefined
+      if (!place) continue
+      held.push(ref)
+      if (place === 'yes') withYes.push(ref)
+    }
+  }
+  return { held, withYes }
+}
+
+/** Problems of `roles` in a stored model: keys, labels, and every item naming a live brick or one of its tasks. */
+function roleProblems(schema: Schema, main: string): string[] {
+  const roles: unknown = schema.roles
+  if (roles === undefined) return []
+  if (typeof roles !== 'object' || roles === null || Array.isArray(roles)) return ['roles must be an object.']
+  const problems: string[] = []
+  for (const [key, role] of Object.entries(roles as Record<string, unknown>)) {
+    if (FIXED_ROLES.has(key)) { problems.push(`roles: “${key}” is a fixed role; choose another key.`); continue }
+    if (!/^[a-z][a-zA-Z0-9]{0,40}$/.test(key) || RESERVED_KEYS.has(key)) { problems.push(`Invalid role name “${key}”.`); continue }
+    if (typeof role !== 'object' || role === null || Array.isArray(role)) { problems.push(`roles.${key} must be an object.`); continue }
+    for (const k of Object.keys(role)) if (!['label', 'alone', 'withYes'].includes(k)) problems.push(`roles.${key}: unknown property “${k}”.`)
+    const label = labelProblem(`roles.${key}.label`, (role as { label?: unknown }).label, main)
+    if (label) problems.push(label)
+    const lists: Record<string, string[]> = {}
+    for (const list of ['alone', 'withYes'] as const) {
+      const items: unknown = (role as Record<string, unknown>)[list]
+      if (!Array.isArray(items) || items.some((item) => typeof item !== 'string')) { problems.push(`roles.${key}.${list} must be a list of “brick” or “brick.task”.`); continue }
+      lists[list] = items
+      const seen = new Set<string>()
+      for (const item of items as string[]) {
+        if (seen.has(item)) { problems.push(`roles.${key}.${list}: “${item}” is listed twice.`); continue }
+        seen.add(item)
+        const problem = itemProblem(schema, item)
+        if (problem) problems.push(`roles.${key}.${list}: ${problem}`)
+      }
+    }
+    for (const item of new Set(lists.alone ?? [])) if ((lists.withYes ?? []).includes(item)) problems.push(`roles.${key}: “${item}” is in alone and in withYes; keep it in one list.`)
+  }
+  return problems
+}
+
+/** Why a role item names nothing live, or undefined when it names a brick or one of its tasks. */
+function itemProblem(schema: Schema, item: string): string | undefined {
+  const parts = item.split('.')
+  if (parts.length > 2 || parts.some((part) => part === '')) return `“${item}” is neither a brick nor a task (write “brick” or “brick.task”).`
+  const [brickKey, taskId] = parts as [string, string | undefined]
+  const brick = Object.hasOwn(schema.bricks, brickKey) ? schema.bricks[brickKey] : undefined
+  if (!brick) return `“${item}” names no brick.`
+  if (brick.retired) return `“${item}” names a retired brick.`
+  if (taskId !== undefined && !(brick.tasks ?? []).some((task) => task.id === taskId)) return `“${item}” names no task of the brick “${brickKey}”.`
+  // Staff do nothing in a brick without tasks (`authorize`), so the item would read as a right that is not there (ruling 17).
+  if (taskId === undefined && !brick.tasks?.length) return `“${item}” has no task, so the role gets nothing there; give the brick a task, or remove the item.`
+  return undefined
+}
+
 /** Exact source text: a changed literal inside the function must change the fingerprint. */
 export function migrationFingerprint(brick: string, fills: string, compute: (...args: never[]) => unknown): string {
   return sha256(`${brick}\n${fills}\n${compute.toString()}`)
@@ -260,11 +346,15 @@ export function mainLocale(schema: Pick<Schema, 'locales'>): Locale {
   return schema.locales[0]!
 }
 
+/** For a task that still says `needsApproval` (written or stored): the roles say what waits for a yes now (slice 2). */
+export const NEEDS_APPROVAL_GONE = 'needsApproval is gone: whether a task waits for a yes comes from the roles. Remove needsApproval and list the task under withYes of a role in studio.roles.'
+const AGENTS_REVIEW_GONE = 'agents.review is gone: each assistant key has its own switch in the Studio, and a new key waits for a yes. Remove agents.review.'
+
 // The top-level keys of a site config, typed against `SiteInput`: a new or renamed key fails the type check here.
 const SITE_KEYS = {
   site: true, name: true, url: true, platform: true, timeZone: true, locales: true, languages: true, week: true, currency: true,
   pages: true, bricks: true, linkCheck: true, redirects: true, seo: true, agents: true, components: true, migrations: true,
-  retired: true, country: true, calendar: true, facts: true,
+  retired: true, country: true, calendar: true, facts: true, roles: true,
 } satisfies Record<keyof SiteInput, true>
 
 /**
@@ -283,6 +373,8 @@ export function checkSite(site: SiteInput, rules: StatusRules, given?: Schema): 
   const schema = given ?? serializeSchema(site)
   // A typo in a top-level key (`redirect`) would otherwise change nothing, silently.
   const problems = Object.keys(site).filter((key) => !Object.hasOwn(SITE_KEYS, key)).map((key) => `Unknown key “${key}”. Known keys: ${Object.keys(SITE_KEYS).join(', ')}.`)
+  // The switch moved to each assistant key (D145): a site file that still sets it would expect a review nobody does.
+  if ((site.agents as { review?: unknown } | undefined)?.review !== undefined) problems.push(AGENTS_REVIEW_GONE)
   if (site.country !== undefined && !/^[A-Z]{2}$/.test(String(site.country))) problems.push(`country: invalid country “${String(site.country)}” (expected an ISO 3166-1 code such as “AT” or “DE”).`)
   if (site.calendar !== undefined && typeof site.calendar !== 'function' && !CALENDAR_NAMES.includes(site.calendar)) {
     problems.push(`calendar: unknown calendar “${String(site.calendar)}” (expected AT, DE, SG, none or a function (year) => holidays).`)
@@ -432,7 +524,7 @@ function schemaProblems(schema: Schema, rules: StatusRules): string[] {
         else if (field.type !== 'date') problems.push(`${path}: “${value}” needs a date field.`)
       }
       if (task.kind === 'create' && task.fields !== undefined) problems.push(...createFieldsProblems(`${key}.${task.id}.fields`, task, brick))
-      if (task.needsApproval !== undefined && typeof task.needsApproval !== 'boolean') problems.push(`${key}.${task.id}: needsApproval must be true or false.`)
+      if (Object.hasOwn(task, 'needsApproval')) problems.push(`${key}.${task.id}: ${NEEDS_APPROVAL_GONE}`)
       if ('when' in task && task.when !== undefined) problems.push(...whenProblems(`${key}.${task.id}`, task, task.when, brick, schema))
       if ('set' in task && task.set !== undefined) problems.push(...setProblems(`${key}.${task.id}`, task, task.set, brick, schema))
       if (task.kind === 'period') problems.push(...periodTaskProblems(key, task, brick))
@@ -518,13 +610,10 @@ function schemaProblems(schema: Schema, rules: StatusRules): string[] {
       problems.push(`retired: required field “${path}” needs from or value, not drop.`)
     }
   }
-  if (schema.agents !== undefined) {
-    if (typeof schema.agents !== 'object' || schema.agents === null || Array.isArray(schema.agents)) problems.push('agents must be an object.')
-    else {
-      unknown('agents', schema.agents, new Set(['review']))
-      if (schema.agents.review !== undefined && typeof schema.agents.review !== 'boolean') problems.push('agents.review must be true or false.')
-    }
-  }
+  // `agents.review` moved to each assistant key (D145). A stored model may still hold it, so the key stays known and a
+  // release drops it without a diff line; a new model refuses it (internals/migrations.md).
+  if ((schema as { agents?: unknown }).agents !== undefined) problems.push(AGENTS_REVIEW_GONE)
+  problems.push(...roleProblems(schema, main))
   if (schema.components !== undefined) {
     if (typeof schema.components !== 'object' || schema.components === null || Array.isArray(schema.components)) problems.push('components must be an object.')
     else {

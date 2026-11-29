@@ -54,8 +54,6 @@ interface TaskOptions<F extends Fields> {
   fields?: readonly (keyof F & string)[]
   /** Values set when the form opens. */
   prefill?: Prefill<F>
-  /** A staff change waits for an owner's yes. */
-  needsApproval?: boolean
   /**
    * An edit task only: `{ from: 'ask' }` lets the form ask from which day the values hold; `{ from: 'ask', until: 'ask' }`
    * asks both days of an offer that ends by itself; `{ from: '@today', until: '@today' }` holds for today only. Default
@@ -73,7 +71,7 @@ interface TaskOptions<F extends Fields> {
 
 /**
  * A task: a named, checked change to a brick. A standard one by its short name (`'add'`, `'edit'`, `'remove'`), a
- * changed standard one by its id (`{ id: 'edit', needsApproval: true }`), or an own one with `id` and `label`.
+ * changed standard one by its id (`{ id: 'edit', fields: ['price'] }`), or an own one with `id` and `label`.
  */
 export type TaskInput<F extends Fields = Fields> =
   | StandardTask

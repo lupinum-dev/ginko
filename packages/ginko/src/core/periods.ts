@@ -1,6 +1,6 @@
 // One entry per period (`repeats`, checkpoint 3 slice 5): the one place a period is worked out. The server, the Studio,
 // the page composable and `ginko check` all ask these functions; the weekend rule itself stays in `workWeekOf`.
-import { addDays, startOfWeek, weekInfo, workWeekOf, type SiteWeek } from './time.ts'
+import { addDays, lastWorkdayOf, startOfWeek, weekInfo, workWeekOf, type SiteWeek } from './time.ts'
 
 /**
  * A collection that holds at most one entry per period. Every key is required: `every` the length of a period (only
@@ -51,6 +51,17 @@ export function nextPeriod(repeats: Pick<Repeats, 'early'>, week: SiteWeek, toda
 export function entryPeriod(repeats: Pick<Repeats, 'start'>, week: SiteWeek, data: Record<string, unknown>): Period | undefined {
   const start = data[repeats.start]
   return typeof start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(start) ? periodOf(week, start) : undefined
+}
+
+/**
+ * The last day an entry is shown: until the running period passes it (W-weekend; D113, the status says what visitors see
+ * now). That is the last day of its period, or with `early: 'afterWorkdays'` the last workday of its week, after which
+ * the coming week runs (`runningPeriod`). Undefined without a start.
+ */
+export function entryEnd(repeats: Pick<Repeats, 'start' | 'early'>, week: SiteWeek, data: Record<string, unknown>): string | undefined {
+  const period = entryPeriod(repeats, week, data)
+  if (!period) return undefined
+  return repeats.early === 'afterWorkdays' ? lastWorkdayOf(period.start, weekInfo(week)) : period.end
 }
 
 /**

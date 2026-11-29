@@ -19,7 +19,7 @@ export const people = {
   admin: 'u-admin',
   /** Die Wirtin. */
   owner: 'u-wirtin',
-  /** Der Koch: staff with the grants of SPEC 13. */
+  /** Der Koch: staff with the role `kitchen` of the restaurant's site file (the rights of SPEC 13). */
   cook: 'u-koch',
   /** Owner of another site, no access to the restaurant. */
   stranger: 'u-fremd',
@@ -49,7 +49,33 @@ function signedIn<R>(t: { withIdentity: (identity: UserIdentityAttributes) => R 
   return t.withIdentity({ subject: userId, token_use: 'convex-session', sid: sessionIdOf(userId), email: account.email })
 }
 
-export const cookGrants = ['menu.edit', 'menu.price', 'menu.add', 'menu.remove', 'lunch.thisWeek']
+/** What the cook's role `kitchen` gives (sites/restaurant): a test that sets other roles starts from it. */
+export const kitchen = { label: { de: 'Küche', en: 'Kitchen' }, alone: ['menu.edit', 'menu.price', 'menu.add', 'menu.remove'], withYes: ['lunch'] }
+
+/**
+ * Sets roles of a site's model as a release of the site file would (D145). A role given as a list holds those items
+ * alone; `{ alone, withYes }` holds both. Other roles of the model stay.
+ */
+export async function setRoles(s: { t: Backend; site: Id<'sites'> }, roles: Record<string, string[] | { alone?: string[]; withYes?: string[] }>, site: Id<'sites'> = s.site) {
+  await s.t.run(async (ctx) => {
+    const row = (await ctx.db.get(site))!
+    const schema = structuredClone(row.schema as Schema)
+    schema.roles = { ...schema.roles }
+    for (const [key, items] of Object.entries(roles)) {
+      const { alone = [], withYes = [] } = Array.isArray(items) ? { alone: items } : items
+      schema.roles[key] = { label: key, alone, withYes }
+    }
+    await ctx.db.patch(site, { schema })
+  })
+}
+
+/** Gives a member another stored role: `owner`, or a role key (also one the model does not have). */
+export async function giveRole(s: { t: Backend; site: Id<'sites'> }, user: string, role: string, site: Id<'sites'> = s.site) {
+  await s.t.run(async (ctx) => {
+    const member = await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', user).eq('site', site)).unique()
+    await ctx.db.patch(member!._id, { role })
+  })
+}
 
 type CorpusEntry = { id: string; order?: number; data: Record<string, Json>; prints?: Record<string, Record<string, string>> }
 
@@ -89,9 +115,9 @@ export async function setup() {
     if (otherLunch?.kind === 'collection' && otherLunch.repeats) otherLunch.repeats = { ...otherLunch.repeats, remind: false }
     const other = await ctx.db.insert('sites', { ...blank, schema: otherSchema, slug: 'andere', name: 'Andere Seite' })
     await ctx.db.insert('admins', { user: people.admin })
-    await ctx.db.insert('memberships', { site, user: people.owner, email: 'wirtin@example.com', role: 'owner', grants: [] })
-    await ctx.db.insert('memberships', { site, user: people.cook, email: 'koch@example.com', role: 'staff', grants: cookGrants })
-    await ctx.db.insert('memberships', { site: other, user: people.stranger, email: 'fremd@example.com', role: 'owner', grants: [] })
+    await ctx.db.insert('memberships', { site, user: people.owner, email: 'wirtin@example.com', role: 'owner' })
+    await ctx.db.insert('memberships', { site, user: people.cook, email: 'koch@example.com', role: 'kitchen' })
+    await ctx.db.insert('memberships', { site: other, user: people.stranger, email: 'fremd@example.com', role: 'owner' })
 
     const entries: Record<string, Id<'entries'>> = {}
     let bytes = 0

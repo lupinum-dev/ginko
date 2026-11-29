@@ -19,10 +19,13 @@ async function appendAndSave(page: Page, sentence: string) {
   await publishNow(page)
 }
 
-/** The German section of Inhalte > Übersetzungen and the page's row in it. */
+/**
+ * The page's German row in Inhalte > Übersetzungen: the row names its language ("Deutsch: 1 Text veraltet"), so the
+ * spec does not depend on how the list groups its sections (by brick since 22 Oct).
+ */
 async function translationRow(page: Page) {
   await page.goto(`/s/${studio.site}/all?translations`, { waitUntil: 'networkidle' })
-  return page.getByRole('region', { name: DOC.language, exact: true }).getByRole('listitem').filter({ hasText: DOC.title })
+  return page.getByRole('listitem').filter({ hasText: DOC.title }).filter({ hasText: `${DOC.language}:` })
 }
 
 test('the owner edits an English page, and the outdated German page is listed until it is updated', async ({ page, request }) => {

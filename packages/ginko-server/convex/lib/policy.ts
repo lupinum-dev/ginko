@@ -19,10 +19,25 @@ const PROPOSAL_BYTES = 900 * 1024
 /** Open proposals per site; more than this is a flood, not a review queue. */
 export const OPEN_MAX = 200
 
-/** Whether agent writes of this key are proposals: the key's own setting, then the site's, then `agents.review` of the config, then off. */
+/**
+ * Whether agent writes of this key are proposals: the key's own switch (D145, ruling 8; a new key has it on). A key
+ * stored before the switch has none until the migration `2026-11-29-key-review` gives it `oldReview`, so until then it
+ * reads that value (internals/migrations.md).
+ */
 export function effectiveReview(key: Pick<Doc<'agentKeys'>, 'review'> | null, site: Pick<Doc<'sites'>, 'agentReview' | 'schema'>): boolean {
-  return key?.review ?? site.agentReview ?? (site.schema as Schema).agents?.review ?? false
+  return key?.review ?? oldReview(site)
 }
+
+/** Temporary (internals/migrations.md): what held before the switch was on the key, the site's setting, then `agents.review` of the stored model, then off. */
+export function oldReview(site: Pick<Doc<'sites'>, 'agentReview' | 'schema'>): boolean {
+  return site.agentReview ?? (site.schema as { agents?: { review?: boolean } }).agents?.review ?? false
+}
+
+/** Whether a held task waits for a yes: it is under the role's `withYes` (D145). */
+const waits = (actor: Actor, brick: string, task: Task) => actor.withYes.includes(`${brick}.${task.id}`)
+
+/** The tasks that may publish and unpublish (as `authorizeWriter`): create and edit (the period door names its task). */
+const writes = (task: Task) => task.kind === 'create' || task.kind === 'edit'
 
 /** The tasks of a brick that the actor holds; `ref` (a `brick.id` TaskRef) narrows to one. */
 function heldTasks(actor: Actor, brick: string, ref?: string): Task[] {
@@ -35,13 +50,14 @@ function heldTasks(actor: Actor, brick: string, ref?: string): Task[] {
 /**
  * Does this write wait for a yes? `entry` is the entry it touches; for `create` pass what the new
  * entry will be (`{ state: 'draft' }` for a plain draft). True when
- *  (a) staff holds a task with `needsApproval` and the write touches live content (a draft is not
+ *  (a) staff holds the task under their role's `withYes` and the write touches live content (a draft is not
  *      live, so editing or removing one is direct; publish and unpublish always touch live content), or
  *  (b) the call came through an agent key whose effective review is on.
  *  (c) the assistant asked for it with `propose: true` (SPEC 16), whatever the entry's state.
  * Owners and admins in the platform are always direct. An approved proposal being applied is too.
  * For publish and unpublish no single task is named, so staff needs approval when any create or
- * edit task of the brick they hold has the flag (the same tasks `authorizeWriter` accepts).
+ * edit task of the brick they hold is under `withYes`: the tasks `authorizeWriter` accepts. Through the period door the
+ * named period task alone decides.
  */
 export async function needsProposal(
   ctx: QueryCtx, actor: Actor, op: ProposalOp, taskRef: string | undefined, brick: string, entry: Pick<Doc<'entries'>, 'state'>,
@@ -50,24 +66,27 @@ export async function needsProposal(
   if (actor.forceProposal) return true
   if (entry.state === 'draft' && op !== 'publish' && op !== 'unpublish') return false
   if (actor.role === 'staff') {
-    const tasks = op === 'publish' || op === 'unpublish' ? heldTasks(actor, brick).filter((t) => t.kind !== 'remove') : heldTasks(actor, brick, taskRef)
-    if (tasks.some((t) => t.needsApproval === true)) return true
+    // Inside the period door the named period task alone decides (review R2): the door asked for it before it saved, so
+    // the publish of the week's draft does not ask again with the other writing tasks the person holds.
+    const all = (op === 'publish' || op === 'unpublish') && !actor.periodDoor
+    const tasks = all ? heldTasks(actor, brick).filter(writes) : heldTasks(actor, brick, taskRef)
+    if (tasks.some((t) => waits(actor, brick, t))) return true
   }
   if (actor.agentKey) return effectiveReview(await ctx.db.get(actor.agentKey), actor.site)
   return false
 }
 
 /**
- * Undo and restore write live content without a task of their own. Staff whose task needs approval
+ * Undo and restore write live content without a task of their own. Staff whose task waits for a yes
  * may not use them to get around the proposal: they propose the change again instead.
  */
 export function directWriteRefused(actor: Actor, brick: string, taskRef: string | undefined): boolean {
-  return actor.role === 'staff' && !actor.approvedBy && heldTasks(actor, brick, taskRef).some((t) => t.needsApproval === true)
+  return actor.role === 'staff' && !actor.approvedBy && heldTasks(actor, brick, taskRef).some((t) => waits(actor, brick, t))
 }
 
 export function refuseDirectWrite(actor: Actor, brick: string, taskRef: string | undefined) {
   if (directWriteRefused(actor, brick, taskRef)) {
-    fail('FORBIDDEN', 'errors.needsApprovalProposeAgain')
+    fail('FORBIDDEN', 'errors.needsYesProposeAgain')
   }
 }
 

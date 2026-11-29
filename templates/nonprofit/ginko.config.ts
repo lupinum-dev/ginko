@@ -27,7 +27,8 @@ export default defineSite({
   languages: { en: 'en-GB', de: 'de-DE', fr: 'fr-FR', ar: 'ar' },
   currency: 'EUR',
   // The site's id on a Ginko platform, and the bricks the team edits in Ginko Studio: none yet, every brick is in files.
-  studio: { id: 'nonprofit', bricks: [] },
+  // `roles`: volunteers write news posts, and a post goes online after the owner's yes.
+  studio: { id: 'nonprofit', bricks: [], roles: { volunteers: { label: { en: 'Volunteers', de: 'Ehrenamtliche', fr: 'Bénévoles' }, withYes: ['posts.write'] } } },
   // The fixed pages. `localized` gives the path in each language with the words of app/routes.ts; Ginko adds the language.
   pages: {
     home: localized('/'),
@@ -62,10 +63,10 @@ export default defineSite({
     // Short lines at the top of every page ("The annual report is online"), each until a date (content/notices/).
     notices: notices(),
     // News, newest first (content/posts/). `authors` names entries of `people`. A file with `$draft: true` never goes
-    // online; in the Studio, volunteers' posts go live after a check, and Today shows how old the newest post is.
+    // online; in the Studio, volunteers' posts go live after a yes (`roles` above), and Today shows how old the newest post is.
     posts: extend(posts({ authors: 'people' }), {
       status: { show: 'newest', field: 'date' },
-      tasks: [{ id: 'write', kind: 'add', label: { en: 'Write a news post', de: 'Neuigkeit schreiben', fr: 'Écrire une actualité' }, needsApproval: true }],
+      tasks: [{ id: 'write', kind: 'add', label: { en: 'Write a news post', de: 'Neuigkeit schreiben', fr: 'Écrire une actualité' } }],
     }),
     // What the association works on, and campaigns that end on a date (content/projects/).
     projects: projects(),

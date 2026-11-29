@@ -18,8 +18,8 @@ describe('escalation', () => {
   it('an owner cannot replace a pending owner invite of the same address with a staff invite', async () => {
     // A new invite replaces the pending one, which is a revoke: owners may not revoke owner invites.
     const { t, as } = await setup()
-    await as.admin.mutation(api.invites.create, { site: restaurantSlug, email: 'neu@example.com', role: 'owner', grants: [] })
-    const replaced = await errorOf(as.owner.mutation(api.invites.create, { site: restaurantSlug, email: 'neu@example.com', role: 'staff', grants: [] })).then(
+    await as.admin.mutation(api.invites.create, { site: restaurantSlug, email: 'neu@example.com', role: 'owner' })
+    const replaced = await errorOf(as.owner.mutation(api.invites.create, { site: restaurantSlug, email: 'neu@example.com', role: 'kitchen' })).then(
       (e) => e.code,
       () => 'resolved',
     )

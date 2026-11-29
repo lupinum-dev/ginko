@@ -9,7 +9,7 @@ import type { Id } from '../convex/_generated/dataModel'
 import { bundleOf } from '../convex/bundle'
 import { splitParts } from '../convex/lib/trees'
 import { tick } from './clock'
-import { errorOf, opId, people, setup } from './setup'
+import { errorOf, kitchen, opId, setRoles, setup } from './setup'
 
 type Setup = Awaited<ReturnType<typeof setup>>
 
@@ -25,9 +25,8 @@ async function withBlog(s: Setup, bodyMax?: number) {
     const site = (await ctx.db.get(s.site))!
     const schema = site.schema as Schema
     await ctx.db.patch(s.site, { schema: { ...schema, bricks: { ...schema.bricks, blog } } })
-    const cook = (await ctx.db.query('memberships').collect()).find((m) => m.user === people.cook && m.site === s.site)!
-    await ctx.db.patch(cook._id, { grants: [...cook.grants, 'blog.add'] })
   })
+  await setRoles(s, { kitchen: { alone: [...kitchen.alone, 'blog.add'], withYes: kitchen.withYes } })
   return (i: number, body: string) => s.as.cook.mutation(api.entries.create, {
     site: 'restaurant', opId: opId(), publish: {}, task: 'blog.add', brick: 'blog',
     data: { title: { de: `Beitrag ${i}` }, date: '2026-10-01', author: 'Koch', description: { de: 'Kurz' }, body: { de: body } },
@@ -369,7 +368,7 @@ describe('urgentRefresh', () => {
     expect(result.results.filter((r) => !r.ok)).toHaveLength(1)
   })
 
-  it('staff cannot refresh the site, even with the grants of the cook', async () => {
+  it('staff cannot refresh the site, even with the rights of the cook', async () => {
     const { t, as, site } = await setup()
     await t.run((ctx) => ctx.db.patch(site, { refreshToken: 'token-test' }))
     const fetched = stubFetch(() => proof('1.1'))

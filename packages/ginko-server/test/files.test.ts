@@ -5,7 +5,7 @@ import { api, internal } from '../convex/_generated/api'
 import { printOf, remapFileIds, type Schema } from '@lupinum/ginko/internal'
 import type { Id } from '../convex/_generated/dataModel'
 import { CORPUS_NOW } from './clock'
-import { errorOf, opId, people, postUpload, setup, upload } from './setup'
+import { errorOf, kitchen, opId, postUpload, setRoles, setup, upload } from './setup'
 
 type Setup = Awaited<ReturnType<typeof setup>>
 
@@ -618,11 +618,11 @@ describe('history and the Files trash', () => {
       const schema = (await ctx.db.get(s.site))!.schema as Schema
       const legal = schema.bricks.legal!
       ;(legal.fields.imprint as { profile: string }).profile = 'rich'
-      legal.tasks = [{ id: 'imprint', label: 'Impressum', kind: 'edit', fields: ['imprint'], needsApproval: true }]
+      legal.tasks = [{ id: 'imprint', label: 'Impressum', kind: 'edit', fields: ['imprint'] }]
       await ctx.db.patch(s.site, { schema })
-      const cook = (await ctx.db.query('memberships').collect()).find((m) => m.user === people.cook && m.site === s.site)!
-      await ctx.db.patch(cook._id, { grants: [...cook.grants, 'legal.imprint'] })
     })
+    // The cook's legal.imprint needs a yes.
+    await setRoles(s, { kitchen: { alone: kitchen.alone, withYes: [...kitchen.withYes, 'legal.imprint'] } })
     const id = await readyImage(s, 'hund.jpg')
     const entry = s.entries.legal!
     const save = (rev: number, text: string) => s.as.owner.mutation(api.entries.save, { publish: true, site, opId: opId(), entry, baseRev: rev, fields: { imprint: { de: text } }, sentence: 'x' }) as Promise<{ change: string }>

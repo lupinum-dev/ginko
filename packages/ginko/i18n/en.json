@@ -160,7 +160,9 @@
     "timezoneChanged": "The time zone cannot be changed.",
     "valueChanged": "{name} changed.",
     "pagesChanged": "Static pages changed.",
-    "agentsChanged": "Review for AI changes changed.",
+    "roleAdded": "Role “{key}” added.",
+    "roleRemoved": "Role “{key}” removed.",
+    "roleChanged": "Role “{key}” changed.",
     "tasksChanged": "Tasks changed.",
     "retiredBack": "“{path}” was retired and cannot come back.",
     "unretired": "“{path}” was retired.",
@@ -235,9 +237,11 @@
       "newList": "Add a new list and fill it with a migration.",
       "retireRow": "Keep the row, or write {line}: the release then removes it from every stored entry.",
       "rowDefaults": "Give every required column a default, or make it optional.",
-      "factInUse": "Take the fact out of these texts first, or keep it in `facts`."
+      "factInUse": "Take the fact out of these texts first, or keep it in `facts`.",
+      "roleInUse": "First give these people another role in the Studio and take back these invitations, or keep the role in `studio.roles`."
     },
-    "factInUse": "The fact “{fact}” is missing from `facts` but is still quoted in {count, plural, one {one text} other {# texts}}: {texts}."
+    "factInUse": "The fact “{fact}” is missing from `facts` but is still quoted in {count, plural, one {one text} other {# texts}}: {texts}.",
+    "roleInUse": "The role “{role}” is missing from `studio.roles` but is still given to {count, plural, one {one person or invitation} other {# people and invitations}}."
   },
   "preview": {
     "notFound": "This page does not exist.",

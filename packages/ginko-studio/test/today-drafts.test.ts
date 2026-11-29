@@ -21,16 +21,15 @@ const schema = serializeSchema(defineSite({
 }))
 const brick = schema.bricks.posts as Extract<(typeof schema.bricks)[string], { kind: 'collection' }>
 const [create] = brick.tasks!
-const needsReview = { ...create!, needsApproval: true }
 
 const HOUR = 3_600_000
 const BASE = Date.parse('2026-10-14T07:00:00Z') // 09:00 in Vienna
 const entry = (id: string, title: string, over: Record<string, unknown> = {}) =>
   ({ _id: id, brick: 'posts', kind: 'item', order: 1, rev: 1, lifeRev: 3, fieldRevs: {}, prints: {}, data: { title }, state: 'draft', since: BASE, ...over })
 
-function mountDrafts(entries: unknown[], opts: { isManager?: boolean; tasks?: unknown[] } = {}) {
+function mountDrafts(entries: unknown[], opts: { isManager?: boolean; tasks?: unknown[]; withYes?: string[] } = {}) {
   return mount(TodayDrafts, {
-    props: { slug: 'blog', brickKey: 'posts', brick, entries: entries as never, tasks: (opts.tasks ?? [create]) as never, isManager: opts.isManager ?? false, main: 'de', timeZone: 'Europe/Vienna' },
+    props: { slug: 'blog', brickKey: 'posts', brick, entries: entries as never, tasks: (opts.tasks ?? [create]) as never, isManager: opts.isManager ?? false, withYes: new Set(opts.withYes ?? []), main: 'de', timeZone: 'Europe/Vienna' },
     global: { stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
   })
 }
@@ -79,12 +78,12 @@ test.each([
 describe('the step of a row', () => {
   // Wrong behaviour caught: staff whose task needs approval get "Veröffentlichen", or an owner is told to send for review.
   test.each([
-    ['staff without approval', false, [create], 'Veröffentlichen'],
-    ['staff with needsApproval', false, [needsReview], 'Zur Prüfung senden'],
-    ['an owner whose task would need approval for staff', true, [needsReview], 'Veröffentlichen'],
-  ])('%s: "%s"', async (_, isManager, tasks, label) => {
+    ['staff without approval', false, [], 'Veröffentlichen'],
+    ['staff whose role has the task under withYes', false, ['posts.write'], 'Zur Prüfung senden'],
+    ['an owner (holds nothing under withYes, even when a stale list says so)', true, ['posts.write'], 'Veröffentlichen'],
+  ])('%s: "%s"', async (_, isManager, withYes, label) => {
     ops.publishEntry.mockClear()
-    const wrapper = mountDrafts([entry('a', 'Beitrag', { own: true })], { isManager, tasks })
+    const wrapper = mountDrafts([entry('a', 'Beitrag', { own: true })], { isManager, withYes })
     const button = wrapper.get('li button')
     expect(button.text()).toBe(label)
     await button.trigger('click')

@@ -6,7 +6,7 @@ const workday = { closed: false, from1: '07:00', to1: '12:00', from2: '12:30', t
 const weekDefault = { mo: workday, tu: workday, we: workday, th: workday, fr: workday, sa: { closed: true }, su: { closed: true } }
 
 export default defineSite({
-  studio: { id: 'industrie', bricks: 'all' },
+  studio: { id: 'industrie', bricks: 'all', roles: { hr: { label: { de: 'Personal', en: 'HR' }, alone: ['jobs'] } } },
   name: 'Brunner Präzisionstechnik GmbH',
   url: 'https://ginko-demo-industrie.vercel.app',
   timeZone: 'Europe/Vienna',

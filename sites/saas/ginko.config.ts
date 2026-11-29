@@ -10,7 +10,7 @@ export default defineSite({
   locales: ['de', 'en', 'fr'],
   languages: { de: 'de-DE', en: 'en-GB', fr: 'fr-FR' },
   currency: 'EUR',
-  studio: { id: 'saas', bricks: 'all' },
+  studio: { id: 'saas', bricks: 'all', roles: { development: { label: { de: 'Entwicklung', en: 'Development' }, alone: ['changelog'] } } },
   pages: {
     home: '/',
     pricing: { de: '/preise', en: '/pricing', fr: '/tarifs' },

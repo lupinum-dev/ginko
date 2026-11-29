@@ -6,7 +6,7 @@ import { api, components, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import schema from '../convex/schema'
 import { tick } from './clock'
-import { errorOf, firstPage, opId, setup, upload } from './setup'
+import { errorOf, firstPage, kitchen, opId, setRoles, setup, upload } from './setup'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -31,7 +31,7 @@ describe('delete account', () => {
     expect(await s.t.run((ctx) => ctx.db.query('memberships').collect())).toHaveLength(3)
 
     // With a second owner the first one may go.
-    await s.t.run((ctx) => ctx.db.insert('memberships', { site: s.site, user: 'u-neu', email: 'neu@example.com', role: 'owner', grants: [] }))
+    await s.t.run((ctx) => ctx.db.insert('memberships', { site: s.site, user: 'u-neu', email: 'neu@example.com', role: 'owner' }))
     await s.as.owner.mutation(api.account.deleteAccount, {})
     expect(await baUser(s, 'u-wirtin')).toBeNull()
   })
@@ -43,7 +43,7 @@ describe('delete account', () => {
     await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry, baseRev: 1, fields: { price: { amount: 1500 } } })
     await s.as.cook.mutation(api.account.setLocale, { locale: 'en' })
     await s.as.cook.mutation(api.views.save, { site: 'restaurant', brick: 'menu', name: 'Meine Ansicht', query: {} })
-    await s.t.run((ctx) => ctx.db.insert('invites', { site: s.other, email: 'koch@example.com', role: 'staff', grants: [], tokenHash: 'x', invitedBy: 'u-fremd', expiresAt: Date.now() + DAY }))
+    await s.t.run((ctx) => ctx.db.insert('invites', { site: s.other, email: 'koch@example.com', role: 'kitchen', tokenHash: 'x', invitedBy: 'u-fremd', expiresAt: Date.now() + DAY }))
     const whoBefore = async () => ((await s.as.owner.query(api.changes.list, { site: 'restaurant', paginationOpts: firstPage, by: undefined })).page.find((c) => c.actor === 'u-koch'))!.who
     expect(await whoBefore()).toEqual({ email: 'koch@example.com' })
 
@@ -156,17 +156,12 @@ describe('delete site', () => {
     await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry: s.entries['menu-frittaten']!, baseRev: 1, fields: { price: { amount: 999 } } })
     // A Markdown text stores its trees (entryTrees).
     await s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: s.entries.legal!, baseRev: 1, fields: { imprint: { de: '**Hallo**' } } })
-    await s.t.run(async (ctx) => {
-      const site = (await ctx.db.get(s.site))!
-      const menu = (site.schema as { bricks: Record<string, { tasks?: { needsApproval?: boolean }[] }> }).bricks.menu!
-      for (const task of menu.tasks ?? []) task.needsApproval = true
-      await ctx.db.patch(s.site, { schema: site.schema })
-    })
+    await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
     await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry: s.entries['menu-saibling']!, baseRev: 2, fields: { price: { amount: 1600 } } })
     await s.as.owner.mutation(api.proposals.createRelease, { site: 'restaurant', name: 'R' })
     // After the saves above: a save of an entry with unpublished changes adds to them instead of making a proposal.
     await s.t.run((ctx) => ctx.db.insert('pendingChanges', { site: s.site, entry: s.entries['menu-saibling']! as Id<'entries'>, brick: 'menu', fields: {}, prints: {}, revs: {}, by: 'u-wirtin', since: Date.now(), at: Date.now() }))
-    await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: [] })
+    await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'kitchen' })
     await s.as.owner.mutation(api.release.createPushKey, { site: 'restaurant', label: 'ci', scopes: ['release'] })
     await s.as.owner.mutation(api.agent.createKey, { site: 'restaurant', label: 'ai' })
     // An approved `ginko connect` request whose computer has not polled yet.
@@ -235,7 +230,7 @@ describe('daily clean-up of stale personal data', () => {
     await ba('verification', 'old-v', now - 1000)
     await ba('verification', 'new-v', now + 1000)
     const invite = (tag: string, expiresAt: number, acceptedAt?: number) =>
-      s.t.run((ctx) => ctx.db.insert('invites', { site: s.site, email: `${tag}@example.com`, role: 'staff', grants: [], tokenHash: tag, invitedBy: 'u-wirtin', expiresAt, ...(acceptedAt ? { acceptedAt } : {}) }))
+      s.t.run((ctx) => ctx.db.insert('invites', { site: s.site, email: `${tag}@example.com`, role: 'kitchen', tokenHash: tag, invitedBy: 'u-wirtin', expiresAt, ...(acceptedAt ? { acceptedAt } : {}) }))
     await invite('stale', now - 31 * DAY)
     await invite('stale-accepted', now - 40 * DAY, now - 45 * DAY)
     await invite('recent', now - 29 * DAY)

@@ -1,6 +1,6 @@
 import { effectiveAlt, isTranslatable, rowKeysOf, slugKeyOf, startValue } from './fields.ts'
 import { addDays, type SiteWeek } from './time.ts'
-import { entryPeriod } from './periods.ts'
+import { entryEnd } from './periods.ts'
 import { sha256, stableJson } from './sha256.ts'
 import { resolveRouteLinks } from './links.ts'
 import { resolveFileRefs } from './file-refs.ts'
@@ -272,10 +272,11 @@ export function shownBundle(bundle: Bundle, schema: Schema, today: string): Bund
 /**
  * The last day an entry is shown under `showUntil`: the date, or the end `to` of a daterange, plus `plusDays`.
  * `undefined` when the entry has no end: the brick has no `showUntil`, or the field is empty. An entry of a brick with
- * `repeats` ends with its period (rule 5 of slice 5): the last day of the week that contains its start (`entryPeriod`).
+ * `repeats` ends when the running period passes it (`entryEnd`): the last day of its week, or with `early:
+ * 'afterWorkdays'` its last workday.
  */
 export function shownUntil(brick: Brick, data: Record<string, unknown>, week: SiteWeek): string | undefined {
-  if (brick.kind === 'collection' && brick.repeats) return entryPeriod(brick.repeats, week, data)?.end
+  if (brick.kind === 'collection' && brick.repeats) return entryEnd(brick.repeats, week, data)
   const rule = brick.kind === 'collection' ? brick.showUntil : undefined
   if (!rule) return undefined
   const value = data[rule.field]

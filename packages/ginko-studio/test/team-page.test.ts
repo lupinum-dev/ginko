@@ -16,12 +16,12 @@ const toasts: string[] = []
 vi.stubGlobal('useToast', () => ({ show: (text: string) => toasts.push(text) }))
 const faq = { kind: 'collection', label: 'Häufige Fragen', fields: {}, tasks: [{ id: 'add', label: 'Frage hinzufügen', kind: 'create' }] }
 vi.stubGlobal('useSiteData', async () => ({
-  slug: ref('restaurant'), schema: ref({ timeZone: 'Europe/Vienna', bricks: { faq } }), site: ref({ name: 'Restaurant' }), main: ref('de'), bricks: ref([['faq', faq]]), isManager: ref(true), role: ref('owner'),
+  slug: ref('restaurant'), schema: ref({ timeZone: 'Europe/Vienna', bricks: { faq }, roles: { faqDesk: { label: { de: 'FAQ-Pflege' }, alone: ['faq.add'], withYes: [] }, readers: { label: { de: 'Lesen' }, alone: [], withYes: [] } } }), site: ref({ name: 'Restaurant' }), main: ref('de'), bricks: ref([['faq', faq]]), isManager: ref(true), role: ref('owner'),
 }))
 const team = {
-  members: [] as { id: string; email: string | null; name?: string | null; role: 'owner' | 'staff'; grants: string[]; you: boolean }[],
+  members: [] as { id: string; email: string | null; name?: string | null; role: 'owner' | 'staff'; roleKey: string | null; you: boolean }[],
   keys: [] as { id: string; label: string; scopes: string[]; by: { email: string }; member: null; createdAt: number; lastUsedAt: null }[],
-  invites: [{ id: 'i1', email: 'anna@example.test', role: 'staff', grants: [] as string[], expiresAt: Date.UTC(2026, 9, 22) }],
+  invites: [{ id: 'i1', email: 'anna@example.test', role: 'staff', roleKey: 'readers' as string | null, expiresAt: Date.UTC(2026, 9, 22) }],
 }
 vi.stubGlobal('useConvexQuery', () => ({ data: ref(team), error: ref(undefined) }))
 const calls: string[] = []
@@ -50,7 +50,7 @@ beforeEach(() => {
   team.keys = []
   settles = false
   team.members = []
-  team.invites[0]!.grants = []
+  team.invites[0]!.roleKey = 'readers'
 })
 
 // A row's menu renders its items in place: each item is a button that runs its action, as choosing it does.
@@ -60,7 +60,7 @@ const menu = {
   DropdownMenuItem: { emits: ['select'], template: '<button type="button" @click="$emit(\'select\')"><slot /></button>' },
 }
 const mountPage = () => mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(TeamPage) }) }), {
-  global: { stubs: { I18nT: true, GrantsChecklist: true, SiteBackup: true, DeleteSite: true, ...menu } },
+  global: { stubs: { I18nT: true, SiteBackup: true, DeleteSite: true, ...menu } },
   attachTo: document.body,
 })
 
@@ -93,8 +93,8 @@ test('a revoked invitation is confirmed and the focus moves to "Einladen"', asyn
 // so an owner could lock themselves out by mistake.
 test('the own row is marked "Du" and offers no removal', async () => {
   team.members = [
-    { id: 'm1', email: 'wirtin@example.test', role: 'owner', grants: [], you: true },
-    { id: 'm2', email: 'chef@example.test', role: 'owner', grants: [], you: false },
+    { id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true },
+    { id: 'm2', email: 'chef@example.test', role: 'owner', roleKey: null, you: false },
   ]
   const wrapper = mountPage()
   await flushPromises()
@@ -113,8 +113,8 @@ test.each([
 ])('a removed member is named as their row names them ($toast)', async ({ email, name, toast }) => {
   settles = true
   team.members = [
-    { id: 'm1', email: 'wirtin@example.test', role: 'owner', grants: [], you: true },
-    { id: 'm2', email, name, role: 'staff', grants: [], you: false },
+    { id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true },
+    { id: 'm2', email, name, role: 'staff', roleKey: 'readers', you: false },
   ]
   const wrapper = mountPage()
   await flushPromises()
@@ -127,12 +127,75 @@ test.each([
 })
 
 // Wrong behaviour caught (onboard-8): an open invitation showed only address and role, so the owner could not check
-// the rights they ticked before the person accepts.
-test('an open invitation lists the rights it gives', async () => {
-  team.invites[0]!.grants = ['faq.add']
+// what the person may do before they accept.
+test('an open invitation names its role and lists what the role may do', async () => {
+  team.invites[0]!.roleKey = 'faqDesk'
   const wrapper = mountPage()
   await flushPromises()
-  expect(wrapper.get('section[aria-labelledby="invites-title"] li li').text()).toBe('Häufige Fragen: Frage hinzufügen')
+  const row = wrapper.get('section[aria-labelledby="invites-title"] > ul > li')
+  expect(row.text()).toContain('FAQ-Pflege, ')
+  expect(row.get('li li').text()).toBe('Häufige Fragen: Frage hinzufügen')
+  wrapper.unmount()
+})
+
+// Wrong behaviour caught (slice 2): the invitation still sent a list of tasks, or no role, so the person got rights
+// the site file does not name; an owner (not an admin) could pick "Inhaber", which the server refuses.
+test('an invitation is an address and one role', async () => {
+  settles = true
+  const wrapper = mountPage()
+  await flushPromises()
+  await wrapper.findAll('button').find((b) => b.text() === 'Einladen')!.trigger('click')
+  expect(wrapper.findAll('#invite-role option').map((o) => o.text())).toEqual(['FAQ-Pflege', 'Lesen'])
+  await wrapper.get('#invite-email').setValue('anna@example.test')
+  await wrapper.get('#invite-role').setValue('faqDesk')
+  expect(wrapper.get('form').text()).toContain('Häufige Fragen: Frage hinzufügen')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(sent.get('invites.create')).toEqual({ site: 'restaurant', email: 'anna@example.test', role: 'faqDesk' })
+  wrapper.unmount()
+})
+
+// Wrong behaviour caught (slice 2): changing a member's rights still sent ticked tasks instead of the chosen role.
+test('"Rolle ändern" sends the chosen role', async () => {
+  settles = true
+  team.members = [
+    { id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true },
+    { id: 'm2', email: 'koch@example.test', role: 'staff', roleKey: 'readers', you: false },
+  ]
+  const wrapper = mountPage()
+  await flushPromises()
+  const row = () => wrapper.findAll('section[aria-labelledby="members-title"] > ul > li')[1]!
+  expect(row().text()).toContain('Lesen')
+  await row().findAll('button').find((b) => b.text() === 'Rolle ändern')!.trigger('click')
+  await flushPromises()
+  await row().get('#member-role-m2').setValue('faqDesk')
+  await row().findAll('button').find((b) => b.text() === 'Speichern')!.trigger('click')
+  await flushPromises()
+  expect(sent.get('members.setRole')).toEqual({ site: 'restaurant', member: 'm2', role: 'faqDesk' })
+  wrapper.unmount()
+})
+
+// Review R4 (ruling 4). Wrong behaviour caught: a member whose role the site file lost, or who still holds the old
+// value `staff`, shows a raw key; editing them preselects a role, so one click on "Speichern" gives rights nobody chose.
+test.each([
+  ['a role the site file no longer has', 'kitchen', 'Die Rolle „kitchen“ gibt es nicht mehr. Diese Person kann nur ansehen.'],
+  ['the old value staff', 'staff', 'Noch keine Rolle. Diese Person kann nur ansehen.'],
+])('a member with %s: one sentence, and editing starts with no role', async (_, roleKey, sentence) => {
+  team.members = [
+    { id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true },
+    { id: 'm2', email: 'koch@example.test', role: 'staff', roleKey, you: false },
+  ]
+  const wrapper = mountPage()
+  await flushPromises()
+  const row = () => wrapper.findAll('section[aria-labelledby="members-title"] > ul > li')[1]!
+  expect([row().text().includes(sentence), row().text().includes(roleKey)]).toEqual([true, roleKey === 'kitchen'])
+  await row().findAll('button').find((b) => b.text() === 'Rolle ändern')!.trigger('click')
+  await flushPromises()
+  const select = row().get<HTMLSelectElement>('#member-role-m2')
+  const save = row().findAll('button').find((b) => b.text() === 'Speichern')!
+  expect([select.element.value, select.find('option[value=""]').text(), save.attributes('disabled') !== undefined]).toEqual(['', 'Rolle wählen', true])
+  await select.setValue('readers')
+  expect(save.attributes('disabled')).toBeUndefined()
   wrapper.unmount()
 })
 

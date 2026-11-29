@@ -376,7 +376,7 @@ export const writeDue = internalMutation({
     const roots = Object.keys(row.fields)
     const brick = schema.bricks[entry.brick]!
     const { data, prints } = overlay(entry, row)
-    const actor: Actor = { user: { id: SYSTEM.actor }, site, role: 'admin', grants: [] }
+    const actor: Actor = { user: { id: SYSTEM.actor }, site, role: 'admin', grants: [], withYes: [] }
     // A new title of a draft whose name is not fixed yet renames it, as a save does.
     const followed = await followName(ctx, actor, entry, brick, entry.data as Data, data)
     const written = await commitEntry(ctx, {
@@ -542,7 +542,7 @@ async function convertTimedRow(ctx: MutationCtx, id: Id<'pendingChanges'>, publi
   const entry = (await ctx.db.get(held.entry))!
   const schema = site.schema as Schema
   const day = todayIn(schema.timeZone, new Date(publishAt))
-  const actor: Actor = { user: { id: SYSTEM.actor }, site, role: 'admin', grants: [] }
+  const actor: Actor = { user: { id: SYSTEM.actor }, site, role: 'admin', grants: [], withYes: [] }
   // Its day has come (also between the deploy and this step): online now, as "Publish" does, in the planner's name.
   if (day <= todayIn(schema.timeZone)) {
     const written = await publishHeldNow(ctx, actor, entry, held, migrateOpId(held._id))

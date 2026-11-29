@@ -45,6 +45,12 @@ describe('labels', () => {
   })
 })
 
+// Wrong behaviour caught (slice 2): a site file of before keeps `lunch({ needsApproval: true })`, the option is ignored,
+// and the kitchen's weeks go online without the owner's yes.
+it('lunch({ needsApproval }) stops and says to write the yes in a role', () => {
+  expect(() => lunch({ needsApproval: true } as never)).toThrow("lunch({ needsApproval }) is gone: whether a week waits for a yes comes from the roles. Remove the option and write withYes: ['lunch'] in a role of studio.roles.")
+})
+
 describe('allergens', () => {
   const fieldsOf = (bricks: Record<string, any>) => JSON.stringify(serializeSchema(siteWith(bricks)))
   it('"none" leaves the field out of menu and lunch, and the schema is valid', () => {

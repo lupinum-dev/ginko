@@ -6,7 +6,7 @@ import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { historyText } from '../convex/lib/history'
 import { tick } from './clock'
-import { errorOf, firstPage, opId, people, setup, upload } from './setup'
+import { errorOf, firstPage, kitchen, opId, people, setRoles, setup, upload } from './setup'
 
 const NOW = Date.parse('2026-10-08T10:00:00Z')
 const DAY = 24 * 60 * 60 * 1000
@@ -263,7 +263,7 @@ describe('entries.duplicate', () => {
   // without a create task duplicates at all.
   it('is a draft for flagged staff, which needs no yes until it is published, and needs a create task', async () => {
     const s = await studioSetup()
-    await s.patchSchema((schema) => { for (const task of schema.bricks.menu!.tasks ?? []) (task as { needsApproval?: boolean }).needsApproval = true })
+    await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
     const result = await s.as.cook.mutation(api.entries.duplicate, { site, opId: opId(), task: 'menu.add', entry: s.entries['menu-saibling']! })
     expect(result).toMatchObject({ state: 'draft' })
     expect(await s.t.run((ctx) => ctx.db.query('proposals').collect())).toEqual([])
@@ -352,19 +352,13 @@ describe('entries.trash', () => {
     const restore = (as = s.as.cook, task: string | undefined = 'menu.remove') => as.mutation(api.entries.restore, { site, opId: opId(), entry, lifeRev: 2, ...(task ? { task } : {}) })
 
     expect((await s.as.cook.query(api.entries.trash, { site, paginationOpts: firstPage })).page[0]).toMatchObject({ mayRestore: true, task: 'menu.remove' })
-    // Without the remove grant the cook neither sees "restore" nor may restore.
-    await s.t.run(async (ctx) => {
-      const member = (await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', people.cook).eq('site', s.site)).unique())!
-      await ctx.db.patch(member._id, { grants: member.grants.filter((g) => g !== 'menu.remove') })
-    })
+    // Without the remove task the cook neither sees "restore" nor may restore.
+    await setRoles(s, { kitchen: { alone: kitchen.alone.filter((item) => item !== 'menu.remove'), withYes: kitchen.withYes } })
     expect((await s.as.cook.query(api.entries.trash, { site, paginationOpts: firstPage })).page[0]).toMatchObject({ mayRestore: false })
     expect((await errorOf(restore())).code).toBe('FORBIDDEN')
-    await s.t.run(async (ctx) => {
-      const member = (await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', people.cook).eq('site', s.site)).unique())!
-      await ctx.db.patch(member._id, { grants: [...member.grants, 'menu.remove'] })
-    })
+    await setRoles(s, { kitchen })
     // With the flag the cook must propose instead.
-    await s.patchSchema((schema) => { for (const task of schema.bricks.menu!.tasks ?? []) (task as { needsApproval?: boolean }).needsApproval = true })
+    await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
     expect((await s.as.cook.query(api.entries.trash, { site, paginationOpts: firstPage })).page[0]).toMatchObject({ mayRestore: false })
     expect((await errorOf(restore())).code).toBe('FORBIDDEN')
     // The owner restores, and the trash is empty.
