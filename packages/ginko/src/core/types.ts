@@ -364,6 +364,20 @@ export interface Schema {
   components?: ComponentRegistry
   /** Default for the agent door (SPEC 17): `review: true` makes every agent write a proposal. */
   agents?: { review?: boolean }
+  /** What a person with a role may do (`studio.roles` of the site file); absent when the site has none. */
+  roles?: Record<string, Role>
+}
+
+/**
+ * A role of the site file as stored: an item is a brick (every task of it, also later ones) or `brick.task`. A
+ * `brick.task` item wins over its brick's item. `roleTasks` is the one reading of it.
+ */
+export interface Role {
+  label: Label
+  /** Done directly. */
+  alone: string[]
+  /** Done as a request that waits for a yes. */
+  withYes: string[]
 }
 
 export interface Issue {

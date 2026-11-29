@@ -326,3 +326,29 @@ describe('the id of a site without a Studio', () => {
     expect(defineSite({ ...base, name, locales: ['de'], bricks: {} }).site).toBe(expected)
   })
 })
+
+describe('roles in the site file (slice 2)', () => {
+  const site = (roles: Record<string, unknown>) => defineSite({
+    ...base,
+    locales: ['de', 'en'],
+    bricks: { services },
+    pages: { home: '/' },
+    entries: { services: '/leistungen/[slug]' },
+    studio: { id: 'halden', bricks: 'all', roles: roles as never },
+  })
+
+  // Wrong behaviour caught: `studio.roles` is dropped with the rest of `studio`, so the stored model has no roles and
+  // every person with a role can do nothing.
+  it('stores the roles of `studio` with both lists', () => {
+    const written = site({ office: { label: 'Büro', alone: ['services'], withYes: ['services.editAll'] }, guest: { label: 'Gast' } })
+    expect(stored.serializeSchema(written).roles).toEqual({ office: { label: 'Büro', alone: ['services'], withYes: ['services.editAll'] }, guest: { label: 'Gast', alone: [], withYes: [] } })
+    expect(checkSite(written, statusRules).filter((p) => p.startsWith('roles'))).toEqual([])
+  })
+
+  // Wrong behaviour caught: a role that names a brick the site does not have passes the type check and the build.
+  it('names a brick of the site only', () => {
+    // @ts-expect-error `drinks` is no brick of this site.
+    defineSite({ ...base, locales: ['de'], bricks: { services }, pages: { home: '/' }, entries: { services: '/l/[slug]' }, studio: { id: 'halden', bricks: 'all', roles: { office: { label: 'Büro', alone: ['drinks'] } } } })
+    expect(checkSite(site({ office: { label: 'Büro', alone: ['drinks'] } }), statusRules)).toContain('roles.office.alone: “drinks” names no brick.')
+  })
+})

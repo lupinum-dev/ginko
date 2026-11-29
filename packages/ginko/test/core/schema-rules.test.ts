@@ -4,7 +4,7 @@ import restaurant from '../../../../sites/restaurant/ginko.config.ts'
 import { plan } from '../../src/cli/plan.ts'
 import { defineSite as defineWritten } from '../../src/index.ts'
 import {
-  buildBundle, checkSchema, checkSite, isShown, collection, defineComponents, defineSite, diffSchema, f, grantGroups, isCurrency, isLocale, labelOf, platformSchema, serializeSchema, single, validate,
+  buildBundle, checkSchema, checkSite, isShown, collection, defineComponents, defineSite, diffSchema, f, grantGroups, roleTasks, isCurrency, isLocale, labelOf, platformSchema, serializeSchema, single, validate,
   type Fields, type RouteTemplate, type Schema, type SiteInput,
 } from '../../src/core/index.ts'
 
@@ -726,6 +726,85 @@ describe('grants by area (SPEC 2.7)', () => {
       ['notices', 'Hinweise', ['Hinweis hinzufügen']],
       ['menu', 'Speisekarte', ['Preis ändern', 'Gericht hinzufügen']],
     ])
+  })
+})
+
+describe('roles (slice 2)', () => {
+  /** The restaurant's stored model with these roles, written as they are stored (both lists always present). */
+  const withRoles = (roles: Record<string, unknown>) => ({ ...base(), roles } as Schema)
+  const role = (alone: string[] = [], withYes: string[] = []) => ({ label: 'Küche', alone, withYes })
+
+  // Wrong behaviour caught: a role that names a brick or task the site does not have (a typo, a renamed task) is
+  // stored and silently gives nothing; a reserved key would collide with the fixed roles; an item in both lists
+  // leaves open whether it waits for a yes.
+  it.each<[string, Record<string, unknown>, string[]]>([
+    ['a brick and its tasks', { kitchen: role(['menu', 'lunch.thisWeek'], ['menu.price']) }, []],
+    ['a role with no item (may only look)', { guest: role() }, []],
+    ['an unknown brick', { kitchen: role(['drinks']) }, ['roles.kitchen.alone: “drinks” names no brick.']],
+    ['an unknown task', { kitchen: role([], ['menu.wine']) }, ['roles.kitchen.withYes: “menu.wine” names no task of the brick “menu”.']],
+    ['a task of an unknown brick', { kitchen: role(['drinks.add']) }, ['roles.kitchen.alone: “drinks.add” names no brick.']],
+    ['three parts', { kitchen: role(['menu.price.x']) }, ['roles.kitchen.alone: “menu.price.x” is neither a brick nor a task (write “brick” or “brick.task”).']],
+    ['a retired brick', { kitchen: role(['events']) }, ['roles.kitchen.alone: “events” names a retired brick.']],
+    ['the same item in both lists', { kitchen: role(['menu.price'], ['menu.price']) }, ['roles.kitchen: “menu.price” is in alone and in withYes; keep it in one list.']],
+    ['an item twice in one list', { kitchen: role(['menu', 'menu']) }, ['roles.kitchen.alone: “menu” is listed twice.']],
+    ['the key owner', { owner: role() }, ['roles: “owner” is a fixed role; choose another key.']],
+    ['the key admin', { admin: role() }, ['roles: “admin” is a fixed role; choose another key.']],
+    ['the key staff', { staff: role() }, ['roles: “staff” is a fixed role; choose another key.']],
+    ['an invalid key', { 'Küche': role() }, ['Invalid role name “Küche”.']],
+    ['a missing label', { kitchen: { alone: [], withYes: [] } }, ['roles.kitchen.label: label must be a text or an object with one text per language.']],
+    ['an unknown property', { kitchen: { ...role(), may: [] } }, ['roles.kitchen: unknown property “may”.']],
+    ['a list that is no list', { kitchen: { label: 'Küche', alone: 'menu', withYes: [] } }, ['roles.kitchen.alone must be a list of “brick” or “brick.task”.']],
+  ])('%s', (_, roles, problems) => {
+    const schema = withRoles(roles)
+    schema.bricks.events!.retired = true
+    expect(checkSchema(schema, statusRules)).toEqual(problems)
+  })
+
+  // Wrong behaviour caught: a role written without one of its lists is stored with a hole the server must guess; a
+  // site without roles gets a `roles` key and so a changed contract.
+  it('stores both lists of every role, and no key for a site without roles', () => {
+    const schema = serializeSchema(site({}, { roles: { kitchen: { label: 'Küche', alone: ['menu'] }, guest: { label: { de: 'Gast', en: 'Guest' } } } }))
+    expect(schema.roles).toEqual({ kitchen: { label: 'Küche', alone: ['menu'], withYes: [] }, guest: { label: { de: 'Gast', en: 'Guest' }, alone: [], withYes: [] } })
+    expect(checkSchema(schema, statusRules)).toEqual([])
+    expect('roles' in serializeSchema(site())).toBe(false)
+  })
+
+  // Wrong behaviour caught: a release that adds, removes or changes a role is refused as an unknown change, or goes
+  // through without a line in the plan.
+  it('a change of roles is allowed, with one line per role in the plan', () => {
+    const prod = withRoles({ kitchen: role(['menu']), service: role(['menu.soldOut']) })
+    const next = withRoles({ kitchen: role(['menu'], ['lunch']), host: role(['notices']) })
+    const diff = diffSchema(prod, next)
+    expect(diff.rejected).toEqual([])
+    expect(diff.changes.filter((c) => c.kind === 'roles').map((c) => [c.path, c.message])).toEqual([
+      ['roles.kitchen', 'Rolle „kitchen“ geändert.'],
+      ['roles.service', 'Rolle „service“ entfernt.'],
+      ['roles.host', 'Rolle „host“ hinzugefügt.'],
+    ])
+  })
+
+  // Wrong behaviour caught: a `brick.task` item does not win over its `brick` item, so "the menu alone, the price
+  // with a yes" lets the price go out directly (or the reverse makes every menu task wait); a task added to a brick
+  // later is not covered by the brick item; a retired brick or an unknown key still gives tasks (fail open).
+  it.each<[string, Record<string, unknown>, string, string[], string[]]>([
+    ['a brick gives every task of it', { kitchen: role(['lunch']) }, 'kitchen', ['lunch.thisWeek', 'lunch.nextWeek'], []],
+    ['a task item alone', { service: role(['menu.soldOut']) }, 'service', ['menu.soldOut'], []],
+    ['the brick alone, one task with a yes', { kitchen: role(['menu'], ['menu.price']) }, 'kitchen',
+      ['menu.soldOut', 'menu.edit', 'menu.price', 'menu.season', 'menu.add', 'menu.remove', 'menu.offer'], ['menu.price']],
+    ['the brick with a yes, one task alone', { kitchen: role(['menu.soldOut'], ['menu']) }, 'kitchen',
+      ['menu.soldOut', 'menu.edit', 'menu.price', 'menu.season', 'menu.add', 'menu.remove', 'menu.offer'], ['menu.edit', 'menu.price', 'menu.season', 'menu.add', 'menu.remove', 'menu.offer']],
+    ['a role with no item', { guest: role() }, 'guest', [], []],
+    ['a key the model does not have', { kitchen: role(['menu']) }, 'staff', [], []],
+    ['owner is no role key', { kitchen: role(['menu']) }, 'owner', [], []],
+    ['a retired brick gives nothing', { kitchen: role(['events', 'notices.add']) }, 'kitchen', ['notices.add'], []],
+  ])('roleTasks: %s', (_, roles, key, held, withYes) => {
+    const schema = withRoles(roles)
+    schema.bricks.events!.retired = true
+    expect(roleTasks(schema, key)).toEqual({ held, withYes })
+  })
+
+  it('roleTasks of a model without roles gives nothing', () => {
+    expect(roleTasks(base(), 'kitchen')).toEqual({ held: [], withYes: [] })
   })
 })
 

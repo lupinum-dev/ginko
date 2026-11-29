@@ -41,7 +41,7 @@ type Site<B, L extends string, E, P> = Omit<SiteInput, 'bricks' | 'locales' | 'p
 }
 
 /** The site keys that are written in another way than they are stored. */
-type Replaced = 'site' | 'platform' | 'pages' | 'bricks' | 'locales'
+type Replaced = 'site' | 'platform' | 'pages' | 'bricks' | 'locales' | 'roles'
 
 export interface StudioInput<K extends string = string> {
   /** The site's id on the platform: letters, digits and `-`. */
@@ -50,7 +50,16 @@ export interface StudioInput<K extends string = string> {
   url?: string
   /** The bricks the owner edits in the Studio, or `'all'`. Every other brick lives in files. */
   bricks: readonly K[] | 'all'
+  /**
+   * What a person with a role may do. An item is a brick (every task of it, also later ones) or one task
+   * (`'menu.price'`); a task's item wins over its brick's. `alone`: done directly; `withYes`: waits for a yes. A role
+   * with no item may only look. `owner`, `admin` and `staff` are no keys of it.
+   */
+  roles?: Record<string, { label: Label; alone?: readonly RoleItem<K>[]; withYes?: readonly RoleItem<K>[] }>
 }
+
+/** A role's item: a brick of the site, or one of its tasks (the task is checked when the site is checked). */
+export type RoleItem<K extends string> = K | `${K}.${string}`
 
 export function defineSite<
   const B extends Record<string, BrickDef>,
@@ -130,6 +139,7 @@ export function defineSite<
     // The stored form has an id for every site. A site without a Studio gets one from its name.
     site: studio?.id ?? slugOf(site.name),
     ...(studio?.url ? { platform: studio.url } : {}),
+    ...(studio?.roles ? { roles: studio.roles } : {}),
     pages: storedPages,
     bricks: compiled,
   }

@@ -1103,6 +1103,30 @@ export const compiled: Record<string, MessageTree> = {
    ],
    "pagesChanged": "Statische Seiten geändert.",
    "agentsChanged": "Prüfung für KI-Änderungen geändert.",
+   "roleAdded": [
+    "Rolle „",
+    [
+     "a",
+     "key"
+    ],
+    "“ hinzugefügt."
+   ],
+   "roleRemoved": [
+    "Rolle „",
+    [
+     "a",
+     "key"
+    ],
+    "“ entfernt."
+   ],
+   "roleChanged": [
+    "Rolle „",
+    [
+     "a",
+     "key"
+    ],
+    "“ geändert."
+   ],
    "tasksChanged": "Aufgaben geändert.",
    "retiredBack": [
     "„",
@@ -2660,6 +2684,30 @@ export const compiled: Record<string, MessageTree> = {
    ],
    "pagesChanged": "Static pages changed.",
    "agentsChanged": "Review for AI changes changed.",
+   "roleAdded": [
+    "Role “",
+    [
+     "a",
+     "key"
+    ],
+    "” added."
+   ],
+   "roleRemoved": [
+    "Role “",
+    [
+     "a",
+     "key"
+    ],
+    "” removed."
+   ],
+   "roleChanged": [
+    "Role “",
+    [
+     "a",
+     "key"
+    ],
+    "” changed."
+   ],
    "tasksChanged": "Tasks changed.",
    "retiredBack": [
     "“",
@@ -4219,6 +4267,30 @@ export const compiled: Record<string, MessageTree> = {
    ],
    "pagesChanged": "Las páginas estáticas han cambiado.",
    "agentsChanged": "Ha cambiado la revisión de los cambios de IA.",
+   "roleAdded": [
+    "Rol «",
+    [
+     "a",
+     "key"
+    ],
+    "» añadido."
+   ],
+   "roleRemoved": [
+    "Rol «",
+    [
+     "a",
+     "key"
+    ],
+    "» eliminado."
+   ],
+   "roleChanged": [
+    "Rol «",
+    [
+     "a",
+     "key"
+    ],
+    "» cambiado."
+   ],
    "tasksChanged": "Las tareas han cambiado.",
    "retiredBack": [
     "“",
@@ -5777,6 +5849,30 @@ export const compiled: Record<string, MessageTree> = {
    ],
    "pagesChanged": "Les pages statiques ont changé.",
    "agentsChanged": "La relecture des modifications par IA a changé.",
+   "roleAdded": [
+    "Rôle « ",
+    [
+     "a",
+     "key"
+    ],
+    " » ajouté."
+   ],
+   "roleRemoved": [
+    "Rôle « ",
+    [
+     "a",
+     "key"
+    ],
+    " » supprimé."
+   ],
+   "roleChanged": [
+    "Rôle « ",
+    [
+     "a",
+     "key"
+    ],
+    " » modifié."
+   ],
    "tasksChanged": "Les tâches ont changé.",
    "retiredBack": [
     "« ",
@@ -7336,6 +7432,30 @@ export const compiled: Record<string, MessageTree> = {
    ],
    "pagesChanged": "Le pagine statiche sono cambiate.",
    "agentsChanged": "La revisione delle modifiche dell’IA è cambiata.",
+   "roleAdded": [
+    "Ruolo «",
+    [
+     "a",
+     "key"
+    ],
+    "» aggiunto."
+   ],
+   "roleRemoved": [
+    "Ruolo «",
+    [
+     "a",
+     "key"
+    ],
+    "» rimosso."
+   ],
+   "roleChanged": [
+    "Ruolo «",
+    [
+     "a",
+     "key"
+    ],
+    "» modificato."
+   ],
    "tasksChanged": "Le attività sono cambiate.",
    "retiredBack": [
     "“",
@@ -9080,6 +9200,30 @@ export const compiled: Record<string, MessageTree> = {
    ],
    "pagesChanged": "تغيّرت الصفحات الثابتة.",
    "agentsChanged": "تغيّرت مراجعة تغييرات الذكاء الاصطناعي.",
+   "roleAdded": [
+    "أُضيف الدور „",
+    [
+     "a",
+     "key"
+    ],
+    "“."
+   ],
+   "roleRemoved": [
+    "أُزيل الدور „",
+    [
+     "a",
+     "key"
+    ],
+    "“."
+   ],
+   "roleChanged": [
+    "تغيّر الدور „",
+    [
+     "a",
+     "key"
+    ],
+    "“."
+   ],
    "tasksChanged": "تغيّرت المهام.",
    "retiredBack": [
     "تم إيقاف «",

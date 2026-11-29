@@ -68,6 +68,14 @@ export function diffSchema(prod: Schema, next: Schema): SchemaDiff {
   if (stableJson(prod.pages) !== stableJson(next.pages)) ok('pages', 'pages', msg('diff.pagesChanged'))
   // A policy, not a data contract: switching agent review on or off changes no stored shape (SPEC 17).
   if (stableJson((prod.agents ?? null) as Json) !== stableJson((next.agents ?? null) as Json)) ok('agents', 'agents', msg('diff.agentsChanged'))
+  // Who may do what changes no stored shape either; the server refuses a release that drops a role someone holds.
+  const before = prod.roles ?? {}
+  const after = next.roles ?? {}
+  for (const [key, role] of Object.entries(before)) {
+    if (!Object.hasOwn(after, key)) ok(`roles.${key}`, 'roles', msg('diff.roleRemoved', { key }))
+    else if (stableJson(role as unknown as Json) !== stableJson(after[key] as unknown as Json)) ok(`roles.${key}`, 'roles', msg('diff.roleChanged', { key }))
+  }
+  for (const key of Object.keys(after)) if (!Object.hasOwn(before, key)) ok(`roles.${key}`, 'roles', msg('diff.roleAdded', { key }))
 
   for (const [path, rule] of Object.entries(prod.retired)) {
     const now = next.retired[path]
