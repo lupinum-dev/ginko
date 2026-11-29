@@ -45,6 +45,8 @@ const WAITING: WaitRow[] = [
   { id: 'review', kind: 'review', lines: [{ text: '2 changes wait for your yes' }], action: { label: 'Review', to: '/dev/ui' } },
   { id: 'rejected', kind: 'rejected', lines: [{ text: 'Wiener Schnitzel: new price' }, { text: 'The owner said no: “the price list changes in January”', warn: true }], action: { label: 'Fix', run: () => {} } },
   { id: 'due', kind: 'due', lines: [{ text: 'Events: 2 entries without a picture' }], action: { label: 'Add an event', run: () => {} } },
+  // A long task name a site defines (40 characters): the button wraps inside the row (slice 5, F2).
+  { id: 'unsaved', kind: 'unsaved', lines: [{ text: 'Lunch menu: this week, not saved yet' }], action: { label: 'Send this week\'s lunch menu to the owner', run: () => {} } },
 ]
 </script>
 

@@ -12,6 +12,7 @@ import { Skeleton } from '@studio/components/ui/skeleton'
 import type { HeldView, Section, View } from '../../composables/useTodayAreas'
 import type { Task } from '../../utils/content'
 import { shownLabel } from '../../utils/labels'
+import { GROW_DEFAULT, GROW_SM } from '../../utils/todayButton'
 import TodayRows from './TodayRows.vue'
 import { TODAY } from './context'
 
@@ -30,11 +31,6 @@ const label = (task: Task) => shownLabel(task.label, ctx.main)
 const area = computed(() => shownLabel(props.sec.brick.label, ctx.main))
 const main = computed(() => props.view.split.buttons[0])
 const others = computed(() => props.view.split.buttons.slice(1))
-// A Today button grows with its label: a label of two or three lines (a narrow column, a long word, a touch screen's
-// larger text) wraps inside it, never out of it (round Q-20). The button's own height becomes its least height.
-const GROW = 'h-auto pointer-coarse:h-auto whitespace-normal py-1.5 leading-[18px]'
-const GROW_DEFAULT = `${GROW} min-h-9 pointer-coarse:min-h-11`
-const GROW_SM = `${GROW} min-h-8 pointer-coarse:min-h-11`
 const hasState = computed(() => {
   const v = props.view
   return !!(v.status || v.statusPending || v.held.length || v.waiting.length || v.rejected.length)

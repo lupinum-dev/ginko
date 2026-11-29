@@ -8,6 +8,7 @@ import { computed, nextTick, ref } from 'vue'
 import { CircleAlertIcon } from '@lucide/vue'
 import { Button } from '@studio/components/ui/button'
 import { Skeleton } from '@studio/components/ui/skeleton'
+import { GROW_SM } from '../../utils/todayButton'
 
 export interface WaitRow {
   id: string
@@ -59,14 +60,14 @@ const reload = () => reloadNuxtApp({ force: true })
           <div class="grid min-w-0 gap-0.5">
             <p v-for="(line, n) in row.lines" :id="n === 0 ? `w-${row.id}` : undefined" :key="n" class="[overflow-wrap:anywhere]" :class="n === 0 ? 'font-medium min-[900px]:text-sm' : line.warn ? 'text-[13px] font-medium text-warning' : 'text-[13px] text-muted-foreground'">{{ line.text }}</p>
           </div>
-          <Button v-if="row.action.to" as-child :variant="variant(i)" size="sm" class="justify-self-start max-[639px]:min-h-12">
+          <Button v-if="row.action.to" as-child :variant="variant(i)" size="sm" :class="GROW_SM" class="justify-self-start max-[639px]:min-h-12">
             <NuxtLink :to="row.action.to" :aria-describedby="`w-${row.id}`">{{ row.action.label }}</NuxtLink>
           </Button>
-          <Button v-else type="button" :variant="variant(i)" size="sm" class="justify-self-start max-[639px]:min-h-12" :aria-describedby="`w-${row.id}`" @click="row.action.run?.()">{{ row.action.label }}</Button>
+          <Button v-else type="button" :variant="variant(i)" size="sm" :class="GROW_SM" class="justify-self-start max-[639px]:min-h-12" :aria-describedby="`w-${row.id}`" @click="row.action.run?.()">{{ row.action.label }}</Button>
         </li>
         <li v-if="drafts" :class="rowClass" data-test="own-drafts">
           <p id="w-own-drafts" class="font-medium [overflow-wrap:anywhere] min-[900px]:text-sm">{{ drafts }}</p>
-          <Button type="button" :variant="rows.length ? 'outline' : 'default'" size="sm" class="justify-self-start max-[639px]:min-h-12" aria-controls="own-drafts-rows" :aria-expanded="draftsOpen ? 'true' : 'false'" aria-describedby="w-own-drafts" @click="draftsOpen = !draftsOpen">
+          <Button type="button" :variant="rows.length ? 'outline' : 'default'" size="sm" :class="GROW_SM" class="justify-self-start max-[639px]:min-h-12" aria-controls="own-drafts-rows" :aria-expanded="draftsOpen ? 'true' : 'false'" aria-describedby="w-own-drafts" @click="draftsOpen = !draftsOpen">
             {{ draftsOpen ? t('today.drafts.hide') : t('today.drafts.show') }}
           </Button>
           <div v-if="draftsOpen" id="own-drafts-rows" class="grid gap-3 min-[640px]:col-span-2"><slot /></div>
