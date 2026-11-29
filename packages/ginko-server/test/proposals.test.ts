@@ -548,7 +548,7 @@ describe('the author follows up on their own proposal', () => {
 })
 
 describe('reading', () => {
-  it('approvers see every proposal, authors only their own; get returns before and after per field; count is "Zu prüfen"', async () => {
+  it('approvers see every proposal, authors only their own; get returns before and after per field; count is what waits for this person\'s yes', async () => {
     const s = await approvalSetup()
     const { proposal } = (await s.cookPrice(s.saibling, 1450)) as Proposed
     await s.t.run((ctx) => ctx.db.insert('proposals', {
@@ -559,7 +559,7 @@ describe('reading', () => {
     expect((await s.as.cook.query(api.proposals.list, { site: 'restaurant', paginationOpts: firstPage })).page.map((p) => p.sentence)).toEqual(['Preis von „Gebeizter Saibling“ geändert'])
     expect((await s.as.owner.query(api.proposals.list, { site: 'restaurant', status: 'applied', paginationOpts: firstPage })).page).toEqual([])
     expect(await s.as.owner.query(api.proposals.count, { site: 'restaurant' })).toBe(2)
-    expect(await s.as.cook.query(api.proposals.count, { site: 'restaurant' })).toBe(1)
+    expect(await s.as.cook.query(api.proposals.count, { site: 'restaurant' })).toBe(0)
 
     const detail = await s.as.owner.query(api.proposals.get, { site: 'restaurant', proposal })
     expect(detail).toMatchObject({ diff: [{ field: 'price', before: { amount: 1350 }, after: { amount: 1450 } }], conflict: null, canDecide: true })

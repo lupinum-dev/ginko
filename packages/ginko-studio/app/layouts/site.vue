@@ -79,8 +79,9 @@ const mounted = ref(false)
 onMounted(() => { mounted.value = true })
 const viewUrl = computed(() => data.value && (mounted.value ? siteOrigin(data.value.site) : data.value.site.url))
 const manager = computed(() => data.value?.role === 'owner' || data.value?.role === 'admin')
-// Approvers see how many changes wait for them (UI.md 10.2); hidden at zero, so a solo owner sees nothing new.
-const { data: toReview } = useConvexQuery(api.proposals.count, () => (manager.value ? { site: slug.value } : 'skip'))
+// How many requests wait for this person's yes (UI.md 10.2); the server decides who may decide. Hidden at zero, so a
+// solo owner sees nothing new. Read once the site is known, as before: the server render does not know the person.
+const { data: toReview } = useConvexQuery(api.proposals.count, () => (data.value ? { site: slug.value } : 'skip'))
 // ⌘K / Ctrl+K opens the command palette on every page of the site (UI.md 10.6).
 const paletteOpen = ref(false)
 const apple = ref(true)
@@ -105,7 +106,7 @@ const links = computed<SiteLink[]>(() => [
   { to: `${base.value}/all`, label: t('nav.all'), icon: FileTextIcon },
   // Every member: what waits, what is planned, what is done (slice 4, B3). Third, so phones have it as a tab; the count of
   // waiting requests is for owners and admins, who answer them.
-  { to: `${base.value}/changes`, label: t('nav.changes'), icon: HistoryIcon, count: (manager.value && toReview.value) || undefined },
+  { to: `${base.value}/changes`, label: t('nav.changes'), icon: HistoryIcon, count: toReview.value || undefined },
   { to: `${base.value}/files`, label: t('nav.files'), icon: ImageIcon },
   // Every member: owners and admins manage the team there, a person with a role reads their role and who says yes.
   { to: `${base.value}/team`, label: t('nav.team'), icon: UsersIcon },

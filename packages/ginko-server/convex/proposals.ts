@@ -253,10 +253,11 @@ async function inboxRow(ctx: QueryCtx, p: Doc<'proposals'>, actor: Actor, names:
   return { ...(await summary(p, actor, names)), conflict: conflict?.reason ?? null, conflictMsg: conflict?.msg ?? null }
 }
 
-/** Open proposals this person has to look at: for an approver all of the site, for an author their own. */
+/** Open requests that wait for this person's yes: none for a person who may not decide, and never their own. */
 async function openCount(ctx: QueryCtx, actor: Actor): Promise<number> {
+  if (!isApprover(actor)) return 0
   const open = await ctx.db.query('proposals').withIndex('by_site_status', (q) => q.eq('site', actor.site._id).eq('status', 'open')).collect()
-  return open.filter((p) => isApprover(actor) || p.author === actor.user.id).length
+  return open.filter((p) => !isOwnProposal(actor, p)).length
 }
 
 /**
@@ -398,7 +399,7 @@ export const ownFor = query({
   },
 })
 
-/** "Zu prüfen (n)": open proposals a signed-in approver has to look at; for authors their own open ones. */
+/** The count on "Änderungen" (UI.md 10.2): open requests that wait for the signed-in person's yes, by `isApprover`. */
 export const count = query({
   args: { site: v.string() },
   handler: async (ctx, args): Promise<number> => {
