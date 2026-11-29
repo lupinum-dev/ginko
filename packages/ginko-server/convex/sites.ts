@@ -139,8 +139,6 @@ export const meta = query({
         /** Whether the trash holds removed entries (Alles bearbeiten links to it). From the trash's byte counter, so no read of the trash; removed entries of retired bricks count too. */
         hasTrash: (site.trashBytes ?? 0) > 0,
         release: site.release,
-        /** The site setting for agent review (SPEC 17); null: the config's `agents.review` decides. */
-        agentReview: site.agentReview ?? null,
         /** When the live site last proved it shows the current revision (an urgent refresh that every page confirmed); null: never. */
         lastRefreshAt: site.lastRefreshAt ?? null,
         /** Whether the site has a site token (`refreshToken`); the token itself is never returned. */
@@ -154,17 +152,6 @@ export const meta = query({
       grants: actor.grants,
       withYes: actor.withYes,
     }
-  },
-})
-
-/** Switches review of agent writes for the whole site (SPEC 17); `null` hands the decision back to the config. Owners and admins only. */
-export const setAgentReview = mutation({
-  args: { site: v.string(), review: v.union(v.boolean(), v.null()) },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    if (actor.role === 'staff') fail('FORBIDDEN', 'errors.ownersOnly')
-    await ctx.db.patch(actor.site._id, { agentReview: args.review ?? undefined })
-    return { review: args.review }
   },
 })
 

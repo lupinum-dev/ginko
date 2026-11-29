@@ -245,3 +245,23 @@ Rules for a new migration:
   3. Remove `oldGrants` from `convex/schema.ts`. Convex refuses this deploy while any row still has the field.
 - **Removal condition:** step 2 has run on every deployment (checkpoint 6).
 - **Tracking issue:** none yet.
+
+## The assistant's review switch moves to each key (`2026-11-29-key-review`, D145)
+
+- **Why:** whether an assistant key's writes wait for a yes was decided by the key, then the site (`sites.agentReview`),
+  then `agents.review` of the site file. Now the key's own switch decides alone, and a new key has it on. Keys stored
+  before have no value, and site rows and stored models may still hold the old settings.
+- **Introduced:** 29 November 2026 (checkpoint 4, slice 2).
+- **Compatibility code:**
+  - `convex/lib/policy.ts` `oldReview`: a key without a value reads what held before, until the migration gives it
+    that value (`agent:migrateKeyReview`, which also unsets `sites.agentReview`).
+  - `convex/schema.ts`: `agentKeys.review` and `sites.agentReview` are optional.
+  - core `SCHEMA_KEYS` keeps `agents`: a stored model may still hold `agents.review`, so the site's next release drops
+    it without a refused diff; `checkSchema` refuses it in a new model.
+- **Dependents:** every deployment with assistant keys or a site setting from before the introduction date.
+- **Steps:**
+  1. Deploy this code; the list runs `2026-11-29-key-review` (one page).
+  2. Contract step (next major): make `agentKeys.review` required, remove `sites.agentReview` and `oldReview`, and
+     remove `agents` from `SCHEMA_KEYS` once every stored model has had a release since.
+- **Removal condition:** the next major version, with step 2.
+- **Tracking issue:** none yet.

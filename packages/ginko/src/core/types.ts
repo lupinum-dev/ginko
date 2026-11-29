@@ -362,8 +362,6 @@ export interface Schema {
   retired: Record<string, RetiredRule>
   /** Markdown components of `page` texts (components.ts). Absent: any tag except the blocked ones, with the global attributes only (attributeProblem). */
   components?: ComponentRegistry
-  /** Default for the agent door (SPEC 17): `review: true` makes every agent write a proposal. */
-  agents?: { review?: boolean }
   /** What a person with a role may do (`studio.roles` of the site file); absent when the site has none. */
   roles?: Record<string, Role>
 }

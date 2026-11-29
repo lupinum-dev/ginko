@@ -22,7 +22,8 @@ import { builderTools, BUILDER_TOOLS, DRY_RUN, FROM, IMPORT_MAX, isBuilder, sugg
 import type { Data } from './lib/content'
 import { leafStatus } from './lib/translation'
 import { historyText, type HistoryMsg } from './lib/history'
-import { effectiveReview } from './lib/policy'
+import { effectiveReview, oldReview } from './lib/policy'
+import { advance, stepArgs } from './lib/migrations'
 import { secret } from './release'
 import { normalizeEmail } from './members'
 import { prefillAs } from './tasks'
@@ -45,7 +46,7 @@ export const createKey = mutation({
     const own = await ctx.db.query('agentKeys').withIndex('by_site_user', (q) => q.eq('site', actor.site._id).eq('user', actor.user.id)).collect()
     if (own.filter((k) => !k.revokedAt).length >= KEYS_PER_PERSON) fail('INVALID', 'errors.keyLimitReached', { keysPerPerson: KEYS_PER_PERSON })
     const key = `ginko_agent_${secret()}`
-    const id = await ctx.db.insert('agentKeys', { site: actor.site._id, user: actor.user.id, hash: sha256(key), label, createdAt: Date.now() })
+    const id = await ctx.db.insert('agentKeys', { site: actor.site._id, user: actor.user.id, hash: sha256(key), label, createdAt: Date.now(), review: true })
     return { id, key }
   },
 })
@@ -58,8 +59,8 @@ export const keys = query({
     const rows = await ctx.db.query('agentKeys').withIndex('by_site_user', (q) => q.eq('site', actor.site._id).eq('user', actor.user.id)).order('desc').collect()
     return rows.map((k) => ({
       id: k._id, label: k.label, createdAt: k.createdAt, lastUsedAt: k.lastUsedAt ?? null, revokedAt: k.revokedAt ?? null,
-      /** The key's own setting (null: the site decides) and what that makes of it now (SPEC 17). */
-      review: k.review ?? null, reviewEffective: effectiveReview(k, actor.site),
+      /** Whether the key's writes wait for a yes (its switch, D145). */
+      review: effectiveReview(k, actor.site),
     }))
   },
 })
@@ -78,21 +79,21 @@ export const revokeKey = mutation({
 })
 
 /**
- * Sets whether this key's writes are proposals (SPEC 17); `null` hands the decision back to the site.
- * The key's person and owners/admins may switch it on. Only owners and admins may switch it off or
- * clear it: otherwise staff could lift the site's review for their own key.
+ * Sets whether this key's writes are proposals (SPEC 17, D145): the key's own switch, on for a new key.
+ * The key's person and owners/admins may switch it on. Only owners and admins may switch it off:
+ * otherwise staff could lift the review of their own key.
  */
 export const setKeyReview = mutation({
-  args: { site: v.string(), key: v.string(), review: v.union(v.boolean(), v.null()) },
+  args: { site: v.string(), key: v.string(), review: v.boolean() },
   handler: async (ctx, args) => {
     const actor = await actorFor(ctx, args.site)
     const id = ctx.db.normalizeId('agentKeys', args.key)
     const row = id ? await ctx.db.get(id) : null
     const approver = actor.role !== 'staff'
     if (!row || row.site !== actor.site._id || (row.user !== actor.user.id && !approver)) fail('NOT_FOUND', 'errors.keyNotFound')
-    if (args.review !== true && !approver) fail('FORBIDDEN', 'errors.onlyOwnersCanDisableReview')
-    await ctx.db.patch(row._id, { review: args.review ?? undefined })
-    return { id: row._id, review: args.review, reviewEffective: effectiveReview({ review: args.review ?? undefined }, actor.site) }
+    if (!args.review && !approver) fail('FORBIDDEN', 'errors.onlyOwnersCanDisableReview')
+    await ctx.db.patch(row._id, { review: args.review })
+    return { id: row._id, review: args.review }
   },
 })
 
@@ -847,5 +848,26 @@ export const devKey = internalMutation({
     }
     // A revoked key stays revoked, and a key of another site or person stays theirs: the CLI makes a new one.
     return key.site === site._id && key.user === id && !key.revokedAt ? { ok: true } : { ok: false, reason: 'taken' }
+  },
+})
+
+/**
+ * Migration `2026-11-29-key-review` (D145, ruling 8): every key stored before the switch was on the key gets the value
+ * that held for it (`oldReview`), then the site rows lose their own setting. One page: a deployment has few keys.
+ */
+export const migrateKeyReview = internalMutation({
+  args: stepArgs,
+  handler: async (ctx, args): Promise<null> => {
+    const sites = new Map<string, Doc<'sites'> | null>()
+    for (const key of await ctx.db.query('agentKeys').collect()) {
+      if (key.review !== undefined) continue
+      if (!sites.has(key.site)) sites.set(key.site, await ctx.db.get(key.site))
+      const site = sites.get(key.site)
+      await ctx.db.patch(key._id, { review: site ? oldReview(site) : true })
+    }
+    for (const site of await ctx.db.query('sites').collect()) {
+      if (site.agentReview !== undefined) await ctx.db.patch(site._id, { agentReview: undefined })
+    }
+    return advance(ctx, args.run, null)
   },
 })

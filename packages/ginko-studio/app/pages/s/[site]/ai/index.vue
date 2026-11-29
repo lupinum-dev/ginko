@@ -132,7 +132,7 @@ async function revoke(id: string) {
                   <p class="text-[13px] text-muted-foreground tabular-nums">
                     {{ t('site.keys.createdAt', { when: when(k.createdAt) }) }}<template v-if="k.revokedAt">{{ t('site.ai.revokedAt', { when: when(k.revokedAt) }) }}</template><template v-else>{{ k.lastUsedAt ? t('site.keys.lastUsedAt', { when: when(k.lastUsedAt) }) : t('site.keys.neverUsed') }}</template>
                   </p>
-                  <p v-if="!k.revokedAt" class="text-[13px] text-muted-foreground">{{ reviewText(k.reviewEffective) }}</p>
+                  <p v-if="!k.revokedAt" class="text-[13px] text-muted-foreground">{{ reviewText(k.review) }}</p>
                 </div>
                 <Button v-if="!k.revokedAt && confirming !== k.id" type="button" variant="ghost" size="sm" class="-my-1 -mr-2 flex-none text-destructive hover:text-destructive" @click="confirming = k.id">{{ t('site.keys.revoke') }}</Button>
               </div>

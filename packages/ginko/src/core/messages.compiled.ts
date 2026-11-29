@@ -1102,7 +1102,6 @@ export const compiled: Record<string, MessageTree> = {
     " geändert."
    ],
    "pagesChanged": "Statische Seiten geändert.",
-   "agentsChanged": "Prüfung für KI-Änderungen geändert.",
    "roleAdded": [
     "Rolle „",
     [
@@ -2710,7 +2709,6 @@ export const compiled: Record<string, MessageTree> = {
     " changed."
    ],
    "pagesChanged": "Static pages changed.",
-   "agentsChanged": "Review for AI changes changed.",
    "roleAdded": [
     "Role “",
     [
@@ -4320,7 +4318,6 @@ export const compiled: Record<string, MessageTree> = {
     " ha cambiado."
    ],
    "pagesChanged": "Las páginas estáticas han cambiado.",
-   "agentsChanged": "Ha cambiado la revisión de los cambios de IA.",
    "roleAdded": [
     "Rol «",
     [
@@ -5929,7 +5926,6 @@ export const compiled: Record<string, MessageTree> = {
     " a changé."
    ],
    "pagesChanged": "Les pages statiques ont changé.",
-   "agentsChanged": "La relecture des modifications par IA a changé.",
    "roleAdded": [
     "Rôle « ",
     [
@@ -7539,7 +7535,6 @@ export const compiled: Record<string, MessageTree> = {
     " è cambiato."
    ],
    "pagesChanged": "Le pagine statiche sono cambiate.",
-   "agentsChanged": "La revisione delle modifiche dell’IA è cambiata.",
    "roleAdded": [
     "Ruolo «",
     [
@@ -9334,7 +9329,6 @@ export const compiled: Record<string, MessageTree> = {
     "."
    ],
    "pagesChanged": "تغيّرت الصفحات الثابتة.",
-   "agentsChanged": "تغيّرت مراجعة تغييرات الذكاء الاصطناعي.",
    "roleAdded": [
     "أُضيف الدور „",
     [

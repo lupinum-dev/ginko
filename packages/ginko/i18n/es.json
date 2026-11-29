@@ -160,7 +160,6 @@
     "timezoneChanged": "La zona horaria no se puede cambiar.",
     "valueChanged": "{name} ha cambiado.",
     "pagesChanged": "Las páginas estáticas han cambiado.",
-    "agentsChanged": "Ha cambiado la revisión de los cambios de IA.",
     "roleAdded": "Rol «{key}» añadido.",
     "roleRemoved": "Rol «{key}» eliminado.",
     "roleChanged": "Rol «{key}» cambiado.",

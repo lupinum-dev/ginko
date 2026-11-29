@@ -25,8 +25,11 @@ async function call(s: Setup, key: string, name: string, args: Record<string, un
   return { text: answer.content[0]!.text, data, isError: answer.isError }
 }
 
-async function keyOf(s: Setup, person: 'owner' | 'cook') {
-  return (await s.as[person].mutation(api.agent.createKey, { site: 'restaurant', label: 'Claude Code' })).key
+/** A key of `person`; its switch off unless `review` (a new key has it on, D145), so writes go online as the person's own. */
+async function keyOf(s: Setup, person: 'owner' | 'cook', review = false) {
+  const made = await s.as[person].mutation(api.agent.createKey, { site: 'restaurant', label: 'Claude Code' })
+  if (!review) await s.t.run((ctx) => ctx.db.patch(made.id, { review: false }))
+  return made.key
 }
 
 async function notices(s: Setup) {
@@ -410,8 +413,7 @@ describe('agent door: tool catalog', () => {
     const entry = s.entries['menu-schnitzel']!
     const first = await saveOwner(s, entry, { price: { amount: 2300 } }, 1)
     await saveOwner(s, entry, { price: { amount: 2500 } }, first.rev)
-    await s.t.run((ctx) => ctx.db.patch(s.site, { agentReview: true }))
-    const key = await keyOf(s, 'owner')
+    const key = await keyOf(s, 'owner', true)
     expect((await call(s, key, 'ginko_overview')).data.hint).toBe('Changes made with this key wait for approval.')
 
     // Wrong behaviour caught: the agent saw the old values but not what ginko_revert would change, as the Studio does.
@@ -443,8 +445,7 @@ describe('agent door: tool catalog', () => {
     const s = await setup()
     const entry = s.entries['menu-schnitzel']!
     const saved = await saveOwner(s, entry, { price: { amount: 2500 } }, 1)
-    await s.t.run((ctx) => ctx.db.patch(s.site, { agentReview: true }))
-    const undone = await call(s, await keyOf(s, 'owner'), 'ginko_undo', { change: saved.change })
+    const undone = await call(s, await keyOf(s, 'owner', true), 'ginko_undo', { change: saved.change })
     expect(undone).toMatchObject({ isError: true, text: expect.stringContaining('ginko_revert') })
     expect((await entryRow(s, entry))!.data.price).toEqual({ amount: 2500 })
   })
@@ -453,8 +454,7 @@ describe('agent door: tool catalog', () => {
   // bearbeiten"; the price proposal was gone and nobody was told. A later call on the same field still replaces it.
   it('with review on, two edits of one dish with different fields both wait; the same field again replaces its proposal', async () => {
     const s = await setup()
-    await s.t.run((ctx) => ctx.db.patch(s.site, { agentReview: true }))
-    const key = await keyOf(s, 'owner')
+    const key = await keyOf(s, 'owner', true)
     const entry = s.entries['menu-saibling']!
     const statuses = async () => (await s.t.run((ctx) => ctx.db.query('proposals').collect())).map((p) => p.status)
     await call(s, key, 'task_menu_edit', { publish: true, entry, price: 25 })
@@ -563,8 +563,7 @@ describe('agent door: builder tools (owners and admins)', () => {
   // Wrong behaviour caught: with review on, the import said "Saved" while nothing was on the website yet.
   it('ginko_import with review on says the items wait for approval, in the dry run too', async () => {
     const s = await setup()
-    await s.t.run((ctx) => ctx.db.patch(s.site, { agentReview: true }))
-    const key = await keyOf(s, 'owner')
+    const key = await keyOf(s, 'owner', true)
     const items = [{ brick: 'menu', entry: s.entries['menu-schnitzel'], fields: { description: 'Neu' }, publish: true }, { brick: 'notices', fields: { text: 'Ruhetag', until: '2099-01-01' }, publish: true }]
     expect((await call(s, key, 'ginko_import', { items, dry_run: true })).text).toBe('Dry run: all 2 items would become proposals that wait for approval. Nothing was saved.')
     const done = await call(s, key, 'ginko_import', { items })

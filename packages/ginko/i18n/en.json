@@ -160,7 +160,6 @@
     "timezoneChanged": "The time zone cannot be changed.",
     "valueChanged": "{name} changed.",
     "pagesChanged": "Static pages changed.",
-    "agentsChanged": "Review for AI changes changed.",
     "roleAdded": "Role “{key}” added.",
     "roleRemoved": "Role “{key}” removed.",
     "roleChanged": "Role “{key}” changed.",

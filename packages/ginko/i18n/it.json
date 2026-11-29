@@ -160,7 +160,6 @@
     "timezoneChanged": "Il fuso orario non può essere modificato.",
     "valueChanged": "{name} è cambiato.",
     "pagesChanged": "Le pagine statiche sono cambiate.",
-    "agentsChanged": "La revisione delle modifiche dell’IA è cambiata.",
     "roleAdded": "Ruolo «{key}» aggiunto.",
     "roleRemoved": "Ruolo «{key}» rimosso.",
     "roleChanged": "Ruolo «{key}» modificato.",

@@ -607,31 +607,25 @@ describe('approvals (SPEC 17)', () => {
     ...over,
   })
 
-  it('needsApproval and agents.review survive serializeSchema', () => {
-    const schema = serializeSchema(withTasks(true, { agents: { review: true, description: 'Karte' } }))
+  it('needsApproval survives serializeSchema; the agents text stays out of the stored model', () => {
+    const schema = serializeSchema(withTasks(true, { agents: { description: 'Karte' } }))
     expect(schema.bricks.menu!.tasks).toEqual([{ id: 'add', label: 'Gericht hinzufügen', kind: 'create', needsApproval: true }])
-    expect(schema.agents).toEqual({ review: true })
+    expect('agents' in schema).toBe(false)
     expect(checkSchema(schema, statusRules)).toEqual([])
-  })
-
-  it('a schema without the flags has no agents key', () => {
-    expect('agents' in serializeSchema(site())).toBe(false)
   })
 
   it('a non-boolean needsApproval is reported with its path', () => {
     expect(problemsOf(withTasks('yes'))).toEqual(['menu.add: needsApproval must be true or false.'])
   })
 
-  it.each([['yes', ['agents.review must be true or false.']], [undefined, []]])('agents.review %j', (review, expected) => {
-    const s = serializeSchema(site())
-    ;(s as unknown as Record<string, unknown>).agents = { review }
-    expect(checkSchema(s, statusRules)).toEqual(expected)
-  })
-
-  it('an unknown agents property is refused', () => {
-    const s = serializeSchema(site())
-    ;(s as unknown as Record<string, unknown>).agents = { review: true, speed: 1 }
-    expect(checkSchema(s, statusRules)).toEqual(['agents: unknown property “speed”.'])
+  // Ruling 8 (D145): the switch is on each assistant key. Wrong behaviour caught: a site file that still sets
+  // agents.review is accepted, and its author believes every assistant write waits for a yes.
+  it('the site file and a new model (an older package) refuse agents.review and say where the switch is now', () => {
+    const gone = 'agents.review is gone: each assistant key has its own switch in the Studio, and a new key waits for a yes. Remove agents.review.'
+    expect(checkSite(withTasks(undefined, { agents: { review: true } } as Partial<SiteInput>), statusRules)).toEqual([gone])
+    const old = serializeSchema(site()) as Schema & { agents?: unknown }
+    old.agents = { review: true }
+    expect(checkSchema(old, statusRules)).toEqual([gone])
   })
 })
 

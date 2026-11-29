@@ -25,7 +25,7 @@ const bricks: [string, { tasks: Task[] }][] = [
   ['posts', { tasks: [task('write', 'create', 'Beitrag schreiben')] }],
   ['faq', { tasks: [task('add', 'create', 'Frage hinzufügen')] }],
 ]
-const key = (id: string, reviewEffective: boolean) => ({ id, label: id, createdAt: Date.UTC(2026, 9, 1), lastUsedAt: null, revokedAt: null, review: null, reviewEffective })
+const key = (id: string, review: boolean) => ({ id, label: id, createdAt: Date.UTC(2026, 9, 1), lastUsedAt: null, revokedAt: null, review })
 
 // Wrong behaviour caught: an agency site read "zum Beispiel „Setz Heute ausgebucht“ oder „Trag das Mittagsmenü vom
 // Foto ein“", and nothing said whether the assistant's changes need approval; a cook whose lunch menu needs approval

@@ -19,9 +19,18 @@ const PROPOSAL_BYTES = 900 * 1024
 /** Open proposals per site; more than this is a flood, not a review queue. */
 export const OPEN_MAX = 200
 
-/** Whether agent writes of this key are proposals: the key's own setting, then the site's, then `agents.review` of the config, then off. */
+/**
+ * Whether agent writes of this key are proposals: the key's own switch (D145, ruling 8; a new key has it on). A key
+ * stored before the switch has none until the migration `2026-11-29-key-review` gives it `oldReview`, so until then it
+ * reads that value (internals/migrations.md).
+ */
 export function effectiveReview(key: Pick<Doc<'agentKeys'>, 'review'> | null, site: Pick<Doc<'sites'>, 'agentReview' | 'schema'>): boolean {
-  return key?.review ?? site.agentReview ?? (site.schema as Schema).agents?.review ?? false
+  return key?.review ?? oldReview(site)
+}
+
+/** Temporary (internals/migrations.md): what held before the switch was on the key, the site's setting, then `agents.review` of the stored model, then off. */
+export function oldReview(site: Pick<Doc<'sites'>, 'agentReview' | 'schema'>): boolean {
+  return site.agentReview ?? (site.schema as { agents?: { review?: boolean } }).agents?.review ?? false
 }
 
 /** Whether a held task waits for a yes: it is under the role's `withYes` (D145). */

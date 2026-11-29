@@ -23,7 +23,7 @@ const LINK_HEADS = new Set(['page', 'file'])
 const UNSAFE_PATH = /\.\.|\/\/|[?#]/
 
 // The serialized schema grammar. Unknown properties are rejected here and in diffSchema (deny by default).
-export const SCHEMA_KEYS = new Set(['format', 'site', 'name', 'url', 'timeZone', 'locales', 'languages', 'currency', 'week', 'holidays', 'pages', 'bricks', 'migrations', 'retired', 'components', 'agents', 'roles'])
+export const SCHEMA_KEYS = new Set(['format', 'site', 'name', 'url', 'timeZone', 'locales', 'languages', 'currency', 'week', 'holidays', 'pages', 'bricks', 'migrations', 'retired', 'components', 'roles', 'agents'])
 export const COMPONENT_KEYS = new Set(['kind', 'label', 'describe', 'props', 'slots', 'children', 'parents', 'editor', 'open'])
 // `drafts` is no option since 0.13 (every collection keeps changes until they are published), but schemas released
 // before carry it: it stays known, so they still pass checkSchema and diffSchema, and nothing reads it.
@@ -80,7 +80,6 @@ export function serializeSchema(site: SiteInput): Schema {
     migrations,
     retired,
     ...withComponents(site),
-    ...(site.agents?.review !== undefined ? { agents: { review: site.agents.review } } : {}),
     // Both lists of every role are stored, so no reader guesses a missing one.
     ...(site.roles && Object.keys(site.roles).length
       ? { roles: Object.fromEntries(Object.entries(site.roles).map(([key, role]) => [key, { label: role.label, alone: [...(role.alone ?? [])], withYes: [...(role.withYes ?? [])] }])) }
@@ -337,6 +336,8 @@ export function mainLocale(schema: Pick<Schema, 'locales'>): Locale {
   return schema.locales[0]!
 }
 
+const AGENTS_REVIEW_GONE = 'agents.review is gone: each assistant key has its own switch in the Studio, and a new key waits for a yes. Remove agents.review.'
+
 // The top-level keys of a site config, typed against `SiteInput`: a new or renamed key fails the type check here.
 const SITE_KEYS = {
   site: true, name: true, url: true, platform: true, timeZone: true, locales: true, languages: true, week: true, currency: true,
@@ -360,6 +361,8 @@ export function checkSite(site: SiteInput, rules: StatusRules, given?: Schema): 
   const schema = given ?? serializeSchema(site)
   // A typo in a top-level key (`redirect`) would otherwise change nothing, silently.
   const problems = Object.keys(site).filter((key) => !Object.hasOwn(SITE_KEYS, key)).map((key) => `Unknown key “${key}”. Known keys: ${Object.keys(SITE_KEYS).join(', ')}.`)
+  // The switch moved to each assistant key (D145): a site file that still sets it would expect a review nobody does.
+  if ((site.agents as { review?: unknown } | undefined)?.review !== undefined) problems.push(AGENTS_REVIEW_GONE)
   if (site.country !== undefined && !/^[A-Z]{2}$/.test(String(site.country))) problems.push(`country: invalid country “${String(site.country)}” (expected an ISO 3166-1 code such as “AT” or “DE”).`)
   if (site.calendar !== undefined && typeof site.calendar !== 'function' && !CALENDAR_NAMES.includes(site.calendar)) {
     problems.push(`calendar: unknown calendar “${String(site.calendar)}” (expected AT, DE, SG, none or a function (year) => holidays).`)
@@ -595,13 +598,9 @@ function schemaProblems(schema: Schema, rules: StatusRules): string[] {
       problems.push(`retired: required field “${path}” needs from or value, not drop.`)
     }
   }
-  if (schema.agents !== undefined) {
-    if (typeof schema.agents !== 'object' || schema.agents === null || Array.isArray(schema.agents)) problems.push('agents must be an object.')
-    else {
-      unknown('agents', schema.agents, new Set(['review']))
-      if (schema.agents.review !== undefined && typeof schema.agents.review !== 'boolean') problems.push('agents.review must be true or false.')
-    }
-  }
+  // `agents.review` moved to each assistant key (D145). A stored model may still hold it, so the key stays known and a
+  // release drops it without a diff line; a new model refuses it (internals/migrations.md).
+  if ((schema as { agents?: unknown }).agents !== undefined) problems.push(AGENTS_REVIEW_GONE)
   problems.push(...roleProblems(schema, main))
   if (schema.components !== undefined) {
     if (typeof schema.components !== 'object' || schema.components === null || Array.isArray(schema.components)) problems.push('components must be an object.')

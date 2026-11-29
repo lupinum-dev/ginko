@@ -93,10 +93,8 @@ export interface SiteInput {
      */
     noindex?: string[]
   }
-  /** Text for AI agents (`/llms.txt`, `<page>.md`) and the agent door's default. Only `review` is part of the schema contract. */
+  /** Text for AI agents (`/llms.txt`, `<page>.md`). Whether an assistant's writes wait for a yes is a switch on each key (D145). */
   agents?: {
-    /** Default for the agent door (SPEC 17): `true` makes every agent write a proposal that needs a yes. Default `false`. */
-    review?: boolean
     /** The line below the site name in `/llms.txt`; default: `seo.description`. */
     description?: string
     /** `false` turns all of it off. Default `true`. */

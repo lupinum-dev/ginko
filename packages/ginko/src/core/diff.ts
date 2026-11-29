@@ -66,8 +66,6 @@ export function diffSchema(prod: Schema, next: Schema): SchemaDiff {
   if (stableJson((prod.components ?? null) as Json) !== stableJson((next.components ?? null) as Json)) ok('components', 'components', msg('diff.valueChanged', { name: 'components' }))
   if ((prod.holidays ?? null) !== (next.holidays ?? null)) ok('holidays', 'holidays', msg('diff.valueChanged', { name: 'holidays' }))
   if (stableJson(prod.pages) !== stableJson(next.pages)) ok('pages', 'pages', msg('diff.pagesChanged'))
-  // A policy, not a data contract: switching agent review on or off changes no stored shape (SPEC 17).
-  if (stableJson((prod.agents ?? null) as Json) !== stableJson((next.agents ?? null) as Json)) ok('agents', 'agents', msg('diff.agentsChanged'))
   // Who may do what changes no stored shape either; the server refuses a release that drops a role someone holds.
   const before = prod.roles ?? {}
   const after = next.roles ?? {}

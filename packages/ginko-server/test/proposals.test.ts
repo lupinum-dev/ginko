@@ -580,24 +580,23 @@ describe('the agent door', () => {
   }
   const PROPOSED = 'Proposed, waiting for approval.'
 
-  type Level = boolean | undefined
-  /** Key setting, site setting, config default → does a "Heute ausgebucht" call from the owner's agent become a proposal? */
-  it.each<[string, Level, Level, Level, boolean]>([
-    ['everything unset: off', undefined, undefined, undefined, false],
-    ['config on', undefined, undefined, true, true],
-    ['site off beats config on', undefined, false, true, false],
-    ['site on beats config unset', undefined, true, undefined, true],
-    ['key off beats site on', false, true, true, false],
-    ['key on beats site off and config off', true, false, false, true],
-  ])('review precedence key, site, config: %s', async (_name, keySetting, siteSetting, configSetting, expected) => {
+  // Ruling 8 (D145): the key's own switch alone decides; a new key waits. The old site and config settings, still on
+  // a stored row until the migration clears them, no longer count. Wrong behaviour caught: a new key writes online
+  // at once, or a site setting lifts the review the key holds.
+  // Each row sets the old site and config settings to the opposite of the expected result.
+  it.each<[string, boolean | 'new', boolean]>([
+    ['a new key waits, though the old settings say off', 'new', true],
+    ['the key on, though the old settings say off', true, true],
+    ['the key off, though the old settings say on', false, false],
+  ])('review comes from the key alone: %s', async (_name, keySetting, expected) => {
     const s = await approvalSetup()
     const key = await s.as.owner.mutation(api.agent.createKey, { site: 'restaurant', label: 'Claude Code' })
     await s.t.run(async (ctx) => {
       const site = (await ctx.db.get(s.site))!
-      const schema = site.schema as Schema
-      if (configSetting !== undefined) schema.agents = { review: configSetting }
-      await ctx.db.patch(s.site, { schema, agentReview: siteSetting })
-      await ctx.db.patch(key.id, { review: keySetting })
+      const schema = structuredClone(site.schema) as Schema & { agents?: { review?: boolean } }
+      schema.agents = { review: !expected }
+      await ctx.db.patch(s.site, { schema, agentReview: !expected })
+      if (keySetting !== 'new') await ctx.db.patch(key.id, { review: keySetting })
     })
     const done = await call(s, key.key, 'task_notices_soldOut', { publish: true })
     expect(done.isError).toBe(false)
@@ -609,7 +608,6 @@ describe('the agent door', () => {
   it('the owner approves a proposal of their own agent ("show me first")', async () => {
     const s = await approvalSetup()
     const key = await s.as.owner.mutation(api.agent.createKey, { site: 'restaurant', label: 'Claude Code' })
-    await s.as.owner.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: true })
     expect(await call(s, key.key, 'task_notices_soldOut', { publish: true })).toEqual({ text: PROPOSED, isError: false })
     const [proposal] = await s.rows('proposals')
     expect(proposal).toMatchObject({ via: 'agent', agentKey: key.id, author: 'u-wirtin', status: 'open' })
@@ -617,15 +615,14 @@ describe('the agent door', () => {
     expect(await s.rows('changes')).toMatchObject([{ kind: 'create', actor: 'u-wirtin', via: 'agent', agentKey: key.id, approvedBy: 'u-wirtin' }])
   })
 
-  it('staff can switch review on for their key but not off; the site setting is for owners', async () => {
+  // Wrong behaviour caught: staff switch off the review on their own key, or the owner cannot.
+  it('staff switch their key on but not off; the owner switches it off', async () => {
     const s = await approvalSetup()
     const key = await s.as.cook.mutation(api.agent.createKey, { site: 'restaurant', label: 'Koch' })
     await expect(s.as.cook.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: true })).resolves.toMatchObject({ review: true })
-    expect((await errorOf(s.as.cook.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: false }))).code).toBe('FORBIDDEN')
-    await expect(s.as.owner.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: null })).resolves.toMatchObject({ review: null })
-    expect((await errorOf(s.as.cook.mutation(api.sites.setAgentReview, { site: 'restaurant', review: false }))).code).toBe('FORBIDDEN')
-    await s.as.owner.mutation(api.sites.setAgentReview, { site: 'restaurant', review: true })
-    expect((await s.t.run((ctx) => ctx.db.get(s.site)))!.agentReview).toBe(true)
+    expect(await errorOf(s.as.cook.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: false }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.onlyOwnersCanDisableReview' })
+    await expect(s.as.owner.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: false })).resolves.toMatchObject({ review: false })
+    expect((await s.t.run((ctx) => ctx.db.get(key.id)))!.review).toBe(false)
   })
 })
 

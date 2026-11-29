@@ -160,7 +160,6 @@
     "timezoneChanged": "Zeitzone kann nicht geändert werden.",
     "valueChanged": "{name} geändert.",
     "pagesChanged": "Statische Seiten geändert.",
-    "agentsChanged": "Prüfung für KI-Änderungen geändert.",
     "roleAdded": "Rolle „{key}“ hinzugefügt.",
     "roleRemoved": "Rolle „{key}“ entfernt.",
     "roleChanged": "Rolle „{key}“ geändert.",

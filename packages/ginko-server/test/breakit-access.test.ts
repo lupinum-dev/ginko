@@ -144,7 +144,6 @@ const publicCalls: Call[] = [
   { fn: 'sites.meta', kind: 'query', args: () => SITE },
   { fn: 'facts.values', kind: 'query', args: () => SITE },
   { fn: 'facts.uses', kind: 'query', args: () => ({ ...SITE, brick: 'contact' }) },
-  { fn: 'sites.setAgentReview', kind: 'mutation', args: () => ({ ...SITE, review: false }) },
   { fn: 'sites.createSiteToken', kind: 'mutation', args: () => SITE },
   { fn: 'sites.create', kind: 'mutation', args: () => ({ slug: 'neu-seite', name: 'Neu', url: 'https://example.com' }) },
   { fn: 'sites.translationStatus', kind: 'query', args: () => SITE },
@@ -247,7 +246,12 @@ async function call(s: S, key: string, name: string, args: Record<string, unknow
   const data = answer.content[1] ? JSON.parse(answer.content[1].text) : undefined
   return { text: answer.content[0]!.text, data, isError: answer.isError }
 }
-const keyOf = async (s: S, person: 'owner' | 'cook' | 'stranger', site = 'restaurant') => (await s.as[person].mutation(api.agent.createKey, { site, label: 'Claude Code' })).key
+/** A key of `person`; its switch off unless `review` (a new key has it on, D145), so writes go online as the person's own. */
+async function keyOf(s: S, person: 'owner' | 'cook' | 'stranger', site = 'restaurant', review = false) {
+  const made = await s.as[person].mutation(api.agent.createKey, { site, label: 'Claude Code' })
+  if (!review) await s.t.run((ctx) => ctx.db.patch(made.id, { review: false }))
+  return made.key
+}
 
 /** Every menu task of the cook needs a yes (`withYes`), so a cook's save becomes a proposal. */
 async function needApproval(s: S) {
@@ -365,7 +369,6 @@ describe('2. staff (the cook) outside the rights', () => {
       grantSelf: await outcome(s.as.cook.mutation(api.members.setRole, { ...SITE, member: member._id, role: 'kitchen' })),
       removeOwner: await outcome(s.as.cook.mutation(api.members.remove, { ...SITE, member: owner._id })),
       pushKey: await outcome(s.as.cook.mutation(api.release.createPushKey, { ...SITE, label: 'x', scopes: ['release'] })),
-      siteReview: await outcome(s.as.cook.mutation(api.sites.setAgentReview, { ...SITE, review: false })),
       siteToken: await outcome(s.as.cook.mutation(api.sites.createSiteToken, SITE)),
       deleteSite: await outcome(s.as.cook.mutation(api.sites.startDeletion, { ...SITE, confirm: 'restaurant' })),
       createSite: await outcome(s.as.cook.mutation(api.sites.create, { slug: 'meins', name: 'Meins', url: 'https://example.com' })),
@@ -410,15 +413,13 @@ describe('2. staff (the cook) outside the rights', () => {
 
   it('staff cannot take review off their own agent key, only owners and admins can', async () => {
     const s = await setup()
-    await s.as.owner.mutation(api.sites.setAgentReview, { ...SITE, review: true })
     const own = await s.as.cook.mutation(api.agent.createKey, { ...SITE, label: 'mine' })
     expect(await outcome(s.as.cook.mutation(api.agent.setKeyReview, { ...SITE, key: own.id, review: false }))).toBe('FORBIDDEN')
-    expect(await outcome(s.as.cook.mutation(api.agent.setKeyReview, { ...SITE, key: own.id, review: null }))).toBe('FORBIDDEN')
     const ownerKey = await s.as.owner.mutation(api.agent.createKey, { ...SITE, label: 'wirtin' })
     expect(await outcome(s.as.cook.mutation(api.agent.revokeKey, { ...SITE, key: ownerKey.id }))).toBe('NOT_FOUND')
     expect(await outcome(s.as.cook.mutation(api.agent.setKeyReview, { ...SITE, key: ownerKey.id, review: true }))).toBe('NOT_FOUND')
     const view = await s.as.cook.query(api.agent.keys, SITE)
-    expect(view.map((k) => [k.label, k.reviewEffective])).toEqual([['mine', true]])
+    expect(view.map((k) => [k.label, k.review])).toEqual([['mine', true]])
   })
 
   it("the cook's agent key offers and runs only the cook's tasks", async () => {
@@ -790,8 +791,7 @@ describe('4b. the last owner', () => {
 
 async function reviewSetup() {
   const s = await setup()
-  await s.as.owner.mutation(api.sites.setAgentReview, { ...SITE, review: true })
-  const key = await keyOf(s, 'owner')
+  const key = await keyOf(s, 'owner', 'restaurant', true)
   const price = async () => (await s.t.run((ctx) => ctx.db.get(saibling(s))))!.data.price
   const changes = async () => (await rows(s, 'changes')).length
   return { ...s, key, price, changes }
