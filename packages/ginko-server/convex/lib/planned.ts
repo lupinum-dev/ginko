@@ -39,14 +39,19 @@ export interface PlannedRow {
   /** The steps this person may take on the row, with the task to send: only where the server would let them now. */
   move?: { task?: string }
   cancel?: { task?: string }
+  /** Whether this person may open the entry: an owner or admin, or someone who holds a task of its area, the entry page's own check (F4). */
+  open: boolean
 }
 
+/** A row as the sources build it; `open` is added once per area at the end. */
+type Row = Omit<PlannedRow, 'open'>
+
 /** An end or a leave is "after this day": within a day it comes after what starts (ruling of 29 Nov). */
-const last = (row: PlannedRow) => (row.kind === 'ends' || row.kind === 'leaves' ? 1 : 0)
-const byDay = (a: PlannedRow, b: PlannedRow) => (a.day < b.day ? -1 : a.day > b.day ? 1 : last(a) - last(b) || (a.at ?? 0) - (b.at ?? 0))
+const last = (row: Row) => (row.kind === 'ends' || row.kind === 'leaves' ? 1 : 0)
+const byDay = (a: Row, b: Row) => (a.day < b.day ? -1 : a.day > b.day ? 1 : last(a) - last(b) || (a.at ?? 0) - (b.at ?? 0))
 
 /** The first `PLANNED_CAP` rows of a source by day, and whether it had more. */
-function capped(rows: PlannedRow[]): { rows: PlannedRow[]; more: boolean } {
+function capped(rows: Row[]): { rows: Row[]; more: boolean } {
   const sorted = rows.toSorted(byDay)
   return { rows: sorted.slice(0, PLANNED_CAP), more: sorted.length > PLANNED_CAP }
 }
@@ -92,7 +97,7 @@ export async function plannedRows(ctx: QueryCtx, actor: Actor): Promise<{ rows: 
 
   // 1. Planned publishing: one index range, soonest first.
   const plans = await ctx.db.query('entries').withIndex('by_site_publishAt', (q) => q.eq('site', actor.site._id).gte('publishAt', 0)).take(PLANNED_CAP + 1)
-  const online: PlannedRow[] = []
+  const online: Row[] = []
   for (const entry of plans.slice(0, PLANNED_CAP)) {
     if (entry.deletedAt || entry.publishAt === undefined) continue
     const day = todayIn(schema.timeZone, new Date(entry.publishAt))
@@ -106,8 +111,8 @@ export async function plannedRows(ctx: QueryCtx, actor: Actor): Promise<{ rows: 
 
   // 2. Dated changes, of entries that are online or planned (a plain draft's change does not reach the website).
   // 3. Entries with an end (a lunch week, a notice with a last day) that are online: on their last day.
-  const dated: PlannedRow[] = []
-  const leaves: PlannedRow[] = []
+  const dated: Row[] = []
+  const leaves: Row[] = []
   for (const [key, brick] of Object.entries(schema.bricks)) {
     if (brick.retired) continue
     const byEntry = await datedByBrick(ctx, actor.site._id, key)
@@ -117,13 +122,13 @@ export async function plannedRows(ctx: QueryCtx, actor: Actor): Promise<{ rows: 
       for (const row of rows) {
         if (row.stopped) continue
         const base = { entry: entry._id, brick: key, title: titleOf(entry), fields: Object.keys(row.fields), ...(row.name !== undefined ? { name: row.name } : {}), ...(row.yearly ? { yearly: row.yearly } : {}), change: row._id, ...(await who(row.by)) }
-        const starts = async (day: string): Promise<PlannedRow> => {
+        const starts = async (day: string): Promise<Row> => {
           const move = await datedStep(ctx, actor, schema, entry, row, 'move')
           const cancel = await datedStep(ctx, actor, schema, entry, row, 'cancel')
           return { key: `dated:${row._id}:starts`, kind: 'starts', day, ...base, ...(move ? { move } : {}), ...(cancel ? { cancel } : {}) }
         }
         // An end row offers no step of its own (ruling 8): "Eintrag öffnen".
-        const ends = (until: string): PlannedRow => ({ key: `dated:${row._id}:ends`, kind: 'ends', day: until, ...base })
+        const ends = (until: string): Row => ({ key: `dated:${row._id}:ends`, kind: 'ends', day: until, ...base })
         if (row.until === undefined) {
           if (row.from > today) dated.push(await starts(row.from))
           continue
@@ -151,5 +156,7 @@ export async function plannedRows(ctx: QueryCtx, actor: Actor): Promise<{ rows: 
   }
 
   const sources = [{ rows: online.toSorted(byDay), more: plans.length > PLANNED_CAP }, capped(dated), capped(leaves)]
-  return { rows: sources.flatMap((s) => s.rows).toSorted(byDay), cap: PLANNED_CAP, capped: sources.some((s) => s.more) }
+  const open = (brick: string) => actor.role !== 'staff' || (schema.bricks[brick]?.tasks ?? []).some((t) => actor.held.includes(`${brick}.${t.id}`))
+  const rows = sources.flatMap((s) => s.rows).toSorted(byDay).map((row) => ({ ...row, open: open(row.brick) }))
+  return { rows, cap: PLANNED_CAP, capped: sources.some((s) => s.more) }
 }

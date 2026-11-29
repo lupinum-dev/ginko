@@ -95,6 +95,16 @@ describe('planned.list', () => {
     ])
   })
 
+  // F4. Wrong behaviour caught: a row offers "Eintrag öffnen" to a person who cannot open the area (the cook lands on
+  // "Diesen Bereich kannst du nicht bearbeiten"), or hides it from one who can.
+  it('says per row whether the person may open the entry', async () => {
+    const s = await plannedSetup()
+    await s.as.owner.mutation(api.entries.save, { ...SITE, opId: opId(), task: 'hours.closedToday', entry: s.entries.hours!, baseRev: 1, fields: {}, from: '2026-10-08', until: '2026-10-08' })
+    await s.as.owner.mutation(api.entries.save, { ...SITE, opId: opId(), entry: s.entries['menu-saibling']!, baseRev: 1, fields: { price: { amount: 1290 } }, from: '2026-10-15', until: '2026-10-20' })
+    const openBy = async (who: 'owner' | 'cook') => [...new Set((await s.list(who)).rows.filter((r) => r.brick === 'hours' || r.brick === 'menu').map((r) => `${r.brick}:${r.open}`))].toSorted()
+    expect([await openBy('cook'), await openBy('owner')]).toEqual([['hours:false', 'menu:true'], ['hours:true', 'menu:true']])
+  })
+
   // Wrong behaviour caught: a site with very many plans reads them all on every change, or cuts them without saying so.
   it('reads at most 100 planned publishes and says that it cut', async () => {
     const s = await plannedSetup()

@@ -2,12 +2,14 @@
      by itself, soonest first (planned.list). The day leads each row (and the time, for a plan with one); the sentence says
      what happens, then the area, "jedes Jahr" for a yearly change, and who planned it. Five rows, then "Alle {n} zeigen".
      Steps only where the server allows them: a dated start offers the editor's own steps (DatedNotices, one change), a
-     planned publish "Tag ändern" (the publish panel's date field) and "Plan aufheben". An end or a leave offers only
-     "Eintrag öffnen" (ruling 8). The query has no clock: a row whose day has passed is left out here. -->
+     planned publish "Tag ändern" (the publish panel's date field) and "Plan aufheben"; an end or a leave none (ruling 8).
+     Every row the person may open (`open`, the entry page's own check) has the quiet link "Eintrag öffnen ↗"; without it
+     the row is information only (F4). The query has no clock: a row whose day has passed is left out here. -->
 <script setup lang="ts">
 import { api } from '#convex/api'
 import { labelOf, todayIn, type Schema } from '@lupinum/ginko/internal'
 import type { Brick } from '@lupinum/ginko'
+import { ArrowUpRightIcon } from '@lucide/vue'
 import { Button } from '@studio/components/ui/button'
 import { Skeleton } from '@studio/components/ui/skeleton'
 import { entryPath } from '../utils/basics'
@@ -103,34 +105,36 @@ const cancelPlan = (r: Row) => run(r.key, () => ops.unpublishEntry(r.entry, r.li
     <ol v-else class="m-0 list-none divide-y rounded-xl border bg-card p-0">
       <li v-for="r in shown" :key="r.key" class="grid gap-x-4 gap-y-2 px-4 py-3 min-[640px]:grid-cols-[7.5rem_minmax(0,1fr)]" :data-planned="r.kind">
         <p class="text-[13px] font-medium tabular-nums min-[640px]:pt-0.5">{{ dayText(r.day) }}<span v-if="r.at !== undefined" class="text-muted-foreground"> · {{ clock(r.at) }}</span></p>
-        <div class="grid min-w-0 gap-2">
+        <!-- From 1100px the steps and the quiet link sit at the right of the sentence; below, under the text (F4). -->
+        <div class="grid min-w-0 gap-2 min-[1100px]:grid-cols-[minmax(0,1fr)_auto] min-[1100px]:items-start min-[1100px]:gap-x-4">
           <div class="grid gap-0.5">
             <p class="font-medium [overflow-wrap:anywhere] min-[900px]:text-sm">{{ sentence(r) }}</p>
             <p v-if="meta(r)" class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ meta(r) }}</p>
           </div>
-          <!-- A dated start: the editor's own steps for this one change, with the task the server named. -->
-          <DatedNotices
-            v-if="r.kind === 'starts' && r.change && (r.move || r.cancel) && brickOf(r.brick)"
-            :site="site" :entry="r.entry" :brick="brickOf(r.brick)!" :main="main()" :time-zone="schema.timeZone" :currency="schema.currency"
-            :task="r.move?.task ?? r.cancel?.task" :only="r.change" bare
-          />
-          <template v-else-if="r.kind === 'online' && (r.move || r.cancel) && r.lifeRev !== undefined">
-            <div v-if="moving === r.key" class="grid gap-2">
-              <ScheduleField v-model:local="local" v-model:picked="picked" :zone="schema.timeZone" :input-id="`plan-${r.entry}`" class="max-w-80" />
-              <div class="flex flex-wrap gap-2">
-                <Button type="button" size="sm" :disabled="busy || picked === undefined" @click="movePlan(r)">{{ t('entry.publish.schedule') }}</Button>
-                <Button type="button" variant="ghost" size="sm" @click="moving = undefined">{{ t('entry.cancel') }}</Button>
-              </div>
+          <div v-if="moving === r.key" class="grid gap-2 min-[1100px]:col-span-2">
+            <ScheduleField v-model:local="local" v-model:picked="picked" :zone="schema.timeZone" :input-id="`plan-${r.entry}`" class="max-w-80" />
+            <div class="flex flex-wrap gap-2">
+              <Button type="button" size="sm" :disabled="busy || picked === undefined" @click="movePlan(r)">{{ t('entry.publish.schedule') }}</Button>
+              <Button type="button" variant="ghost" size="sm" @click="moving = undefined">{{ t('entry.cancel') }}</Button>
             </div>
-            <div v-else class="flex flex-wrap gap-2">
+          </div>
+          <div v-else-if="r.open || r.move || r.cancel" class="flex flex-wrap items-center gap-2 min-[1100px]:-mt-1 min-[1100px]:justify-end">
+            <!-- A dated start: the editor's own steps for this one change, with the task the server named. -->
+            <DatedNotices
+              v-if="r.kind === 'starts' && r.change && (r.move || r.cancel) && brickOf(r.brick)"
+              :site="site" :entry="r.entry" :brick="brickOf(r.brick)!" :main="main()" :time-zone="schema.timeZone" :currency="schema.currency"
+              :task="r.move?.task ?? r.cancel?.task" :only="r.change" bare
+            />
+            <template v-else-if="r.kind === 'online' && (r.move || r.cancel) && r.lifeRev !== undefined">
               <Button v-if="r.move" type="button" variant="outline" size="sm" :disabled="busy" @click="startMove(r)">{{ t('dated.changeDay') }}</Button>
               <Button v-if="r.cancel" type="button" variant="outline" size="sm" :disabled="busy" @click="cancelPlan(r)">{{ t('entry.publish.clearSchedule') }}</Button>
-            </div>
-            <p v-if="error && errorAt === r.key" class="text-sm font-medium text-destructive" role="alert">{{ error }}</p>
-          </template>
-          <div v-else>
-            <Button as-child variant="outline" size="sm"><NuxtLink :to="entryTo(r)">{{ t('review.openEntry') }}</NuxtLink></Button>
+            </template>
+            <!-- The way to the entry, as in the head of a request's detail; only for a person who may open its area. -->
+            <Button v-if="r.open" as-child variant="ghost" size="sm" class="text-muted-foreground max-[1099px]:-ml-3">
+              <NuxtLink :to="entryTo(r)">{{ t('review.openEntry') }}<ArrowUpRightIcon class="size-4" aria-hidden="true" /></NuxtLink>
+            </Button>
           </div>
+          <p v-if="error && errorAt === r.key" class="text-sm font-medium text-destructive min-[1100px]:col-span-2" role="alert">{{ error }}</p>
         </div>
       </li>
     </ol>
