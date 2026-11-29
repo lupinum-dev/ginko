@@ -1420,17 +1420,13 @@
     "noneFree": "This week and next week are already entered. Open the week in the list to change it."
   },
   "today": {
-    "verdict": {
-      "none": "Nothing needs you today.",
-      "some": "{count, plural, one {One thing needs you today.} other {# things need you today.}}",
-      "due": "Due:"
-    },
     "loadFailed": "The state of the areas could not be loaded. The tasks still work.",
     "waiting": {
       "label": "Waiting for you",
       "more": "{count} more",
       "inHistory": "See in Changes",
-      "open": "Open"
+      "open": "Open",
+      "empty": "Nothing needs you today."
     },
     "due": {
       "badge": "Due"
@@ -1440,7 +1436,16 @@
       "label": "On the website"
     },
     "nothingOnline": "Nothing on the website right now.",
-    "rejectedNote": "{line} · The answer was no, see above."
+    "rejectedNote": "{line} · The answer was no, see above.",
+    "groups": {
+      "quick": "Quick changes"
+    },
+    "stopped": {
+      "by": "Planned by {who}. The website is as before.",
+      "byYou": "Planned by you. The website is as before."
+    },
+    "rejectedBy": "{who} said no: “{reason}”",
+    "dueRow": "{area}: {status}"
   },
   "connect": {
     "title": "Connect a website",

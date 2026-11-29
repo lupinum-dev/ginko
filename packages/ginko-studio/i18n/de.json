@@ -1420,17 +1420,13 @@
     "noneFree": "Diese und nächste Woche sind schon eingetragen. Öffne die Woche in der Liste, um sie zu ändern."
   },
   "today": {
-    "verdict": {
-      "none": "Heute braucht dich nichts.",
-      "some": "{count, plural, one {Heute wartet eine Sache auf dich.} other {Heute warten # Sachen auf dich.}}",
-      "due": "Fällig:"
-    },
     "loadFailed": "Der Stand der Bereiche ließ sich nicht laden. Die Aufgaben funktionieren trotzdem.",
     "waiting": {
       "label": "Wartet auf dich",
       "more": "{count} weitere",
       "inHistory": "Unter Änderungen ansehen",
-      "open": "Öffnen"
+      "open": "Öffnen",
+      "empty": "Heute braucht dich nichts."
     },
     "due": {
       "badge": "Fällig"
@@ -1440,7 +1436,16 @@
       "label": "Auf der Website"
     },
     "nothingOnline": "Gerade nichts auf der Website.",
-    "rejectedNote": "{line} · Die Antwort war Nein, siehe oben."
+    "rejectedNote": "{line} · Die Antwort war Nein, siehe oben.",
+    "groups": {
+      "quick": "Schnell ändern"
+    },
+    "stopped": {
+      "by": "Geplant von {who}. Die Website ist wie vorher.",
+      "byYou": "Von dir geplant. Die Website ist wie vorher."
+    },
+    "rejectedBy": "{who} hat Nein gesagt: „{reason}“",
+    "dueRow": "{area}: {status}"
   },
   "connect": {
     "title": "Website verbinden",

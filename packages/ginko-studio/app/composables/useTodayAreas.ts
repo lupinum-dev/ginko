@@ -11,7 +11,7 @@ import { useLocalDraftRows } from './useLocalDraftRows'
 import { useTextOf } from './useTextOf'
 import { displayValue, formatDay, taskRef, titleOf, type Task } from '../utils/content'
 import { shownLabel } from '../utils/labels'
-import { pressable, rowFlags, taskSplit, valuesToday, verdictCount, waitingOf, type OwnRow, type Split } from '../utils/today'
+import { pressable, rowFlags, taskSplit, valuesToday, waitingOf, type OwnRow, type Split } from '../utils/today'
 import { liftOf, todayLine } from '../utils/datedLines'
 import { whenFull } from '../utils/when'
 import { entryIn, periodOfTask, repeatsOf } from '../utils/periods'
@@ -329,7 +329,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
   /** The task a rejected proposal was made with, when the person still holds it. */
   const fixTask = (key: string, p: OwnRow) => (p.entry ? sections.value.find((x) => x.key === key)?.tasks.find((t) => taskRef(key, t) === p.task) : undefined)
 
-  // The verdict waits for every source: it never says "nothing" before all have loaded. Unsaved input needs the
+  // "Wartet auf dich" waits for every source: it never says "nothing" before all have loaded. Unsaved input needs the
   // browser and the signed-in person.
   const auth = useConvexAuth()
   const mounted = ref(false)
@@ -362,7 +362,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     }]
   })))
 
-  /** The areas that need doing, schema order: "Fällig:" links in the verdict. */
+  /** The areas that need doing, schema order: rows of "Wartet auf dich". */
   const dueKeys = computed(() => sections.value.filter((sec) => views.value[sec.key]!.due).map((sec) => sec.key))
   // A plan that did not go online stays until someone acts on it (publishes, plans again, removes the entry): no age cut.
   const waiting = computed(() => {
@@ -376,11 +376,9 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
       rejected: keyed(ownRead.data.value?.rejected).map((r) => ({ ...r, fix: fixTask(r.key, r.p) })),
       unsaved: localRows.value,
       stopped: stoppedRead.data.value,
+      due: dueKeys.value,
     })
   })
-
-  /** The verdict line once every source is in: how many things wait, and the due areas. */
-  const verdict = computed(() => (ready.value && !loadError.value ? { count: verdictCount(waiting.value, dueKeys.value), due: dueKeys.value } : undefined))
 
   return {
     isTimed, withTasks, shownBricks, shownRead, entriesOf, singleOf,
@@ -388,6 +386,6 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     statusRead, stateOf, isDue, sectionStatus, reviewRead,
     ownRead, ownOf, ownLine, ownWhen, fixTask, askedToPublish,
     openable, createTaskOf, localRows,
-    waiting, dueKeys, ready, loadError, verdict,
+    waiting, dueKeys, ready, loadError,
   }
 }

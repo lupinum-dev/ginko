@@ -1420,17 +1420,13 @@
     "noneFree": "Esta semana y la próxima ya están registradas. Abre la semana en la lista para cambiarla."
   },
   "today": {
-    "verdict": {
-      "none": "Hoy nada te necesita.",
-      "some": "{count, plural, one {Hoy te espera una cosa.} other {Hoy te esperan # cosas.}}",
-      "due": "Pendiente:"
-    },
     "loadFailed": "No se pudo cargar el estado de las áreas. Las tareas siguen funcionando.",
     "waiting": {
       "label": "Te espera",
       "more": "{count} más",
       "inHistory": "Ver en Cambios",
-      "open": "Abrir"
+      "open": "Abrir",
+      "empty": "Hoy nada te necesita."
     },
     "due": {
       "badge": "Pendiente"
@@ -1440,7 +1436,16 @@
       "label": "En el sitio web"
     },
     "nothingOnline": "Ahora no hay nada en el sitio web.",
-    "rejectedNote": "{line} · La respuesta fue no, ver arriba."
+    "rejectedNote": "{line} · La respuesta fue no, ver arriba.",
+    "groups": {
+      "quick": "Cambios rápidos"
+    },
+    "stopped": {
+      "by": "Planificado por {who}. El sitio web sigue como antes.",
+      "byYou": "Planificado por ti. El sitio web sigue como antes."
+    },
+    "rejectedBy": "{who} dijo que no: “{reason}”",
+    "dueRow": "{area}: {status}"
   },
   "connect": {
     "title": "Conectar una web",

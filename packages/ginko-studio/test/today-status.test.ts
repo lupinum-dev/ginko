@@ -57,7 +57,7 @@ let hoursHolding: unknown[] = []
 let entriesLoaded = true
 const cancelChange = vi.fn(async () => {})
 /** The lunch weeks in the live list: their first day and state. */
-let lunchWeeks: { week: string; state: string; publishAt?: number }[] = []
+let lunchWeeks: { week: string; state: string; publishAt?: number; own?: boolean; pending?: { own?: boolean; since: number } }[] = []
 /** proposals.mine `open`: the person's own proposals waiting for approval. */
 let ownOpen: unknown[] = []
 /** entries.stoppedPlans: plans and dated changes that stopped. */
@@ -75,7 +75,7 @@ vi.stubGlobal('useConvexAuth', () => ({ user: ref({ id: 'u1' }) }))
 vi.stubGlobal('useKeptEntry', () => ({ entry: computed(() => undefined), removed: ref(false) }))
 vi.stubGlobal('useSiteData', async () => ({
   slug: ref('linde'), schema: ref(siteSchema), site: ref({ name: 'Linde' }), main: ref('de'), today: ref(TODAY),
-  isManager: ref(manager), may: (brick: string, task: { id: string }) => may(brick, task), bricks: computed(() => Object.entries(siteSchema.bricks)),
+  isManager: ref(manager), withYes: ref(new Set()), may: (brick: string, task: { id: string }) => may(brick, task), bricks: computed(() => Object.entries(siteSchema.bricks)),
 }))
 vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => {
   const name = String(fn)
@@ -85,7 +85,7 @@ vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => {
   if (name === 'proposals.mine') return { data: ref({ open: ownOpen, rejected: [] }) }
   if (name === 'entries.stoppedPlans') return { data: stopped }
   if (name === 'entries.ofBricks') {
-    const weeks = lunchWeeks.map((w, i) => ({ _id: `w${i}`, brick: 'lunch', kind: 'item', order: i, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, state: w.state, ...(w.publishAt === undefined ? {} : { publishAt: w.publishAt }), data: { week: w.week } }))
+    const weeks = lunchWeeks.map((w, i) => ({ _id: `w${i}`, brick: 'lunch', kind: 'item', order: i, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, state: w.state, ...(w.publishAt === undefined ? {} : { publishAt: w.publishAt }), ...(w.own ? { own: true, since: 1 } : {}), ...(w.pending ? { pending: w.pending } : {}), data: { week: w.week } }))
     return { data: ref(entriesLoaded ? [{ _id: 'h1', brick: 'hours', kind: 'single', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: hoursEntry, ...(hoursHolding.length ? { holding: hoursHolding } : {}) }, ...weeks] : undefined) }
   }
   return { data: computed(() => undefined) }
@@ -164,8 +164,8 @@ test.each([[true], [false]])('only the first row of "Wartet auf dich" is filled;
   stopped.value = [{ entry: 'e5', brick: 'events', at: Date.UTC(2026, 9, 15, 6), mine: true, by: { self: true }, title: null, titleText: '„Lesung“ ging nicht online', cause: null, causeText: 'Seine Zeit war schon vorbei.' }]
   const wrapper = await page()
   const filled = wrapper.findAll('[data-slot="button"]').filter((b) => b.attributes('data-variant') === 'default')
-  expect(filled.map((b) => b.text())).toEqual(['Prüfen'])
-  expect(wrapper.find('li[data-test="not-live"] [data-slot="button"]').attributes('data-variant')).toBe('outline')
+  expect(filled.map((b) => b.text())).toEqual(['Öffnen'])
+  expect(wrapper.find('li[data-test="to-review"] [data-slot="button"]').attributes('data-variant')).toBe('outline')
   const events = section(wrapper, 'events')
   expect(events.findAll('button[data-slot="button"]').map((b) => b.attributes('data-variant'))).toEqual(['outline', 'outline'])
   expect(events.findAll('[data-slot="badge"]').some((b) => b.text() === 'Fällig')).toBe(due)
@@ -231,18 +231,77 @@ test.each<[boolean, number | undefined, string | null]>([
   toReview = 0
 })
 
-// Wrong behaviour caught: while the areas' state loads, the verdict says "nothing needs you" and then changes its mind.
-test('the verdict waits for the state of the areas before it says nothing needs you', async () => {
+// Wrong behaviour caught: while the areas' state loads, "Wartet auf dich" says "nothing needs you" and then changes its
+// mind; or the verdict sentence with a count and the "Fällig:" links stays beside the rows that now say it (slice 5).
+test('"Wartet auf dich" waits for the state of the areas before it says nothing needs you', async () => {
   states = undefined
   const wrapper = await page()
-  const verdict = () => wrapper.get('[data-test="verdict"]')
-  expect(verdict().find('[data-slot="skeleton"]').exists()).toBe(true)
-  expect(verdict().text()).not.toContain('Heute braucht dich nichts.')
+  const group = () => wrapper.get('section[aria-labelledby="today-waiting"]')
+  expect(group().find('[data-slot="skeleton"]').exists()).toBe(true)
+  expect(group().text()).not.toContain('Heute braucht dich nichts.')
   wrapper.unmount()
   states = []
   const loaded = await page()
-  expect(loaded.get('[data-test="verdict"]').text()).toBe('Heute braucht dich nichts.')
+  expect(loaded.get('section[aria-labelledby="today-waiting"]').text()).toBe('Wartet auf dichHeute braucht dich nichts.')
+  expect(loaded.find('[data-test="verdict"]').exists()).toBe(false)
+  expect(loaded.findAll('h2').map((h) => h.text()).slice(0, 2)).toEqual(['Wartet auf dich', 'Schnell ändern'])
   loaded.unmount()
+})
+
+// Slice 5, "Wartet auf dich" row 1. Wrong behaviour caught: a stopped plan is not the first row, or it does not say who
+// planned it and that the website did not change.
+test.each<[string, Record<string, unknown>, string]>([
+  ['another person\'s plan', { mine: false, by: { kind: 'member', name: 'Kim' } }, 'Geplant von Kim. Die Website ist wie vorher.'],
+  ['the reader\'s own plan', { mine: true, by: { self: true } }, 'Von dir geplant. Die Website ist wie vorher.'],
+])('a stopped plan is the first row, with who planned it: %s', async (_name, who, line) => {
+  states = []
+  toReview = 2
+  stopped.value = [{ entry: 'e5', brick: 'events', at: 1, title: null, titleText: '„Lesung“ ging nicht online', cause: null, causeText: 'Seine Zeit war schon vorbei.', ...who }]
+  const wrapper = await page()
+  const rows = wrapper.findAll('section[aria-labelledby="today-waiting"] li')
+  expect(rows.map((r) => r.attributes('data-test'))).toEqual(['not-live', 'to-review'])
+  expect(rows[0]!.findAll('p').map((p) => p.text())).toEqual(['„Lesung“ ging nicht online', 'Seine Zeit war schon vorbei.', line])
+  wrapper.unmount()
+  toReview = 0
+  stopped.value = []
+})
+
+// Wrong behaviour caught: a person with no task on Today (staff, so no redirect) loses a stopped plan they made in
+// Content, because the group shows only with areas; or without anything waiting gets two "nothing" texts.
+test('without areas, "Wartet auf dich" shows only when something waits', async () => {
+  manager = false
+  may = () => false
+  states = []
+  stopped.value = [{ entry: 'e5', brick: 'events', at: 1, mine: true, by: { self: true }, title: null, titleText: '„Lesung“ ging nicht online', cause: null, causeText: 'Grund' }]
+  try {
+    const wrapper = await page()
+    expect(wrapper.findAll('section[aria-labelledby="today-waiting"] li').map((r) => r.attributes('data-test'))).toEqual(['not-live'])
+    expect(wrapper.text()).toContain('Für dich gibt es hier noch keine Aufgaben.')
+    wrapper.unmount()
+    stopped.value = []
+    const empty = await page()
+    expect(empty.find('section[aria-labelledby="today-waiting"]').exists()).toBe(false)
+    empty.unmount()
+  } finally {
+    manager = true
+    may = () => true
+    stopped.value = []
+  }
+})
+
+// Slice 5, row 5. Wrong behaviour caught: a due area is only a badge on its card, so nothing at the top says what is
+// due; or the row's button is not the area's first task.
+test('a due area is a row with its status line and its first task', async () => {
+  states = [{ brick: 'events', line: { kind: 'missing', count: 2, field: 'image' }, due: true }]
+  const wrapper = await page()
+  const row = wrapper.get('section[aria-labelledby="today-waiting"] li[data-test="due"]')
+  expect(row.get('p').text()).toBe('Veranstaltungen: 2 Einträge ohne Bild')
+  const button = row.get('button')
+  expect([button.text(), button.attributes('data-variant')]).toEqual(['Veranstaltung hinzufügen', 'default'])
+  await button.trigger('click')
+  await flushPromises()
+  expect(wrapper.get('[data-test="sheet"]').attributes('data-task')).toBe('add')
+  wrapper.unmount()
 })
 
 // Slice 6 Part B, "Today, the card of a single": every change with an end that holds today is one line (datedLines),
@@ -391,8 +450,8 @@ test('two stopped changes of one entry are two tiles, keyed by the change', asyn
   stopped.value = [row('c1', '1. November'), row('c2', '8. November')]
   const wrapper = await page()
   expect(['Grund c1', 'Grund c2'].map((cause) => wrapper.text().includes(cause))).toEqual([true, true])
-  // The tile's id is its key in the list (TodayWaiting).
-  expect(wrapper.findComponent({ name: 'TodayWaiting' }).props('tiles').map((tile: { id: string }) => tile.id)).toEqual(['s-c1', 's-c2'])
+  // The row's id is its key in the list (TodayWaiting).
+  expect(wrapper.findComponent({ name: 'TodayWaiting' }).props('rows').map((row: { id: string }) => row.id)).toEqual(['s-c1', 's-c2'])
   wrapper.unmount()
   stopped.value = []
 })

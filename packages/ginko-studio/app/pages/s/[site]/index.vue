@@ -1,7 +1,7 @@
-<!-- Heute (UI.md 3): one grid of area cards in schema order, every brick with tasks the person may do, each task button
-     once; a plan brick sits in the card of the brick it plans. Above the grid, the verdict line and "Wartet auf dich"
-     for what is not a task button. What the cards read and show is useTodayAreas; this page owns the sheets and the
-     writes. Generic: nothing here knows the restaurant. -->
+<!-- Heute (UI.md 3, slice 5) in groups: "Wartet auf dich" (what needs the person and is not a task button), then
+     "Schnell ändern", one grid of area cards in schema order, every brick with tasks the person may do, each task
+     button once; a plan brick sits in the card of the brick it plans. What the cards read and show is useTodayAreas;
+     this page owns the sheets and the writes. Generic: nothing here knows the restaurant. -->
 <script setup lang="ts">
 import { provide } from 'vue'
 import { taskShape } from '@lupinum/ginko/internal'
@@ -11,11 +11,11 @@ import { taskRef, titleOf, type Task } from '../../../utils/content'
 import { shownLabel } from '../../../utils/labels'
 import type { OwnRow } from '../../../utils/today'
 import { useTextOf } from '../../../composables/useTextOf'
+import { whoText } from '../../../utils/who'
 import { api } from '#convex/api'
 import EntryRemoveDialog, { type EntryUses, type TrashOverflow } from '../../../components/EntryRemoveDialog.vue'
 import TodayCard from '../../../components/today/TodayCard.vue'
-import TodayVerdict from '../../../components/today/TodayVerdict.vue'
-import TodayWaiting, { type Tile } from '../../../components/today/TodayWaiting.vue'
+import TodayWaiting, { type WaitRow } from '../../../components/today/TodayWaiting.vue'
 import { TODAY } from '../../../components/today/context'
 import { earlierOf, entryIn, periodOfTask, repeatsOf } from '../../../utils/periods'
 import { useLift } from '../../../composables/useLift'
@@ -27,7 +27,7 @@ const s = await useSiteData()
 useHead(() => ({ title: t('site.title.quick', { site: s.site.value?.name ?? t('site.fallback.site') }) }))
 const ops = useOps(s.slug)
 const areas = useTodayAreas(s)
-const { sections, views, entriesOf, singleOf, ownRead, ownLine, ownWhen, fixTask, waiting, verdict, loadError } = areas
+const { sections, views, entriesOf, singleOf, ownRead, ownLine, ownWhen, fixTask, waiting, ready, loadError } = areas
 
 // An owner or admin without quick tasks has nothing to do here: Content is the place.
 watchEffect(() => {
@@ -183,46 +183,55 @@ function openRow(key: string, task: Task, entryId: string) {
   open.value = { key, task, entryId }
 }
 
-/** A "Fällig" link: scrolls to the area (a plan's own sub-section), focuses its heading and marks its card a moment. */
-function focusArea(key: string) {
-  const heading = document.getElementById(`b-${key}`)
-  const card = heading?.closest<HTMLElement>('[data-card]')
-  if (!heading || !card) return
-  heading.closest('section')!.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  heading.focus({ preventScroll: true })
-  card.dataset.flash = ''
-  setTimeout(() => { delete card.dataset.flash }, 1500)
-}
 const labelOf = (key: string) => shownLabel(s.schema.value!.bricks[key]!.label, s.main.value)
 
-// "Wartet auf dich" in words, one action per tile. Only the first tile's action is filled: the one button of the page that
-// says what comes first (slice 5); every card button is outline.
+// "Wartet auf dich" in words, one action per row (TodayWaiting fills the first one: the page's one filled button).
 const textOf = useTextOf(() => ({ timeZone: s.schema.value?.timeZone, main: s.main.value }))
 const changes = computed(() => `/s/${s.slug.value}/changes`)
-const tiles = computed<Tile[]>(() => waiting.value.map((item): Tile => {
+const rows = computed<WaitRow[]>(() => waiting.value.map((item): WaitRow => {
   switch (item.kind) {
-    case 'rejected': return {
-      id: `r-${item.p.proposal}`, kind: 'rejected', title: ownLine(item.p), sub: t('site.quick.rejected', { reason: item.p.reason ?? '' }), subWarn: true,
-      action: item.fix ? { label: t('site.quick.fix'), run: () => fix(item.key, item.p) } : { label: t('today.waiting.inHistory'), to: changes.value },
+    // A plan that did not go online opens the entry (D104). One entry can have a stopped plan and stopped changes: a
+    // change's row is keyed by the change.
+    case 'stopped': {
+      const row = item.row
+      const by = row.mine ? t('today.stopped.byYou') : row.by ? t('today.stopped.by', { who: whoText(row.by, t) }) : undefined
+      return {
+        id: `s-${stoppedChangeId(row) ?? row.entry}`, kind: 'notLive',
+        lines: [{ text: textOf(row.title, row.titleText) }, { text: textOf(row.cause, row.causeText) }, ...(by ? [{ text: by }] : [])],
+        action: { label: t('today.waiting.open'), to: `/s/${s.slug.value}/all/${row.brick}/${row.entry}` },
+      }
     }
-    case 'review': return { id: 'review', kind: 'review', title: t('site.quick.toReview', { count: item.count }), action: { label: t('nav.review'), to: changes.value } }
+    case 'review': return { id: 'review', kind: 'review', lines: [{ text: t('site.quick.toReview', { count: item.count }) }], action: { label: t('nav.review'), to: changes.value } }
+    case 'rejected': {
+      const reason = item.p.reason ?? ''
+      return {
+        id: `r-${item.p.proposal}`, kind: 'rejected',
+        lines: [{ text: ownLine(item.p) }, { text: item.p.decidedBy ? t('today.rejectedBy', { who: whoText(item.p.decidedBy, t), reason }) : t('site.quick.rejected', { reason }), warn: true }],
+        action: item.fix ? { label: t('site.quick.fix'), run: () => fix(item.key, item.p) } : { label: t('today.waiting.inHistory'), to: changes.value },
+      }
+    }
     case 'unsaved': {
       const row = item.row
       const task = row.task
       return {
         // The time on its own line: in one string it broke the title in the middle of the date.
-        id: `u-${row.key}`, kind: 'unsaved', title: row.label, sub: row.name !== row.area ? `${row.area} · ${row.time}` : row.time,
+        id: `u-${row.key}`, kind: 'unsaved', lines: [{ text: row.label }, { text: row.name !== row.area ? `${row.area} · ${row.time}` : row.time }],
         action: { label: t('site.quick.drafts.continue'), to: row.to, run: task ? () => start(task.brick, task.task) : undefined },
       }
     }
-    // A plan that did not go online looks like a change that did not go live; the tile opens the entry (D104). One entry
-    // can have a stopped plan and stopped changes: a change's tile is keyed by the change.
-    case 'stopped': return {
-      id: `s-${stoppedChangeId(item.row) ?? item.row.entry}`, kind: 'notLive', title: textOf(item.row.title, item.row.titleText), sub: textOf(item.row.cause, item.row.causeText),
-      action: { label: t('today.waiting.open'), to: `/s/${s.slug.value}/all/${item.row.brick}/${item.row.entry}` },
+    // A due area: its status line and its first task (the card's main button).
+    case 'due': {
+      const sec = sections.value.find((x) => x.key === item.key)!
+      const task = sec.split.buttons[0] ?? sec.split.more[0]
+      const status = areas.sectionStatus(sec)?.text ?? t('today.due.badge')
+      return {
+        id: `d-${item.key}`, kind: 'due', lines: [{ text: t('today.dueRow', { area: labelOf(item.key), status }) }],
+        action: task ? { label: shownLabel(task.label, s.main.value), run: () => start(item.key, task) } : { label: t('today.waiting.open'), to: `/s/${s.slug.value}/all/${item.key}` },
+      }
     }
   }
-}).map((tile, i) => (i === 0 ? { ...tile, action: { ...tile.action, primary: true } } : tile)))
+}))
+const waitState = computed(() => (loadError.value ? 'error' : ready.value ? 'ready' : 'loading'))
 
 /** The dated change a stopped tile stands for (entries.stoppedPlans adds `change: { id, from }`), or none for a plan. */
 function stoppedChangeId(row: object): string | undefined {
@@ -244,15 +253,18 @@ provide(TODAY, reactive({
         <h1>{{ t('nav.quick') }}</h1>
         <p v-if="s.today.value" class="text-sm text-muted-foreground">{{ format.date(s.today.value, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) }}</p>
       </div>
-      <TodayVerdict v-if="sections.length" :verdict="verdict" :load-error="loadError" :label-of="labelOf" @area="focusArea" />
     </header>
 
-    <TodayWaiting :tiles="tiles" />
-
-    <p v-if="!sections.length && s.schema.value" class="rounded-[14px] border bg-card p-[18px] text-muted-foreground">{{ t('site.quick.nothingForYou') }}</p>
-    <!-- A <div>, never a <section>: each card is the section that has its heading. -->
-    <div v-else class="grid grid-cols-1 gap-3 @[680px]:grid-cols-2 @[680px]:gap-4 @[1060px]:grid-cols-3">
-      <TodayCard v-for="card in sections" :key="card.key" :card="card" :views="views" :own-line="ownLine" :own-when="ownWhen" />
+    <div class="grid gap-8">
+      <!-- Without areas, the group shows only when something waits: a no, unsaved input or a stopped plan of Content. -->
+      <TodayWaiting v-if="!s.schema.value || sections.length || rows.length" :rows="rows" :state="waitState" />
+      <p v-if="!sections.length && s.schema.value" class="rounded-[14px] border bg-card p-[18px] text-muted-foreground">{{ t('site.quick.nothingForYou') }}</p>
+      <section v-else class="grid gap-3" aria-labelledby="today-quick">
+        <h2 id="today-quick" class="text-base font-semibold">{{ t('today.groups.quick') }}</h2>
+        <div class="grid grid-cols-1 gap-3 @[680px]:grid-cols-2 @[680px]:gap-4 @[1060px]:grid-cols-3">
+          <TodayCard v-for="card in sections" :key="card.key" :card="card" :views="views" :own-line="ownLine" :own-when="ownWhen" />
+        </div>
+      </section>
     </div>
 
     <!-- An edit task opens once its entry is here, so the form starts from the stored values. -->

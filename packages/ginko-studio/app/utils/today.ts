@@ -1,6 +1,6 @@
 // Today's pure rules (UI.md 3): which tasks are buttons and which go into a card's "⋯" menu, the values of today
-// (rule 3 and the row badges), what waits for the person and how many things the verdict line counts. Generic: nothing
-// here knows the restaurant.
+// (rule 3 and the row badges), what waits for the person and the count of their drafts. Generic: nothing here knows the
+// restaurant.
 import { doneToday } from '@lupinum/ginko/internal'
 import type { CollectionBrick, Json } from '@lupinum/ginko'
 import type { FunctionReturnType } from 'convex/server'
@@ -59,17 +59,19 @@ export function pressable(task: Task, today: Record<string, Json>): boolean {
   return !doneToday(task, today)
 }
 
-/** One tile of "Wartet auf dich", in rank order. */
+/** One row of "Wartet auf dich" (rows 1 to 5 of slice 5; the drafts line is apart), in rank order. */
 export type WaitingItem =
-  | { kind: 'rejected'; key: string; p: OwnRow; fix: Task | undefined }
-  | { kind: 'review'; count: number }
-  | { kind: 'unsaved'; row: LocalDraftRow }
   | { kind: 'stopped'; row: StoppedRow }
+  | { kind: 'review'; count: number }
+  | { kind: 'rejected'; key: string; p: OwnRow; fix: Task | undefined }
+  | { kind: 'unsaved'; row: LocalDraftRow }
+  | { kind: 'due'; key: string }
 
 /**
- * "Wartet auf dich": rejected own proposals (newest decision first), the review count for managers, unsaved input
- * (newest first, as given), then plans of entries that did not go online (newest first; they stay until someone acts
- * on them). The caller passes only proposals of sections on Today; a stopped plan shows wherever its entry is.
+ * "Wartet auf dich", in the order of slice 5: plans that did not go online (newest first; they stay until someone acts
+ * on them), the review count for managers, rejected own proposals (newest decision first), unsaved input (newest first,
+ * as given), then the due areas (as given). The caller passes only proposals of sections on Today; a stopped plan
+ * shows wherever its entry is.
  */
 export function waitingOf(i: {
   manager: boolean
@@ -77,19 +79,15 @@ export function waitingOf(i: {
   rejected: readonly { key: string; p: OwnRow; fix?: Task }[]
   unsaved: readonly LocalDraftRow[]
   stopped?: readonly StoppedRow[]
+  due: readonly string[]
 }): WaitingItem[] {
-  const newest = <T extends { p: OwnRow }>(rows: readonly T[], at: (p: OwnRow) => number) => rows.toSorted((a, b) => at(b.p) - at(a.p))
   return [
-    ...newest(i.rejected, (p) => p.decidedAt ?? 0).map((r): WaitingItem => ({ kind: 'rejected', key: r.key, p: r.p, fix: r.fix })),
-    ...(i.manager && i.review ? [{ kind: 'review', count: i.review } as const] : []),
-    ...i.unsaved.map((row): WaitingItem => ({ kind: 'unsaved', row })),
     ...(i.stopped ?? []).toSorted((a, b) => b.at - a.at).map((row): WaitingItem => ({ kind: 'stopped', row })),
+    ...(i.manager && i.review ? [{ kind: 'review', count: i.review } as const] : []),
+    ...i.rejected.toSorted((a, b) => (b.p.decidedAt ?? 0) - (a.p.decidedAt ?? 0)).map((r): WaitingItem => ({ kind: 'rejected', key: r.key, p: r.p, fix: r.fix })),
+    ...i.unsaved.map((row): WaitingItem => ({ kind: 'unsaved', row })),
+    ...i.due.map((key): WaitingItem => ({ kind: 'due', key })),
   ]
-}
-
-/** What the verdict counts: each tile that is work (a plan that did not go online is information) and each due area. */
-export function verdictCount(items: readonly WaitingItem[], dueKeys: readonly string[]): number {
-  return items.filter((x) => x.kind !== 'stopped').length + dueKeys.length
 }
 
 /**

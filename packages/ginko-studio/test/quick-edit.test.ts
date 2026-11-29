@@ -58,9 +58,11 @@ vi.stubGlobal('useConvexAuth', () => ({ user: ref({ id: 'u1' }) }))
 /** The person's own proposals (proposals.mine). */
 let own: unknown = { open: [], rejected: [] }
 vi.stubGlobal('useKeptEntry', (_id: unknown, live: () => unknown) => ({ entry: computed(live), removed: ref(false) }))
+/** Reads that answer with nothing waiting, so "Wartet auf dich" has every source (it waits for all of them). */
+const settled: Record<string, unknown> = { 'sites.today': [], 'entries.stoppedPlans': [], 'proposals.count': 0 }
 // The page's live reads: the listed entries, and the one entry a sheet opens on.
 vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => ({
-  data: String(fn) === 'entries.ofBricks' ? ref(listed) : String(fn) === 'proposals.mine' ? ref(own) : computed(() => {
+  data: String(fn) === 'entries.ofBricks' ? ref(listed) : String(fn) === 'proposals.mine' ? ref(own) : String(fn) in settled ? ref(settled[String(fn)]) : computed(() => {
     const a = typeof args === 'function' ? args() : args
     return String(fn) === 'entries.get' && a !== 'skip' ? listed.find((e) => (e as { _id: string })._id === (a as { entry: string }).entry) : undefined
   }),

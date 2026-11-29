@@ -24,7 +24,7 @@ import { Textarea } from '@studio/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@studio/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@studio/components/ui/tooltip'
 import { OPTION_CHIP, OPTION_INPUT, RADIO_CARD } from '../../components/fields/sizes'
-import TodayWaiting, { type Tile } from '../../components/today/TodayWaiting.vue'
+import TodayWaiting, { type WaitRow } from '../../components/today/TodayWaiting.vue'
 
 definePageMeta({ convexAuth: false, layout: false })
 useHead({ title: 'Base components · Ginko' })
@@ -40,10 +40,11 @@ const when = ref('now')
 const course = ref('Mains')
 const view = ref('week')
 const menuCheck = ref(true)
-const WAITING: Tile[] = [
-  { id: 'review', kind: 'review', title: '2 changes wait for you', sub: 'Proposed by the kitchen', action: { label: 'Review', primary: true, to: '/dev/ui' } },
-  { id: 'rejected', kind: 'rejected', title: 'Wiener Schnitzel: new price', sub: 'Rejected: the price list changes in January', subWarn: true, action: { label: 'Fix', primary: true, run: () => {} } },
-  { id: 'notLive', kind: 'notLive', title: 'Winter menu', sub: 'It did not go live on Monday, 23 November: a dish has no price.', action: { label: 'In History', to: '/dev/ui' } },
+const WAITING: WaitRow[] = [
+  { id: 'notLive', kind: 'notLive', lines: [{ text: '“Winter menu” did not go online' }, { text: 'A dish has no price.', warn: true }, { text: 'Planned by the kitchen. The website is as before.' }], action: { label: 'Open', to: '/dev/ui' } },
+  { id: 'review', kind: 'review', lines: [{ text: '2 changes wait for your yes' }], action: { label: 'Review', to: '/dev/ui' } },
+  { id: 'rejected', kind: 'rejected', lines: [{ text: 'Wiener Schnitzel: new price' }, { text: 'The owner said no: “the price list changes in January”', warn: true }], action: { label: 'Fix', run: () => {} } },
+  { id: 'due', kind: 'due', lines: [{ text: 'Events: 2 entries without a picture' }], action: { label: 'Add an event', run: () => {} } },
 ]
 </script>
 
@@ -279,7 +280,7 @@ const WAITING: Tile[] = [
     <!-- Parts of pages that need content the demo site does not have. -->
     <section class="@container grid gap-4" aria-labelledby="dev-today">
       <h2 id="dev-today">Today: what waits for the person</h2>
-      <TodayWaiting :tiles="WAITING" />
+      <TodayWaiting :rows="WAITING" state="ready" />
     </section>
   </main>
 </template>
