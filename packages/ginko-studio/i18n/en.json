@@ -461,8 +461,7 @@
       "email": "Email address"
     },
     "role": {
-      "owner": "Owner",
-      "staff": "Staff member"
+      "owner": "Owner"
     },
     "status": {
       "draft": "Draft",

@@ -53,7 +53,7 @@ export const today = query({
     const actor = await actorFor(ctx, args.site)
     const schema = actor.site.schema as Schema
     const staff = actor.role === 'staff'
-    const keys = ordered(schema.bricks).filter(([key, brick]) => (brick.tasks ?? []).some((task) => !staff || actor.grants.includes(`${key}.${task.id}`))).map(([key]) => key)
+    const keys = ordered(schema.bricks).filter(([key, brick]) => (brick.tasks ?? []).some((task) => !staff || actor.held.includes(`${key}.${task.id}`))).map(([key]) => key)
     const states = await statesOf(ctx, actor.site, keys, todayIn(schema.timeZone), staff ? actor.user.id : undefined)
     return states.filter((state) => state.line || state.due)
   },
@@ -115,7 +115,7 @@ export const cancelDeletion = mutation({
 })
 
 /**
- * One site's settings and counters with its schema, and the caller's own role and grants: what every Studio page
+ * One site's settings and counters with its schema, and the caller's own role and held tasks: what every Studio page
  * reads. No entries: each page reads the ones it shows (entries.list, get, single, titles, ofBricks), so a save
  * does not send the whole site to every open tab. `refreshToken` is never returned.
  */
@@ -150,7 +150,7 @@ export const meta = query({
       roleKey: actor.roleKey ?? null,
       roleLabel: actor.roleKey && schemaRole(site.schema as Schema, actor.roleKey)?.label || null,
       /** The tasks the role gives (`brick.task`), and the part that waits for a yes. */
-      grants: actor.grants,
+      held: actor.held,
       withYes: actor.withYes,
       /**
        * For a person with a role: the names the site's owners gave themselves, who say yes to their requests (slice 3).
@@ -318,7 +318,7 @@ export const translationStatus = query({
     const entries: { brick: string; entry: string; title: string | null; locale: string; missing: number; outdated: number; hidden: boolean }[] = []
     let truncated = false
     const today = todayIn(schema.timeZone)
-    const opens = (key: string, tasks: readonly { id: string }[] = []) => actor.role !== 'staff' || tasks.some((t) => actor.grants.includes(`${key}.${t.id}`))
+    const opens = (key: string, tasks: readonly { id: string }[] = []) => actor.role !== 'staff' || tasks.some((t) => actor.held.includes(`${key}.${t.id}`))
     for (const [key, def] of ordered(schema.bricks)) {
       if (def.retired || !opens(key, def.tasks)) continue
       const rows = (await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', actor.site._id).eq('brick', key)).collect())
@@ -360,7 +360,7 @@ export const areas = query({
     const schema = actor.site.schema as Schema
     const foreign = schema.locales.slice(1)
     const today = todayIn(schema.timeZone)
-    const opens = (key: string, tasks: readonly { id: string }[] = []) => actor.role !== 'staff' || tasks.some((t) => actor.grants.includes(`${key}.${t.id}`))
+    const opens = (key: string, tasks: readonly { id: string }[] = []) => actor.role !== 'staff' || tasks.some((t) => actor.held.includes(`${key}.${t.id}`))
     const held = await pendingBySite(ctx, actor.site._id)
     const out: { brick: string; kind: 'single' | 'collection'; count: number; drafts: number; changes: number; ended: number; translations: number; changedAt: number | null }[] = []
     for (const [key, def] of ordered(schema.bricks)) {

@@ -50,7 +50,7 @@ const createPushKey = useConvexMutation(api.release.createPushKey)
 /** The site's roles (studio.roles in the site file), in their order: the choice when inviting and changing a role. */
 const roleOptions = computed(() => Object.entries(s.schema.value?.roles ?? {}).map(([key, role]) => ({ value: key, label: shownLabel(role.label, s.main.value) })))
 /** "Inhaber", the role's label, or its stored key when the site file no longer has it (that person then holds no task). */
-const roleName = (role: 'owner' | 'staff', key: string | null) => (role === 'owner' ? t('site.role.owner') : roleOptions.value.find((r) => r.value === key)?.label ?? key ?? t('site.role.staff'))
+const roleName = (role: 'owner' | 'staff', key: string | null) => (role === 'owner' ? t('site.role.owner') : roleOptions.value.find((r) => r.value === key)?.label ?? key ?? '')
 /** A staff member's role key the site file does not have: the old value `staff` or a removed role (ruling 4). */
 const lostRole = (key: string | null) => key !== null && !roleOptions.value.some((r) => r.value === key)
 /** What such a member can do, in one sentence, in place of the raw key. */

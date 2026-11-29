@@ -29,10 +29,10 @@ const bricks: [string, { tasks: Task[] }][] = [
 ]
 const key = (id: string, review: boolean) => ({ id, label: id, createdAt: Date.UTC(2026, 9, 1), lastUsedAt: null, revokedAt: null, review })
 
-function mountAs(role: string, grants: string[], withYes: string[]) {
+function mountAs(role: string, held: string[], withYes: string[]) {
   vi.stubGlobal('useSiteData', async () => ({
     slug: ref('lupinum'), schema: ref({ timeZone: 'Europe/Vienna', locales: ['de'] }), site: ref({ name: 'Lupinum' }), main: ref('de'),
-    bricks: ref(bricks), role: ref(role), isManager: ref(role !== 'staff'), may: (brick: string, t: Task) => role !== 'staff' || grants.includes(`${brick}.${t.id}`),
+    bricks: ref(bricks), role: ref(role), isManager: ref(role !== 'staff'), may: (brick: string, t: Task) => role !== 'staff' || held.includes(`${brick}.${t.id}`),
     needsYes: (brick: string, t: Task) => withYes.includes(`${brick}.${t.id}`),
   }))
   return mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(AiPage) }) }))
@@ -49,19 +49,19 @@ const switches = (wrapper: ReturnType<typeof mountAs>) => wrapper.findAll('secti
 test.each([
   {
     name: 'an owner: her own tasks as examples, and each key\'s switch as stored',
-    role: 'owner', grants: [], withYes: [], keys: [key('Claude Code', false), key('ChatGPT', true)],
+    role: 'owner', held: [], withYes: [], keys: [key('Claude Code', false), key('ChatGPT', true)],
     examples: 'zum Beispiel „Beitrag schreiben“ oder „Frage hinzufügen“.',
     switches: [[false, true, null], [true, true, null]],
   },
   {
     name: 'staff with one task that needs a yes: the generic examples; a key that is on is locked, one that is off says it waits where she would',
-    role: 'staff', grants: ['faq.add'], withYes: ['faq.add'], keys: [key('Claude Code', true), key('Cursor', false)],
+    role: 'staff', held: ['faq.add'], withYes: ['faq.add'], keys: [key('Claude Code', true), key('Cursor', false)],
     examples: 'zum Beispiel „Korrigier einen Tippfehler“ oder „Kürz den ersten Absatz“.',
     switches: [[true, false, 'Nur ein Inhaber kann das ausschalten.'], [false, true, 'Was bei dir auf ein Ja wartet, wartet auch hier. Alles andere geht ohne Ja online.']],
   },
-])('$name', async ({ role, grants, withYes, keys: rows, examples, switches: expected }) => {
+])('$name', async ({ role, held, withYes, keys: rows, examples, switches: expected }) => {
   keys.value = rows
-  const wrapper = mountAs(role, grants, withYes)
+  const wrapper = mountAs(role, held, withYes)
   await flushPromises()
   expect(wrapper.get('h1 + p').text()).toContain(examples)
   expect(switches(wrapper)).toEqual(expected)

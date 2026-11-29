@@ -12,7 +12,7 @@ export const SEARCH_MAX = 20
 export interface TaskTool { name: string; brick: string; task: Exclude<Task, { kind: 'period' }>; ref: string }
 
 /**
- * The tasks a person may run, as tool names. Admins and owners get every task; staff their grants (SPEC 2.7). A period
+ * The tasks a person may run, as tool names. Admins and owners get every task; staff the tasks their role holds (SPEC 2.7). A period
  * task (`repeats`, slice 5) is left out: the agent door for it comes with checkpoint 5.
  */
 export function taskTools(actor: Actor): TaskTool[] {
@@ -23,7 +23,7 @@ export function taskTools(actor: Actor): TaskTool[] {
     for (const task of def.tasks ?? []) {
       if (task.kind === 'period') continue
       const ref = `${brick}.${task.id}`
-      if (actor.role === 'staff' && !actor.grants.includes(ref)) continue
+      if (actor.role === 'staff' && !actor.held.includes(ref)) continue
       out.push({ name: `task_${brick}_${task.id}`, brick, task, ref })
     }
   }

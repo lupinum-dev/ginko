@@ -63,7 +63,7 @@ export async function savePeriodAs(ctx: MutationCtx, actor: Actor, args: PeriodR
 async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest) {
   const schema = actor.site.schema as Schema
   const { brickKey, brick, repeats, task } = periodTaskOf(schema, args.task)
-  if (actor.role === 'staff' && !actor.grants.includes(args.task)) fail('FORBIDDEN', 'errors.notYourTask')
+  if (actor.role === 'staff' && !actor.held.includes(args.task)) fail('FORBIDDEN', 'errors.notYourTask')
   // A day inside a week is a bad call, not a turned week: only a period's first day can be one the sheet showed.
   if (!isDate(args.period) || !isPeriodStart(schema.week, args.period)) fail('INVALID', 'errors.dayInvalid')
   // The period gives the start: a call that sends one is refused, the right one too.

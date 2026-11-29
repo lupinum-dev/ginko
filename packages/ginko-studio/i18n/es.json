@@ -461,8 +461,7 @@
       "email": "Correo electrónico"
     },
     "role": {
-      "owner": "Propietario",
-      "staff": "Personal"
+      "owner": "Propietario"
     },
     "status": {
       "draft": "Borrador",

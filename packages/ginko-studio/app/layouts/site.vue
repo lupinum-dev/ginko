@@ -221,7 +221,7 @@ const BLOCKED = 'grid w-full max-w-[1200px] justify-items-start gap-3 px-4 pt-4 
     </div>
     <SiteTabBar v-if="showTabs && !blocked" class="min-[900px]:hidden" :links="links" />
     <CommandPalette
-      v-model:open="paletteOpen" :slug="slug" :schema="data?.site.schema as Schema | undefined" :role="data?.role" :grants="data?.grants ?? []"
+      v-model:open="paletteOpen" :slug="slug" :schema="data?.site.schema as Schema | undefined" :role="data?.role" :held="data?.held ?? []"
       @update="siteUpdate.run()"
     />
   </div>

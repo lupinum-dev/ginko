@@ -303,7 +303,7 @@ export default defineSchema({
     .index('by_site_actor_at', ['site', 'actor', 'at']).index('by_site_via_at', ['site', 'via', 'at']),
 
   /**
-   * A key for the agent door (SPEC 16). It acts as its person with their role and grants at call
+   * A key for the agent door (SPEC 16). It acts as its person with their role and held tasks at call
    * time; only the SHA-256 of the key is stored. `minute`/`calls` count calls for the rate limit.
    */
   agentKeys: defineTable({

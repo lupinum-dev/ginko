@@ -461,8 +461,7 @@
       "email": "Adresse e-mail"
     },
     "role": {
-      "owner": "Propriétaire",
-      "staff": "Collaborateur"
+      "owner": "Propriétaire"
     },
     "status": {
       "draft": "Brouillon",

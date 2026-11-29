@@ -21,7 +21,7 @@ const props = defineProps<{
   entry?: string
   /** Owners and admins hold every task; staff hold their role's tasks: "Korrigieren" needs the proposal's task. */
   manager: boolean
-  grants: ReadonlySet<string>
+  held: ReadonlySet<string>
 }>()
 const { t, format } = useI18n()
 
@@ -42,7 +42,7 @@ const rejectedText = (p: Row) => {
 const notLiveText = (p: Row) => t('history.notLiveBecause', { when: when(p.at!), reason: textOf(p.reasonMsg, p.reason ?? '') })
 const when = (at: number) => whenFull(at, props.schema.timeZone, format)
 /** Schnell ändern opens the proposal's task on its entry with the proposal's values; it follows up only on proposals made in the Studio. */
-const fixLink = (p: Row) => (p.via === 'ui' && p.task && p.entry && (props.manager || props.grants.has(p.task)) ? `/s/${props.site}?task=${encodeURIComponent(p.task)}&reopen=${p.proposal}` : undefined)
+const fixLink = (p: Row) => (p.via === 'ui' && p.task && p.entry && (props.manager || props.held.has(p.task)) ? `/s/${props.site}?task=${encodeURIComponent(p.task)}&reopen=${p.proposal}` : undefined)
 </script>
 
 <template>

@@ -59,7 +59,7 @@ export async function useSiteData() {
 
   const schema = computed(() => query.data.value?.site.schema as Schema | undefined)
   const role = computed(() => query.data.value?.role)
-  const grants = computed(() => new Set(query.data.value?.grants ?? []))
+  const held = computed(() => new Set(query.data.value?.held ?? []))
   /** The held tasks the role puts under withYes: they make a request instead of writing (server lib/policy.ts `waits`). */
   const withYes = computed(() => new Set(query.data.value?.withYes ?? []))
   const main = computed(() => schema.value?.locales[0] ?? 'de')
@@ -68,7 +68,7 @@ export async function useSiteData() {
   const today = computed(() => (schema.value ? zoned.value : ''))
 
   /** owner and admin may do everything; staff only the tasks their role holds (SPEC 2.7). */
-  const may = (brick: string, task: Task) => role.value === 'owner' || role.value === 'admin' || grants.value.has(taskRef(brick, task))
+  const may = (brick: string, task: Task) => role.value === 'owner' || role.value === 'admin' || held.value.has(taskRef(brick, task))
   /** The task waits for a yes when this person does it (owners and admins hold none under withYes). */
   const needsYes = (brick: string, task: Task) => withYes.value.has(taskRef(brick, task))
   const isManager = computed(() => role.value === 'owner' || role.value === 'admin')
@@ -80,5 +80,5 @@ export async function useSiteData() {
   /** Live bricks in schema order. */
   const bricks = computed(() => ordered(schema.value?.bricks ?? {}).filter(([, b]) => !b.retired) as [string, Brick][])
 
-  return { slug, query, site: computed(() => query.data.value?.site), schema, role, roleKey, roleLabel, ownerNames, grants, withYes, main, today, may, needsYes, isManager, bricks }
+  return { slug, query, site: computed(() => query.data.value?.site), schema, role, roleKey, roleLabel, ownerNames, held, withYes, main, today, may, needsYes, isManager, bricks }
 }

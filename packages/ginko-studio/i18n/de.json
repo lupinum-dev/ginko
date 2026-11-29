@@ -461,8 +461,7 @@
       "email": "E-Mail-Adresse"
     },
     "role": {
-      "owner": "Inhaber",
-      "staff": "Mitarbeiter"
+      "owner": "Inhaber"
     },
     "status": {
       "draft": "Entwurf",
