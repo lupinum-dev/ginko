@@ -134,7 +134,9 @@
     "youAlone": "Das darfst du allein",
     "youWithYes": "Das darfst du mit dem Ja eines Inhabers",
     "rest": "Alles andere nicht, auch nicht Personen einladen oder Rollen ändern.",
-    "nothingYet": "Diese Rolle hat im Studio noch keine Aufgabe. Ihre Bereiche pflegt bisher die Website-Betreuung."
+    "nothingYet": "Diese Rolle hat im Studio noch keine Aufgabe. Ihre Bereiche pflegt bisher die Website-Betreuung.",
+    "ownerAll": "Alles. Sagt Ja oder Nein zu den Änderungen anderer.",
+    "setup": "Was eine Rolle darf, gehört zur Einrichtung der Website. Für eine Änderung frag deine Website-Betreuung."
   },
   "entry": {
     "newIn": "Neu in {brick}",
@@ -644,8 +646,9 @@
       "members": "Mitglieder",
       "you": "Du",
       "noEmail": "Ohne E-Mail-Adresse",
-      "noRights": "Keine Rechte.",
       "noRoles": "Diese Website hat noch keine Rollen. Rollen stehen in der Website-Datei unter studio.roles.",
+      "roles": "Die Rollen dieser Website",
+      "rolesLede": "Jede Person hat genau eine Rolle. Was eine Rolle nicht nennt, darf sie nicht.",
       "roleGone": "Die Rolle „{role}“ gibt es nicht mehr. Diese Person kann nur ansehen.",
       "noRoleYet": "Noch keine Rolle. Diese Person kann nur ansehen.",
       "chooseRole": "Rolle wählen",

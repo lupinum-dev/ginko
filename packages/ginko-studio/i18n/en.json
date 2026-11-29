@@ -134,7 +134,9 @@
     "youAlone": "You may do alone",
     "youWithYes": "You may do with an owner's yes",
     "rest": "Nothing else, and no inviting people or changing roles.",
-    "nothingYet": "This role has no task in the Studio yet. Your site support still looks after its areas."
+    "nothingYet": "This role has no task in the Studio yet. Your site support still looks after its areas.",
+    "ownerAll": "Everything. Says yes or no to the changes of others.",
+    "setup": "What a role may do is part of the website's setup. To change it, ask your site support."
   },
   "entry": {
     "newIn": "New in {brick}",
@@ -644,8 +646,9 @@
       "members": "Members",
       "you": "You",
       "noEmail": "No email address",
-      "noRights": "No rights.",
       "noRoles": "This website has no roles yet. Roles are set in the site file under studio.roles.",
+      "roles": "The roles of this website",
+      "rolesLede": "Each person has exactly one role. What a role does not name, it may not do.",
       "roleGone": "The role “{role}” no longer exists. This person can only look.",
       "noRoleYet": "No role yet. This person can only look.",
       "chooseRole": "Choose a role",

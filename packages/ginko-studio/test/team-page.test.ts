@@ -15,8 +15,15 @@ vi.stubGlobal('useHead', () => {})
 const toasts: string[] = []
 vi.stubGlobal('useToast', () => ({ show: (text: string) => toasts.push(text) }))
 const faq = { kind: 'collection', label: 'Häufige Fragen', fields: {}, tasks: [{ id: 'add', label: 'Frage hinzufügen', kind: 'create' }] }
+/** The site file's roles; a test may keep only some of them before it mounts the page. */
+const allRoles = {
+  faqDesk: { label: { de: 'FAQ-Pflege' }, alone: ['faq.add'], withYes: [] },
+  faqAsk: { label: { de: 'FAQ mit Ja' }, alone: [], withYes: ['faq.add'] },
+  readers: { label: { de: 'Lesen' }, alone: [], withYes: [] },
+}
+let roles: Partial<typeof allRoles> = allRoles
 vi.stubGlobal('useSiteData', async () => ({
-  slug: ref('restaurant'), schema: ref({ timeZone: 'Europe/Vienna', bricks: { faq }, roles: { faqDesk: { label: { de: 'FAQ-Pflege' }, alone: ['faq.add'], withYes: [] }, readers: { label: { de: 'Lesen' }, alone: [], withYes: [] } } }), site: ref({ name: 'Restaurant' }), main: ref('de'), bricks: ref([['faq', faq]]), isManager: ref(true), role: ref('owner'),
+  slug: ref('restaurant'), schema: ref({ timeZone: 'Europe/Vienna', bricks: { faq }, roles }), site: ref({ name: 'Restaurant' }), main: ref('de'), bricks: ref([['faq', faq]]), isManager: ref(true), role: ref('owner'),
 }))
 const team = {
   members: [] as { id: string; email: string | null; name?: string | null; role: 'owner' | 'staff'; roleKey: string | null; you: boolean }[],
@@ -51,6 +58,7 @@ beforeEach(() => {
   settles = false
   team.members = []
   team.invites[0]!.roleKey = 'readers'
+  roles = allRoles
 })
 
 // A row's menu renders its items in place: each item is a button that runs its action, as choosing it does.
@@ -126,15 +134,50 @@ test.each([
   wrapper.unmount()
 })
 
-// Wrong behaviour caught (onboard-8): an open invitation showed only address and role, so the owner could not check
-// what the person may do before they accept.
-test('an open invitation names its role and lists what the role may do', async () => {
-  team.invites[0]!.roleKey = 'faqDesk'
+// Wrong behaviour caught (onboard-8): the owner could not check what a role may do before inviting someone to it.
+// Slice 3: each role says what it may do alone and what waits for a yes; a role with no task says so.
+test.each([
+  ['three roles', allRoles, '4', ['Inhaber', 'Alles. Sagt Ja oder Nein zu den Änderungen anderer.',
+    'FAQ-Pflege', 'Darf allein', 'Häufige Fragen: Frage hinzufügen',
+    'FAQ mit Ja', 'Darf mit dem Ja eines Inhabers', 'Häufige Fragen: Frage hinzufügen',
+    'Lesen', 'Diese Rolle hat im Studio noch keine Aufgabe. Ihre Bereiche pflegt bisher die Website-Betreuung.',
+    'Was eine Rolle darf, gehört zur Einrichtung der Website. Für eine Änderung frag deine Website-Betreuung.']],
+  ['no roles', {}, '1', ['Inhaber', 'Alles. Sagt Ja oder Nein zu den Änderungen anderer.',
+    'Diese Website hat noch keine Rollen. Rollen stehen in der Website-Datei unter studio.roles.']],
+])('the roles section with %s: the owner first, then what each role may do', async (_, kept, count, texts) => {
+  roles = kept
   const wrapper = mountPage()
   await flushPromises()
-  const row = wrapper.get('section[aria-labelledby="invites-title"] > ul > li')
-  expect(row.text()).toContain('FAQ-Pflege, ')
-  expect(row.get('li li').text()).toBe('Häufige Fragen: Frage hinzufügen')
+  const section = wrapper.get('section[aria-labelledby="roles-title"]')
+  expect(section.get('h2').text()).toBe('Die Rollen dieser Website')
+  expect(section.get('h2 + span').text()).toBe(count)
+  expect(section.findAll('h3, li p, li li, section > p').map((n) => n.text())).toEqual(texts)
+  expect(section.text()).not.toContain('Alles andere nicht')
+  wrapper.unmount()
+})
+
+// Wrong behaviour caught (slice 3, ruling 5): the select started on the first role, so one click on "Einladung
+// senden" gave rights nobody chose; a role with no task in the Studio was offered, so the person could only look.
+test.each([
+  ['two roles with tasks', allRoles, ['Rolle wählen', 'FAQ-Pflege', 'FAQ mit Ja'], '', true],
+  ['one role with tasks', { faqDesk: allRoles.faqDesk, readers: allRoles.readers }, ['FAQ-Pflege'], 'faqDesk', false],
+])('the invitation select with %s', async (_, kept, options, value, off) => {
+  roles = kept
+  const wrapper = mountPage()
+  await flushPromises()
+  await wrapper.findAll('button').find((b) => b.text() === 'Einladen')!.trigger('click')
+  const send = wrapper.findAll('button').find((b) => b.text() === 'Einladung senden')!
+  expect([wrapper.findAll('#invite-role option').map((o) => o.text()), wrapper.get<HTMLSelectElement>('#invite-role').element.value, send.attributes('disabled') !== undefined]).toEqual([options, value, off])
+  wrapper.unmount()
+})
+
+// Wrong behaviour caught (slice 3, ruling 5): with only task-less roles the form offered a role that gives nothing.
+test('with no role left to offer, the form reads as on a site with no roles', async () => {
+  roles = { readers: allRoles.readers }
+  const wrapper = mountPage()
+  await flushPromises()
+  await wrapper.findAll('button').find((b) => b.text() === 'Einladen')!.trigger('click')
+  expect([wrapper.find('select#invite-role').exists(), wrapper.get('#invite-role').text()]).toEqual([false, 'Diese Website hat noch keine Rollen. Rollen stehen in der Website-Datei unter studio.roles.'])
   wrapper.unmount()
 })
 
@@ -145,13 +188,12 @@ test('an invitation is an address and one role', async () => {
   const wrapper = mountPage()
   await flushPromises()
   await wrapper.findAll('button').find((b) => b.text() === 'Einladen')!.trigger('click')
-  expect(wrapper.findAll('#invite-role option').map((o) => o.text())).toEqual(['FAQ-Pflege', 'Lesen'])
   await wrapper.get('#invite-email').setValue('anna@example.test')
-  await wrapper.get('#invite-role').setValue('faqDesk')
-  expect(wrapper.get('form').text()).toContain('Häufige Fragen: Frage hinzufügen')
+  await wrapper.get('#invite-role').setValue('faqAsk')
+  expect(wrapper.get('form [data-test="role-summary"]').text()).toBe('Darf mit dem Ja eines InhabersHäufige Fragen: Frage hinzufügenAlles andere nicht, auch nicht Personen einladen oder Rollen ändern.')
   await wrapper.get('form').trigger('submit')
   await flushPromises()
-  expect(sent.get('invites.create')).toEqual({ site: 'restaurant', email: 'anna@example.test', role: 'faqDesk' })
+  expect(sent.get('invites.create')).toEqual({ site: 'restaurant', email: 'anna@example.test', role: 'faqAsk' })
   wrapper.unmount()
 })
 

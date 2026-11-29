@@ -134,7 +134,9 @@
     "youAlone": "Puedes hacer por tu cuenta",
     "youWithYes": "Puedes hacer con el sí de un propietario",
     "rest": "Nada más, ni invitar a personas ni cambiar roles.",
-    "nothingYet": "Este rol aún no tiene ninguna tarea en el Studio. Sus áreas las sigue cuidando el soporte del sitio."
+    "nothingYet": "Este rol aún no tiene ninguna tarea en el Studio. Sus áreas las sigue cuidando el soporte del sitio.",
+    "ownerAll": "Todo. Dice sí o no a los cambios de los demás.",
+    "setup": "Lo que puede hacer un rol forma parte de la configuración del sitio web. Para cambiarlo, pregunta al soporte del sitio."
   },
   "entry": {
     "newIn": "Nuevo en {brick}",
@@ -644,8 +646,9 @@
       "members": "Miembros",
       "you": "Tú",
       "noEmail": "Sin correo electrónico",
-      "noRights": "Sin permisos.",
       "noRoles": "Este sitio aún no tiene roles. Los roles se definen en el archivo del sitio, en studio.roles.",
+      "roles": "Los roles de este sitio web",
+      "rolesLede": "Cada persona tiene exactamente un rol. Lo que un rol no nombra, no lo puede hacer.",
       "roleGone": "El rol «{role}» ya no existe. Esta persona solo puede ver.",
       "noRoleYet": "Todavía no tiene rol. Esta persona solo puede ver.",
       "chooseRole": "Elige un rol",

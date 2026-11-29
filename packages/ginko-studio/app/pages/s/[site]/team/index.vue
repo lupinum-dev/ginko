@@ -4,7 +4,7 @@
      everyone else, so the server never answers them. -->
 <script setup lang="ts">
 import type { Label } from '@lupinum/ginko'
-import { grantGroups, roleTasks } from '@lupinum/ginko/internal'
+import { roleSummary } from '@lupinum/ginko/internal'
 import { api } from '#convex/api'
 import { opErrorOf } from '../../../../composables/useOps'
 import { shownLabel } from '../../../../utils/labels'
@@ -12,6 +12,7 @@ import { whoText } from '../../../../utils/who'
 import { budgetSizeText, sizeText } from '../../../../utils/size'
 import { SITE_BUDGET } from '@lupinum/ginko/internal'
 import StudioPage from '../../../../components/StudioPage.vue'
+import RoleSummary from '../../../../components/RoleSummary.vue'
 import { useCrumbs } from '../../../../composables/usePageHeader'
 import { Button } from '@studio/components/ui/button'
 import { Badge } from '@studio/components/ui/badge'
@@ -57,14 +58,15 @@ const noEmail = computed(() => t('site.team.noEmail'))
 const personOf = (m: { name: string | null; email: string | null }) => m.name ?? m.email ?? t('who.member')
 
 /**
- * What a role may do as "Speisekarte: Preis ändern, Gericht hinzufügen", read as the invite mail and the invite page read
- * it (core `roleTasks`, then `grantGroups`). A key the site file does not have gives no task, so no line.
+ * What a role may do alone and with an owner's yes (core `roleSummary`), as lines "Speisekarte: Preis ändern, Gericht
+ * hinzufügen", worded as the invite mail and the invite page word it. A key the site file does not have gives none.
  */
-function roleLines(key: string | null): string[] {
+function summaryOf(key: string | null): { alone: string[]; withYes: string[] } {
   const schema = s.schema.value
-  if (!schema || !key || key === 'owner') return []
-  const shown = (label: Label) => shownLabel(label, s.main.value)
-  return grantGroups(schema, roleTasks(schema, key).held).map((g) => `${shown(g.label)}: ${g.tasks.map(shown).join(', ')}`)
+  if (!schema || !key || key === 'owner') return { alone: [], withYes: [] }
+  const line = (g: { label: Label; tasks: Label[] }) => `${shownLabel(g.label, s.main.value)}: ${g.tasks.map((task) => shownLabel(task, s.main.value)).join(', ')}`
+  const { alone, withYes } = roleSummary(schema, key)
+  return { alone: alone.map(line), withYes: withYes.map(line) }
 }
 
 /** The round initial in front of a row: the first letter of what the row shows. */
@@ -152,13 +154,18 @@ const validUntil = (expiresAt: number) => t('site.team.validUntil', { date: form
 
 // The invite form: an address and one choice, the role. Only admins may invite an owner (the server's rule).
 const inviting = ref(false)
-const inviteRoles = computed(() => [...roleOptions.value, ...(s.role.value === 'admin' ? [{ value: 'owner', label: t('site.role.owner') }] : [])])
+// A role with no task in the Studio (every area in files) is not offered (slice 3, W1): the person could only look.
+const inviteRoles = computed(() => [
+  ...roleOptions.value.filter((r) => { const own = summaryOf(r.value); return own.alone.length + own.withYes.length > 0 }),
+  ...(s.role.value === 'admin' ? [{ value: 'owner', label: t('site.role.owner') }] : []),
+])
 const form = reactive<{ email: string; role: string }>({ email: '', role: '' })
 const formError = ref<string | null>(null)
 
 function openForm() {
   form.email = ''
-  form.role = inviteRoles.value[0]?.value ?? ''
+  // With more than one choice the select starts empty: a preselected first role can give more rights than meant.
+  form.role = inviteRoles.value.length === 1 ? inviteRoles.value[0]!.value : ''
   formError.value = null
   inviting.value = true
   // The button that opened the form goes away with it: the focus moves on to the address.
@@ -300,14 +307,12 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
             <div class="grid max-w-md gap-1.5">
               <label for="invite-role" class="text-sm leading-snug font-medium">{{ t('site.team.role') }}</label>
               <NativeSelect v-if="inviteRoles.length" id="invite-role" v-model="form.role" required>
+                <NativeSelectOption v-if="!form.role" value="" disabled>{{ t('site.team.chooseRole') }}</NativeSelectOption>
                 <NativeSelectOption v-for="r in inviteRoles" :key="r.value" :value="r.value">{{ r.label }}</NativeSelectOption>
               </NativeSelect>
               <p v-else id="invite-role" class="text-[13px] text-muted-foreground">{{ t('site.team.noRoles') }}</p>
               <p v-if="form.role === 'owner'" class="text-[13px] text-muted-foreground">{{ t('site.team.roleHelp.owner') }}</p>
-              <ul v-else-if="form.role" class="m-0 grid list-none gap-0.5 p-0 text-[13px] text-muted-foreground">
-                <li v-for="line in roleLines(form.role)" :key="line">{{ line }}</li>
-                <li v-if="!roleLines(form.role).length">{{ t('site.team.noRights') }}</li>
-              </ul>
+              <RoleSummary v-else-if="form.role" class="text-[13px]" v-bind="summaryOf(form.role)" voice="owner" rest />
             </div>
 
             <p v-if="formError" class="font-semibold text-destructive" role="alert">{{ formError }}</p>
@@ -339,10 +344,6 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
                       <!-- The name the person set (Meine Seiten), with the address below it: owners and admins see both. -->
                       <p v-if="m.name && m.email" class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ m.email }}</p>
                       <p v-if="m.role === 'staff' && lostRole(m.roleKey)" class="mt-1 text-[13px] text-muted-foreground">{{ lostRoleText(m.roleKey!) }}</p>
-                      <ul v-else-if="m.role === 'staff'" class="m-0 mt-1 grid list-none gap-0.5 p-0 text-[13px] text-muted-foreground">
-                        <li v-for="line in roleLines(m.roleKey)" :key="line">{{ line }}</li>
-                        <li v-if="!roleLines(m.roleKey).length">{{ t('site.team.noRights') }}</li>
-                      </ul>
                     </div>
                     <div class="flex items-center gap-1 max-[639px]:mt-1 min-[640px]:self-start">
                       <Badge v-if="m.role === 'owner' || !lostRole(m.roleKey)" as="span" :variant="m.role === 'owner' ? 'info' : 'soft'">{{ roleName(m.role, m.roleKey) }}</Badge>
@@ -367,10 +368,7 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
                       <NativeSelectOption v-if="!editing.role" value="" disabled>{{ t('site.team.chooseRole') }}</NativeSelectOption>
                       <NativeSelectOption v-for="r in roleOptions" :key="r.value" :value="r.value">{{ r.label }}</NativeSelectOption>
                     </NativeSelect>
-                    <ul v-if="editing.role" class="m-0 grid list-none gap-0.5 p-0 text-[13px] text-muted-foreground">
-                      <li v-for="line in roleLines(editing.role)" :key="line">{{ line }}</li>
-                      <li v-if="!roleLines(editing.role).length">{{ t('site.team.noRights') }}</li>
-                    </ul>
+                    <RoleSummary v-if="editing.role" class="text-[13px]" v-bind="summaryOf(editing.role)" voice="owner" rest />
                   </div>
                   <div class="flex flex-wrap gap-2">
                     <Button type="button" size="sm" :disabled="memberBusy || !editing.role" @click="saveEditing">{{ t('site.common.save') }}</Button>
@@ -427,15 +425,32 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
                 <div class="grid min-w-0 flex-1 gap-0.5">
                   <p class="font-medium [overflow-wrap:anywhere] min-[900px]:text-sm">{{ i.email }}</p>
                   <p class="text-[13px] text-muted-foreground">{{ roleName(i.role, i.roleKey) }}, {{ validUntil(i.expiresAt) }}</p>
-                  <!-- What the chosen role may do, so it can be checked before the person accepts. -->
-                  <ul v-if="i.role === 'staff'" class="m-0 grid list-none gap-0.5 p-0 text-[13px] text-muted-foreground">
-                    <li v-for="line in roleLines(i.roleKey)" :key="line">{{ line }}</li>
-                    <li v-if="!roleLines(i.roleKey).length">{{ t('site.team.noRights') }}</li>
-                  </ul>
                 </div>
                 <Button type="button" variant="outline" size="sm" class="flex-none" :disabled="revokeInvite.pending.value" @click="revoke(i.id, i.email)">{{ t('site.team.revokeInvite') }}</Button>
               </li>
             </ul>
+          </section>
+
+          <!-- What each role may do, from the site file: the owner first, then every role in the file's order. -->
+          <section class="overflow-hidden rounded-xl border bg-card" aria-labelledby="roles-title">
+            <div class="grid gap-1 border-b px-4 py-3">
+              <div class="flex items-baseline gap-2">
+                <h2 id="roles-title" class="text-[15px] font-semibold tracking-tight">{{ t('site.team.roles') }}</h2>
+                <span class="text-[13px] text-muted-foreground tabular-nums" aria-hidden="true">{{ roleOptions.length + 1 }}</span>
+              </div>
+              <p class="text-[13px] text-muted-foreground">{{ t('site.team.rolesLede') }}</p>
+            </div>
+            <ul class="m-0 list-none divide-y p-0">
+              <li class="grid gap-1 px-4 py-3">
+                <h3 class="font-medium min-[900px]:text-sm">{{ t('site.role.owner') }}</h3>
+                <p class="text-[13px] text-muted-foreground">{{ t('role.ownerAll') }}</p>
+              </li>
+              <li v-for="r in roleOptions" :key="r.value" class="grid gap-1 px-4 py-3">
+                <h3 class="font-medium min-[900px]:text-sm">{{ r.label }}</h3>
+                <RoleSummary class="text-[13px]" v-bind="summaryOf(r.value)" voice="owner" />
+              </li>
+            </ul>
+            <p class="border-t px-4 py-3 text-[13px] text-muted-foreground">{{ roleOptions.length ? t('role.setup') : t('site.team.noRoles') }}</p>
           </section>
         </div>
 
