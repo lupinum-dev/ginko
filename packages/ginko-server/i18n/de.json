@@ -107,6 +107,7 @@
     "versionInvalid": "Die Versionsangabe ist ungültig.",
     "needsYesProposeAgain": "Das braucht hier ein Ja. Stell stattdessen eine Anfrage.",
     "needsYesMove": "Verschieben braucht hier ein Ja, und dafür gibt es keine Anfrage. Hebe deine Änderung auf und plane sie für den neuen Tag neu.",
+    "needsYesNoRequest": "Das braucht hier ein Ja, und dafür gibt es keine Anfrage. Bitte einen Inhaber darum.",
     "agentUndoNeedsReview": "Diese Website prüft Änderungen der KI, darum geht Rückgängig hier nicht. Frag mit ginko_revert die frühere Version an.",
     "proposalTooLarge": "Diese Anfrage ist zu groß.",
     "tooManyOpenProposals": "Es warten schon {openMax} Anfragen auf ein Ja. Bitte warte, bis einige beantwortet sind.",

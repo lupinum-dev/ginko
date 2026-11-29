@@ -584,7 +584,7 @@ describe('a dated change that needs a yes', () => {
     await s.plan(1490, '2026-12-01')
     const [own, other] = await s.dated(s.saibling)
     const as = { site: 'restaurant', task: 'menu.price' }
-    expect(await errorOf(s.as.cook.mutation(api.datedChanges.cancel, { ...as, opId: opId(), change: other!._id }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsYesProposeAgain' })
+    expect(await errorOf(s.as.cook.mutation(api.datedChanges.cancel, { ...as, opId: opId(), change: other!._id }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsYesNoRequest' })
     // A move has no request form: the person reads what works instead (cancel, then plan again), review R8.
     expect(await errorOf(s.as.cook.mutation(api.datedChanges.setDay, { ...as, opId: opId(), change: own!._id, from: '2026-10-20' }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsYesMove' })
     await s.as.cook.mutation(api.datedChanges.cancel, { ...as, opId: opId(), change: own!._id })
@@ -617,7 +617,7 @@ describe('a dated change that needs a yes', () => {
     const [row] = await s.dated(s.saibling)
     expect([row!.by, row!.shared, Object.keys(row!.fields).sort()]).toEqual([people.cook, true, ['price', 'veg']])
     const as = { site: 'restaurant', task: 'menu.price' }
-    expect(await errorOf(s.as.cook.mutation(api.datedChanges.cancel, { ...as, opId: opId(), change: row!._id }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsYesProposeAgain' })
+    expect(await errorOf(s.as.cook.mutation(api.datedChanges.cancel, { ...as, opId: opId(), change: row!._id }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsYesNoRequest' })
     expect((await s.as.cook.query(api.datedChanges.list, { site: 'restaurant', entry: s.saibling, task: 'menu.price' })).map((c) => c.mayCancel)).toEqual([false])
     await s.as.owner.mutation(api.datedChanges.cancel, { site: 'restaurant', opId: opId(), change: row!._id })
     expect(await s.dated(s.saibling)).toEqual([])

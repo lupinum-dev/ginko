@@ -107,6 +107,7 @@
     "versionInvalid": "La valeur de version n’est pas valide.",
     "needsYesProposeAgain": "Cela a besoin d’un oui ici. Envoyez plutôt une demande.",
     "needsYesMove": "Déplacer a besoin d’un oui ici, et il n’existe pas de demande pour un déplacement. Annulez votre changement et planifiez-le à nouveau pour le nouveau jour.",
+    "needsYesNoRequest": "Cela a besoin d’un oui ici, et il n’existe pas de demande pour cela. Demandez-le à un propriétaire.",
     "agentUndoNeedsReview": "Ce site fait relire les modifications de l’IA ; l’annulation n’est donc pas disponible. Utilisez ginko_revert pour demander la version précédente.",
     "proposalTooLarge": "Cette demande est trop volumineuse.",
     "tooManyOpenProposals": "{openMax} demandes attendent déjà un oui. Patientez jusqu’à ce que certaines aient reçu une réponse.",

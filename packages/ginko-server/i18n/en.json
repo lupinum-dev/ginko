@@ -105,6 +105,7 @@
     "versionInvalid": "The version value is not valid.",
     "needsYesProposeAgain": "This needs a yes here. Send a request instead.",
     "needsYesMove": "Moving needs a yes here, and there is no request for a move. Cancel your change and plan it again for the new day.",
+    "needsYesNoRequest": "This needs a yes here, and there is no request for it. Ask an owner to do it.",
     "agentUndoNeedsReview": "This site reviews AI changes, so undo is not available. Use ginko_revert to ask for the earlier version.",
     "proposalTooLarge": "This request is too large.",
     "tooManyOpenProposals": "{openMax} requests already wait for a yes. Please wait until some are answered.",
