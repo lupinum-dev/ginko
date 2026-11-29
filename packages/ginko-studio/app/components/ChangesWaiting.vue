@@ -8,7 +8,7 @@
 <script setup lang="ts">
 import { api } from '#convex/api'
 import type { Schema } from '@lupinum/ginko/internal'
-import { useMediaQuery, useMounted } from '@vueuse/core'
+import { useEventListener, useMediaQuery, useMounted, useResizeObserver } from '@vueuse/core'
 import { Button } from '@studio/components/ui/button'
 import { Skeleton } from '@studio/components/ui/skeleton'
 import { opErrorOf } from '../composables/useOps'
@@ -70,6 +70,18 @@ watch([selected, queue], ([p, rows]) => {
   if (left && wide.value) void nextTick(() => { if (document.activeElement === document.body) document.getElementById('review-detail-title')?.focus() })
 })
 
+// Wide: the detail is sticky under the page head and never taller than the window below where it starts, so its answer
+// bar is in view without a page scroll (F5). Where the pair starts on the page, measured when the layout moves.
+const pair = useTemplateRef<HTMLElement>('pair')
+const pairTop = ref<number>()
+function measure() {
+  const el = pair.value
+  pairTop.value = el && wide.value ? Math.round(el.getBoundingClientRect().top + window.scrollY) : undefined
+}
+useResizeObserver(() => (wide.value ? document.body : null), measure)
+useEventListener('resize', measure)
+watch(wide, () => nextTick(measure))
+
 // Narrow: rows that open in place, several at once.
 const openIds = ref(new Set<string>())
 function toggle(id: string) {
@@ -109,7 +121,7 @@ const when = (at: number) => whenFull(at, props.schema.timeZone, format)
     <p v-if="list.error.value" class="font-medium text-destructive" role="alert">{{ opErrorOf(list.error.value, t('basics.loadFailed')).message }}</p>
     <p v-if="gone" class="max-w-[65ch] rounded-lg bg-muted/50 px-4 py-3 text-sm" role="status">{{ t('review.gone') }}</p>
 
-    <div v-if="queue.length" :class="wide && 'grid grid-cols-[minmax(0,380px)_minmax(0,1fr)] items-start gap-6'">
+    <div v-if="queue.length" ref="pair" :class="wide && 'grid grid-cols-[minmax(0,380px)_minmax(0,1fr)] items-start gap-6'" :style="pairTop === undefined ? undefined : { '--pair-top': `${pairTop}px` }">
       <div class="grid gap-3">
         <ul class="m-0 list-none divide-y overflow-hidden rounded-xl border bg-card p-0" :aria-label="t('changes.waiting.title')">
           <ReviewItem

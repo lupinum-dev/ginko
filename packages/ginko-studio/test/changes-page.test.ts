@@ -14,8 +14,8 @@ import ReviewItem from '../app/components/ReviewItem.vue'
 import ReviewRow from '../app/components/ReviewRow.vue'
 import StudioPage from '../app/components/StudioPage.vue'
 
-const { computed, defineComponent, h, nextTick, onMounted, onUnmounted, ref, Suspense, watch } = vue
-Object.entries({ computed, nextTick, onMounted, onUnmounted, ref, watch, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
+const { computed, defineComponent, h, nextTick, onMounted, onUnmounted, ref, Suspense, useTemplateRef, watch } = vue
+Object.entries({ computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
 
 const NOW = Date.parse('2026-10-08T10:00:00Z')
 const schema = serializeSchema(defineSite({

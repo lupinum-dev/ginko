@@ -54,7 +54,7 @@ const when = computed(() => whenFull(props.proposal.createdAt, props.timeZone, f
   <section
     id="review-detail"
     data-testid="proposal-open"
-    class="sticky top-[calc(var(--studio-header-height)+1.5rem)] flex max-h-[calc(100dvh-var(--studio-header-height)-3rem)] min-w-0 flex-col overflow-hidden rounded-xl border bg-card"
+    class="sticky top-[calc(var(--studio-header-height)+1rem)] flex max-h-[calc(100dvh-var(--pair-top,calc(var(--studio-header-height)+1rem))-1rem)] min-w-0 flex-col overflow-hidden rounded-xl border bg-card"
     aria-labelledby="review-detail-title"
   >
     <header class="grid gap-3 border-b px-5 py-4">
