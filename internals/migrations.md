@@ -228,3 +228,23 @@ Rules for a new migration:
   format, which the new `checkSchema` refuses; a site without these things is left as it is (same schema, `schemaRev`,
   `contentRev`, no history row); a site it cannot convert is reported by its slug, nothing of it is half written, and
   the other sites are converted.
+
+## Nuxt 5 nightly: two extra packages in the pack check (`scripts/check-pack.ts` `useTarballs`)
+
+- **Why:** `pnpm check:pack --nuxt5` (CI job `nuxt5`) proves that the released packages build on a Nuxt 5 nightly. The
+  nightly of 27 November 2026 (`5.0.0-2611271955-e6bf4a9`) differs from Nuxt 4 in three ways that a Ginko site meets:
+  1. Nuxt no longer brings `vue-router`; a site without it stops at `nuxt prepare`.
+  2. Nuxt loads a `nuxt.config.ts` from node_modules only when the site has `jiti` (error `NUXT_B5017`). The docs
+     layer ships `@lupinum/ginko-docs/nuxt.config.ts`.
+  3. The server builder no longer reads `redirect.statusCode` of a route rule (warning `NUXT_B7026`). The module
+     writes it for every exact redirect (`packages/ginko/src/nuxt/module.ts`, `status ?? 301`), so on Nuxt 5 a
+     redirect answers with Nuxt's default status, not with the one the site file says.
+- **Introduced:** 29 November 2026, when the pin moved from the nightly of 10 October (which no longer builds with
+  Vite 8.4).
+- **Compatibility code:** in `--nuxt5` mode `useTarballs` adds `vue-router` and `jiti` to every site of the check.
+  Nothing covers point 3: the check builds, it does not ask a redirect for its status.
+- **Dependents:** the CI job `nuxt5`. No site runs Nuxt 5.
+- **Remove when:** Ginko supports Nuxt 5. Then the starters and templates name what Nuxt 5 needs, the layer ships a
+  config that Nuxt loads without `jiti`, the module writes the redirect status in Nuxt 5's form with a test that asks
+  a redirect for its status, and the two lines in `useTarballs` go.
+- **Tracking issue:** none yet.
