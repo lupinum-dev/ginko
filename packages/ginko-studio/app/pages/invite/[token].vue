@@ -30,12 +30,14 @@ const name = ref('')
 
 async function run() {
   error.value = ''
+  // Read the wish before accepting: once accepted, `peek` answers null, the settings query is skipped and `askName` is false.
+  const wanted = askName.value ? name.value.trim() : ''
   try {
     const result = await accept({ token })
     // The name is optional: when it cannot be saved, the invite still counts, and "Meine Seiten" sets it later.
-    if (askName.value && name.value.trim()) {
+    if (wanted) {
       try {
-        await setName({ name: name.value })
+        await setName({ name: wanted })
       } catch (e) {
         useToast().show(opErrorOf(e).message, { tone: 'err' })
       }
