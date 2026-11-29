@@ -93,7 +93,9 @@ async function step(siteDir: string, name: string, cmd: string): Promise<string[
     await runAsync(cmd, siteDir)
     return []
   } catch (error) {
-    return [`${siteDir} ${name}:\n${outputOf(error).slice(0, 2000)}`]
+    // The end of the output, not its start: a build fails with its error last (stderr comes after stdout here). The
+    // first 2000 characters of a Nuxt build are its progress lines, which hid the error of a failed server build.
+    return [`${siteDir} ${name}:\n${outputOf(error).slice(-3000)}`]
   }
 }
 
