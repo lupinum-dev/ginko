@@ -87,7 +87,7 @@ const days = computed(() => {
     const key = msToZoned(item.at, zone()).slice(0, 10)
     let group = groups.at(-1)
     if (group?.key !== key) {
-      const label = key === today ? t('history.today') : key === yesterday ? t('history.yesterday')
+      const label = key === today ? t('changes.today') : key === yesterday ? t('changes.yesterday')
         : format.date(item.at, { timeZone: zone(), weekday: 'long', day: 'numeric', month: 'long', ...yearUnless(key, today) })
       group = { key, label, rows: [] }
       groups.push(group)
@@ -103,7 +103,7 @@ const sentenceOf = (change: Change) => textOf(change.msg, change.sentence)
 
 /** Who made the change, and the AI key when one did. */
 const actorName = (change: Change) => byText(change.who, change.via, change.agent, t)
-const whoLine = (change: Change) => (change.approver ? `${actorName(change)} · ${t('history.approval', { who: whoText(change.approver, t) })}` : actorName(change))
+const whoLine = (change: Change) => (change.approver ? `${actorName(change)} · ${t('changes.approval', { who: whoText(change.approver, t) })}` : actorName(change))
 /** The area of the change, as a chip; left out in the history of one entry, where it is always the same. */
 const areaOfBrick = (brick: string) => (props.filter !== 'entry' && Object.hasOwn(props.schema.bricks, brick) ? labelOf(props.schema.bricks[brick]!.label, locale.value, props.schema.locales[0]!) : undefined)
 const areaOf = (change: Change) => areaOfBrick(change.brick)
@@ -130,9 +130,9 @@ function canUndo(change: Change): boolean {
 /** Why the server would refuse an undo of this save (an undone one keeps its badge instead). */
 function undoBlockedText(change: Change): string | undefined {
   const block = change.undoBlocked
-  if (block === 'changed') return t('history.undoBlocked.changed')
-  if (block === 'removed') return t('history.undoBlocked.removed')
-  if (block === 'schema') return t('history.undoBlocked.schema')
+  if (block === 'changed') return t('changes.undoBlocked.changed')
+  if (block === 'removed') return t('changes.undoBlocked.removed')
+  if (block === 'schema') return t('changes.undoBlocked.schema')
   return undefined
 }
 
@@ -220,7 +220,7 @@ async function undo(change: Change) {
 <template>
   <div :class="asideShown ? 'grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-6' : ''">
     <div class="grid min-w-0 gap-6">
-      <p v-if="list.error.value" class="font-semibold text-destructive" role="alert">{{ t('history.loadFailed') }}</p>
+      <p v-if="list.error.value" class="font-semibold text-destructive" role="alert">{{ t('changes.loadFailed') }}</p>
       <div v-if="loading" class="grid gap-2" aria-hidden="true">
         <Skeleton class="h-4 w-24" />
         <div class="divide-y rounded-xl border">
@@ -249,7 +249,7 @@ async function undo(change: Change) {
               <p class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ [areaOfBrick(item.stop.brick), item.stop.cause].filter(Boolean).join(' · ') }}<span class="tabular-nums min-[640px]:hidden"> · {{ clock(item.at) }}</span></p>
             </div>
             <div v-if="item.stop.to" class="flex min-[640px]:col-start-3 min-[640px]:col-end-[-1] min-[640px]:row-start-1 min-[640px]:self-start min-[640px]:justify-self-end">
-              <Button as-child variant="outline" size="sm"><NuxtLink :to="item.stop.to">{{ t('review.openEntry') }}</NuxtLink></Button>
+              <Button as-child variant="outline" size="sm"><NuxtLink :to="item.stop.to">{{ t('changes.openEntry') }}</NuxtLink></Button>
             </div>
           </li>
           <template v-else>
@@ -283,7 +283,7 @@ async function undo(change: Change) {
                 class="min-[640px]:col-start-3 min-[640px]:row-start-1 min-[640px]:self-start"
                 :aria-expanded="showing === change._id"
                 @click="toggleShow(change._id)"
-              >{{ showing === change._id ? t('history.hideChanges') : t('history.showChanges') }}</Button>
+              >{{ showing === change._id ? t('changes.hideChanges') : t('changes.showChanges') }}</Button>
               <Button
                 v-if="canUndo(change) && !undoBlockedText(change)"
                 type="button"
@@ -302,17 +302,17 @@ async function undo(change: Change) {
                 class="min-[640px]:col-start-4 min-[640px]:row-start-1 min-[640px]:self-start min-[640px]:justify-self-start"
                 :disabled="busy.has(change._id)"
                 @click="askRevertHere(change._id)"
-              >{{ t('history.revert') }}</Button>
+              >{{ t('changes.revert') }}</Button>
               <DropdownMenu v-if="hasMore(change)">
                 <DropdownMenuTrigger as-child>
-                  <Button :data-more="change._id" type="button" variant="ghost" size="icon-sm" class="min-[640px]:col-start-5 min-[640px]:row-start-1 min-[640px]:self-start" :aria-label="t('history.more')">
+                  <Button :data-more="change._id" type="button" variant="ghost" size="icon-sm" class="min-[640px]:col-start-5 min-[640px]:row-start-1 min-[640px]:self-start" :aria-label="t('changes.more')">
                     <EllipsisIcon class="size-4" aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" @close-auto-focus="menuClosed($event, change._id)">
-                  <DropdownMenuItem v-if="canRevert(change) && !undoBlockedText(change) && confirming !== change._id" class="min-h-9 pointer-coarse:min-h-11" @select="askRevert(change._id)">{{ t('history.revert') }}</DropdownMenuItem>
+                  <DropdownMenuItem v-if="canRevert(change) && !undoBlockedText(change) && confirming !== change._id" class="min-h-9 pointer-coarse:min-h-11" @select="askRevert(change._id)">{{ t('changes.revert') }}</DropdownMenuItem>
                   <DropdownMenuItem v-if="change.inTrash" as-child class="min-h-9 pointer-coarse:min-h-11">
-                    <NuxtLink :to="`/s/${site}/all?removed`">{{ t('history.openTrash') }}</NuxtLink>
+                    <NuxtLink :to="`/s/${site}/all?removed`">{{ t('changes.openTrash') }}</NuxtLink>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -323,23 +323,23 @@ async function undo(change: Change) {
               tabindex="-1"
               class="grid gap-3 rounded-lg text-sm min-[640px]:col-start-2 min-[640px]:col-end-[-1] outline-none focus-visible:ring-3 focus-visible:ring-ring/80"
               role="group"
-              :aria-label="t('history.revert')"
+              :aria-label="t('changes.revert')"
             >
-              <p v-if="versionShown && !versionShown.diff.length">{{ t('history.alreadyThere') }}</p>
+              <p v-if="versionShown && !versionShown.diff.length">{{ t('changes.alreadyThere') }}</p>
               <template v-else>
-                <p>{{ t('history.revertConfirm', { date: fullDate(change.at) }) }}</p>
+                <p>{{ t('changes.revertConfirm', { date: fullDate(change.at) }) }}</p>
                 <p v-if="version.error.value" class="font-medium text-destructive" role="alert">{{ opErrorOf(version.error.value).message }}</p>
                 <template v-else-if="versionShown">
-                  <p class="font-medium">{{ t('history.revertChanges') }}</p>
+                  <p class="font-medium">{{ t('changes.revertChanges') }}</p>
                   <ChangeDiff :diff="versionShown.diff" :fields="fieldsOf(change.brick)" :locale="schema.locales[0]!" :site="site" split />
                 </template>
               </template>
               <div class="flex flex-wrap gap-2">
-                <Button v-if="versionShown?.diff.length" type="button" size="sm" :disabled="busy.has(change._id)" @click="revert(change)">{{ t('history.revert') }}</Button>
+                <Button v-if="versionShown?.diff.length" type="button" size="sm" :disabled="busy.has(change._id)" @click="revert(change)">{{ t('changes.revert') }}</Button>
                 <Button type="button" variant="ghost" size="sm" @click="cancelRevert(change._id)">{{ t('entry.cancel') }}</Button>
               </div>
             </div>
-            <section v-if="!wide && showing === change._id" class="min-w-0 min-[640px]:col-start-2 min-[640px]:col-end-[-1] min-[900px]:text-sm" :aria-label="t('history.detail')">
+            <section v-if="!wide && showing === change._id" class="min-w-0 min-[640px]:col-start-2 min-[640px]:col-end-[-1] min-[900px]:text-sm" :aria-label="t('changes.detail')">
               <ChangeDetail :site="site" :change="change._id" :brick="change.brick" :schema="schema" />
             </section>
           </li>
@@ -347,20 +347,20 @@ async function undo(change: Change) {
           </template>
         </ol>
       </section>
-      <p v-if="!items.length && list.status.value === 'success'" class="text-muted-foreground min-[900px]:text-sm">{{ filter === 'entry' ? t('history.entryEmpty') : filter && filter !== 'all' ? t('history.noMatches') : t('entry.changes.empty') }}</p>
+      <p v-if="!items.length && list.status.value === 'success'" class="text-muted-foreground min-[900px]:text-sm">{{ filter === 'entry' ? t('changes.done.entryEmpty') : filter && filter !== 'all' ? t('changes.noMatches') : t('entry.changes.empty') }}</p>
       <div v-if="list.canLoadMore.value || list.isLoadingMore.value">
         <Button type="button" variant="outline" :disabled="!list.canLoadMore.value" @click="list.loadMore(PAGE)">{{ t('site.history.loadOlder') }}</Button>
       </div>
     </div>
     <aside v-if="asideShown" class="sticky top-[calc(var(--studio-header-height)+1.5rem)] grid max-h-[calc(100dvh-var(--studio-header-height)-3rem)] min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-2">
-      <h2 id="change-detail" class="text-[13px] leading-5 font-medium text-muted-foreground">{{ t('history.detail') }}</h2>
+      <h2 id="change-detail" class="text-[13px] leading-5 font-medium text-muted-foreground">{{ t('changes.detail') }}</h2>
       <section v-if="shownRow" class="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card" aria-labelledby="change-detail">
         <header class="flex items-start gap-2 border-b px-4 py-3">
           <div class="grid min-w-0 flex-1 gap-0.5">
             <h3 class="text-sm font-semibold [overflow-wrap:anywhere]">{{ sentenceOf(shownRow) }}</h3>
             <p class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ actorName(shownRow) }} · <span class="tabular-nums">{{ fullDate(shownRow.at) }}</span></p>
           </div>
-          <Button type="button" variant="ghost" size="icon-sm" class="-mr-2" :aria-label="t('history.hideChanges')" @click="showing = null">
+          <Button type="button" variant="ghost" size="icon-sm" class="-mr-2" :aria-label="t('changes.hideChanges')" @click="showing = null">
             <XIcon class="size-4" aria-hidden="true" />
           </Button>
         </header>

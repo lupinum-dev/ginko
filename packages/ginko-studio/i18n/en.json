@@ -1178,61 +1178,6 @@
     "changesScheduled": "Changes from {time}.",
     "changesDiscarded": "Changes discarded. The version on the website applies again."
   },
-  "review": {
-    "approve": "Say yes",
-    "reject": "Say no…",
-    "rejectConfirm": "Say no",
-    "reason": "Why? The person who asked sees this.",
-    "stale": "No longer fits",
-    "approved": "Said yes.",
-    "rejected": "Said no.",
-    "sent": "Sent. It waits for a yes from the owner.",
-    "diff": {
-      "before": "Before",
-      "after": "After",
-      "reordered": "The order changed",
-      "picture": "Picture"
-    },
-    "openEntry": "Open entry",
-    "gone": "This request was already answered or taken back.",
-    "onlyReject": "It no longer fits, so the only answer is no."
-  },
-  "history": {
-    "filter": {
-      "label": "Filter",
-      "entry": "This entry"
-    },
-    "backToEntry": "Back to “{title}”",
-    "noMatches": "No changes match this filter.",
-    "entryEmpty": "No changes yet. What is saved from now on shows up here.",
-    "showChanges": "Show changes",
-    "hideChanges": "Hide changes",
-    "openTrash": "Open trash",
-    "revert": "Back to this version",
-    "revertConfirm": "Go back to how it was right after this change ({date})? This is saved as a new change, so you can undo it.",
-    "revertChanges": "This changes:",
-    "reverted": "Went back to the earlier version.",
-    "alreadyThere": "This is already the current version.",
-    "waiting": "Waits for a yes",
-    "withdraw": "Take the request back",
-    "withdrawn": "Request taken back.",
-    "notApproved": "The answer was no",
-    "rejectedBy": "{who} said no: “{reason}”",
-    "rejectedByYou": "You said no: “{reason}”",
-    "notLiveBecause": "Planned for {when}. {reason}",
-    "undoBlocked": {
-      "changed": "Changed again since. Go back to an earlier version instead.",
-      "removed": "Entry removed, restore it first",
-      "schema": "The fields were restructured since"
-    },
-    "loadFailed": "The changes could not be loaded. Please reload the page.",
-    "fix": "Fix it",
-    "approval": "Yes: {who}",
-    "today": "Today",
-    "yesterday": "Yesterday",
-    "more": "More actions",
-    "detail": "Before and after"
-  },
   "basics": {
     "search": {
       "button": "Search…",
@@ -1522,7 +1467,9 @@
     "filter": {
       "all": "All",
       "mine": "Only mine",
-      "ai": "Via AI"
+      "ai": "Via AI",
+      "label": "Filter",
+      "entry": "This entry"
     },
     "waiting": {
       "title": "Waits for a person",
@@ -1552,7 +1499,54 @@
     "done": {
       "title": "Done",
       "lede": "Newest first.",
-      "stopped": "Did not go online"
-    }
+      "stopped": "Did not go online",
+      "entryEmpty": "No changes yet. What is saved from now on shows up here."
+    },
+    "approve": "Say yes",
+    "reject": "Say no…",
+    "rejectConfirm": "Say no",
+    "reason": "Why? The person who asked sees this.",
+    "stale": "No longer fits",
+    "approved": "Said yes.",
+    "rejected": "Said no.",
+    "sent": "Sent. It waits for a yes from the owner.",
+    "diff": {
+      "before": "Before",
+      "after": "After",
+      "reordered": "The order changed",
+      "picture": "Picture"
+    },
+    "openEntry": "Open entry",
+    "gone": "This request was already answered or taken back.",
+    "onlyReject": "It no longer fits, so the only answer is no.",
+    "backToEntry": "Back to “{title}”",
+    "noMatches": "No changes match this filter.",
+    "showChanges": "Show changes",
+    "hideChanges": "Hide changes",
+    "openTrash": "Open trash",
+    "revert": "Back to this version",
+    "revertConfirm": "Go back to how it was right after this change ({date})? This is saved as a new change, so you can undo it.",
+    "revertChanges": "This changes:",
+    "reverted": "Went back to the earlier version.",
+    "alreadyThere": "This is already the current version.",
+    "waitsForYes": "Waits for a yes",
+    "withdraw": "Take the request back",
+    "withdrawn": "Request taken back.",
+    "notApproved": "The answer was no",
+    "rejectedBy": "{who} said no: “{reason}”",
+    "rejectedByYou": "You said no: “{reason}”",
+    "notLiveBecause": "Planned for {when}. {reason}",
+    "undoBlocked": {
+      "changed": "Changed again since. Go back to an earlier version instead.",
+      "removed": "Entry removed, restore it first",
+      "schema": "The fields were restructured since"
+    },
+    "loadFailed": "The changes could not be loaded. Please reload the page.",
+    "fix": "Fix it",
+    "approval": "Yes: {who}",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "more": "More actions",
+    "detail": "Before and after"
   }
 }

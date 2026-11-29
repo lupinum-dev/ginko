@@ -129,7 +129,7 @@ const DiffPicture = defineComponent({
       const url = id ? pictures.data.value?.[id]?.url : undefined
       return h('span', { class: 'inline-grid max-w-full gap-1 align-top' }, [
         url ? h('img', { src: url, alt: '', class: 'h-24 w-auto max-w-full rounded-sm border object-cover' }) : null,
-        h('span', { class: 'text-xs text-muted-foreground' }, p.alt || t('review.diff.picture')),
+        h('span', { class: 'text-xs text-muted-foreground' }, p.alt || t('changes.diff.picture')),
       ])
     }
   },
@@ -168,9 +168,9 @@ const richParts = { img: DiffPicture, a: DiffLink }
             </p>
           </div>
           <dl v-else :class="['grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5', split && '@md:grid-flow-col @md:grid-cols-2 @md:grid-rows-[auto_auto] @md:max-w-md @md:gap-x-6']">
-            <dt :class="['text-muted-foreground', split && '@md:text-[13px]']">{{ t('review.diff.before') }}</dt>
+            <dt :class="['text-muted-foreground', split && '@md:text-[13px]']">{{ t('changes.diff.before') }}</dt>
             <dd>{{ show(d, u.before) }}</dd>
-            <dt :class="['text-muted-foreground', split && '@md:text-[13px]']">{{ t('review.diff.after') }}</dt>
+            <dt :class="['text-muted-foreground', split && '@md:text-[13px]']">{{ t('changes.diff.after') }}</dt>
             <dd class="font-medium">{{ show(d, u.after) }}</dd>
           </dl>
         </div>
@@ -193,7 +193,7 @@ const richParts = { img: DiffPicture, a: DiffLink }
             <span v-else :class="['truncate', c.kept && 'text-muted-foreground']">{{ c.after }}</span>
           </p>
         </li>
-        <li v-if="d.reordered && n === 0">{{ t('review.diff.reordered') }}</li>
+        <li v-if="d.reordered && n === 0">{{ t('changes.diff.reordered') }}</li>
         </ul>
       </div>
     </section>

@@ -1178,61 +1178,6 @@
     "changesScheduled": "Cambios desde el {time}.",
     "changesDiscarded": "Cambios descartados. Vuelve a valer la versión del sitio web."
   },
-  "review": {
-    "approve": "Decir que sí",
-    "reject": "Decir que no…",
-    "rejectConfirm": "Decir que no",
-    "reason": "¿Por qué? Lo verá quien hizo la solicitud.",
-    "stale": "Ya no encaja",
-    "approved": "Has dicho que sí.",
-    "rejected": "Has dicho que no.",
-    "sent": "Enviada. Espera un sí del propietario.",
-    "diff": {
-      "before": "Antes",
-      "after": "Después",
-      "reordered": "El orden cambió",
-      "picture": "Imagen"
-    },
-    "openEntry": "Abrir entrada",
-    "gone": "Esta solicitud ya se respondió o se retiró.",
-    "onlyReject": "Ya no encaja, así que la única respuesta es no."
-  },
-  "history": {
-    "filter": {
-      "label": "Filtro",
-      "entry": "Esta entrada"
-    },
-    "backToEntry": "Volver a “{title}”",
-    "noMatches": "Ningún cambio coincide con este filtro.",
-    "entryEmpty": "Todavía no hay cambios. Lo que se guarde a partir de ahora aparece aquí.",
-    "showChanges": "Mostrar cambios",
-    "hideChanges": "Ocultar cambios",
-    "openTrash": "Abrir papelera",
-    "revert": "Volver a esta versión",
-    "revertConfirm": "¿Volver al estado justo después de este cambio ({date})? Se guarda como un cambio nuevo, así que puedes deshacerlo.",
-    "revertChanges": "Esto cambia:",
-    "reverted": "Se volvió a la versión anterior.",
-    "alreadyThere": "Esta ya es la versión actual.",
-    "waiting": "Espera un sí",
-    "withdraw": "Retirar la solicitud",
-    "withdrawn": "Solicitud retirada.",
-    "notApproved": "La respuesta fue no",
-    "rejectedBy": "{who} dijo que no: “{reason}”",
-    "rejectedByYou": "Dijiste que no: “{reason}”",
-    "notLiveBecause": "Planificado para el {when}. {reason}",
-    "undoBlocked": {
-      "changed": "Cambiado de nuevo después. Vuelve mejor a una versión anterior.",
-      "removed": "Entrada eliminada, restáurala primero",
-      "schema": "Los campos se reestructuraron desde entonces"
-    },
-    "loadFailed": "No se pudieron cargar los cambios. Vuelve a cargar la página.",
-    "fix": "Corregir",
-    "approval": "Sí: {who}",
-    "today": "Hoy",
-    "yesterday": "Ayer",
-    "more": "Más acciones",
-    "detail": "Antes y después"
-  },
   "basics": {
     "search": {
       "button": "Buscar…",
@@ -1522,7 +1467,9 @@
     "filter": {
       "all": "Todos",
       "mine": "Solo los míos",
-      "ai": "Por IA"
+      "ai": "Por IA",
+      "label": "Filtro",
+      "entry": "Esta entrada"
     },
     "waiting": {
       "title": "Espera a una persona",
@@ -1552,7 +1499,54 @@
     "done": {
       "title": "Hecho",
       "lede": "Lo más reciente primero.",
-      "stopped": "No se publicó"
-    }
+      "stopped": "No se publicó",
+      "entryEmpty": "Todavía no hay cambios. Lo que se guarde a partir de ahora aparece aquí."
+    },
+    "approve": "Decir que sí",
+    "reject": "Decir que no…",
+    "rejectConfirm": "Decir que no",
+    "reason": "¿Por qué? Lo verá quien hizo la solicitud.",
+    "stale": "Ya no encaja",
+    "approved": "Has dicho que sí.",
+    "rejected": "Has dicho que no.",
+    "sent": "Enviada. Espera un sí del propietario.",
+    "diff": {
+      "before": "Antes",
+      "after": "Después",
+      "reordered": "El orden cambió",
+      "picture": "Imagen"
+    },
+    "openEntry": "Abrir entrada",
+    "gone": "Esta solicitud ya se respondió o se retiró.",
+    "onlyReject": "Ya no encaja, así que la única respuesta es no.",
+    "backToEntry": "Volver a “{title}”",
+    "noMatches": "Ningún cambio coincide con este filtro.",
+    "showChanges": "Mostrar cambios",
+    "hideChanges": "Ocultar cambios",
+    "openTrash": "Abrir papelera",
+    "revert": "Volver a esta versión",
+    "revertConfirm": "¿Volver al estado justo después de este cambio ({date})? Se guarda como un cambio nuevo, así que puedes deshacerlo.",
+    "revertChanges": "Esto cambia:",
+    "reverted": "Se volvió a la versión anterior.",
+    "alreadyThere": "Esta ya es la versión actual.",
+    "waitsForYes": "Espera un sí",
+    "withdraw": "Retirar la solicitud",
+    "withdrawn": "Solicitud retirada.",
+    "notApproved": "La respuesta fue no",
+    "rejectedBy": "{who} dijo que no: “{reason}”",
+    "rejectedByYou": "Dijiste que no: “{reason}”",
+    "notLiveBecause": "Planificado para el {when}. {reason}",
+    "undoBlocked": {
+      "changed": "Cambiado de nuevo después. Vuelve mejor a una versión anterior.",
+      "removed": "Entrada eliminada, restáurala primero",
+      "schema": "Los campos se reestructuraron desde entonces"
+    },
+    "loadFailed": "No se pudieron cargar los cambios. Vuelve a cargar la página.",
+    "fix": "Corregir",
+    "approval": "Sí: {who}",
+    "today": "Hoy",
+    "yesterday": "Ayer",
+    "more": "Más acciones",
+    "detail": "Antes y después"
   }
 }

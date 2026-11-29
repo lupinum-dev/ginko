@@ -86,11 +86,11 @@ const waited = computed(() => (mounted.value ? format.relative(props.proposal.cr
     </button>
     <div v-if="(select && (area || stale)) || mark" class="flex flex-wrap items-center gap-1.5">
       <Badge v-if="select && area" variant="outline" class="font-normal text-muted-foreground">{{ area }}</Badge>
-      <Badge v-if="select && stale" variant="warning">{{ t('review.stale') }}</Badge>
+      <Badge v-if="select && stale" variant="warning">{{ t('changes.stale') }}</Badge>
       <Badge v-if="mark" :variant="proposal.canDecide ? 'warning' : 'soft'">{{ mark }}</Badge>
     </div>
     <div v-if="!select && stale" class="flex flex-wrap items-center gap-2">
-      <Badge variant="warning">{{ t('review.stale') }}</Badge>
+      <Badge variant="warning">{{ t('changes.stale') }}</Badge>
       <span v-if="staleReason" class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ staleReason }}</span>
     </div>
 
@@ -107,7 +107,7 @@ const waited = computed(() => (mounted.value ? format.relative(props.proposal.cr
         @approve="emit('approve')" @reject="(reason) => emit('reject', reason)"
       />
       <div v-if="asker" class="flex flex-wrap items-center gap-2">
-        <Button v-if="stale && fix" as-child variant="outline" size="sm"><NuxtLink :to="fix">{{ t('history.fix') }}</NuxtLink></Button>
+        <Button v-if="stale && fix" as-child variant="outline" size="sm"><NuxtLink :to="fix">{{ t('changes.fix') }}</NuxtLink></Button>
         <ProposalWithdraw :proposal="proposal.proposal" class="-ml-3" />
       </div>
       <p v-if="error" class="rounded-md bg-destructive/10 px-3 py-2.5 font-medium text-destructive" role="alert">{{ error }}</p>

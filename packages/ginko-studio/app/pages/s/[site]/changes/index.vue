@@ -39,7 +39,7 @@ const filters = computed<{ id: Filter; label: string }[]>(() => [
   { id: 'all', label: t('changes.filter.all') },
   { id: 'mine', label: t('changes.filter.mine') },
   { id: 'ai', label: t('changes.filter.ai') },
-  ...(entry.value ? [{ id: 'entry' as const, label: t('history.filter.entry') }] : []),
+  ...(entry.value ? [{ id: 'entry' as const, label: t('changes.filter.entry') }] : []),
 ])
 const main = computed(() => s.schema.value?.locales[0] ?? 'de')
 const areas = computed(() => Object.entries(s.schema.value?.bricks ?? {}).filter(([, b]) => !b.retired).map(([key, b]) => ({ key, label: labelOf(b.label, locale.value, main.value) })))
@@ -67,7 +67,7 @@ const entryTitle = computed(() => {
 const heading = computed(() => (filter.value === 'entry' && entryTitle.value ? t('changes.entryHeading', { title: entryTitle.value }) : t('changes.title')))
 const back = computed(() => {
   const found = opened.data.value
-  return found && entryTitle.value ? { to: entryPath(s.slug.value, s.schema.value, found.brick, found._id), label: t('history.backToEntry', { title: entryTitle.value }) } : undefined
+  return found && entryTitle.value ? { to: entryPath(s.slug.value, s.schema.value, found.brick, found._id), label: t('changes.backToEntry', { title: entryTitle.value }) } : undefined
 })
 
 // Plans that did not go online, among the done rows (a staff member reads their own; owners every one).
@@ -90,7 +90,7 @@ const stopped = computed<StoppedRow[]>(() => (filter.value === 'ai' ? [] : (stop
     <template v-if="s.schema.value" #actions>
       <div class="flex max-w-full flex-wrap items-center gap-2">
         <ToggleGroup
-          type="single" variant="segmented" class="max-w-full flex-wrap max-[899px]:*:flex-auto" :aria-label="t('history.filter.label')"
+          type="single" variant="segmented" class="max-w-full flex-wrap max-[899px]:*:flex-auto" :aria-label="t('changes.filter.label')"
           :model-value="filter" @update:model-value="(next) => { if (next) filter = next as Filter }"
         >
           <ToggleGroupItem v-for="f in filters" :key="f.id" :value="f.id" class="px-3 max-[899px]:h-[34px] pointer-coarse:h-[38px]">{{ f.label }}</ToggleGroupItem>

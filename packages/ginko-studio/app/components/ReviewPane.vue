@@ -64,12 +64,12 @@ const when = computed(() => whenFull(props.proposal.createdAt, props.timeZone, f
           <p class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ who }} · <span class="tabular-nums">{{ when }}</span></p>
         </div>
         <Button v-if="entryTo" as-child variant="ghost" size="sm" class="-mt-1 -mr-2 shrink-0 text-muted-foreground">
-          <NuxtLink :to="entryTo">{{ t('review.openEntry') }}<ArrowUpRightIcon class="size-4" aria-hidden="true" /></NuxtLink>
+          <NuxtLink :to="entryTo">{{ t('changes.openEntry') }}<ArrowUpRightIcon class="size-4" aria-hidden="true" /></NuxtLink>
         </Button>
       </div>
       <div v-if="area || stale || mark" class="flex flex-wrap items-center gap-1.5">
         <Badge v-if="area" variant="outline" class="font-normal text-muted-foreground">{{ area }}</Badge>
-        <Badge v-if="stale" variant="warning">{{ t('review.stale') }}</Badge>
+        <Badge v-if="stale" variant="warning">{{ t('changes.stale') }}</Badge>
         <Badge v-if="mark" :variant="proposal.canDecide ? 'warning' : 'soft'">{{ mark }}</Badge>
       </div>
       <p v-if="stale && staleReason" class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ staleReason }}</p>
@@ -88,7 +88,7 @@ const when = computed(() => whenFull(props.proposal.createdAt, props.timeZone, f
 
     <!-- The hint above the buttons: beside them, it would squeeze the reason form that replaces them. -->
     <footer v-if="proposal.canDecide" class="grid gap-2 border-t bg-sidebar px-5 py-3">
-      <p v-if="stale" class="text-[13px] text-muted-foreground">{{ t('review.onlyReject') }}</p>
+      <p v-if="stale" class="text-[13px] text-muted-foreground">{{ t('changes.onlyReject') }}</p>
       <ReviewDecide
         :proposal="proposal.proposal" :ready="!!detail" :failed="!!error" :busy="busy"
         :reject-only="stale" large
@@ -96,7 +96,7 @@ const when = computed(() => whenFull(props.proposal.createdAt, props.timeZone, f
       />
     </footer>
     <footer v-else-if="asker" class="flex flex-wrap items-center gap-2 border-t bg-sidebar px-5 py-3">
-      <Button v-if="stale && fix" as-child variant="outline"><NuxtLink :to="fix">{{ t('history.fix') }}</NuxtLink></Button>
+      <Button v-if="stale && fix" as-child variant="outline"><NuxtLink :to="fix">{{ t('changes.fix') }}</NuxtLink></Button>
       <ProposalWithdraw :proposal="proposal.proposal" />
     </footer>
   </section>

@@ -134,7 +134,7 @@ const cancelPlan = (r: Row) => run(r.key, () => ops.unpublishEntry(r.entry, r.li
             </template>
             <!-- The way to the entry, as in the head of a request's detail; only for a person who may open its area. -->
             <Button v-if="r.open" as-child variant="ghost" size="sm" class="text-muted-foreground max-[1099px]:-ml-3">
-              <NuxtLink :to="entryTo(r)">{{ t('review.openEntry') }}<ArrowUpRightIcon class="size-4" aria-hidden="true" /></NuxtLink>
+              <NuxtLink :to="entryTo(r)">{{ t('changes.openEntry') }}<ArrowUpRightIcon class="size-4" aria-hidden="true" /></NuxtLink>
             </Button>
           </div>
           <p v-if="error && errorAt === r.key" class="text-sm font-medium text-destructive min-[1100px]:col-span-2" role="alert">{{ error }}</p>

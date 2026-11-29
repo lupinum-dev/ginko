@@ -137,7 +137,7 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
   const oneDay = (from: string, timeZone: string | undefined) => timeZone !== undefined && from === todayIn(timeZone)
   /** A write that became a request (SPEC 17); `from`: it is a change for that day, which the message names (E5). */
   const sentForApproval = (from?: string, until?: string, timeZone?: string) => show(
-    from === undefined ? t('review.sent')
+    from === undefined ? t('changes.sent')
     : until === undefined ? t('dated.sentFrom', { day: dayText(from) })
     : until !== from ? t('dated.sentFromUntil', { day: dayText(from), until: dayText(until) })
     : oneDay(from, timeZone) ? t('dated.sentToday') : t('dated.sentOn', { day: dayText(from) }),
@@ -324,10 +324,10 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
     try {
       const result = await revert.mutate({ site: site.value, opId: opId(), task, entry, change })
       if (isProposal(result)) sentForApproval()
-      else if (!('change' in result)) show(t('history.alreadyThere'))
+      else if (!('change' in result)) show(t('changes.alreadyThere'))
       else {
         const made = result.change
-        show(withRestored(`${t('history.reverted')} ${liveText(result)}`, result), { action: { label: t('ops.undo'), run: () => undoChange(made, task) } })
+        show(withRestored(`${t('changes.reverted')} ${liveText(result)}`, result), { action: { label: t('ops.undo'), run: () => undoChange(made, task) } })
       }
     } catch (error) {
       show(opErrorOf(error).message, { tone: 'err' })

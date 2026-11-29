@@ -597,7 +597,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <ProposalWithdraw :proposal="mine.proposal" />
             </div>
             <div v-else-if="mine?.status === 'rejected'" class="grid gap-2 rounded-md bg-warning/10 px-3 py-2.5" data-test="own-proposal">
-              <p class="font-semibold text-warning [overflow-wrap:anywhere]">{{ t('history.rejectedBy', { who: mine.decidedBy ? whoText(mine.decidedBy, t) : t('who.member'), reason: mine.reason ?? '' }) }}</p>
+              <p class="font-semibold text-warning [overflow-wrap:anywhere]">{{ t('changes.rejectedBy', { who: mine.decidedBy ? whoText(mine.decidedBy, t) : t('who.member'), reason: mine.reason ?? '' }) }}</p>
               <Button v-if="!fromProposal && !dirty" type="button" variant="outline" size="sm" class="justify-self-start" @click="reopenOwn">{{ t('entry.reopenProposal') }}</Button>
             </div>
             <p v-if="problem" :class="PROBLEM" role="alert">{{ problem }}</p>
@@ -654,7 +654,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         </div>
 
         <footer class="flex flex-wrap items-center gap-2 border-t bg-card px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          <p v-if="showsWaiting" class="basis-full font-medium text-warning" role="status">{{ t('history.waiting') }}</p>
+          <p v-if="showsWaiting" class="basis-full font-medium text-warning" role="status">{{ t('changes.waitsForYes') }}</p>
           <p v-if="offline" class="basis-full text-sm font-medium text-warning" role="status">{{ t('entry.save.offlineKept') }}</p>
           <template v-if="confirmClose">
             <p class="basis-full font-semibold" role="alert">{{ t('entry.discard.question') }}</p>

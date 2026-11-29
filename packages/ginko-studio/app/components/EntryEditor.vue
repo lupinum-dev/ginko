@@ -359,7 +359,7 @@ const stoppedLine = computed(() => {
   const stopped = state.value === 'draft' ? props.entry?.stopped : undefined
   if (!stopped) return ''
   const reason = stopped.cause ? textOfMsg(stopped.cause, '') : ''
-  return t('history.notLiveBecause', { when: whenText(stopped.at, timeZone.value, format), reason }).trim()
+  return t('changes.notLiveBecause', { when: whenText(stopped.at, timeZone.value, format), reason }).trim()
 })
 /** The planned time of a scheduled draft (an online entry's changes take a day instead, D130). */
 const scheduledAt = computed(() => (state.value === 'live' ? undefined : props.entry?.publishAt))
@@ -948,7 +948,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
             <Button v-if="!readOnly" type="submit" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="shrunk.length ? 'entry-shrunk' : undefined" :aria-disabled="saveBlocked ? 'true' : undefined">{{ saveLabel }}</Button>
             <Button v-if="publishable && !publishing && !removed" type="button" variant="ghost" :disabled="busy" @click="openPublish">{{ scheduledAt ? t('entry.publish.changeSchedule') : t('entry.publish.open') }}</Button>
             <template v-if="!readOnly">
-              <span v-if="!dirty && waiting" class="font-medium text-warning">{{ t('history.waiting') }}</span>
+              <span v-if="!dirty && waiting" class="font-medium text-warning">{{ t('changes.waitsForYes') }}</span>
               <span v-else-if="!dirty && savedOnce" class="font-medium text-success">{{ savedText }}</span>
               <!-- While a save runs the button says what happens; text typed meanwhile is "Nicht gespeichert" once it ends. -->
               <span v-else-if="dirty && !busy" class="font-medium text-warning">{{ t('entry.unsaved') }}</span>
@@ -1024,7 +1024,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
     <!-- Wide screens: the save state, Preview and Save in the panel's top bar. Save submits the form by its id. -->
     <Teleport v-if="bar" to="#studio-actions">
       <span v-if="!readOnly" class="min-w-0 truncate text-sm font-medium" aria-live="polite">
-        <span v-if="!dirty && waiting" class="text-warning">{{ t('history.waiting') }}</span>
+        <span v-if="!dirty && waiting" class="text-warning">{{ t('changes.waitsForYes') }}</span>
         <span v-else-if="!dirty && savedOnce" class="text-success">{{ savedText }}</span>
         <span v-else-if="dirty && !busy" class="inline-flex items-center gap-1.5 text-warning"><span class="size-1.5 rounded-full bg-warning" aria-hidden="true" />{{ t('entry.unsaved') }}</span>
       </span>

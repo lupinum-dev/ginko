@@ -1178,61 +1178,6 @@
     "changesScheduled": "Änderungen ab {time}.",
     "changesDiscarded": "Änderungen verworfen. Es gilt wieder die Fassung auf der Website."
   },
-  "review": {
-    "approve": "Ja sagen",
-    "reject": "Nein sagen…",
-    "rejectConfirm": "Nein sagen",
-    "reason": "Warum? Das sieht, wer die Änderung angefragt hat.",
-    "stale": "Passt nicht mehr",
-    "approved": "Ja gesagt.",
-    "rejected": "Nein gesagt.",
-    "sent": "Gesendet. Es wartet auf ein Ja der Inhaberin oder des Inhabers.",
-    "diff": {
-      "before": "Vorher",
-      "after": "Nachher",
-      "reordered": "Die Reihenfolge wurde geändert",
-      "picture": "Bild"
-    },
-    "openEntry": "Eintrag öffnen",
-    "gone": "Diese Anfrage wurde schon beantwortet oder zurückgenommen.",
-    "onlyReject": "Sie passt nicht mehr, deshalb geht nur noch Nein."
-  },
-  "history": {
-    "filter": {
-      "label": "Filter",
-      "entry": "Dieser Eintrag"
-    },
-    "backToEntry": "Zurück zu „{title}“",
-    "noMatches": "Keine Änderungen für diesen Filter.",
-    "entryEmpty": "Noch keine Änderungen. Was ab jetzt gespeichert wird, steht hier.",
-    "showChanges": "Änderungen anzeigen",
-    "hideChanges": "Änderungen ausblenden",
-    "openTrash": "Papierkorb öffnen",
-    "revert": "Zurück zu dieser Version",
-    "revertConfirm": "Zum Stand direkt nach dieser Änderung ({date}) zurück? Das wird als neue Änderung gespeichert, du kannst es rückgängig machen.",
-    "revertChanges": "Das ändert sich:",
-    "reverted": "Zur früheren Version zurückgegangen.",
-    "alreadyThere": "Das ist schon der aktuelle Stand.",
-    "waiting": "Wartet auf ein Ja",
-    "withdraw": "Anfrage zurücknehmen",
-    "withdrawn": "Anfrage zurückgenommen.",
-    "notApproved": "Die Antwort war Nein",
-    "rejectedBy": "{who} hat Nein gesagt: „{reason}“",
-    "rejectedByYou": "Du hast Nein gesagt: „{reason}“",
-    "notLiveBecause": "Geplant für {when}. {reason}",
-    "undoBlocked": {
-      "changed": "Danach noch einmal geändert. Geh stattdessen zu einer früheren Version zurück.",
-      "removed": "Eintrag entfernt, erst wiederherstellen",
-      "schema": "Die Felder wurden seither umgebaut"
-    },
-    "loadFailed": "Die Änderungen konnten nicht geladen werden. Bitte die Seite neu laden.",
-    "fix": "Korrigieren",
-    "approval": "Ja: {who}",
-    "today": "Heute",
-    "yesterday": "Gestern",
-    "more": "Weitere Aktionen",
-    "detail": "Vorher und Nachher"
-  },
   "basics": {
     "search": {
       "button": "Suchen …",
@@ -1522,7 +1467,9 @@
     "filter": {
       "all": "Alle",
       "mine": "Nur meine",
-      "ai": "Über KI"
+      "ai": "Über KI",
+      "label": "Filter",
+      "entry": "Dieser Eintrag"
     },
     "waiting": {
       "title": "Wartet auf eine Person",
@@ -1552,7 +1499,54 @@
     "done": {
       "title": "Erledigt",
       "lede": "Das Neueste zuerst.",
-      "stopped": "Nicht online gegangen"
-    }
+      "stopped": "Nicht online gegangen",
+      "entryEmpty": "Noch keine Änderungen. Was ab jetzt gespeichert wird, steht hier."
+    },
+    "approve": "Ja sagen",
+    "reject": "Nein sagen…",
+    "rejectConfirm": "Nein sagen",
+    "reason": "Warum? Das sieht, wer die Änderung angefragt hat.",
+    "stale": "Passt nicht mehr",
+    "approved": "Ja gesagt.",
+    "rejected": "Nein gesagt.",
+    "sent": "Gesendet. Es wartet auf ein Ja der Inhaberin oder des Inhabers.",
+    "diff": {
+      "before": "Vorher",
+      "after": "Nachher",
+      "reordered": "Die Reihenfolge wurde geändert",
+      "picture": "Bild"
+    },
+    "openEntry": "Eintrag öffnen",
+    "gone": "Diese Anfrage wurde schon beantwortet oder zurückgenommen.",
+    "onlyReject": "Sie passt nicht mehr, deshalb geht nur noch Nein.",
+    "backToEntry": "Zurück zu „{title}“",
+    "noMatches": "Keine Änderungen für diesen Filter.",
+    "showChanges": "Änderungen anzeigen",
+    "hideChanges": "Änderungen ausblenden",
+    "openTrash": "Papierkorb öffnen",
+    "revert": "Zurück zu dieser Version",
+    "revertConfirm": "Zum Stand direkt nach dieser Änderung ({date}) zurück? Das wird als neue Änderung gespeichert, du kannst es rückgängig machen.",
+    "revertChanges": "Das ändert sich:",
+    "reverted": "Zur früheren Version zurückgegangen.",
+    "alreadyThere": "Das ist schon der aktuelle Stand.",
+    "waitsForYes": "Wartet auf ein Ja",
+    "withdraw": "Anfrage zurücknehmen",
+    "withdrawn": "Anfrage zurückgenommen.",
+    "notApproved": "Die Antwort war Nein",
+    "rejectedBy": "{who} hat Nein gesagt: „{reason}“",
+    "rejectedByYou": "Du hast Nein gesagt: „{reason}“",
+    "notLiveBecause": "Geplant für {when}. {reason}",
+    "undoBlocked": {
+      "changed": "Danach noch einmal geändert. Geh stattdessen zu einer früheren Version zurück.",
+      "removed": "Eintrag entfernt, erst wiederherstellen",
+      "schema": "Die Felder wurden seither umgebaut"
+    },
+    "loadFailed": "Die Änderungen konnten nicht geladen werden. Bitte die Seite neu laden.",
+    "fix": "Korrigieren",
+    "approval": "Ja: {who}",
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "more": "Weitere Aktionen",
+    "detail": "Vorher und Nachher"
   }
 }

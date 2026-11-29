@@ -16,7 +16,7 @@ const withdraw = useConvexMutation(api.proposals.withdraw)
 async function run() {
   try {
     await withdraw.mutate({ proposal: props.proposal })
-    show(t('history.withdrawn'))
+    show(t('changes.withdrawn'))
     emit('withdrawn')
   } catch (e) {
     show(opErrorOf(e).message, { tone: 'err' })
@@ -25,5 +25,5 @@ async function run() {
 </script>
 
 <template>
-  <Button type="button" variant="ghost" class="h-11" :disabled="withdraw.pending.value" @click="run">{{ label ?? t('history.withdraw') }}</Button>
+  <Button type="button" variant="ghost" class="h-11" :disabled="withdraw.pending.value" @click="run">{{ label ?? t('changes.withdraw') }}</Button>
 </template>

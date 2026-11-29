@@ -49,7 +49,7 @@ watch(() => (list.error.value ? false : list.data.value === undefined || own.dat
 const textOf = useTextOf(() => ({ timeZone: props.schema.timeZone, main: props.schema.locales[0] }))
 const rejectedText = (p: Rejected) => {
   const reason = textOf(p.reasonMsg, p.reason ?? '')
-  return isYou(p.decidedBy) ? t('history.rejectedByYou', { reason }) : t('history.rejectedBy', { who: p.decidedBy ? whoText(p.decidedBy, t) : t('who.member'), reason })
+  return isYou(p.decidedBy) ? t('changes.rejectedByYou', { reason }) : t('changes.rejectedBy', { who: p.decidedBy ? whoText(p.decidedBy, t) : t('who.member'), reason })
 }
 /** "Korrigieren" opens the request's task on its entry with its values; only for one made in the Studio, with that task. */
 const fixLink = (p: { proposal: string; via: string; task: string | null; entry: string | null }) =>
@@ -122,7 +122,7 @@ const when = (at: number) => whenFull(at, props.schema.timeZone, format)
       <p class="text-[13px] text-muted-foreground">{{ count ? t('changes.count', { count, text: t('changes.waiting.lede') }) : t('changes.waiting.lede') }}</p>
     </div>
     <p v-if="list.error.value" class="font-medium text-destructive" role="alert">{{ opErrorOf(list.error.value, t('basics.loadFailed')).message }}</p>
-    <p v-if="gone" class="max-w-[65ch] rounded-lg bg-muted/50 px-4 py-3 text-sm" role="status">{{ t('review.gone') }}</p>
+    <p v-if="gone" class="max-w-[65ch] rounded-lg bg-muted/50 px-4 py-3 text-sm" role="status">{{ t('changes.gone') }}</p>
 
     <div v-if="queue.length" ref="pair" :class="wide && 'grid grid-cols-[minmax(0,380px)_minmax(0,1fr)] items-start gap-6'" :style="pairTop === undefined ? undefined : { '--pair-top': `${pairTop}px` }">
       <div class="grid gap-3">
@@ -144,14 +144,14 @@ const when = (at: number) => whenFull(at, props.schema.timeZone, format)
     </div>
 
     <!-- The asker's requests that got a no: the reason, and "Korrigieren" while it is still the thing to fix. -->
-    <ul v-if="rejected.length" class="m-0 list-none divide-y rounded-xl border bg-card p-0" :aria-label="t('history.notApproved')">
+    <ul v-if="rejected.length" class="m-0 list-none divide-y rounded-xl border bg-card p-0" :aria-label="t('changes.notApproved')">
       <li v-for="p in rejected" :key="p.proposal" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5" data-rejected>
         <div class="grid min-w-0 flex-1 gap-0.5">
           <p class="font-medium [overflow-wrap:anywhere] min-[900px]:text-sm">{{ textOf(p.msg, p.sentence) }}</p>
           <p class="[overflow-wrap:anywhere] min-[900px]:text-sm">{{ rejectedText(p) }}</p>
           <p class="text-[13px] text-muted-foreground tabular-nums">{{ when(p.decidedAt ?? p.createdAt) }}</p>
         </div>
-        <Button v-if="fixLink(p)" as-child variant="outline" size="sm"><NuxtLink :to="fixLink(p)">{{ t('history.fix') }}</NuxtLink></Button>
+        <Button v-if="fixLink(p)" as-child variant="outline" size="sm"><NuxtLink :to="fixLink(p)">{{ t('changes.fix') }}</NuxtLink></Button>
       </li>
     </ul>
     <p v-if="!loading && !list.error.value && !count" class="text-muted-foreground min-[900px]:text-sm">{{ t('changes.waiting.empty') }}</p>
