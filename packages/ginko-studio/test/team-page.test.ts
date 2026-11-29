@@ -154,9 +154,10 @@ test.each([
 })
 
 // Wrong behaviour caught (slice 3): the owner could not see a person's AI assistants, or switching one off said
-// nothing about whose rights it then has.
+// nothing about whose rights it then has; the panel said a key's times in another format than the AI page.
 test("a member's AI assistants: counted in the row, listed in the panel, and switching one off names the person", async () => {
-  const key = (id: string, label: string) => ({ id, label, review: true, createdAt: Date.UTC(2026, 10, 2), lastUsedAt: null })
+  vi.setSystemTime(Date.UTC(2026, 10, 29, 15))
+  const key = (id: string, label: string) => ({ id, label, review: true, createdAt: Date.UTC(2026, 10, 29, 11, 4), lastUsedAt: null })
   team.members = [
     member({ id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true, assistants: [key('k0', 'Cursor')] }),
     member({ id: 'm2', email: 'maria@example.test', name: 'Maria Huber', role: 'staff', roleKey: 'faqAsk', you: false, assistants: [key('k1', 'Claude'), key('k2', 'ChatGPT')] }),
@@ -168,10 +169,11 @@ test("a member's AI assistants: counted in the row, listed in the panel, and swi
   expect((await openPanel(wrapper, 0)).get('h3').text()).toBe('Deine KI-Assistenten')
   expect((await openPanel(wrapper, 2)).find('h3').exists()).toBe(false)
   const panel = await openPanel(wrapper, 1)
-  expect(panel.get('h3').text()).toBe('KI-Assistenten von Maria Huber')
+  expect([panel.get('h3').text(), panel.get('#key-review-k1').element.closest('li')!.querySelector('p.tabular-nums')!.textContent]).toEqual(['KI-Assistenten von Maria Huber', 'Erstellt 29. Nov., 12:04, noch nie benutzt'])
   await panel.get('#key-review-k1').trigger('click')
   expect(panel.text()).toContain('Dann darf „Claude“, was Maria Huber darf. Was Maria Huber nur mit Ja darf, wartet weiter.')
   wrapper.unmount()
+  vi.useRealTimers()
 })
 
 // Wrong behaviour caught (onboard-8): the owner could not check what a role may do before inviting someone to it.

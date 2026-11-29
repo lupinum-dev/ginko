@@ -10,6 +10,7 @@ import { api } from '#convex/api'
 import { opErrorOf } from '../../../../composables/useOps'
 import { shownLabel } from '../../../../utils/labels'
 import { whoText } from '../../../../utils/who'
+import { whenText } from '../../../../utils/when'
 import { budgetSizeText, sizeText } from '../../../../utils/size'
 import { SITE_BUDGET } from '@lupinum/ginko/internal'
 import StudioPage from '../../../../components/StudioPage.vue'
@@ -152,7 +153,7 @@ async function revokeAssistant(id: string) {
     panelError.value = opErrorOf(error).message
   }
 }
-const assistantUsed = (k: { createdAt: number; lastUsedAt: number | null }) => `${t('site.keys.createdAt', { when: day(k.createdAt) })}${k.lastUsedAt ? t('site.keys.lastUsedAt', { when: day(k.lastUsedAt) }) : t('site.keys.neverUsed')}`
+const assistantUsed = (k: { createdAt: number; lastUsedAt: number | null }) => `${t('site.keys.createdAt', { when: when(k.createdAt) })}${usedText(k)}`
 
 /** Invitations: revoking shows the server's message at the list (an owner may not revoke an admin's owner invite). */
 const inviteError = ref<string | null>(null)
@@ -213,9 +214,9 @@ async function sendInvite() {
 // The keys list asks once before revoking; in a member's remove confirmation one click revokes, as that panel already asks.
 type Key = (typeof keys.value)[number]
 const keysOf = (member: string) => keys.value.filter((k) => k.member === member)
-/** A day, never a time: the server stamps "last used" at most once an hour. */
-const day = (ms: number) => format.date(new Date(ms), { timeZone: s.schema.value?.timeZone ?? 'Europe/Vienna', day: 'numeric', month: 'short', year: 'numeric' })
-const usedText = (k: Key) => (k.lastUsedAt ? t('site.keys.lastUsedAt', { when: day(k.lastUsedAt) }) : t('site.keys.neverUsed'))
+/** A key's times as the AI page says them ("29. Nov., 12:04"). */
+const when = (ms: number) => whenText(ms, s.schema.value?.timeZone ?? 'Europe/Vienna', format)
+const usedText = (k: Pick<Key, 'lastUsedAt'>) => (k.lastUsedAt ? t('site.keys.lastUsedAt', { when: when(k.lastUsedAt) }) : t('site.keys.neverUsed'))
 const confirmingKey = ref<string | null>(null)
 const keyError = ref<{ id: string; message: string } | null>(null)
 
@@ -446,7 +447,7 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
                         <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                           <div class="grid min-w-0 gap-0.5">
                             <p class="font-medium [overflow-wrap:anywhere]">{{ k.label }}</p>
-                            <p class="text-[13px] text-muted-foreground">{{ t('site.keys.createdAt', { when: day(k.createdAt) }) }}{{ usedText(k) }}</p>
+                            <p class="text-[13px] text-muted-foreground">{{ t('site.keys.createdAt', { when: when(k.createdAt) }) }}{{ usedText(k) }}</p>
                           </div>
                           <Button type="button" variant="ghost" size="sm" class="text-destructive hover:text-destructive" :disabled="revokePushKey.pending.value" @click="revokeKey(k)">{{ t('site.keys.revoke') }}</Button>
                         </div>
@@ -532,7 +533,7 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
                   <KeyRoundIcon class="mt-0.5 size-4 flex-none text-muted-foreground" aria-hidden="true" />
                   <div class="grid min-w-0 flex-1 gap-0.5">
                     <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium"><span class="[overflow-wrap:anywhere]">{{ k.label }}</span><Badge v-if="purposeOf(k.scopes)" as="span" variant="soft">{{ purposeOf(k.scopes) }}</Badge></p>
-                    <p class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ t('site.keys.createdBy', { when: day(k.createdAt), who: whoText(k.by, t) }) }}{{ usedText(k) }}</p>
+                    <p class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ t('site.keys.createdBy', { when: when(k.createdAt), who: whoText(k.by, t) }) }}{{ usedText(k) }}</p>
                   </div>
                   <Button v-if="confirmingKey !== k.id" type="button" variant="ghost" size="sm" class="-my-1 -mr-2 flex-none text-destructive hover:text-destructive" @click="startRevoke(k.id)">{{ t('site.keys.revoke') }}</Button>
                 </div>
