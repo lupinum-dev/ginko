@@ -420,7 +420,8 @@
       "subject": "Ja zu deiner Änderung für {site}",
       "text": "Hallo,\n\n{who} hat Ja gesagt zu deiner Änderung für „{site}“:\n\n{what}\n\n{when, select, none {} other {{when}\n\n}}Ansehen: {path}\n",
       "now": "Das gilt ab jetzt auf der Website.",
-      "at": "Das gilt ab {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm} Uhr}} auf der Website."
+      "at": "Das gilt ab {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm} Uhr}} auf der Website.",
+      "day": "Das gilt ab {day, date, ::EEEEdMMMM} auf der Website."
     },
     "stoppedChange": {
       "subject": "Geplante Änderung an „{title}“ wurde nicht übernommen",

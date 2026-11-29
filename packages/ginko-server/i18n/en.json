@@ -420,7 +420,8 @@
       "subject": "Yes to your change for {site}",
       "text": "Hello,\n\n{who} said yes to your change for “{site}”:\n\n{what}\n\n{when, select, none {} other {{when}\n\n}}See it: {path}\n",
       "now": "It applies on the website from now.",
-      "at": "It applies on the website from {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}."
+      "at": "It applies on the website from {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}.",
+      "day": "It applies on the website from {day, date, ::EEEEdMMMM}."
     },
     "stoppedChange": {
       "subject": "Planned change to “{title}” did not take effect",

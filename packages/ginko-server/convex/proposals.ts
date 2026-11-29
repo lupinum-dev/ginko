@@ -115,6 +115,8 @@ async function applyNow(ctx: MutationCtx, p: Doc<'proposals'>, approver: string)
   const author = await memberOf(ctx, site, { id: p.author })
   if (!author) return { ok: false, ...staleBecause('history.staleAuthorLeft') }
   const actor: Actor = { ...author, approvedBy: approver, ...(p.agentKey ? { agentKey: p.agentKey } : {}) }
+  const before = p.entry ? await ctx.db.get(p.entry) : null
+  const wasLive = !!before && !before.deletedAt && stateOf(before) === 'live'
   // A new op ID per proposal: a retry of the same apply finds its stored result.
   const { copy, ...stored } = p.args as { copy?: boolean }
   const args = { ...stored, opId: `p-${p._id}` } as never
@@ -133,7 +135,7 @@ async function applyNow(ctx: MutationCtx, p: Doc<'proposals'>, approver: string)
     // Only a save can end without a change (the values were already there); every other operation writes one.
     const entry = data.entry ?? p.entry
     const change = data.change ?? (p.op !== 'save' && entry ? (await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', entry)).order('desc').first())?._id : undefined)
-    return { ok: true, ...(change ? { change } : {}), shows: await showsOf(ctx, p, data, change, (site.schema as Schema).timeZone) }
+    return { ok: true, ...(change ? { change } : {}), shows: await showsOf(ctx, p, data, change, (site.schema as Schema).timeZone, wasLive) }
   } catch (error) {
     if (error instanceof ConvexError && typeof error.data === 'object' && error.data !== null && 'code' in error.data) return { ok: false, ...reasonOf(error.data as { code?: string; key?: string; params?: Record<string, string | number> }) }
     throw error
@@ -142,15 +144,17 @@ async function applyNow(ctx: MutationCtx, p: Doc<'proposals'>, approver: string)
 
 /**
  * From when the website shows what a yes carried out (the yes mail, B4): a plan's time, a dated change's first day while
- * it is ahead, else now. A save that wrote nothing online (into a draft, into unpublished changes, or no change at all)
- * shows nowhere.
+ * it is ahead, else now. What changed nothing online shows nowhere (round T6): a save into a draft, into unpublished
+ * changes or of values already there; and a remove or an unpublish of an entry that was not online (the cancelled
+ * plan of a draft, a draft removed). `wasLive`: whether the entry was online before the yes.
  */
-async function showsOf(ctx: MutationCtx, p: Doc<'proposals'>, data: { entry?: Id<'entries'>; publishAt?: number; from?: string }, change: Id<'changes'> | undefined, timeZone: string): Promise<Shows> {
+async function showsOf(ctx: MutationCtx, p: Doc<'proposals'>, data: { entry?: Id<'entries'>; publishAt?: number; from?: string }, change: Id<'changes'> | undefined, timeZone: string, wasLive: boolean): Promise<Shows> {
   if (data.publishAt !== undefined) return data.publishAt
   if (data.from !== undefined) {
     const start = dayStart(data.from, timeZone)
-    return start > Date.now() ? start : 'now'
+    return start > Date.now() ? { day: start } : 'now'
   }
+  if (p.op === 'remove' || p.op === 'unpublish') return wasLive ? 'now' : undefined
   if (p.op !== 'save' || isPeriodRequest(p.args)) return 'now'
   const written = change ? await ctx.db.get(change) : null
   const entry = await ctx.db.get((data.entry ?? p.entry)!)

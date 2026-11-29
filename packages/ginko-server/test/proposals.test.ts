@@ -762,6 +762,12 @@ describe('yes mail', () => {
       'Hallo,\n\nwirtin@example.com hat Ja gesagt zu deiner Änderung für „Gasthaus zur Linde“:\n\nPreis von „Gebeizter Saibling“ geändert\n\nDas gilt ab jetzt auf der Website.\n\nAnsehen: https://ginko.test/s/restaurant/changes?filter=mine\n']]],
     ['the owner plans the draft the cook asked to publish', 'plan', [['koch@example.com', 'Ja zu deiner Änderung für Gasthaus zur Linde',
       'Hallo,\n\nwirtin@example.com hat Ja gesagt zu deiner Änderung für „Gasthaus zur Linde“:\n\n„Neu“ veröffentlichen\n\nDas gilt ab Freitag, 9. Oktober, 14:00 Uhr auf der Website.\n\nAnsehen: https://ginko.test/s/restaurant/changes?filter=mine\n']]],
+    // Round T4: a dated change names its day, never a clock.
+    ['the owner says yes to the cook\'s price from a day', 'dated', [['koch@example.com', 'Ja zu deiner Änderung für Gasthaus zur Linde',
+      'Hallo,\n\nwirtin@example.com hat Ja gesagt zu deiner Änderung für „Gasthaus zur Linde“:\n\n„Gebeizter Saibling“: Preis ab 9. Oktober ändern\n\nDas gilt ab Freitag, 9. Oktober auf der Website.\n\nAnsehen: https://ginko.test/s/restaurant/changes?filter=mine\n']]],
+    // Round T4: a yes that wrote only into a draft does not say it is on the website.
+    ['the owner says yes to the cook\'s price on a dish she took offline', 'draft', [['koch@example.com', 'Ja zu deiner Änderung für Gasthaus zur Linde',
+      'Hallo,\n\nwirtin@example.com hat Ja gesagt zu deiner Änderung für „Gasthaus zur Linde“:\n\nPreis von „Frittatensuppe“ geändert\n\nAnsehen: https://ginko.test/s/restaurant/changes?filter=mine\n']]],
     ['the owner says yes to her own assistant\'s request', 'own', []],
     ['the owner says yes to a request that no longer fits', 'stale', []],
   ] as const)('%s', async (_, act, expected) => {
@@ -769,6 +775,13 @@ describe('yes mail', () => {
     if (act === 'plan') {
       const { entry } = await s.as.cook.mutation(api.entries.create, { site: 'restaurant', opId: opId(), publish: {}, task: 'menu.add', brick: 'menu', data: { category: 'starters', name: { de: 'Neu' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } }) as Proposed & { entry: Id<'entries'> }
       await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry, lifeRev: (await s.row(entry))!.lifeRev, at })
+    } else if (act === 'dated') {
+      const { proposal } = await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.price', entry: s.saibling, baseRev: 1, fields: { price: { amount: 1450 } }, from: '2026-10-09' }) as Proposed
+      await s.as.owner.mutation(api.proposals.approve, { proposal })
+    } else if (act === 'draft') {
+      const { proposal } = await s.cookPrice(s.frittaten, 590) as Proposed
+      await s.as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry: s.frittaten, lifeRev: 1 })
+      await s.as.owner.mutation(api.proposals.approve, { proposal })
     } else {
       const { proposal } = await s.cookPrice(s.saibling, 1450) as Proposed
       if (act === 'own') await s.t.run((ctx) => ctx.db.patch(proposal, { author: people.owner, via: 'agent' }))

@@ -8,10 +8,11 @@ import { localeOfUser, t } from './i18n'
 import { namer } from './names'
 
 /**
- * From when a carried-out request shows on the website: now, at a time (a plan, a dated change), or `undefined` when the
- * yes changed only a draft or the unpublished changes, which the website does not show.
+ * From when a carried-out request shows on the website: now, at a time (a plan), from a day (a dated change: the first
+ * minute of its day, named without a clock), or `undefined` when the yes changed nothing the website shows (a draft, the
+ * unpublished changes, the plan of a draft).
  */
-export type Shows = 'now' | number | undefined
+export type Shows = 'now' | number | { day: number } | undefined
 
 /**
  * Mails the asker of a request that got a yes, from the one place every yes goes through (`markApplied`): `approve`, and
@@ -30,7 +31,10 @@ export async function mailApproved(ctx: MutationCtx, p: Doc<'proposals'>, by: st
   const locale = await localeOfUser(ctx, asker.user)
   // As the asker knows the person: the name they set, else their address on this site.
   const who = (await namer(ctx)(by)) ?? members.find((m) => m.user === by)?.email ?? t(locale, 'mail.digest.someone')
-  const when = shows === undefined ? 'none' : shows === 'now' ? t(locale, 'mail.approved.now') : historyText(msg('mail.approved.at', { at: shows }), locale, schema)
+  const when = shows === undefined ? 'none'
+    : shows === 'now' ? t(locale, 'mail.approved.now')
+    : typeof shows === 'number' ? historyText(msg('mail.approved.at', { at: shows }), locale, schema)
+    : historyText(msg('mail.approved.day', { day: shows.day }), locale, schema)
   await queueMail(ctx, 'approved', {
     to: asker.email,
     subject: t(locale, 'mail.approved.subject', { site: site.name }),

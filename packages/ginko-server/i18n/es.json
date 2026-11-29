@@ -420,7 +420,8 @@
       "subject": "Sí a tu cambio para {site}",
       "text": "Hola:\n\n{who} dijo que sí a tu cambio para “{site}”:\n\n{what}\n\n{when, select, none {} other {{when}\n\n}}Verlo: {path}\n",
       "now": "Se aplica en la web desde ahora.",
-      "at": "Se aplica en la web desde el {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}."
+      "at": "Se aplica en la web desde el {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}.",
+      "day": "Se aplica en la web desde el {day, date, ::EEEEdMMMM}."
     },
     "stoppedChange": {
       "subject": "El cambio planificado en “{title}” no se aplicó",
