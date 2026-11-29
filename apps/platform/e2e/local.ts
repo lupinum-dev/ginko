@@ -67,10 +67,13 @@ export function shownDish(dish: string): { data: { price?: { amount: number }; o
   return bundle.bricks.menu?.items?.find((item) => item.data.name === dish) as ReturnType<typeof shownDish>
 }
 
-/** Resets the content only; members stay signed in and keep their rights. `many` adds copies (seed-local `--many`). */
-export function resetContent(many?: { brick: string; count: number }) {
+/**
+ * Resets the content only; members stay signed in and keep their rights. `many` adds copies (seed-local `--many`):
+ * of the brick's first corpus entry, or of the corpus entry `from` with its dated changes.
+ */
+export function resetContent(many?: { brick: string; count: number; from?: string }) {
   assertLocal()
-  script('seed-local.ts', '--content', ...(many ? ['--many', `${many.brick}=${many.count}`] : []))
+  script('seed-local.ts', '--content', ...(many ? ['--many', `${many.brick}=${many.count}${many.from ? `@${many.from}` : ''}`] : []))
 }
 
 /** The newest sign-in code mailed to `email` (local outbox, GINKO_MAIL=outbox). */
