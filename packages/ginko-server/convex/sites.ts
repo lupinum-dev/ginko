@@ -5,6 +5,7 @@ import { internal } from './_generated/api'
 import type { Doc } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { actorFor, currentUser, fail, kindOf, memberOf, type Actor } from './lib/access'
+import { namer } from './lib/names'
 import { NAME_MAX, SLUG } from './lib/input'
 import { secret } from './release'
 import { isReminded, reminderReach } from './lib/reminders'
@@ -52,7 +53,7 @@ export const today = query({
     const actor = await actorFor(ctx, args.site)
     const schema = actor.site.schema as Schema
     const staff = actor.role === 'staff'
-    const keys = ordered(schema.bricks).filter(([key, brick]) => (brick.tasks ?? []).some((task) => !staff || actor.grants.includes(`${key}.${task.id}`))).map(([key]) => key)
+    const keys = ordered(schema.bricks).filter(([key, brick]) => (brick.tasks ?? []).some((task) => !staff || actor.held.includes(`${key}.${task.id}`))).map(([key]) => key)
     const states = await statesOf(ctx, actor.site, keys, todayIn(schema.timeZone), staff ? actor.user.id : undefined)
     return states.filter((state) => state.line || state.due)
   },
@@ -114,7 +115,7 @@ export const cancelDeletion = mutation({
 })
 
 /**
- * One site's settings and counters with its schema, and the caller's own role and grants: what every Studio page
+ * One site's settings and counters with its schema, and the caller's own role and held tasks: what every Studio page
  * reads. No entries: each page reads the ones it shows (entries.list, get, single, titles, ofBricks), so a save
  * does not send the whole site to every open tab. `refreshToken` is never returned.
  */
@@ -149,11 +150,22 @@ export const meta = query({
       roleKey: actor.roleKey ?? null,
       roleLabel: actor.roleKey && schemaRole(site.schema as Schema, actor.roleKey)?.label || null,
       /** The tasks the role gives (`brick.task`), and the part that waits for a yes. */
-      grants: actor.grants,
+      held: actor.held,
       withYes: actor.withYes,
+      /**
+       * For a person with a role: the names the site's owners gave themselves, who say yes to their requests (slice 3).
+       * Never an address; an owner without a name is left out. Empty for owners and admins.
+       */
+      ownerNames: actor.role === 'staff' ? await ownerNamesOf(ctx, site._id) : [],
     }
   },
 })
+
+async function ownerNamesOf(ctx: QueryCtx, site: Doc<'sites'>['_id']): Promise<string[]> {
+  const owners = (await ctx.db.query('memberships').withIndex('by_site', (q) => q.eq('site', site)).collect()).filter((m) => m.role === 'owner')
+  const nameOf = namer(ctx)
+  return (await Promise.all(owners.map((m) => nameOf(m.user)))).filter((name): name is string => !!name)
+}
 
 /** Creates a site with an empty schema (SPEC 2.1 shape, no bricks yet); its first release brings the bricks. */
 async function insertSite(ctx: MutationCtx, args: { slug: string; name: string; url: string; timeZone?: string; locales?: string[]; currency?: string }) {
@@ -306,7 +318,7 @@ export const translationStatus = query({
     const entries: { brick: string; entry: string; title: string | null; locale: string; missing: number; outdated: number; hidden: boolean }[] = []
     let truncated = false
     const today = todayIn(schema.timeZone)
-    const opens = (key: string, tasks: readonly { id: string }[] = []) => actor.role !== 'staff' || tasks.some((t) => actor.grants.includes(`${key}.${t.id}`))
+    const opens = (key: string, tasks: readonly { id: string }[] = []) => actor.role !== 'staff' || tasks.some((t) => actor.held.includes(`${key}.${t.id}`))
     for (const [key, def] of ordered(schema.bricks)) {
       if (def.retired || !opens(key, def.tasks)) continue
       const rows = (await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', actor.site._id).eq('brick', key)).collect())
@@ -348,7 +360,7 @@ export const areas = query({
     const schema = actor.site.schema as Schema
     const foreign = schema.locales.slice(1)
     const today = todayIn(schema.timeZone)
-    const opens = (key: string, tasks: readonly { id: string }[] = []) => actor.role !== 'staff' || tasks.some((t) => actor.grants.includes(`${key}.${t.id}`))
+    const opens = (key: string, tasks: readonly { id: string }[] = []) => actor.role !== 'staff' || tasks.some((t) => actor.held.includes(`${key}.${t.id}`))
     const held = await pendingBySite(ctx, actor.site._id)
     const out: { brick: string; kind: 'single' | 'collection'; count: number; drafts: number; changes: number; ended: number; translations: number; changedAt: number | null }[] = []
     for (const [key, def] of ordered(schema.bricks)) {

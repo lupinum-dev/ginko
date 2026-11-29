@@ -5,6 +5,7 @@ import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { actorFor, fail, kindOf, type Actor } from './lib/access'
 import { labeler, namer, type Who } from './lib/names'
+import { effectiveReview } from './lib/policy'
 
 /** Emails are compared lowercased and trimmed everywhere (invites, admins, sign-up). */
 export function normalizeEmail(email: string): string {
@@ -66,7 +67,8 @@ async function ownersOf(ctx: QueryCtx | MutationCtx, site: Id<'sites'>) {
 /**
  * The team page: members, open invites, whether the platform's support has access (`support`), and the site's live
  * push keys. Push keys belong to the site and outlive their maker, so each names who made it (`by`) and, while that
- * person is on the team, their membership (`member`).
+ * person is on the team, their membership (`member`). `assistants`: each member's live AI keys (never the hash), with
+ * whether their changes wait for a yes, so an owner can see and switch them from the person's panel.
  */
 export const list = query({
   args: { site: v.string() },
@@ -85,7 +87,12 @@ export const list = query({
     return {
       // `you`: the caller's own row, by user id (an email can differ from the account's), so the page offers no self-removal.
       // `name`: the name the person gave themselves (account.setName), null until then.
-      members: await Promise.all(members.map(async (m) => ({ id: m._id, email: m.email ?? null, name: (await nameOf(m.user)) ?? null, role: kindOf(m.role), roleKey: m.role === 'owner' ? null : m.role, you: m.user === actor.user.id }))),
+      members: await Promise.all(members.map(async (m) => ({
+        id: m._id, email: m.email ?? null, name: (await nameOf(m.user)) ?? null, role: kindOf(m.role), roleKey: m.role === 'owner' ? null : m.role, you: m.user === actor.user.id,
+        assistants: (await ctx.db.query('agentKeys').withIndex('by_site_user', (q) => q.eq('site', actor.site._id).eq('user', m.user)).collect())
+          .filter((k) => !k.revokedAt)
+          .map((k) => ({ id: k._id, label: k.label, review: effectiveReview(k, actor.site), createdAt: k.createdAt, lastUsedAt: k.lastUsedAt ?? null })),
+      }))),
       invites: invites
         .filter((i) => i.acceptedAt === undefined)
         .map((i) => ({ id: i._id, email: i.email, role: kindOf(i.role), roleKey: i.role === 'owner' ? null : i.role, expiresAt: i.expiresAt })),

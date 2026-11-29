@@ -1,5 +1,5 @@
 // The agent door (SPEC 16): a person's keys, and the tools behind POST /mcp (routes/mcp.ts).
-// A key acts as its person with their role and grants at call time. Every write runs through the
+// A key acts as its person with their role and held tasks at call time. Every write runs through the
 // same operations as the platform (`saveAs`, `createAs`, ...), so rights, checks and history are one.
 import type { Fields, Json } from '@lupinum/ginko'
 import { labelOf as labelIn, checkLinks, fieldsInputSchema, fromToolInput, isSafeHref, isTranslatable, sha256, taskInputSchema, taskShape, type JsonSchemaObject, type Schema } from '@lupinum/ginko/internal'
@@ -92,6 +92,8 @@ export const setKeyReview = mutation({
     const approver = actor.role !== 'staff'
     if (!row || row.site !== actor.site._id || (row.user !== actor.user.id && !approver)) fail('NOT_FOUND', 'errors.keyNotFound')
     if (!args.review && !approver) fail('FORBIDDEN', 'errors.onlyOwnersCanDisableReview')
+    // A revoked key acts no more; a switch on it would only pretend to change something.
+    if (row.revokedAt) fail('INVALID', 'errors.keyNoLongerValid')
     await ctx.db.patch(row._id, { review: args.review })
     return { id: row._id, review: args.review }
   },
@@ -99,7 +101,7 @@ export const setKeyReview = mutation({
 
 // ---- The door: key → actor, rate limit, tools, calls. Internal: only routes/mcp.ts calls these. ----
 
-/** The person behind a key, with their role and grants now; null when revoked or no longer a member. */
+/** The person behind a key, with their role and held tasks now; null when revoked or no longer a member. */
 async function agentActor(ctx: QueryCtx, keyId: Id<'agentKeys'>): Promise<Actor | null> {
   const key = await ctx.db.get(keyId)
   if (!key || key.revokedAt) return null

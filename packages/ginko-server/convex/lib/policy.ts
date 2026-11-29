@@ -44,7 +44,7 @@ function heldTasks(actor: Actor, brick: string, ref?: string): Task[] {
   const schema = actor.site.schema as Schema
   const def = Object.hasOwn(schema.bricks, brick) ? schema.bricks[brick] : undefined
   const tasks = def?.tasks ?? []
-  return tasks.filter((t) => actor.grants.includes(`${brick}.${t.id}`) && (ref === undefined || ref === `${brick}.${t.id}`))
+  return tasks.filter((t) => actor.held.includes(`${brick}.${t.id}`) && (ref === undefined || ref === `${brick}.${t.id}`))
 }
 
 /**

@@ -19,7 +19,7 @@ import { creatableBricks, entryPath } from '../utils/basics'
 import { shownLabel } from '../utils/labels'
 import { bySiteName, siteHost, siteMatches } from '../utils/sites'
 
-const props = defineProps<{ open: boolean; slug: string; schema: Schema | undefined; role: string | undefined; grants: readonly string[] }>()
+const props = defineProps<{ open: boolean; slug: string; schema: Schema | undefined; role: string | undefined; held: readonly string[] }>()
 const emit = defineEmits<{ 'update:open': [open: boolean]; update: [] }>()
 const { t, locale } = useI18n()
 
@@ -63,7 +63,7 @@ const site = (path: string) => `/s/${props.slug}${path}`
 interface Item { value: string; label: string; icon: Component; area?: string; state?: string; detail?: string; run: () => void }
 
 const actions = computed<Item[]>(() => [
-  ...creatableBricks(props.schema ?? ({ bricks: {} } as Schema), props.role, props.grants).map(([key, brick]) => ({
+  ...creatableBricks(props.schema ?? ({ bricks: {} } as Schema), props.role, props.held).map(([key, brick]) => ({
     value: `new:${key}`, icon: PlusIcon, label: t('basics.palette.newIn', { area: shownLabel(brick.label, main.value) }), run: () => go(site(`/all/${key}/new`)),
   })),
   { value: 'files', icon: ImageIcon, label: t('nav.files'), run: () => go(site('/files')) },

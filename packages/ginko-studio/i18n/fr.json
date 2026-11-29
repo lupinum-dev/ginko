@@ -33,7 +33,8 @@
   },
   "sites": {
     "title": "Mes sites",
-    "invitedTo": "<site>{site}</site> vous invite en tant que {role}.",
+    "invitedTo": "Invitation à <site>{site}</site>. Votre rôle : {role}.",
+    "invitedToNoRole": "Invitation à <site>{site}</site>",
     "accept": "Accepter l’invitation",
     "name": "Votre nom",
     "nameHint": "Votre équipe voit ainsi qui a modifié quelque chose.",
@@ -115,20 +116,24 @@
     "titleShort": "Invitation",
     "title": "Accepter l’invitation",
     "heading": "Invitation à {site}",
-    "lead": "<site>{site}</site> vous invite en tant que {role}.",
-    "role": {
-      "owner": "propriétaire",
-      "staff": "collaborateur",
-      "admin": "administrateur"
-    },
+    "lead": "<site>{site}</site> vous invite. Votre rôle : {role}.",
     "rightsOwner": "En tant que propriétaire, vous pouvez tout modifier et gérer l’équipe.",
-    "rightsStaff": "Vous pouvez :",
-    "rightsNone": "Les domaines que vous pouvez modifier seront définis plus tard.",
+    "noRole": "Cette invitation n’a pas encore de rôle. Après l’avoir acceptée, vous pourrez seulement consulter.",
     "signInHint": "Connectez-vous avec <email>{email}</email>. Nous vous envoyons un code ; vous n’avez pas besoin de mot de passe.",
     "otherEmail": "Cette invitation est destinée à une autre adresse e-mail. Connectez-vous avec cette adresse.",
     "expired": "Cette invitation a expiré ou a déjà été utilisée. Demandez-en une nouvelle.",
     "accepting": "Acceptation…",
     "nameHint": "Facultatif. Votre équipe voit ainsi qui a modifié quelque chose."
+  },
+  "role": {
+    "alone": "Peut faire de façon autonome",
+    "withYes": "Peut faire avec le oui d’un propriétaire",
+    "youAlone": "Vous pouvez faire de façon autonome",
+    "youWithYes": "Vous pouvez faire avec le oui d’un propriétaire",
+    "rest": "Rien d’autre, ni inviter des personnes ni changer les rôles.",
+    "nothingYet": "Ce rôle n’a encore aucune tâche dans le Studio. L’assistance du site s’occupe encore de ses domaines.",
+    "ownerAll": "Tout. Dit oui ou non aux modifications des autres.",
+    "setup": "Ce qu’un rôle peut faire fait partie de la configuration du site web. Pour le modifier, demandez à l’assistance du site."
   },
   "entry": {
     "newIn": "Nouveau dans {brick}",
@@ -453,8 +458,7 @@
       "email": "Adresse e-mail"
     },
     "role": {
-      "owner": "Propriétaire",
-      "staff": "Collaborateur"
+      "owner": "Propriétaire"
     },
     "status": {
       "draft": "Brouillon",
@@ -634,15 +638,27 @@
       "cancel": "Annuler la suppression"
     },
     "team": {
-      "ownersOnly": "Seuls les propriétaires peuvent voir l’équipe.",
       "members": "Membres",
       "you": "Vous",
       "noEmail": "Pas d’adresse e-mail",
-      "noRights": "Aucun droit.",
       "noRoles": "Ce site n’a pas encore de rôles. Les rôles se définissent dans le fichier du site, sous studio.roles.",
+      "roles": "Les rôles de ce site web",
+      "rolesLede": "Chaque personne a exactement un rôle. Ce qu’un rôle ne nomme pas, il ne peut pas le faire.",
       "roleGone": "Le rôle « {role} » n’existe plus. Cette personne peut seulement consulter.",
       "noRoleYet": "Pas encore de rôle. Cette personne peut seulement consulter.",
       "chooseRole": "Choisir un rôle",
+      "assistants": "a {count, plural, one {# assistant IA} other {# assistants IA}}",
+      "assistantsNote": "Un assistant IA peut faire ce que sa personne peut faire, et jamais plus. Ce qu’il modifie attend un oui, sauf si un propriétaire le désactive pour la clé.",
+      "hasRole": "{name} a le rôle {role}",
+      "youHaveRole": "Vous avez le rôle {role}",
+      "assistantsOf": "Assistants IA de {name}",
+      "yourAssistants": "Vos assistants IA",
+      "removeFromTeam": "Supprimer {name} de l’équipe",
+      "yourRole": "Votre rôle : {role}",
+      "yourRoleNone": "Votre rôle",
+      "noRoleOwn": "Vous n’avez pas encore de rôle. Vous pouvez seulement consulter. Demandez à un propriétaire de vous attribuer un rôle.",
+      "yesFrom": "Un oui vient de : {names}",
+      "yesFromOwner": "Un oui vient d’un propriétaire du site web.",
       "supportText": "A accès à tout pour s’occuper du site web et vous aider.",
       "changeRole": "Changer de rôle",
       "losesAccess": "<email>{email}</email> perdra l’accès à {site}.",
@@ -659,8 +675,7 @@
       "sendInvite": "Envoyer l’invitation",
       "inviteSent": "Invitation envoyée à {email}.",
       "keysOfMember": "Clés créées par {email} ({count})",
-      "keysStay": "Ces clés appartiennent au site et continuent de fonctionner jusqu’à ce que vous les révoquiez. Si une clé est encore nécessaire, par exemple pour la publication automatique, conservez-la.",
-      "actionsFor": "Actions pour {name}"
+      "keysStay": "Ces clés appartiennent au site et continuent de fonctionner jusqu’à ce que vous les révoquiez. Si une clé est encore nécessaire, par exemple pour la publication automatique, conservez-la."
     },
     "ai": {
       "lead": "Connectez votre assistant IA avec une clé. Il peut alors effectuer des tâches pour vous, par exemple « {first} » ou « {second} ».",
@@ -687,9 +702,12 @@
       "noneYet": "Aucune pour l’instant.",
       "revokedAt": ", révoquée le {when}",
       "revokeConfirm": "« {label} » ne pourra plus faire aucune modification ensuite.",
-      "reviewOn": "Les modifications attendent un oui.",
-      "reviewOff": "Les modifications passent en ligne sans oui.",
       "reviewLikeYou": "Ce qui attend un oui quand vous le faites l’attend aussi ici. Tout le reste passe en ligne sans oui.",
+      "reviewSwitch": "Les modifications attendent un oui",
+      "reviewLocked": "Seul un propriétaire peut le désactiver.",
+      "offDirect": "Alors « {key} » met des modifications en ligne sans oui. Cela vaut uniquement pour cette clé.",
+      "offLikePerson": "Alors « {key} » peut faire ce que {name} peut faire. Ce que {name} ne peut faire qu’avec un oui attend toujours.",
+      "allowWithoutYes": "Autoriser sans oui",
       "how": {
         "title": "Comment ça marche",
         "tasks": "Votre assistant peut faire exactement ce que vous pouvez faire ici, rien de plus.",

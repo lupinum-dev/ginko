@@ -43,6 +43,13 @@ async function pick(scope: Locator, role: 'radio' | 'checkbox', name: string) {
   await expect(input).toBeChecked()
 }
 
+/** Opens a Studio page from the navigation: on a phone the links after the first three are behind "Mehr". */
+async function openNav(page: Page, name: string) {
+  const link = page.getByRole('link', { name, exact: true }).filter({ visible: true })
+  if (!(await link.count())) await page.getByRole('button', { name: 'Mehr', exact: true }).click()
+  await link.click()
+}
+
 test.describe('Wirtin', () => {
   test.use(asOwner)
 
@@ -441,11 +448,13 @@ test.describe('Koch', () => {
   test.use(asCook)
 
   // Browser test 5 of slice 6: the cook holds no `hours.closedToday`, so Today offers no "Heute geschlossen".
-  test('5. sees only his tasks: no "Heute geschlossen", no Team', async ({ page }) => {
+  // Slice 3: Team is for every member; for him it is his role and what it may do.
+  test('5. sees only his tasks: no "Heute geschlossen"; Team shows his role', async ({ page }) => {
     await openQuick(page)
     await expect(page.getByRole('button', { name: 'Preis ändern' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Heute geschlossen' })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'Team' })).toHaveCount(0)
+    await openNav(page, 'Team')
+    await expect(page.getByRole('heading', { name: 'Deine Rolle: Küche' })).toBeVisible()
   })
 
   // Wrong behaviour caught (I1): "Meine Eingaben behalten" saved at once, or closed the sheet with his price unsaved.
@@ -649,41 +658,117 @@ test.describe('Anmelden und Einladung', () => {
   })
 
   // Wrong behaviour caught: an invited person gets no tasks or the wrong ones (the role is lost on the way, or the
-  // invite page names another role).
-  test('9. a new staff member accepts the invite and lands on their tasks', async ({ page, browser }, info) => {
+  // invite page names another role); (slice 3) the mail or the page does not say what waits for a yes, the name typed on
+  // the invitation page is lost (L2), or the person's Team page does not say who gives the yes.
+  test('9. a new staff member reads what the role may do, accepts the invite and lands on their tasks', async ({ page, browser }, info) => {
     const email = `neu-${info.project.name}-${Date.now()}@example.test`
+    const newName = `Neue Kraft ${info.project.name}`
     const owner = await browser.newPage({ storageState: STATE.owner })
-    await owner.goto('/s/restaurant/team', { waitUntil: 'networkidle' })
-    await owner.getByRole('button', { name: 'Einladen' }).click()
-    await owner.getByLabel('E-Mail-Adresse').fill(email)
-    // The form is the address and one role (slice 2); the role is chosen in words, not left at the preselected first one.
-    await owner.getByLabel('Rolle').selectOption({ label: 'Küche' })
-    await owner.getByRole('button', { name: 'Einladung senden' }).click()
-    await expect(owner.getByText(email).first()).toBeVisible()
-    await owner.close()
+    // The owner has a name, so the new person's Team page names who gives the yes. The seed gives nobody a name.
+    const ownerName = async (name: string) => {
+      await owner.goto('/account', { waitUntil: 'networkidle' })
+      // "Speichern" shows only for a changed name.
+      if ((await owner.getByLabel('Dein Name').inputValue()) === name) return
+      await owner.getByLabel('Dein Name').fill(name)
+      await owner.getByRole('button', { name: 'Speichern', exact: true }).click()
+      await expect(owner.locator('[data-sonner-toast]').filter({ hasText: 'Name gespeichert.' })).toBeVisible()
+    }
+    await ownerName('Wirtin Linde')
+    try {
+      await owner.goto('/s/restaurant/team', { waitUntil: 'networkidle' })
+      await owner.getByRole('button', { name: 'Einladen' }).click()
+      await owner.getByLabel('E-Mail-Adresse').fill(email)
+      // The form is the address and one role (slice 2); with several roles it starts with none (slice 3), so the spec names it.
+      await owner.getByLabel('Rolle', { exact: true }).selectOption({ label: 'Küche' })
+      await owner.getByRole('button', { name: 'Einladung senden' }).click()
+      await expect(owner.getByText(email).first()).toBeVisible()
 
-    const { execFileSync } = await import('node:child_process')
-    const mails = execFileSync('npx', ['convex', 'data', 'outbox', '--limit', '30', '--order', 'desc', '--format', 'jsonLines'], { cwd: serverDir, encoding: 'utf8' })
-    const link = mails.trim().split('\n').map((l) => JSON.parse(l) as { to: string; text: string }).find((m) => m.to === email)!.text.match(/(http\S+\/invite\/\S+)/)![1]!
+      const { execFileSync } = await import('node:child_process')
+      const mails = execFileSync('npx', ['convex', 'data', 'outbox', '--limit', '30', '--order', 'desc', '--format', 'jsonLines'], { cwd: serverDir, encoding: 'utf8' })
+      const mail = mails.trim().split('\n').map((l) => JSON.parse(l) as { to: string; text: string }).find((m) => m.to === email)!.text
+      const link = mail.match(/(http\S+\/invite\/\S+)/)![1]!
+      // The mail names the role, then what it does alone and what waits for an owner's yes.
+      expect(mail).toContain('dieser Website.\n\nDeine Rolle: Küche.\n\nDas darfst du allein\n- Speisekarte: Gericht bearbeiten, Preis ändern, Gericht hinzufügen, Gericht entfernen\n\nDas darfst du mit dem Ja eines Inhabers\n- Mittagsmenü: Mittagsmenü dieser Woche, Nächste Woche eintragen\n\n')
 
-    // Signed out, the link shows the invite and starts the sign-in with the invited address, then comes back (3f7a05a4).
-    await page.goto(link, { waitUntil: 'networkidle' })
-    await expect(page.getByText('Gasthaus zur Linde lädt dich als Küche ein.')).toBeVisible()
-    const invitePath = new URL(link).pathname
-    await page.getByRole('button', { name: 'Anmelden' }).click()
-    await expect(page).toHaveURL((url) => url.pathname === '/login' && url.searchParams.get('redirect') === invitePath)
-    await expect(page.getByLabel('E-Mail-Adresse')).toHaveValue(email)
-    await page.getByRole('button', { name: 'Code senden' }).click()
-    await page.getByLabel('Code').waitFor()
-    await page.getByLabel('Code').fill(codeFor(email))
-    await page.getByRole('button', { name: 'Anmelden' }).click()
-    await page.waitForURL((url) => url.pathname === invitePath)
-    await page.getByRole('button', { name: 'Einladung annehmen' }).click()
-    await page.waitForURL(/\/s\/restaurant$/)
-    // The kitchen's tasks and only those: the price and the lunch week, no "Heute geschlossen" (hours) and no Team.
-    await expect(page.getByRole('button', { name: 'Preis ändern' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Mittagsmenü dieser Woche' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Heute geschlossen' })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'Team' })).toHaveCount(0)
+      // Signed out, the link shows the invite and starts the sign-in with the invited address, then comes back (3f7a05a4).
+      await page.goto(link, { waitUntil: 'networkidle' })
+      await expect(page.getByText('Gasthaus zur Linde lädt dich ein. Deine Rolle: Küche.')).toBeVisible()
+      const summary = page.locator('[data-test="role-summary"]')
+      await expect(summary.locator('p')).toHaveText(['Das darfst du allein', 'Das darfst du mit dem Ja eines Inhabers'])
+      await expect(summary.locator('li')).toHaveText(['Speisekarte: Gericht bearbeiten, Preis ändern, Gericht hinzufügen, Gericht entfernen', 'Mittagsmenü: Mittagsmenü dieser Woche, Nächste Woche eintragen'])
+      const invitePath = new URL(link).pathname
+      await page.getByRole('button', { name: 'Anmelden' }).click()
+      await expect(page).toHaveURL((url) => url.pathname === '/login' && url.searchParams.get('redirect') === invitePath)
+      await expect(page.getByLabel('E-Mail-Adresse')).toHaveValue(email)
+      await page.getByRole('button', { name: 'Code senden' }).click()
+      await page.getByLabel('Code').waitFor()
+      await page.getByLabel('Code').fill(codeFor(email))
+      await page.getByRole('button', { name: 'Anmelden' }).click()
+      await page.waitForURL((url) => url.pathname === invitePath)
+      await page.getByLabel('Dein Name').fill(newName)
+      await page.getByRole('button', { name: 'Einladung annehmen' }).click()
+      await page.waitForURL(/\/s\/restaurant$/)
+      // The kitchen's tasks and only those: the price and the lunch week, no "Heute geschlossen" (hours).
+      await expect(page.getByRole('button', { name: 'Preis ändern' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Heute geschlossen' })).toHaveCount(0)
+      // The lunch week waits for a yes: the press sends it to the owners instead of putting it online.
+      await page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
+      const sheet = page.getByRole('dialog')
+      const tuesday = sheet.locator('li', { has: page.getByRole('heading', { name: 'Dienstag' }) })
+      await tuesday.getByLabel('Gericht').fill('Rindsgulasch mit Semmelknödel')
+      await tuesday.getByRole('button', { name: 'Ja, stimmt' }).click()
+      await sheet.getByRole('button', { name: 'Für diese Woche zur Prüfung senden', exact: true }).click()
+      await expect(page.locator('[data-sonner-toast]')).toContainText(/Die Woche vom .+ ist gesendet und wartet auf ein Ja\./)
+      // The sheet stays open and says the week waits; it closes on "Schließen".
+      await sheet.getByRole('button', { name: 'Schließen', exact: true }).click()
+      await expect(sheet).toHaveCount(0)
+      // Team is in the navigation for every member: the role, and who gives the yes.
+      await openNav(page, 'Team')
+      await expect(page.getByRole('heading', { name: 'Deine Rolle: Küche' })).toBeVisible()
+      await expect(page.getByText('Ein Ja kommt von: Wirtin Linde', { exact: true })).toBeVisible()
+
+      // The owner's Team row names the person by the name typed on the invitation page, not by the address.
+      await owner.goto('/s/restaurant/team', { waitUntil: 'networkidle' })
+      await expect(owner.getByRole('button', { name: new RegExp(`^${newName}`) })).toBeVisible()
+    } finally {
+      await ownerName('')
+      await owner.close()
+    }
+  })
+})
+
+// Slice 3: an owner decides in a person's panel on Team whether that person's AI key waits for a yes.
+test.describe('Team und KI', () => {
+  test.use(asOwner)
+
+  // Wrong behaviour caught: the switch goes off without asking, the question does not say whose rights the key then
+  // has, or the focus is lost on the way (L4).
+  test('30. the owner lets the cook\'s AI key act without a yes; the question names the cook', async ({ page, browser }, info) => {
+    const label = `Testassistent ${info.project.name} ${Date.now()}`
+    const cook = await browser.newPage({ storageState: STATE.cook })
+    await cook.goto('/s/restaurant/ai', { waitUntil: 'networkidle' })
+    await cook.getByLabel('Für welchen Assistenten?').fill(label)
+    await cook.getByRole('button', { name: 'Schlüssel erstellen' }).click()
+    await expect(cook.getByText(label).first()).toBeVisible()
+    await cook.close()
+
+    await page.goto('/s/restaurant/team', { waitUntil: 'networkidle' })
+    await page.getByRole('button', { name: /^koch@example\.test/ }).click()
+    const panel = page.getByRole('dialog')
+    await expect(panel.getByRole('heading', { name: 'KI-Assistenten von koch@example.test' })).toBeVisible()
+    const row = panel.getByRole('listitem').filter({ hasText: label })
+    const control = row.getByRole('switch', { name: 'Änderungen warten auf ein Ja' })
+    await control.click()
+    await expect(row.getByText(`Dann darf „${label}“, was koch@example.test darf. Was koch@example.test nur mit Ja darf, wartet weiter.`)).toBeVisible()
+    await expect(control).toHaveAttribute('aria-checked', 'true')
+    await expect(row.getByRole('button', { name: 'Abbrechen' })).toBeFocused()
+    await row.getByRole('button', { name: 'Ohne Ja erlauben' }).click()
+    await expect(control).toHaveAttribute('aria-checked', 'false')
+    await expect(control).toBeFocused()
+
+    // The key goes, so the cook's keys do not pile up over runs: "Widerrufen", then "Widerrufen" in the question.
+    await row.getByRole('button', { name: 'Widerrufen' }).click()
+    await row.getByRole('button', { name: 'Widerrufen' }).click()
+    await expect(panel.getByText(label)).toHaveCount(0)
   })
 })

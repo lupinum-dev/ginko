@@ -13,7 +13,7 @@ export const prefill = query({ args: prefillArgs, handler: async (ctx, args) => 
 /** `prefill` for an actor already known (platform or agent door, SPEC 16). */
 export async function prefillAs(ctx: QueryCtx, actor: Actor, args: ObjectType<typeof prefillArgs>): Promise<Json> {
   const schema = actor.site.schema as Schema
-  // Every member may read the whole site (SPEC 2.7), so the task is looked up without grants.
+  // Every member may read the whole site (SPEC 2.7), so the task is looked up without the held tasks.
   const [brickKey, taskId, ...rest] = args.task.split('.')
   const brick = brickKey && Object.hasOwn(schema.bricks, brickKey) ? schema.bricks[brickKey] : undefined
   const task = brick && taskId && rest.length === 0 ? brick.tasks?.find((t) => t.id === taskId) : undefined

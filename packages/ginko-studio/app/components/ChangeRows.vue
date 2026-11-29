@@ -27,7 +27,7 @@ const props = defineProps<{
   site: string
   schema: Schema
   manager: boolean
-  grants: ReadonlySet<string>
+  held: ReadonlySet<string>
   /** The held tasks under withYes: undo writes at once, which the server refuses for them. */
   withYes: ReadonlySet<string>
   /** History filter (UI.md 10.5): `entry` is the list of that entry (see `entry`). */
@@ -100,7 +100,7 @@ function taskFor(change: Change, direct = false): string | undefined {
   if (props.manager) return undefined
   const fields = change.fields ?? []
   const held = (props.schema.bricks[change.brick]?.tasks ?? [])
-    .filter((task) => props.grants.has(`${change.brick}.${task.id}`) && !(direct && props.withYes.has(`${change.brick}.${task.id}`)))
+    .filter((task) => props.held.has(`${change.brick}.${task.id}`) && !(direct && props.withYes.has(`${change.brick}.${task.id}`)))
   const found = held.find((task) => task.kind === 'edit' && fields.every((field) => task.fields.includes(field)))
     ?? (change.own ? held.find((task) => task.kind === 'create') : undefined)
   return found ? `${change.brick}.${found.id}` : undefined

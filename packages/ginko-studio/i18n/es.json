@@ -33,7 +33,8 @@
   },
   "sites": {
     "title": "Mis sitios",
-    "invitedTo": "<site>{site}</site> te invita como {role}.",
+    "invitedTo": "Invitación a <site>{site}</site>. Tu rol: {role}.",
+    "invitedToNoRole": "Invitación a <site>{site}</site>",
     "accept": "Aceptar invitación",
     "name": "Tu nombre",
     "nameHint": "Así ve tu equipo quién cambió algo.",
@@ -115,20 +116,24 @@
     "titleShort": "Invitación",
     "title": "Aceptar invitación",
     "heading": "Invitación a {site}",
-    "lead": "<site>{site}</site> te invita como {role}.",
-    "role": {
-      "owner": "propietario",
-      "staff": "miembro del personal",
-      "admin": "administrador"
-    },
+    "lead": "<site>{site}</site> te invita. Tu rol: {role}.",
     "rightsOwner": "Como propietario puedes cambiarlo todo y gestionar el equipo.",
-    "rightsStaff": "Puedes:",
-    "rightsNone": "Las áreas que puedes cambiar se decidirán más adelante.",
+    "noRole": "Esta invitación aún no tiene un rol. Después de aceptarla, solo podrás ver.",
     "signInHint": "Inicia sesión con <email>{email}</email>. Te enviamos un código; no necesitas contraseña.",
     "otherEmail": "Esta invitación es para otro correo electrónico. Inicia sesión con ese correo.",
     "expired": "Esta invitación ha caducado o ya se usó. Pide una nueva.",
     "accepting": "Aceptando…",
     "nameHint": "Opcional. Así ve tu equipo quién cambió algo."
+  },
+  "role": {
+    "alone": "Puede hacer por su cuenta",
+    "withYes": "Puede hacer con el sí de un propietario",
+    "youAlone": "Puedes hacer por tu cuenta",
+    "youWithYes": "Puedes hacer con el sí de un propietario",
+    "rest": "Nada más, ni invitar a personas ni cambiar roles.",
+    "nothingYet": "Este rol aún no tiene ninguna tarea en el Studio. Sus áreas las sigue cuidando el soporte del sitio.",
+    "ownerAll": "Todo. Dice sí o no a los cambios de los demás.",
+    "setup": "Lo que puede hacer un rol forma parte de la configuración del sitio web. Para cambiarlo, pregunta al soporte del sitio."
   },
   "entry": {
     "newIn": "Nuevo en {brick}",
@@ -453,8 +458,7 @@
       "email": "Correo electrónico"
     },
     "role": {
-      "owner": "Propietario",
-      "staff": "Personal"
+      "owner": "Propietario"
     },
     "status": {
       "draft": "Borrador",
@@ -634,15 +638,27 @@
       "cancel": "Cancelar eliminación"
     },
     "team": {
-      "ownersOnly": "Solo los propietarios pueden ver el equipo.",
       "members": "Miembros",
       "you": "Tú",
       "noEmail": "Sin correo electrónico",
-      "noRights": "Sin permisos.",
       "noRoles": "Este sitio aún no tiene roles. Los roles se definen en el archivo del sitio, en studio.roles.",
+      "roles": "Los roles de este sitio web",
+      "rolesLede": "Cada persona tiene exactamente un rol. Lo que un rol no nombra, no lo puede hacer.",
       "roleGone": "El rol «{role}» ya no existe. Esta persona solo puede ver.",
       "noRoleYet": "Todavía no tiene rol. Esta persona solo puede ver.",
       "chooseRole": "Elige un rol",
+      "assistants": "tiene {count, plural, one {# asistente de IA} other {# asistentes de IA}}",
+      "assistantsNote": "Un asistente de IA puede hacer lo que puede hacer su persona, y nunca más. Lo que cambia espera un sí, salvo que un propietario lo desactive para la clave.",
+      "hasRole": "{name} tiene el rol {role}",
+      "youHaveRole": "Tienes el rol {role}",
+      "assistantsOf": "Asistentes de IA de {name}",
+      "yourAssistants": "Tus asistentes de IA",
+      "removeFromTeam": "Eliminar a {name} del equipo",
+      "yourRole": "Tu rol: {role}",
+      "yourRoleNone": "Tu rol",
+      "noRoleOwn": "Aún no tienes un rol. Solo puedes ver. Pide a un propietario que te dé un rol.",
+      "yesFrom": "Un sí viene de: {names}",
+      "yesFromOwner": "Un sí viene de un propietario del sitio web.",
       "supportText": "Tiene acceso a todo para cuidar el sitio web y ayudarte.",
       "changeRole": "Cambiar rol",
       "losesAccess": "<email>{email}</email> perderá el acceso a {site}.",
@@ -659,8 +675,7 @@
       "sendInvite": "Enviar invitación",
       "inviteSent": "Invitación enviada a {email}.",
       "keysOfMember": "Claves que creó {email} ({count})",
-      "keysStay": "Estas claves pertenecen al sitio y siguen funcionando hasta que las revoques. Si una clave aún se necesita, por ejemplo para la publicación automática, consérvala.",
-      "actionsFor": "Acciones para {name}"
+      "keysStay": "Estas claves pertenecen al sitio y siguen funcionando hasta que las revoques. Si una clave aún se necesita, por ejemplo para la publicación automática, consérvala."
     },
     "ai": {
       "lead": "Conecta tu asistente de IA con una clave. Podrá entonces hacer tareas por ti, por ejemplo “{first}” o “{second}”.",
@@ -687,9 +702,12 @@
       "noneYet": "Ninguna todavía.",
       "revokedAt": ", revocada el {when}",
       "revokeConfirm": "Después, “{label}” ya no podrá hacer cambios.",
-      "reviewOn": "Los cambios esperan un sí.",
-      "reviewOff": "Los cambios se publican sin un sí.",
       "reviewLikeYou": "Lo que espera un sí cuando lo haces tú también espera aquí. Lo demás se publica sin un sí.",
+      "reviewSwitch": "Los cambios esperan un sí",
+      "reviewLocked": "Solo un propietario puede desactivarlo.",
+      "offDirect": "Entonces “{key}” publica cambios sin un sí. Esto vale solo para esta clave.",
+      "offLikePerson": "Entonces “{key}” puede hacer lo que puede hacer {name}. Lo que {name} solo puede hacer con un sí sigue esperando.",
+      "allowWithoutYes": "Permitir sin un sí",
       "how": {
         "title": "Cómo funciona",
         "tasks": "Tu asistente puede hacer exactamente lo que tú puedes hacer aquí, nada más.",

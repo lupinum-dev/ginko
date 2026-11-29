@@ -14,7 +14,7 @@ vi.stubGlobal('definePageMeta', () => {})
 vi.stubGlobal('useHead', () => {})
 vi.stubGlobal('navigateTo', async () => {})
 vi.stubGlobal('useRoute', () => ({ query: {} }))
-const invites = [{ invite: 'i1', site: 'Gasthaus zur Linde', role: 'staff' }, { invite: 'i2', site: 'Gartenwirtschaft', role: 'staff' }]
+const invites = [{ invite: 'i1', site: 'Gasthaus zur Linde', role: 'staff', roleLabel: 'Küche' as string | null }, { invite: 'i2', site: 'Gartenwirtschaft', role: 'staff', roleLabel: 'Service' as string | null }]
 /** What each query answers; the tests set `sites.mine`. */
 const answers: Record<string, unknown> = { 'invites.mine': invites, 'sites.mine': [] }
 vi.stubGlobal('useConvexQuery', (fn: unknown) => ({ data: ref(answers[String(fn)]), error: ref(undefined) }))
@@ -48,6 +48,24 @@ test('an invitation\'s "Annehmen" stays disabled while it is accepted, also when
   finish.get('i1')!(false)
   await flushPromises()
   expect(buttons().map((b) => b.attributes('disabled') !== undefined)).toEqual([false, true])
+})
+
+// Wrong behaviour caught (slice 3): the card named every role "Mitarbeiter", or, for an invitation whose role the site
+// file lost, printed an empty role.
+test('an invitation card names the role, and no role when the site file lost it', async () => {
+  invites[1]!.roleLabel = null
+  try {
+    const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(SitesPage) }) }), {
+      global: { stubs: { I18nT: { props: ['k', 'params'], template: '<span>{{ k }} {{ JSON.stringify(params) }}</span>' }, NuxtLink: true } },
+    })
+    await flushPromises()
+    expect(wrapper.findAll('li p').map((p) => p.text())).toEqual([
+      'sites.invitedTo {"site":"Gasthaus zur Linde","role":"Küche"}',
+      'sites.invitedToNoRole {"site":"Gartenwirtschaft"}',
+    ])
+  } finally {
+    invites[1]!.roleLabel = 'Service'
+  }
 })
 
 // Wrong behaviour caught: the admin of a new platform reads "ask the person who invited you" and finds no way to

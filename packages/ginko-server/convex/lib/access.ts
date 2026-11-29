@@ -34,8 +34,8 @@ export interface Actor {
   /** A staff member's role, as stored on the membership. */
   roleKey?: string
   /** The `brick.task` refs a staff member holds, computed from the role and the current model at every call (D145). */
-  grants: string[]
-  /** The part of `grants` that waits for a yes (`withYes` of the role). */
+  held: string[]
+  /** The part of `held` that waits for a yes (`withYes` of the role). */
   withYes: string[]
   /** Set when the call came through the agent door (SPEC 16): the person's key, for the change log. */
   agentKey?: Id<'agentKeys'>
@@ -68,12 +68,12 @@ export async function actorFor(ctx: QueryCtx, siteSlug: string): Promise<Actor> 
 export async function memberOf(ctx: QueryCtx, site: Doc<'sites'>, user: User, opts: { deleting?: boolean } = {}): Promise<Actor | null> {
   if (site.deleting && !opts.deleting) return null
   const admin = await ctx.db.query('admins').withIndex('by_user', (q) => q.eq('user', user.id)).unique()
-  if (admin) return { user, site, role: 'admin', grants: [], withYes: [] }
+  if (admin) return { user, site, role: 'admin', held: [], withYes: [] }
   const member = await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', user.id).eq('site', site._id)).unique()
   if (!member) return null
-  if (member.role === 'owner') return { user, site, role: 'owner', grants: [], withYes: [] }
+  if (member.role === 'owner') return { user, site, role: 'owner', held: [], withYes: [] }
   const { held, withYes } = roleTasks(site.schema as Schema, member.role)
-  return { user, site, role: 'staff', roleKey: member.role, grants: held, withYes }
+  return { user, site, role: 'staff', roleKey: member.role, held, withYes }
 }
 
 /** What a stored role is to the platform: an owner, or staff with a role key. */
@@ -134,9 +134,9 @@ export function authorizeWriter(actor: Actor, schema: Schema, need: { task?: str
 /** The task a `TaskRef` (`brick.id`) names, if it belongs to this brick and the actor holds it. */
 function grantedTask(actor: Actor, schema: Schema, brickKey: string, ref: string | undefined): Task | undefined {
   const brick = Object.hasOwn(schema.bricks, brickKey) ? schema.bricks[brickKey] : undefined
-  // `task` is a TaskRef `brick.id` (SPEC 2.7), the same form as grants and tasks.prefill; it must name this brick.
+  // `task` is a TaskRef `brick.id` (SPEC 2.7), the same form as held tasks and tasks.prefill; it must name this brick.
   const [taskBrick, taskId, ...rest] = (ref ?? '').split('.')
-  const named = taskBrick === brickKey && taskId && rest.length === 0 && actor.grants.includes(ref!)
+  const named = taskBrick === brickKey && taskId && rest.length === 0 && actor.held.includes(ref!)
   return named ? brick?.tasks?.find((t) => t.id === taskId) : undefined
 }
 

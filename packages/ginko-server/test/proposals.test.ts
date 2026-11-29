@@ -615,14 +615,17 @@ describe('the agent door', () => {
     expect(await s.rows('changes')).toMatchObject([{ kind: 'create', actor: 'u-wirtin', via: 'agent', agentKey: key.id, approvedBy: 'u-wirtin' }])
   })
 
-  // Wrong behaviour caught: staff switch off the review on their own key, or the owner cannot.
-  it('staff switch their key on but not off; the owner switches it off', async () => {
+  // Wrong behaviour caught: staff switch off the review on their own key, or the owner cannot; a revoked key takes a
+  // switch that looks as if it did something.
+  it('staff switch their key on but not off; the owner switches it off; a revoked key is refused', async () => {
     const s = await approvalSetup()
     const key = await s.as.cook.mutation(api.agent.createKey, { site: 'restaurant', label: 'Koch' })
     await expect(s.as.cook.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: true })).resolves.toMatchObject({ review: true })
     expect(await errorOf(s.as.cook.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: false }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.onlyOwnersCanDisableReview' })
     await expect(s.as.owner.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: false })).resolves.toMatchObject({ review: false })
     expect((await s.t.run((ctx) => ctx.db.get(key.id)))!.review).toBe(false)
+    await s.as.owner.mutation(api.agent.revokeKey, { site: 'restaurant', key: key.id })
+    expect(await errorOf(s.as.owner.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: true }))).toMatchObject({ code: 'INVALID', key: 'errors.keyNoLongerValid' })
   })
 })
 

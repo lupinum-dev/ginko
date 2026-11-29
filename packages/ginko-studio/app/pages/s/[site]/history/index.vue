@@ -60,12 +60,12 @@ const filters = computed<{ id: Filter; label: string }[]>(() => [
       :site="s.slug.value"
       :schema="s.schema.value"
       :manager="s.isManager.value"
-      :grants="s.grants.value"
+      :held="s.held.value"
       :with-yes="s.withYes.value"
       :filter="filter"
       :entry="entry"
     >
-      <OwnProposals :site="s.slug.value" :schema="s.schema.value" :filter="filter" :entry="entry" :manager="s.isManager.value" :grants="s.grants.value" />
+      <OwnProposals :site="s.slug.value" :schema="s.schema.value" :filter="filter" :entry="entry" :manager="s.isManager.value" :held="s.held.value" />
     </ChangeRows>
   </StudioPage>
 </template>

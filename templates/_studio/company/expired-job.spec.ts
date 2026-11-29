@@ -19,7 +19,11 @@ async function postJob(page: Page, title: string, lastDay: string) {
   await sheet.getByLabel('Titel', { exact: true }).fill(title)
   await sheet.getByLabel(/^Kurzbeschreibung/).fill('Install and service pumps on site.')
   await sheet.getByLabel(/^Ort/).fill('Bielefeld')
-  await sheet.getByRole('radio', { name: 'Vollzeit' }).check()
+  // A choice's radio is in its pill but not drawn (21bbb3d3): the pill is what a person taps.
+  const fullTime = sheet.getByRole('radio', { name: 'Vollzeit', exact: true })
+  // `has` takes a locator relative to the label, so it starts from the page, not from the sheet.
+  await sheet.locator('label').filter({ has: page.getByRole('radio', { name: 'Vollzeit', exact: true }) }).click()
+  await expect(fullTime).toBeChecked()
   await sheet.getByLabel(/^Ausgeschrieben bis/).fill(lastDay)
   await sheet.getByRole('textbox', { name: 'Beschreibung', exact: true }).click()
   await page.keyboard.type('Gate seven test job, removed at the end of the run.')

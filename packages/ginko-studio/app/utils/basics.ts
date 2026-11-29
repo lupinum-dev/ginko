@@ -4,11 +4,11 @@ import { ordered, type Schema } from '@lupinum/ginko/internal'
 import { taskRef } from './content'
 
 /** The collections where this person may create entries: owners and admins everywhere, staff where a `create` task is granted. */
-export function creatableBricks(schema: Schema, role: string | undefined, grants: readonly string[]): [string, Brick][] {
+export function creatableBricks(schema: Schema, role: string | undefined, held: readonly string[]): [string, Brick][] {
   const manager = role === 'owner' || role === 'admin'
   return ordered(schema.bricks).filter(([key, brick]) => {
     if (brick.retired || brick.kind !== 'collection') return false
-    return manager || (brick.tasks ?? []).some((task) => task.kind === 'create' && grants.includes(taskRef(key, task)))
+    return manager || (brick.tasks ?? []).some((task) => task.kind === 'create' && held.includes(taskRef(key, task)))
   }) as [string, Brick][]
 }
 

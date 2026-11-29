@@ -390,8 +390,11 @@
       "subject": "Invitation à {site} de la part de {inviter}",
       "text": "Bonjour,\n\n{inviter} vous invite à modifier le site web {site} ({url}). Cela se fait avec Ginko, le programme qui gère le contenu de ce site web.\n\n{rights}\n\nPour accepter l’invitation :\n1. Ouvrez ce lien : {link}\n2. Connectez-vous avec cette adresse e-mail. Nous vous envoyons un code ; vous n’avez pas besoin de mot de passe.\n\nLe lien est valable {days, plural, one {# jour} other {# jours}}. Si vous n’attendiez pas cette invitation, vous pouvez supprimer cet e-mail.\n",
       "rightsOwner": "En tant que propriétaire, vous pouvez tout modifier et gérer l’équipe.",
-      "rightsStaff": "Vous pouvez :\n{lines}",
-      "rightsNone": "{inviter} choisira les domaines que vous pouvez modifier."
+      "yourRole": "Votre rôle : {role}.",
+      "ownerRole": "Propriétaire",
+      "youAlone": "Vous pouvez faire de façon autonome",
+      "youWithYes": "Vous pouvez faire avec le oui d’un propriétaire",
+      "nothingYet": "Ce rôle n’a encore aucune tâche dans le Studio. L’assistance du site s’occupe encore de ses domaines."
     },
     "code": {
       "subject": "Votre code de connexion",

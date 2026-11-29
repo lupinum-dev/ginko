@@ -33,7 +33,8 @@
   },
   "sites": {
     "title": "My sites",
-    "invitedTo": "<site>{site}</site> invites you as {role}.",
+    "invitedTo": "Invitation to <site>{site}</site>. Your role: {role}.",
+    "invitedToNoRole": "Invitation to <site>{site}</site>",
     "accept": "Accept invitation",
     "name": "Your name",
     "nameHint": "This is how your team sees who changed something.",
@@ -115,20 +116,24 @@
     "titleShort": "Invitation",
     "title": "Accept invitation",
     "heading": "Invitation to {site}",
-    "lead": "<site>{site}</site> invites you as {role}.",
-    "role": {
-      "owner": "an owner",
-      "staff": "a staff member",
-      "admin": "an admin"
-    },
+    "lead": "<site>{site}</site> invites you. Your role: {role}.",
     "rightsOwner": "As an owner you can change everything and manage the team.",
-    "rightsStaff": "You may:",
-    "rightsNone": "Which areas you may change will be set later.",
+    "noRole": "This invitation has no role yet. After you accept, you can only look.",
     "signInHint": "Sign in with <email>{email}</email>. We send you a code; you do not need a password.",
     "otherEmail": "This invitation is for another email address. Sign in with that address.",
     "expired": "This invitation has expired or was already used. Please ask for a new one.",
     "accepting": "Accepting …",
     "nameHint": "Optional. This is how your team sees who changed something."
+  },
+  "role": {
+    "alone": "May do alone",
+    "withYes": "May do with an owner's yes",
+    "youAlone": "You may do alone",
+    "youWithYes": "You may do with an owner's yes",
+    "rest": "Nothing else, and no inviting people or changing roles.",
+    "nothingYet": "This role has no task in the Studio yet. Your site support still looks after its areas.",
+    "ownerAll": "Everything. Says yes or no to the changes of others.",
+    "setup": "What a role may do is part of the website's setup. To change it, ask your site support."
   },
   "entry": {
     "newIn": "New in {brick}",
@@ -453,8 +458,7 @@
       "email": "Email address"
     },
     "role": {
-      "owner": "Owner",
-      "staff": "Staff member"
+      "owner": "Owner"
     },
     "status": {
       "draft": "Draft",
@@ -634,15 +638,27 @@
       "cancel": "Cancel deletion"
     },
     "team": {
-      "ownersOnly": "Only owners can see the team.",
       "members": "Members",
       "you": "You",
       "noEmail": "No email address",
-      "noRights": "No rights.",
       "noRoles": "This website has no roles yet. Roles are set in the site file under studio.roles.",
+      "roles": "The roles of this website",
+      "rolesLede": "Each person has exactly one role. What a role does not name, it may not do.",
       "roleGone": "The role “{role}” no longer exists. This person can only look.",
       "noRoleYet": "No role yet. This person can only look.",
       "chooseRole": "Choose a role",
+      "assistants": "has {count, plural, one {# AI assistant} other {# AI assistants}}",
+      "assistantsNote": "An AI assistant may do what its person may do, and never more. What it changes waits for a yes, unless an owner switches that off for the key.",
+      "hasRole": "{name} has the role {role}",
+      "youHaveRole": "You have the role {role}",
+      "assistantsOf": "AI assistants of {name}",
+      "yourAssistants": "Your AI assistants",
+      "removeFromTeam": "Remove {name} from the team",
+      "yourRole": "Your role: {role}",
+      "yourRoleNone": "Your role",
+      "noRoleOwn": "You have no role yet. You can only look. Ask an owner to give you a role.",
+      "yesFrom": "A yes comes from: {names}",
+      "yesFromOwner": "A yes comes from an owner of the website.",
       "supportText": "Has access to everything to look after the website and help you.",
       "changeRole": "Change role",
       "losesAccess": "<email>{email}</email> will lose access to {site}.",
@@ -659,8 +675,7 @@
       "sendInvite": "Send invitation",
       "inviteSent": "Invitation sent to {email}.",
       "keysOfMember": "Keys {email} created ({count})",
-      "keysStay": "These keys belong to the site and keep working until you revoke them. If a key is still needed, for example for automatic publishing, keep it.",
-      "actionsFor": "Actions for {name}"
+      "keysStay": "These keys belong to the site and keep working until you revoke them. If a key is still needed, for example for automatic publishing, keep it."
     },
     "ai": {
       "lead": "Connect your AI assistant with a key. It can then do tasks for you, for example “{first}” or “{second}”.",
@@ -687,9 +702,12 @@
       "noneYet": "None yet.",
       "revokedAt": ", revoked {when}",
       "revokeConfirm": "“{label}” cannot make any changes after that.",
-      "reviewOn": "Changes wait for a yes.",
-      "reviewOff": "Changes go online without a yes.",
       "reviewLikeYou": "What waits for a yes when you do it waits here too. Everything else goes online without a yes.",
+      "reviewSwitch": "Changes wait for a yes",
+      "reviewLocked": "Only an owner can switch this off.",
+      "offDirect": "Then “{key}” puts changes online without a yes. This is for this key only.",
+      "offLikePerson": "Then “{key}” may do what {name} may do. What {name} may do with a yes only still waits.",
+      "allowWithoutYes": "Allow without a yes",
       "how": {
         "title": "How it works",
         "tasks": "Your assistant may do exactly what you may do here, nothing more.",

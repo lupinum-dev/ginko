@@ -106,7 +106,8 @@ const links = computed<SiteLink[]>(() => [
   ...(manager.value ? [{ to: `${base.value}/review`, label: t('nav.review'), icon: CircleCheckIcon, count: toReview.value || undefined }] : []),
   { to: `${base.value}/files`, label: t('nav.files'), icon: ImageIcon },
   { to: `${base.value}/history`, label: t('nav.history'), icon: HistoryIcon },
-  ...(manager.value ? [{ to: `${base.value}/team`, label: t('nav.team'), icon: UsersIcon }] : []),
+  // Every member: owners and admins manage the team there, a person with a role reads their role and who says yes.
+  { to: `${base.value}/team`, label: t('nav.team'), icon: UsersIcon },
   { to: `${base.value}/ai`, label: t('nav.ai'), icon: SparklesIcon },
 ])
 const siteName = computed(() => data.value?.site.name ?? '…')
@@ -220,7 +221,7 @@ const BLOCKED = 'grid w-full max-w-[1200px] justify-items-start gap-3 px-4 pt-4 
     </div>
     <SiteTabBar v-if="showTabs && !blocked" class="min-[900px]:hidden" :links="links" />
     <CommandPalette
-      v-model:open="paletteOpen" :slug="slug" :schema="data?.site.schema as Schema | undefined" :role="data?.role" :grants="data?.grants ?? []"
+      v-model:open="paletteOpen" :slug="slug" :schema="data?.site.schema as Schema | undefined" :role="data?.role" :held="data?.held ?? []"
       @update="siteUpdate.run()"
     />
   </div>

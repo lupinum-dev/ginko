@@ -163,7 +163,7 @@ describe('OwnProposals', () => {
         },
       }
     })
-    const wrapper = mount(OwnProposals, { props: { site: 's', schema: { timeZone: 'Europe/Vienna', locales: ['de'], bricks: {} } as never, filter: 'all', manager: false, grants: new Set<string>() } })
+    const wrapper = mount(OwnProposals, { props: { site: 's', schema: { timeZone: 'Europe/Vienna', locales: ['de'], bricks: {} } as never, filter: 'all', manager: false, held: new Set<string>() } })
     const [a, b] = wrapper.findAll('button')
     await a!.trigger('click')
     await b!.trigger('click')
@@ -180,7 +180,7 @@ describe('OwnProposals', () => {
     for (const [name, fn] of Object.entries({ computed, ref, useI18n })) vi.stubGlobal(name, fn)
     vi.stubGlobal('useConvexQuery', () => ({ data: computed(() => ({ open: [], rejected: [rejected('ui1', 'ui'), rejected('ai1', 'agent')], notLive: [] })) }))
     const wrapper = mount(OwnProposals, {
-      props: { site: 's', schema: { timeZone: 'Europe/Vienna', locales: ['de'], bricks: {} } as never, filter: 'all', manager: true, grants: new Set<string>() },
+      props: { site: 's', schema: { timeZone: 'Europe/Vienna', locales: ['de'], bricks: {} } as never, filter: 'all', manager: true, held: new Set<string>() },
       global: { stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
     })
     expect(wrapper.findAll('a').map((a) => a.attributes('href'))).toEqual(['/s/s?task=menu.price&reopen=ui1'])
@@ -204,7 +204,7 @@ describe('ChangeRows', () => {
     // The row menu renders its items in place, as buttons.
     const pass = { template: '<div><slot /></div>' }
     const item = { emits: ['select'], template: '<button type="button" @click="$emit(\'select\')"><slot /></button>' }
-    const wrapper = mount(ChangeRows, { props: { site: 's', schema: schema as never, manager: false, grants: new Set(['lunch.lunchWeek']), withYes: new Set(['lunch.lunchWeek']), filter: 'all' }, global: { stubs: { ChangeDetail: true, DropdownMenu: pass, DropdownMenuTrigger: pass, DropdownMenuContent: pass, DropdownMenuItem: item } } })
+    const wrapper = mount(ChangeRows, { props: { site: 's', schema: schema as never, manager: false, held: new Set(['lunch.lunchWeek']), withYes: new Set(['lunch.lunchWeek']), filter: 'all' }, global: { stubs: { ChangeDetail: true, DropdownMenu: pass, DropdownMenuTrigger: pass, DropdownMenuContent: pass, DropdownMenuItem: item } } })
     expect(wrapper.get('li p.text-\\[13px\\]').text()).toBe('koch@example.com · Ja: wirtin@example.com')
     expect(wrapper.findAll('button').map((b) => b.text() || b.attributes('aria-label'))).toEqual(['Änderungen anzeigen', 'Weitere Aktionen', 'Zurück zu dieser Version'])
     vi.unstubAllGlobals()
@@ -225,7 +225,7 @@ describe('ChangeRows', () => {
     vi.stubGlobal('useConvexQuery', () => ({ data: ref(undefined), error: ref(undefined) }))
     const schema = { timeZone: 'Europe/Vienna', locales: ['de'], bricks: { events: { kind: 'collection', label: 'Veranstaltungen', fields: {}, tasks: [{ id: 'add', label: 'Veranstaltung hinzufügen', kind: 'create' }] } } }
     try {
-      const wrapper = mount(ChangeRows, { props: { site: 's', schema: schema as never, manager: false, grants: new Set(['events.add']), withYes: new Set<string>() } })
+      const wrapper = mount(ChangeRows, { props: { site: 's', schema: schema as never, manager: false, held: new Set(['events.add']), withYes: new Set<string>() } })
       expect(wrapper.findAll('button').some((button) => button.text() === 'Rückgängig')).toBe(undo)
     } finally {
       vi.unstubAllGlobals()

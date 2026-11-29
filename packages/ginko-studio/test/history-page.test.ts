@@ -27,7 +27,7 @@ vi.stubGlobal('definePageMeta', () => {})
 vi.stubGlobal('useHead', () => {})
 vi.stubGlobal('useRoute', () => ({ params: { site: 'restaurant' }, query: { entry: 'e1' } }))
 vi.stubGlobal('useStudioSite', () => ({ shown: (label: Record<string, string>) => label.de }))
-vi.stubGlobal('useSiteData', async () => ({ slug: ref('restaurant'), schema: ref(schema), site: ref({ name: 'Restaurant' }), main: ref('de'), isManager: ref(true), grants: ref(new Set()), withYes: ref(new Set()) }))
+vi.stubGlobal('useSiteData', async () => ({ slug: ref('restaurant'), schema: ref(schema), site: ref({ name: 'Restaurant' }), main: ref('de'), isManager: ref(true), held: ref(new Set()), withYes: ref(new Set()) }))
 /** What each Convex query answers, by name (the test API shim names them, e.g. "entries.get"), and the ones that fail. */
 const answers: Record<string, unknown> = { 'entries.get': { _id: 'e1', brick: 'legal', data: { title: { de: 'Datenschutzerklärung' } } } }
 const failures: Record<string, unknown> = {}
@@ -69,7 +69,7 @@ test('the history of one entry names it, links back to it and says plainly that 
 test('a Rückgängig row can be gone back to, and the question shows what that changes', async () => {
   changes.value = [{ _id: 'c2', kind: 'undo', entry: 'e1', brick: 'legal', fields: ['title'], at: Date.UTC(2026, 9, 8, 10), msg: null, sentence: 'Rückgängig: Titel von „Impressum“ geändert', who: { email: 'anna@example.test' }, agent: null, undoBlocked: null }]
   answers['entries.versionAt'] = { change: 'c2', diff: [{ field: 'title', label: 'Titel', kind: 'text', before: { de: 'Impressum neu' }, after: { de: 'Impressum' }, locales: [{ locale: 'de', before: 'Impressum neu', after: 'Impressum' }] }] }
-  const wrapper = mount(ChangeRows, { props: { site: 'restaurant', schema, manager: true, grants: new Set<string>(), withYes: new Set<string>(), filter: 'entry', entry: 'e1' }, global: { components: { ChangeDiff }, stubs: { ...menu, ChangeDetail: true, NuxtLink: true } } })
+  const wrapper = mount(ChangeRows, { props: { site: 'restaurant', schema, manager: true, held: new Set<string>(), withYes: new Set<string>(), filter: 'entry', entry: 'e1' }, global: { components: { ChangeDiff }, stubs: { ...menu, ChangeDetail: true, NuxtLink: true } } })
   await wrapper.findAll('button').find((b) => b.text() === 'Zurück zu dieser Version')!.trigger('click')
   const question = wrapper.get('[role="group"]')
   expect(question.text()).toContain('Zum Stand direkt nach dieser Änderung (')
@@ -81,7 +81,7 @@ test('a Rückgängig row can be gone back to, and the question shows what that c
 test('a removal links to the trash only while its entry is still there', () => {
   const removal = (id: string, inTrash: boolean) => ({ _id: id, kind: 'remove', entry: 'e1', brick: 'legal', at: Date.UTC(2026, 9, 8, 10), msg: null, sentence: '„Impressum“ entfernt', who: { email: 'anna@example.test' }, agent: null, undoBlocked: null, inTrash })
   changes.value = [removal('c2', true), removal('c1', false)]
-  const wrapper = mount(ChangeRows, { props: { site: 'restaurant', schema, manager: true, grants: new Set<string>(), withYes: new Set<string>() }, global: { stubs: { ...menu, ChangeDetail: true, NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } } })
+  const wrapper = mount(ChangeRows, { props: { site: 'restaurant', schema, manager: true, held: new Set<string>(), withYes: new Set<string>() }, global: { stubs: { ...menu, ChangeDetail: true, NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } } })
   const rows = wrapper.findAll('li')
   expect(rows.map((row) => row.findAll('a').map((a) => [a.text(), a.attributes('href')]))).toEqual([[['Papierkorb öffnen', '/s/restaurant/all?removed']], []])
 })
@@ -91,7 +91,7 @@ test('a removal links to the trash only while its entry is still there', () => {
 // not be gone back to at all.
 describe('going back to a version', () => {
   const row = (kind: string, fields?: string[]) => ({ _id: 'c2', kind, entry: 'e1', brick: 'legal', ...(fields ? { fields } : {}), at: Date.UTC(2026, 9, 8, 10), msg: null, sentence: 'x', who: { email: 'anna@example.test' }, agent: null, undoBlocked: null, inTrash: false })
-  const open = (manager = true) => mount(ChangeRows, { props: { site: 'restaurant', schema, manager, grants: new Set<string>(), withYes: new Set<string>(), filter: 'entry', entry: 'e1' }, global: { components: { ChangeDiff }, stubs: { ...menu, ChangeDetail: true, NuxtLink: true } } })
+  const open = (manager = true) => mount(ChangeRows, { props: { site: 'restaurant', schema, manager, held: new Set<string>(), withYes: new Set<string>(), filter: 'entry', entry: 'e1' }, global: { components: { ChangeDiff }, stubs: { ...menu, ChangeDetail: true, NuxtLink: true } } })
   const buttons = (el: { findAll: (s: string) => { text: () => string; attributes: (name: string) => string | undefined }[] }) => el.findAll('button').map((b) => b.text() || b.attributes('aria-label'))
 
   test.each([
@@ -123,7 +123,7 @@ describe('going back to a version', () => {
     }))
     changes.value = [row('save', ['title'])]
     answers['entries.versionAt'] = { change: 'c2', diff: [] }
-    const taskOf = (manager: boolean) => (mount(ChangeRows, { props: { site: 'restaurant', schema: withTasks, manager, grants: new Set(['legal.fix']), withYes: new Set<string>(), filter: 'entry', entry: 'e1' }, global: { components: { ChangeDiff }, stubs: { ...menu, ChangeDetail: true, NuxtLink: true } } }))
+    const taskOf = (manager: boolean) => (mount(ChangeRows, { props: { site: 'restaurant', schema: withTasks, manager, held: new Set(['legal.fix']), withYes: new Set<string>(), filter: 'entry', entry: 'e1' }, global: { components: { ChangeDiff }, stubs: { ...menu, ChangeDetail: true, NuxtLink: true } } }))
     const staff = taskOf(false)
     await staff.findAll('button').find((b) => b.text() === 'Zurück zu dieser Version')!.trigger('click')
     expect(asked['entries.versionAt']).toEqual({ site: 'restaurant', task: 'legal.fix', entry: 'e1', change: 'c2' })

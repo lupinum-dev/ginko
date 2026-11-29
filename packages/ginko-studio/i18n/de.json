@@ -33,7 +33,8 @@
   },
   "sites": {
     "title": "Meine Seiten",
-    "invitedTo": "Einladung zu <site>{site}</site> als {role}",
+    "invitedTo": "Einladung zu <site>{site}</site>. Deine Rolle: {role}.",
+    "invitedToNoRole": "Einladung zu <site>{site}</site>",
     "accept": "Einladung annehmen",
     "name": "Dein Name",
     "nameHint": "So sieht dein Team, wer etwas geändert hat.",
@@ -115,20 +116,24 @@
     "titleShort": "Einladung",
     "title": "Einladung annehmen",
     "heading": "Einladung zu {site}",
-    "lead": "<site>{site}</site> lädt dich als {role} ein.",
-    "role": {
-      "owner": "Inhaber",
-      "staff": "Mitarbeiter",
-      "admin": "Admin"
-    },
+    "lead": "<site>{site}</site> lädt dich ein. Deine Rolle: {role}.",
     "rightsOwner": "Als Inhaber kannst du alles ändern und das Team verwalten.",
-    "rightsStaff": "Du darfst:",
-    "rightsNone": "Welche Bereiche du ändern darfst, wird noch festgelegt.",
+    "noRole": "Diese Einladung hat noch keine Rolle. Nach dem Annehmen kannst du nur ansehen.",
     "signInHint": "Melde dich mit <email>{email}</email> an. Wir schicken dir einen Code, ein Passwort brauchst du nicht.",
     "otherEmail": "Diese Einladung gilt für eine andere E-Mail-Adresse. Melde dich mit dieser an.",
     "expired": "Diese Einladung ist abgelaufen oder schon benutzt. Bitte frag nach einer neuen.",
     "accepting": "Nimmt an …",
     "nameHint": "Freiwillig. So sieht dein Team, wer etwas geändert hat."
+  },
+  "role": {
+    "alone": "Darf allein",
+    "withYes": "Darf mit dem Ja eines Inhabers",
+    "youAlone": "Das darfst du allein",
+    "youWithYes": "Das darfst du mit dem Ja eines Inhabers",
+    "rest": "Alles andere nicht, auch nicht Personen einladen oder Rollen ändern.",
+    "nothingYet": "Diese Rolle hat im Studio noch keine Aufgabe. Ihre Bereiche pflegt bisher die Website-Betreuung.",
+    "ownerAll": "Alles. Sagt Ja oder Nein zu den Änderungen anderer.",
+    "setup": "Was eine Rolle darf, gehört zur Einrichtung der Website. Für eine Änderung frag deine Website-Betreuung."
   },
   "entry": {
     "newIn": "Neu in {brick}",
@@ -453,8 +458,7 @@
       "email": "E-Mail-Adresse"
     },
     "role": {
-      "owner": "Inhaber",
-      "staff": "Mitarbeiter"
+      "owner": "Inhaber"
     },
     "status": {
       "draft": "Entwurf",
@@ -634,15 +638,27 @@
       "cancel": "Löschung abbrechen"
     },
     "team": {
-      "ownersOnly": "Nur Inhaber sehen das Team.",
       "members": "Mitglieder",
       "you": "Du",
       "noEmail": "Ohne E-Mail-Adresse",
-      "noRights": "Keine Rechte.",
       "noRoles": "Diese Website hat noch keine Rollen. Rollen stehen in der Website-Datei unter studio.roles.",
+      "roles": "Die Rollen dieser Website",
+      "rolesLede": "Jede Person hat genau eine Rolle. Was eine Rolle nicht nennt, darf sie nicht.",
       "roleGone": "Die Rolle „{role}“ gibt es nicht mehr. Diese Person kann nur ansehen.",
       "noRoleYet": "Noch keine Rolle. Diese Person kann nur ansehen.",
       "chooseRole": "Rolle wählen",
+      "assistants": "hat {count, plural, one {# KI-Assistenten} other {# KI-Assistenten}}",
+      "assistantsNote": "Ein KI-Assistent darf, was seine Person darf, und nie mehr. Was er ändert, wartet auf ein Ja, solange ein Inhaber das für den Schlüssel nicht ausschaltet.",
+      "hasRole": "{name} hat die Rolle {role}",
+      "youHaveRole": "Du hast die Rolle {role}",
+      "assistantsOf": "KI-Assistenten von {name}",
+      "yourAssistants": "Deine KI-Assistenten",
+      "removeFromTeam": "{name} aus dem Team entfernen",
+      "yourRole": "Deine Rolle: {role}",
+      "yourRoleNone": "Deine Rolle",
+      "noRoleOwn": "Du hast noch keine Rolle. Du kannst nur ansehen. Bitte einen Inhaber, dir eine Rolle zu geben.",
+      "yesFrom": "Ein Ja kommt von: {names}",
+      "yesFromOwner": "Ein Ja kommt von einem Inhaber der Website.",
       "supportText": "Hat Zugang zu allem, um die Website zu pflegen und dir zu helfen.",
       "changeRole": "Rolle ändern",
       "losesAccess": "<email>{email}</email> verliert den Zugang zu {site}.",
@@ -659,8 +675,7 @@
       "sendInvite": "Einladung senden",
       "inviteSent": "Einladung an {email} gesendet.",
       "keysOfMember": "Schlüssel, die {email} erstellt hat ({count})",
-      "keysStay": "Diese Schlüssel gehören zur Seite und funktionieren weiter, bis du sie widerrufst. Wird ein Schlüssel noch gebraucht, zum Beispiel für die automatische Veröffentlichung, lass ihn bestehen.",
-      "actionsFor": "Aktionen für {name}"
+      "keysStay": "Diese Schlüssel gehören zur Seite und funktionieren weiter, bis du sie widerrufst. Wird ein Schlüssel noch gebraucht, zum Beispiel für die automatische Veröffentlichung, lass ihn bestehen."
     },
     "ai": {
       "lead": "Verbinde deinen KI-Assistenten mit einem Schlüssel. Er kann dann für dich Aufgaben erledigen, zum Beispiel „{first}“ oder „{second}“.",
@@ -687,9 +702,12 @@
       "noneYet": "Noch keiner.",
       "revokedAt": ", widerrufen {when}",
       "revokeConfirm": "„{label}“ kann danach nichts mehr ändern.",
-      "reviewOn": "Änderungen warten auf ein Ja.",
-      "reviewOff": "Änderungen gehen ohne Ja online.",
       "reviewLikeYou": "Was bei dir auf ein Ja wartet, wartet auch hier. Alles andere geht ohne Ja online.",
+      "reviewSwitch": "Änderungen warten auf ein Ja",
+      "reviewLocked": "Nur ein Inhaber kann das ausschalten.",
+      "offDirect": "Dann stellt „{key}“ Änderungen ohne Ja online. Das gilt nur für diesen Schlüssel.",
+      "offLikePerson": "Dann darf „{key}“, was {name} darf. Was {name} nur mit Ja darf, wartet weiter.",
+      "allowWithoutYes": "Ohne Ja erlauben",
       "how": {
         "title": "So funktioniert es",
         "tasks": "Dein Assistent darf genau das, was du hier darfst, nicht mehr.",
