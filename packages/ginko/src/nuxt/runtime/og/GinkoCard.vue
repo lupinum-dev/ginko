@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// The social share card, rendered by nuxt-og-image (Takumi or Satori) at 1200×630. The brand colour fills the card;
-// a page image fades into it from the right. Inline styles and flexbox only: both renderers support them. The module
-// copies this file to `components/OgImage/GinkoCard.<renderer>.vue` in the build directory (the renderer is part of
-// the file name).
+// The social share card, rendered by nuxt-og-image (Takumi or Satori) at its default size, 1200×600 (Ginko sets none).
+// The brand colour fills the card; a page image fades into it from the right. Inline styles and flexbox only: both
+// renderers support them. The module copies this file to `components/OgImage/GinkoCard.<renderer>.vue` in the build
+// directory (the renderer is part of the file name).
 const { title = '', description = '', siteName = '', section = '', image = '', logo = '', color = '#1f2937' } = defineProps<{
   title?: string
   description?: string
