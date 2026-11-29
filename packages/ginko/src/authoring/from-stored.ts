@@ -7,10 +7,13 @@
 import type { StatusRuleName } from '../patterns/rules.ts'
 import type { Brick, CollectionBrick, Fields, Label, SingleBrick, Task } from '../core/types.ts'
 import type { Repeats } from '../core/periods.ts'
+import { NEEDS_APPROVAL_GONE } from '../core/schema.ts'
 import { DEF, type BrickDef, type CollectionDef, type CollectionStatusInput, type KeptTask, type SingleDef, type TaskInput } from './bricks.ts'
 
 /** The written task for a stored task: its id, label, kind and fields are stated, so nothing is made up from a default. */
 function taskOf(task: Task, collection: boolean): TaskInput {
+  // A stored task of before may still say it; dropping it silently would let what waited for a yes go out (review R5).
+  if (Object.hasOwn(task, 'needsApproval')) throw new Error(`defOf: the task “${task.id}”: ${NEEDS_APPROVAL_GONE}`)
   const more = 'prefill' in task && task.prefill ? { prefill: task.prefill } : {}
   if (task.kind === 'period') return { id: task.id, label: task.label, period: task.period, ...(task.fields ? { fields: task.fields } : {}), ...more }
   if (task.kind === 'remove') return { id: task.id, label: task.label, kind: 'remove', ...more }

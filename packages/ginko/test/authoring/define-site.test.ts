@@ -77,6 +77,13 @@ describe('defineSite writes the stored form', () => {
 
   // Wrong (slice 2): a site file of before keeps `needsApproval`, the flag is dropped without a word, and staff
   // publish what used to wait for a yes.
+  // Review R5. Wrong: a preset made from a stored brick of before (`defOf`) drops the flag without a word, and the
+  // tasks it meant to wait for a yes go out directly.
+  it('defOf stops on a stored task that still says needsApproval', () => {
+    const old = { ...site.bricks.services, tasks: [{ id: 'add', label: 'Neu', kind: 'create', needsApproval: true }] }
+    expect(() => stored.defOf(old as never)).toThrow('needsApproval is gone: whether a task waits for a yes comes from the roles. Remove needsApproval and list the task under withYes of a role in studio.roles.')
+  })
+
   it('refuses needsApproval on a task and says where the rule is now', () => {
     const news = collection({ listing: { title: 'title' }, label: 'News', max: 5, order: 'manual', fields: { title: f.text('Titel') }, tasks: [{ id: 'add', needsApproval: true } as never] })
     expect(() => defineSite({ ...base, locales: ['de'], bricks: { news } })).toThrow('news.tasks.add: needsApproval is gone: whether a task waits for a yes comes from the roles. Remove needsApproval and list the task under withYes of a role in studio.roles.')
