@@ -509,7 +509,7 @@ describe('people are told when a plan stops (D104)', () => {
 
   const stopText = (fix: 'publish' | 'yes' | 'no', link: string) => fix === 'publish'
     ? `Hallo,\n\ndein Eintrag war für Donnerstag, 8. Oktober, 14:30 Uhr geplant. Er ging nicht online, weil „Beschreibung“ fehlt oder ungültig ist.\n\nDem Eintrag ist nichts passiert. Korrigiere ihn, dann veröffentliche ihn oder gib ihm einen neuen Tag.\n\nEintrag öffnen: ${link}\n`
-    : `Hallo,\n\n„Herbstfest“ war auf deine Anfrage für Donnerstag, 8. Oktober, 14:30 Uhr geplant. Der Eintrag ging nicht online, weil „Beschreibung“ fehlt oder ungültig ist.\n\nDem Eintrag ist nichts passiert.${fix === 'yes' ? ' Korrigiere ihn und sende ihn noch einmal zur Prüfung.' : ''}\n\nEintrag öffnen: ${link}\n`
+    : `Hallo,\n\n„Herbstfest“ war auf deine Anfrage für Donnerstag, 8. Oktober, 14:30 Uhr geplant. Der Eintrag ging nicht online, weil „Beschreibung“ fehlt oder ungültig ist.\n\nDem Eintrag ist nichts passiert.${fix === 'yes' ? ` Korrigiere ihn und sende ihn noch einmal zur Prüfung.\n\nEintrag öffnen: ${link}` : ''}\n`
 
   // B4. Wrong behaviour caught: a planner who needs a yes is told to publish the entry, which they cannot; one who may not
   // change it is told to correct it.

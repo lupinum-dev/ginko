@@ -410,7 +410,7 @@
     "stopped": {
       "subject": "« {title} » n’est pas passé en ligne",
       "text": "Bonjour,\n\nvotre entrée était prévue pour le {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. Elle n’est pas passée en ligne, car {because}\n\nL’entrée est en sécurité. Corrigez-la, puis publiez-la ou donnez-lui un nouveau jour.\n\nOuvrir l’entrée : {path}\n",
-      "asked": "Bonjour,\n\n« {title} » était prévue pour le {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}} à votre demande. L’entrée n’est pas passée en ligne, car {because}\n\nL’entrée est en sécurité.{fix, select, yes { Corrigez-la et envoyez-la de nouveau pour relecture.} other {}}\n\nOuvrir l’entrée : {path}\n"
+      "asked": "Bonjour,\n\n« {title} » était prévue pour le {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}} à votre demande. L’entrée n’est pas passée en ligne, car {because}\n\nL’entrée est en sécurité.{fix, select, yes { Corrigez-la et envoyez-la de nouveau pour relecture.\n\nOuvrir l’entrée : {path}} other {}}\n"
     },
     "rejected": {
       "subject": "Non à votre modification pour {site}",
@@ -425,7 +425,7 @@
     "stoppedChange": {
       "subject": "Le changement prévu de « {title} » n’a pas été appliqué",
       "text": "Bonjour,\n\nun changement de votre entrée était prévu à partir du {day, date, ::EEEEdMMMM} : {fields}. Il n’a pas été appliqué, car {because}\n\nL’entrée est en sécurité : le site affiche les valeurs qu’il avait. Corrigez le changement et donnez-lui un nouveau jour, ou annulez-le.\n\nOuvrir l’entrée : {path}\n",
-      "asked": "Bonjour,\n\nun changement de « {title} » était prévu à partir du {day, date, ::EEEEdMMMM} : {fields}. Il n’a pas été appliqué, car {because}\n\nL’entrée est en sécurité : le site affiche les valeurs d’avant.{fix, select, yes { Planifiez de nouveau le changement ; il aura alors de nouveau besoin d’un oui.} other {}}\n\nOuvrir l’entrée : {path}\n"
+      "asked": "Bonjour,\n\nun changement de « {title} » était prévu à partir du {day, date, ::EEEEdMMMM} : {fields}. Il n’a pas été appliqué, car {because}\n\nL’entrée est en sécurité : le site affiche les valeurs d’avant.{fix, select, yes { Planifiez de nouveau le changement ; il aura alors de nouveau besoin d’un oui.\n\nOuvrir l’entrée : {path}} other {}}\n"
     }
   },
   "stopped": {

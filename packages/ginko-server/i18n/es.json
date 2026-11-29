@@ -410,7 +410,7 @@
     "stopped": {
       "subject": "“{title}” no se publicó",
       "text": "Hola:\n\ntu entrada estaba planificada para el {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. No se publicó porque {because}\n\nLa entrada está a salvo. Corrígela y luego publícala o dale un nuevo día.\n\nAbrir la entrada: {path}\n",
-      "asked": "Hola:\n\n“{title}” estaba planificada para el {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}} a petición tuya. La entrada no se publicó porque {because}\n\nLa entrada está a salvo.{fix, select, yes { Corrígela y vuelve a enviarla a revisión.} other {}}\n\nAbrir la entrada: {path}\n"
+      "asked": "Hola:\n\n“{title}” estaba planificada para el {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}} a petición tuya. La entrada no se publicó porque {because}\n\nLa entrada está a salvo.{fix, select, yes { Corrígela y vuelve a enviarla a revisión.\n\nAbrir la entrada: {path}} other {}}\n"
     },
     "rejected": {
       "subject": "No a tu cambio para {site}",
@@ -425,7 +425,7 @@
     "stoppedChange": {
       "subject": "El cambio planificado en “{title}” no se aplicó",
       "text": "Hola:\n\npara tu entrada estaba planificado un cambio a partir del {day, date, ::EEEEdMMMM}: {fields}. No se aplicó porque {because}\n\nLa entrada está a salvo: la web muestra los valores que tenía. Corrige el cambio y dale un nuevo día, o cancélalo.\n\nAbrir la entrada: {path}\n",
-      "asked": "Hola:\n\npara “{title}” estaba planificado un cambio a partir del {day, date, ::EEEEdMMMM}: {fields}. No se aplicó porque {because}\n\nLa entrada está a salvo: la web muestra los valores de antes.{fix, select, yes { Vuelve a planificar el cambio; entonces necesitará de nuevo un sí.} other {}}\n\nAbrir la entrada: {path}\n"
+      "asked": "Hola:\n\npara “{title}” estaba planificado un cambio a partir del {day, date, ::EEEEdMMMM}: {fields}. No se aplicó porque {because}\n\nLa entrada está a salvo: la web muestra los valores de antes.{fix, select, yes { Vuelve a planificar el cambio; entonces necesitará de nuevo un sí.\n\nAbrir la entrada: {path}} other {}}\n"
     }
   },
   "stopped": {

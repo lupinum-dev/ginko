@@ -410,7 +410,7 @@
     "stopped": {
       "subject": "„{title}“ ging nicht online",
       "text": "Hallo,\n\ndein Eintrag war für {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm} Uhr}} geplant. Er ging nicht online, weil {because}\n\nDem Eintrag ist nichts passiert. Korrigiere ihn, dann veröffentliche ihn oder gib ihm einen neuen Tag.\n\nEintrag öffnen: {path}\n",
-      "asked": "Hallo,\n\n„{title}“ war auf deine Anfrage für {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm} Uhr}} geplant. Der Eintrag ging nicht online, weil {because}\n\nDem Eintrag ist nichts passiert.{fix, select, yes { Korrigiere ihn und sende ihn noch einmal zur Prüfung.} other {}}\n\nEintrag öffnen: {path}\n"
+      "asked": "Hallo,\n\n„{title}“ war auf deine Anfrage für {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm} Uhr}} geplant. Der Eintrag ging nicht online, weil {because}\n\nDem Eintrag ist nichts passiert.{fix, select, yes { Korrigiere ihn und sende ihn noch einmal zur Prüfung.\n\nEintrag öffnen: {path}} other {}}\n"
     },
     "rejected": {
       "subject": "Nein zu deiner Änderung für {site}",
@@ -425,7 +425,7 @@
     "stoppedChange": {
       "subject": "Geplante Änderung an „{title}“ wurde nicht übernommen",
       "text": "Hallo,\n\nfür deinen Eintrag war ab {day, date, ::EEEEdMMMM} eine Änderung geplant: {fields}. Sie wurde nicht übernommen, weil {because}\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte. Korrigiere die Änderung und gib ihr einen neuen Tag, oder streiche sie.\n\nEintrag öffnen: {path}\n",
-      "asked": "Hallo,\n\nfür „{title}“ war ab {day, date, ::EEEEdMMMM} eine Änderung geplant: {fields}. Sie wurde nicht übernommen, weil {because}\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte.{fix, select, yes { Plane die Änderung neu; sie braucht dann wieder ein Ja.} other {}}\n\nEintrag öffnen: {path}\n"
+      "asked": "Hallo,\n\nfür „{title}“ war ab {day, date, ::EEEEdMMMM} eine Änderung geplant: {fields}. Sie wurde nicht übernommen, weil {because}\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte.{fix, select, yes { Plane die Änderung neu; sie braucht dann wieder ein Ja.\n\nEintrag öffnen: {path}} other {}}\n"
     }
   },
   "stopped": {

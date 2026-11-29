@@ -242,7 +242,7 @@ describe('on the day', () => {
     const [mail] = (await s.t.run((ctx) => ctx.db.query('outbox').collect())).filter((m) => m.to === 'koch@example.com')
     expect(mail!.text).toBe(fix === 'alone'
       ? `Hallo,\n\nfür deinen Eintrag war ab Freitag, 9. Oktober eine Änderung geplant: „Preis“. Sie wurde nicht übernommen, weil „Preis“ fehlt oder ungültig ist.\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte. Korrigiere die Änderung und gib ihr einen neuen Tag, oder streiche sie.\n\nEintrag öffnen: ${link}\n`
-      : `Hallo,\n\nfür „Gebeizter Saibling“ war ab Freitag, 9. Oktober eine Änderung geplant: „Preis“. Sie wurde nicht übernommen, weil „Preis“ fehlt oder ungültig ist.\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte.${fix === 'yes' ? ' Plane die Änderung neu; sie braucht dann wieder ein Ja.' : ''}\n\nEintrag öffnen: ${link}\n`)
+      : `Hallo,\n\nfür „Gebeizter Saibling“ war ab Freitag, 9. Oktober eine Änderung geplant: „Preis“. Sie wurde nicht übernommen, weil „Preis“ fehlt oder ungültig ist.\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte.${fix === 'yes' ? ` Plane die Änderung neu; sie braucht dann wieder ein Ja.\n\nEintrag öffnen: ${link}` : ''}\n`)
   })
 
   // Wrong behaviour caught: in Havana the clock jumps from 23:59 to 01:00 when summer time starts, so a run planned for
