@@ -20,7 +20,8 @@ test('the owner posts a job with its last day, and the jobs list shows both', as
   await sheet.getByLabel(/^Ort/).fill('Bielefeld')
   // A choice's radio is in its pill but not drawn (21bbb3d3): the pill is what a person taps.
   const fullTime = sheet.getByRole('radio', { name: 'Vollzeit', exact: true })
-  await sheet.locator('label').filter({ has: fullTime }).click()
+  // `has` takes a locator relative to the label, so it starts from the page, not from the sheet.
+  await sheet.locator('label').filter({ has: page.getByRole('radio', { name: 'Vollzeit', exact: true }) }).click()
   await expect(fullTime).toBeChecked()
   await sheet.getByLabel(/^Ausgeschrieben bis/).fill(lastDay)
   await sheet.getByRole('textbox', { name: 'Beschreibung', exact: true }).click()

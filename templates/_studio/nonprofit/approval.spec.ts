@@ -50,7 +50,8 @@ test('a volunteer sends a news post for review, and it is online only after a ma
     await admin.goto(`/s/${studio.site}/review`, { waitUntil: 'networkidle' })
     const row = admin.getByRole('listitem').filter({ hasText: title })
     await row.getByRole('button').first().click()
-    await row.getByRole('button', { name: 'Ja sagen', exact: true }).click()
+    // On a wide screen the chosen proposal opens in a pane beside the queue, on a narrow one inside its row.
+    await admin.getByTestId('proposal-open').or(row).getByRole('button', { name: 'Ja sagen', exact: true }).first().click()
     // The status the Studio shows after approving.
     await expect(admin.getByText(/^Ja gesagt\./)).toBeVisible()
 

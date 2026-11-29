@@ -43,7 +43,10 @@ test('the owner uploads the report as a PDF, and the reports page links a file t
   // Undo: the remove task opens a list of the files; choosing the file removes it at once (no second confirm button) and
   // the Studio says so. The reports page must stop showing the title.
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: REPORT.removeTask, exact: true }).click()
+  // A remove task is behind its area's "⋯" (Weitere Aufgaben) when the area lists no rows (Studio utils/today.ts taskSplit).
+  const area = page.getByRole('region').filter({ has: page.getByRole('button', { name: REPORT.task, exact: true }) })
+  await area.getByRole('button', { name: /^Weitere Aufgaben in/ }).click()
+  await page.getByRole('menuitem', { name: REPORT.removeTask, exact: true }).click()
   const remove = page.getByRole('dialog', { name: REPORT.removeTask })
   await remove.getByRole('button', { name: title, exact: true }).click()
   await expect(page.getByText(`„${title}“ liegt jetzt im Papierkorb. In etwa einer Minute nicht mehr auf der Website.`)).toBeVisible()

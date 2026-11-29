@@ -24,7 +24,7 @@ export default async function setup(config: FullConfig) {
   await admin.getByRole('button', { name: 'Einladen' }).click()
   await admin.getByLabel('E-Mail-Adresse').fill(staff)
   // The invitation is an address and one role (slice 2); the role is chosen in words, as the select may start empty.
-  await admin.getByLabel('Rolle').selectOption({ label: job('approval', ['role']).role })
+  await admin.getByLabel('Rolle', { exact: true }).selectOption({ label: job('approval', ['role']).role })
   await admin.getByRole('button', { name: 'Einladung senden' }).click()
   await admin.getByText(staff).first().waitFor()
   const link = newestMail(staff)?.text.match(/(http\S+\/invite\/\S+)/)?.[1]
