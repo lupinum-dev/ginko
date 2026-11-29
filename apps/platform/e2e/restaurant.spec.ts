@@ -231,7 +231,7 @@ test.describe('Wirtin', () => {
 
   test('13. she changes the phone number herself; a number with letters is refused', async ({ page }) => {
     await page.goto('/s/restaurant/all', { waitUntil: 'networkidle' })
-    await page.getByRole('link', { name: 'Adresse und Kontakt' }).first().click()
+    await page.getByRole('link', { name: 'Adresse und Kontakt', exact: true }).first().click()
     const phone = page.getByLabel('Telefon')
     await phone.fill('0662 abc')
     await page.getByRole('button', { name: 'Speichern', exact: true }).click()
@@ -344,7 +344,7 @@ test.describe('Unterwegs (break-it 9)', () => {
 
   test('16. a negative price is named as such and blocks saving', async ({ page }) => {
     await page.goto('/s/restaurant/all/menu', { waitUntil: 'networkidle' })
-    await page.getByRole('link', { name: /Wiener Schnitzel/ }).first().click()
+    await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
     await page.getByLabel('Preis', { exact: true }).fill('-1')
     await expect(page.getByText('Ein Preis kann nicht negativ sein.')).toBeVisible()
     await page.getByRole('button', { name: 'Speichern', exact: true }).click()
@@ -356,7 +356,7 @@ test.describe('Unterwegs (break-it 9)', () => {
   test('25. on a phone a removed entry keeps its title on the full width, with the buttons below', async ({ page }) => {
     test.skip(page.viewportSize()!.width >= 640, 'The row stays on one line from 640 px.')
     await page.goto('/s/restaurant/all/menu', { waitUntil: 'networkidle' })
-    await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+    await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
     // The entry's own "Mehr", not the tab bar's "Mehr" at the bottom of a phone.
     await page.getByRole('main').getByRole('button', { name: 'Mehr', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Eintrag entfernen' }).click()
@@ -376,7 +376,7 @@ test.describe('Unterwegs (break-it 9)', () => {
 
   test('23. after a reload the typed name comes back with "Wiederherstellen"', async ({ page }) => {
     await page.goto('/s/restaurant/all/menu', { waitUntil: 'networkidle' })
-    await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+    await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
     await page.getByRole('textbox', { name: 'Name' }).fill('Schnitzel mit Preiselbeeren')
     // The local copy is written after a short pause in typing.
     await page.waitForTimeout(1000)
@@ -395,7 +395,8 @@ test.describe('Übersetzen (Phase 11)', () => {
   test('17. a changed German dish asks to check its English translation, and "Englisch stimmt noch" confirms it', async ({ page }) => {
     // The week before last (newest first): its Monday has an English text (contracts/restaurant/data.json).
     await page.goto('/s/restaurant/all/lunch', { waitUntil: 'networkidle' })
-    await page.getByRole('main').getByRole('link', { name: /Woche (ab|vom)/ }).nth(1).click()
+    // A row's first link is its title (the action and translation links also name the week).
+    await page.locator('main ol > li').nth(1).getByRole('link').first().click()
     const monday = page.locator('li', { has: page.getByRole('heading', { name: 'Montag' }) })
     await monday.getByLabel('Gericht').fill('Kürbiscremesuppe mit Kernöl und Croutons')
     await monday.getByRole('button', { name: 'Ja, stimmt' }).click()
@@ -501,7 +502,7 @@ test.describe('Gleichzeitig (Astra phase 8)', () => {
 
   test('11. an open form shows what someone else saved meanwhile, in fields not yet touched', async ({ page, browser }) => {
     await page.goto('/s/restaurant/all/menu', { waitUntil: 'networkidle' })
-    await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+    await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
     const price = page.getByRole('textbox', { name: 'Preis', exact: true })
     await expect(price).toHaveValue('21,90')
 
@@ -520,7 +521,7 @@ test.describe('Gleichzeitig (Astra phase 8)', () => {
 
   test('12. "Meine Eingaben speichern" sends only her change and keeps what the other saved', async ({ page, browser }) => {
     await page.goto('/s/restaurant/all/menu', { waitUntil: 'networkidle' })
-    await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+    await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
     const name = page.getByRole('textbox', { name: 'Name' })
     await name.fill('Wiener Schnitzel vom Kalb, klassisch')
     await confirmAllergens(page)
@@ -528,7 +529,7 @@ test.describe('Gleichzeitig (Astra phase 8)', () => {
     // The cook changes the same name and the description at once.
     const cook = await browser.newPage({ storageState: STATE.cook, viewport: { width: 1440, height: 900 } })
     await cook.goto('/s/restaurant/all/menu', { waitUntil: 'networkidle' })
-    await cook.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+    await cook.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
     await cook.getByRole('textbox', { name: 'Name' }).fill('Kalbsschnitzel')
     await confirmAllergens(cook)
     await cook.getByRole('textbox', { name: 'Beschreibung' }).fill('Mit Petersilienerdäpfeln')
@@ -546,14 +547,14 @@ test.describe('Gleichzeitig (Astra phase 8)', () => {
 
   test('21. "Neuen Stand übernehmen" takes the other value only for the conflicting field and keeps her other input', async ({ page, browser }) => {
     await page.goto('/s/restaurant/all/menu', { waitUntil: 'networkidle' })
-    await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+    await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
     await page.getByRole('textbox', { name: 'Name' }).fill('Schnitzel der Wirtin')
     await confirmAllergens(page)
     await page.getByRole('textbox', { name: 'Beschreibung' }).fill('Mit Erdäpfelsalat')
 
     const cook = await browser.newPage({ storageState: STATE.cook, viewport: { width: 1440, height: 900 } })
     await cook.goto('/s/restaurant/all/menu', { waitUntil: 'networkidle' })
-    await cook.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+    await cook.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
     await cook.getByRole('textbox', { name: 'Name' }).fill('Schnitzel des Kochs')
     await confirmAllergens(cook)
     await cook.getByRole('button', { name: 'Speichern' }).click()
@@ -568,13 +569,13 @@ test.describe('Gleichzeitig (Astra phase 8)', () => {
 
   test('22. someone removes the entry she is editing; her input stays and "Wiederherstellen und speichern" saves it', async ({ page, browser }) => {
     await page.goto('/s/restaurant/all/menu', { waitUntil: 'networkidle' })
-    await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+    await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
     const description = page.getByRole('textbox', { name: 'Beschreibung' })
     await description.fill('Mit Erdäpfelsalat')
 
     const other = await browser.newPage({ storageState: STATE.owner, viewport: { width: 1440, height: 900 } })
     await other.goto('/s/restaurant/all/menu', { waitUntil: 'networkidle' })
-    await other.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+    await other.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
     await other.getByRole('button', { name: 'Mehr' }).click()
     await other.getByRole('menuitem', { name: 'Eintrag entfernen' }).click()
     await other.getByRole('dialog').getByRole('button', { name: 'Entfernen' }).click()

@@ -55,7 +55,7 @@ async function typeSeason(page: Page, from: string, until: string, yearly: boole
 /** The dish in Alles bearbeiten: its notices of changes. */
 async function notices(page: Page) {
   await page.goto('/s/restaurant/all/menu', { waitUntil: 'networkidle' })
-  await page.getByRole('link', { name: DISH }).click()
+  await page.getByRole('link', { name: DISH, exact: true }).click()
   return page.locator('[data-test="dated-notices"]')
 }
 
