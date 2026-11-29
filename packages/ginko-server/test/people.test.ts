@@ -270,6 +270,17 @@ describe('sites and changes reads', () => {
     expect(JSON.stringify(result)).not.toContain('vercel-bypass-secret')
   })
 
+  // Wrong behaviour caught (slice 3): a person with a role could not see who says yes, or saw the owners' addresses.
+  it("sites.meta gives a person with a role the owners' names, never an address", async () => {
+    const { t, as, site } = await setup()
+    await t.run((ctx) => ctx.db.insert('memberships', { site, user: 'u-neu', email: 'neu@example.com', role: 'owner' }))
+    const names = async () => [(await as.cook.query(api.sites.meta, { site: 'restaurant' })).ownerNames, (await as.owner.query(api.sites.meta, { site: 'restaurant' })).ownerNames]
+    expect(await names()).toEqual([[], []])
+    await as.owner.mutation(api.account.setName, { name: 'Anna Wirtin' })
+    const result = await as.cook.query(api.sites.meta, { site: 'restaurant' })
+    expect([result.ownerNames, JSON.stringify(result).includes('@example.com'), (await names())[1]]).toEqual([['Anna Wirtin'], false, []])
+  })
+
   it('sites.meta of another site is FORBIDDEN', async () => {
     const { as } = await setup()
     expect((await errorOf(as.stranger.query(api.sites.meta, { site: 'restaurant' }))).code).toBe('FORBIDDEN')

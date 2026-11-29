@@ -642,7 +642,6 @@
       "cancel": "Annuler la suppression"
     },
     "team": {
-      "ownersOnly": "Seuls les propriétaires peuvent voir l’équipe.",
       "members": "Membres",
       "you": "Vous",
       "noEmail": "Pas d’adresse e-mail",
@@ -659,6 +658,11 @@
       "assistantsOf": "Assistants IA de {name}",
       "yourAssistants": "Vos assistants IA",
       "removeFromTeam": "Supprimer {name} de l’équipe",
+      "yourRole": "Votre rôle : {role}",
+      "yourRoleNone": "Votre rôle",
+      "noRoleOwn": "Vous n’avez pas encore de rôle. Vous pouvez seulement consulter.",
+      "yesFrom": "Un oui vient de : {names}",
+      "yesFromOwner": "Un oui vient d’un propriétaire du site web.",
       "supportText": "A accès à tout pour s’occuper du site web et vous aider.",
       "changeRole": "Changer de rôle",
       "losesAccess": "<email>{email}</email> perdra l’accès à {site}.",

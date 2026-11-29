@@ -22,8 +22,11 @@ const allRoles = {
   readers: { label: { de: 'Lesen' }, alone: [], withYes: [] },
 }
 let roles: Partial<typeof allRoles> = allRoles
+/** Who looks at the page: the owner, unless a test signs in a person with a role. */
+const owner = { role: 'owner', roleKey: null as string | null, roleLabel: null as { de: string } | null, ownerNames: [] as string[] }
+let viewer = owner
 vi.stubGlobal('useSiteData', async () => ({
-  slug: ref('restaurant'), schema: ref({ timeZone: 'Europe/Vienna', bricks: { faq }, roles }), site: ref({ name: 'Restaurant' }), main: ref('de'), bricks: ref([['faq', faq]]), isManager: ref(true), role: ref('owner'),
+  slug: ref('restaurant'), schema: ref({ timeZone: 'Europe/Vienna', bricks: { faq }, roles }), site: ref({ name: 'Restaurant' }), main: ref('de'), bricks: ref([['faq', faq]]), isManager: ref(viewer.role !== 'staff'), role: ref(viewer.role), roleKey: ref(viewer.roleKey), roleLabel: ref(viewer.roleLabel), ownerNames: ref(viewer.ownerNames),
 }))
 type Assistant = { id: string; label: string; review: boolean; createdAt: number; lastUsedAt: number | null }
 type Member = { id: string; email: string | null; name: string | null; role: 'owner' | 'staff'; roleKey: string | null; you: boolean; assistants: Assistant[] }
@@ -63,6 +66,7 @@ beforeEach(() => {
   team.members = []
   team.invites[0]!.roleKey = 'readers'
   roles = allRoles
+  viewer = owner
 })
 
 const pass = { template: '<div><slot /></div>' }
@@ -273,6 +277,27 @@ test.each([
   expect([panel.get('[data-test="panel-title"]').text(), panel.text().includes(sentence), select.element.value, select.find('option[value=""]').text(), save().attributes('disabled') !== undefined]).toEqual(['koch@example.test', true, '', 'Rolle wählen', true])
   await select.setValue('readers')
   expect(save().attributes('disabled')).toBeUndefined()
+  wrapper.unmount()
+})
+
+// Wrong behaviour caught (slice 3): a person with a role read "only owners" on Team and had no answer to "why did my
+// change not go online, and who says yes?"; or the page showed the owners' addresses.
+test.each([
+  ['a role with a task that waits, two named owners', 'faqAsk', { de: 'FAQ mit Ja' }, ['Anna Wirtin', 'Bernd Wirt'],
+    ['Deine Rolle: FAQ mit Ja', 'Das darfst du mit dem Ja eines Inhabers', 'Häufige Fragen: Frage hinzufügen', 'Alles andere nicht, auch nicht Personen einladen oder Rollen ändern.', 'Ein Ja kommt von: Anna Wirtin und Bernd Wirt', 'Was eine Rolle darf, gehört zur Einrichtung der Website. Für eine Änderung frag deine Website-Betreuung.']],
+  ['a role with a task that waits, no owner with a name', 'faqAsk', { de: 'FAQ mit Ja' }, [],
+    ['Deine Rolle: FAQ mit Ja', 'Das darfst du mit dem Ja eines Inhabers', 'Häufige Fragen: Frage hinzufügen', 'Alles andere nicht, auch nicht Personen einladen oder Rollen ändern.', 'Ein Ja kommt von einem Inhaber der Website.', 'Was eine Rolle darf, gehört zur Einrichtung der Website. Für eine Änderung frag deine Website-Betreuung.']],
+  ['a role with nothing that waits', 'faqDesk', { de: 'FAQ-Pflege' }, ['Anna Wirtin'],
+    ['Deine Rolle: FAQ-Pflege', 'Das darfst du allein', 'Häufige Fragen: Frage hinzufügen', 'Alles andere nicht, auch nicht Personen einladen oder Rollen ändern.', 'Was eine Rolle darf, gehört zur Einrichtung der Website. Für eine Änderung frag deine Website-Betreuung.']],
+  ['a role the site file lost', 'staff', null, ['Anna Wirtin'],
+    ['Deine Rolle', 'Du hast noch keine Rolle. Du kannst nur ansehen.', 'Was eine Rolle darf, gehört zur Einrichtung der Website. Für eine Änderung frag deine Website-Betreuung.']],
+])('a person with %s sees their own panel and nothing else of Team', async (_, roleKey, roleLabel, ownerNames, texts) => {
+  viewer = { role: 'staff', roleKey, roleLabel, ownerNames }
+  const wrapper = mountPage()
+  await flushPromises()
+  const panel = wrapper.get('section[aria-labelledby="own-role-title"]')
+  expect(panel.findAll('h2, p, li').map((n) => n.text())).toEqual(texts)
+  expect([wrapper.findAll('section').length, wrapper.findAll('button').map((b) => b.text())]).toEqual([1, []])
   wrapper.unmount()
 })
 

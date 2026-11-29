@@ -5,6 +5,7 @@ import { internal } from './_generated/api'
 import type { Doc } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { actorFor, currentUser, fail, kindOf, memberOf, type Actor } from './lib/access'
+import { namer } from './lib/names'
 import { NAME_MAX, SLUG } from './lib/input'
 import { secret } from './release'
 import { isReminded, reminderReach } from './lib/reminders'
@@ -151,9 +152,20 @@ export const meta = query({
       /** The tasks the role gives (`brick.task`), and the part that waits for a yes. */
       grants: actor.grants,
       withYes: actor.withYes,
+      /**
+       * For a person with a role: the names the site's owners gave themselves, who say yes to their requests (slice 3).
+       * Never an address; an owner without a name is left out. Empty for owners and admins.
+       */
+      ownerNames: actor.role === 'staff' ? await ownerNamesOf(ctx, site._id) : [],
     }
   },
 })
+
+async function ownerNamesOf(ctx: QueryCtx, site: Doc<'sites'>['_id']): Promise<string[]> {
+  const owners = (await ctx.db.query('memberships').withIndex('by_site', (q) => q.eq('site', site)).collect()).filter((m) => m.role === 'owner')
+  const nameOf = namer(ctx)
+  return (await Promise.all(owners.map((m) => nameOf(m.user)))).filter((name): name is string => !!name)
+}
 
 /** Creates a site with an empty schema (SPEC 2.1 shape, no bricks yet); its first release brings the bricks. */
 async function insertSite(ctx: MutationCtx, args: { slug: string; name: string; url: string; timeZone?: string; locales?: string[]; currency?: string }) {

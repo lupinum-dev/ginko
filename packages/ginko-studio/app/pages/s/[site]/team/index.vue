@@ -1,7 +1,8 @@
 <!-- Team (UI.md 7): members with their role, open invitations, the invite form, the site's publishing keys (made here,
      shown once), the site token, the text storage, the backup download and the site's deletion. From 1100px people are on the left and
-     the site's keys, storage and backup on the right; the deletion is a danger zone below both. Owners and admins only; the members query is skipped for
-     everyone else, so the server never answers them. -->
+     the site's keys, storage and backup on the right; the deletion is a danger zone below both. A person with a role sees
+     one panel instead: their role, what it may do and who says yes (slice 3). The members query is skipped for them, so
+     the server never answers them. -->
 <script setup lang="ts">
 import type { Label } from '@lupinum/ginko'
 import { roleSummary } from '@lupinum/ginko/internal'
@@ -29,7 +30,6 @@ import { NativeSelect, NativeSelectOption } from '@studio/components/ui/native-s
 definePageMeta({ layout: 'site' })
 
 const { t, format } = useI18n()
-// Staff do not have Team in the rail, so the top bar would not find the view's word by itself.
 useCrumbs(() => [{ label: t('nav.team') }])
 const s = await useSiteData()
 useHead(() => ({ title: t('site.title.team', { site: s.site.value?.name ?? t('site.fallback.site') }) }))
@@ -70,6 +70,11 @@ function summaryOf(key: string | null): { alone: string[]; withYes: string[] } {
   const { alone, withYes } = roleSummary(schema, key)
   return { alone: alone.map(line), withYes: withYes.map(line) }
 }
+
+// A person with a role: their own panel. "Ein Ja kommt von" names the owners who gave themselves a name, never an address.
+const ownRole = computed(() => (s.roleLabel.value ? shownLabel(s.roleLabel.value, s.main.value) : null))
+const ownSummary = computed(() => summaryOf(s.roleKey.value))
+const yesFrom = computed(() => (s.ownerNames.value.length ? t('site.team.yesFrom', { names: format.list(s.ownerNames.value) }) : t('site.team.yesFromOwner')))
 
 /** The round initial in front of a row: the first letter of what the row shows. */
 const initialOf = (m: { name: string | null; email: string | null }) => (m.name ?? m.email ?? '?').trim().charAt(0).toUpperCase() || '?'
@@ -308,7 +313,13 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
       <Button v-if="!inviting" ref="inviteButton" type="button" @click="openForm"><UserPlusIcon aria-hidden="true" />{{ t('site.team.invite') }}</Button>
     </template>
 
-    <p v-if="s.schema.value && !s.isManager.value" class="text-muted-foreground">{{ t('site.team.ownersOnly') }}</p>
+    <section v-if="s.schema.value && !s.isManager.value" class="grid max-w-2xl gap-3 rounded-xl border bg-card p-4" aria-labelledby="own-role-title">
+      <h2 id="own-role-title" class="text-[15px] font-semibold tracking-tight [overflow-wrap:anywhere]">{{ ownRole ? t('site.team.yourRole', { role: ownRole }) : t('site.team.yourRoleNone') }}</h2>
+      <RoleSummary v-if="ownRole" class="text-[13px]" v-bind="ownSummary" voice="you" rest />
+      <p v-else class="text-[13px]">{{ t('site.team.noRoleOwn') }}</p>
+      <p v-if="ownRole && ownSummary.withYes.length" class="text-[13px]">{{ yesFrom }}</p>
+      <p class="text-[13px] text-muted-foreground">{{ t('role.setup') }}</p>
+    </section>
 
     <div v-else-if="s.schema.value && s.isManager.value" class="grid gap-8">
       <div class="grid gap-6 min-[1100px]:grid-cols-[minmax(0,1fr)_20rem] min-[1100px]:items-start min-[1100px]:gap-8">

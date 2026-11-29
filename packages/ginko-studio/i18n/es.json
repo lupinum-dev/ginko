@@ -642,7 +642,6 @@
       "cancel": "Cancelar eliminación"
     },
     "team": {
-      "ownersOnly": "Solo los propietarios pueden ver el equipo.",
       "members": "Miembros",
       "you": "Tú",
       "noEmail": "Sin correo electrónico",
@@ -659,6 +658,11 @@
       "assistantsOf": "Asistentes de IA de {name}",
       "yourAssistants": "Tus asistentes de IA",
       "removeFromTeam": "Eliminar a {name} del equipo",
+      "yourRole": "Tu rol: {role}",
+      "yourRoleNone": "Tu rol",
+      "noRoleOwn": "Aún no tienes un rol. Solo puedes ver.",
+      "yesFrom": "Un sí viene de: {names}",
+      "yesFromOwner": "Un sí viene de un propietario del sitio web.",
       "supportText": "Tiene acceso a todo para cuidar el sitio web y ayudarte.",
       "changeRole": "Cambiar rol",
       "losesAccess": "<email>{email}</email> perderá el acceso a {site}.",

@@ -642,7 +642,6 @@
       "cancel": "Löschung abbrechen"
     },
     "team": {
-      "ownersOnly": "Nur Inhaber sehen das Team.",
       "members": "Mitglieder",
       "you": "Du",
       "noEmail": "Ohne E-Mail-Adresse",
@@ -659,6 +658,11 @@
       "assistantsOf": "KI-Assistenten von {name}",
       "yourAssistants": "Deine KI-Assistenten",
       "removeFromTeam": "{name} aus dem Team entfernen",
+      "yourRole": "Deine Rolle: {role}",
+      "yourRoleNone": "Deine Rolle",
+      "noRoleOwn": "Du hast noch keine Rolle. Du kannst nur ansehen.",
+      "yesFrom": "Ein Ja kommt von: {names}",
+      "yesFromOwner": "Ein Ja kommt von einem Inhaber der Website.",
       "supportText": "Hat Zugang zu allem, um die Website zu pflegen und dir zu helfen.",
       "changeRole": "Rolle ändern",
       "losesAccess": "<email>{email}</email> verliert den Zugang zu {site}.",

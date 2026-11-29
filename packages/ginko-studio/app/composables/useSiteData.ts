@@ -72,9 +72,13 @@ export async function useSiteData() {
   /** The task waits for a yes when this person does it (owners and admins hold none under withYes). */
   const needsYes = (brick: string, task: Task) => withYes.value.has(taskRef(brick, task))
   const isManager = computed(() => role.value === 'owner' || role.value === 'admin')
+  /** A person with a role: its key, its label (null when the site file lost it), and the owners who say yes, by name. */
+  const roleKey = computed(() => query.data.value?.roleKey ?? null)
+  const roleLabel = computed(() => query.data.value?.roleLabel ?? null)
+  const ownerNames = computed(() => query.data.value?.ownerNames ?? [])
 
   /** Live bricks in schema order. */
   const bricks = computed(() => ordered(schema.value?.bricks ?? {}).filter(([, b]) => !b.retired) as [string, Brick][])
 
-  return { slug, query, site: computed(() => query.data.value?.site), schema, role, grants, withYes, main, today, may, needsYes, isManager, bricks }
+  return { slug, query, site: computed(() => query.data.value?.site), schema, role, roleKey, roleLabel, ownerNames, grants, withYes, main, today, may, needsYes, isManager, bricks }
 }

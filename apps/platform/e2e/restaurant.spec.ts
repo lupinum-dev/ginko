@@ -441,11 +441,13 @@ test.describe('Koch', () => {
   test.use(asCook)
 
   // Browser test 5 of slice 6: the cook holds no `hours.closedToday`, so Today offers no "Heute geschlossen".
-  test('5. sees only his tasks: no "Heute geschlossen", no Team', async ({ page }) => {
+  // Slice 3: Team is for every member; for him it is his role and what it may do.
+  test('5. sees only his tasks: no "Heute geschlossen"; Team shows his role', async ({ page }) => {
     await openQuick(page)
     await expect(page.getByRole('button', { name: 'Preis ändern' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Heute geschlossen' })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'Team' })).toHaveCount(0)
+    await page.goto('/s/restaurant/team', { waitUntil: 'networkidle' })
+    await expect(page.getByRole('heading', { name: 'Deine Rolle: Küche' })).toBeVisible()
   })
 
   // Wrong behaviour caught (I1): "Meine Eingaben behalten" saved at once, or closed the sheet with his price unsaved.
@@ -656,7 +658,7 @@ test.describe('Anmelden und Einladung', () => {
     await owner.goto('/s/restaurant/team', { waitUntil: 'networkidle' })
     await owner.getByRole('button', { name: 'Einladen' }).click()
     await owner.getByLabel('E-Mail-Adresse').fill(email)
-    // The form is the address and one role (slice 2); the role is chosen in words, not left at the preselected first one.
+    // The form is the address and one role (slice 2); with several roles it starts with none (slice 3), so the spec names it.
     await owner.getByLabel('Rolle').selectOption({ label: 'Küche' })
     await owner.getByRole('button', { name: 'Einladung senden' }).click()
     await expect(owner.getByText(email).first()).toBeVisible()
@@ -680,10 +682,11 @@ test.describe('Anmelden und Einladung', () => {
     await page.waitForURL((url) => url.pathname === invitePath)
     await page.getByRole('button', { name: 'Einladung annehmen' }).click()
     await page.waitForURL(/\/s\/restaurant$/)
-    // The kitchen's tasks and only those: the price and the lunch week, no "Heute geschlossen" (hours) and no Team.
+    // The kitchen's tasks and only those: the price and the lunch week, no "Heute geschlossen" (hours); Team shows the role.
     await expect(page.getByRole('button', { name: 'Preis ändern' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Mittagsmenü dieser Woche' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Heute geschlossen' })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'Team' })).toHaveCount(0)
+    await page.goto('/s/restaurant/team', { waitUntil: 'networkidle' })
+    await expect(page.getByRole('heading', { name: 'Deine Rolle: Küche' })).toBeVisible()
   })
 })
