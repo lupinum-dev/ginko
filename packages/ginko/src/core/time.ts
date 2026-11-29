@@ -108,14 +108,21 @@ export function startOfWeek(date: string, week: WeekInfo): string {
 }
 
 /**
+ * The last workday of the week that starts on `weekStart` (the day before it when the week has no workday). After it the
+ * coming week is the work week (`workWeekOf`), and a week's entry of an `early: 'afterWorkdays'` brick ends (W-weekend).
+ */
+export function lastWorkdayOf(weekStart: string, week: WeekInfo): string {
+  return addDays(weekStart, Math.max(-1, ...[1, 2, 3, 4, 5, 6, 7].filter((d) => !week.weekend.includes(d)).map((d) => placeInWeek(d, week))))
+}
+
+/**
  * First day of the work week a date belongs to: its own week, except a weekend day after the week's last
  * workday, which belongs to the coming week. A weekly plan (lunch menu) made at the weekend is for the week ahead.
  * Monday-first with Sat+Sun off: Saturday and Sunday. Sunday-first with Sat+Sun off: only Saturday.
  */
 export function workWeekOf(date: string, week: WeekInfo): string {
-  const lastWorkday = Math.max(-1, ...[1, 2, 3, 4, 5, 6, 7].filter((d) => !week.weekend.includes(d)).map((d) => placeInWeek(d, week)))
   const own = startOfWeek(date, week)
-  return placeInWeek(isoDay(date), week) > lastWorkday ? addDays(own, 7) : own
+  return date > lastWorkdayOf(own, week) ? addDays(own, 7) : own
 }
 
 export function resolveToken(token: string, timeZone: string, week: SiteWeek, now: Date = new Date()): string | undefined {
