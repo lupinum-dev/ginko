@@ -390,6 +390,8 @@
       "subject": "Einladung zu {site} von {inviter}",
       "text": "Hallo,\n\n{inviter} lädt dich ein, die Website {site} ({url}) zu bearbeiten. Das geht mit Ginko, dem Programm für die Inhalte dieser Website.\n\n{rights}\n\nSo nimmst du die Einladung an:\n1. Öffne diesen Link: {link}\n2. Melde dich mit dieser E-Mail-Adresse an. Wir schicken dir einen Code, ein Passwort brauchst du nicht.\n\nDer Link ist {days, plural, one {# Tag} other {# Tage}} gültig. Hast du diese Einladung nicht erwartet, kannst du diese E-Mail löschen.\n",
       "rightsOwner": "Als Inhaber kannst du alles ändern und das Team verwalten.",
+      "yourRole": "Deine Rolle: {role}.",
+      "ownerRole": "Inhaber",
       "youAlone": "Das darfst du allein",
       "youWithYes": "Das darfst du mit dem Ja eines Inhabers",
       "nothingYet": "Diese Rolle hat im Studio noch keine Aufgabe. Ihre Bereiche pflegt bisher die Website-Betreuung."

@@ -103,11 +103,14 @@ export const create = mutation({
     const list = (heading: MessageKey, lines: string[]) => (lines.length ? [t(locale, heading), ...lines.map((line) => `- ${line}`)].join('\n') : null)
     const lists = [list('mail.invite.youAlone', summary.alone), list('mail.invite.youWithYes', summary.withYes)].filter((x) => x !== null)
     const rights = role === 'owner' ? t(locale, 'mail.invite.rightsOwner') : lists.length ? lists.join('\n\n') : t(locale, 'mail.invite.nothingYet')
+    // The role's name stands first, in its own line; a role the model no longer has is not named.
+    const label = role === 'owner' ? t(locale, 'mail.invite.ownerRole') : roleLabel(actor.site.schema as Schema, role, locale)
+    const roleLine = label === null ? [] : [t(locale, 'mail.invite.yourRole', { role: label })]
     // Sending is checked in the same mutation: without a mail the invite is not created.
     await queueMail(ctx, 'invite', {
       to: email,
       subject: t(locale, 'mail.invite.subject', { site: actor.site.name, inviter }),
-      text: t(locale, 'mail.invite.text', { site: actor.site.name, url: actor.site.url, inviter, rights, days: INVITE_DAYS, link: `${siteOrigin()}/invite/${token}` }),
+      text: t(locale, 'mail.invite.text', { site: actor.site.name, url: actor.site.url, inviter, rights: [...roleLine, rights].join('\n\n'), days: INVITE_DAYS, link: `${siteOrigin()}/invite/${token}` }),
     })
     return { invite: id }
   },

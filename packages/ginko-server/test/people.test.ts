@@ -190,8 +190,8 @@ describe('invites.create', () => {
   })
 
   // Wrong behaviour caught (onboard-4, admin-7): a mail that names no sender, website or rights reads like phishing;
-  // (slice 3) a mail that says "you may" for a task that waits for a yes.
-  it('the invite mail names the inviter, the website and the rights, carries the link, and only the token hash is stored', async () => {
+  // (slice 3) a mail that says "you may" for a task that waits for a yes, or does not name the role.
+  it('the invite mail names the inviter, the website, the role and the rights, carries the link, and only the token hash is stored', async () => {
     const { t, as, site } = await setup()
     await setRoles({ t, site }, { price: { alone: ['menu.soldOut'], withYes: ['menu.price'] } })
     await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'price' })
@@ -199,12 +199,15 @@ describe('invites.create', () => {
     expect(mails).toHaveLength(1)
     expect(mails[0]).toMatchObject({ to: 'neu@example.com', subject: 'Einladung zu Gasthaus zur Linde von wirtin@example.com' })
     expect(mails[0]!.text).toContain('wirtin@example.com lädt dich ein, die Website Gasthaus zur Linde (https://ginko-demo-restaurant.vercel.app) zu bearbeiten.')
-    expect(mails[0]!.text).toContain('Das darfst du allein\n- Speisekarte: Gericht heute aus\n\nDas darfst du mit dem Ja eines Inhabers\n- Speisekarte: Preis ändern\n')
+    expect(mails[0]!.text).toContain('dieser Website.\n\nDeine Rolle: price.\n\nDas darfst du allein\n- Speisekarte: Gericht heute aus\n\nDas darfst du mit dem Ja eines Inhabers\n- Speisekarte: Preis ändern\n')
     const token = await tokenMailedTo(t, 'neu@example.com')
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/)
     const invite = await t.run((ctx) => ctx.db.query('invites').unique())
     expect(invite).toMatchObject({ tokenHash: sha256(token), role: 'price' })
     expect(JSON.stringify(invite)).not.toContain(token)
+    await as.admin.mutation(api.invites.create, { site: 'restaurant', email: 'chefin@example.com', role: 'owner' })
+    const owner = (await t.run((ctx) => ctx.db.query('outbox').collect())).find((m) => m.to === 'chefin@example.com')!
+    expect(owner.text).toContain('dieser Website.\n\nDeine Rolle: Inhaber.\n\nAls Inhaber kannst du alles ändern und das Team verwalten.\n\n')
   })
 
   it('an owner sends 20 invites in an hour; the 21st is refused without a mail, a platform admin is not counted', async () => {
