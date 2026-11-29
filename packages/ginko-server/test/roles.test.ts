@@ -249,6 +249,8 @@ describe('combined rows', () => {
     }
     if (which === 'ownPlanned') await s.as.owner.mutation(api.entries.publish, { ...SITE, opId: opId(), entry, lifeRev: 1, at: Date.now() + 86_400_000 })
     const lifeRev = (await s.t.run((ctx) => ctx.db.get(entry)))!.lifeRev
+    // The editor learns from the read whether to offer its remove action, and with which task (R2).
+    expect((await s.as.cook.query(api.entries.get, { ...SITE, entry }))?.removeWith).toBe(expected === 'direct' ? 'menu.add' : undefined)
     expect(await outcome(s.as.cook.mutation(api.entries.remove, { ...SITE, opId: opId(), task: 'menu.add', entry, lifeRev }))).toBe(expected)
   })
 

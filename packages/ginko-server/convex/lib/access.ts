@@ -104,7 +104,7 @@ export function authorize(actor: Actor, schema: Schema, need: { task?: string; b
   const task = grantedTask(actor, schema, need.brick, need.task)
   const covers = (held: Task) => (need.fields ?? []).every((f) => held.kind === 'edit' ? held.fields.includes(f) : held.kind !== 'create' || createCovers(schema, need.brick, held, f, need.values))
   if (need.kind === 'edit' && task?.kind === 'create' && createdBy(actor, need.entry)) return
-  if (need.kind === 'remove' && task?.kind === 'create' && createdBy(actor, need.entry) && neverOut(need.entry!)) return
+  if (need.kind === 'remove' && task?.kind === 'create' && ownNeverOut(actor, need.entry)) return
   if (actor.periodDoor && task?.kind === 'period' && (need.kind === 'create' || need.kind === 'edit')) return
   if (!task || task.kind !== need.kind || !covers(task)) fail('FORBIDDEN', 'errors.notYourTask')
 }
@@ -124,6 +124,21 @@ function createCovers(schema: Schema, brickKey: string, task: Extract<Task, { ki
  * online, and never taken back (D96).
  */
 const neverOut = (entry: Pick<Doc<'entries'>, 'state' | 'nameFixed' | 'publishAt'>) => entry.state === 'draft' && !entry.nameFixed && entry.publishAt === undefined
+
+/** Staff's own draft that was never out: their create task removes it (`authorize`, A2a). */
+const ownNeverOut = (actor: Actor, entry: Pick<Doc<'entries'>, 'createdBy' | 'state' | 'nameFixed' | 'publishAt'> | undefined) =>
+  !!entry && createdBy(actor, entry) && neverOut(entry)
+
+/**
+ * The create task through which staff may remove this entry (A2a), as `brick.task`; none for anyone else. The editor
+ * offers its remove action with it (slice 4, R2), so the rule stays here.
+ */
+export function removeWith(actor: Actor, schema: Schema, entry: Doc<'entries'>): string | undefined {
+  if (actor.role !== 'staff' || !ownNeverOut(actor, entry)) return undefined
+  const def = Object.hasOwn(schema.bricks, entry.brick) ? schema.bricks[entry.brick] : undefined
+  const task = (def?.tasks ?? []).find((t) => t.kind === 'create' && actor.held.includes(`${entry.brick}.${t.id}`))
+  return task ? `${entry.brick}.${task.id}` : undefined
+}
 
 /** Whether `actor` created this entry. Entries made before `createdBy` existed, and by owners or admins, have none. */
 export const createdBy = (actor: Actor, entry: Pick<Doc<'entries'>, 'createdBy'> | null | undefined): boolean =>

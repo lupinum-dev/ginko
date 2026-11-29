@@ -6,7 +6,7 @@ import { paginationOptsValidator } from 'convex/server'
 import { v, type ObjectType } from 'convex/values'
 import type { Doc, Id } from '../../_generated/dataModel'
 import type { QueryCtx } from '../../_generated/server'
-import { actorFor, createdBy, entryOf, fail, type Actor } from '../access'
+import { actorFor, createdBy, entryOf, fail, removeWith, type Actor } from '../access'
 import { fieldLabelAt, refIdsIn, type Data } from '../content'
 import { historyText } from '../history'
 import { DEFAULT_LOCALE } from '../i18n'
@@ -166,7 +166,9 @@ export async function getHandler(ctx: QueryCtx, args: ObjectType<typeof getArgs>
   if (!row || row.site !== actor.site._id) return null
   // `own`: the person created it, so staff may change it with their create task (lib/access.ts `authorize`).
   const requests = await entryRequests(ctx, row, viewerOf(actor))
-  return { ...editorEntryWithTranslation(actor.site.schema as Schema, row, await pendingOf(ctx, row._id), actor.user.id, await datedOf(ctx, row._id), requests), ...(createdBy(actor, row) ? { own: true } : {}) }
+  // `removeWith`: the create task through which this person may remove it (lib/access.ts `removeWith`).
+  const remover = removeWith(actor, actor.site.schema as Schema, row)
+  return { ...editorEntryWithTranslation(actor.site.schema as Schema, row, await pendingOf(ctx, row._id), actor.user.id, await datedOf(ctx, row._id), requests), ...(createdBy(actor, row) ? { own: true } : {}), ...(remover ? { removeWith: remover } : {}) }
 }
 
 export const singleArgs = { site: v.string(), brick: v.string() }
