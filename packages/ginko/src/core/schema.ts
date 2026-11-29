@@ -324,6 +324,8 @@ function itemProblem(schema: Schema, item: string): string | undefined {
   if (!brick) return `“${item}” names no brick.`
   if (brick.retired) return `“${item}” names a retired brick.`
   if (taskId !== undefined && !(brick.tasks ?? []).some((task) => task.id === taskId)) return `“${item}” names no task of the brick “${brickKey}”.`
+  // Staff do nothing in a brick without tasks (`authorize`), so the item would read as a right that is not there (ruling 17).
+  if (taskId === undefined && !brick.tasks?.length) return `“${item}” has no task, so the role gets nothing there; give the brick a task, or remove the item.`
   return undefined
 }
 

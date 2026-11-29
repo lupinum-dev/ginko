@@ -739,6 +739,8 @@ describe('roles (slice 2)', () => {
     ['a task of an unknown brick', { kitchen: role(['drinks.add']) }, ['roles.kitchen.alone: “drinks.add” names no brick.']],
     ['three parts', { kitchen: role(['menu.price.x']) }, ['roles.kitchen.alone: “menu.price.x” is neither a brick nor a task (write “brick” or “brick.task”).']],
     ['a retired brick', { kitchen: role(['events']) }, ['roles.kitchen.alone: “events” names a retired brick.']],
+    // Ruling 17: the author thinks the role may change the contact details, but a brick with no task gives nothing.
+    ['a brick with no task', { kitchen: role(['contact']) }, ['roles.kitchen.alone: “contact” has no task, so the role gets nothing there; give the brick a task, or remove the item.']],
     ['the same item in both lists', { kitchen: role(['menu.price'], ['menu.price']) }, ['roles.kitchen: “menu.price” is in alone and in withYes; keep it in one list.']],
     ['an item twice in one list', { kitchen: role(['menu', 'menu']) }, ['roles.kitchen.alone: “menu” is listed twice.']],
     ['the key owner', { owner: role() }, ['roles: “owner” is a fixed role; choose another key.']],
@@ -757,7 +759,8 @@ describe('roles (slice 2)', () => {
   // Wrong behaviour caught: a role written without one of its lists is stored with a hole the server must guess; a
   // site without roles gets a `roles` key and so a changed contract.
   it('stores both lists of every role, and no key for a site without roles', () => {
-    const schema = serializeSchema(site({}, { roles: { kitchen: { label: 'Küche', alone: ['menu'] }, guest: { label: { de: 'Gast', en: 'Guest' } } } }))
+    const menu = collection({ untranslated: 'fallback', listing: { title: 'name' }, label: 'Karte', fields: { name: f.text('Name') }, max: 20, order: 'manual', tasks: [{ id: 'add', label: 'Neu', kind: 'create' }] })
+    const schema = serializeSchema(site({}, { bricks: { menu }, roles: { kitchen: { label: 'Küche', alone: ['menu'] }, guest: { label: { de: 'Gast', en: 'Guest' } } } }))
     expect(schema.roles).toEqual({ kitchen: { label: 'Küche', alone: ['menu'], withYes: [] }, guest: { label: { de: 'Gast', en: 'Guest' }, alone: [], withYes: [] } })
     expect(checkSchema(schema, statusRules)).toEqual([])
     expect('roles' in serializeSchema(site())).toBe(false)
