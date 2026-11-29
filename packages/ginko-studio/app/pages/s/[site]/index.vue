@@ -15,7 +15,9 @@ import { whoText } from '../../../utils/who'
 import { api } from '#convex/api'
 import EntryRemoveDialog, { type EntryUses, type TrashOverflow } from '../../../components/EntryRemoveDialog.vue'
 import TodayCard from '../../../components/today/TodayCard.vue'
+import TodayDrafts from '../../../components/TodayDrafts.vue'
 import TodayWaiting, { type WaitRow } from '../../../components/today/TodayWaiting.vue'
+import { Button } from '@studio/components/ui/button'
 import { TODAY } from '../../../components/today/context'
 import { earlierOf, entryIn, periodOfTask, repeatsOf } from '../../../utils/periods'
 import { useLift } from '../../../composables/useLift'
@@ -27,7 +29,7 @@ const s = await useSiteData()
 useHead(() => ({ title: t('site.title.quick', { site: s.site.value?.name ?? t('site.fallback.site') }) }))
 const ops = useOps(s.slug)
 const areas = useTodayAreas(s)
-const { sections, views, entriesOf, singleOf, ownRead, ownLine, ownWhen, fixTask, waiting, ready, loadError } = areas
+const { sections, views, entriesOf, singleOf, ownRead, ownLine, ownWhen, fixTask, waiting, drafts, ready, loadError } = areas
 
 // An owner or admin without quick tasks has nothing to do here: Content is the place.
 watchEffect(() => {
@@ -231,6 +233,34 @@ const rows = computed<WaitRow[]>(() => waiting.value.map((item): WaitRow => {
     }
   }
 }))
+/**
+ * The drafts line: „Noch nicht online: 3 Entwürfe und 1 unveröffentlichte Änderung“ (staff: „Von dir, …“), each part
+ * only when not 0. It counts the rows it opens: at most ten, in area order, then "{n} weitere".
+ */
+const DRAFTS_SHOWN = 10
+const draftsAll = ref(false)
+const draftsTotal = computed(() => drafts.value.reduce((n, area) => n + area.rows.length, 0))
+const draftsText = computed(() => {
+  const d = drafts.value.reduce((n, area) => n + area.rows.filter((e) => e.state === 'draft').length, 0)
+  const c = draftsTotal.value - d
+  const parts = [...(d ? [t('today.drafts.drafts', { count: d })] : []), ...(c ? [t('today.drafts.changes', { count: c })] : [])]
+  if (!parts.length) return undefined
+  return t(s.isManager.value ? 'today.drafts.lineAll' : 'today.drafts.line', { parts: new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(parts) })
+})
+/** The areas under the drafts line, each with its share of the ten rows (every row once "{n} weitere" is pressed). */
+const draftAreas = computed(() => {
+  let left = draftsAll.value ? Infinity : DRAFTS_SHOWN
+  return drafts.value.flatMap((area) => {
+    const limit = Math.min(area.rows.length, left)
+    left -= limit
+    return limit ? [{ sec: sections.value.find((x) => x.key === area.key)!, limit }] : []
+  })
+})
+/** The button goes away, so focus moves to the step of the first row that was hidden. */
+function moreDrafts() {
+  draftsAll.value = true
+  nextTick(() => document.querySelectorAll<HTMLElement>('#own-drafts-rows li')[DRAFTS_SHOWN]?.querySelector<HTMLElement>('a[href], button')?.focus())
+}
 const waitState = computed(() => (loadError.value ? 'error' : ready.value ? 'ready' : 'loading'))
 
 /** The dated change a stopped tile stands for (entries.stoppedPlans adds `change: { id, from }`), or none for a plan. */
@@ -257,7 +287,19 @@ provide(TODAY, reactive({
 
     <div class="grid gap-8">
       <!-- Without areas, the group shows only when something waits: a no, unsaved input or a stopped plan of Content. -->
-      <TodayWaiting v-if="!s.schema.value || sections.length || rows.length" :rows="rows" :state="waitState" />
+      <TodayWaiting v-if="!s.schema.value || sections.length || rows.length || draftsText" :rows="rows" :drafts="draftsText" :state="waitState">
+        <div v-for="{ sec, limit } in draftAreas" :key="sec.key" class="grid gap-1.5">
+          <p class="text-[13px] font-medium text-muted-foreground">{{ labelOf(sec.key) }}</p>
+          <TodayDrafts
+            :slug="s.slug.value" :brick-key="sec.key" :brick="sec.brick" :entries="entriesOf(sec.key)" :tasks="sec.tasks"
+            :with-yes="s.withYes.value" :asked="areas.askedToPublish.value" :limit="limit"
+            :is-manager="s.isManager.value" :main="s.main.value" :time-zone="s.schema.value?.timeZone ?? 'UTC'"
+          />
+        </div>
+        <Button v-if="!draftsAll && draftsTotal > DRAFTS_SHOWN" type="button" variant="ghost" size="sm" class="justify-self-start max-[639px]:min-h-12" data-test="drafts-more" @click="moreDrafts">
+          {{ t('today.waiting.more', { count: draftsTotal - DRAFTS_SHOWN }) }}
+        </Button>
+      </TodayWaiting>
       <p v-if="!sections.length && s.schema.value" class="rounded-[14px] border bg-card p-[18px] text-muted-foreground">{{ t('site.quick.nothingForYou') }}</p>
       <section v-else class="grid gap-3" aria-labelledby="today-quick">
         <h2 id="today-quick" class="text-base font-semibold">{{ t('today.groups.quick') }}</h2>

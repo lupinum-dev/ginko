@@ -304,6 +304,61 @@ test('a due area is a row with its status line and its first task', async () => 
   wrapper.unmount()
 })
 
+// Slice 5, row 6. Wrong behaviour caught: the drafts line counts wrong or with a wrong plural, hides behind "{n} weitere",
+// does not open the rows in place, or a card still lists its drafts; an owner loses the drafts others prepared, or staff
+// see someone else's draft under „Von dir“.
+test.each<[string, boolean, string, number]>([
+  ['an owner, every draft', true, 'Noch nicht online: 3 Entwürfe und 1 unveröffentlichte Änderung', 4],
+  ['staff, their own', false, 'Von dir, noch nicht online: 2 Entwürfe und 1 unveröffentlichte Änderung', 3],
+])('the drafts line is the last row and opens its rows in place: %s', async (_name, isManager, text, count) => {
+  manager = isManager
+  states = []
+  stopped.value = Array.from({ length: 6 }, (_, i) => ({ entry: `e${i}`, brick: 'events', at: i, mine: true, by: { self: true }, title: null, titleText: `„Plan ${i}“ ging nicht online`, cause: null, causeText: 'Grund' }))
+  lunchWeeks = [{ week: '2026-10-19', state: 'draft', own: true }, { week: '2026-10-26', state: 'draft', own: true }, { week: '2026-11-02', state: 'draft' }, { week: '2026-10-12', state: 'live', pending: { own: true, since: 2 } }]
+  try {
+    const wrapper = await page()
+    const group = wrapper.get('section[aria-labelledby="today-waiting"]')
+    expect(group.findAll('li[data-test="not-live"]')).toHaveLength(5)
+    expect(group.find('[data-test="waiting-more"]').text()).toBe('1 weitere')
+    const line = group.get('[data-test="own-drafts"]')
+    expect(line.get('p').text()).toBe(text)
+    const toggle = line.get('button')
+    expect([toggle.text(), toggle.attributes('aria-expanded')]).toEqual(['Zeigen', 'false'])
+    expect(wrapper.find('[data-test="today-drafts"]').exists()).toBe(false)
+    await toggle.trigger('click')
+    expect([toggle.text(), toggle.attributes('aria-expanded')]).toEqual(['Verbergen', 'true'])
+    expect(group.findAll('[data-test="today-drafts"] li')).toHaveLength(count)
+    expect(wrapper.findAll('section[data-card] [data-test="today-drafts"]')).toHaveLength(0)
+    wrapper.unmount()
+  } finally {
+    manager = true
+    stopped.value = []
+    lunchWeeks = []
+  }
+})
+
+// Wrong behaviour caught: the drafts line opens every row at once (a long page), cuts them without saying how many are
+// left, or "{n} weitere" does not show the rest.
+test('the drafts line opens at most ten rows, then "{n} weitere"', async () => {
+  states = []
+  lunchWeeks = Array.from({ length: 12 }, (_, i) => ({ week: `2027-01-${String(i + 1).padStart(2, '0')}`, state: 'draft', own: true }))
+  try {
+    const wrapper = await page()
+    const line = wrapper.get('[data-test="own-drafts"]')
+    expect(line.get('p').text()).toBe('Noch nicht online: 12 Entwürfe')
+    await line.get('button').trigger('click')
+    const rows = () => wrapper.findAll('#own-drafts-rows [data-test="today-drafts"] li')
+    expect(rows()).toHaveLength(10)
+    expect(wrapper.find('#own-drafts-rows a[href="/s/linde/all/lunch"]').exists()).toBe(false)
+    await wrapper.get('[data-test="drafts-more"]').trigger('click')
+    expect(rows()).toHaveLength(12)
+    expect(wrapper.find('[data-test="drafts-more"]').exists()).toBe(false)
+    wrapper.unmount()
+  } finally {
+    lunchWeeks = []
+  }
+})
+
 // Slice 6 Part B, "Today, the card of a single": every change with an end that holds today is one line (datedLines),
 // with "Aufheben" or "Jetzt beenden" when the person holds a task that may lift it (rule 4, `lift` from the server).
 // Wrong behaviour caught: the page says "closed today" twice (status and line), the reason is lost, "Heute geschlossen"

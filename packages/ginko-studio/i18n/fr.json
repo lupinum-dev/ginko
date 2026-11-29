@@ -1445,7 +1445,15 @@
       "byYou": "Planifié par vous. Le site est comme avant."
     },
     "rejectedBy": "{who} a dit non : « {reason} »",
-    "dueRow": "{area} : {status}"
+    "dueRow": "{area} : {status}",
+    "drafts": {
+      "line": "De vous, pas encore en ligne : {parts}",
+      "lineAll": "Pas encore en ligne : {parts}",
+      "drafts": "{count, plural, one {# brouillon} other {# brouillons}}",
+      "changes": "{count, plural, one {# modification non publiée} other {# modifications non publiées}}",
+      "show": "Afficher",
+      "hide": "Masquer"
+    }
   },
   "connect": {
     "title": "Connecter un site web",

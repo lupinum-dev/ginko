@@ -1,7 +1,8 @@
 <!-- The section of a Today card (UI.md 3): its state (status line, one line per change with an end that holds today
      with "Aufheben" or "Jetzt beenden" when the person may lift it, the week, the person's own proposals), its task
      row (the daily task first, the rare ones behind "⋯") and what it has on the website. Buttons come before the
-     rows, so the frequent button keeps its place whatever the number of rows. -->
+     rows, so the frequent button keeps its place whatever the number of rows. Its drafts are under the drafts line of
+     "Wartet auf dich" (slice 5). -->
 <script setup lang="ts">
 import { computed, inject, nextTick, ref } from 'vue'
 import { CircleAlertIcon, CircleXIcon, ClockIcon, EllipsisIcon } from '@lucide/vue'
@@ -11,7 +12,6 @@ import { Skeleton } from '@studio/components/ui/skeleton'
 import type { HeldView, Section, View } from '../../composables/useTodayAreas'
 import type { Task } from '../../utils/content'
 import { shownLabel } from '../../utils/labels'
-import TodayDrafts from '../TodayDrafts.vue'
 import TodayRows from './TodayRows.vue'
 import { TODAY } from './context'
 
@@ -135,10 +135,4 @@ function menuClosed(event: Event) {
 
   <!-- Rows that failed to load are unknown: no list and no "nothing listed" (the page shows the load error). -->
   <TodayRows v-if="ctx.isTimed(sec.brick) && view.rows !== 'unknown'" :sec="sec" :listing="view.listing" :pending="view.rows === 'loading'" />
-
-  <TodayDrafts
-    :slug="ctx.slug" :brick-key="sec.key" :brick="sec.brick" :entries="ctx.entriesOf(sec.key)" :tasks="sec.tasks"
-    :with-yes="ctx.withYes" :asked="ctx.asked"
-    :is-manager="ctx.isManager" :main="ctx.main" :time-zone="ctx.timeZone"
-  />
 </template>

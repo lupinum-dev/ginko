@@ -1445,7 +1445,15 @@
       "byYou": "Planned by you. The website is as before."
     },
     "rejectedBy": "{who} said no: “{reason}”",
-    "dueRow": "{area}: {status}"
+    "dueRow": "{area}: {status}",
+    "drafts": {
+      "line": "Yours, not online yet: {parts}",
+      "lineAll": "Not online yet: {parts}",
+      "drafts": "{count, plural, one {# draft} other {# drafts}}",
+      "changes": "{count, plural, one {# unpublished change} other {# unpublished changes}}",
+      "show": "Show",
+      "hide": "Hide"
+    }
   },
   "connect": {
     "title": "Connect a website",

@@ -280,7 +280,7 @@ const WAITING: WaitRow[] = [
     <!-- Parts of pages that need content the demo site does not have. -->
     <section class="@container grid gap-4" aria-labelledby="dev-today">
       <h2 id="dev-today">Today: what waits for the person</h2>
-      <TodayWaiting :rows="WAITING" state="ready" />
+      <TodayWaiting :rows="WAITING" drafts="Yours, not online yet: 2 drafts" state="ready"><p class="text-sm text-muted-foreground">The rows of each area show here.</p></TodayWaiting>
     </section>
   </main>
 </template>

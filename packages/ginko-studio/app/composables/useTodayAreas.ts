@@ -11,7 +11,7 @@ import { useLocalDraftRows } from './useLocalDraftRows'
 import { useTextOf } from './useTextOf'
 import { displayValue, formatDay, taskRef, titleOf, type Task } from '../utils/content'
 import { shownLabel } from '../utils/labels'
-import { pressable, rowFlags, taskSplit, valuesToday, waitingOf, type OwnRow, type Split } from '../utils/today'
+import { pressable, rowFlags, taskSplit, todayDrafts, valuesToday, waitingOf, type OwnRow, type Split } from '../utils/today'
 import { liftOf, todayLine } from '../utils/datedLines'
 import { whenFull } from '../utils/when'
 import { entryIn, periodOfTask, repeatsOf } from '../utils/periods'
@@ -379,6 +379,11 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
       due: dueKeys.value,
     })
   })
+  /** The drafts line (row 6): per area on Today, in its order, the drafts and unpublished changes TodayDrafts lists. */
+  const drafts = computed(() => sections.value.flatMap((sec) => {
+    const rows = todayDrafts(entriesOf(sec.key), askedToPublish.value, s.isManager.value)
+    return rows.length ? [{ key: sec.key, rows }] : []
+  }))
 
   return {
     isTimed, withTasks, shownBricks, shownRead, entriesOf, singleOf,
@@ -386,6 +391,6 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     statusRead, stateOf, isDue, sectionStatus, reviewRead,
     ownRead, ownOf, ownLine, ownWhen, fixTask, askedToPublish,
     openable, createTaskOf, localRows,
-    waiting, dueKeys, ready, loadError,
+    waiting, dueKeys, drafts, ready, loadError,
   }
 }

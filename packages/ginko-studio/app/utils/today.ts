@@ -90,6 +90,22 @@ export function waitingOf(i: {
   ]
 }
 
+/** An entry as Today's drafts read it (entries.ofBricks, slim). */
+type DraftEntry = { _id: string; state?: string; deleted?: boolean; own?: boolean; since?: number; pending?: { own?: boolean; since: number } }
+
+/**
+ * The drafts and unpublished changes Today offers one person, newest first: staff see the drafts they made and the
+ * changes they saved last, owners and admins all of them (an owner publishes what others prepared). Removed entries and
+ * entries the person already asked to publish (`asked`: the request line says so) are left out. TodayDrafts lists
+ * them; the drafts line of "Wartet auf dich" (row 6) counts them.
+ */
+export function todayDrafts<E extends DraftEntry>(entries: readonly E[], asked: ReadonlySet<string>, manager: boolean): E[] {
+  const since = (e: E) => e.since ?? e.pending?.since ?? 0
+  return entries
+    .filter((e) => !e.deleted && !asked.has(e._id) && (e.state === 'draft' ? manager || !!e.own : !!e.pending && (manager || !!e.pending.own)))
+    .toSorted((a, b) => since(b) - since(a))
+}
+
 /**
  * The yes/no fields a row marks with a badge ("Ausgebucht", "Aus"): set in `data` (pass the values of today,
  * `valuesToday`) and changed by an edit task the person holds, through its fields or its fixed values (`set`).

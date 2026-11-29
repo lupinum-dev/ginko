@@ -1445,7 +1445,15 @@
       "byYou": "Von dir geplant. Die Website ist wie vorher."
     },
     "rejectedBy": "{who} hat Nein gesagt: „{reason}“",
-    "dueRow": "{area}: {status}"
+    "dueRow": "{area}: {status}",
+    "drafts": {
+      "line": "Von dir, noch nicht online: {parts}",
+      "lineAll": "Noch nicht online: {parts}",
+      "drafts": "{count, plural, one {# Entwurf} other {# Entwürfe}}",
+      "changes": "{count, plural, one {# unveröffentlichte Änderung} other {# unveröffentlichte Änderungen}}",
+      "show": "Zeigen",
+      "hide": "Verbergen"
+    }
   },
   "connect": {
     "title": "Website verbinden",
