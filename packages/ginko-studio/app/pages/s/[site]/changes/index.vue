@@ -85,15 +85,17 @@ const stopped = computed<StoppedRow[]>(() => (filter.value === 'ai' ? [] : (stop
       <template v-else>{{ t('changes.lede') }}</template>
     </template>
     <!-- StudioPage keeps a minimum width for the title, so on narrow screens the filters wrap under it by themselves. -->
+    <!-- The filters and the area have one height, as the Content page's row: 36 px from 900 px, 40 px below, 44 px by touch
+         (the segmented track adds 6 px to its items). -->
     <template v-if="s.schema.value" #actions>
       <div class="flex max-w-full flex-wrap items-center gap-2">
         <ToggleGroup
-          type="single" variant="segmented" size="sm" class="max-w-full flex-wrap max-[899px]:*:flex-auto" :aria-label="t('history.filter.label')"
+          type="single" variant="segmented" class="max-w-full flex-wrap max-[899px]:*:flex-auto" :aria-label="t('history.filter.label')"
           :model-value="filter" @update:model-value="(next) => { if (next) filter = next as Filter }"
         >
-          <ToggleGroupItem v-for="f in filters" :key="f.id" :value="f.id" class="px-3 pointer-coarse:h-11">{{ f.label }}</ToggleGroupItem>
+          <ToggleGroupItem v-for="f in filters" :key="f.id" :value="f.id" class="px-3 max-[899px]:h-[34px] pointer-coarse:h-[38px]">{{ f.label }}</ToggleGroupItem>
         </ToggleGroup>
-        <NativeSelect v-if="filter !== 'entry' && areas.length > 1" v-model="area" :aria-label="t('site.all.colArea')">
+        <NativeSelect v-if="filter !== 'entry' && areas.length > 1" v-model="area" class="min-[900px]:h-9 min-[900px]:text-sm" :aria-label="t('site.all.colArea')">
           <NativeSelectOption value="">{{ t('site.all.allAreas') }}</NativeSelectOption>
           <NativeSelectOption v-for="a in areas" :key="a.key" :value="a.key">{{ a.label }}</NativeSelectOption>
         </NativeSelect>
