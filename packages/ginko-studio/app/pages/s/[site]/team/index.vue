@@ -48,6 +48,10 @@ const createPushKey = useConvexMutation(api.release.createPushKey)
 const roleOptions = computed(() => Object.entries(s.schema.value?.roles ?? {}).map(([key, role]) => ({ value: key, label: shownLabel(role.label, s.main.value) })))
 /** "Inhaber", the role's label, or its stored key when the site file no longer has it (that person then holds no task). */
 const roleName = (role: 'owner' | 'staff', key: string | null) => (role === 'owner' ? t('site.role.owner') : roleOptions.value.find((r) => r.value === key)?.label ?? key ?? t('site.role.staff'))
+/** A staff member's role key the site file does not have: the old value `staff` or a removed role (ruling 4). */
+const lostRole = (key: string | null) => key !== null && !roleOptions.value.some((r) => r.value === key)
+/** What such a member can do, in one sentence, in place of the raw key. */
+const lostRoleText = (key: string) => (key === 'staff' ? t('site.team.noRoleYet') : t('site.team.roleGone', { role: key }))
 const noEmail = computed(() => t('site.team.noEmail'))
 /** A member in a sentence ("… hat keinen Zugang mehr."): the name the row shows, else the address, else "Ein Mitglied". */
 const personOf = (m: { name: string | null; email: string | null }) => m.name ?? m.email ?? t('who.member')
@@ -88,7 +92,8 @@ function onMenuClose(event: Event) {
 function startEdit(id: string, role: string | null) {
   rowError.value = null
   confirming.value = null
-  editing.value = { id, role: role ?? roleOptions.value[0]?.value ?? '' }
+  // A lost role starts the choice empty: never preselect a role nobody chose (ruling 4).
+  editing.value = { id, role: role !== null && !lostRole(role) ? role : '' }
   focusPanel(id)
 }
 
@@ -333,13 +338,14 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
                       <p class="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 font-medium min-[900px]:text-sm"><span class="[overflow-wrap:anywhere]">{{ m.name ?? m.email ?? noEmail }}</span><Badge v-if="m.you" as="span" variant="outline">{{ t('site.team.you') }}</Badge></p>
                       <!-- The name the person set (Meine Seiten), with the address below it: owners and admins see both. -->
                       <p v-if="m.name && m.email" class="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{{ m.email }}</p>
-                      <ul v-if="m.role === 'staff'" class="m-0 mt-1 grid list-none gap-0.5 p-0 text-[13px] text-muted-foreground">
+                      <p v-if="m.role === 'staff' && lostRole(m.roleKey)" class="mt-1 text-[13px] text-muted-foreground">{{ lostRoleText(m.roleKey!) }}</p>
+                      <ul v-else-if="m.role === 'staff'" class="m-0 mt-1 grid list-none gap-0.5 p-0 text-[13px] text-muted-foreground">
                         <li v-for="line in roleLines(m.roleKey)" :key="line">{{ line }}</li>
                         <li v-if="!roleLines(m.roleKey).length">{{ t('site.team.noRights') }}</li>
                       </ul>
                     </div>
                     <div class="flex items-center gap-1 max-[639px]:mt-1 min-[640px]:self-start">
-                      <Badge as="span" :variant="m.role === 'owner' ? 'info' : 'soft'">{{ roleName(m.role, m.roleKey) }}</Badge>
+                      <Badge v-if="m.role === 'owner' || !lostRole(m.roleKey)" as="span" :variant="m.role === 'owner' ? 'info' : 'soft'">{{ roleName(m.role, m.roleKey) }}</Badge>
                     </div>
                   </div>
                   <!-- Not on the own row: removing yourself by mistake locks you out; another owner or the support can do it. -->
@@ -358,15 +364,16 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
                   <div class="grid max-w-md gap-1.5">
                     <label :for="`member-role-${m.id}`" class="text-sm leading-snug font-medium">{{ t('site.team.role') }}</label>
                     <NativeSelect :id="`member-role-${m.id}`" v-model="editing.role">
+                      <NativeSelectOption v-if="!editing.role" value="" disabled>{{ t('site.team.chooseRole') }}</NativeSelectOption>
                       <NativeSelectOption v-for="r in roleOptions" :key="r.value" :value="r.value">{{ r.label }}</NativeSelectOption>
                     </NativeSelect>
-                    <ul class="m-0 grid list-none gap-0.5 p-0 text-[13px] text-muted-foreground">
+                    <ul v-if="editing.role" class="m-0 grid list-none gap-0.5 p-0 text-[13px] text-muted-foreground">
                       <li v-for="line in roleLines(editing.role)" :key="line">{{ line }}</li>
                       <li v-if="!roleLines(editing.role).length">{{ t('site.team.noRights') }}</li>
                     </ul>
                   </div>
                   <div class="flex flex-wrap gap-2">
-                    <Button type="button" size="sm" :disabled="memberBusy" @click="saveEditing">{{ t('site.common.save') }}</Button>
+                    <Button type="button" size="sm" :disabled="memberBusy || !editing.role" @click="saveEditing">{{ t('site.common.save') }}</Button>
                     <Button type="button" variant="ghost" size="sm" :disabled="memberBusy" @click="editing = null">{{ t('site.common.cancel') }}</Button>
                   </div>
                 </div>

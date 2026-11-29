@@ -175,6 +175,30 @@ test('"Rolle ändern" sends the chosen role', async () => {
   wrapper.unmount()
 })
 
+// Review R4 (ruling 4). Wrong behaviour caught: a member whose role the site file lost, or who still holds the old
+// value `staff`, shows a raw key; editing them preselects a role, so one click on "Speichern" gives rights nobody chose.
+test.each([
+  ['a role the site file no longer has', 'kitchen', 'Die Rolle „kitchen“ gibt es nicht mehr. Diese Person kann nur ansehen.'],
+  ['the old value staff', 'staff', 'Noch keine Rolle. Diese Person kann nur ansehen.'],
+])('a member with %s: one sentence, and editing starts with no role', async (_, roleKey, sentence) => {
+  team.members = [
+    { id: 'm1', email: 'wirtin@example.test', role: 'owner', roleKey: null, you: true },
+    { id: 'm2', email: 'koch@example.test', role: 'staff', roleKey, you: false },
+  ]
+  const wrapper = mountPage()
+  await flushPromises()
+  const row = () => wrapper.findAll('section[aria-labelledby="members-title"] > ul > li')[1]!
+  expect([row().text().includes(sentence), row().text().includes(roleKey)]).toEqual([true, roleKey === 'kitchen'])
+  await row().findAll('button').find((b) => b.text() === 'Rolle ändern')!.trigger('click')
+  await flushPromises()
+  const select = row().get<HTMLSelectElement>('#member-role-m2')
+  const save = row().findAll('button').find((b) => b.text() === 'Speichern')!
+  expect([select.element.value, select.find('option[value=""]').text(), save.attributes('disabled') !== undefined]).toEqual(['', 'Rolle wählen', true])
+  await select.setValue('readers')
+  expect(save.attributes('disabled')).toBeUndefined()
+  wrapper.unmount()
+})
+
 // Wrong behaviour caught (admin-2): the keys section showed only with keys and offered no way to make one, so a site's
 // admin could not set up the automatic publishing or a backup; and a backup key must not be able to publish.
 test('a manager makes a backup-only key and sees it once', async () => {
