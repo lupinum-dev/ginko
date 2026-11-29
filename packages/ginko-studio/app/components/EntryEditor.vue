@@ -8,7 +8,7 @@ import type { Brick, CollectionBrick, Fields, Json, Label as LabelText, Locale }
 import { SITE_BUDGET, defaultsFor, entryBytes, entryPeriod, isShown, ordered, routeUrls, slugKeyOf, textIn, todayIn, treeFields, treeOf, untranslatedMode, urlsFor, shownUntil, statusOf, type Place, type Schema } from '@lupinum/ginko/internal'
 import type { Entry } from '../composables/useSiteData'
 import { api } from '#convex/api'
-import { draftSlugs, formatDay, hasTranslation, hidesUntranslated, languageName, leafTranslation, leafValue, missingNote, pageOf, previewFileIds, publishQuestion, taskRef, titleOf, translationLines, type Data, type Task } from '../utils/content'
+import { draftSlugs, formatDay, hasTranslation, hidesUntranslated, languageName, leafTranslation, leafValue, missingNote, pageOf, previewFileIds, publishQuestion, publishWaits, taskRef, titleOf, translationLines, type Data, type Task } from '../utils/content'
 import { COVERED, coveredHint, type DatedRow } from '../utils/datedLines'
 import { shownLabel } from '../utils/labels'
 import { msToZoned, scheduleProblem, whenText } from '../utils/when'
@@ -606,7 +606,8 @@ const statusNote = computed(() => {
 /** Publishing belongs to the brick's create and edit tasks (staff need one of them). */
 const publishTask = computed(() => props.tasks?.save ?? props.tasks?.create)
 /** That task needs a yes: the publish goes to review (owners and managers hold no tasks here). */
-const publishReviewed = computed(() => !!publishTask.value && !!props.tasks?.withYes?.includes(publishTask.value))
+// The server's rule, not the one task the publish names: any held create or edit task under withYes (review R3).
+const publishReviewed = computed(() => !!props.tasks && publishWaits(props.brickKey, props.tasks.held ?? [], props.tasks.withYes ?? []))
 
 const publishing = ref(false)
 const when = ref<'now' | 'later'>('now')

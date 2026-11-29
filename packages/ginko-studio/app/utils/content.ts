@@ -234,6 +234,15 @@ export function changedTextLanguages(fields: Fields, before: Data, after: Data):
 /** "brick.task" (SPEC 2.7 TaskRef). */
 export const taskRef = (brick: string, task: Task) => `${brick}.${task.id}`
 
+/**
+ * Whether this person's publish or unpublish of an entry of `brick` waits for a yes: any create or edit task of the
+ * brick they hold is under their role's withYes. The server's rule (lib/policy.ts `needsProposal`); owners hold none.
+ */
+export function publishWaits(brick: string, held: readonly Task[], withYes: Iterable<string>): boolean {
+  const waiting = new Set(withYes)
+  return held.some((task) => (task.kind === 'create' || task.kind === 'edit') && waiting.has(taskRef(brick, task)))
+}
+
 export function mainLocaleOf(schema: Schema): Locale {
   return schema.locales[0]!
 }

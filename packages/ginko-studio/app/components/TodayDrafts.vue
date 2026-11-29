@@ -6,7 +6,7 @@
 import type { Brick } from '@lupinum/ginko'
 import type { Entry } from '../composables/useSiteData'
 import { opErrorOf } from '../composables/useOps'
-import { taskRef, titleOf, type Task } from '../utils/content'
+import { publishWaits, taskRef, titleOf, type Task } from '../utils/content'
 import { whenWeekday } from '../utils/when'
 import { Button } from '@studio/components/ui/button'
 
@@ -37,8 +37,8 @@ const drafts = computed(() => props.entries
 const rows = computed(() => drafts.value.slice(0, SHOWN))
 const more = computed(() => drafts.value.length > SHOWN)
 
-/** The same rule as the server's publish: any create or edit task the person holds under withYes sends it to review. */
-const review = computed(() => !props.isManager && props.tasks.some((task) => task.kind !== 'remove' && props.withYes.has(taskRef(props.brickKey, task))))
+/** The server's rule for a publish (`publishWaits`): any create or edit task the person holds under withYes. */
+const review = computed(() => !props.isManager && publishWaits(props.brickKey, props.tasks, props.withYes))
 /**
  * Publishing belongs to the brick's edit and create tasks: a rights search, not "the standard task". The server's
  * publish takes any create or edit task the person holds (lib/access.ts `authorizeWriter`), so any of them will do.

@@ -751,6 +751,21 @@ describe('the footer of a live entry with unpublished changes', () => {
     await wrapper.get('#publish-day').setValue(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10))
     expect(buttons(wrapper).filter((b) => /^Ab .+ zur Prüfung senden$/.test(b))).toHaveLength(1)
   })
+
+  // Review R3. Wrong behaviour caught: the button reads one task (the save task) while the server asks for a yes when
+  // any held create or edit task of the brick is under withYes, so it says "Veröffentlichen" and makes a request.
+  test('a publish by day names review when another held edit task is under withYes', async () => {
+    const held = [{ id: 'edit', label: 'Bearbeiten', kind: 'edit' as const, fields: ['title'] }, { id: 'price', label: 'Preis ändern', kind: 'edit' as const, fields: ['title'] }]
+    const tasks = { save: 'blog.edit', held, withYes: ['blog.price'] }
+    const wrapper = mount(EntryEditor, { props: { site, schema, brickKey: 'blog', brick: schema.bricks.blog!, entry: entryOf({ pending: { since: at, at, fields: ['title'] } }), canRemove: false, tasks }, global: { stubs } })
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === 'Veröffentlichen …')!.trigger('click')
+    await flushPromises()
+    await wrapper.get('#publish-later').trigger('click')
+    await flushPromises()
+    await wrapper.get('#publish-day').setValue(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10))
+    expect(buttons(wrapper).filter((b) => /^Ab .+ zur Prüfung senden$/.test(b))).toHaveLength(1)
+  })
 })
 
 // Round L11, the rule "the form always edits the normal value". Wrong behaviour caught: in Alles bearbeiten the price
