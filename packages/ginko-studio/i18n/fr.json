@@ -1565,7 +1565,7 @@
     },
     "done": {
       "title": "Fait",
-      "lede": "Le plus récent d’abord. Chaque ligne propose son retour en arrière.",
+      "lede": "Le plus récent d’abord.",
       "stopped": "Pas mis en ligne"
     }
   }

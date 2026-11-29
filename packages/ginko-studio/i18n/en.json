@@ -1565,7 +1565,7 @@
     },
     "done": {
       "title": "Done",
-      "lede": "Newest first. Each row offers its way back.",
+      "lede": "Newest first.",
       "stopped": "Did not go online"
     }
   }

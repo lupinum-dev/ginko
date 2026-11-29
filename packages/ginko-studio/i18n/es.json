@@ -1565,7 +1565,7 @@
     },
     "done": {
       "title": "Hecho",
-      "lede": "Lo más reciente primero. Cada fila ofrece su camino de vuelta.",
+      "lede": "Lo más reciente primero.",
       "stopped": "No se publicó"
     }
   }

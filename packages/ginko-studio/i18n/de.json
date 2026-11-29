@@ -1565,7 +1565,7 @@
     },
     "done": {
       "title": "Erledigt",
-      "lede": "Das Neueste zuerst. Jede Zeile bietet ihren Weg zurück.",
+      "lede": "Das Neueste zuerst.",
       "stopped": "Nicht online gegangen"
     }
   }
