@@ -670,7 +670,7 @@ test.describe('Anmelden und Einladung', () => {
 
     // Signed out, the link shows the invite and starts the sign-in with the invited address, then comes back (3f7a05a4).
     await page.goto(link, { waitUntil: 'networkidle' })
-    await expect(page.getByText('Gasthaus zur Linde lädt dich als Küche ein.')).toBeVisible()
+    await expect(page.getByText('Gasthaus zur Linde lädt dich ein. Deine Rolle: Küche.')).toBeVisible()
     const invitePath = new URL(link).pathname
     await page.getByRole('button', { name: 'Anmelden' }).click()
     await expect(page).toHaveURL((url) => url.pathname === '/login' && url.searchParams.get('redirect') === invitePath)

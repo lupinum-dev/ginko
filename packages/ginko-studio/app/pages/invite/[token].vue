@@ -64,7 +64,7 @@ async function signIn() {
       <h1>{{ t('invite.heading', { site: offer.site }) }}</h1>
       <p v-if="noRole">{{ t('invite.noRole') }}</p>
       <template v-else>
-        <p class="text-muted-foreground"><I18nT k="invite.lead" :params="{ site: offer.site, role: offer.role === 'owner' ? t('invite.role.owner') : offer.roleLabel }"><template #site="{ text }"><strong class="font-medium text-foreground">{{ text }}</strong></template></I18nT></p>
+        <p class="text-muted-foreground"><I18nT k="invite.lead" :params="{ site: offer.site, role: offer.role === 'owner' ? t('site.role.owner') : offer.roleLabel }"><template #site="{ text }"><strong class="font-medium text-foreground">{{ text }}</strong></template></I18nT></p>
         <p v-if="offer.role === 'owner'">{{ t('invite.rightsOwner') }}</p>
         <RoleSummary v-else :alone="offer.summary.alone" :with-yes="offer.summary.withYes" voice="you" />
       </template>

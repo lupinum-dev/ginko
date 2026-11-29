@@ -33,7 +33,7 @@
   },
   "sites": {
     "title": "My sites",
-    "invitedTo": "<site>{site}</site> invites you as {role}.",
+    "invitedTo": "Invitation to <site>{site}</site>. Your role: {role}.",
     "invitedToNoRole": "Invitation to <site>{site}</site>",
     "accept": "Accept invitation",
     "name": "Your name",
@@ -116,10 +116,7 @@
     "titleShort": "Invitation",
     "title": "Accept invitation",
     "heading": "Invitation to {site}",
-    "lead": "<site>{site}</site> invites you as {role}.",
-    "role": {
-      "owner": "an owner"
-    },
+    "lead": "<site>{site}</site> invites you. Your role: {role}.",
     "rightsOwner": "As an owner you can change everything and manage the team.",
     "noRole": "This invitation has no role yet. After you accept, you can only look.",
     "signInHint": "Sign in with <email>{email}</email>. We send you a code; you do not need a password.",
