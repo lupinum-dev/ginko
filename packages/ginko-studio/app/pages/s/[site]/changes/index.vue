@@ -2,7 +2,8 @@
      what is planned for a day (the website does it by itself), and what is done (the change log, with its ways back).
      Filters on top: Alle / Nur meine / Über KI, and an area. "Nur meine" and the area apply to all three groups; under
      "Über KI" the planned group is not shown, since a plan cannot be filtered by that. `?entry=<id>` (from the editor)
-     shows one entry's rows; `?request=<id>` (the digest, the Content row) opens one request. -->
+     shows one entry's rows; `?request=<id>` (the digest, the Content row) opens one request. The filter and the area stay
+     in the address (`?filter=`, `?area=`), so a reload or a shared link shows the same rows (F11). -->
 <script setup lang="ts">
 import { api } from '#convex/api'
 import { labelOf } from '@lupinum/ginko/internal'
@@ -25,8 +26,14 @@ type Filter = 'all' | 'mine' | 'ai' | 'entry'
 const query = (name: string) => (typeof route.query[name] === 'string' ? route.query[name] as string : undefined)
 const entry = computed(() => query('entry'))
 const request = query('request')
-const filter = ref<Filter>(entry.value ? 'entry' : 'all')
-const area = ref('')
+/** Without `?filter=`: "Dieser Eintrag" when the page was opened for an entry, else "Alle". */
+const plain = (): Filter => (entry.value ? 'entry' : 'all')
+const asked = query('filter')
+const filter = ref<Filter>(asked === 'all' || asked === 'mine' || asked === 'ai' || (asked === 'entry' && entry.value) ? asked : plain())
+const askedArea = query('area')
+const area = ref(askedArea && Object.hasOwn(s.schema.value?.bricks ?? {}, askedArea) ? askedArea : '')
+const router = useRouter()
+watch([filter, area], ([f, a]) => void router.replace({ query: { ...route.query, filter: f === plain() ? undefined : f, area: a || undefined } }))
 const filters = computed<{ id: Filter; label: string }[]>(() => [
   { id: 'all', label: t('changes.filter.all') },
   { id: 'mine', label: t('changes.filter.mine') },
