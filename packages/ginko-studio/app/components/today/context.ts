@@ -22,6 +22,8 @@ export interface TodayContext {
   start: (key: string, task: Task, launcher?: HTMLElement) => void
   /** The task's button waits for the entries (a week's task, a task with a day: rule 3 needs today's values). */
   waits: (task: Task) => boolean
+  /** Entries this person has an open request to publish (proposals.mine): the drafts list leaves them out (R1). */
+  asked: ReadonlySet<string>
   /** The held tasks under the role's withYes (`brick.task`): they wait for a yes when this person does them. */
   withYes: ReadonlySet<string>
   /** Opens a listed entry in the task's sheet. */

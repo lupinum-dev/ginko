@@ -20,6 +20,8 @@ const props = defineProps<{
   tasks: readonly Task[]
   /** The held tasks under the role's withYes (`brick.task`). */
   withYes: ReadonlySet<string>
+  /** Entries the person has an open request to publish: the request line on Heute shows them already (slice 4, R1). */
+  asked: ReadonlySet<string>
   /** Owners and admins see every draft; staff only their own. */
   isManager: boolean
   main: string
@@ -32,7 +34,7 @@ const { show } = useToast()
 const SHOWN = 5
 const since = (e: Entry) => e.since ?? e.pending?.since ?? 0
 const drafts = computed(() => props.entries
-  .filter((e) => !e.deleted && (e.state === 'draft' ? props.isManager || e.own : !!e.pending && (props.isManager || e.pending.own)))
+  .filter((e) => !e.deleted && !props.asked.has(e._id) && (e.state === 'draft' ? props.isManager || e.own : !!e.pending && (props.isManager || e.pending.own)))
   .toSorted((a, b) => since(b) - since(a)))
 const rows = computed(() => drafts.value.slice(0, SHOWN))
 const more = computed(() => drafts.value.length > SHOWN)

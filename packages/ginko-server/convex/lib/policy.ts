@@ -164,6 +164,19 @@ async function withdrawReplaced(ctx: MutationCtx, actor: Actor, entry: Id<'entri
   }
 }
 
+/**
+ * A person asks again to publish the same draft (a second press, or another time): their older open publish requests
+ * of that entry are withdrawn, as a newer save withdraws an older one, so the owner decides once (slice 4, R1). The plan
+ * that A5 turns into a request does not call this: it stays beside an older "publish now", which then no longer fits.
+ */
+export async function withdrawOlderPublish(ctx: MutationCtx, actor: Actor, entry: Id<'entries'>) {
+  const via = actor.agentKey ? 'agent' : 'ui'
+  const open = await ctx.db.query('proposals').withIndex('by_site_author_status_decided', (q) => q.eq('site', actor.site._id).eq('author', actor.user.id).eq('status', 'open')).take(OPEN_MAX)
+  for (const old of open) {
+    if (old.op === 'publish' && old.entry === entry && old.via === via) await ctx.db.patch(old._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
+  }
+}
+
 /** The first open proposal schedules the digest; proposals created before it runs ride along. A lost job is replaced after an hour. */
 async function scheduleDigest(ctx: MutationCtx, siteId: Id<'sites'>) {
   const site = await ctx.db.get(siteId)

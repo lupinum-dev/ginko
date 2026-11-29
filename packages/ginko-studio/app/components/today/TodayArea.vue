@@ -142,7 +142,7 @@ function menuClosed(event: Event) {
 
   <TodayDrafts
     :slug="ctx.slug" :brick-key="sec.key" :brick="sec.brick" :entries="ctx.entriesOf(sec.key)" :tasks="sec.tasks"
-    :with-yes="ctx.withYes"
+    :with-yes="ctx.withYes" :asked="ctx.asked"
     :is-manager="ctx.isManager" :main="ctx.main" :time-zone="ctx.timeZone"
   />
 </template>

@@ -27,9 +27,9 @@ const BASE = Date.parse('2026-10-14T07:00:00Z') // 09:00 in Vienna
 const entry = (id: string, title: string, over: Record<string, unknown> = {}) =>
   ({ _id: id, brick: 'posts', kind: 'item', order: 1, rev: 1, lifeRev: 3, fieldRevs: {}, prints: {}, data: { title }, state: 'draft', since: BASE, ...over })
 
-function mountDrafts(entries: unknown[], opts: { isManager?: boolean; tasks?: unknown[]; withYes?: string[] } = {}) {
+function mountDrafts(entries: unknown[], opts: { isManager?: boolean; tasks?: unknown[]; withYes?: string[]; asked?: string[] } = {}) {
   return mount(TodayDrafts, {
-    props: { slug: 'blog', brickKey: 'posts', brick, entries: entries as never, tasks: (opts.tasks ?? [create]) as never, isManager: opts.isManager ?? false, withYes: new Set(opts.withYes ?? []), main: 'de', timeZone: 'Europe/Vienna' },
+    props: { slug: 'blog', brickKey: 'posts', brick, entries: entries as never, tasks: (opts.tasks ?? [create]) as never, isManager: opts.isManager ?? false, withYes: new Set(opts.withYes ?? []), asked: new Set(opts.asked ?? []), main: 'de', timeZone: 'Europe/Vienna' },
     global: { stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
   })
 }
@@ -59,6 +59,12 @@ describe('whose drafts show', () => {
     const anchor = wrapper.find('a[href="/s/blog/all/posts"]')
     expect(anchor.exists()).toBe(link)
     if (link) expect(anchor.text()).toBe('Alle Entwürfe in Inhalte')
+  })
+
+  // Slice 4, R1. Wrong behaviour caught: a draft the person already sent shows a second time with "Zur Prüfung senden",
+  // and a second press makes a second request (the request line on Heute already shows it).
+  test('a draft with an open publish request of the person is left out', () => {
+    expect(titles(mountDrafts(all, { isManager: false, asked: ['c'] }))).toEqual(['Mein erster'])
   })
 
   test('nothing renders without a draft of the person', () => {

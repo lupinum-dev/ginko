@@ -371,6 +371,15 @@ describe('approving', () => {
     expect((await s.row(second.entry))!.deletedAt).toBeDefined()
   })
 
+  // R1 (Part B). Wrong behaviour caught: a second press on a draft that already waits makes a second request, so the
+  // owner sees the same post twice and a yes to one leaves the other open.
+  it('a second press to publish the same draft replaces the asker\'s open request', async () => {
+    const s = await approvalSetup()
+    const first = await s.as.cook.mutation(api.entries.create, { site: 'restaurant', opId: opId(), publish: {}, task: 'menu.add', brick: 'menu', data: { category: 'starters', name: { de: 'Neu' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } }) as Proposed & { entry: Id<'entries'> }
+    const again = await s.as.cook.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), task: 'menu.add', entry: first.entry, lifeRev: 1, at: NOW + 24 * HOUR }) as Proposed
+    expect((await s.rows('proposals')).map((p) => [p._id, p.status])).toEqual([[first.proposal, 'withdrawn'], [again.proposal, 'open']])
+  })
+
   it('create and remove proposals apply through their own operations', async () => {
     const s = await approvalSetup()
     const created = await s.as.cook.mutation(api.entries.create, {

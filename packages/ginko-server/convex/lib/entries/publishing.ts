@@ -11,7 +11,7 @@ import type { Data } from '../content'
 import { msg, recorded, type HistoryMsg, type Recorded } from '../history'
 import { dropPending, overlay, pendingOf } from '../pending'
 import { countersOf, NO_PLAN, writeCounters, type Counters } from '../lifecycle'
-import { needsProposal, propose } from '../policy'
+import { needsProposal, propose, withdrawOlderPublish } from '../policy'
 import { translationNotes } from '../translation'
 import { errorKind, mailStopped } from '../stopped'
 import { brokenNewLinks, checkNewLinks, commitEntry } from '../write'
@@ -115,6 +115,7 @@ export async function publishAs(ctx: MutationCtx, actor: Actor, args: ObjectType
 
     const label = labelOf(schema, entry.brick, entry.data as Data)
     if (await needsProposal(ctx, actor, 'publish', args.task, entry.brick, entry)) {
+      await withdrawOlderPublish(ctx, actor, entry._id)
       return await propose(ctx, actor, {
         op: 'publish', brick: entry.brick, entry: entry._id, args: args as unknown as Json, base: { lifeRev: entry.lifeRev },
         before: { state: 'draft' }, after: at === undefined ? { state: 'live' } : { state: 'draft', publishAt: at },
