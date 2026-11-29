@@ -22,7 +22,7 @@ const services = collection({ untranslated: 'fallback',
   timeline: { public: ['price'] },
   showUntil: { field: 'until', plusDays: 2, thenDelete: true },
   status: { show: 'ending' },
-  tasks: ['add', 'edit', { id: 'price', label: 'Preis ändern', fields: ['price'], when: { from: 'ask' } }, { id: 'editAll', label: 'Alles ändern', needsApproval: true }, 'remove'],
+  tasks: ['add', 'edit', { id: 'price', label: 'Preis ändern', fields: ['price'], when: { from: 'ask' } }, { id: 'editAll', label: 'Alles ändern' }, 'remove'],
 })
 
 describe('defineSite writes the stored form', () => {
@@ -61,7 +61,7 @@ describe('defineSite writes the stored form', () => {
       { id: 'add', label: { de: 'Leistung hinzufügen', en: 'Add a service' }, kind: 'create' },
       { id: 'edit', label: { de: 'Leistung bearbeiten', en: 'Edit a service' }, kind: 'edit', pick: true, fields: ['title', 'until', 'price'] },
       { id: 'price', label: { de: 'Preis ändern', en: 'Change a price' }, kind: 'edit', pick: true, fields: ['price'], when: { from: 'ask' } },
-      { id: 'editAll', label: 'Alles ändern', kind: 'edit', pick: true, fields: ['title', 'until', 'price'], needsApproval: true },
+      { id: 'editAll', label: 'Alles ändern', kind: 'edit', pick: true, fields: ['title', 'until', 'price'] },
       { id: 'remove', label: { de: 'Leistung entfernen', en: 'Remove a service' }, kind: 'remove' },
     ])
     expect(site.bricks.home.tasks).toEqual([{ id: 'edit', label: 'Startseite bearbeiten', kind: 'edit', fields: ['title'] }])
@@ -73,6 +73,13 @@ describe('defineSite writes the stored form', () => {
     expect(defineSite({ ...base, locales: ['de'], bricks: { services: stored.defOf(site.bricks.services) }, entries: { services: '/leistungen/[slug]' } }).bricks.services.tasks?.[2]).toMatchObject({ id: 'price', when: { from: 'ask' } })
     const add = collection({ listing: { title: 'title' }, label: 'News', max: 5, order: 'manual', fields: { title: f.text('Titel') }, tasks: [{ id: 'add', when: { from: 'ask' } }] })
     expect(() => defineSite({ ...base, locales: ['de'], bricks: { add } })).toThrow('add.tasks.add: when is only for an edit task.')
+  })
+
+  // Wrong (slice 2): a site file of before keeps `needsApproval`, the flag is dropped without a word, and staff
+  // publish what used to wait for a yes.
+  it('refuses needsApproval on a task and says where the rule is now', () => {
+    const news = collection({ listing: { title: 'title' }, label: 'News', max: 5, order: 'manual', fields: { title: f.text('Titel') }, tasks: [{ id: 'add', needsApproval: true } as never] })
+    expect(() => defineSite({ ...base, locales: ['de'], bricks: { news } })).toThrow('news.tasks.add: needsApproval is gone: whether a task waits for a yes comes from the roles. Remove needsApproval and list the task under withYes of a role in studio.roles.')
   })
 
   // Wrong: a `timeline` of the wrong shape crashes with a TypeError, or loses its unknown keys and passes, instead of

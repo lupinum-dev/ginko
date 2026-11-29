@@ -17,7 +17,7 @@ type Item = { id: string; data: Record<string, unknown>; upcoming?: { from: stri
 type Proposed = { proposal: Id<'proposals'> }
 
 /** The restaurant on a fake clock, its menu with `timeline: { public: ['price'] }` and a price task that asks a day. */
-async function datedSetup(opts: { needsApproval?: boolean } = {}) {
+async function datedSetup(opts: { withYes?: boolean } = {}) {
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
   vi.stubEnv('GINKO_MAIL', 'outbox')
@@ -32,8 +32,8 @@ async function datedSetup(opts: { needsApproval?: boolean } = {}) {
     }
     await ctx.db.patch(s.site, { schema })
   })
-  // needsApproval: every menu task of the cook sits under withYes (exact items, not the brick).
-  if (opts.needsApproval) await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
+  // withYes: every menu task of the cook sits under withYes (exact items, not the brick).
+  if (opts.withYes) await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
   const saibling = s.entries['menu-saibling']!
   const row = (id: Id<'entries'>) => s.t.run((ctx) => ctx.db.get(id))
   const dated = (entry: Id<'entries'>) => s.t.run((ctx) => ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', entry)).collect())
@@ -502,7 +502,7 @@ describe('publishing unpublished changes on a day', () => {
 
 describe('a dated change that needs a yes', () => {
   async function proposed() {
-    const s = await datedSetup({ needsApproval: true })
+    const s = await datedSetup({ withYes: true })
     const sent = await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.price', entry: s.saibling, baseRev: 1, fields: { price: { amount: 1450 } }, from: '2026-10-09' }) as unknown as Proposed
     expect(sent.proposal).toBeDefined()
     expect(await s.dated(s.saibling)).toEqual([])
@@ -555,8 +555,8 @@ describe('a dated change that needs a yes', () => {
     await s.plan(1490, '2026-12-01')
     const [own, other] = await s.dated(s.saibling)
     const as = { site: 'restaurant', task: 'menu.price' }
-    expect(await errorOf(s.as.cook.mutation(api.datedChanges.cancel, { ...as, opId: opId(), change: other!._id }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsApprovalProposeAgain' })
-    expect(await errorOf(s.as.cook.mutation(api.datedChanges.setDay, { ...as, opId: opId(), change: own!._id, from: '2026-10-20' }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsApprovalProposeAgain' })
+    expect(await errorOf(s.as.cook.mutation(api.datedChanges.cancel, { ...as, opId: opId(), change: other!._id }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsYesProposeAgain' })
+    expect(await errorOf(s.as.cook.mutation(api.datedChanges.setDay, { ...as, opId: opId(), change: own!._id, from: '2026-10-20' }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsYesProposeAgain' })
     await s.as.cook.mutation(api.datedChanges.cancel, { ...as, opId: opId(), change: own!._id })
     expect(await s.dated(s.saibling)).toMatchObject([{ _id: other!._id }])
   })
@@ -575,7 +575,7 @@ describe('a dated change that needs a yes', () => {
   // Wrong behaviour caught (H2.12): a request approved into the owner's change of that day made the asker its `by`, so
   // they could cancel the owner's planned values with it, without a yes.
   it('staff cannot cancel a change that holds someone else\'s values too', async () => {
-    const s = await datedSetup({ needsApproval: true })
+    const s = await datedSetup({ withYes: true })
     await s.t.run(async (ctx) => {
       const schema = (await ctx.db.get(s.site))!.schema as Schema
       for (const task of schema.bricks.menu!.tasks ?? []) if (task.id === 'price') (task as { fields: string[] }).fields = ['price', 'veg']
@@ -587,7 +587,7 @@ describe('a dated change that needs a yes', () => {
     const [row] = await s.dated(s.saibling)
     expect([row!.by, row!.shared, Object.keys(row!.fields).sort()]).toEqual([people.cook, true, ['price', 'veg']])
     const as = { site: 'restaurant', task: 'menu.price' }
-    expect(await errorOf(s.as.cook.mutation(api.datedChanges.cancel, { ...as, opId: opId(), change: row!._id }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsApprovalProposeAgain' })
+    expect(await errorOf(s.as.cook.mutation(api.datedChanges.cancel, { ...as, opId: opId(), change: row!._id }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsYesProposeAgain' })
     expect((await s.as.cook.query(api.datedChanges.list, { site: 'restaurant', entry: s.saibling, task: 'menu.price' })).map((c) => c.mayCancel)).toEqual([false])
     await s.as.owner.mutation(api.datedChanges.cancel, { site: 'restaurant', opId: opId(), change: row!._id })
     expect(await s.dated(s.saibling)).toEqual([])
@@ -596,7 +596,7 @@ describe('a dated change that needs a yes', () => {
   // Wrong behaviour caught (I2.6 a): a request approved into the owner's STOPPED change of that day restarted it with
   // the owner's values kept, but not as shared, so the asker could cancel the owner's values without a yes.
   it('a restart of someone else\'s stopped change that keeps its values is shared', async () => {
-    const s = await datedSetup({ needsApproval: true })
+    const s = await datedSetup({ withYes: true })
     await s.t.run(async (ctx) => {
       const schema = (await ctx.db.get(s.site))!.schema as Schema
       for (const task of schema.bricks.menu!.tasks ?? []) if (task.id === 'price') (task as { fields: string[] }).fields = ['price', 'veg']
@@ -614,7 +614,7 @@ describe('a dated change that needs a yes', () => {
   // Wrong behaviour caught (I2.6 b): the owner moved the asker's change into the owner's own change of another day; the
   // merged row was the owner's alone, so the asker's values in it were not marked as someone else's.
   it('moving someone else\'s change into another day\'s change marks the merged row shared', async () => {
-    const s = await datedSetup({ needsApproval: true })
+    const s = await datedSetup({ withYes: true })
     await s.t.run(async (ctx) => {
       const schema = (await ctx.db.get(s.site))!.schema as Schema
       for (const task of schema.bricks.menu!.tasks ?? []) if (task.id === 'price') (task as { fields: string[] }).fields = ['price', 'veg']
@@ -632,7 +632,7 @@ describe('a dated change that needs a yes', () => {
   // Wrong behaviour caught: a late yes publishes like a save with "publish now" and so throws away an unpublished
   // change of the same field, which the run on the day leaves waiting.
   it('a late yes writes what the run would: an unpublished change of the field keeps waiting', async () => {
-    const s = await datedSetup({ needsApproval: true })
+    const s = await datedSetup({ withYes: true })
     await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: s.saibling, baseRev: 1, fields: { price: { amount: 1600 } } })
     const sent = await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.price', entry: s.saibling, baseRev: 2, fields: { price: { amount: 1450 } }, from: '2026-10-09' }) as unknown as Proposed
     await s.advanceTo(DAY1 + 3600_000)

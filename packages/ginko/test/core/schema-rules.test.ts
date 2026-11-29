@@ -601,28 +601,31 @@ describe('planned, a brick key before dated changes', () => {
   })
 })
 
-describe('approvals (SPEC 17)', () => {
-  const withTasks = (needsApproval: unknown, over: Partial<SiteInput> = {}) => site({}, {
-    bricks: { menu: collection({ untranslated: 'fallback', listing: { title: 'name' }, label: 'Karte', fields: { name: f.text('Name', { max: 120 }) }, max: 20, order: 'manual', tasks: [{ id: 'add', label: 'Gericht hinzufügen', kind: 'create', needsApproval } as never] }) },
+describe('retired settings (slice 2)', () => {
+  const withTasks = (over: Partial<SiteInput> = {}) => site({}, {
+    bricks: { menu: collection({ untranslated: 'fallback', listing: { title: 'name' }, label: 'Karte', fields: { name: f.text('Name', { max: 120 }) }, max: 20, order: 'manual', tasks: [{ id: 'add', label: 'Gericht hinzufügen', kind: 'create' }] }) },
     ...over,
   })
 
-  it('needsApproval survives serializeSchema; the agents text stays out of the stored model', () => {
-    const schema = serializeSchema(withTasks(true, { agents: { description: 'Karte' } }))
-    expect(schema.bricks.menu!.tasks).toEqual([{ id: 'add', label: 'Gericht hinzufügen', kind: 'create', needsApproval: true }])
+  it('the agents text stays out of the stored model', () => {
+    const schema = serializeSchema(withTasks({ agents: { description: 'Karte' } }))
     expect('agents' in schema).toBe(false)
     expect(checkSchema(schema, statusRules)).toEqual([])
   })
 
-  it('a non-boolean needsApproval is reported with its path', () => {
-    expect(problemsOf(withTasks('yes'))).toEqual(['menu.add: needsApproval must be true or false.'])
+  // Wrong behaviour caught: a new model from an older package still marks a task with needsApproval; the server ignores
+  // the flag, and staff publish what the author meant to wait for a yes.
+  it('a new model (an older package) that marks a task with needsApproval is refused with where the rule is now', () => {
+    const old = serializeSchema(withTasks())
+    Object.assign(old.bricks.menu!.tasks![0]!, { needsApproval: true })
+    expect(checkSchema(old, statusRules)).toEqual(['menu.add: needsApproval is gone: whether a task waits for a yes comes from the roles. Remove needsApproval and list the task under withYes of a role in studio.roles.'])
   })
 
   // Ruling 8 (D145): the switch is on each assistant key. Wrong behaviour caught: a site file that still sets
   // agents.review is accepted, and its author believes every assistant write waits for a yes.
   it('the site file and a new model (an older package) refuse agents.review and say where the switch is now', () => {
     const gone = 'agents.review is gone: each assistant key has its own switch in the Studio, and a new key waits for a yes. Remove agents.review.'
-    expect(checkSite(withTasks(undefined, { agents: { review: true } } as Partial<SiteInput>), statusRules)).toEqual([gone])
+    expect(checkSite(withTasks({ agents: { review: true } } as Partial<SiteInput>), statusRules)).toEqual([gone])
     const old = serializeSchema(site()) as Schema & { agents?: unknown }
     old.agents = { review: true }
     expect(checkSchema(old, statusRules)).toEqual([gone])

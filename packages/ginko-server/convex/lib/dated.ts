@@ -532,7 +532,7 @@ export async function datedRefusal(ctx: QueryCtx, actor: Actor, schema: Schema, 
   try {
     mayChange(actor, schema, task, entry, row, step === 'cancel' ? undefined : step.move)
     if (step !== 'cancel' && entry.deletedAt) fail('NOT_FOUND', 'errors.datedNotFound')
-    if ((step !== 'cancel' || row.by !== actor.user.id || row.shared) && await needsProposal(ctx, actor, 'save', task, entry.brick, entry)) fail('FORBIDDEN', 'errors.needsApprovalProposeAgain')
+    if ((step !== 'cancel' || row.by !== actor.user.id || row.shared) && await needsProposal(ctx, actor, 'save', task, entry.brick, entry)) fail('FORBIDDEN', 'errors.needsYesProposeAgain')
     return undefined
   } catch (error) {
     if (error instanceof ConvexError) return error as ConvexError<Json>

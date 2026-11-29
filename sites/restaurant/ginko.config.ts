@@ -24,7 +24,7 @@ export default defineSite({
     // The kitchen keeps the menu and enters the lunch week, which goes live after the owner's yes; the service marks
     // a dish as sold out for today.
     roles: {
-      kitchen: { label: { de: 'Küche', en: 'Kitchen' }, alone: ['menu.edit', 'menu.price', 'menu.add', 'menu.remove'], withYes: ['lunch.thisWeek'] },
+      kitchen: { label: { de: 'Küche', en: 'Kitchen' }, alone: ['menu.edit', 'menu.price', 'menu.add', 'menu.remove'], withYes: ['lunch'] },
       service: { label: { de: 'Service', en: 'Service' }, alone: ['menu.soldOut'] },
     },
   },
@@ -46,8 +46,8 @@ export default defineSite({
     // Schnell ändern lists bricks in this order, so each plan sits right after the brick it plans.
     hours: hours(),
     notices: notices(),
-    // One lunch menu per week: the cook enters this week or the next; it goes live once the owner approves it (SPEC 17).
-    lunch: extend(lunch({ needsApproval: true }), { preview: 'lunch' }),
+    // One lunch menu per week: the kitchen enters this week or the next; it goes live after the owner's yes (`roles` above).
+    lunch: extend(lunch(), { preview: 'lunch' }),
     // The menu's fields named: the new tasks' `fields` and `set` would otherwise take part in guessing them.
     menu: extend<typeof dishes.fields>(dishes, {
       preview: 'menu',

@@ -50,7 +50,7 @@ function signedIn<R>(t: { withIdentity: (identity: UserIdentityAttributes) => R 
 }
 
 /** What the cook's role `kitchen` gives (sites/restaurant): a test that sets other roles starts from it. */
-export const kitchen = { label: { de: 'Küche', en: 'Kitchen' }, alone: ['menu.edit', 'menu.price', 'menu.add', 'menu.remove'], withYes: ['lunch.thisWeek'] }
+export const kitchen = { label: { de: 'Küche', en: 'Kitchen' }, alone: ['menu.edit', 'menu.price', 'menu.add', 'menu.remove'], withYes: ['lunch'] }
 
 /**
  * Sets roles of a site's model as a release of the site file would (D145). A role given as a list holds those items

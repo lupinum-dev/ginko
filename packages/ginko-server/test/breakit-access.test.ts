@@ -427,7 +427,7 @@ describe('2. staff (the cook) outside the rights', () => {
     const key = await keyOf(s, 'cook')
     const names = ((await rpc(s, key, 'tools/list')).body.result.tools as { name: string }[]).map((t) => t.name)
     expect(names).toContain('task_menu_price')
-    expect(names.filter((n) => n.startsWith('task_') && !/^task_(menu_(edit|price|add|remove)|lunch_thisWeek)$/.test(n))).toEqual([])
+    expect(names.filter((n) => n.startsWith('task_') && !/^task_(menu_(edit|price|add|remove)|lunch_(thisWeek|nextWeek))$/.test(n))).toEqual([])
     const forbidden = await call(s, key, 'task_notices_add', { publish: true, text: 'Hallo' })
     expect(forbidden.isError).toBe(true)
     const notOffered = await call(s, key, 'task_menu_priceFrom', { publish: true, entry: saibling(s), price: 5 })

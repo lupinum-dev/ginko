@@ -17,13 +17,13 @@ type Setup = Awaited<ReturnType<typeof setup>>
 type Proposed = { proposal: Id<'proposals'>; status: 'open' }
 
 /** The restaurant with every menu task of the cook under withYes. Fake timers run first: the scheduler of convex-test uses setTimeout. */
-async function approvalSetup(opts: { needsApproval?: boolean } = {}) {
+async function approvalSetup(opts: { withYes?: boolean } = {}) {
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
   vi.stubEnv('GINKO_MAIL', 'outbox')
   vi.stubEnv('SITE_URL', 'https://ginko.test')
   const s = await setup()
-  if (opts.needsApproval ?? true) await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
+  if (opts.withYes ?? true) await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
   const saibling = s.entries['menu-saibling']!
   const frittaten = s.entries['menu-frittaten']!
   /** The cook changes a price: a proposal when the task needs approval. */
@@ -52,7 +52,7 @@ afterEach(() => {
 
 describe('when a write needs a yes', () => {
   it('without the flag a staff save writes directly and no proposal exists', async () => {
-    const s = await approvalSetup({ needsApproval: false })
+    const s = await approvalSetup({ withYes: false })
     expect(await s.cookPrice(s.saibling, 1450)).toMatchObject({ rev: 2, contentRev: 2 })
     expect((await s.row(s.saibling))!.data.price).toEqual({ amount: 1450 })
     expect(await s.rows('proposals')).toHaveLength(0)

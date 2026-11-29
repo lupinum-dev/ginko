@@ -24,7 +24,7 @@ async function outcome(call: Promise<unknown>): Promise<Outcome> {
   } catch (error) {
     const data = (error as { data?: { code?: string; key?: string } }).data
     if (data?.code !== 'FORBIDDEN') throw error
-    return data.key === 'errors.needsApprovalProposeAgain' ? 'refused, says why' : 'refused'
+    return data.key === 'errors.needsYesProposeAgain' ? 'refused, says why' : 'refused'
   }
 }
 

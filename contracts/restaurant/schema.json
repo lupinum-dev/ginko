@@ -698,8 +698,7 @@
           "fields": [
             "days",
             "note"
-          ],
-          "needsApproval": true
+          ]
         },
         {
           "id": "nextWeek",
@@ -712,8 +711,7 @@
           "fields": [
             "days",
             "note"
-          ],
-          "needsApproval": true
+          ]
         }
       ],
       "repeats": {
@@ -1441,7 +1439,7 @@
         "menu.remove"
       ],
       "withYes": [
-        "lunch.thisWeek"
+        "lunch"
       ]
     },
     "service": {

@@ -31,7 +31,16 @@ export default defineSite({
     reservations: localized('/reservations'),
   },
   // The site's id on a Ginko platform, and the bricks the owner edits in Ginko Studio: none yet, every brick is in files.
-  studio: { id: 'restaurant', bricks: [] },
+  // `roles`: what the people the owner invites may do there. The kitchen changes the menu, and its lunch weeks go
+  // online after the owner's yes; the service marks a dish as sold out for today.
+  studio: {
+    id: 'restaurant',
+    bricks: [],
+    roles: {
+      kitchen: { label: { en: 'Kitchen', de: 'Küche', it: 'Cucina' }, alone: ['menu.edit', 'menu.price', 'menu.add', 'menu.remove'], withYes: ['lunch'] },
+      service: { label: { en: 'Service', de: 'Service', it: 'Sala' }, alone: ['menu.soldOut'] },
+    },
+  },
   // The page of one entry, by brick.
   entries: {
     legal: localized('/legal/[slug]'),
@@ -72,8 +81,8 @@ export default defineSite({
     // The menu: one file per dish with category, price, allergens (EU letters A–R) and vegetarian or vegan.
     menu: extend(menu(), { preview: 'menu' }),
     // The lunch menu, one file per week in content/lunch/ (`weekOf` is the week's Monday), Monday to Friday. The page
-    // shows the running week. In the Studio the cook enters the week and the owner approves it.
-    lunch: extend(lunch({ needsApproval: true }), { preview: 'lunch' }),
+    // shows the running week. In the Studio the kitchen enters the week and the owner says yes (`roles` above).
+    lunch: extend(lunch(), { preview: 'lunch' }),
     // Wine evenings, cooking classes and the like. An event leaves the site after its last day.
     events: events(),
     // Photos of the house, the food and the garden.

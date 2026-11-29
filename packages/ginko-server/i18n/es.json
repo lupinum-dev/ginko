@@ -103,7 +103,7 @@
     "actionIdInvalid": "El ID de la acción no es válido (máximo 64 caracteres: letras, dígitos, _ y -).",
     "actionReusedWithOtherContent": "Esta acción ya se ejecutó con otro contenido.",
     "versionInvalid": "El valor de la versión no es válido.",
-    "needsApprovalProposeAgain": "Esto necesita un sí aquí. Envía una solicitud en su lugar.",
+    "needsYesProposeAgain": "Esto necesita un sí aquí. Envía una solicitud en su lugar.",
     "agentUndoNeedsReview": "Este sitio revisa los cambios de la IA, así que deshacer no está disponible. Usa ginko_revert para pedir la versión anterior.",
     "proposalTooLarge": "Esta solicitud es demasiado grande.",
     "tooManyOpenProposals": "Ya hay {openMax} solicitudes esperando un sí. Espera a que se respondan algunas.",

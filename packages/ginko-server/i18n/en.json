@@ -103,7 +103,7 @@
     "actionIdInvalid": "The action ID is not valid (at most 64 characters: letters, digits, _ and -).",
     "actionReusedWithOtherContent": "This action was already run with different content.",
     "versionInvalid": "The version value is not valid.",
-    "needsApprovalProposeAgain": "This needs a yes here. Send a request instead.",
+    "needsYesProposeAgain": "This needs a yes here. Send a request instead.",
     "agentUndoNeedsReview": "This site reviews AI changes, so undo is not available. Use ginko_revert to ask for the earlier version.",
     "proposalTooLarge": "This request is too large.",
     "tooManyOpenProposals": "{openMax} requests already wait for a yes. Please wait until some are answered.",

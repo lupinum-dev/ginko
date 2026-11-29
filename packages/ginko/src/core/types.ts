@@ -126,8 +126,7 @@ export type PrefillToken = typeof PREFILL_TOKENS[number]
 export const isPrefillToken = (value: unknown): value is PrefillToken => PREFILL_TOKENS.includes(value as PrefillToken)
 
 /**
- * A quick task of a brick. `needsApproval: true`: what staff does with this task goes live only after an owner or
- * admin approves it (SPEC 17). `F` is the fields of the brick: in `single()` and `collection()` a task names only
+ * A quick task of a brick. Who may do it, and whether it waits for a yes, the roles say (`studio.roles`). `F` is the fields of the brick: in `single()` and `collection()` a task names only
  * fields the brick has, and a prefill is written like that field's value (see `ValueInput`). The release check
  * reports a token on a field that is not a `date`. A `create` task may list `fields`: it then asks for and writes only
  * those (besides its prefill and the fields' defaults), like an `edit` task. Without `fields` it asks for every field
@@ -137,9 +136,9 @@ export const isPrefillToken = (value: unknown): value is PrefillToken => PREFILL
  * the task writes, such as `{ soldOut: true }` for "Gericht heute aus"; a field is either in `fields` or in `set`.
  */
 export type Task<F extends Fields = Fields> =
-  | { id: string; label: Label; kind: 'edit'; fields: readonly (keyof F & string)[]; pick?: boolean; prefill?: Prefill<F>; needsApproval?: boolean; when?: TaskWhen; set?: TaskSet<F> }
-  | { id: string; label: Label; kind: 'create'; fields?: readonly (keyof F & string)[]; prefill?: Prefill<F>; needsApproval?: boolean }
-  | { id: string; label: Label; kind: 'remove'; needsApproval?: boolean }
+  | { id: string; label: Label; kind: 'edit'; fields: readonly (keyof F & string)[]; pick?: boolean; prefill?: Prefill<F>; when?: TaskWhen; set?: TaskSet<F> }
+  | { id: string; label: Label; kind: 'create'; fields?: readonly (keyof F & string)[]; prefill?: Prefill<F> }
+  | { id: string; label: Label; kind: 'remove' }
   | PeriodTask<F>
 
 /**
@@ -147,7 +146,7 @@ export type Task<F extends Fields = Fields> =
  * `'next'` the one after it. It names no entry: the server finds the entry of that period or makes it. `fields`: what it
  * asks, all but the start without it. Authored as `{ id, label, period }`; `collection()` stores it with `kind: 'period'`.
  */
-export type PeriodTask<F extends Fields = Fields> = { id: string; label: Label; kind: 'period'; period: 'current' | 'next'; fields?: readonly (keyof F & string)[]; needsApproval?: boolean }
+export type PeriodTask<F extends Fields = Fields> = { id: string; label: Label; kind: 'period'; period: 'current' | 'next'; fields?: readonly (keyof F & string)[] }
 
 /**
  * From when, and until when, the values of an edit task hold (D123, slice 3): `{ from: 'now' }` (the default when absent)

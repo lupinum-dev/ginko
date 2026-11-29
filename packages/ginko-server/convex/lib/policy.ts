@@ -83,7 +83,7 @@ export function directWriteRefused(actor: Actor, brick: string, taskRef: string 
 
 export function refuseDirectWrite(actor: Actor, brick: string, taskRef: string | undefined) {
   if (directWriteRefused(actor, brick, taskRef)) {
-    fail('FORBIDDEN', 'errors.needsApprovalProposeAgain')
+    fail('FORBIDDEN', 'errors.needsYesProposeAgain')
   }
 }
 

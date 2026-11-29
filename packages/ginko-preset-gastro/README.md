@@ -26,7 +26,6 @@ npm install @lupinum/ginko @lupinum/ginko-preset-gastro
 | Option | Default | What it does |
 |---|---|---|
 | `allergens` (`menu`, `lunch`) | `'EU'` | `'EU'`, `'none'` (no allergen field), or your own `[{ value, label }]`. |
-| `needsApproval` (`lunch`) | `false` | A week a staff member enters waits for the owner's yes. |
 
 `hours()`, `notices()`, `events()` and `gallery()` take no options.
 

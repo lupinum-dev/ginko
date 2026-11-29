@@ -23,7 +23,7 @@ type Proposed = { proposal: Id<'proposals'> }
  * The restaurant on a fake clock: the menu's price may be read ahead, "Aktionspreis" asks both days, "Heute nicht auf der
  * Karte" sets `onMenu: false` for today only, and the price task asks one day (as built).
  */
-async function untilSetup(opts: { needsApproval?: boolean } = {}) {
+async function untilSetup(opts: { withYes?: boolean } = {}) {
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
   vi.stubEnv('GINKO_MAIL', 'outbox')
@@ -40,8 +40,8 @@ async function untilSetup(opts: { needsApproval?: boolean } = {}) {
     )
     await ctx.db.patch(s.site, { schema })
   })
-  // needsApproval: both new tasks sit under withYes (the price task only through the test at the end that asks for it).
-  await setRoles(s, { kitchen: opts.needsApproval
+  // withYes: both new tasks sit under withYes (the price task only through the test at the end that asks for it).
+  await setRoles(s, { kitchen: opts.withYes
     ? { alone: kitchen.alone, withYes: [...kitchen.withYes, 'menu.offer', 'menu.offToday'] }
     : { alone: [...kitchen.alone, 'menu.offer', 'menu.offToday'], withYes: kitchen.withYes } })
   const saibling = s.entries['menu-saibling']!
@@ -429,10 +429,10 @@ describe('moving and ending (state table: Tage ändern, Änderung aufheben, Jetz
 
   // Row "shared row". Wrong behaviour caught: staff whose change needs a yes end someone else's holding offer without one.
   it('staff who need a yes cannot end someone else\'s holding offer', async () => {
-    const s = await untilSetup({ needsApproval: true })
+    const s = await untilSetup({ withYes: true })
     await s.offer(990, TODAY, '2026-10-31')
     const [row] = await s.dated(s.saibling)
-    expect(await errorOf(s.as.cook.mutation(api.datedChanges.cancel, { site: 'restaurant', opId: opId(), task: 'menu.offer', change: row!._id }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsApprovalProposeAgain' })
+    expect(await errorOf(s.as.cook.mutation(api.datedChanges.cancel, { site: 'restaurant', opId: opId(), task: 'menu.offer', change: row!._id }))).toMatchObject({ code: 'FORBIDDEN', key: 'errors.needsYesProposeAgain' })
     expect(await s.shownPrice(s.saibling)).toBe(990)
   })
 })
@@ -567,7 +567,7 @@ describe('task keys on the server', () => {
 
 describe('a request that holds both days (state table: the person needs a yes)', () => {
   async function asked(from = '2026-10-09', until = '2026-10-10') {
-    const s = await untilSetup({ needsApproval: true })
+    const s = await untilSetup({ withYes: true })
     const sent = await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.offer', entry: s.saibling, baseRev: 1, fields: { price: { amount: 990 } }, from, until }) as unknown as Proposed
     expect(sent.proposal).toBeDefined()
     expect(await s.dated(s.saibling)).toEqual([])
@@ -614,7 +614,7 @@ describe('a request that holds both days (state table: the person needs a yes)',
   // Round L3. Wrong behaviour caught: a yes on day 2 or later for a request that edits a holding offer moves its start to
   // today and is refused (its start is fixed), so the longer end never comes.
   it('a yes on day 2 for a request that extends a holding offer gives the same row the new end', async () => {
-    const s = await untilSetup({ needsApproval: true })
+    const s = await untilSetup({ withYes: true })
     await s.offer(990, TODAY, '2026-10-12')
     const [row] = await s.dated(s.saibling)
     const sent = await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.offer', entry: s.saibling, baseRev: 1, fields: { price: { amount: 990 } }, from: TODAY, until: '2026-10-20', change: row!._id }) as unknown as Proposed

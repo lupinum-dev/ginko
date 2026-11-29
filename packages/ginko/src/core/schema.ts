@@ -338,6 +338,8 @@ export function mainLocale(schema: Pick<Schema, 'locales'>): Locale {
   return schema.locales[0]!
 }
 
+/** For a task that still says `needsApproval` (written or stored): the roles say what waits for a yes now (slice 2). */
+export const NEEDS_APPROVAL_GONE = 'needsApproval is gone: whether a task waits for a yes comes from the roles. Remove needsApproval and list the task under withYes of a role in studio.roles.'
 const AGENTS_REVIEW_GONE = 'agents.review is gone: each assistant key has its own switch in the Studio, and a new key waits for a yes. Remove agents.review.'
 
 // The top-level keys of a site config, typed against `SiteInput`: a new or renamed key fails the type check here.
@@ -514,7 +516,7 @@ function schemaProblems(schema: Schema, rules: StatusRules): string[] {
         else if (field.type !== 'date') problems.push(`${path}: “${value}” needs a date field.`)
       }
       if (task.kind === 'create' && task.fields !== undefined) problems.push(...createFieldsProblems(`${key}.${task.id}.fields`, task, brick))
-      if (task.needsApproval !== undefined && typeof task.needsApproval !== 'boolean') problems.push(`${key}.${task.id}: needsApproval must be true or false.`)
+      if (Object.hasOwn(task, 'needsApproval')) problems.push(`${key}.${task.id}: ${NEEDS_APPROVAL_GONE}`)
       if ('when' in task && task.when !== undefined) problems.push(...whenProblems(`${key}.${task.id}`, task, task.when, brick, schema))
       if ('set' in task && task.set !== undefined) problems.push(...setProblems(`${key}.${task.id}`, task, task.set, brick, schema))
       if (task.kind === 'period') problems.push(...periodTaskProblems(key, task, brick))

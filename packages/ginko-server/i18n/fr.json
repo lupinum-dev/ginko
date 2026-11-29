@@ -105,7 +105,7 @@
     "actionIdInvalid": "L’identifiant de l’action n’est pas valide (64 caractères au maximum : lettres, chiffres, _ et -).",
     "actionReusedWithOtherContent": "Cette action a déjà été exécutée avec un autre contenu.",
     "versionInvalid": "La valeur de version n’est pas valide.",
-    "needsApprovalProposeAgain": "Cela a besoin d’un oui ici. Envoyez plutôt une demande.",
+    "needsYesProposeAgain": "Cela a besoin d’un oui ici. Envoyez plutôt une demande.",
     "agentUndoNeedsReview": "Ce site fait relire les modifications de l’IA ; l’annulation n’est donc pas disponible. Utilisez ginko_revert pour demander la version précédente.",
     "proposalTooLarge": "Cette demande est trop volumineuse.",
     "tooManyOpenProposals": "{openMax} demandes attendent déjà un oui. Patientez jusqu’à ce que certaines aient reçu une réponse.",

@@ -483,7 +483,7 @@ describe('publish step', () => {
   // live entry has no one-press way online, or a draft's edit offers to publish it from the task.
   test.each([
     ['of a create task', 0, false, undefined, ['Veröffentlichen', 'Als Entwurf speichern', 'Später veröffentlichen', 'Abbrechen']],
-    ['of a create task with needsApproval', 0, true, undefined, ['Zur Prüfung senden', 'Als Entwurf speichern', 'Später veröffentlichen', 'Abbrechen']],
+    ['of a create task that needs a yes', 0, true, undefined, ['Zur Prüfung senden', 'Als Entwurf speichern', 'Später veröffentlichen', 'Abbrechen']],
     ['of an edit of a live entry', 1, false, 'live', ['Veröffentlichen', 'Speichern', 'Abbrechen']],
     ['of an edit of a draft', 1, false, 'draft', ['Speichern', 'Abbrechen']],
   ] as const)('the footer %s', async (_, task, approval, state, buttons) => {
@@ -500,7 +500,7 @@ describe('publish step', () => {
     ['Zur Prüfung senden', true, {}],
     ['Als Entwurf speichern', false, undefined],
     ['Als Entwurf speichern', true, undefined],
-  ] as const)('"%s" (needsApproval: %s) creates with publish %j', async (label, approval, publish) => {
+  ] as const)('"%s" (needs a yes: %s) creates with publish %j', async (label, approval, publish) => {
     const wrapper = mountStep('posts', { approval })
     await open(wrapper)
     await press(wrapper, label)
@@ -513,8 +513,8 @@ describe('publish step', () => {
 
   // Wrong behaviour caught: the time was read in the browser's zone, or "Später veröffentlichen" went online at once.
   test.each([
-    ['without approval', false, 'Planen'],
-    ['with needsApproval (the proposal stores the time)', true, 'Zur Prüfung senden'],
+    ['without a yes', false, 'Planen'],
+    ['when it needs a yes (the request stores the time)', true, 'Zur Prüfung senden'],
   ] as const)('"Später veröffentlichen" asks for date and time in the site zone and sends them %s', async (_, approval, confirm) => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(Date.parse('2026-10-15T10:00:00Z'))
