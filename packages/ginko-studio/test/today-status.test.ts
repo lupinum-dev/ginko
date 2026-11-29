@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Heute with status lines (UI.md 3, `status` on a brick): the line under each heading in the server's words, the brick's
-// `describe` as a lede, the filled first button of a due section, and the managers' line about waiting proposals. The
-// German catalogs are the real ones; Nuxt's auto-imports become globals, and Convex is replaced.
+// `describe` as a lede, the one filled button (the first row of "Wartet auf dich"), and the managers' line about waiting
+// proposals. The German catalogs are the real ones; Nuxt's auto-imports become globals, and Convex is replaced.
 import { flushPromises, mount } from '@vue/test-utils'
 import * as vue from 'vue'
 import { expect, test, vi } from 'vitest'
@@ -65,7 +65,8 @@ const stopped = ref<unknown[]>([])
 
 vi.stubGlobal('definePageMeta', () => {})
 vi.stubGlobal('useHead', () => {})
-vi.stubGlobal('navigateTo', () => {})
+const navigateTo = vi.fn()
+vi.stubGlobal('navigateTo', navigateTo)
 vi.stubGlobal('useToast', () => ({ show: () => {} }))
 vi.stubGlobal('useOps', () => ({ cancelChange }))
 vi.stubGlobal('useConvex', () => ({ query: async () => [] }))
@@ -154,17 +155,24 @@ test('describe is the section\'s one-line lede under its heading', async () => {
   wrapper.unmount()
 })
 
-// Wrong behaviour caught: a card has no filled button or two (nothing says which task is its daily one), or the section
-// that needs doing looks like the others. Since the brand look (D79) every card fills its first task; "Fällig" is the
-// badge beside the heading.
-test.each([[true], [false]])('a card fills only its first task; due: %s shows as the badge', async (due) => {
+// Wrong behaviour caught: the page has two filled buttons (a card's first task competes with what waits for the
+// person), or the first row of "Wartet auf dich" is not the filled one. Slice 5: only that row is filled; every
+// button of a card is outline, due or not; "Fällig" stays the badge beside the heading.
+test.each([[true], [false]])('only the first row of "Wartet auf dich" is filled; card buttons are outline (due: %s)', async (due) => {
   states = [{ brick: 'events', line: { kind: 'missing', count: due ? 2 : 0, field: 'image' }, due }]
+  toReview = 2
+  stopped.value = [{ entry: 'e5', brick: 'events', at: Date.UTC(2026, 9, 15, 6), mine: true, by: { self: true }, title: null, titleText: '„Lesung“ ging nicht online', cause: null, causeText: 'Seine Zeit war schon vorbei.' }]
   const wrapper = await page()
+  const filled = wrapper.findAll('[data-slot="button"]').filter((b) => b.attributes('data-variant') === 'default')
+  expect(filled.map((b) => b.text())).toEqual(['Prüfen'])
+  expect(wrapper.find('li[data-test="not-live"] [data-slot="button"]').attributes('data-variant')).toBe('outline')
   const events = section(wrapper, 'events')
-  expect(events.findAll('button[data-slot="button"]').map((b) => b.attributes('data-variant'))).toEqual(['default', 'outline'])
+  expect(events.findAll('button[data-slot="button"]').map((b) => b.attributes('data-variant'))).toEqual(['outline', 'outline'])
   expect(events.findAll('[data-slot="badge"]').some((b) => b.text() === 'Fällig')).toBe(due)
-  expect(section(wrapper, 'hours').get('button[data-slot="button"]').attributes('data-variant')).toBe('default')
+  expect(section(wrapper, 'hours').get('button[data-slot="button"]').attributes('data-variant')).toBe('outline')
   wrapper.unmount()
+  toReview = 0
+  stopped.value = []
 })
 
 // Wrong behaviour caught: unsaved input of a week's sheet (`period:<brick>:<start>`) links to Content with that key as
@@ -185,6 +193,23 @@ test('unsaved input of a week opens that week\'s sheet', async () => {
     wrapper.unmount()
     localStorage.removeItem(key)
   }
+})
+
+// Wrong behaviour caught: an owner or admin with no area that has a task they may do gets an empty Today instead of
+// Content, or a staff member in the same place is sent to a Content they may not use.
+test.each<[boolean, unknown[] | null]>([
+  [true, ['/s/linde/all', { replace: true }]],
+  [false, null],
+])('no task on Today: manager %s lands on %j', async (isManager, target) => {
+  manager = isManager
+  may = () => false
+  states = []
+  navigateTo.mockClear()
+  const wrapper = await page()
+  expect(navigateTo.mock.calls[0] ?? null).toEqual(target)
+  wrapper.unmount()
+  manager = true
+  may = () => true
 })
 
 // Wrong behaviour caught: staff see a tile about proposals they cannot approve, or managers see "0 waiting".

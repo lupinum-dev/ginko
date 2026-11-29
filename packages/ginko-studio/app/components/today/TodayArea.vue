@@ -18,7 +18,7 @@ import { TODAY } from './context'
 const props = defineProps<{
   sec: Section
   view: View
-  /** The tinted hours card of an open day: the times stand large, and its buttons are quiet. */
+  /** The tinted hours card of an open day: the times stand large. */
   tinted?: boolean
   ownLine: (p: View['waiting'][number]) => string
   ownWhen: (at: number) => string
@@ -35,11 +35,6 @@ const others = computed(() => props.view.split.buttons.slice(1))
 const GROW = 'h-auto pointer-coarse:h-auto whitespace-normal py-1.5 leading-[18px]'
 const GROW_DEFAULT = `${GROW} min-h-9 pointer-coarse:min-h-11`
 const GROW_SM = `${GROW} min-h-8 pointer-coarse:min-h-11`
-// A card's first task is its filled button.
-const mainVariant = computed(() => (props.tinted ? 'outline' : 'default'))
-// On a phone the buttons are full width and the cards stand in one column: a filled bar in every card would hide the
-// one that is due. So there only a due section keeps the fill; the others look like outline buttons.
-const calmOnPhone = computed(() => !props.view.due && mainVariant.value === 'default' && '@max-[680px]:border @max-[680px]:border-input @max-[680px]:bg-background @max-[680px]:text-foreground @max-[680px]:hover:bg-muted')
 const hasState = computed(() => {
   const v = props.view
   return !!(v.status || v.statusPending || v.held.length || v.waiting.length || v.rejected.length)
@@ -121,7 +116,8 @@ function menuClosed(event: Event) {
 
   <!-- Phone: the card's main task full width, the others in two columns; with two card columns they wrap in one row. -->
   <div v-if="main || view.split.more.length" class="grid gap-2 @[680px]:flex @[680px]:flex-wrap @[680px]:items-center">
-    <Button v-if="main" type="button" :variant="mainVariant" class="w-full @[680px]:w-auto @max-[680px]:min-h-12" :class="[GROW_DEFAULT, calmOnPhone]" :disabled="ctx.waits(main)" @click="ctx.start(sec.key, main)">{{ label(main) }}</Button>
+    <!-- Outline like every card button: the page's one filled button is the first row of "Wartet auf dich" (slice 5). -->
+    <Button v-if="main" type="button" variant="outline" class="w-full @[680px]:w-auto @max-[680px]:min-h-12" :class="GROW_DEFAULT" :disabled="ctx.waits(main)" @click="ctx.start(sec.key, main)">{{ label(main) }}</Button>
     <div v-if="others.length || view.split.more.length" class="grid grid-cols-2 gap-2 @[680px]:contents [&>:last-child:nth-child(odd):not([aria-haspopup])]:col-span-2">
       <Button v-for="task in others" :key="task.id" type="button" variant="outline" :class="GROW_DEFAULT" class="@max-[680px]:min-h-12 @max-[680px]:w-full" :disabled="ctx.waits(task)" @click="ctx.start(sec.key, task)">{{ label(task) }}</Button>
       <DropdownMenu v-if="view.split.more.length">

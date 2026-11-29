@@ -195,16 +195,17 @@ function focusArea(key: string) {
 }
 const labelOf = (key: string) => shownLabel(s.schema.value!.bricks[key]!.label, s.main.value)
 
-// "Wartet auf dich" in words, one action per tile.
+// "Wartet auf dich" in words, one action per tile. Only the first tile's action is filled: the one button of the page that
+// says what comes first (slice 5); every card button is outline.
 const textOf = useTextOf(() => ({ timeZone: s.schema.value?.timeZone, main: s.main.value }))
 const changes = computed(() => `/s/${s.slug.value}/changes`)
 const tiles = computed<Tile[]>(() => waiting.value.map((item): Tile => {
   switch (item.kind) {
     case 'rejected': return {
       id: `r-${item.p.proposal}`, kind: 'rejected', title: ownLine(item.p), sub: t('site.quick.rejected', { reason: item.p.reason ?? '' }), subWarn: true,
-      action: item.fix ? { label: t('site.quick.fix'), primary: true, run: () => fix(item.key, item.p) } : { label: t('today.waiting.inHistory'), to: changes.value },
+      action: item.fix ? { label: t('site.quick.fix'), run: () => fix(item.key, item.p) } : { label: t('today.waiting.inHistory'), to: changes.value },
     }
-    case 'review': return { id: 'review', kind: 'review', title: t('site.quick.toReview', { count: item.count }), action: { label: t('nav.review'), primary: true, to: changes.value } }
+    case 'review': return { id: 'review', kind: 'review', title: t('site.quick.toReview', { count: item.count }), action: { label: t('nav.review'), to: changes.value } }
     case 'unsaved': {
       const row = item.row
       const task = row.task
@@ -221,7 +222,7 @@ const tiles = computed<Tile[]>(() => waiting.value.map((item): Tile => {
       action: { label: t('today.waiting.open'), to: `/s/${s.slug.value}/all/${item.row.brick}/${item.row.entry}` },
     }
   }
-}))
+}).map((tile, i) => (i === 0 ? { ...tile, action: { ...tile.action, primary: true } } : tile)))
 
 /** The dated change a stopped tile stands for (entries.stoppedPlans adds `change: { id, from }`), or none for a plan. */
 function stoppedChangeId(row: object): string | undefined {
