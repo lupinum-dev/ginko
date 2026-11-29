@@ -523,6 +523,15 @@ describe('a dated change that needs a yes', () => {
     expect((await s.row(s.saibling))!.data).toMatchObject({ price: { amount: 1350 } })
   })
 
+  // Slice 4, ruling 11 (traced in step 0, now proven). Wrong behaviour caught: the online price changed after the request
+  // was sent, and the yes still plans the asker's price over a value the owner never saw beside it.
+  it('a yes after a live change of the price is stale and plans nothing', async () => {
+    const s = await proposed()
+    await s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: s.saibling, baseRev: 1, fields: { price: { amount: 1500 } } })
+    expect(await s.as.owner.mutation(api.proposals.approve, { proposal: s.sent.proposal })).toMatchObject({ status: 'stale' })
+    expect(await s.dated(s.saibling)).toEqual([])
+  })
+
   it('a yes on or after the day writes it online at once, as late', async () => {
     const s = await proposed()
     await s.advanceTo(DAY1 + 3600_000)

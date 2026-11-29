@@ -278,6 +278,17 @@ describe('approving', () => {
     expect(await s.rows('changes')).toHaveLength(1)
   })
 
+  // Slice 4, ruling 11 (traced in step 0, now proven). Wrong behaviour caught: the same field was saved as an unpublished
+  // change after the request was sent, by the asker or by anybody, and the yes still puts the request's value online.
+  it.each([['the asker', 'cook'], ['another person', 'owner']] as const)('becomes stale when %s saved the field as an unpublished change meanwhile', async (_, who) => {
+    const s = await approvalSetup()
+    const { proposal } = (await s.cookPrice(s.saibling, 1450)) as Proposed
+    const pending = await s.as[who].mutation(api.entries.save, { site: 'restaurant', opId: opId(), ...(who === 'cook' ? { task: 'menu.price' } : {}), entry: s.saibling, baseRev: 1, fields: { price: { amount: 1500 } } })
+    expect(pending).toMatchObject({ pending: true })
+    expect(await s.as.owner.mutation(api.proposals.approve, { proposal })).toMatchObject({ status: 'stale', reasonMsg: { key: 'history.staleChanged' } })
+    expect((await s.row(s.saibling))!.data.price).toEqual({ amount: 1350 })
+  })
+
   it('a stale proposal keeps the catalog message of its reason beside the German text', async () => {
     const s = await approvalSetup()
     const { proposal } = (await s.cookPrice(s.saibling, 1450)) as Proposed

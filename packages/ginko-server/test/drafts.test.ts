@@ -1020,6 +1020,12 @@ describe('unpublished changes of a live entry (save without publishing)', () => 
     await save(s, dish, 4, { price: { amount: 1800 } }, 'cook', 'menu.price')
     expect(await s.as.owner.mutation(api.proposals.approve, { proposal: again.proposal })).toMatchObject({ status: 'stale' })
     expect((await s.row(dish))!.data.price).toEqual({ amount: 1500 })
+
+    // Slice 4, ruling 11: another person's save after sending makes it stale too (the yes would publish their value unseen).
+    const third = await publish(s, dish, { rev: 5, task: 'menu.price' }, 'cook') as unknown as { proposal: string }
+    await save(s, dish, 5, { price: { amount: 1900 } })
+    expect(await s.as.owner.mutation(api.proposals.approve, { proposal: third.proposal })).toMatchObject({ status: 'stale' })
+    expect((await s.row(dish))!.data.price).toEqual({ amount: 1500 })
   })
 
   // Wrong behaviour caught: taking a page back to a draft loses the saved changes.
