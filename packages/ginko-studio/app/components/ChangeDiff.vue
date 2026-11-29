@@ -78,7 +78,8 @@ function cellText(columns: Fields, key: string, value: Json | undefined, locale:
 }
 
 /** A changed row by its name (first text column, else the item label): its changed cells as old → new, then its other
- *  shown, filled cells as they stay (the allergens next to a new dish). Added and removed rows list their filled cells. */
+ *  shown, filled cells as they stay (the allergens next to a new dish). Added and removed rows list their filled cells.
+ *  Cells follow the columns' order in the form (`ordered`), not the sorted keys of the stored data. */
 function rowView(d: DiffField, row: RowDiff, locale: Locale) {
   const columns = columnsOf(d)
   const list = props.fields && Object.hasOwn(props.fields, d.field) ? props.fields[d.field] : undefined
@@ -87,7 +88,7 @@ function rowView(d: DiffField, row: RowDiff, locale: Locale) {
   const named = list?.type === 'rows' ? undefined : rowTitle(columns, row.before ?? row.after, locale, { t, format, currency: currency() })
   const title = list?.type === 'rows' ? rowLabel(list, row.id, props.locale, { t, format }) : named?.text || (list?.type === 'list' ? shown(list.itemLabel) : '')
   const label = (key: string) => (Object.hasOwn(columns, key) ? shown(columns[key]!.label) : key)
-  const cells: Cell[] = row.change === 'changed' ? changedCells(columns, row, named?.key, label, locale) : Object.keys(columns).filter((key) => key !== named?.key && data && filled(data[key])).map((key) => ({ key, label: label(key), after: cellText(columns, key, data![key], locale) }))
+  const cells: Cell[] = row.change === 'changed' ? changedCells(columns, row, named?.key, label, locale) : ordered(columns).map(([key]) => key).filter((key) => key !== named?.key && data && filled(data[key])).map((key) => ({ key, label: label(key), after: cellText(columns, key, data![key], locale) }))
   return { id: row.id, change: row.change, title, cells }
 }
 
