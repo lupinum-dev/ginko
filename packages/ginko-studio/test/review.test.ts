@@ -109,7 +109,7 @@ const actions = (wrapper: ReturnType<typeof mountRow>) => wrapper.findAll('butto
 describe('ReviewRow actions', () => {
   // Wrong behaviour caught (D130): a yes still offers a time, which the server no longer takes.
   test('an open proposal of someone else can be approved or rejected', () => {
-    expect(actions(mountRow(row()))).toEqual(['Freigeben', 'Ablehnen…'])
+    expect(actions(mountRow(row()))).toEqual(['Ja sagen', 'Nein sagen…'])
   })
 
   // Wrong behaviour caught: on a slow connection the owner approved a change before its diff had loaded, unseen.
@@ -120,12 +120,12 @@ describe('ReviewRow actions', () => {
   })
 
   test('a release member is decided with the release: only Reject', () => {
-    expect(actions(mountRow(row({ release: 'r1' as Id<'releases'> }), undefined, true))).toEqual(['Ablehnen…'])
+    expect(actions(mountRow(row({ release: 'r1' as Id<'releases'> }), undefined, true))).toEqual(['Nein sagen…'])
   })
 
   test('your own proposal says so and has no actions', () => {
     const wrapper = mountRow(row({ mine: true, canDecide: false }))
-    expect(wrapper.text()).toContain('Du hast das vorgeschlagen')
+    expect(wrapper.text()).toContain('Deine Anfrage')
     expect(actions(wrapper)).toEqual([])
   })
 
@@ -137,7 +137,7 @@ describe('ReviewRow actions', () => {
 
   test('a proposal that no longer fits can only be rejected, and shows why', () => {
     const wrapper = mountRow(row({ conflict: 'Inzwischen hat jemand das geändert.', conflictMsg: null }), { diff })
-    expect(actions(wrapper)).toEqual(['Ablehnen…'])
+    expect(actions(wrapper)).toEqual(['Nein sagen…'])
     expect(wrapper.text()).toContain('Passt nicht mehr')
     expect(wrapper.text()).toContain('Inzwischen hat jemand das geändert.')
   })
@@ -205,7 +205,7 @@ describe('ChangeRows', () => {
     const pass = { template: '<div><slot /></div>' }
     const item = { emits: ['select'], template: '<button type="button" @click="$emit(\'select\')"><slot /></button>' }
     const wrapper = mount(ChangeRows, { props: { site: 's', schema: schema as never, manager: false, grants: new Set(['lunch.lunchWeek']), filter: 'all' }, global: { stubs: { ChangeDetail: true, DropdownMenu: pass, DropdownMenuTrigger: pass, DropdownMenuContent: pass, DropdownMenuItem: item } } })
-    expect(wrapper.get('li p.text-\\[13px\\]').text()).toBe('koch@example.com · Freigabe: wirtin@example.com')
+    expect(wrapper.get('li p.text-\\[13px\\]').text()).toBe('koch@example.com · Ja: wirtin@example.com')
     expect(wrapper.findAll('button').map((b) => b.text() || b.attributes('aria-label'))).toEqual(['Änderungen anzeigen', 'Weitere Aktionen', 'Zurück zu dieser Version'])
     vi.unstubAllGlobals()
   })

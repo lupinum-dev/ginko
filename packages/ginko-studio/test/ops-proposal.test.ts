@@ -35,7 +35,7 @@ provideLastingOps()
 
 const ops = useOps({ value: 'demo' } as never)
 const proposal = { proposal: 'p1', status: 'open' }
-const sent = 'Sent for approval. The owner decides.'
+const sent = 'Sent. It waits for a yes from the owner.'
 
 // [path, mutation it calls, a normal result, the call, toasts of a normal result]
 const paths: [string, string, unknown, () => Promise<unknown>, number][] = [
@@ -110,7 +110,7 @@ test.each([
 })
 
 describe('writes that become proposals', () => {
-  test.each(paths)('%s: proposal says "Sent for approval", no Undo, no throw', async (_name, mutation, _normal, run) => {
+  test.each(paths)('%s: request says "Sent. It waits for a yes", no Undo, no throw', async (_name, mutation, _normal, run) => {
     mocks.toasts.length = 0
     mocks.results.set(mutation, proposal)
     await expect(run()).resolves.not.toThrow()
@@ -149,7 +149,7 @@ describe('when it shows on the website', () => {
   test.each([
     // D131: a change for a later day says its day and offers no Rückgängig (it is cancelled in the editor's notice).
     ['a save for a later day', 'entries.save', { entry: 'e', rev: 2, change: 'c1', dated: 'd1', from: '2026-10-17' }, () => ops.saveEntry({ entry: 'e', baseRev: 1, fields: {}, op: 'o', from: '2026-10-17' }), 'Saved. On the website from Saturday 17 October.'],
-    ['changes published for a later day', 'entries.publish', { entry: 'e', state: 'live', from: '2026-10-17' }, () => ops.publishChanges('e', 1, 2, { from: '2026-10-17', main: 'de' }), 'Scheduled: changes online from Saturday 17 October.'],
+    ['changes published for a later day', 'entries.publish', { entry: 'e', state: 'live', from: '2026-10-17' }, () => ops.publishChanges('e', 1, 2, { from: '2026-10-17', main: 'de' }), 'Changes from Saturday 17 October.'],
     ['a save that shows now', 'entries.save', { entry: 'e', rev: 2, change: 'c1' }, () => ops.saveEntry({ entry: 'e', baseRev: 1, fields: {}, op: 'o' }), 'Saved. On the website in about a minute.'],
   ])('%s', async (_name, mutation, result, run, text) => {
     mocks.toasts.length = 0

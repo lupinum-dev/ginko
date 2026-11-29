@@ -258,7 +258,7 @@ describe('approving', () => {
     await s.ownerPrice(s.saibling, 1500)
     await s.as.owner.mutation(api.proposals.approve, { proposal })
     expect(await s.as.owner.query(api.proposals.get, { site: 'restaurant', proposal })).toMatchObject({
-      status: 'stale', reason: 'Inzwischen hat jemand das geändert. Bitte schlage die Änderung neu vor.', reasonMsg: { key: 'history.staleChanged' },
+      status: 'stale', reason: 'Inzwischen hat jemand das geändert. Bitte stell die Anfrage neu.', reasonMsg: { key: 'history.staleChanged' },
     })
   })
 
@@ -384,7 +384,7 @@ describe('the author follows up on their own proposal', () => {
     await s.as.owner.mutation(api.proposals.reject, { proposal, reason: 'Bitte mit Preis.' })
     const mails = (await s.rows('outbox')).filter((m) => m.to === 'koch@example.com')
     expect(mails).toHaveLength(1)
-    expect(mails[0]!.subject).toContain('Nicht freigegeben')
+    expect(mails[0]!.subject).toContain('Nein zu deiner Änderung')
     expect(mails[0]!.text).toContain('„Bitte mit Preis.“')
     expect(mails[0]!.text).toContain(`https://ginko.test/s/restaurant?task=menu.price&reopen=${proposal}`)
   })
@@ -430,7 +430,7 @@ describe('reading', () => {
     const newest = await s.as.owner.query(api.proposals.list, { site: 'restaurant', paginationOpts: firstPage })
     expect(newest.page.map((p) => [p.proposal, p.conflict, p.conflictMsg?.key ?? null])).toEqual([
       [second.proposal, null, null],
-      [first.proposal, 'Inzwischen hat jemand das geändert. Bitte schlage die Änderung neu vor.', 'history.staleChanged'],
+      [first.proposal, 'Inzwischen hat jemand das geändert. Bitte stell die Anfrage neu.', 'history.staleChanged'],
     ])
     expect((await s.as.owner.query(api.proposals.list, { site: 'restaurant', order: 'oldest', paginationOpts: firstPage })).page.map((p) => p.proposal)).toEqual([first.proposal, second.proposal])
   })
@@ -649,7 +649,7 @@ describe('digest mail', () => {
     await s.advanceTo(NOW + 11 * MINUTE)
     const mails = await s.rows('outbox')
     expect(mails).toHaveLength(1)
-    expect(mails[0]).toMatchObject({ to: 'wirtin@example.com', subject: expect.stringContaining('2 Vorschläge') })
+    expect(mails[0]).toMatchObject({ to: 'wirtin@example.com', subject: expect.stringContaining('2 Anfragen') })
     expect(mails[0]!.text).toContain('koch@example.com: Preis von „Gebeizter Saibling“ geändert')
     expect(mails[0]!.text).toContain('koch@example.com: Preis von „Frittatensuppe“ geändert')
     expect(mails[0]!.text).toContain('https://ginko.test/s/restaurant/review')
@@ -687,5 +687,57 @@ describe('retention', () => {
     await s.t.mutation(internal.retention.daily, {})
     const left = (await s.rows('proposals')).map((p) => p._id)
     expect(left.sort()).toEqual([ids.recent, ids.open].sort())
+  })
+})
+
+describe('a request on the list row (checkpoint 4, R1 to R4)', () => {
+  /** A request row as the store keeps it, for states no Studio write reaches in one step (a release member with a yes). */
+  const insertRequest = (s: Setup, fields: { brick: string; entry: Id<'entries'>; status: 'open' | 'scheduled' | 'withdrawn'; at?: number; op?: 'save' | 'publish'; args?: Record<string, unknown> }) =>
+    s.t.run((ctx) => ctx.db.insert('proposals', {
+      site: s.site, op: fields.op ?? 'publish', brick: fields.brick, entry: fields.entry, args: fields.args ?? {}, base: {}, sentence: 'Test', author: people.cook, via: 'ui',
+      status: fields.status, createdAt: NOW, ...(fields.at === undefined ? {} : { at: fields.at }),
+    }))
+  const menuRows = async (client: Setup['as']['owner']) => (await client.query(api.entries.list, { site: 'restaurant', brick: 'menu', limit: 2000 })).rows
+
+  // Wrong behaviour caught: the list leaves open requests out, shows a withdrawn one, reads another brick's request
+  // onto a row, calls a release member with a yes "waiting for a yes" (R4), or drops a stopped plan (R15).
+  it('a row carries the stop and its open requests; a yes for later is marked, decided ones and other bricks are not', async () => {
+    const s = await approvalSetup()
+    const asked = (await s.cookPrice(s.saibling, 1450)) as Proposed
+    const scheduled = await insertRequest(s, { brick: 'menu', entry: s.frittaten, status: 'scheduled', at: NOW + 2 * HOUR })
+    await insertRequest(s, { brick: 'menu', entry: s.frittaten, status: 'withdrawn' })
+    const event = s.entries.weinabend!
+    await insertRequest(s, { brick: 'events', entry: event, status: 'open' })
+    const stopped = { at: NOW - HOUR, reason: { code: 'link' as const, href: '/menu/fehlt' } }
+    await s.t.run((ctx) => ctx.db.patch(s.frittaten, { state: 'draft', stopped }))
+    const rows = await menuRows(s.as.owner)
+    const askedAt = (await s.proposalRow(asked.proposal))!.createdAt
+    expect(rows.find((r) => r._id === s.saibling)?.requests).toEqual([{ id: asked.proposal, op: 'save', by: people.cook, at: askedAt }])
+    const frittaten = rows.find((r) => r._id === s.frittaten)
+    expect(frittaten).toMatchObject({ state: 'draft', stopped, requests: [{ id: scheduled, op: 'publish', by: people.cook, at: NOW, yesAt: NOW + 2 * HOUR }] })
+    expect(rows.filter((r) => r.requests).map((r) => r._id).sort()).toEqual([s.saibling, s.frittaten].sort())
+  })
+
+  // Wrong behaviour caught (R3, F3, F4, the Keep of slice 1): a staff member who did not ask learns who asked, the
+  // request's id or what it changes, through the list, an entry or a single; the opened entry or single does not say a
+  // request waits; or the asker is not told the request is theirs.
+  it('a staff member who did not ask sees only that a request waits; the asker sees it is theirs', async () => {
+    const s = await approvalSetup()
+    await s.t.run((ctx) => ctx.db.insert('memberships', { site: s.site, user: 'u-anders', email: 'anders@example.com', role: 'staff', grants: ['menu.price'] }))
+    const other = s.t.withIdentity({ subject: 'u-anders', email: 'anders@example.com' })
+    const asked = (await s.cookPrice(s.saibling, 1450)) as Proposed
+    const onSingle = await insertRequest(s, { brick: 'contact', entry: s.entries.contact!, status: 'open', op: 'save', args: { fields: { phone: '+43 1 999 000' } } })
+    const seen = await menuRows(other)
+    expect(seen.find((r) => r._id === s.saibling)?.requests).toEqual([{ op: 'save' }])
+    expect(JSON.stringify(seen)).not.toContain(people.cook)
+    const entry = await other.query(api.entries.get, { site: 'restaurant', entry: s.saibling })
+    expect(entry?.requests).toEqual([{ op: 'save' }])
+    expect(JSON.stringify(entry)).not.toMatch(new RegExp(`${people.cook}|${asked.proposal}|1450`))
+    const single = await other.query(api.entries.single, { site: 'restaurant', brick: 'contact' })
+    expect(single?.requests).toEqual([{ op: 'save' }])
+    expect(JSON.stringify(single)).not.toMatch(new RegExp(`${people.cook}|${onSingle}|999 000`))
+    const askedAt = (await s.proposalRow(asked.proposal))!.createdAt
+    const mine = { id: asked.proposal, op: 'save', by: people.cook, at: askedAt, mine: true }
+    expect([(await menuRows(s.as.cook)).find((r) => r._id === s.saibling)?.requests, (await s.as.cook.query(api.entries.get, { site: 'restaurant', entry: s.saibling }))?.requests]).toEqual([[mine], [mine]])
   })
 })

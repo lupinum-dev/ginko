@@ -156,7 +156,8 @@ describe('the notices of changes for a later day', () => {
 // Slice 3: the notices of a change with an end in Alles bearbeiten.
 describe('the notices of a change with an end', () => {
   // The Studio formats German as the site's de-AT, as the shim does.
-  const fmt = (day: string) => new Intl.DateTimeFormat('de-AT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
+  // A one-off day outside the current year names its year (R12); a yearly day never does.
+  const fmt = (day: string) => new Intl.DateTimeFormat('de-AT', { weekday: 'short', day: 'numeric', month: 'short', ...(day.startsWith(String(new Date().getFullYear())) ? {} : { year: 'numeric' as const }), timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
   const offer = (id: string, from: string, until: string, over: Record<string, unknown> = {}) => change(id, from, { until, values: { price: { amount: 990 } }, normal: { price: { amount: 1290 } }, ...over })
 
   // Rows "save" (waits, holds) and "Änderung aufheben / Jetzt beenden". Wrong behaviour caught: an offer is shown as a
@@ -175,11 +176,11 @@ describe('the notices of a change with an end', () => {
   // editor showed two offers on the same days with no word which one the website shows, and a new normal price inside
   // an offer as if it started on its day (only the task sheet said so).
   test('an overlap says which offer the website shows; a normal change inside an offer says it waits for the end', () => {
-    const short = (day: string) => new Intl.DateTimeFormat('de-AT', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
+    const short = (day: string) => new Intl.DateTimeFormat('de-AT', { day: 'numeric', month: 'short', ...(day.startsWith(String(new Date().getFullYear())) ? {} : { year: 'numeric' as const }), timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
     rows.value = [offer('d1', '2099-12-01', '2099-12-20'), offer('d2', '2099-12-10', '2099-12-31'), change('d3', '2099-12-15')]
     const wrapper = mountNotices()
     expect([wrapper.get('[data-notice="d2"] [data-test="dated-overlap"]').text(), wrapper.get('[data-notice="d3"] [data-test="dated-after-end"]').text(), wrapper.find('[data-notice="d1"] [data-test^="dated-"]').exists()])
-      .toEqual([`Von ${short('2099-12-10')} bis ${short('2099-12-20')} gelten beide. Die Website zeigt die Änderung ab ${short('2099-12-10')}`, 'Gilt, sobald die befristete Änderung endet', false])
+      .toEqual([`Von ${short('2099-12-10')} bis ${short('2099-12-20')} gelten beide. Die Website zeigt die Änderung ab ${short('2099-12-10')}.`, 'Gilt, sobald die befristete Änderung endet', false])
     wrapper.unmount()
   })
 
@@ -235,7 +236,8 @@ describe('the notices of a change with an end', () => {
 })
 
 describe('the notices of a change that comes back every year, and of a named one (slice 4)', () => {
-  const fmt = (day: string) => new Intl.DateTimeFormat('de-AT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
+  // A one-off day outside the current year names its year (R12); a yearly day never does.
+  const fmt = (day: string) => new Intl.DateTimeFormat('de-AT', { weekday: 'short', day: 'numeric', month: 'short', ...(day.startsWith(String(new Date().getFullYear())) ? {} : { year: 'numeric' as const }), timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
   const short = (day: string) => new Intl.DateTimeFormat('de-AT', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
   const offer = (id: string, from: string, until: string, over: Record<string, unknown> = {}) => change(id, from, { until, values: { price: { amount: 990 } }, normal: { price: { amount: 1290 } }, ...over })
 

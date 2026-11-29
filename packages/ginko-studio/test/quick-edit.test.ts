@@ -143,8 +143,8 @@ const DAY = 86_400_000
 // past 50 expired entries the oldest showed and the rest could not be reached (volume-11); or focus fell to <body>
 // when the button went away.
 test.each([
-  // current, expired, rows before / after "Abgelaufene anzeigen", area link before / after, first expired row shown
-  // A list of more than 10 shows its first 5; "Abgelaufene anzeigen" opens the whole current list before them.
+  // current, expired, rows before / after "Beendete anzeigen", area link before / after, first expired row shown
+  // A list of more than 10 shows its first 5; "Beendete anzeigen" opens the whole current list before them.
   [52, 2, 5, 52, true, true, 'Alt 0'],
   [30, 120, 5, 80, false, true, 'Alt 70'],
 ])('%i current and %i expired entries: %i rows, then %i', async (current, expiredCount, before, after, linkBefore, linkAfter, firstExpired) => {
@@ -159,9 +159,9 @@ test.each([
   const allIn = () => wrapper.find('a[href="/s/restaurant/all/notices"]')
   const titles = () => wrapper.get('section[aria-labelledby="b-notices"]').findAll('li').map((li) => li.find('.font-medium').text())
   expect([titles().length, allIn().exists()]).toEqual([before, linkBefore])
-  await wrapper.findAll('button').find((b) => b.text() === `Abgelaufene anzeigen (${expiredCount})`)!.trigger('click')
+  await wrapper.findAll('button').find((b) => b.text() === `Beendete anzeigen (${expiredCount})`)!.trigger('click')
   expect([titles().length, allIn().exists() && allIn().text(), titles()[Math.min(current, 50)]]).toEqual([after, linkAfter && 'Alle in „Hinweise“ ansehen', firstExpired])
-  expect(wrapper.findAll('button').some((b) => b.text().startsWith('Abgelaufene anzeigen'))).toBe(false)
+  expect(wrapper.findAll('button').some((b) => b.text().startsWith('Beendete anzeigen'))).toBe(false)
   // These rows open nothing (no edit task, not a manager), so the list takes the focus.
   await nextTick()
   expect(document.activeElement).toBe(wrapper.get('ul').element)
@@ -329,11 +329,11 @@ describe('own proposals on Schnell ändern', () => {
     own = { open: [proposal({ proposal: 'p2', brick: 'menu', entry: 'm1', task: 'menu.price', sentence: 'Preis von „Saibling“ geändert' })], rejected: [proposal({ status: 'rejected', reason: 'Bitte mit Preis.' })], notLive: [] }
     try {
       const wrapper = await page()
-      expect(wrapper.get('[data-test="own-waiting"]').text()).toBe('Preis von „Saibling“ geändert · Wartet auf Freigabe, eingereicht 15.10.2026, 10:00.')
+      expect(wrapper.get('[data-test="own-waiting"]').text()).toBe('Preis von „Saibling“ geändert · Wartet auf ein Ja, gesendet 15.10.2026, 10:00.')
       const rejected = wrapper.get('li[data-test="own-rejected"]')
-      expect(rejected.text()).toContain('Nicht freigegeben: „Bitte mit Preis.“')
+      expect(rejected.text()).toContain('Die Antwort war Nein: „Bitte mit Preis.“')
       // The tile has the action; the hours card keeps a note of it.
-      expect(wrapper.get('section[aria-labelledby="b-hours"] [data-test="own-rejected-note"]').text()).toBe('Hinweis von „Öffnungszeiten“ geändert · Nicht freigegeben, siehe oben.')
+      expect(wrapper.get('section[aria-labelledby="b-hours"] [data-test="own-rejected-note"]').text()).toBe('Hinweis von „Öffnungszeiten“ geändert · Die Antwort war Nein, siehe oben.')
       await rejected.get('button').trigger('click')
       expect(wrapper.get('[data-test="sheet"]').text()).toBe('hours.closedToday on hours1, reopen p1')
       wrapper.unmount()

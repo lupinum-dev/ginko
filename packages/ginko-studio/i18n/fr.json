@@ -157,10 +157,10 @@
     "readOnlyOthers": "Vous ne pouvez pas modifier cette entrée : ici, vous ne modifiez que les entrées que vous avez ajoutées vous-même. Si quelque chose doit être modifié ici, demandez à la personne qui vous a invité.",
     "status": {
       "online": "En ligne",
-      "onlineFrom": "En ligne à partir du {when}",
+      "onlineFrom": "Prévu pour le {when}",
       "draft": "Brouillon",
       "changes": "Modifications non publiées",
-      "changesFrom": "Modifications en ligne à partir du {when}"
+      "changesFrom": "Modifications à partir du {when}"
     },
     "save": {
       "waiting": "En attente de connexion…",
@@ -200,16 +200,16 @@
     },
     "publish": {
       "open": "Publier…",
-      "changeSchedule": "Modifier la planification…",
+      "changeSchedule": "Modifier le plan…",
       "whenOnline": "Quand « {title} » doit-il passer en ligne ?",
       "whenOnlineUntitled": "Quand l’entrée doit-elle passer en ligne ?",
       "now": "Maintenant",
-      "later": "En ligne à partir de…",
+      "later": "Un jour…",
       "dateTime": "Date et heure",
       "siteZone": "Heure du site web ({zone}), pas celle de votre appareil.",
       "publishNow": "Publier maintenant",
       "schedule": "Planifier",
-      "clearSchedule": "Supprimer la planification",
+      "clearSchedule": "Annuler le plan",
       "futureTime": "Choisissez une heure dans le futur.",
       "timeTwice": "Cette heure se produit deux fois ce jour-là, car les horloges reculent. Laquelle voulez-vous dire ?",
       "timeTwiceFirst": "La première fois ({time})",
@@ -275,7 +275,7 @@
       "noRights": "Vos modifications restent sur cet appareil. Demandez au propriétaire de restaurer l’entrée, puis rouvrez-la."
     },
     "localDraft": {
-      "plannedFrom": "Ces saisies étaient planifiées à partir du {day}. Choisissez à nouveau le jour ici.",
+      "plannedFrom": "Ces saisies étaient prévues à partir du {day}. Choisissez à nouveau le jour ici.",
       "offer": "Restaurer vos modifications non enregistrées de {time} ?",
       "restore": "Restaurer",
       "discard": "Ne pas restaurer",
@@ -299,10 +299,10 @@
       "near": "Cette entrée utilise {used} sur {limit}.",
       "over": "Cette entrée est trop volumineuse : {used} sur {limit}. Raccourcissez-la d’environ {over} pour l’enregistrer."
     },
-    "pending": "En attente d’approbation, envoyée le {when}. L’enregistrement remplace votre proposition.",
-    "pendingStale": "Votre proposition (envoyée le {when}) ne convient plus : quelqu’un a modifié cela depuis. Vous voyez ici l’état actuel.",
-    "pendingSame": "En attente d’approbation, envoyée le {when}. Votre saisie correspond de nouveau au site web : pour abandonner la proposition, retirez-la.",
-    "reopenProposal": "Rouvrir votre proposition",
+    "pending": "Attend un oui, envoyée le {when}. L’enregistrement remplace votre demande.",
+    "pendingStale": "Votre demande (envoyée le {when}) ne convient plus : quelqu’un a modifié cela depuis. Vous voyez ici l’état actuel.",
+    "pendingSame": "Attend un oui, envoyée le {when}. Votre saisie correspond de nouveau au site web : pour abandonner la demande, retirez-la.",
+    "reopenProposal": "Rouvrir votre demande",
     "shrunk": {
       "text": "« {field} » est beaucoup plus court qu’avant : {after} caractères au lieu de {before}.",
       "files": "{count, plural, one {# fichier} other {# fichiers}} de moins."
@@ -337,7 +337,7 @@
     "dayRequired": "Choisissez un jour.",
     "notADate": "Ce n’est pas une date. Choisissez un jour ou videz le champ.",
     "nothingChanged": "Rien n’est encore modifié. Modifiez d’abord une valeur.",
-    "secondChange": "Le changement planifié à partir du {day} reste en place. Ceci sera un deuxième changement.",
+    "secondChange": "Le changement prévu à partir du {day} reste en place. Ceci sera un deuxième changement.",
     "cancelled": "Changement prévu annulé.",
     "moved": "Le changement commence désormais le {day}.",
     "until": "Jusqu’au",
@@ -458,12 +458,24 @@
     },
     "status": {
       "draft": "Brouillon",
-      "onlineFrom": "En ligne à partir du {when}",
-      "expired": "expiré le {date}",
-      "ended": "terminé",
+      "ended": "Terminé",
       "until": "jusqu’au {date}",
       "untilToday": "jusqu’à aujourd’hui",
-      "noEnd": "sans date de fin"
+      "noEnd": "sans date de fin",
+      "online": "En ligne",
+      "planned": "Prévu pour le {when}",
+      "changes": "Modifications non publiées",
+      "changesFrom": "Modifications à partir du {when}",
+      "changesAsked": "Les modifications attendent un oui",
+      "publishAsked": "Attend un oui",
+      "unpublishAsked": "La mise hors ligne attend un oui",
+      "removeAsked": "La suppression attend un oui",
+      "endsOn": "Jusqu’au {date}",
+      "notPublished": "Non publié",
+      "changeStopped": "La modification n’a pas pris effet",
+      "expired": "Terminé le {date}",
+      "yesFor": "Oui pour {when}",
+      "changesName": "Modifications"
     },
     "quick": {
       "nothingForYou": "Il n’y a pas encore de tâches pour vous ici. Demandez à la personne qui vous a invité les droits dont vous avez besoin.",
@@ -471,11 +483,11 @@
       "nothingNow": "Rien de saisi pour le moment.",
       "removeNamed": "Supprimer {title}",
       "allIn": "Tout voir dans « {brick} »",
-      "showExpired": "Afficher les entrées expirées ({count})",
-      "waiting": "En attente d’approbation, envoyée le {when}.",
-      "rejected": "Non approuvé : « {reason} »",
+      "showExpired": "Afficher les entrées terminées ({count})",
+      "waiting": "Attend un oui, envoyée le {when}.",
+      "rejected": "La réponse a été non : « {reason} »",
       "fix": "Corriger",
-      "toReview": "{count, plural, one {# modification attend} other {# modifications attendent}} votre relecture",
+      "toReview": "{count, plural, one {# modification attend} other {# modifications attendent}} votre oui",
       "drafts": {
         "heading": "Pas encore enregistré",
         "titled": "« {title} » · {time}",
@@ -673,14 +685,14 @@
       "noneYet": "Aucune pour l’instant.",
       "revokedAt": ", révoquée le {when}",
       "revokeConfirm": "« {label} » ne pourra plus faire aucune modification ensuite.",
-      "reviewOn": "Les modifications attendent une approbation.",
-      "reviewOff": "Les modifications passent en ligne sans approbation.",
-      "reviewLikeYou": "Ce qui attend une approbation quand vous le faites l’attend aussi ici. Tout le reste passe en ligne sans approbation.",
+      "reviewOn": "Les modifications attendent un oui.",
+      "reviewOff": "Les modifications passent en ligne sans oui.",
+      "reviewLikeYou": "Ce qui attend un oui quand vous le faites l’attend aussi ici. Tout le reste passe en ligne sans oui.",
       "how": {
         "title": "Comment ça marche",
         "tasks": "Votre assistant peut faire exactement ce que vous pouvez faire ici, rien de plus.",
         "history": "Chaque modification apparaît dans l’historique avec la mention « via IA » et peut être annulée.",
-        "review": "Si une modification doit être validée, elle attend dans Relecture, comme les vôtres.",
+        "review": "Si une modification a besoin d’un oui, elle attend dans Relecture, comme les vôtres.",
         "assistants": "Fonctionne avec les assistants compatibles MCP, par exemple Claude, ChatGPT ou Cursor."
       }
     },
@@ -757,6 +769,15 @@
       "goesLive": "En ligne le {date}",
       "all": "Tous les brouillons dans Contenu",
       "changesSince": "Modifications non publiées depuis {date}"
+    },
+    "action": {
+      "publish": "Publier les modifications",
+      "day": "Changer le jour",
+      "look": "Voir",
+      "withdraw": "Retirer la demande",
+      "fix": "Corriger",
+      "named": "{action} : {title}",
+      "days": "Changer les jours"
     }
   },
   "editor": {
@@ -1101,9 +1122,9 @@
     "undone": "Annulé.",
     "pictureBackFromTrash": "L’image « {name} » était dans la corbeille des fichiers et est de retour.",
     "published": "Publié.",
-    "scheduled": "Planifié : en ligne à partir du {time}.",
+    "scheduled": "Prévu pour le {time}.",
     "unpublished": "Mis hors ligne. Plus sur le site web dans environ une minute.",
-    "scheduleCleared": "Planification supprimée. L’entrée reste un brouillon.",
+    "scheduleCleared": "De nouveau un brouillon.",
     "created": "Créé.",
     "removed": "Maintenant dans la corbeille.",
     "removedNamed": "« {title} » est maintenant dans la corbeille.",
@@ -1131,11 +1152,11 @@
     },
     "purged": "« {title} » supprimé définitivement.",
     "draftCreated": "Enregistré comme brouillon.",
-    "scheduledGoesLive": "Planifié. En ligne le {date}.",
+    "scheduledGoesLive": "Prévu. En ligne le {date}.",
     "changesSaved": "Enregistré. Pas encore sur le site : publiez les modifications quand elles sont prêtes.",
     "savedLikeLive": "Enregistré. Cela correspond de nouveau à la version du site.",
     "changesPublished": "Modifications publiées.",
-    "changesScheduled": "Programmé : modifications en ligne à partir du {time}.",
+    "changesScheduled": "Modifications à partir du {time}.",
     "changesDiscarded": "Modifications abandonnées. La version du site s’applique de nouveau."
   },
   "review": {
@@ -1143,20 +1164,20 @@
     "heading": "Relecture",
     "empty": "Rien n’attend votre décision.",
     "releases": "Mises à jour",
-    "plannedAt": "planifié pour le {time}",
-    "approveRelease": "Approuver la mise à jour",
-    "releaseBlocked": "Une modification de cette mise à jour ne convient plus ; la mise à jour ne peut donc pas passer en ligne. Retirez cette modification de la mise à jour, puis approuvez de nouveau.",
+    "plannedAt": "prévu pour le {time}",
+    "approveRelease": "Dire oui à la mise à jour",
+    "releaseBlocked": "Une modification de cette mise à jour ne convient plus ; la mise à jour ne peut donc pas passer en ligne. Retirez cette modification de la mise à jour, puis dites oui de nouveau.",
     "removeFromRelease": "Retirer de la mise à jour",
-    "releaseApproved": "Mise à jour approuvée. Sur le site web dans environ une minute.",
-    "approve": "Approuver",
-    "reject": "Refuser…",
-    "rejectConfirm": "Refuser",
-    "reason": "Pourquoi ? La personne qui a proposé la modification le verra.",
-    "mine": "Vous avez proposé ceci",
+    "releaseApproved": "Oui à la mise à jour. Sur le site web dans environ une minute.",
+    "approve": "Dire oui",
+    "reject": "Dire non…",
+    "rejectConfirm": "Dire non",
+    "reason": "Pourquoi ? La personne qui a fait la demande le verra.",
+    "mine": "Votre demande",
     "stale": "Ne convient plus",
-    "approved": "Approuvé.",
-    "rejected": "Refusé.",
-    "sent": "Envoyé pour approbation. Le propriétaire décide.",
+    "approved": "Vous avez dit oui.",
+    "rejected": "Vous avez dit non.",
+    "sent": "Envoyé. Cela attend un oui du propriétaire.",
     "diff": {
       "before": "Avant",
       "after": "Après",
@@ -1165,11 +1186,11 @@
     },
     "countOne": "1 modification attend votre décision.",
     "countMany": "{count} modifications attendent votre décision.",
-    "emptyHint": "Quand un membre de votre équipe ou une IA propose une modification, elle apparaît ici, la plus ancienne en premier.",
+    "emptyHint": "Quand un membre de votre équipe ou une IA demande une modification, elle apparaît ici, la plus ancienne en premier.",
     "queue": "Modifications à relire",
     "openEntry": "Ouvrir l’entrée",
-    "gone": "Cette modification a déjà été décidée ou retirée.",
-    "onlyReject": "Elle ne convient plus, donc elle ne peut qu'être refusée."
+    "gone": "Cette demande a déjà reçu une réponse ou a été retirée.",
+    "onlyReject": "Elle ne convient plus, donc la seule réponse possible est non."
   },
   "history": {
     "filter": {
@@ -1191,14 +1212,14 @@
     "revertChanges": "Cela modifie :",
     "reverted": "Retour à la version précédente effectué.",
     "alreadyThere": "C’est déjà la version actuelle.",
-    "waiting": "En attente d’approbation",
-    "withdraw": "Retirer",
-    "withdrawn": "Retiré.",
-    "notApproved": "Non approuvé",
-    "rejectedBy": "{who} l’a refusé : « {reason} »",
-    "rejectedByYou": "Vous l’avez refusé : « {reason} »",
+    "waiting": "Attend un oui",
+    "withdraw": "Retirer la demande",
+    "withdrawn": "Demande retirée.",
+    "notApproved": "La réponse a été non",
+    "rejectedBy": "{who} a dit non : « {reason} »",
+    "rejectedByYou": "Vous avez dit non : « {reason} »",
     "notLive": "Pas passé en ligne",
-    "notLiveBecause": "Planifié pour le {when}. {reason}",
+    "notLiveBecause": "Prévu pour le {when}. {reason}",
     "undoBlocked": {
       "changed": "Modifié de nouveau depuis. Revenez plutôt à une version antérieure.",
       "removed": "Entrée supprimée, restaurez-la d’abord",
@@ -1206,7 +1227,7 @@
     },
     "loadFailed": "L’historique n’a pas pu être chargé. Rechargez la page.",
     "fix": "Corriger",
-    "approval": "Approbation : {who}",
+    "approval": "Oui : {who}",
     "today": "Aujourd’hui",
     "yesterday": "Hier",
     "more": "Plus d’actions",
@@ -1248,7 +1269,7 @@
     "duplicate": {
       "menu": "Dupliquer",
       "done": "Copie créée comme brouillon.",
-      "sent": "Envoyé pour approbation."
+      "sent": "Envoyé. Cela attend un oui."
     },
     "history": {
       "ofEntry": "Historique de cette entrée"
@@ -1428,12 +1449,12 @@
     "draft": "Brouillon, pas encore sur le site",
     "publishThis": "Publier pour cette semaine",
     "publishNext": "Publier pour la semaine prochaine",
-    "sendThis": "Envoyer cette semaine pour validation",
-    "sendNext": "Envoyer la semaine prochaine pour validation",
+    "sendThis": "Envoyer cette semaine",
+    "sendNext": "Envoyer la semaine prochaine",
     "takenThis": "{name} vient de saisir cette semaine.",
     "takenNext": "{name} vient de saisir la semaine prochaine.",
     "published": "La semaine du {days} est publiée.",
-    "sent": "La semaine du {days} est envoyée pour approbation. Le propriétaire décide.",
+    "sent": "La semaine du {days} est envoyée et attend un oui. Le propriétaire décide.",
     "thisMissing": "Cette semaine manque encore.",
     "thisOnline": "Cette semaine est en ligne.",
     "thisNotOnline": "Cette semaine est saisie, mais pas encore en ligne.",
@@ -1446,7 +1467,7 @@
     "removedThis": "{name} a supprimé l’entrée de cette semaine.",
     "removedNext": "{name} a supprimé l’entrée de la semaine prochaine.",
     "enterAgain": "Saisir à nouveau",
-    "pending": "En attente d’approbation, envoyée le {when}. Si vous envoyez à nouveau, cela remplace votre proposition.",
+    "pending": "Attend un oui, envoyée le {when}. Si vous envoyez à nouveau, cela remplace votre demande.",
     "turned": "La semaine a changé. Vous avez saisi ceci pour la semaine du {days}, pas pour la nouvelle.",
     "takeOver": "Les reprendre pour la nouvelle semaine",
     "pick": "Pour quelle semaine ?",
@@ -1475,7 +1496,7 @@
       "label": "Sur le site"
     },
     "nothingOnline": "Rien sur le site pour le moment.",
-    "rejectedNote": "{line} · Non approuvé, voir plus haut."
+    "rejectedNote": "{line} · La réponse a été non, voir plus haut."
   },
   "connect": {
     "title": "Connecter un site web",

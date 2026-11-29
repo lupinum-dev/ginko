@@ -85,7 +85,7 @@ export const isHolding = (r: Dated) => r.until !== undefined && r.holds !== unde
 
 /** The rows as `statusOf` reads them (`StatusInput.changes`). */
 export function statusChanges(rows: readonly Dated[]) {
-  return rows.map((r) => ({ from: r.from, ...(r.until !== undefined ? { until: r.until } : {}), ...(r.yearly ? { yearly: r.yearly } : {}), fields: Object.keys(r.fields), ...(r.by ? { by: r.by } : {}), ...(r.stopped ? { stopped: r.stopped } : {}) }))
+  return rows.map((r) => ({ from: r.from, ...(r.until !== undefined ? { until: r.until } : {}), ...(r.yearly ? { yearly: r.yearly } : {}), ...(r.name !== undefined ? { name: r.name } : {}), fields: Object.keys(r.fields), ...(r.by ? { by: r.by } : {}), ...(r.stopped ? { stopped: r.stopped } : {}) }))
 }
 
 /**

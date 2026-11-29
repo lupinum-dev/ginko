@@ -32,10 +32,25 @@ describe('statusOf', () => {
     ['online with dated changes, a stopped one among them, in the order of their days', events,
       { data: event('2026-12-31'), state: 'live', unpublished: { since: AT }, changes: [{ from: '2026-12-01', fields: ['price'], by: 'u1' }, { from: '2026-11-01', fields: ['name'], stopped: { at: AT, reason: { code: 'invalid', fields: ['name'] } } }] },
       { now: 'online', waiting: [{ kind: 'unpublished', since: AT }, { kind: 'stopped', at: AT, reason: { code: 'invalid', fields: ['name'] }, change: { from: '2026-11-01', fields: ['name'] } }, { kind: 'change', from: '2026-12-01', fields: ['price'], by: 'u1' }, { kind: 'ends', on: '2026-12-31' }] }],
+    // S3: the badge names a change by its name, so the name comes along.
+    ['a named change keeps its name', menu, { data: {}, state: 'live', changes: [{ from: '2026-11-01', until: '2026-11-30', name: 'Martini', fields: ['price'] }] },
+      { now: 'online', waiting: [{ kind: 'change', from: '2026-11-01', until: '2026-11-30', name: 'Martini', fields: ['price'] }] }],
     ['an ended entry lists its dated change', events, { data: event('2026-10-01'), state: 'live', changes: [{ from: '2026-11-01', fields: ['price'] }] },
       { now: 'ended', waiting: [{ kind: 'change', from: '2026-11-01', fields: ['price'] }] }],
     ['a planned draft lists its dated change after its plan', events, { data: {}, state: 'draft', publishAt: AT, changes: [{ from: '2026-11-01', fields: ['price'], by: 'u2' }] },
       { now: 'draft', waiting: [{ kind: 'planned', at: AT }, { kind: 'change', from: '2026-11-01', fields: ['price'], by: 'u2' }] }],
+    // Wrong behaviour caught (checkpoint 4 slice 1): an open request is not shown, a request someone said yes to for a
+    // later time reads as still waiting for a yes (R4), or a request comes before the saved changes it is about.
+    ['online with saved changes and an open save request', menu, { data: {}, state: 'live', unpublished: { since: AT }, requests: [{ id: 'p1', op: 'save', by: 'u2', at: AT, mine: true }] },
+      { now: 'online', waiting: [{ kind: 'unpublished', since: AT }, { kind: 'request', id: 'p1', op: 'save', by: 'u2', at: AT, mine: true }] }],
+    ['a draft with an open publish request of someone else, without name', events, { data: {}, state: 'draft', requests: [{ id: 'p2', op: 'publish' }] },
+      { now: 'draft', waiting: [{ kind: 'request', id: 'p2', op: 'publish' }] }],
+    // F2: only a draft's publish request with a yes becomes `planned`, and without the asker; a yes on another request
+    // keeps it a request that says its time.
+    ['a draft whose publish request has a yes for a later time is planned, without a person', events, { data: {}, state: 'draft', requests: [{ id: 'p3', op: 'publish', by: 'u2', at: AT, yesAt: AT + 1 }] },
+      { now: 'draft', waiting: [{ kind: 'planned', at: AT + 1, request: true }] }],
+    ['a yes for a later time to take an online entry offline stays a request', menu, { data: {}, state: 'live', requests: [{ op: 'unpublish', yesAt: AT + 1 }] },
+      { now: 'online', waiting: [{ kind: 'request', op: 'unpublish', yesAt: AT + 1 }] }],
   ])('%s', (_, brick, entry, expected) => {
     expect(statusOf(brick, entry, TODAY, { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] })).toEqual(expected)
   })

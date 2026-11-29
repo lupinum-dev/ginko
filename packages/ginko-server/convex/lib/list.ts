@@ -1,19 +1,22 @@
 // What the Studio's pages read of entries (sites.meta has no entries): a list row with what a list shows, and the
 // entry an editor opens. Each page subscribes only to the rows it shows, so a save elsewhere sends it little or nothing.
 import type { Brick, Locale } from '@lupinum/ginko'
-import { entryTitle, labelOf, statusOf, type EntryStatus, type Schema, type SiteWeek } from '@lupinum/ginko/internal'
+import { entryTitle, labelOf, statusOf, type EntryStatus, type RequestOp, type Schema, type SiteWeek, type StatusInput } from '@lupinum/ginko/internal'
 import type { Doc } from '../_generated/dataModel'
 import type { Data } from './content'
 import { leafStatus, type LeafStatus } from './translation'
 import { overlay, pendingInfo, type Pending } from './pending'
 import { statusChanges, type Dated } from './dated'
+import { stopCause } from './stopped'
 
 /**
  * `statusOf` of a stored row (D113): what visitors see now and what waits, from its state, plan, stop, unpublished
  * changes and dated changes (D124), on the site's day `today`. The server's readers ask this; the Studio asks `statusOf`
  * with the same input.
  */
-export function statusOfRow(brick: Brick, row: Doc<'entries'>, held: Pending | null | undefined, today: string, week: SiteWeek, dated?: readonly Dated[]): EntryStatus {
+export function statusOfRow(
+  brick: Brick, row: Doc<'entries'>, held: Pending | null | undefined, today: string, week: SiteWeek, dated?: readonly Dated[], requests?: readonly RowRequest[],
+): EntryStatus {
   return statusOf(brick, {
     data: row.data as Data,
     state: row.state ?? 'live',
@@ -22,7 +25,53 @@ export function statusOfRow(brick: Brick, row: Doc<'entries'>, held: Pending | n
     ...(row.stopped === undefined ? {} : { stopped: row.stopped }),
     ...(held ? { unpublished: { by: held.by, since: held.since } } : {}),
     ...(dated?.length ? { changes: statusChanges(dated) } : {}),
+    ...(requests?.length ? { requests } : {}),
   }, today, week)
+}
+
+/** Who reads a row: the person, and whether they decide requests (owners and admins). */
+export interface Viewer { user: string; approver: boolean }
+
+/** A waiting request as a row carries it, in the shape `statusOf` reads (`StatusInput.requests`). */
+export type RowRequest = NonNullable<StatusInput['requests']>[number]
+
+/**
+ * A request of the store as a row and an editor carry it (R3, F4): every member learns that it waits and what it asks
+ * for; its id, who asked, when and for which day only an approver and the asker (`mine`). The time of a yes for later
+ * (`yesAt`, a release member) is no secret: a planned draft shows its time to everyone too (R4).
+ */
+export function rowRequest(p: Doc<'proposals'>, viewer: Viewer): RowRequest {
+  const op: RequestOp = p.op === 'create' ? 'add' : p.op
+  const mine = p.author === viewer.user
+  const known = mine || viewer.approver
+  const from = (p.args as { from?: unknown } | null)?.from
+  return {
+    ...(known ? { id: p._id, by: p.author, at: p.createdAt } : {}),
+    op,
+    ...(p.status === 'scheduled' && p.at !== undefined ? { yesAt: p.at } : {}),
+    ...(known && typeof from === 'string' ? { from } : {}),
+    ...(mine ? { mine: true as const } : {}),
+  }
+}
+
+/** A stopped plan as the Studio's readers get it: when and why, without who planned it (Today names that to the people who may know). */
+function stopOf(row: Doc<'entries'>) {
+  if (!row.stopped) return {}
+  const { by: _, ...stopped } = row.stopped
+  return { stopped }
+}
+
+/**
+ * The place of a row in a list (R8): a stop first, then plans (the soonest first), requests, drafts, and everything
+ * else in the order the list already has. The server orders before it cuts the page, so the first page holds what waits.
+ */
+export function listGroup(status: EntryStatus): [group: number, at: number] {
+  const planned = status.waiting.find((w) => w.kind === 'planned')
+  if (status.waiting.some((w) => w.kind === 'stopped')) return [0, 0]
+  if (planned) return [1, planned.at]
+  if (status.waiting.some((w) => w.kind === 'request')) return [2, 0]
+  if (status.now === 'draft') return [3, 0]
+  return [4, 0]
 }
 
 /**
@@ -70,8 +119,13 @@ export function entryLabel(schema: Schema, brickKey: string, data: Data): string
   return titleOf(schema, brick, data, undefined) ?? labelOf(brick.label, main, main)
 }
 
-/** One row of a collection list (about 150 B): its title, its state, the values the row shows (`dates`: the expiry and the detail), and its translation gaps. */
-export function listRow(schema: Schema, brick: string, row: Doc<'entries'>, language?: string, held?: Pending, dated?: readonly Dated[]) {
+/**
+ * One row of a collection list (about 150 B): its title, its state, the values the row shows (`dates`: the expiry and the
+ * detail), its translation gaps, and what `statusOf` reads of what waits: a stop, unpublished changes, dated changes and
+ * requests (`rowRequest`).
+ */
+export function listRow(schema: Schema, brick: string, row: Doc<'entries'>, language?: string, waits: { held?: Pending; dated?: readonly Dated[]; requests?: readonly RowRequest[] } = {}) {
+  const { held, dated, requests } = waits
   const def = schema.bricks[brick]!
   const data = row.data as Data
   const dates: Data = {}
@@ -86,6 +140,8 @@ export function listRow(schema: Schema, brick: string, row: Doc<'entries'>, lang
     ...(held ? { pending: { since: held.since } } : {}),
     // Its dated changes, waiting or stopped, as `statusOf` reads them (D124).
     ...(dated?.length ? { changes: statusChanges(dated) } : {}),
+    ...stopOf(row),
+    ...(requests?.length ? { requests } : {}),
     title: titleOf(schema, def, data, language),
     dates,
     gaps: gapsOf(schema, brick, row),
@@ -98,7 +154,7 @@ export function listRow(schema: Schema, brick: string, row: Doc<'entries'>, lang
  * changes, `data` and `prints` are the version they make (the editor and the preview show it) and `pending` says so;
  * `user` marks the person's own (`pending.own`).
  */
-export function editorEntry(row: Doc<'entries'>, held?: Pending | null, user?: string, dated?: readonly Dated[]) {
+export function editorEntry(row: Doc<'entries'>, held?: Pending | null, user?: string, dated?: readonly Dated[], requests?: readonly RowRequest[]) {
   const { data, prints } = overlay(row, held)
   return {
     _id: row._id,
@@ -114,6 +170,9 @@ export function editorEntry(row: Doc<'entries'>, held?: Pending | null, user?: s
     ...(row.publishAt === undefined ? {} : { publishAt: row.publishAt }),
     ...(held ? { pending: pendingInfo(held, user) } : {}),
     ...(dated?.length ? { changes: statusChanges(dated) } : {}),
+    ...stopOf(row),
+    // The requests that wait for this entry (F3), as `rowRequest` gives them to this reader.
+    ...(requests?.length ? { requests } : {}),
     deleted: row.deletedAt !== undefined,
   }
 }
@@ -137,10 +196,13 @@ export function slimEntry(brick: Brick, row: Doc<'entries'>, held?: Pending | nu
  * `editorEntry` with each foreign language's translation state: the texts it misses or has outdated (the language
  * switch shows a dot), the missing ones that keep the entry from having a page there, and what the website shows.
  */
-export function editorEntryWithTranslation(schema: Schema, row: Doc<'entries'>, held?: Pending | null, user?: string, dated?: readonly Dated[]) {
+export function editorEntryWithTranslation(schema: Schema, row: Doc<'entries'>, held?: Pending | null, user?: string, dated?: readonly Dated[], requests?: readonly RowRequest[]) {
   const translation: Record<Locale, LeafStatus> = {}
   if (row.state !== 'draft' && row.deletedAt === undefined && Object.hasOwn(schema.bricks, row.brick)) {
     for (const locale of schema.locales.slice(1)) translation[locale] = leafStatus(schema, row.brick, row, locale)
   }
-  return { ...editorEntry(row, held, user, dated), translation }
+  const entry = editorEntry(row, held, user, dated, requests)
+  // The editor says why a plan stopped (R15): the cause as a catalog message, which the Studio words in its language.
+  const stopped = entry.stopped && Object.hasOwn(schema.bricks, row.brick) ? { stopped: { ...entry.stopped, cause: stopCause(schema, row.brick, entry.stopped.reason) } } : {}
+  return { ...entry, ...stopped, translation }
 }

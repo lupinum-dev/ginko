@@ -8,6 +8,8 @@ import { RadioGroup, RadioGroupItem } from '@studio/components/ui/radio-group'
 import ScheduleField from './ScheduleField.vue'
 import StartsOnField from './StartsOnField.vue'
 import { RADIO_CARD } from './fields/sizes'
+import { shortDay } from '../utils/when'
+import { todayIn } from '@lupinum/ginko/internal'
 
 /** `review`: the publish goes to approval; a day's button then says so with the day (H1). */
 const props = defineProps<{ question: string; timeZone: string; scheduled: boolean; busy: boolean; error: string; byDay?: boolean; dayError?: string; review?: boolean }>()
@@ -19,7 +21,7 @@ const emit = defineEmits<{ publish: []; clearSchedule: []; cancel: [] }>()
 const { t, format } = useI18n()
 const action = computed(() => {
   if (when.value === 'now') return t('entry.publish.publishNow')
-  if (props.review && props.byDay && day.value) return t('dated.reviewFrom', { day: format.date(day.value, { weekday: 'short', day: 'numeric', month: 'short' }) })
+  if (props.review && props.byDay && day.value) return t('dated.reviewFrom', { day: shortDay(day.value, format, todayIn(props.timeZone)) })
   return t('entry.publish.schedule')
 })
 </script>

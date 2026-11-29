@@ -35,13 +35,13 @@ test.each([
     name: 'an owner: her own tasks as examples, and each key says whether it waits',
     role: 'owner', grants: [], keys: [key('Claude Code', false), key('ChatGPT', true)],
     examples: 'zum Beispiel „Beitrag schreiben“ oder „Frage hinzufügen“.',
-    lines: ['Änderungen gehen ohne Freigabe online.', 'Änderungen warten auf Freigabe.'],
+    lines: ['Änderungen gehen ohne Ja online.', 'Änderungen warten auf ein Ja.'],
   },
   {
     name: 'staff with one task that needs approval: the generic examples, and the key waits where she would',
     role: 'staff', grants: ['faq.add'], keys: [key('Claude Code', false)],
     examples: 'zum Beispiel „Korrigier einen Tippfehler“ oder „Kürz den ersten Absatz“.',
-    lines: ['Was bei dir auf Freigabe wartet, wartet auch hier. Alles andere geht ohne Freigabe online.'],
+    lines: ['Was bei dir auf ein Ja wartet, wartet auch hier. Alles andere geht ohne Ja online.'],
   },
 ])('$name', async ({ role, grants, keys: rows, examples, lines }) => {
   keys.value = rows

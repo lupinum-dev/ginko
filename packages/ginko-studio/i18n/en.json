@@ -157,10 +157,10 @@
     "readOnlyOthers": "You cannot change this entry: here you only change entries you added yourself. If something here needs changing, ask the person who invited you.",
     "status": {
       "online": "Online",
-      "onlineFrom": "Online from {when}",
+      "onlineFrom": "Planned for {when}",
       "draft": "Draft",
-      "changes": "Unpublished changes",
-      "changesFrom": "Changes online from {when}"
+      "changes": "Changes not published",
+      "changesFrom": "Changes from {when}"
     },
     "save": {
       "waiting": "Waiting for connection …",
@@ -200,16 +200,16 @@
     },
     "publish": {
       "open": "Publish …",
-      "changeSchedule": "Change schedule …",
+      "changeSchedule": "Change the plan …",
       "whenOnline": "When should “{title}” go online?",
       "whenOnlineUntitled": "When should the entry go online?",
       "now": "Now",
-      "later": "Online from …",
+      "later": "On a day …",
       "dateTime": "Date and time",
       "siteZone": "Time of the website ({zone}), not the time on your device.",
       "publishNow": "Publish now",
       "schedule": "Schedule",
-      "clearSchedule": "Clear schedule",
+      "clearSchedule": "Cancel the plan",
       "futureTime": "Please choose a time in the future.",
       "timeTwice": "This time occurs twice on that day because the clocks go back. Which one do you mean?",
       "timeTwiceFirst": "The first time ({time})",
@@ -299,10 +299,10 @@
       "near": "This entry uses {used} of {limit}.",
       "over": "This entry is too large: {used} of {limit}. Shorten it by about {over} to save it."
     },
-    "pending": "Waiting for approval, sent {when}. Saving replaces your proposal.",
-    "pendingStale": "Your proposal (sent {when}) no longer fits: someone has changed this since. This shows the current state.",
-    "pendingSame": "Waiting for approval, sent {when}. Your input matches the website again: to drop the proposal, withdraw it.",
-    "reopenProposal": "Reopen your proposal",
+    "pending": "Waits for a yes, sent {when}. Saving replaces your request.",
+    "pendingStale": "Your request (sent {when}) no longer fits: someone has changed this since. This shows the current state.",
+    "pendingSame": "Waits for a yes, sent {when}. Your input matches the website again: to drop the request, take it back.",
+    "reopenProposal": "Reopen your request",
     "shrunk": {
       "text": "“{field}” is much shorter than before: {after} instead of {before} characters.",
       "files": "{count, plural, one {# file} other {# files}} fewer."
@@ -458,12 +458,24 @@
     },
     "status": {
       "draft": "Draft",
-      "onlineFrom": "Online from {when}",
-      "expired": "expired on {date}",
-      "ended": "ended",
+      "ended": "Ended",
       "until": "until {date}",
       "untilToday": "until today",
-      "noEnd": "no end date"
+      "noEnd": "no end date",
+      "online": "Online",
+      "planned": "Planned for {when}",
+      "changes": "Changes not published",
+      "changesFrom": "Changes from {when}",
+      "changesAsked": "Changes wait for a yes",
+      "publishAsked": "Waits for a yes",
+      "unpublishAsked": "Taking offline waits for a yes",
+      "removeAsked": "Removal waits for a yes",
+      "endsOn": "Until {date}",
+      "notPublished": "Not published",
+      "changeStopped": "Change did not take effect",
+      "expired": "Ended {date}",
+      "yesFor": "Yes for {when}",
+      "changesName": "Changes"
     },
     "quick": {
       "nothingForYou": "There are no tasks for you here yet. Ask the person who invited you for the rights you need.",
@@ -471,11 +483,11 @@
       "nothingNow": "Nothing entered right now.",
       "removeNamed": "Remove {title}",
       "allIn": "See all in “{brick}”",
-      "showExpired": "Show expired ({count})",
-      "waiting": "Waiting for approval, sent {when}.",
-      "rejected": "Not approved: “{reason}”",
+      "showExpired": "Show ended ({count})",
+      "waiting": "Waits for a yes, sent {when}.",
+      "rejected": "The answer was no: “{reason}”",
       "fix": "Fix it",
-      "toReview": "{count, plural, one {# change} other {# changes}} to review",
+      "toReview": "{count, plural, one {# change waits} other {# changes wait}} for your yes",
       "drafts": {
         "heading": "Not saved yet",
         "titled": "“{title}” · {time}",
@@ -673,14 +685,14 @@
       "noneYet": "None yet.",
       "revokedAt": ", revoked {when}",
       "revokeConfirm": "“{label}” cannot make any changes after that.",
-      "reviewOn": "Changes wait for approval.",
-      "reviewOff": "Changes go online without approval.",
-      "reviewLikeYou": "What waits for approval when you do it waits here too. Everything else goes online without approval.",
+      "reviewOn": "Changes wait for a yes.",
+      "reviewOff": "Changes go online without a yes.",
+      "reviewLikeYou": "What waits for a yes when you do it waits here too. Everything else goes online without a yes.",
       "how": {
         "title": "How it works",
         "tasks": "Your assistant may do exactly what you may do here, nothing more.",
         "history": "Every change appears in History, marked “via AI”, and can be undone.",
-        "review": "If a change needs approval, it waits in Review, just like your own changes.",
+        "review": "If a change needs a yes, it waits in Review, just like your own changes.",
         "assistants": "Works with assistants that support MCP, for example Claude, ChatGPT or Cursor."
       }
     },
@@ -757,6 +769,15 @@
       "goesLive": "Goes live {date}",
       "all": "All drafts in Content",
       "changesSince": "Unpublished changes since {date}"
+    },
+    "action": {
+      "publish": "Publish the changes",
+      "day": "Change the day",
+      "look": "Look at it",
+      "withdraw": "Take the request back",
+      "fix": "Fix it",
+      "named": "{action}: {title}",
+      "days": "Change the days"
     }
   },
   "editor": {
@@ -1101,9 +1122,9 @@
     "undone": "Undone.",
     "pictureBackFromTrash": "The picture “{name}” was in the Files trash and is back.",
     "published": "Published.",
-    "scheduled": "Scheduled: online from {time}.",
-    "unpublished": "Unpublished. Not on the website in about a minute.",
-    "scheduleCleared": "Schedule removed. The entry stays a draft.",
+    "scheduled": "Planned for {time}.",
+    "unpublished": "Taken offline. Not on the website in about a minute.",
+    "scheduleCleared": "A draft again.",
     "created": "Created.",
     "removed": "Now in the trash.",
     "removedNamed": "“{title}” is now in the trash.",
@@ -1135,7 +1156,7 @@
     "changesSaved": "Saved. Not on the website yet: publish the changes when they are ready.",
     "savedLikeLive": "Saved. It matches the version on the website again.",
     "changesPublished": "Changes published.",
-    "changesScheduled": "Scheduled: changes online from {time}.",
+    "changesScheduled": "Changes from {time}.",
     "changesDiscarded": "Changes discarded. The version on the website applies again."
   },
   "review": {
@@ -1144,19 +1165,19 @@
     "empty": "Nothing waits for your decision.",
     "releases": "Releases",
     "plannedAt": "planned for {time}",
-    "approveRelease": "Approve release",
-    "releaseBlocked": "A change in this release no longer fits, so the release cannot go online. Remove it from the release, then approve again.",
+    "approveRelease": "Say yes to the release",
+    "releaseBlocked": "A change in this release no longer fits, so the release cannot go online. Remove it from the release, then say yes again.",
     "removeFromRelease": "Remove from release",
-    "releaseApproved": "Release approved. On the website in about a minute.",
-    "approve": "Approve",
-    "reject": "Reject…",
-    "rejectConfirm": "Reject",
-    "reason": "Why? The author sees this.",
-    "mine": "You proposed this",
+    "releaseApproved": "Yes to the release. On the website in about a minute.",
+    "approve": "Say yes",
+    "reject": "Say no…",
+    "rejectConfirm": "Say no",
+    "reason": "Why? The person who asked sees this.",
+    "mine": "Your request",
     "stale": "No longer fits",
-    "approved": "Approved.",
-    "rejected": "Rejected.",
-    "sent": "Sent for approval. The owner decides.",
+    "approved": "Said yes.",
+    "rejected": "Said no.",
+    "sent": "Sent. It waits for a yes from the owner.",
     "diff": {
       "before": "Before",
       "after": "After",
@@ -1165,11 +1186,11 @@
     },
     "countOne": "1 change waits for you.",
     "countMany": "{count} changes wait for you.",
-    "emptyHint": "When someone on your team or an AI assistant proposes a change, it shows up here, oldest first.",
+    "emptyHint": "When someone on your team or an AI assistant asks for a change, it shows up here, oldest first.",
     "queue": "Changes to review",
     "openEntry": "Open entry",
-    "gone": "This change was already decided or withdrawn.",
-    "onlyReject": "It no longer fits, so it can only be rejected."
+    "gone": "This request was already answered or taken back.",
+    "onlyReject": "It no longer fits, so the only answer is no."
   },
   "history": {
     "filter": {
@@ -1191,12 +1212,12 @@
     "revertChanges": "This changes:",
     "reverted": "Went back to the earlier version.",
     "alreadyThere": "This is already the current version.",
-    "waiting": "Waiting for approval",
-    "withdraw": "Withdraw",
-    "withdrawn": "Withdrawn.",
-    "notApproved": "Not approved",
-    "rejectedBy": "{who} rejected it: “{reason}”",
-    "rejectedByYou": "You rejected it: “{reason}”",
+    "waiting": "Waits for a yes",
+    "withdraw": "Take the request back",
+    "withdrawn": "Request taken back.",
+    "notApproved": "The answer was no",
+    "rejectedBy": "{who} said no: “{reason}”",
+    "rejectedByYou": "You said no: “{reason}”",
     "notLive": "Did not go live",
     "notLiveBecause": "Planned for {when}. {reason}",
     "undoBlocked": {
@@ -1206,7 +1227,7 @@
     },
     "loadFailed": "History could not be loaded. Please reload the page.",
     "fix": "Fix it",
-    "approval": "Approval: {who}",
+    "approval": "Yes: {who}",
     "today": "Today",
     "yesterday": "Yesterday",
     "more": "More actions",
@@ -1248,7 +1269,7 @@
     "duplicate": {
       "menu": "Duplicate",
       "done": "Copy created as a draft.",
-      "sent": "Sent for approval."
+      "sent": "Sent. It waits for a yes."
     },
     "history": {
       "ofEntry": "History of this entry"
@@ -1433,7 +1454,7 @@
     "takenThis": "{name} has just entered this week.",
     "takenNext": "{name} has just entered next week.",
     "published": "The week of {days} is published.",
-    "sent": "The week of {days} is sent for approval. The owner decides.",
+    "sent": "The week of {days} is sent and waits for a yes. The owner decides.",
     "thisMissing": "This week is still missing.",
     "thisOnline": "This week is online.",
     "thisNotOnline": "This week is entered, but not online yet.",
@@ -1446,7 +1467,7 @@
     "removedThis": "{name} has removed this week’s entry.",
     "removedNext": "{name} has removed next week’s entry.",
     "enterAgain": "Enter it again",
-    "pending": "Waiting for approval, sent {when}. If you send again, it replaces your proposal.",
+    "pending": "Waits for a yes, sent {when}. If you send again, it replaces your request.",
     "turned": "The week has changed. You typed these for the week of {days}, not for the new one.",
     "takeOver": "Take them over to the new week",
     "pick": "Which week?",
@@ -1475,7 +1496,7 @@
       "label": "On the website"
     },
     "nothingOnline": "Nothing on the website right now.",
-    "rejectedNote": "{line} · Not approved, see above."
+    "rejectedNote": "{line} · The answer was no, see above."
   },
   "connect": {
     "title": "Connect a website",

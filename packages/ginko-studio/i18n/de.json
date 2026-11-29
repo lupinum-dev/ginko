@@ -157,10 +157,10 @@
     "readOnlyOthers": "Diesen Eintrag kannst du nicht ändern: Hier änderst du nur Einträge, die du selbst angelegt hast. Muss hier etwas geändert werden, frag die Person, die dich eingeladen hat.",
     "status": {
       "online": "Online",
-      "onlineFrom": "Online ab {when}",
+      "onlineFrom": "Geplant für {when}",
       "draft": "Entwurf",
-      "changes": "Unveröffentlichte Änderungen",
-      "changesFrom": "Änderungen online ab {when}"
+      "changes": "Änderungen nicht veröffentlicht",
+      "changesFrom": "Änderungen ab {when}"
     },
     "save": {
       "waiting": "Wartet auf Verbindung …",
@@ -200,16 +200,16 @@
     },
     "publish": {
       "open": "Veröffentlichen …",
-      "changeSchedule": "Zeitplan ändern …",
+      "changeSchedule": "Plan ändern …",
       "whenOnline": "Wann soll „{title}“ online gehen?",
       "whenOnlineUntitled": "Wann soll der Eintrag online gehen?",
       "now": "Jetzt",
-      "later": "Online ab …",
+      "later": "An einem Tag …",
       "dateTime": "Datum und Uhrzeit",
       "siteZone": "Uhrzeit der Website ({zone}), nicht die deines Geräts.",
       "publishNow": "Jetzt veröffentlichen",
       "schedule": "Planen",
-      "clearSchedule": "Zeitplan aufheben",
+      "clearSchedule": "Plan aufheben",
       "futureTime": "Bitte einen Zeitpunkt in der Zukunft wählen.",
       "timeTwice": "Diese Uhrzeit gibt es an diesem Tag zweimal, weil die Uhr zurückgestellt wird. Welche ist gemeint?",
       "timeTwiceFirst": "Das erste Mal ({time})",
@@ -224,7 +224,7 @@
       "laterDay": "Ab einem späteren Tag"
     },
     "unpublish": {
-      "button": "Zurückziehen",
+      "button": "Offline nehmen",
       "warning": "„{title}“ verschwindet von der Website und wird wieder ein Entwurf."
     },
     "preview": {
@@ -299,10 +299,10 @@
       "near": "Dieser Eintrag belegt {used} von {limit}.",
       "over": "Dieser Eintrag ist zu groß: {used} von {limit}. Kürze ihn um etwa {over}, dann lässt er sich speichern."
     },
-    "pending": "Wartet auf Freigabe, eingereicht {when}. Wenn du speicherst, ersetzt das deinen Vorschlag.",
-    "pendingStale": "Dein Vorschlag (eingereicht {when}) passt nicht mehr: Inzwischen hat jemand das geändert. Hier siehst du den aktuellen Stand.",
-    "pendingSame": "Wartet auf Freigabe, eingereicht {when}. Deine Eingaben sind wieder wie auf der Website: Um den Vorschlag zu verwerfen, zieh ihn zurück.",
-    "reopenProposal": "Deinen Vorschlag wieder öffnen",
+    "pending": "Wartet auf ein Ja, gesendet {when}. Wenn du speicherst, ersetzt das deine Anfrage.",
+    "pendingStale": "Deine Anfrage (gesendet {when}) passt nicht mehr: Inzwischen hat jemand das geändert. Hier siehst du den aktuellen Stand.",
+    "pendingSame": "Wartet auf ein Ja, gesendet {when}. Deine Eingaben sind wieder wie auf der Website: Um die Anfrage zu verwerfen, nimm sie zurück.",
+    "reopenProposal": "Deine Anfrage wieder öffnen",
     "shrunk": {
       "text": "„{field}“ ist viel kürzer als vorher: {after} statt {before} Zeichen.",
       "files": "{count, plural, one {# Datei} other {# Dateien}} weniger."
@@ -458,12 +458,24 @@
     },
     "status": {
       "draft": "Entwurf",
-      "onlineFrom": "Online ab {when}",
-      "expired": "abgelaufen am {date}",
-      "ended": "vorbei",
+      "ended": "Vorbei",
       "until": "bis {date}",
       "untilToday": "bis heute",
-      "noEnd": "ohne Ablauf"
+      "noEnd": "ohne Ablauf",
+      "online": "Online",
+      "planned": "Geplant für {when}",
+      "changes": "Änderungen nicht veröffentlicht",
+      "changesFrom": "Änderungen ab {when}",
+      "changesAsked": "Änderungen warten auf ein Ja",
+      "publishAsked": "Wartet auf ein Ja",
+      "unpublishAsked": "Offline nehmen wartet auf ein Ja",
+      "removeAsked": "Entfernen wartet auf ein Ja",
+      "endsOn": "Bis {date}",
+      "notPublished": "Nicht veröffentlicht",
+      "changeStopped": "Änderung nicht übernommen",
+      "expired": "Beendet am {date}",
+      "yesFor": "Ja für {when}",
+      "changesName": "Änderungen"
     },
     "quick": {
       "nothingForYou": "Für dich gibt es hier noch keine Aufgaben. Frag die Person, die dich eingeladen hat, nach den passenden Rechten.",
@@ -471,11 +483,11 @@
       "nothingNow": "Gerade nichts eingetragen.",
       "removeNamed": "{title} entfernen",
       "allIn": "Alle in „{brick}“ ansehen",
-      "showExpired": "Abgelaufene anzeigen ({count})",
-      "waiting": "Wartet auf Freigabe, eingereicht {when}.",
-      "rejected": "Nicht freigegeben: „{reason}“",
+      "showExpired": "Beendete anzeigen ({count})",
+      "waiting": "Wartet auf ein Ja, gesendet {when}.",
+      "rejected": "Die Antwort war Nein: „{reason}“",
       "fix": "Korrigieren",
-      "toReview": "{count, plural, one {# Änderung wartet} other {# Änderungen warten}} auf Freigabe",
+      "toReview": "{count, plural, one {# Änderung wartet} other {# Änderungen warten}} auf dein Ja",
       "drafts": {
         "heading": "Noch nicht gespeichert",
         "titled": "„{title}“ · {time}",
@@ -633,8 +645,8 @@
       "memberRemoved": "{email} hat keinen Zugang mehr.",
       "openInvites": "Offene Einladungen",
       "validUntil": "gültig bis {date}",
-      "revokeInvite": "Zurückziehen",
-      "inviteRevoked": "Einladung an {email} zurückgezogen.",
+      "revokeInvite": "Einladung zurücknehmen",
+      "inviteRevoked": "Einladung an {email} zurückgenommen.",
       "invite": "Einladen",
       "role": "Rolle",
       "roleHelp": {
@@ -673,14 +685,14 @@
       "noneYet": "Noch keiner.",
       "revokedAt": ", widerrufen {when}",
       "revokeConfirm": "„{label}“ kann danach nichts mehr ändern.",
-      "reviewOn": "Änderungen warten auf Freigabe.",
-      "reviewOff": "Änderungen gehen ohne Freigabe online.",
-      "reviewLikeYou": "Was bei dir auf Freigabe wartet, wartet auch hier. Alles andere geht ohne Freigabe online.",
+      "reviewOn": "Änderungen warten auf ein Ja.",
+      "reviewOff": "Änderungen gehen ohne Ja online.",
+      "reviewLikeYou": "Was bei dir auf ein Ja wartet, wartet auch hier. Alles andere geht ohne Ja online.",
       "how": {
         "title": "So funktioniert es",
         "tasks": "Dein Assistent darf genau das, was du hier darfst, nicht mehr.",
         "history": "Jede Änderung steht im Verlauf, markiert mit „über KI“, und lässt sich rückgängig machen.",
-        "review": "Braucht eine Änderung eine Freigabe, wartet sie unter Prüfen, wie deine eigenen.",
+        "review": "Braucht eine Änderung ein Ja, wartet sie unter Prüfen, wie deine eigenen.",
         "assistants": "Funktioniert mit Assistenten, die MCP unterstützen, zum Beispiel Claude, ChatGPT oder Cursor."
       }
     },
@@ -757,6 +769,15 @@
       "goesLive": "Geht online {date}",
       "all": "Alle Entwürfe in Inhalte",
       "changesSince": "Unveröffentlichte Änderungen seit {date}"
+    },
+    "action": {
+      "publish": "Änderungen veröffentlichen",
+      "day": "Tag ändern",
+      "look": "Ansehen",
+      "withdraw": "Anfrage zurücknehmen",
+      "fix": "Beheben",
+      "named": "{action}: {title}",
+      "days": "Tage ändern"
     }
   },
   "editor": {
@@ -1101,9 +1122,9 @@
     "undone": "Rückgängig gemacht.",
     "pictureBackFromTrash": "Das Bild „{name}“ war im Papierkorb der Dateibibliothek und ist wieder da.",
     "published": "Veröffentlicht.",
-    "scheduled": "Geplant: online ab {time}.",
-    "unpublished": "Zurückgezogen. In etwa einer Minute nicht mehr auf der Website.",
-    "scheduleCleared": "Zeitplan aufgehoben. Der Eintrag bleibt ein Entwurf.",
+    "scheduled": "Geplant für {time}.",
+    "unpublished": "Offline genommen. In etwa einer Minute nicht mehr auf der Website.",
+    "scheduleCleared": "Wieder ein Entwurf.",
     "created": "Angelegt.",
     "removed": "Liegt jetzt im Papierkorb.",
     "removedNamed": "„{title}“ liegt jetzt im Papierkorb.",
@@ -1135,7 +1156,7 @@
     "changesSaved": "Gespeichert. Noch nicht auf der Website: Veröffentliche die Änderungen, wenn sie fertig sind.",
     "savedLikeLive": "Gespeichert. Es gleicht wieder der Fassung auf der Website.",
     "changesPublished": "Änderungen veröffentlicht.",
-    "changesScheduled": "Geplant: Änderungen online ab {time}.",
+    "changesScheduled": "Änderungen ab {time}.",
     "changesDiscarded": "Änderungen verworfen. Es gilt wieder die Fassung auf der Website."
   },
   "review": {
@@ -1144,19 +1165,19 @@
     "empty": "Nichts wartet auf deine Entscheidung.",
     "releases": "Releases",
     "plannedAt": "geplant für {time}",
-    "approveRelease": "Release freigeben",
-    "releaseBlocked": "Eine Änderung in diesem Release passt nicht mehr, deshalb kann es nicht online gehen. Nimm sie aus dem Release und gib es dann erneut frei.",
+    "approveRelease": "Ja zum Release",
+    "releaseBlocked": "Eine Änderung in diesem Release passt nicht mehr, deshalb kann es nicht online gehen. Nimm sie aus dem Release und sag dann erneut Ja.",
     "removeFromRelease": "Aus Release nehmen",
-    "releaseApproved": "Release freigegeben. Auf der Website in etwa einer Minute.",
-    "approve": "Freigeben",
-    "reject": "Ablehnen…",
-    "rejectConfirm": "Ablehnen",
-    "reason": "Warum? Das sieht, wer die Änderung vorgeschlagen hat.",
-    "mine": "Du hast das vorgeschlagen",
+    "releaseApproved": "Ja zum Release. Auf der Website in etwa einer Minute.",
+    "approve": "Ja sagen",
+    "reject": "Nein sagen…",
+    "rejectConfirm": "Nein sagen",
+    "reason": "Warum? Das sieht, wer die Änderung angefragt hat.",
+    "mine": "Deine Anfrage",
     "stale": "Passt nicht mehr",
-    "approved": "Freigegeben.",
-    "rejected": "Abgelehnt.",
-    "sent": "Zur Freigabe gesendet. Die Inhaberin oder der Inhaber entscheidet.",
+    "approved": "Ja gesagt.",
+    "rejected": "Nein gesagt.",
+    "sent": "Gesendet. Es wartet auf ein Ja der Inhaberin oder des Inhabers.",
     "diff": {
       "before": "Vorher",
       "after": "Nachher",
@@ -1165,11 +1186,11 @@
     },
     "countOne": "1 Änderung wartet auf dich.",
     "countMany": "{count} Änderungen warten auf dich.",
-    "emptyHint": "Wenn jemand aus deinem Team oder eine KI eine Änderung vorschlägt, steht sie hier, die älteste zuerst.",
+    "emptyHint": "Wenn jemand aus deinem Team oder eine KI eine Änderung anfragt, steht sie hier, die älteste zuerst.",
     "queue": "Änderungen zum Prüfen",
     "openEntry": "Eintrag öffnen",
-    "gone": "Über diese Änderung wurde schon entschieden, oder sie wurde zurückgezogen.",
-    "onlyReject": "Sie passt nicht mehr, deshalb kann sie nur abgelehnt werden."
+    "gone": "Diese Anfrage wurde schon beantwortet oder zurückgenommen.",
+    "onlyReject": "Sie passt nicht mehr, deshalb geht nur noch Nein."
   },
   "history": {
     "filter": {
@@ -1191,12 +1212,12 @@
     "revertChanges": "Das ändert sich:",
     "reverted": "Zur früheren Version zurückgegangen.",
     "alreadyThere": "Das ist schon der aktuelle Stand.",
-    "waiting": "Wartet auf Freigabe",
-    "withdraw": "Zurückziehen",
-    "withdrawn": "Zurückgezogen.",
-    "notApproved": "Nicht freigegeben",
-    "rejectedBy": "{who} hat abgelehnt: „{reason}“",
-    "rejectedByYou": "Du hast abgelehnt: „{reason}“",
+    "waiting": "Wartet auf ein Ja",
+    "withdraw": "Anfrage zurücknehmen",
+    "withdrawn": "Anfrage zurückgenommen.",
+    "notApproved": "Die Antwort war Nein",
+    "rejectedBy": "{who} hat Nein gesagt: „{reason}“",
+    "rejectedByYou": "Du hast Nein gesagt: „{reason}“",
     "notLive": "Nicht live gegangen",
     "notLiveBecause": "Geplant für {when}. {reason}",
     "undoBlocked": {
@@ -1206,7 +1227,7 @@
     },
     "loadFailed": "Der Verlauf konnte nicht geladen werden. Bitte die Seite neu laden.",
     "fix": "Korrigieren",
-    "approval": "Freigabe: {who}",
+    "approval": "Ja: {who}",
     "today": "Heute",
     "yesterday": "Gestern",
     "more": "Weitere Aktionen",
@@ -1248,7 +1269,7 @@
     "duplicate": {
       "menu": "Duplizieren",
       "done": "Kopie als Entwurf angelegt.",
-      "sent": "Zur Freigabe gesendet."
+      "sent": "Gesendet. Es wartet auf ein Ja."
     },
     "history": {
       "ofEntry": "Verlauf dieses Eintrags"
@@ -1433,7 +1454,7 @@
     "takenThis": "{name} hat diese Woche gerade eingetragen.",
     "takenNext": "{name} hat nächste Woche gerade eingetragen.",
     "published": "Die Woche vom {days} ist veröffentlicht.",
-    "sent": "Die Woche vom {days} ist zur Freigabe gesendet. Die Inhaberin oder der Inhaber entscheidet.",
+    "sent": "Die Woche vom {days} ist gesendet und wartet auf ein Ja. Die Inhaberin oder der Inhaber entscheidet.",
     "thisMissing": "Diese Woche fehlt noch.",
     "thisOnline": "Diese Woche ist online.",
     "thisNotOnline": "Diese Woche ist eingetragen, aber noch nicht online.",
@@ -1446,7 +1467,7 @@
     "removedThis": "{name} hat den Eintrag dieser Woche entfernt.",
     "removedNext": "{name} hat den Eintrag der nächsten Woche entfernt.",
     "enterAgain": "Neu eintragen",
-    "pending": "Wartet auf Freigabe, gesendet {when}. Wenn du wieder sendest, ersetzt das deinen Vorschlag.",
+    "pending": "Wartet auf ein Ja, gesendet {when}. Wenn du wieder sendest, ersetzt das deine Anfrage.",
     "turned": "Die Woche hat gewechselt. Diese Eingaben waren für die Woche vom {days} gedacht.",
     "takeOver": "Für die neue Woche übernehmen",
     "pick": "Für welche Woche?",
@@ -1475,7 +1496,7 @@
       "label": "Auf der Website"
     },
     "nothingOnline": "Gerade nichts auf der Website.",
-    "rejectedNote": "{line} · Nicht freigegeben, siehe oben."
+    "rejectedNote": "{line} · Die Antwort war Nein, siehe oben."
   },
   "connect": {
     "title": "Website verbinden",

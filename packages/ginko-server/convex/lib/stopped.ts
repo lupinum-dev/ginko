@@ -63,9 +63,12 @@ type Stopped = Pick<Doc<'entries'>, 'brick'> & { stopped: NonNullable<Doc<'entri
 export function stoppedLines(schema: Schema, entry: Stopped): { title: HistoryMsg; cause: HistoryMsg } {
   return {
     title: msg('stopped.title', { title: entry.title }),
-    cause: causeOf(schema, entry.brick, entry.stopped.reason, 'cause', 'plan'),
+    cause: stopCause(schema, entry.brick, entry.stopped.reason),
   }
 }
+
+/** Why a plan stopped, as its own sentence: the cause line of Today's row, and the notice of the entry's editor (R15). */
+export const stopCause = (schema: Schema, brickKey: string, reason: StopReason) => causeOf(schema, brickKey, reason, 'cause', 'plan')
 
 /** A dated change that did not take effect on its day (D127), with its entry's title and the first minute of its day. */
 type StoppedChange = { brick: string; title: string; day: number; fields: string[]; reason: StopReason }

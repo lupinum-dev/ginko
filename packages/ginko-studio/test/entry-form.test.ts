@@ -467,7 +467,7 @@ describe('TaskSheet', () => {
   test('with an open own proposal the sheet starts from it and says it waits for approval', async () => {
     const sheet = await dishSheet({ 'proposals.ownFor': ownProposal() })
     expect(nameOf(sheet)).toBe('Wiener Schnitzel mit Salat')
-    expect(sheet.get('[data-test="own-proposal"]').text()).toBe('Wartet auf Freigabe, eingereicht 12.10.2026, 10:00. Wenn du speicherst, ersetzt das deinen Vorschlag.Zurückziehen')
+    expect(sheet.get('[data-test="own-proposal"]').text()).toBe('Wartet auf ein Ja, gesendet 12.10.2026, 10:00. Wenn du speicherst, ersetzt das deine Anfrage.Anfrage zurücknehmen')
     sheet.unmount()
   })
 
@@ -498,10 +498,10 @@ describe('TaskSheet', () => {
 
   // Wrong behaviour caught: with the input set back to the website's values, the banner still promised that Speichern
   // replaces the proposal, but Speichern had nothing to send and the proposal stayed.
-  test('input set back to the stored values points to Zurückziehen', async () => {
+  test('input set back to the stored values points to Anfrage zurücknehmen', async () => {
     const sheet = await dishSheet({ 'proposals.ownFor': ownProposal() })
     await sheet.get('#f-name').setValue('Wiener Schnitzel')
-    expect(sheet.get('[data-test="own-proposal"]').text()).toBe('Wartet auf Freigabe, eingereicht 12.10.2026, 10:00. Deine Eingaben sind wieder wie auf der Website: Um den Vorschlag zu verwerfen, zieh ihn zurück.Zurückziehen')
+    expect(sheet.get('[data-test="own-proposal"]').text()).toBe('Wartet auf ein Ja, gesendet 12.10.2026, 10:00. Deine Eingaben sind wieder wie auf der Website: Um die Anfrage zu verwerfen, nimm sie zurück.Anfrage zurücknehmen')
     sheet.unmount()
   })
 
@@ -510,7 +510,7 @@ describe('TaskSheet', () => {
   test('an open own proposal that no longer fits: the sheet starts from the stored values and says why', async () => {
     const sheet = await dishSheet({ 'proposals.ownFor': ownProposal({ fits: false }) })
     expect(nameOf(sheet)).toBe('Wiener Schnitzel')
-    expect(sheet.get('[data-test="own-proposal"]').text()).toBe('Dein Vorschlag (eingereicht 12.10.2026, 10:00) passt nicht mehr: Inzwischen hat jemand das geändert. Hier siehst du den aktuellen Stand.Zurückziehen')
+    expect(sheet.get('[data-test="own-proposal"]').text()).toBe('Deine Anfrage (gesendet 12.10.2026, 10:00) passt nicht mehr: Inzwischen hat jemand das geändert. Hier siehst du den aktuellen Stand.Anfrage zurücknehmen')
     sheet.unmount()
   })
 
@@ -519,8 +519,8 @@ describe('TaskSheet', () => {
     const rejected = ownProposal({ status: 'rejected', decidedAt: Date.UTC(2026, 9, 12, 9), decidedBy: { kind: 'member' }, reason: 'Bitte mit Preis.' })
     const sheet = await dishSheet({ 'proposals.ownFor': rejected })
     expect(nameOf(sheet)).toBe('Wiener Schnitzel')
-    expect(sheet.get('[data-test="own-proposal"]').text()).toContain('Ein Mitglied hat abgelehnt: „Bitte mit Preis.“')
-    await sheet.findAll('button').find((b) => b.text() === 'Deinen Vorschlag wieder öffnen')!.trigger('click')
+    expect(sheet.get('[data-test="own-proposal"]').text()).toContain('Ein Mitglied hat Nein gesagt: „Bitte mit Preis.“')
+    await sheet.findAll('button').find((b) => b.text() === 'Deine Anfrage wieder öffnen')!.trigger('click')
     expect(nameOf(sheet)).toBe('Wiener Schnitzel mit Salat')
     sheet.unmount()
 
@@ -535,9 +535,9 @@ describe('TaskSheet', () => {
     const offered = (sheet: Awaited<ReturnType<typeof sheetOf>>, label: string) => sheet.findAll('button').some((b) => b.text() === label)
     const rejected = ownProposal({ status: 'rejected', decidedAt: Date.UTC(2026, 9, 12, 9), decidedBy: { kind: 'member' }, reason: 'Bitte mit Preis.' })
     const sheet = await dishSheet({ 'proposals.ownFor': rejected })
-    expect(offered(sheet, 'Deinen Vorschlag wieder öffnen')).toBe(true)
+    expect(offered(sheet, 'Deine Anfrage wieder öffnen')).toBe(true)
     await sheet.get('#f-name').setValue('Schnitzel')
-    expect(offered(sheet, 'Deinen Vorschlag wieder öffnen')).toBe(false)
+    expect(offered(sheet, 'Deine Anfrage wieder öffnen')).toBe(false)
     sheet.unmount()
   })
 
@@ -606,7 +606,7 @@ describe('TaskSheet', () => {
       const own = { ...ownProposal(), task: 'lunch.thisWeek', fields: { note: { de: 'Mit Salat' } } }
       const sheet = await periodSheet({ approval: true, answers: { 'proposals.ownFor': own } })
       expect([noteOf(sheet), sheet.find('[data-test="period-copied"]').exists(), sheet.get('[data-test="own-proposal"]').text(), sheet.get('#sheet-primary').text()]).toEqual([
-        'Mit Salat', false, 'Wartet auf Freigabe, gesendet 12.10.2026, 10:00. Wenn du wieder sendest, ersetzt das deinen Vorschlag.Zurückziehen', 'Für diese Woche zur Prüfung senden',
+        'Mit Salat', false, 'Wartet auf ein Ja, gesendet 12.10.2026, 10:00. Wenn du wieder sendest, ersetzt das deine Anfrage.Anfrage zurücknehmen', 'Für diese Woche zur Prüfung senden',
       ])
       await press(sheet)
       expect(calls).toEqual([['period', { task: 'lunch.thisWeek', period: '2026-11-30', fields: expect.objectContaining({ note: { de: 'Mit Salat' } }), seen: null }]])

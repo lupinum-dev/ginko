@@ -12,6 +12,7 @@ import { draftSlugs, formatDay, hasTranslation, hidesUntranslated, languageName,
 import { COVERED, coveredHint, type DatedRow } from '../utils/datedLines'
 import { shownLabel } from '../utils/labels'
 import { msToZoned, scheduleProblem, whenText } from '../utils/when'
+import { useTextOf } from '../composables/useTextOf'
 import { sizeText } from '../utils/size'
 import { isModKey } from '../utils/keys'
 import { shrunkHint, shrunkTexts } from '../utils/shrunk'
@@ -35,6 +36,7 @@ import DatedNotices from './DatedNotices.vue'
 import LanguageSwitch from './LanguageSwitch.vue'
 import SplitHandle from './SplitHandle.vue'
 import { rememberEntry } from '../composables/useRecentEntries'
+import { rowView } from '../utils/rowView'
 import EntryFields from './EntryFields.vue'
 import { groupFields, type FieldGroup } from '../utils/groups'
 import { refDebounced, useElementSize, useMediaQuery } from '@vueuse/core'
@@ -165,7 +167,7 @@ const today = useToday(() => props.schema.timeZone)
 const free = useFreePeriods({ site: () => props.site.slug, schema: () => props.schema, key: () => props.brickKey, today: () => today.value })
 const freeStart = () => (repeats.value && free.value?.[0] ? { [repeats.value.start]: free.value[0].start } : {})
 /** "Diese Woche, 23. bis 29. Nov." for the choice of a new entry. */
-const pickText = (p: FreePeriod) => t(p.which === 'current' ? 'period.pickThis' : 'period.pickNext', { days: periodDays(p, uiLocale.value) })
+const pickText = (p: FreePeriod) => t(p.which === 'current' ? 'period.pickThis' : 'period.pickNext', { days: periodDays(p, uiLocale.value, today.value) })
 function start() {
   form.load(props.entry ? { ...props.entry.data } : { ...defaultsFor(fields.value, props.schema.week), ...prefilled.value, ...freeStart() })
 }
@@ -286,7 +288,7 @@ const readOnlyNote = computed(() => props.tasks?.held?.some((task) => task.kind 
 const title = computed(() => {
   if (props.brick.kind === 'single') return shown(props.brick.label)
   const period = props.entry && repeats.value ? entryPeriod(repeats.value, props.schema.week, props.entry.data as Record<string, unknown>) : undefined
-  if (period) return t('period.week', { days: periodDays(period, uiLocale.value) })
+  if (period) return t('period.week', { days: periodDays(period, uiLocale.value, today.value) })
   if (props.entry) return titleOf(props.brick, props.entry.data, main.value)
   return createTask.value ? shown(createTask.value.label) : t('entry.newIn', { brick: shown(props.brick.label) })
 })
@@ -348,25 +350,47 @@ const isDraft = computed(() => (props.entry ? statusOf(props.brick, { data: prop
  */
 const pending = computed(() => (state.value === 'live' ? props.entry?.pending : undefined))
 const keepsChanges = computed(() => !!props.entry && state.value === 'live')
+/**
+ * A plan that did not go online (D103, R15): when it was planned and why it stopped, in the Studio's language (the
+ * server sends the cause as a catalog message). Only a draft has one; publishing or planning again clears it.
+ */
+const textOfMsg = useTextOf(() => ({ timeZone: props.schema.timeZone, main: props.schema.locales[0] }))
+const stoppedLine = computed(() => {
+  const stopped = state.value === 'draft' ? props.entry?.stopped : undefined
+  if (!stopped) return ''
+  const reason = stopped.cause ? textOfMsg(stopped.cause, '') : ''
+  return t('history.notLiveBecause', { when: whenText(stopped.at, timeZone.value, format), reason }).trim()
+})
 /** The planned time of a scheduled draft (an online entry's changes take a day instead, D130). */
 const scheduledAt = computed(() => (state.value === 'live' ? undefined : props.entry?.publishAt))
-/** The first change waiting for a later day (D125): the badge names its day, the notices above the form say the rest. */
-const nextChange = computed(() => {
-  const next = props.entry && state.value === 'live' ? statusOf(props.brick, { data: props.entry.data, state: 'live', ...(props.entry.changes ? { changes: props.entry.changes } : {}) }, todayIn(timeZone.value), props.schema.week).waiting.find((w) => w.kind === 'change') : undefined
-  return next?.kind === 'change' ? next : undefined
-})
 /** "Veröffentlichen …": a draft, or unpublished changes (saved, or typed and saved on the way). */
 const publishable = computed(() => isDraft.value || (keepsChanges.value && (!!pending.value || dirty.value)))
-const statusText = computed(() => {
-  if (!props.entry) return ''
-  if (pending.value) return t('entry.status.changes')
-  if (nextChange.value) return t('entry.status.changesFrom', { when: format.date(nextChange.value.from, { weekday: 'short', day: 'numeric', month: 'short' }) })
-  if (state.value === 'live') return t('entry.status.online')
-  return props.entry.publishAt
-    ? t('entry.status.onlineFrom', { when: whenText(props.entry.publishAt, timeZone.value, format) })
-    : t('entry.status.draft')
+/**
+ * The status badge: the same words as the entry's row (utils/rowView, D113), with its waiting requests (F3). A draft
+ * shows its first badge (its plan, stop or publish request stands in for "Entwurf"); an online entry shows the first
+ * thing that waits, except its end, which the form shows in its field.
+ */
+const entryStatus = computed(() => {
+  const e = props.entry
+  if (!e) return undefined
+  return statusOf(props.brick, {
+    data: e.data,
+    state: state.value,
+    ...(e.publishAt === undefined ? {} : { publishAt: e.publishAt }),
+    ...(pending.value ? { unpublished: { since: pending.value.since } } : {}),
+    ...(e.changes ? { changes: e.changes } : {}),
+    ...(e.stopped ? { stopped: e.stopped } : {}),
+    ...(e.requests ? { requests: e.requests } : {}),
+  }, today.value, props.schema.week)
 })
-const statusVariant = computed(() => (pending.value || (state.value !== 'live' && props.entry?.publishAt) ? 'warning' : state.value === 'live' ? 'success' : 'soft'))
+const status = computed(() => {
+  const st = entryStatus.value
+  if (!st) return undefined
+  const { badges } = rowView(st, { approver: false, timeZone: timeZone.value, today: today.value, repeats: !!repeats.value }, { t, format })
+  return st.now === 'draft' ? badges[0] : badges.find((b) => b.key !== 'now' && !b.key.startsWith('ends')) ?? badges[0]
+})
+const statusText = computed(() => status.value?.text ?? '')
+const statusVariant = computed(() => status.value?.tone ?? 'soft')
 /** The right column's status card: online, unpublished changes, draft or scheduled; a new entry starts as a draft. */
 const statusCard = computed(() => !!statusText.value || offlineable.value)
 const wideSide = useMediaQuery('(min-width: 1280px)')
@@ -401,15 +425,50 @@ const activeTab = ref('')
 watch(() => mainGroups.value, (list) => { if (!list.some((g) => g.id === activeTab.value)) activeTab.value = list[0]?.id ?? '' }, { immediate: true })
 // A fact's panel ("In Praxis ändern") opens the entry at one field (`?field=price`): its tab shows and it gets the focus.
 const wantedField = String(useRoute().query.field ?? '')
-onMounted(() => {
-  if (!wantedField || !Object.hasOwn(props.brick.fields, wantedField)) return
-  const group = mainGroups.value.find((g) => g.fields.some(([key]) => key === wantedField))
+function focusField(field: string) {
+  if (!Object.hasOwn(props.brick.fields, field)) return
+  const group = mainGroups.value.find((g) => g.fields.some(([key]) => key === field))
   if (tabbed.value && group) activeTab.value = group.id
   nextTick(() => {
-    const control = document.getElementById(`f-${wantedField}`)
+    const control = document.getElementById(`f-${field}`)
     control?.scrollIntoView({ block: 'center' })
     control?.focus({ preventScroll: true })
   })
+}
+onMounted(() => { if (wantedField) focusField(wantedField) })
+// The first action of a list row (`?do=`, R6): the editor opens the publish panel, or puts the focus where the person
+// acts: the notice of a change ("Tag ändern"), or what stopped. The notices load after the form, so the
+// focus waits for them (up to five seconds).
+const doRoute = useRoute()
+const wantedDo = String(doRoute.query.do ?? '')
+let doTimer: ReturnType<typeof setTimeout> | undefined
+function focusWhenShown(selector: string, left = 50) {
+  const target = document.querySelector<HTMLElement>(selector)
+  if (target) {
+    target.scrollIntoView({ block: 'center' })
+    target.focus({ preventScroll: true })
+  } else if (left > 0) doTimer = setTimeout(() => focusWhenShown(selector, left - 1), 100)
+}
+onBeforeUnmount(() => clearTimeout(doTimer))
+/**
+ * `?do=` does its one thing, then leaves the address (F8): a reload or Back does not do it again. "Tag ändern" aims at
+ * the day button of the change the badge names, never at a change that holds today nor at "Änderung aufheben". When
+ * nothing is left to do, nothing happens. A list has no end action (D144).
+ */
+function doneWithDo() {
+  const { do: _done, ...query } = doRoute.query
+  void useRouter().replace({ query })
+}
+onMounted(() => {
+  if (!wantedDo) return
+  const change = entryStatus.value?.waiting.find((w) => w.kind === 'change')
+  if (wantedDo === 'publish' || (wantedDo === 'day' && scheduledAt.value)) {
+    if (publishable.value) openPublish()
+  } else if (wantedDo === 'day' && change?.kind === 'change') {
+    const at = change.yearly ? `[data-yearly][data-from$="${change.from.slice(4)}"]` : `[data-from="${change.from}"]`
+    focusWhenShown(`[data-test="dated-notices"] [data-notice]${at}:not([data-stopped]):not([data-holds]) [id^="dated-day-"][id$="-open"]`)
+  } else if (wantedDo === 'fix') focusWhenShown('#entry-stopped, [data-test="dated-notices"] [data-notice][data-stopped] [id$="-open"]')
+  doneWithDo()
 })
 const groupHasIssue = (g: FieldGroup) => g.fields.some(([key]) => issues.value.some((i) => i.path === key || i.path.startsWith(`${key}.`)))
 // In another language, a tab whose fields miss a translation or hold an outdated one says so, like the language switch.
@@ -826,7 +885,11 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
           :may-restore="canRemove" :may-create="mayCreate"
           @restore="restoreRemoved" @save-as-new="saveAsNew" @discard="discardRemoved"
         />
-        <LocalDraftOffer v-if="localOffer" :saved-at="localOffer.savedAt" :planned-from="localOffer.from" :busy="busy" @restore="form.restoreLocal()" @discard="form.dropLocal()" />
+        <LocalDraftOffer v-if="localOffer" :saved-at="localOffer.savedAt" :planned-from="localOffer.from" :today="today" :busy="busy" @restore="form.restoreLocal()" @discard="form.dropLocal()" />
+        <div v-if="stoppedLine && !removed" id="entry-stopped" tabindex="-1" role="status" class="grid gap-1 rounded-md bg-warning/10 px-3 py-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/80">
+          <p class="font-semibold text-warning">{{ t('site.status.notPublished') }}</p>
+          <p class="text-sm text-warning [overflow-wrap:anywhere]">{{ stoppedLine }}</p>
+        </div>
         <DatedNotices v-if="entry && !removed" :site="site.slug" :entry="entry._id" :brick="brick" :main="main" :time-zone="timeZone" :currency="schema.currency" :task="tasks?.save" last-focus="entry-title" />
         <ConflictPanel
           v-if="conflict"

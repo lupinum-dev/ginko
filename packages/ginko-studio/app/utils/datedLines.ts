@@ -7,7 +7,7 @@ import type { Brick, Fields, Json, Locale } from '@lupinum/ginko'
 import { taskShape } from '@lupinum/ginko/internal'
 import { changesText, valuesText, type Data, type Task, type ValueWords } from './content'
 import { shownLabel } from './labels'
-import { dayMonth, shortDay } from './when'
+import { dayMonth, shortDay, yearlyDay } from './when'
 
 /** A change that waits or holds (stopped ones left out), as `datedChanges.list` gives it. */
 export interface DatedRow { id: string; from: string; until?: string; holds?: boolean; fields: readonly string[]; values: Data }
@@ -15,6 +15,13 @@ export interface DatedRow { id: string; from: string; until?: string; holds?: bo
 
 /** An exception's days and labels as `datedChanges.list` gives them (the days of its time of today). */
 export interface ExceptionNotice { from: string; until: string; holds?: boolean; yearly?: boolean; name?: string | null }
+
+/**
+ * Which words a waiting exception's days take: one day is named once ("am 24. Dez.", round N8), a yearly one says "jedes
+ * Jahr". The editor's notice and a list row's badge (rowView, without the values) both ask this.
+ */
+export const waitingKey = (c: { from: string; until: string; yearly?: boolean }) =>
+  c.yearly ? (c.from === c.until ? 'waitingYearlyOn' as const : 'waitingYearly' as const) : (c.from === c.until ? 'waitingOn' as const : 'waitingUntil' as const)
 
 /**
  * The notice of an exception, in the task sheet and the editor: its days and `changes`, while it holds what the website
@@ -30,10 +37,8 @@ export function exceptionText(c: ExceptionNotice, changes: string | null, normal
   const say = (key: 'waitingOn' | 'waitingUntil' | 'waitingYearly' | 'waitingYearlyOn' | 'holding' | 'holdingPlain', params: Record<string, string>) =>
     t(changes === null && key !== 'holdingPlain' ? `dated.days.${key}${named}` : `dated.${key}${named}`, params)
   if (!c.holds) {
-    // One day is named once: "am 24. Dez." (round N8).
-    const one = c.from === c.until
-    if (c.yearly) return say(one ? 'waitingYearlyOn' : 'waitingYearly', { day: dayMonth(c.from, words.format), until: dayMonth(c.until, words.format), changes: changes ?? '', name })
-    return say(one ? 'waitingOn' : 'waitingUntil', { day: shortDay(c.from, words.format), until: shortDay(c.until, words.format), changes: changes ?? '', name })
+    const day = (d: string) => (c.yearly ? yearlyDay(d, words.format) : shortDay(d, words.format))
+    return say(waitingKey(c), { day: day(c.from), until: day(c.until), changes: changes ?? '', name })
   }
   const text = say(normal || changes === null ? 'holding' : 'holdingPlain', { until: shortDay(c.until, words.format), changes: changes ?? '', name, normal: normal ?? '' })
   // A text that ends with a period gets no second one (round N8).

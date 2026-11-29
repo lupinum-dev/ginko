@@ -7,7 +7,7 @@ import { isConvexCallError, normalizeConvexError } from '@lupinum/better-convex-
 import type { InjectionKey } from 'vue'
 import type { Json } from '@lupinum/ginko'
 import { occurrence, todayIn, type Place } from '@lupinum/ginko/internal'
-import { dayMonth as dayMonthIn, dayWords, whenText } from '../utils/when'
+import { dayWords, whenText, yearlyDay as yearlyDayIn } from '../utils/when'
 import { periodDays } from '../utils/periods'
 import { translationNote } from '../utils/content'
 import { UploadError } from './useUpload'
@@ -132,7 +132,7 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
   /** "Samstag, 17. Oktober": the day a dated change or a week planned ahead starts on. */
   const dayText = (day: string) => dayWords(day, format)
   /** "1. Juni": a day of a change that comes back every year, without its year. */
-  const dayMonth = (day: string) => dayMonthIn(day, format)
+  const yearlyDay = (day: string) => yearlyDayIn(day, format)
   /** A change for one day (`from` = `until`) names that day, or "heute" in the site's zone (L13). */
   const oneDay = (from: string, timeZone: string | undefined) => timeZone !== undefined && from === todayIn(timeZone)
   /** A write that became a request (SPEC 17); `from`: it is a change for that day, which the message names (E5). */
@@ -240,7 +240,7 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
     try {
       await moveDated.mutate({ site: site.value, opId: opId(), task, change, from, ...(until === undefined ? {} : { until }) })
       show(until === undefined ? t('dated.moved', { day: dayText(from) })
-        : yearly ? t('dated.movedYearly', { day: dayMonth(from), until: dayMonth(until) })
+        : yearly ? t('dated.movedYearly', { day: yearlyDay(from), until: yearlyDay(until) })
         : t('dated.movedUntil', { day: dayText(from), until: dayText(until) }))
     } catch (error) {
       throw opErrorOf(error)
@@ -362,7 +362,7 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
           ...(args.yearly ? { yearly: args.yearly } : {}), ...(args.name === undefined ? {} : { name: args.name }),
         })
         // A change that comes back every year (slice 4) names its days without a year, and from when it shows.
-        const yearlyDays = args.yearly && args.from !== undefined && args.until !== undefined ? { day: dayMonth(args.from), until: dayMonth(args.until) } : undefined
+        const yearlyDays = args.yearly && args.from !== undefined && args.until !== undefined ? { day: yearlyDay(args.from), until: yearlyDay(args.until) } : undefined
         // One day is named once ("am 24. Dez.", round N8).
         const yearlyOne = args.from === args.until ? 'On' : ''
         // A change that needs a yes writes nothing yet (SPEC 17): say so instead of "Saved".
@@ -379,8 +379,8 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
           if (!('dated' in result)) return { proposal: undefined, rev: result.rev, unchanged: true as const }
           const today = args.timeZone === undefined ? args.from : todayIn(args.timeZone)
           const first = yearlyDays && occurrence({ from: args.from, until: args.until, yearly: true }, today)
-          // `first` carries its year when the next time starts in another calendar year than today (round N8).
-          const firstText = (day: string) => (day.slice(0, 4) === today.slice(0, 4) ? dayText(day) : format.date(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
+          // `first` carries its year when the next time starts in another calendar year than today (round N8, F9).
+          const firstText = (day: string) => dayWords(day, format, today)
           const days = first && yearlyDays ? (first.from <= today ? t(`dated.liveYearly${yearlyOne}Today`, yearlyDays) : t(`dated.liveYearly${yearlyOne}`, { ...yearlyDays, first: firstText(first.from) }))
             : args.until === undefined ? liveText({ from: args.from })
             : args.until !== args.from ? t('dated.liveFromUntil', { date: dayText(args.from), until: dayText(args.until) })
@@ -405,10 +405,10 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
      * One press of a period task (`repeats`, rule 3): the server finds or makes the period's entry and puts it online, or
      * makes a request. The message names the week by its days. `seen`: the entry the sheet showed and its rev, or null.
      */
-    async savePeriod(args: { task: string; period: string; end: string; fields: Record<string, Json | null>; seen: { entry: string; rev: number; lifeRev: number } | null; op: string }) {
+    async savePeriod(args: { task: string; period: string; end: string; fields: Record<string, Json | null>; seen: { entry: string; rev: number; lifeRev: number } | null; op: string; timeZone?: string }) {
       try {
         const result = await savePeriod.mutate({ site: site.value, opId: args.op, task: args.task, period: args.period, fields: args.fields, seen: args.seen })
-        const days = { days: periodDays({ start: args.period, end: args.end }, language.value) }
+        const days = { days: periodDays({ start: args.period, end: args.end }, language.value, args.timeZone === undefined ? args.period : todayIn(args.timeZone)) }
         if (isProposal(result)) {
           show(t('period.sent', days))
           return { proposal: result.proposal }

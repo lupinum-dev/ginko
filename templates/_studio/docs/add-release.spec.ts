@@ -22,7 +22,7 @@ test('the owner publishes a release, and the changelog lists it first', async ({
   await page.getByRole('button', { name: 'Entwurf speichern', exact: true }).click()
   await page.getByRole('button', { name: 'Veröffentlichen …', exact: true }).click()
   await page.getByRole('button', { name: 'Jetzt veröffentlichen', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Zurückziehen', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Offline nehmen', exact: true })).toBeVisible()
 
   // Wrong behaviour caught: a release that stays a draft, is listed below older ones, or has no anchor of its own.
   await expect(async () => {

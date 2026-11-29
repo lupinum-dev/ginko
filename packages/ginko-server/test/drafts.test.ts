@@ -1260,3 +1260,37 @@ describe('the day it went online (D108)', () => {
     expect(await errorOf(release())).toMatchObject({ code: 'INVALID', details: { entry } })
   })
 })
+
+describe('the stop on the entry an editor opens (R15)', () => {
+  // Wrong behaviour caught: the editor of a stopped plan cannot say why, because the entry it opens has no stop; or it
+  // gets a sentence in one language instead of the catalog message (D113: the server sends data).
+  it('get carries the stop with its cause as a catalog message, without who planned it', async () => {
+    const s = await draftSetup()
+    const draft = await s.createDraft('Ohne Seite')
+    await s.t.run((ctx) => ctx.db.patch(draft.entry as Id<'entries'>, { stopped: { at: NOW, by: people.owner, reason: { code: 'link', href: '/fehlt' } } }))
+    const entry = await s.as.cook.query(api.entries.get, { site: 'restaurant', entry: draft.entry })
+    expect(entry?.stopped).toEqual({ at: NOW, reason: { code: 'link', href: '/fehlt' }, cause: { key: 'stopped.cause.link', params: { href: '/fehlt' } } })
+  })
+})
+
+describe('the order of a list (checkpoint 4, R8)', () => {
+  // Wrong behaviour caught: a stopped plan, a plan or a request beyond the first page never reaches the top, plans are
+  // not soonest first, or the online entries lose the site's order.
+  it('stopped, planned soonest first, requests, drafts, then the rest in the site order, before the page is cut', async () => {
+    const s = await draftSetup()
+    const list = async (limit: number) => (await s.as.owner.query(api.entries.list, { site: 'restaurant', brick: 'menu', limit })).rows.map((r) => r._id)
+    const before = await list(2000)
+    const [request, draft, soon, late, stopped] = before.slice(-5)
+    await s.t.run(async (ctx) => {
+      await ctx.db.patch(stopped!, { state: 'draft', stopped: { at: NOW - HOUR, reason: { code: 'failed' } } })
+      await ctx.db.patch(late!, { state: 'draft', publishAt: NOW + 2 * DAY })
+      await ctx.db.patch(soon!, { state: 'draft', publishAt: NOW + DAY })
+      await ctx.db.patch(draft!, { state: 'draft' })
+      await ctx.db.insert('proposals', {
+        site: s.site, op: 'save', brick: 'menu', entry: request!, args: {}, base: {}, sentence: 'Test', author: people.cook, via: 'ui', status: 'open', createdAt: NOW,
+      })
+    })
+    expect(await list(5)).toEqual([stopped, soon, late, request, draft])
+    expect((await list(2000)).slice(5)).toEqual(before.slice(0, -5))
+  })
+})

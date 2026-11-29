@@ -34,10 +34,10 @@ test('a volunteer sends a news post for review, and it is online only after a ma
   await expect(sheet.getByRole('button', { name: 'Veröffentlichen', exact: true })).toHaveCount(0)
   await sheet.getByRole('button', { name: 'Zur Prüfung senden', exact: true }).click()
   // The status the Studio shows after sending: the sheet stays open and says the post waits (Today says it too).
-  await expect(sheet.getByRole('status')).toHaveText('Wartet auf Freigabe')
+  await expect(sheet.getByRole('status')).toHaveText('Wartet auf ein Ja')
   await sheet.getByRole('button', { name: 'Schließen', exact: true }).click()
   await expect(sheet).toHaveCount(0)
-  await expect(page.getByText(`„${title}“ anlegen · Wartet auf Freigabe`)).toBeVisible()
+  await expect(page.getByText(`„${title}“ anlegen · Wartet auf ein Ja`)).toBeVisible()
 
   // Wrong behaviour caught: the post is online although nobody approved it. A short wait only; that the site does
   // update within a minute is shown by the approval step below.
@@ -50,9 +50,9 @@ test('a volunteer sends a news post for review, and it is online only after a ma
     await admin.goto(`/s/${studio.site}/review`, { waitUntil: 'networkidle' })
     const row = admin.getByRole('listitem').filter({ hasText: title })
     await row.getByRole('button').first().click()
-    await row.getByRole('button', { name: 'Freigeben', exact: true }).click()
+    await row.getByRole('button', { name: 'Ja sagen', exact: true }).click()
     // The status the Studio shows after approving.
-    await expect(admin.getByText(/^Freigegeben\./)).toBeVisible()
+    await expect(admin.getByText(/^Ja gesagt\./)).toBeVisible()
 
     // Wrong behaviour caught: an approved post that never reaches the news list.
     await expect(async () => {

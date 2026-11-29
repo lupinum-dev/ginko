@@ -165,8 +165,8 @@ test.each([[true], [false]])('a card fills only its first task; due: %s shows as
 
 // Wrong behaviour caught: staff see a tile about proposals they cannot approve, or managers see "0 waiting".
 test.each<[boolean, number | undefined, string | null]>([
-  [true, 2, '2 Änderungen warten auf Freigabe'],
-  [true, 1, '1 Änderung wartet auf Freigabe'],
+  [true, 2, '2 Änderungen warten auf dein Ja'],
+  [true, 1, '1 Änderung wartet auf dein Ja'],
   [true, 0, null],
   [false, 3, null],
 ])('manager %s with %s proposals: %s', async (isManager, count, text) => {

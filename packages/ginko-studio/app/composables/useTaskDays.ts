@@ -11,7 +11,7 @@ import type { DatedExtra, useEntryForm } from './useEntryForm'
 import { changesText, valuesText, type Data, type Task, type taskFields, type taskTouches } from '../utils/content'
 import { messageOf } from '../utils/messageOf'
 import { earliestStart, exceptionProblem } from '../utils/datedDays'
-import { dayMonth as dayMonthIn, shortDay as shortDayIn, type Words } from '../utils/when'
+import { dayMonth as dayMonthIn, dayWords, shortDay as shortDayIn, yearlyDay as yearlyDayIn, type Words } from '../utils/when'
 import { coveredHint as coveredText, datedLine, exceptionText, sameValues } from '../utils/datedLines'
 
 /**
@@ -90,8 +90,10 @@ export function useTaskDays(o: TaskDaysOptions) {
    * be lost. The fields and the day are inert until then. Set by that save itself, so nothing typed meanwhile ends it.
    */
   const datedSaving = ref(false)
-  const shortDay = (day: string) => shortDayIn(day, format)
-  const dayMonth = (day: string) => dayMonthIn(day, format)
+  // The site's day decides whether a day names its year (F9), never the device's clock.
+  const shortDay = (day: string) => shortDayIn(day, format, today.value)
+  const dayMonth = (day: string) => dayMonthIn(day, format, today.value)
+  const yearlyDay = (day: string) => yearlyDayIn(day, format)
 
   // Changes of the form's fields that wait for a later day (datedChanges.list): one notice each, so nobody plans over one
   // without knowing. "Bearbeiten" puts its day and values into the form; cancelling or moving one is done in Alles
@@ -115,7 +117,7 @@ export function useTaskDays(o: TaskDaysOptions) {
     const changes = onlyFixes.value && sameValues(taskSet.value, values) ? null : changesText(touched.value, ours, values, props.main, valueWords.value)
     const holds = c.holds === true
     let text: string
-    if (c.until === undefined) text = t(changes === null ? 'dated.days.waiting' : 'dated.waiting', { day: format.date(c.from, { weekday: 'long', day: 'numeric', month: 'long' }), changes: changes ?? '' })
+    if (c.until === undefined) text = t(changes === null ? 'dated.days.waiting' : 'dated.waiting', { day: dayWords(c.from, format, today.value), changes: changes ?? '' })
     else {
       // What visitors see now, and the normal value it covers ("sonst 12,90 €") when that has a short form.
       const normal = holds && c.normal ? valuesText(touched.value, ours, c.normal as Data, props.main, valueWords.value) : undefined
@@ -189,7 +191,7 @@ export function useTaskDays(o: TaskDaysOptions) {
    */
   function exceptionLabel({ from, until }: { from: string; until: string }) {
     const verb = props.approval ? 'review' : 'publish'
-    if (isYearly.value) return t(from === until ? `dated.${verb}YearlyOn` : `dated.${verb}Yearly`, { day: dayMonth(from), until: dayMonth(until) })
+    if (isYearly.value) return t(from === until ? `dated.${verb}YearlyOn` : `dated.${verb}Yearly`, { day: yearlyDay(from), until: yearlyDay(until) })
     if (until === today.value) return t(from < today.value ? `dated.${verb}UntilToday` : `dated.${verb}Today`)
     if (from <= today.value) return t(`dated.${verb}Until`, { until: dayMonth(until) })
     return t(`dated.${verb}FromUntil`, { day: dayMonth(from), until: dayMonth(until) })
@@ -213,7 +215,7 @@ export function useTaskDays(o: TaskDaysOptions) {
     const was = edited.value
     if (!was || was.holds || startsOnBad.value) return ''
     const from = taskEnds.value ? exceptionFrom.value : startsOn.value
-    return from && from !== was.from ? t('dated.secondChange', { day: format.date(was.from, { weekday: 'long', day: 'numeric', month: 'long' }) }) : ''
+    return from && from !== was.from ? t('dated.secondChange', { day: dayWords(was.from, format, today.value) }) : ''
   })
   /** A press that changed nothing in a sheet without "Gilt ab" (today only, a holding exception): said by the button. */
   const unchangedHere = computed(() => unchangedDay.value && (todayOnly.value || !!holdingEdit.value))

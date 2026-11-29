@@ -52,9 +52,11 @@ export function freePeriods(schema: Schema, repeats: Repeats, entries: readonly 
 
 /**
  * A period's days for a sentence, never as an ISO day or a week number (decision 4): the language's own date range
- * ("23.–29. Nov.", "Nov 30 – Dec 6"). The texts never put it right before a full stop, as it may end with one.
+ * ("23.–29. Nov.", "Nov 30 – Dec 6"). The texts never put it right before a full stop, as it may end with one. A week
+ * that reaches into another year than `today` (the site's day) names the year (F9).
  */
-export function periodDays(period: Pick<Period, 'start' | 'end'>, locale: string): string {
+export function periodDays(period: Pick<Period, 'start' | 'end'>, locale: string, today: string): string {
   const at = (day: string) => new Date(`${day}T12:00:00Z`)
-  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).formatRange(at(period.start), at(period.end))
+  const year = [period.start, period.end].every((day) => day.slice(0, 4) === today.slice(0, 4)) ? {} : { year: 'numeric' } as const
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC', ...year }).formatRange(at(period.start), at(period.end))
 }

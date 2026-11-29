@@ -146,7 +146,7 @@ test.describe('Dateien', () => {
 
     // Lunch is a collection with an entry per week: the newest week's entry takes the PDF.
     await open(page, '/s/restaurant/all/lunch')
-    await page.locator('main ol > li').first().getByRole('link').click()
+    await page.locator('main ol > li').first().getByRole('link', { name: /^Woche vom / }).click()
     await page.waitForURL(/\/s\/restaurant\/all\/lunch\/[^/]+$/)
     const entryPage = new URL(page.url()).pathname
     await pickFromLibrary(page, pdf)
@@ -268,16 +268,16 @@ test.describe('Dateien', () => {
 /** The words of the Studio that the tests read, in both languages (packages/ginko-studio/i18n, ginko-server/i18n, the gastro preset). */
 const WORDS = {
   de: {
-    locale: 'de-DE', lunchTask: 'Mittagsmenü dieser Woche', tuesday: 'Dienstag', dish: 'Gericht', rightAgain: 'Ja, stimmt', send: 'Für diese Woche zur Prüfung senden', sent: /Die Woche vom .+ ist zur Freigabe gesendet\./,
-    reviewLink: 'Prüfen (1 zu prüfen)', approve: 'Freigeben', approved: 'Freigegeben. Auf der Website in etwa einer Minute.', nothingWaits: 'Nichts wartet auf deine Entscheidung.',
-    search: 'Suche und Aktionen', rowChanged: /Kürbisgulasch/, waiting: 'Wartet auf Freigabe', palettePlaceholder: 'Einträge und Bereiche suchen …',
-    approvedByYou: 'Freigabe: Du',
+    locale: 'de-DE', lunchTask: 'Mittagsmenü dieser Woche', tuesday: 'Dienstag', dish: 'Gericht', rightAgain: 'Ja, stimmt', send: 'Für diese Woche zur Prüfung senden', sent: /Die Woche vom .+ ist gesendet und wartet auf ein Ja\./,
+    reviewLink: 'Prüfen (1 zu prüfen)', approve: 'Ja sagen', approved: 'Ja gesagt. Auf der Website in etwa einer Minute.', nothingWaits: 'Nichts wartet auf deine Entscheidung.',
+    search: 'Suche und Aktionen', rowChanged: /Kürbisgulasch/, waiting: 'Wartet auf ein Ja', palettePlaceholder: 'Einträge und Bereiche suchen …',
+    approvedByYou: 'Ja: Du',
   },
   en: {
-    locale: 'en-US', lunchTask: 'This week’s lunch menu', tuesday: 'Tuesday', dish: 'Dish', rightAgain: 'Yes, correct', send: 'Send this week for review', sent: /The week of .+ is sent for approval\./,
-    reviewLink: 'Review (1 to review)', approve: 'Approve', approved: 'Approved. On the website in about a minute.', nothingWaits: 'Nothing waits for your decision.',
-    search: 'Search and actions', rowChanged: /Kürbisgulasch/, waiting: 'Waiting for approval', palettePlaceholder: 'Search entries and areas…',
-    approvedByYou: 'Approval: You',
+    locale: 'en-US', lunchTask: 'This week’s lunch menu', tuesday: 'Tuesday', dish: 'Dish', rightAgain: 'Yes, correct', send: 'Send this week for review', sent: /The week of .+ is sent and waits for a yes\./,
+    reviewLink: 'Review (1 to review)', approve: 'Say yes', approved: 'Said yes. On the website in about a minute.', nothingWaits: 'Nothing waits for your decision.',
+    search: 'Search and actions', rowChanged: /Kürbisgulasch/, waiting: 'Waits for a yes', palettePlaceholder: 'Search entries and areas…',
+    approvedByYou: 'Yes: You',
   },
 }
 type Lang = keyof typeof WORDS
@@ -323,7 +323,7 @@ async function openOldest(page: Page) {
 
 /**
  * Rejects every open proposal. The content reset keeps proposals (the seed knows entries, changes and ops only), and the
- * proposals of earlier runs would count as "Zu prüfen". They are all stale after a reset, so Ablehnen… is all the page offers.
+ * proposals of earlier runs would count as "Zu prüfen". They are all stale after a reset, so Nein sagen… is all the page offers.
  */
 async function emptyReview(browser: Browser, baseURL: string | undefined, viewport: { width: number; height: number }) {
   const owner = await contextOf(browser, 'owner', 'de', viewport, baseURL)
@@ -333,9 +333,9 @@ async function emptyReview(browser: Browser, baseURL: string | undefined, viewpo
   await expect(rows.or(page.getByText(WORDS.de.nothingWaits))).not.toHaveCount(0)
   for (let left = await rows.count(); left > 0; left = await rows.count()) {
     const row = await openOldest(page)
-    await row.getByRole('button', { name: 'Ablehnen…' }).click()
+    await row.getByRole('button', { name: 'Nein sagen…' }).click()
     await row.getByRole('textbox').fill('Aufgeräumt vor dem Test.')
-    await row.getByRole('button', { name: 'Ablehnen', exact: true }).click()
+    await row.getByRole('button', { name: 'Nein sagen', exact: true }).click()
     await expect(rows).toHaveCount(left - 1)
   }
   await owner.close()
@@ -383,7 +383,7 @@ for (const lang of ['de', 'en'] as const) {
       // The cook's History: nothing waits any more, and the change is there as done, as their own ("Du", ce0c081d).
       await open(cookPage, '/s/restaurant/history')
       await expect(cookPage.getByRole('heading', { name: WORDS.de.waiting })).toHaveCount(0)
-      await expect(cookPage.locator('main ol li').first()).toContainText('Du · Freigabe: Ein Mitglied')
+      await expect(cookPage.locator('main ol li').first()).toContainText('Du · Ja: Ein Mitglied')
       await cook.close()
     })
 
@@ -417,10 +417,10 @@ test.describe('Prüfen und Verlauf', () => {
     const ownerPage = await owner.newPage()
     await openReview(ownerPage, w)
     const row = await openOldest(ownerPage)
-    await row.getByRole('button', { name: 'Ablehnen…' }).click()
-    await row.getByLabel('Warum? Das sieht, wer die Änderung vorgeschlagen hat.').fill(sentence)
-    await row.getByRole('button', { name: 'Ablehnen', exact: true }).click()
-    await expect(toast(ownerPage)).toContainText('Abgelehnt.')
+    await row.getByRole('button', { name: 'Nein sagen…' }).click()
+    await row.getByLabel('Warum? Das sieht, wer die Änderung angefragt hat.').fill(sentence)
+    await row.getByRole('button', { name: 'Nein sagen', exact: true }).click()
+    await expect(toast(ownerPage)).toContainText('Nein gesagt.')
     await expect(ownerPage.getByText(w.nothingWaits)).toBeVisible()
     await owner.close()
 

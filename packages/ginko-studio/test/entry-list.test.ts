@@ -12,8 +12,8 @@ import { useI18n } from '#imports'
 import { shownLabel } from '../app/utils/labels'
 import ListPage from '../app/pages/s/[site]/all/[brick]/index.vue'
 
-const { computed, defineComponent, h, onBeforeUnmount, ref, Suspense, toValue, watch } = vue
-Object.entries({ computed, onBeforeUnmount, ref, watch, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
+const { computed, defineComponent, h, nextTick, onBeforeUnmount, ref, Suspense, toValue, watch } = vue
+Object.entries({ computed, nextTick, onBeforeUnmount, ref, watch, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
 
 const schema = serializeSchema(defineSite({
   site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
@@ -28,8 +28,10 @@ vi.stubGlobal('useRoute', () => ({ params: { site: 'restaurant', brick: 'dishes'
 // The site's currency as layouts/site.vue provides it: this site is in Swiss francs.
 vi.stubGlobal('useStudioSite', () => ({ shown: (label: string) => label, currency: () => 'CHF' }))
 vi.stubGlobal('useOps', () => ({}))
+/** The viewer approves requests (an owner or admin) unless a test says otherwise. */
+const isManager = ref(true)
 vi.stubGlobal('useSiteData', async () => ({
-  slug: ref('restaurant'), schema: ref(schema), site: ref({ slug: 'restaurant' }), main: ref('de'), today: ref('2026-10-15'), isManager: ref(true),
+  slug: ref('restaurant'), schema: ref(schema), site: ref({ slug: 'restaurant' }), main: ref('de'), today: ref('2026-10-15'), isManager,
 }))
 vi.stubGlobal('allAccess', () => ({ editable: computed(() => [['dishes', brick]]), tasksFor: () => ({ all: true }) }))
 
@@ -160,14 +162,15 @@ test('a live entry with unpublished changes is marked but not greyed out like a 
   ], total: 2 })
   await flushPromises()
   const rows = wrapper.findAll('li[class*="group/row"]')
-  expect(rows.map((r) => [r.text().includes('Entwurf'), r.text().includes('Unveröffentlichte Änderungen'), r.attributes('data-dim')])).toEqual([
+  expect(rows.map((r) => [r.text().includes('Entwurf'), r.text().includes('Änderungen nicht veröffentlicht'), r.attributes('data-dim')])).toEqual([
     [true, false, 'true'],
     [false, true, undefined],
   ])
 })
 
-// Wrong behaviour caught (D131): a row with a change waiting for a later day reads like any online row, so nobody sees
-// in the list that the price changes on that day; or unpublished changes, which need a step, hide behind it.
+// Wrong behaviour caught (D131, F6): a row with a change waiting for a later day reads like any online row, so nobody
+// sees in the list that the price changes on that day; changes are not in the order of their days; or unpublished
+// changes, which need a step, hide behind a change or are hidden by it.
 test('a change for a later day names its day; unpublished changes come first', async () => {
   const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(ListPage) }) }), {
     global: { mocks: { shownLabel }, stubs },
@@ -180,15 +183,16 @@ test('a change for a later day names its day; unpublished changes come first', a
   ], total: 2 })
   await flushPromises()
   const rows = wrapper.findAll('li[class*="group/row"]')
-  expect(rows.map((r) => [r.text().includes('Änderungen online ab Do., 5. März'), r.text().includes('Unveröffentlichte Änderungen'), r.attributes('data-dim')])).toEqual([
-    [true, false, undefined],
-    [false, true, undefined],
+  expect(rows.map((r) => r.findAll('[data-slot="badge"]').map((b) => b.text()))).toEqual([
+    ['Online', 'Änderungen ab 5. März 2099', 'Änderungen ab 1. Apr. 2099'],
+    ['Online', 'Änderungen nicht veröffentlicht', 'Änderungen ab 5. März 2099'],
   ])
+  expect(rows.map((r) => r.attributes('data-dim'))).toEqual([undefined, undefined])
 })
 
-// Wrong behaviour caught (D113): an entry whose date passed with saved changes said "Unveröffentlichte Änderungen" and
-// was not greyed out, while the website no longer shows it; the row's one text follows what visitors see now.
-test('an entry that ended with unpublished changes shows that it ended', async () => {
+// Wrong behaviour caught (D113, R7): an entry whose date passed with saved changes reads as online and is not greyed
+// out, while the website no longer shows it; the first badge follows what visitors see now, the saved changes follow.
+test('an entry that ended with unpublished changes shows that it ended, then the changes', async () => {
   const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(ListPage) }) }), {
     global: { mocks: { shownLabel }, stubs },
   })
@@ -201,9 +205,9 @@ test('an entry that ended with unpublished changes shows that it ended', async (
   ], total: 3 })
   await flushPromises()
   const rows = wrapper.findAll('li[class*="group/row"]')
-  expect(rows.map((r) => [r.text().includes('abgelaufen am'), r.text().includes('Unveröffentlichte Änderungen'), r.attributes('data-dim')])).toEqual([
+  expect(rows.map((r) => [r.text().includes('Beendet am 14. Okt.'), r.text().includes('Änderungen nicht veröffentlicht'), r.attributes('data-dim')])).toEqual([
     [true, false, 'true'],
-    [true, false, 'true'],
+    [true, true, 'true'],
     [false, true, undefined],
   ])
 })
@@ -236,4 +240,65 @@ test('the line under the title of a list row is the value of listing.detail', as
   await flushPromises()
   const lines = wrapper.findAll('li[class*="group/row"]').map((row) => row.findAll('div.min-w-0 > span').map((span) => span.text()))
   expect(lines).toEqual([['9,00 CHF'], []])
+})
+
+// Wrong behaviour caught (R5, R6, R8): the Studio sorts the server's rows again (a stopped plan on page 1 drops down), a
+// row offers no way to act on what waits, or an action writes from the row instead of opening the editor.
+test('rows keep the server\'s order and each shows its first action as a link into the editor', async () => {
+  const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(ListPage) }) }), {
+    global: { mocks: { shownLabel }, stubs: { ...stubs, ProposalWithdraw: { props: ['proposal', 'label'], template: '<button class="withdraw" :data-proposal="proposal">{{ label }}</button>' } } },
+  })
+  await flushPromises()
+  list.error.value = undefined
+  answer({ rows: [
+    { _id: 'e1', title: 'Saibling', state: 'draft', dates: {}, gaps: [], stopped: { at: 1, reason: { code: 'failed' } } },
+    { _id: 'e2', title: 'Forelle', state: 'draft', dates: {}, gaps: [], publishAt: Date.parse('2026-10-20T07:00:00Z') },
+    { _id: 'e3', title: 'Hecht', state: 'live', dates: {}, gaps: [], requests: [{ id: 'p1', op: 'save', by: 'u2', at: 1 }] },
+    { _id: 'e4', title: 'Zander', state: 'draft', dates: {}, gaps: [] },
+    { _id: 'e5', title: 'Aal', state: 'live', dates: {}, gaps: [], pending: { since: 1 } },
+    { _id: 'e6', title: 'Barsch', state: 'live', dates: {}, gaps: [] },
+  ], total: 6 } as Parameters<typeof answer>[0])
+  await flushPromises()
+  const rows = wrapper.findAll('li[class*="group/row"]')
+  expect(rows.map((r) => [r.findAll('[class*="rounded"]').map((b) => b.text()).filter(Boolean).join(' · '), r.findAll('[data-test="row-action"]').map((a) => a.attributes('to'))[0] ?? null])).toEqual([
+    ['Nicht veröffentlicht', '/s/restaurant/all/dishes/e1?do=fix'],
+    ['Geplant für 20. Okt., 09:00', '/s/restaurant/all/dishes/e2?do=day'],
+    ['Online · Änderungen warten auf ein Ja', '/s/restaurant/review'],
+    ['Entwurf', null],
+    ['Online · Änderungen nicht veröffentlicht', '/s/restaurant/all/dishes/e5?do=publish'],
+    ['Online', null],
+  ])
+})
+
+// Wrong behaviour caught (F12): a screen reader hears only "Änderungen veröffentlichen" in a list of many rows, without
+// which entry; and after "Anfrage zurücknehmen" the button is gone and the focus falls to the page body.
+test('a row\'s action names its entry, and taking a request back moves the focus to the row\'s title', async () => {
+  // A staff member who asked: an approver looks at their own request instead (G1).
+  isManager.value = false
+  const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(ListPage) }) }), {
+    attachTo: document.body,
+    global: {
+      mocks: { shownLabel },
+      stubs: {
+        ...stubs,
+        NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+        ProposalWithdraw: { props: ['proposal', 'label'], emits: ['withdrawn'], template: '<button type="button" class="withdraw" @click="$emit(\'withdrawn\')">{{ label }}</button>' },
+      },
+    },
+  })
+  await flushPromises()
+  list.error.value = undefined
+  answer({ rows: [
+    { _id: 'e3', title: 'Hecht', state: 'live', dates: {}, gaps: [], requests: [{ id: 'p1', op: 'save', by: 'u1', at: 1, mine: true }] },
+    { _id: 'e5', title: 'Aal', state: 'live', dates: {}, gaps: [], pending: { since: 1 } },
+  ], total: 2 } as Parameters<typeof answer>[0])
+  await flushPromises()
+  const rows = wrapper.findAll('li[class*="group/row"]')
+  expect(rows[0]!.get('.withdraw').attributes('aria-label')).toBe('Anfrage zurücknehmen: Hecht')
+  expect(rows[1]!.get('[data-test="row-action"]').attributes('aria-label')).toBe('Änderungen veröffentlichen: Aal')
+  await rows[0]!.get('.withdraw').trigger('click')
+  await flushPromises()
+  expect(document.activeElement?.id).toBe('row-e3')
+  wrapper.unmount()
+  isManager.value = true
 })

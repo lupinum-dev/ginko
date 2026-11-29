@@ -76,7 +76,7 @@ test('revoking an invitation sends one call, also on a double click', async () =
   wrapper.unmount()
 })
 
-// Wrong behaviour caught (admin-11): after "Zurückziehen" nothing said it worked, and the focus fell to the page body
+// Wrong behaviour caught (admin-11): after "Einladung zurücknehmen" nothing said it worked, and the focus fell to the page body
 // with the row it was on.
 test('a revoked invitation is confirmed and the focus moves to "Einladen"', async () => {
   settles = true
@@ -84,7 +84,7 @@ test('a revoked invitation is confirmed and the focus moves to "Einladen"', asyn
   await flushPromises()
   await wrapper.find('section[aria-labelledby="invites-title"] button').trigger('click')
   await flushPromises()
-  expect(toasts).toEqual(['Einladung an anna@example.test zurückgezogen.'])
+  expect(toasts).toEqual(['Einladung an anna@example.test zurückgenommen.'])
   expect(document.activeElement?.textContent?.trim()).toBe('Einladen')
   wrapper.unmount()
 })

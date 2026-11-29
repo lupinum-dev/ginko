@@ -157,10 +157,10 @@
     "readOnlyOthers": "No puedes cambiar esta entrada: aquí solo cambias las entradas que añadiste tú. Si hay que cambiar algo aquí, pregunta a la persona que te invitó.",
     "status": {
       "online": "En línea",
-      "onlineFrom": "En línea a partir del {when}",
+      "onlineFrom": "Planificado para el {when}",
       "draft": "Borrador",
-      "changes": "Cambios sin publicar",
-      "changesFrom": "Cambios en línea desde {when}"
+      "changes": "Cambios no publicados",
+      "changesFrom": "Cambios desde el {when}"
     },
     "save": {
       "waiting": "Esperando conexión…",
@@ -200,16 +200,16 @@
     },
     "publish": {
       "open": "Publicar…",
-      "changeSchedule": "Cambiar programación…",
+      "changeSchedule": "Cambiar el plan…",
       "whenOnline": "¿Cuándo debe publicarse “{title}”?",
       "whenOnlineUntitled": "¿Cuándo debe publicarse la entrada?",
       "now": "Ahora",
-      "later": "En línea a partir de…",
+      "later": "Un día…",
       "dateTime": "Fecha y hora",
       "siteZone": "Hora del sitio web ({zone}), no la hora de tu dispositivo.",
       "publishNow": "Publicar ahora",
-      "schedule": "Programar",
-      "clearSchedule": "Quitar programación",
+      "schedule": "Planificar",
+      "clearSchedule": "Cancelar el plan",
       "futureTime": "Elige una hora en el futuro.",
       "timeTwice": "Esta hora existe dos veces ese día porque se atrasa el reloj. ¿Cuál quieres decir?",
       "timeTwiceFirst": "La primera vez ({time})",
@@ -299,10 +299,10 @@
       "near": "Esta entrada ocupa {used} de {limit}.",
       "over": "Esta entrada es demasiado grande: {used} de {limit}. Acórtala unos {over} para poder guardarla."
     },
-    "pending": "Esperando aprobación, enviado el {when}. Si guardas, sustituyes tu propuesta.",
-    "pendingStale": "Tu propuesta (enviada el {when}) ya no encaja: alguien lo ha cambiado desde entonces. Aquí ves el estado actual.",
-    "pendingSame": "Esperando aprobación, enviado el {when}. Lo que has puesto vuelve a coincidir con la web: para descartar la propuesta, retírala.",
-    "reopenProposal": "Volver a abrir tu propuesta",
+    "pending": "Espera un sí, enviada el {when}. Si guardas, sustituyes tu solicitud.",
+    "pendingStale": "Tu solicitud (enviada el {when}) ya no encaja: alguien lo ha cambiado desde entonces. Aquí ves el estado actual.",
+    "pendingSame": "Espera un sí, enviada el {when}. Lo que has puesto vuelve a coincidir con la web: para descartar la solicitud, retírala.",
+    "reopenProposal": "Volver a abrir tu solicitud",
     "shrunk": {
       "text": "“{field}” es mucho más corto que antes: {after} en lugar de {before} caracteres.",
       "files": "{count, plural, one {# archivo} other {# archivos}} menos."
@@ -458,12 +458,24 @@
     },
     "status": {
       "draft": "Borrador",
-      "onlineFrom": "En línea a partir del {when}",
-      "expired": "caducado el {date}",
-      "ended": "terminado",
+      "ended": "Terminado",
       "until": "hasta {date}",
       "untilToday": "hasta hoy",
-      "noEnd": "sin fecha de fin"
+      "noEnd": "sin fecha de fin",
+      "online": "En línea",
+      "planned": "Planificado para el {when}",
+      "changes": "Cambios no publicados",
+      "changesFrom": "Cambios desde el {when}",
+      "changesAsked": "Los cambios esperan un sí",
+      "publishAsked": "Espera un sí",
+      "unpublishAsked": "Quitar de la web espera un sí",
+      "removeAsked": "La eliminación espera un sí",
+      "endsOn": "Hasta el {date}",
+      "notPublished": "No publicado",
+      "changeStopped": "El cambio no se aplicó",
+      "expired": "Terminado el {date}",
+      "yesFor": "Sí para {when}",
+      "changesName": "Cambios"
     },
     "quick": {
       "nothingForYou": "Todavía no tienes tareas aquí. Pide los permisos que necesitas a la persona que te invitó.",
@@ -471,11 +483,11 @@
       "nothingNow": "No hay nada introducido por ahora.",
       "removeNamed": "Eliminar {title}",
       "allIn": "Ver todo en “{brick}”",
-      "showExpired": "Mostrar entradas caducadas ({count})",
-      "waiting": "Esperando aprobación, enviado el {when}.",
-      "rejected": "No aprobado: “{reason}”",
+      "showExpired": "Mostrar entradas terminadas ({count})",
+      "waiting": "Espera un sí, enviada el {when}.",
+      "rejected": "La respuesta fue no: “{reason}”",
       "fix": "Corregir",
-      "toReview": "{count, plural, one {# cambio espera} other {# cambios esperan}} tu revisión",
+      "toReview": "{count, plural, one {# cambio espera} other {# cambios esperan}} tu sí",
       "drafts": {
         "heading": "Aún sin guardar",
         "titled": "“{title}” · {time}",
@@ -673,14 +685,14 @@
       "noneYet": "Ninguna todavía.",
       "revokedAt": ", revocada el {when}",
       "revokeConfirm": "Después, “{label}” ya no podrá hacer cambios.",
-      "reviewOn": "Los cambios esperan aprobación.",
-      "reviewOff": "Los cambios se publican sin aprobación.",
-      "reviewLikeYou": "Lo que espera aprobación cuando lo haces tú también espera aquí. Lo demás se publica sin aprobación.",
+      "reviewOn": "Los cambios esperan un sí.",
+      "reviewOff": "Los cambios se publican sin un sí.",
+      "reviewLikeYou": "Lo que espera un sí cuando lo haces tú también espera aquí. Lo demás se publica sin un sí.",
       "how": {
         "title": "Cómo funciona",
         "tasks": "Tu asistente puede hacer exactamente lo que tú puedes hacer aquí, nada más.",
         "history": "Cada cambio aparece en el historial, marcado “vía IA”, y se puede deshacer.",
-        "review": "Si un cambio necesita aprobación, espera en Revisar, igual que tus propios cambios.",
+        "review": "Si un cambio necesita un sí, espera en Revisar, igual que tus propios cambios.",
         "assistants": "Funciona con asistentes compatibles con MCP, por ejemplo Claude, ChatGPT o Cursor."
       }
     },
@@ -757,6 +769,15 @@
       "goesLive": "Se publica el {date}",
       "all": "Todos los borradores en Contenido",
       "changesSince": "Cambios sin publicar desde {date}"
+    },
+    "action": {
+      "publish": "Publicar los cambios",
+      "day": "Cambiar el día",
+      "look": "Verlo",
+      "withdraw": "Retirar la solicitud",
+      "fix": "Corregirlo",
+      "named": "{action}: {title}",
+      "days": "Cambiar los días"
     }
   },
   "editor": {
@@ -1101,9 +1122,9 @@
     "undone": "Deshecho.",
     "pictureBackFromTrash": "La imagen “{name}” estaba en la papelera de archivos y ha vuelto.",
     "published": "Publicado.",
-    "scheduled": "Programado: en línea a partir del {time}.",
+    "scheduled": "Planificado para el {time}.",
     "unpublished": "Quitado de la web. Dejará de estar en el sitio web en aproximadamente un minuto.",
-    "scheduleCleared": "Programación quitada. La entrada sigue como borrador.",
+    "scheduleCleared": "De nuevo un borrador.",
     "created": "Creado.",
     "removed": "Ahora está en la papelera.",
     "removedNamed": "“{title}” está ahora en la papelera.",
@@ -1131,11 +1152,11 @@
     },
     "purged": "Se eliminó “{title}” definitivamente.",
     "draftCreated": "Guardado como borrador.",
-    "scheduledGoesLive": "Programado. Se publica el {date}.",
+    "scheduledGoesLive": "Planificado. Se publica el {date}.",
     "changesSaved": "Guardado. Aún no está en el sitio web: publica los cambios cuando estén listos.",
     "savedLikeLive": "Guardado. Vuelve a coincidir con la versión del sitio web.",
     "changesPublished": "Cambios publicados.",
-    "changesScheduled": "Programado: cambios en línea desde {time}.",
+    "changesScheduled": "Cambios desde el {time}.",
     "changesDiscarded": "Cambios descartados. Vuelve a valer la versión del sitio web."
   },
   "review": {
@@ -1143,20 +1164,20 @@
     "heading": "Revisar",
     "empty": "Nada espera tu decisión.",
     "releases": "Actualizaciones",
-    "plannedAt": "previsto para el {time}",
-    "approveRelease": "Aprobar actualización",
-    "releaseBlocked": "Un cambio de esta actualización ya no encaja, así que la actualización no puede publicarse. Quita ese cambio de la actualización y vuelve a aprobarla.",
+    "plannedAt": "planificado para el {time}",
+    "approveRelease": "Decir que sí a la actualización",
+    "releaseBlocked": "Un cambio de esta actualización ya no encaja, así que la actualización no puede publicarse. Quita ese cambio de la actualización y vuelve a decir que sí.",
     "removeFromRelease": "Quitar de la actualización",
-    "releaseApproved": "Actualización aprobada. En el sitio web en aproximadamente un minuto.",
-    "approve": "Aprobar",
-    "reject": "Rechazar…",
-    "rejectConfirm": "Rechazar",
-    "reason": "¿Por qué? Lo verá quien propuso el cambio.",
-    "mine": "Lo propusiste tú",
+    "releaseApproved": "Sí a la actualización. En el sitio web en aproximadamente un minuto.",
+    "approve": "Decir que sí",
+    "reject": "Decir que no…",
+    "rejectConfirm": "Decir que no",
+    "reason": "¿Por qué? Lo verá quien hizo la solicitud.",
+    "mine": "Tu solicitud",
     "stale": "Ya no encaja",
-    "approved": "Aprobado.",
-    "rejected": "Rechazado.",
-    "sent": "Enviado para aprobación. Decide el propietario.",
+    "approved": "Has dicho que sí.",
+    "rejected": "Has dicho que no.",
+    "sent": "Enviada. Espera un sí del propietario.",
     "diff": {
       "before": "Antes",
       "after": "Después",
@@ -1165,11 +1186,11 @@
     },
     "countOne": "1 cambio espera tu decisión.",
     "countMany": "{count} cambios esperan tu decisión.",
-    "emptyHint": "Cuando alguien de tu equipo o una IA propone un cambio, aparece aquí, el más antiguo primero.",
+    "emptyHint": "Cuando alguien de tu equipo o una IA pide un cambio, aparece aquí, el más antiguo primero.",
     "queue": "Cambios por revisar",
     "openEntry": "Abrir entrada",
-    "gone": "Este cambio ya se decidió o se retiró.",
-    "onlyReject": "Ya no encaja, así que solo se puede rechazar."
+    "gone": "Esta solicitud ya se respondió o se retiró.",
+    "onlyReject": "Ya no encaja, así que la única respuesta es no."
   },
   "history": {
     "filter": {
@@ -1191,14 +1212,14 @@
     "revertChanges": "Esto cambia:",
     "reverted": "Se volvió a la versión anterior.",
     "alreadyThere": "Esta ya es la versión actual.",
-    "waiting": "Esperando aprobación",
-    "withdraw": "Retirar",
-    "withdrawn": "Retirado.",
-    "notApproved": "No aprobado",
-    "rejectedBy": "{who} lo rechazó: “{reason}”",
-    "rejectedByYou": "Lo rechazaste: “{reason}”",
+    "waiting": "Espera un sí",
+    "withdraw": "Retirar la solicitud",
+    "withdrawn": "Solicitud retirada.",
+    "notApproved": "La respuesta fue no",
+    "rejectedBy": "{who} dijo que no: “{reason}”",
+    "rejectedByYou": "Dijiste que no: “{reason}”",
     "notLive": "No se publicó",
-    "notLiveBecause": "Programado para el {when}. {reason}",
+    "notLiveBecause": "Planificado para el {when}. {reason}",
     "undoBlocked": {
       "changed": "Cambiado de nuevo después. Vuelve mejor a una versión anterior.",
       "removed": "Entrada eliminada, restáurala primero",
@@ -1206,7 +1227,7 @@
     },
     "loadFailed": "No se pudo cargar el historial. Vuelve a cargar la página.",
     "fix": "Corregir",
-    "approval": "Aprobación: {who}",
+    "approval": "Sí: {who}",
     "today": "Hoy",
     "yesterday": "Ayer",
     "more": "Más acciones",
@@ -1248,7 +1269,7 @@
     "duplicate": {
       "menu": "Duplicar",
       "done": "Copia creada como borrador.",
-      "sent": "Enviado para aprobación."
+      "sent": "Enviada. Espera un sí."
     },
     "history": {
       "ofEntry": "Historial de esta entrada"
@@ -1433,7 +1454,7 @@
     "takenThis": "{name} acaba de registrar esta semana.",
     "takenNext": "{name} acaba de registrar la próxima semana.",
     "published": "La semana del {days} está publicada.",
-    "sent": "La semana del {days} se ha enviado para aprobación. Decide el propietario.",
+    "sent": "La semana del {days} se ha enviado y espera un sí. Decide el propietario.",
     "thisMissing": "Aún falta esta semana.",
     "thisOnline": "Esta semana está en la web.",
     "thisNotOnline": "Esta semana está registrada, pero aún no está en la web.",
@@ -1446,7 +1467,7 @@
     "removedThis": "{name} ha eliminado la entrada de esta semana.",
     "removedNext": "{name} ha eliminado la entrada de la próxima semana.",
     "enterAgain": "Registrar de nuevo",
-    "pending": "Esperando aprobación, enviado {when}. Si vuelves a enviar, sustituye tu propuesta.",
+    "pending": "Espera un sí, enviada {when}. Si vuelves a enviar, sustituye tu solicitud.",
     "turned": "La semana ha cambiado. Escribiste esto para la semana del {days}, no para la nueva.",
     "takeOver": "Pasarlos a la nueva semana",
     "pick": "¿Para qué semana?",
@@ -1475,7 +1496,7 @@
       "label": "En el sitio web"
     },
     "nothingOnline": "Ahora no hay nada en el sitio web.",
-    "rejectedNote": "{line} · No aprobado, ver arriba."
+    "rejectedNote": "{line} · La respuesta fue no, ver arriba."
   },
   "connect": {
     "title": "Conectar una web",

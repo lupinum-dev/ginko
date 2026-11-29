@@ -231,13 +231,13 @@ describe('own proposal', () => {
   const text = (wrapper: ReturnType<typeof mountEdit>, name = 'text') => (wrapper.get(`input[name="${name}"]`).element as HTMLInputElement).value
 
   // Wrong behaviour caught: after the prefill query stopped, "Deinen Vorschlag wieder öffnen" did nothing.
-  test('"Deinen Vorschlag wieder öffnen" puts the rejected values back in the form', async () => {
+  test('"Deine Anfrage wieder öffnen" puts the rejected values back in the form', async () => {
     ownProposal.value = proposal('rejected')
     const wrapper = mountEdit()
     answer({ data: { text: 'Gespeichert', note: 'Notiz' } })
     await flushPromises()
     expect(text(wrapper)).toBe('Gespeichert')
-    const reopen = wrapper.findAll('button').find((b) => b.text() === 'Deinen Vorschlag wieder öffnen')!
+    const reopen = wrapper.findAll('button').find((b) => b.text() === 'Deine Anfrage wieder öffnen')!
     await reopen.trigger('click')
     expect(text(wrapper)).toBe('Vorschlag')
     wrapper.unmount()
@@ -280,13 +280,13 @@ describe('own proposal', () => {
   })
 
   // Wrong behaviour caught: the reopened form started from the stored values of the time the sheet opened.
-  test('"Deinen Vorschlag wieder öffnen" lays the rejected values over the current stored ones', async () => {
+  test('"Deine Anfrage wieder öffnen" lays the rejected values over the current stored ones', async () => {
     ownProposal.value = proposal('rejected')
     const wrapper = mountEdit()
     answer({ data: { text: 'Gespeichert', note: 'Notiz' } })
     await flushPromises()
     await wrapper.setProps({ entry: entryOf('Gespeichert', 2, 'Neue Notiz') as never })
-    await wrapper.findAll('button').find((b) => b.text() === 'Deinen Vorschlag wieder öffnen')!.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Deine Anfrage wieder öffnen')!.trigger('click')
     expect(text(wrapper)).toBe('Vorschlag')
     expect(text(wrapper, 'note')).toBe('Neue Notiz')
     wrapper.unmount()
@@ -637,7 +637,7 @@ describe('"Gilt ab" of a task that asks for the day (D131)', () => {
     const wrapper = mountAsk()
     answer({ data: {} })
     await flushPromises()
-    await wrapper.findAll('button').find((b) => b.text() === 'Deinen Vorschlag wieder öffnen')!.trigger('click')
+    await wrapper.findAll('button').find((b) => b.text() === 'Deine Anfrage wieder öffnen')!.trigger('click')
     await flushPromises()
     const short = new Intl.DateTimeFormat('de', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
     expect([(wrapper.get('#sheet-starts-on').element as HTMLInputElement).value, footer(wrapper)[0]]).toEqual([day, `Ab ${short} veröffentlichen`])
@@ -802,7 +802,7 @@ describe('"Gilt ab" of a task that asks for the day (D131)', () => {
     datedRows.value = [{ id: 'd1', from: '2099-03-05', fields: ['title'], values: { title: 'Später' }, by: null, at: 0, changedSince: [] }]
     const wrapper = mountAsk()
     await ready(wrapper)
-    expect(wrapper.get('[data-test="dated-waiting"]').text()).toBe('Ab Donnerstag, 5. März: Titel.')
+    expect(wrapper.get('[data-test="dated-waiting"]').text()).toBe('Ab Donnerstag, 5. März 2099: Titel.')
     wrapper.unmount()
   })
 
@@ -909,7 +909,7 @@ describe('"Gilt ab" of a task that asks for the day (D131)', () => {
     })
     answer({ data: {} })
     await flushPromises()
-    expect(wrapper.get('[data-test="dated-waiting"]').text()).toBe('Ab Donnerstag, 5. März: Titel.')
+    expect(wrapper.get('[data-test="dated-waiting"]').text()).toBe('Ab Donnerstag, 5. März 2099: Titel.')
     wrapper.unmount()
   })
 
@@ -1260,7 +1260,8 @@ describe('"Gilt ab" and "Gilt bis" of a task with an end (slice 3)', () => {
   const press = (wrapper: Wrapper, label: string) => wrapper.get('footer').findAll('button').find((b) => b.text() === label)!.trigger('click')
   const inDays = (n: number) => addDays(todayIn('Europe/Vienna'), n)
   // The Studio formats German as the site's de-AT ("4. Jän."), as the shim does.
-  const fmt = (day: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('de-AT', { ...o, timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
+  // A one-off day outside the current year names its year (R12); a yearly day never does.
+  const fmt = (day: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('de-AT', { ...o, ...(day.startsWith(String(new Date().getFullYear())) ? {} : { year: 'numeric' as const }), timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
   /** Money keeps a no-break space before the sign: compared with plain spaces. */
   const plain = (text: string) => text.replace(/\s/g, ' ')
   /** "26. Nov.": the days in the button and the hint. */
@@ -1916,7 +1917,7 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     const wrapper = mountTask(3)
     answer({ data: {} })
     await flushPromises()
-    const withDay = (day: string) => fmt(day, { weekday: 'short', day: 'numeric', month: 'short' })
+    const withDay = (day: string) => fmt(day, { weekday: 'short', day: 'numeric', month: 'short', ...(day.startsWith(String(new Date().getFullYear())) ? {} : { year: 'numeric' as const }) })
     expect([wrapper.get('label[for="sheet-name"]').text(), wrapper.text().includes('Kurz, zum Beispiel: Urlaub.'), wrapper.text().includes('Zum Beispiel: Sommer')])
       .toEqual(['Grund (optional)', true, false])
     expect(wrapper.findAll('[data-test="dated-waiting"]').map((n) => n.text())).toEqual([
