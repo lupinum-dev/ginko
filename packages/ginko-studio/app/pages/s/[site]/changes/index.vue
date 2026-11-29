@@ -43,6 +43,11 @@ const by = computed(() => ({
   entry: filter.value === 'entry' ? entry.value : undefined,
 }))
 
+// Under "Dieser Eintrag" a group without rows is not shown; with none in all three, one line says so (F9).
+const empty = reactive<Record<'waiting' | 'planned' | 'done', boolean | undefined>>({ waiting: undefined, planned: undefined, done: undefined })
+const hidden = (group: keyof typeof empty) => filter.value === 'entry' && empty[group] === true
+const nothing = computed(() => filter.value === 'entry' && empty.waiting === true && empty.planned === true && empty.done === true)
+
 // The entry the page was opened for: its name in the heading and the way back to it.
 const opened = useConvexQuery(api.entries.get, () => (entry.value ? { site: s.slug.value, entry: entry.value } : 'skip'))
 const entryTitle = computed(() => {
@@ -88,12 +93,15 @@ const stopped = computed<StoppedRow[]>(() => (filter.value === 'ai' ? [] : (stop
     </template>
     <div v-if="s.schema.value" class="grid gap-10">
       <SiteZoneNote :zone="s.schema.value.timeZone" class="-mt-3 -mb-5 min-[900px]:text-[13px]" />
+      <p v-if="nothing" class="text-muted-foreground min-[900px]:text-sm">{{ t('changes.entryEmpty') }}</p>
       <ChangesWaiting
+        v-show="!hidden('waiting')"
         :site="s.slug.value" :schema="s.schema.value" :manager="s.isManager.value" :held="s.held.value"
         :mine="by.mine" :ai="by.ai" :brick="by.brick" :entry="by.entry" :request="request"
+        @empty="empty.waiting = $event"
       />
-      <ChangesPlanned v-if="filter !== 'ai'" :site="s.slug.value" :schema="s.schema.value" :mine="by.mine" :brick="by.brick" :entry="by.entry" />
-      <section class="grid gap-3" aria-labelledby="changes-done">
+      <ChangesPlanned v-if="filter !== 'ai'" v-show="!hidden('planned')" :site="s.slug.value" :schema="s.schema.value" :mine="by.mine" :brick="by.brick" :entry="by.entry" @empty="empty.planned = $event" />
+      <section v-show="!hidden('done')" class="grid gap-3" aria-labelledby="changes-done">
         <div class="grid gap-0.5">
           <h2 id="changes-done" class="text-base font-semibold">{{ t('changes.done.title') }}</h2>
           <p class="text-[13px] text-muted-foreground">{{ t('changes.done.lede') }}</p>
@@ -101,6 +109,7 @@ const stopped = computed<StoppedRow[]>(() => (filter.value === 'ai' ? [] : (stop
         <ChangeRows
           :site="s.slug.value" :schema="s.schema.value" :manager="s.isManager.value" :held="s.held.value" :with-yes="s.withYes.value"
           :filter="filter" :entry="entry" :brick="by.brick" :stopped="stopped"
+          @empty="empty.done = $event"
         />
       </section>
     </div>

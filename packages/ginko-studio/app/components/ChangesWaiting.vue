@@ -42,6 +42,9 @@ const queue = computed(() => (list.data.value ?? []).filter(matches))
 const rejected = computed(() => (own.data.value?.rejected ?? []).filter(matches))
 const count = computed(() => queue.value.length + rejected.value.length)
 const loading = computed(() => list.data.value === undefined && !list.error.value)
+const emit = defineEmits<{ empty: [empty: boolean | undefined] }>()
+/** For the page (F9): true when the group has no rows, undefined while its reads load. */
+watch(() => (list.error.value ? false : list.data.value === undefined || own.data.value === undefined ? undefined : count.value === 0), (v) => emit('empty', v), { immediate: true })
 
 const textOf = useTextOf(() => ({ timeZone: props.schema.timeZone, main: props.schema.locales[0] }))
 const rejectedText = (p: Rejected) => {
@@ -116,7 +119,7 @@ const when = (at: number) => whenFull(at, props.schema.timeZone, format)
   <section class="grid gap-3" aria-labelledby="changes-waiting">
     <div class="grid gap-0.5">
       <h2 id="changes-waiting" class="text-base font-semibold">{{ t('changes.waiting.title') }}</h2>
-      <p class="text-[13px] text-muted-foreground">{{ loading ? t('changes.waiting.lede') : t('changes.count', { count, text: t('changes.waiting.lede') }) }}</p>
+      <p class="text-[13px] text-muted-foreground">{{ count ? t('changes.count', { count, text: t('changes.waiting.lede') }) : t('changes.waiting.lede') }}</p>
     </div>
     <p v-if="list.error.value" class="font-medium text-destructive" role="alert">{{ opErrorOf(list.error.value, t('basics.loadFailed')).message }}</p>
     <p v-if="gone" class="max-w-[65ch] rounded-lg bg-muted/50 px-4 py-3 text-sm" role="status">{{ t('review.gone') }}</p>
@@ -151,6 +154,6 @@ const when = (at: number) => whenFull(at, props.schema.timeZone, format)
         <Button v-if="fixLink(p)" as-child variant="outline" size="sm"><NuxtLink :to="fixLink(p)">{{ t('history.fix') }}</NuxtLink></Button>
       </li>
     </ul>
-    <p v-if="!loading && !list.error.value && !count" class="rounded-xl border bg-card px-4 py-6 text-muted-foreground min-[900px]:text-sm">{{ t('changes.waiting.empty') }}</p>
+    <p v-if="!loading && !list.error.value && !count" class="text-muted-foreground min-[900px]:text-sm">{{ t('changes.waiting.empty') }}</p>
   </section>
 </template>

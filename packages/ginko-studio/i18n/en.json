@@ -1531,6 +1531,7 @@
     "pageTitle": "{site} · Changes",
     "lede": "Everything that changes the website: what waits for a person, what is planned for a day, and what is done.",
     "entryHeading": "Changes: {title}",
+    "entryEmpty": "Nothing for this entry yet.",
     "count": "{count} · {text}",
     "filter": {
       "all": "All",

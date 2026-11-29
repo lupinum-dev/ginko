@@ -74,6 +74,9 @@ const items = computed<Item[]>(() => {
   const stops = (props.stopped ?? []).filter((s) => s.at >= oldest).map((stop) => ({ _id: stop.key, at: stop.at, stop }))
   return [...rows.value, ...stops].toSorted((a, b) => b.at - a.at)
 })
+const emit = defineEmits<{ empty: [empty: boolean | undefined] }>()
+/** For Changes (F9): true when there is no row, undefined while the first page loads. */
+watch(() => (list.error.value ? false : list.status.value !== 'success' && !items.value.length ? undefined : !items.value.length), (v) => emit('empty', v), { immediate: true })
 
 /** The rows by day in the site's time zone (newest first, as the server sends them): Today, Yesterday, then dates. */
 const days = computed(() => {
@@ -346,7 +349,7 @@ async function undo(change: Change) {
           </template>
         </ol>
       </section>
-      <p v-if="!items.length && list.status.value === 'success'" class="rounded-xl border bg-card px-4 py-8 text-center text-muted-foreground min-[900px]:text-sm">{{ filter === 'entry' ? t('history.entryEmpty') : filter && filter !== 'all' ? t('history.noMatches') : t('entry.changes.empty') }}</p>
+      <p v-if="!items.length && list.status.value === 'success'" class="text-muted-foreground min-[900px]:text-sm">{{ filter === 'entry' ? t('history.entryEmpty') : filter && filter !== 'all' ? t('history.noMatches') : t('entry.changes.empty') }}</p>
       <div v-if="list.canLoadMore.value || list.isLoadingMore.value">
         <Button type="button" variant="outline" :disabled="!list.canLoadMore.value" @click="list.loadMore(PAGE)">{{ t('site.history.loadOlder') }}</Button>
       </div>

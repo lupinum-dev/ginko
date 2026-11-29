@@ -37,6 +37,9 @@ const today = computed(() => todayIn(props.schema.timeZone))
 const rows = computed(() => (planned.data.value?.rows ?? []).filter((r) =>
   r.day >= today.value && (!props.mine || (r.by !== undefined && 'self' in r.by)) && (!props.brick || r.brick === props.brick) && (!props.entry || r.entry === props.entry)))
 const all = ref(false)
+const emit = defineEmits<{ empty: [empty: boolean | undefined] }>()
+/** For the page (F9): true when the group has no rows, undefined while the read loads. */
+watch(() => (planned.error.value ? false : planned.data.value === undefined ? undefined : rows.value.length === 0), (v) => emit('empty', v), { immediate: true })
 const shown = computed(() => (all.value ? rows.value : rows.value.slice(0, SHOWN)))
 
 const main = () => props.schema.locales[0]!
@@ -96,12 +99,12 @@ const cancelPlan = (r: Row) => run(r.key, () => ops.unpublishEntry(r.entry, r.li
   <section class="grid gap-3" aria-labelledby="changes-planned">
     <div class="grid gap-0.5">
       <h2 id="changes-planned" class="text-base font-semibold">{{ t('changes.planned.title') }}</h2>
-      <p class="text-[13px] text-muted-foreground">{{ planned.data.value === undefined ? t('changes.planned.lede') : t('changes.count', { count: rows.length, text: t('changes.planned.lede') }) }}</p>
+      <p class="text-[13px] text-muted-foreground">{{ rows.length ? t('changes.count', { count: rows.length, text: t('changes.planned.lede') }) : t('changes.planned.lede') }}</p>
     </div>
     <div v-if="planned.data.value === undefined && !planned.error.value" class="divide-y rounded-xl border bg-card" aria-hidden="true">
       <div v-for="n in 2" :key="n" class="flex gap-4 px-4 py-3.5"><Skeleton class="h-4 w-20" /><Skeleton class="h-4 flex-1" /></div>
     </div>
-    <p v-else-if="!rows.length" class="rounded-xl border bg-card px-4 py-6 text-muted-foreground min-[900px]:text-sm">{{ t('changes.planned.empty') }}</p>
+    <p v-else-if="!rows.length" class="text-muted-foreground min-[900px]:text-sm">{{ t('changes.planned.empty') }}</p>
     <ol v-else class="m-0 list-none divide-y rounded-xl border bg-card p-0">
       <li v-for="r in shown" :key="r.key" class="grid gap-x-4 gap-y-2 px-4 py-3 min-[640px]:grid-cols-[7.5rem_minmax(0,1fr)]" :data-planned="r.kind">
         <p class="text-[13px] font-medium tabular-nums min-[640px]:pt-0.5">{{ dayText(r.day) }}<span v-if="r.at !== undefined" class="text-muted-foreground"> · {{ clock(r.at) }}</span></p>

@@ -1531,6 +1531,7 @@
     "pageTitle": "{site} · Cambios",
     "lede": "Todo lo que cambia el sitio web: lo que espera a una persona, lo que está planificado para un día y lo que está hecho.",
     "entryHeading": "Cambios: {title}",
+    "entryEmpty": "Todavía no hay nada para esta entrada.",
     "count": "{count} · {text}",
     "filter": {
       "all": "Todos",

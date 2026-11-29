@@ -1531,6 +1531,7 @@
     "pageTitle": "{site} · Modifications",
     "lede": "Tout ce qui modifie le site : ce qui attend une personne, ce qui est prévu pour un jour et ce qui est fait.",
     "entryHeading": "Modifications : {title}",
+    "entryEmpty": "Rien pour cette entrée pour l’instant.",
     "count": "{count} · {text}",
     "filter": {
       "all": "Toutes",

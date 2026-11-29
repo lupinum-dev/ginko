@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { useI18n } from '#imports'
 import { describe, expect, test, vi } from 'vitest'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import ChangeDiff from '../app/components/ChangeDiff.vue'
 import ChangeRows from '../app/components/ChangeRows.vue'
 import OwnProposals from '../app/components/OwnProposals.vue'
@@ -209,7 +209,7 @@ describe('ChangeRows', () => {
   // Wrong behaviour caught: Verlauf showed an approved change with only the cook's name, and offered the cook a
   // "Rückgängig" that the server refuses for a task that needs approval.
   test('an approved change names the approver; staff whose task needs approval go back with a new version, not Rückgängig', () => {
-    for (const [name, fn] of Object.entries({ computed, ref, onMounted: () => {}, onUnmounted: () => {}, useI18n })) vi.stubGlobal(name, fn)
+    for (const [name, fn] of Object.entries({ computed, ref, onMounted: () => {}, onUnmounted: () => {}, watch, useI18n })) vi.stubGlobal(name, fn)
     vi.stubGlobal('useOps', () => ({}))
     vi.stubGlobal('useConvexQuery', () => ({ data: ref(undefined), error: ref(undefined) }))
     const change = {
@@ -236,7 +236,7 @@ describe('ChangeRows', () => {
     { own: false, undo: false },
   ])('staff with only a create task undo a save of an entry they created (own: $own)', async ({ own, undo }) => {
     const save = { _id: 'c1', kind: 'save', brick: 'events', entry: 'e1', fields: ['when'], at: Date.now(), who: { self: true }, agent: null, undoBlocked: null, sentence: 'Datum geändert', ...(own ? { own } : {}) }
-    for (const [name, fn] of Object.entries({ computed, ref, useI18n, onMounted: () => {}, onUnmounted: () => {} })) vi.stubGlobal(name, fn)
+    for (const [name, fn] of Object.entries({ computed, ref, useI18n, onMounted: () => {}, onUnmounted: () => {}, watch })) vi.stubGlobal(name, fn)
     vi.stubGlobal('useConvexPaginatedQuery', () => ({ data: ref([save]), error: ref(undefined), status: ref('success'), canLoadMore: ref(false), isLoadingMore: ref(false) }))
     vi.stubGlobal('useOps', () => ({}))
     vi.stubGlobal('useConvexQuery', () => ({ data: ref(undefined), error: ref(undefined) }))

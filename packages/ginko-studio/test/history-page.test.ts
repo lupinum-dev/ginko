@@ -14,8 +14,8 @@ import ChangeDiff from '../app/components/ChangeDiff.vue'
 import ChangeRows from '../app/components/ChangeRows.vue'
 import StudioPage from '../app/components/StudioPage.vue'
 
-const { computed, defineComponent, h, onMounted, onUnmounted, ref, Suspense } = vue
-Object.entries({ computed, onMounted, onUnmounted, ref, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
+const { computed, defineComponent, h, onMounted, onUnmounted, ref, Suspense, watch } = vue
+Object.entries({ computed, onMounted, onUnmounted, ref, watch, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
 
 const schema = serializeSchema(defineSite({
   site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
