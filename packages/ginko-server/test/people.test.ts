@@ -31,8 +31,13 @@ describe('invites.mine and acceptMine', () => {
     const invited = t.withIdentity({ subject: 'u-neu', email: 'Neu@Example.com' })
     const [card, ...rest] = await invited.query(api.invites.mine, {})
     expect(rest).toEqual([])
-    expect(card).toMatchObject({ site: 'Gasthaus zur Linde', role: 'staff' })
+    expect(card).toMatchObject({ site: 'Gasthaus zur Linde', role: 'staff', roleLabel: 'price' })
     expect(await as.stranger.query(api.invites.mine, {})).toEqual([])
+    // Slice 3: a role the site file no longer has (an old `staff` invitation) gives no label; the card then names no role.
+    const setRole = (role: string) => t.run(async (ctx) => ctx.db.patch(ctx.db.normalizeId('invites', card!.invite)!, { role }))
+    await setRole('staff')
+    expect(await invited.query(api.invites.mine, {})).toMatchObject([{ role: 'staff', roleLabel: null }])
+    await setRole('price')
 
     await expect(invited.mutation(api.invites.acceptMine, { invite: card!.invite })).resolves.toEqual({ already: false, site: 'restaurant' })
     expect(await invited.query(api.invites.mine, {})).toEqual([])

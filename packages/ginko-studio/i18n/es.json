@@ -34,6 +34,7 @@
   "sites": {
     "title": "Mis sitios",
     "invitedTo": "<site>{site}</site> te invita como {role}.",
+    "invitedToNoRole": "Invitación a <site>{site}</site>",
     "accept": "Aceptar invitación",
     "name": "Tu nombre",
     "nameHint": "Así ve tu equipo quién cambió algo.",
@@ -117,8 +118,7 @@
     "heading": "Invitación a {site}",
     "lead": "<site>{site}</site> te invita como {role}.",
     "role": {
-      "owner": "propietario",
-      "staff": "miembro del personal"
+      "owner": "propietario"
     },
     "rightsOwner": "Como propietario puedes cambiarlo todo y gestionar el equipo.",
     "noRole": "Esta invitación aún no tiene un rol. Después de aceptarla, solo podrás ver.",

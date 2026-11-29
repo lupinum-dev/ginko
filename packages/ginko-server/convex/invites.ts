@@ -179,18 +179,21 @@ export const accept = mutation({
 
 /**
  * Open invites for the signed-in address, shown as cards on "Meine Seiten". Signing in proves the
- * address, so no link is needed. Only the person's own invites are returned.
+ * address, so no link is needed. Only the person's own invites are returned. `roleLabel` is worded as in `peek`;
+ * null for an owner or a role the site file no longer has.
  */
 export const mine = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { language: v.optional(v.string()) },
+  handler: async (ctx, args) => {
     const user = await currentUser(ctx)
     if (!user.email) return []
     const invites = await ctx.db.query('invites').withIndex('by_email', (q) => q.eq('email', normalizeEmail(user.email!))).collect()
     const rows = []
     for (const invite of invites.filter(isOpen)) {
       const site = await ctx.db.get(invite.site)
-      if (site && !site.deleting) rows.push({ invite: invite._id, site: site.name, role: kindOf(invite.role), expiresAt: invite.expiresAt })
+      if (!site || site.deleting) continue
+      const language = args.language ?? invite.locale ?? DEFAULT_LOCALE
+      rows.push({ invite: invite._id, site: site.name, role: kindOf(invite.role), roleLabel: roleLabel(site.schema as Schema, invite.role, language), expiresAt: invite.expiresAt })
     }
     return rows
   },
