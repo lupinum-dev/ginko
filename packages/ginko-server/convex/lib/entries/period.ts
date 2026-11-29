@@ -130,6 +130,8 @@ async function savePeriodNow(ctx: MutationCtx, actor: Actor, args: PeriodRequest
  * second press on an online week replaces the person's own waiting one, so the yes never puts older values online.
  * A week that is a draft is visible work, and saving it needs no yes (A2, F1): the press saves the draft, and the
  * request is to publish the draft as it is. An open one of this person stays, with its time; otherwise one is made.
+ * A draft with a plan is the exception (A5, D154): the save made the plan this person's request for its time, so that
+ * one waits alone and an older request to publish at once is withdrawn.
  */
 async function askForPeriod(ctx: MutationCtx, actor: Actor, p: { args: PeriodRequest; brickKey: string; brick: Brick; repeats: Repeats; period: Period; entry?: Doc<'entries'> }) {
   const schema = actor.site.schema as Schema
@@ -161,8 +163,13 @@ async function askForPeriod(ctx: MutationCtx, actor: Actor, p: { args: PeriodReq
     return await askToPublish((await ctx.db.get(made.entry))!)
   }
   if (draftWeek) {
-    if (roots.length) await saveNow(ctx, door, { site: p.args.site, opId: `${p.args.opId}:draft`, task: p.args.task, entry: p.entry._id, baseRev: p.args.seen!.rev, fields: p.args.fields })
+    const saved = roots.length ? await saveNow(ctx, door, { site: p.args.site, opId: `${p.args.opId}:draft`, task: p.args.task, entry: p.entry._id, baseRev: p.args.seen!.rev, fields: p.args.fields }) : undefined
     const draft = (await ctx.db.get(p.entry._id))!
+    if (saved && 'planWaits' in saved && saved.planWaits !== undefined) {
+      if (waiting) await ctx.db.patch(waiting._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
+      const planned: { entry: Id<'entries'>; rev: number; planWaits: number } = { entry: draft._id, rev: draft.rev, planWaits: saved.planWaits }
+      return planned
+    }
     if (!waiting) return await askToPublish(draft)
     await ctx.db.patch(waiting._id, { args: { ...(waiting.args as Record<string, Json>), ...(toPublish(draft) as Record<string, Json>), opId: (waiting.args as { opId: string }).opId } })
     return { entry: draft._id, rev: draft.rev, saved: true as const }

@@ -447,6 +447,19 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     expect((await s.live()).map((r) => [(r.data as { dish: string }).dish, r.state ?? 'live'])).toEqual([['Knödel', 'live']])
   })
 
+  // F1 with A5. Wrong behaviour caught: a press on a draft week the owner planned leaves two open requests (the plan
+  // turned into the cook's request, and the older request to publish at once), so a yes to the older one skips the plan.
+  it('a press on a planned draft week leaves one open request: the plan, for its time', async () => {
+    const s = await periodSetup({ withYes: true })
+    await s.press('cook', 'thisWeek', { dish: 'Gulasch' })
+    const week = (await s.byStart(THIS))!
+    const at = Date.now() + 86_400_000
+    await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: week._id, lifeRev: week.lifeRev, at })
+    const again = await s.press('cook', 'thisWeek', { dish: 'Knödel' }, await s.seenOf(THIS))
+    const open = (await s.proposals()).filter((p) => p.status === 'open')
+    expect([(again as { planWaits?: number }).planWaits, open.map((p) => [p.op, (p.args as { at?: number }).at ?? null])]).toEqual([at, [['publish', at]]])
+  })
+
   // State E, the yes after the week was taken offline (P-4). Wrong behaviour caught: the yes is refused like a press,
   // though the person who says yes decides; or the request stores another shape of what the sheet saw.
   it('the yes to a request on an online week that went offline since saves and publishes it', async () => {

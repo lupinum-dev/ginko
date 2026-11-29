@@ -419,8 +419,10 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
           // A press that made its week waits as that draft and a request to publish it (A2c).
           return { proposal: result.proposal, entry: 'entry' in result ? (result.entry as string) : undefined, rev: 'rev' in result ? (result.rev as number) : undefined }
         }
+        // A press on a planned draft week: the plan waits for a yes again, as the person's request (A5).
+        if ('planWaits' in result && result.planWaits !== undefined) show(t('ops.planWaitsAgain', { day: whenText(result.planWaits, args.timeZone ?? 'UTC', format) }))
         // A press on a draft week whose request waits saves the draft only (F1): the request stays as it was sent.
-        show('saved' in result ? t('ops.saved') : t('period.published', days))
+        else show('saved' in result ? t('ops.saved') : t('period.published', days))
         return { proposal: undefined, entry: 'entry' in result ? (result.entry as string) : undefined, rev: 'rev' in result ? (result.rev as number) : undefined }
       } catch (error) {
         throw opErrorOf(error)
