@@ -14,6 +14,8 @@ test('a person deletes their account and is signed out; the owner no longer sees
   await ownerPage.goto('/s/restaurant/team', { waitUntil: 'networkidle' })
   await ownerPage.getByRole('button', { name: 'Einladen' }).click()
   await ownerPage.getByLabel('E-Mail-Adresse').fill(email)
+  // The form preselects the first role; the spec names the one it means.
+  await ownerPage.getByLabel('Rolle').selectOption({ label: 'Service' })
   await ownerPage.getByRole('button', { name: 'Einladung senden' }).click()
   await expect(ownerPage.getByText(email, { exact: true })).toBeVisible()
 
