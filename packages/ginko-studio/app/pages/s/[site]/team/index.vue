@@ -318,7 +318,8 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
       <RoleSummary v-if="ownRole" class="text-[13px]" v-bind="ownSummary" voice="you" rest />
       <p v-else class="text-[13px]">{{ t('site.team.noRoleOwn') }}</p>
       <p v-if="ownRole && ownSummary.withYes.length" class="text-[13px]">{{ yesFrom }}</p>
-      <p class="text-[13px] text-muted-foreground">{{ t('role.setup') }}</p>
+      <!-- It explains roles; a person who has none gets only the sentence above. -->
+      <p v-if="ownRole" class="text-[13px] text-muted-foreground">{{ t('role.setup') }}</p>
     </section>
 
     <div v-else-if="s.schema.value && s.isManager.value" class="grid gap-8">

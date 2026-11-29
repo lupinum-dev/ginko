@@ -659,7 +659,7 @@
       "removeFromTeam": "Remove {name} from the team",
       "yourRole": "Your role: {role}",
       "yourRoleNone": "Your role",
-      "noRoleOwn": "You have no role yet. You can only look.",
+      "noRoleOwn": "You have no role yet. You can only look. Ask an owner to give you a role.",
       "yesFrom": "A yes comes from: {names}",
       "yesFromOwner": "A yes comes from an owner of the website.",
       "supportText": "Has access to everything to look after the website and help you.",

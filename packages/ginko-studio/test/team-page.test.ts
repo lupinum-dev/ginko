@@ -290,7 +290,7 @@ test.each([
   ['a role with nothing that waits', 'faqDesk', { de: 'FAQ-Pflege' }, ['Anna Wirtin'],
     ['Deine Rolle: FAQ-Pflege', 'Das darfst du allein', 'Häufige Fragen: Frage hinzufügen', 'Alles andere nicht, auch nicht Personen einladen oder Rollen ändern.', 'Was eine Rolle darf, gehört zur Einrichtung der Website. Für eine Änderung frag deine Website-Betreuung.']],
   ['a role the site file lost', 'staff', null, ['Anna Wirtin'],
-    ['Deine Rolle', 'Du hast noch keine Rolle. Du kannst nur ansehen.', 'Was eine Rolle darf, gehört zur Einrichtung der Website. Für eine Änderung frag deine Website-Betreuung.']],
+    ['Deine Rolle', 'Du hast noch keine Rolle. Du kannst nur ansehen. Bitte einen Inhaber, dir eine Rolle zu geben.']],
 ])('a person with %s sees their own panel and nothing else of Team', async (_, roleKey, roleLabel, ownerNames, texts) => {
   viewer = { role: 'staff', roleKey, roleLabel, ownerNames }
   const wrapper = mountPage()
