@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { historyText, type HistoryMsg } from '../convex/lib/history'
-import { errorOf, firstPage, kitchen, opId, setRoles, setup } from './setup'
+import { approveSeen, errorOf, firstPage, kitchen, opId, setRoles, setup } from './setup'
 
 type Backend = Awaited<ReturnType<typeof setup>>
 type Diff = { field: string; label: string; kind: string; before: Json; after: Json; locales?: { locale: string; before: Json; after: Json }[]; rows?: { id: string; change: string; fields?: string[] }[] }
@@ -142,6 +142,31 @@ async function threeSaves(s: Backend) {
 
 const versionAt = (s: Backend, entry: Id<'entries'>, change: string) =>
   s.as.owner.query(api.entries.versionAt, { site: 'restaurant', entry, change }) as Promise<{ data: Record<string, Json>; fields: string[]; at: number }>
+
+describe('changes.recent (Today, "Seit gestern")', () => {
+  // Wrong behaviour caught: the group shows the reader's own presses or saves into a draft (nothing changed on the
+  // website), or it takes the newest rows first and filters after, so a few draft saves hide yesterday's changes; or a
+  // request of the reader that got a yes counts as their own press and goes missing.
+  it('keeps the website changes of others and own requests with a yes, filtered before the limit', async () => {
+    const s = await setup()
+    const saibling = s.entries['menu-saibling']!
+    const frittaten = s.entries['menu-frittaten']!
+    const since = Date.now() - 1
+    await save(s, frittaten, { price: { amount: 950 } })
+    await setRoles(s, { kitchen: { alone: ['menu.edit', 'menu.add', 'menu.remove'], withYes: ['menu.price'] } })
+    const asked = await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry: saibling, baseRev: 1, fields: { price: { amount: 1450 } } }) as { proposal: Id<'proposals'> }
+    await approveSeen(s, asked.proposal)
+    await setRoles(s, { kitchen: kitchen.alone })
+    await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry: frittaten, baseRev: 2, fields: { price: { amount: 990 } } })
+    const draft = await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'menu', data: { category: 'starters', name: { de: 'Entwurf' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } })
+    for (const amount of [910, 920, 930]) await save(s, draft.entry, { price: { amount } })
+    const recent = async (person: 'owner' | 'cook', limit: number) =>
+      ((await s.as[person].query(api.changes.recent, { site: 'restaurant', since, limit, notMine: true })) as { actor: string; entry?: string; approvedBy?: string }[])
+        .map((c) => `${c.actor}:${c.entry === saibling ? 'saibling' : c.entry === frittaten ? 'frittaten' : c.entry}${c.approvedBy ? `:yes ${c.approvedBy}` : ''}`)
+    expect(await recent('cook', 2)).toEqual(['u-koch:saibling:yes u-wirtin', 'u-wirtin:frittaten'])
+    expect(await recent('owner', 5)).toEqual(['u-koch:frittaten', 'u-koch:saibling:yes u-wirtin'])
+  })
+})
 
 describe('entries.versionAt', () => {
   it('after three saves of different fields it returns the right mix for each change', async () => {
