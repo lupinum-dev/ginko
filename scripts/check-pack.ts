@@ -83,6 +83,12 @@ function useTarballs(siteDir: string, extra: Record<string, string> = {}) {
   if (nuxt5) {
     pkg.dependencies.nuxt = nuxt5
     pkg.overrides.nuxt = '$nuxt'
+    // What an app needs on this nightly and not on Nuxt 4 (seen 29 Nov 2026 with 5.0.0-2611271955): Nuxt no longer
+    // brings `vue-router`, and it loads a layer's `nuxt.config.ts` from node_modules only with `jiti` (error
+    // NUXT_B5017). Remove a line when the check passes without it; both are on the Nuxt 5 list in
+    // internals/migrations.md.
+    pkg.dependencies['vue-router'] = '^5.5.1'
+    pkg.devDependencies = { ...pkg.devDependencies, jiti: '^2.7.0' }
   }
   writeFileSync(path, JSON.stringify(pkg, null, 2))
 }
