@@ -1,5 +1,5 @@
 // Memberships of a site (SPEC 3, 2.7, 10). Owners and admins manage them; staff have no access here.
-import type { Schema } from '@lupinum/ginko/internal'
+import { msg, type Schema, type SchemaChange } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
@@ -14,6 +14,27 @@ export function normalizeEmail(email: string): string {
 /** Convex env `GINKO_ADMIN_EMAILS`, comma-separated (SPEC 10). */
 export function adminEmails(): string[] {
   return (process.env.GINKO_ADMIN_EMAILS ?? '').split(',').map(normalizeEmail).filter(Boolean)
+}
+
+/**
+ * A release that drops a role some member or open invitation still holds is refused (D145): those people would hold
+ * nothing, without anyone noticing. One line per dropped role, with how many hold it. devPush shows it as a warning.
+ */
+export async function droppedRolesInUse(ctx: QueryCtx, site: Doc<'sites'>, next: Schema): Promise<SchemaChange[]> {
+  const kept = new Set(Object.keys(next.roles ?? {}))
+  const dropped = Object.keys((site.schema as Schema).roles ?? {}).filter((key) => !kept.has(key))
+  if (!dropped.length) return []
+  const now = Date.now()
+  const members = await ctx.db.query('memberships').withIndex('by_site', (q) => q.eq('site', site._id)).collect()
+  const invites = (await ctx.db.query('invites').withIndex('by_site', (q) => q.eq('site', site._id)).collect())
+    .filter((invite) => invite.acceptedAt === undefined && invite.expiresAt > now)
+  return dropped.flatMap((role) => {
+    const count = [...members, ...invites].filter((row) => row.role === role).length
+    if (!count) return []
+    const described = msg('diff.roleInUse', { role, count })
+    const fix = msg('diff.fix.roleInUse')
+    return [{ path: `roles.${role}`, kind: 'roleInUse', ...described, fix: fix.message, fixMsg: { key: fix.key } }]
+  })
 }
 
 /** A role a person may be given: one of the model's roles (D145); `owner` is given by an invitation only. */

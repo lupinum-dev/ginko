@@ -238,9 +238,11 @@
       "newList": "Ajoutez une nouvelle liste et remplissez-la avec une migration.",
       "retireRow": "Conservez la ligne, ou écrivez {line} : la publication la supprime alors de toutes les entrées enregistrées.",
       "rowDefaults": "Donnez une valeur par défaut à chaque colonne obligatoire, ou rendez-la facultative.",
-      "factInUse": "Retirez d’abord la donnée de ces textes ou gardez-la dans `facts`."
+      "factInUse": "Retirez d’abord la donnée de ces textes ou gardez-la dans `facts`.",
+      "roleInUse": "Donnez d’abord un autre rôle à ces personnes dans le Studio et retirez ces invitations, ou gardez le rôle dans `studio.roles`."
     },
-    "factInUse": "La donnée « {fact} » manque dans `facts`, mais elle est encore citée dans {count, plural, one {un texte} other {# textes}} : {texts}."
+    "factInUse": "La donnée « {fact} » manque dans `facts`, mais elle est encore citée dans {count, plural, one {un texte} other {# textes}} : {texts}.",
+    "roleInUse": "Le rôle « {role} » manque dans `studio.roles`, mais il est encore attribué à {count, plural, one {une personne ou invitation} other {# personnes et invitations}}."
   },
   "preview": {
     "notFound": "Cette page n’existe pas.",

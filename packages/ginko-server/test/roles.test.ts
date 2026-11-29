@@ -4,9 +4,9 @@
 // collection added to the model as in the navigation tests.
 import { collection, defineSite, f, runningPeriod, serializeSchema, todayIn, type Repeats, type Schema } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../convex/_generated/api'
+import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { giveRole, opId, people, setRoles, setup } from './setup'
+import { errorOf, giveRole, opId, people, setRoles, setup } from './setup'
 
 /** Wednesday 25 November 2026, 11:00 in Vienna: no lunch week of the corpus is this week. */
 const NOW = Date.parse('2026-11-25T10:00:00Z')
@@ -283,5 +283,51 @@ describe('assistant keys', () => {
     const key = await s.as[who].mutation(api.agent.createKey, { ...SITE, label: 'Claude Code' })
     await s.t.run((ctx) => ctx.db.patch(key.id, { review }))
     expect(await asks(s, key.key)).toBe(expected)
+  })
+})
+
+describe('a release that removes a role', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  /** The cook holds `kitchen`; one open invitation too. An expired and an accepted invitation do not count. */
+  async function held() {
+    const s = await setup()
+    await setRoles(s, { service: ['menu.soldOut'] })
+    const invite = (email: string, over: { expiresAt?: number; acceptedAt?: number } = {}) => s.t.run((ctx) => ctx.db.insert('invites', {
+      site: s.site, email, role: 'kitchen', tokenHash: crypto.randomUUID(), invitedBy: people.owner, expiresAt: Date.now() + 86_400_000, ...over,
+    }))
+    await invite('neu@example.com')
+    await invite('alt@example.com', { expiresAt: Date.now() - 1000 })
+    await invite('da@example.com', { acceptedAt: Date.now() - 1000 })
+    const site = (await s.t.run((ctx) => ctx.db.get(s.site)))!
+    const without = (key: string): Schema => {
+      const next = structuredClone(site.schema as Schema)
+      delete next.roles![key]
+      return next
+    }
+    return { s, site, without }
+  }
+
+  // Wrong behaviour caught: a release dropped the role the cook and an invited person hold; both then held nothing,
+  // silently, and the owner learned it only when the cook could not change a price.
+  it('is refused with the number of people and open invitations that hold it; a role nobody holds goes', async () => {
+    const { s, site, without } = await held()
+    const release = (next: Schema) => s.t.mutation(internal.release.release, {
+      site: s.site, actor: 'pushkey:test', commit: crypto.randomUUID().replaceAll('-', ''),
+      expectedSchemaRev: site.schemaRev, expectedContentRev: site.contentRev, schema: next, writes: [],
+    })
+    expect(await errorOf(release(without('kitchen')))).toMatchObject({
+      code: 'SCHEMA_REJECTED',
+      details: { rejected: [expect.objectContaining({ path: 'roles.kitchen', kind: 'roleInUse', message: expect.stringContaining('2 Personen und Einladungen'), fix: expect.stringContaining('andere Rolle') })] },
+    })
+    await release(without('service'))
+    expect(Object.keys(((await s.t.run((ctx) => ctx.db.get(s.site)))!.schema as Schema).roles!)).toEqual(['kitchen'])
+  })
+
+  it('pnpm local:dev lets it through with a warning', async () => {
+    vi.stubEnv('GINKO_LOCAL', '1')
+    const { s, without } = await held()
+    const pushed = await s.t.mutation(internal.release.devPush, { site: 'restaurant', schema: without('kitchen') })
+    expect(pushed).toMatchObject({ warnings: [expect.objectContaining({ path: 'roles.kitchen', kind: 'roleInUse' })] })
   })
 })
