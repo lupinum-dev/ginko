@@ -81,7 +81,7 @@ test('"Jetzt beenden" in Alles bearbeiten asks first, then the normal price is b
   await expect.poll(shownPrice).toBe(990)
 
   await page.goto('/s/restaurant/all/menu', { waitUntil: 'networkidle' })
-  await page.getByRole('link', { name: DISH }).click()
+  await page.getByRole('link', { name: DISH, exact: true }).click()
   const notices = page.locator('[data-test="dated-notices"]')
   await expect(notices).toContainText(`Bis ${withDay(until)} zeigt die Website: Preis 9,90 € (sonst ${euro(normal)})`)
   await notices.getByRole('button', { name: 'Jetzt beenden' }).click()

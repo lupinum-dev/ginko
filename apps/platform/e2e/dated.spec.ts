@@ -70,7 +70,7 @@ test('"Bearbeiten" on the waiting change and another price for the same day leav
 test('"Änderung aufheben" in Alles bearbeiten takes the change out and its notice goes', async ({ page }) => {
   await planForTomorrow(page, '18,50')
   await page.goto('/s/restaurant/all/menu', { waitUntil: 'networkidle' })
-  await page.getByRole('link', { name: DISH }).click()
+  await page.getByRole('link', { name: DISH, exact: true }).click()
   const notices = page.locator('[data-test="dated-notices"]')
   await expect(notices).toContainText(`Ab ${longDay(addDays(today(), 1))}: Preis 18,50 €.`)
   await notices.getByRole('button', { name: 'Änderung aufheben' }).click()

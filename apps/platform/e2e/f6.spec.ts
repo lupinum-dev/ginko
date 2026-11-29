@@ -146,7 +146,7 @@ test.describe('Dateien', () => {
 
     // Lunch is a collection with an entry per week: the newest week's entry takes the PDF.
     await open(page, '/s/restaurant/all/lunch')
-    await page.locator('main ol > li').first().getByRole('link', { name: /^Woche vom / }).click()
+    await page.locator('main ol > li').first().getByRole('link').first().click()
     await page.waitForURL(/\/s\/restaurant\/all\/lunch\/[^/]+$/)
     const entryPage = new URL(page.url()).pathname
     await pickFromLibrary(page, pdf)
@@ -445,7 +445,7 @@ test.describe('Prüfen und Verlauf', () => {
       const priceField = () => page.getByRole('textbox', { name: 'Preis', exact: true })
       const setPrice = async (value: string) => {
         await open(page, '/s/restaurant/all/menu')
-        await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+        await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
         await priceField().fill(value)
         await publishNow(page)
       }
@@ -480,7 +480,7 @@ test.describe('Prüfen und Verlauf', () => {
 
       // A new save at the top, and the price is the old one.
       await open(page, '/s/restaurant/all/menu')
-      await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+      await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
       await expect(priceField()).toHaveValue('23,50')
 
       await open(page, '/s/restaurant/history')
@@ -507,7 +507,7 @@ test.describe('Prüfen und Verlauf', () => {
       await undoRow.getByRole('group').getByRole('button', { name: 'Zurück zu dieser Version' }).click()
       await expect(rows).toHaveCount(count + 1)
       await open(page, '/s/restaurant/all/menu')
-      await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+      await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
       await expect(priceField()).toHaveValue('25,00')
     })
   })

@@ -42,7 +42,7 @@ test('the owner edits an English page, and the outdated German page is listed un
   // Wrong behaviour caught: a German page that still shows the old text and is not listed, so nobody updates it.
   const row = await translationRow(page)
   await expect(row).toContainText('veraltet')
-  await row.getByRole('link', { name: DOC.title }).click()
+  await row.getByRole('link', { name: DOC.title, exact: true }).click()
   await expect(page.getByText(/geändert seit Übersetzung/).first()).toBeVisible()
   await appendAndSave(page, german)
   await expect.poll(async () => (await request.get(`${studio.siteUrl}${DOC.translatedPath}`)).text(), { timeout: 60_000 }).toContain(german)
