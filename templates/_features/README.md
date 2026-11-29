@@ -101,18 +101,21 @@ it unused; it is lazy, so it costs no script. A person's own address (the `peopl
 
 Gate 6 limits the gzip size of all script bodies a page loads (Chromium, 390 px wide, no cache) to 150 kB, counted as
 1024 bytes. A template that needs more sets `"ginko": { "scriptBudget": <kB> }` in its `package.json`: the measured
-maximum over its pages, rounded up to the next 5 kB, at most 170. Measured with the merging `cn` (tailwind-merge adds
-about 8 kB), 15 Oct 2026, largest page of each template:
+maximum over its pages, rounded up to the next 5 kB, at most 170. Measured by gate 6 (the site installed with npm from
+the packed tarballs, so with the newest versions its ranges allow), 29 Nov 2026, largest page of each template. The
+phone menu loads its code on first use; reka-ui 2.12 had added about 12 kB raw to its dialog.
 
 | Template | Largest page | Budget |
 |---|---|---|
-| starter | 138.6 kB (`/`, `/about`, `/contact`) | 150 (default) |
-| nonprofit | 146.1 kB (the news list) | 150 (default) |
-| portfolio | 146.3 kB (the work list, `/work`) | 150 (default) |
-| restaurant | 161.7 kB (`/about`), 29 Nov 2026: reka-ui 2.12 added about 5 kB to every template, Ginko's runtime for dated values 1.3 kB | 165 (`scriptBudget`) |
-| local-business | 161.7 kB (the treatment pages), 16 Oct 2026, after the shared booking buttons | 165 (`scriptBudget`) |
-| saas | 146.6 kB (the blog list; home and pricing 146.4, 16 Oct) | 150 (default) |
-| blog | 145.5 kB (the posts list; 16 Oct) | 150 (default) |
-| docs | 149.8 kB (the start page and every docs page; the layer loads the Markdown components everywhere) | 150 (default) |
+| starter | 127.2 kB (`/de/ueber-mich`) | 150 (default) |
+| blog | 134.1 kB (the posts list) | 150 (default) |
+| docs | 135.4 kB (a docs page, `/docs/getting-started`) | 150 (default) |
+| nonprofit | 141.0 kB (the news list) | 150 (default) |
+| company | 142.8 kB (the news list) | 150 (default) |
+| portfolio | 149.2 kB (the work list, `/work`) | 150 (default) |
+| saas | 156.6 kB (the help pages) | 160 (`scriptBudget`) |
+| local-business | 157.0 kB (the contact page) | 160 (`scriptBudget`) |
+| events | 160.5 kB (an event page) | 165 (`scriptBudget`) |
+| restaurant | 162.4 kB (an event page) | 165 (`scriptBudget`) |
 
 A template over 170 kB does not get a larger budget: find the biggest chunks and cut.
