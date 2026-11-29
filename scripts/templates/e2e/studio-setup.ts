@@ -14,16 +14,17 @@ export default async function setup(config: FullConfig) {
   await signIn(await context.newPage(), process.env.TEMPLATE_ADMIN!)
   await context.storageState({ path: process.env.TEMPLATE_AUTH! })
 
-  // Only a template whose jobs.json has an "approval" job: a staff member with the right to write news (a volunteer
-  // whose post needs a check), invited by the admin and signed in with the invite link, as an owner would do it in the
-  // Studio. Its session is for the spec of that job.
+  // Only a template whose jobs.json has an "approval" job: a staff member with the role that writes news under "with a
+  // yes" (a volunteer whose post needs a check; `role` is its label), invited by the admin and signed in with the invite
+  // link, as an owner would do it in the Studio. Its session is for the spec of that job.
   if (!('approval' in JSON.parse(process.env.TEMPLATE_STUDIO ?? '{}'))) return await browser.close()
   const staff = process.env.TEMPLATE_STAFF!
   const admin = await context.newPage()
   await admin.goto(`/s/${process.env.TEMPLATE_SITE}/team`, { waitUntil: 'networkidle' })
   await admin.getByRole('button', { name: 'Einladen' }).click()
   await admin.getByLabel('E-Mail-Adresse').fill(staff)
-  await admin.getByRole('checkbox', { name: job('approval', ['task']).task, exact: true }).check()
+  // The invitation is an address and one role (slice 2); the role is chosen in words, as the select may start empty.
+  await admin.getByLabel('Rolle').selectOption({ label: job('approval', ['role']).role })
   await admin.getByRole('button', { name: 'Einladung senden' }).click()
   await admin.getByText(staff).first().waitFor()
   const link = newestMail(staff)?.text.match(/(http\S+\/invite\/\S+)/)?.[1]
