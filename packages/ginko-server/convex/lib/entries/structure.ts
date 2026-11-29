@@ -223,7 +223,7 @@ export async function removeAs(ctx: MutationCtx, actor: Actor, args: ObjectType<
     const entry = await entryOf(ctx, actor, args.entry)
     const schema = actor.site.schema as Schema
     structuralBrick(schema, entry.brick)
-    authorize(actor, schema, { task: args.task, brick: entry.brick, kind: 'remove' })
+    authorize(actor, schema, { task: args.task, brick: entry.brick, kind: 'remove', entry })
     if (entry.deletedAt || entry.lifeRev !== args.lifeRev) fail('CHANGED_SINCE', 'errors.entryChangedMeanwhile', undefined, lifeStateOf(entry))
 
     const label = labelOf(schema, entry.brick, entry.data as Data)
@@ -251,8 +251,9 @@ export async function restoreHandler(ctx: MutationCtx, args: ObjectType<typeof r
     const entry = await entryOf(ctx, actor, args.entry)
     const schema = actor.site.schema as Schema
     const brick = structuralBrick(schema, entry.brick)
-    // Restoring belongs to the remove task (SPEC 2.7: restore is part of remove).
-    authorize(actor, schema, { task: args.task, brick: entry.brick, kind: 'remove' })
+    // Restoring belongs to the remove task (SPEC 2.7: restore is part of remove); so the maker of a draft that was never
+    // out may restore it with their add task, as they may remove it (D156).
+    authorize(actor, schema, { task: args.task, brick: entry.brick, kind: 'remove', entry })
     refuseDirectWrite(actor, entry.brick, args.task)
     if (!entry.deletedAt || entry.lifeRev !== args.lifeRev) fail('CHANGED_SINCE', 'errors.entryChangedMeanwhile', undefined, lifeStateOf(entry))
 
