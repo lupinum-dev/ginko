@@ -313,7 +313,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
   const textOf = useTextOf(() => ({ timeZone: s.schema.value?.timeZone, main: s.main.value }))
   const ownLine = (p: OwnRow) => textOf(p.msg, p.sentence)
   const ownWhen = (at: number) => { const zone = s.schema.value?.timeZone; return zone ? whenFull(at, zone, format) : '' }
-  /** A proposal made in the Studio through a task of `key` (an agent's are in Verlauf). */
+  /** A proposal made in the Studio through a task of `key` (an agent's are on Changes). */
   const ofSection = (key: string) => (p: OwnRow) => p.via === 'ui' && !!p.task?.startsWith(`${key}.`)
   /** Own open proposals and rejections still to fix of section `key`. */
   function ownOf(key: string) {

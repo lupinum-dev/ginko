@@ -15,7 +15,7 @@ export interface RowBadge {
 
 /**
  * The first action of a row (R5, R6). `open` is a link to the editor with `?do=`, where the editor opens the panel or
- * focuses the button; `review` links to the Review page; `withdraw` takes the asker's request back in the row.
+ * focuses the button; `review` links to the entry's rows on Changes (`?entry=`); `withdraw` takes the asker's request back in the row.
  * `needed`: the row waits for a person (a border button); otherwise it is a choice (a plain button). A list has no end
  * action (D144): Changes and Today offer it where a row is about that end.
  */
@@ -92,8 +92,8 @@ function actionOf(first: Waiting | undefined, viewer: RowViewer, t: Words['t']):
   switch (first?.kind) {
     case 'stopped': return open('fix', 'site.action.fix', true)
     case 'request':
-      // An approver always looks at a request, also their own (an owner's assistant asks in the owner's name); the Review
-      // page keeps the way to take it back. A staff asker takes an open request back; another staff member learns that a
+      // An approver always looks at a request, also their own (an owner's assistant asks in the owner's name); Changes
+      // keeps the way to take it back. A staff asker takes an open request back; another staff member learns that a
       // request waits, and nothing more (R3, R5).
       if (viewer.approver) return review()
       if (first.mine && first.id) return { action: { kind: 'withdraw', request: first.id, label: t('site.action.withdraw') } }

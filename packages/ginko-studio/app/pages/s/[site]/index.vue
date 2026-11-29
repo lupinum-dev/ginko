@@ -111,7 +111,7 @@ function fix(key: string, p: OwnRow) {
   launchedFrom()
   open.value = { key, task, entryId: p.entry, reopen: p.proposal }
 }
-// "Korrigieren" in Verlauf and the rejection mail link here with ?task=<brick.task>&reopen=<proposal>: opened once,
+// "Korrigieren" on Changes and the rejection mail link here with ?task=<brick.task>&reopen=<proposal>: opened once,
 // then the address drops it. A rejection that is no longer to fix (fixed, or changed since) opens nothing.
 const route = useRoute()
 let linked: string | undefined

@@ -284,7 +284,7 @@ provide(TRANSLATION, {
 const typed = refDebounced(draft, 300)
 const shrunk = computed(() => (dirty.value ? shrunkTexts(fields.value, baseline.value, typed.value, props.main).map((s) => shrunkHint(s, shown(fields.value[s.key]!.label), { t, format })) : []))
 
-// "Zurückziehen" (here or in Verlauf), a decision, or a change that makes it no longer fit ends the open proposal the
+// "Zurückziehen" (here or on Changes), a decision, or a change that makes it no longer fit ends the open proposal the
 // untouched form shows (it started from it, or just sent it): the form goes back to the stored values, so nothing
 // suggests the old ones are on their way and Speichern does not send them again. Typed input stays.
 const startable = (o: typeof mine.value) => o?.status === 'open' && o.fits

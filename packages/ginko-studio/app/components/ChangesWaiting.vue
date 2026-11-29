@@ -3,7 +3,7 @@
      one that no longer fits says why and offers "Korrigieren", ruling 6). Below them, the person's own requests that got
      a no, with the reason and "Korrigieren", for 14 days or until corrected (ruling 5); a no is not a row in "Erledigt".
      From 1100px the requests are a list with the selected one beside it (the oldest by default, the next one after a
-     decision); below, each row opens in place. `request` (`?request=<id>`, from the digest and the Content row) opens one,
+     decision); below, each row opens in place. `request` (`?request=<id>`, from the digest and Today's "Ansehen") opens one,
      or says it was decided meanwhile. -->
 <script setup lang="ts">
 import { api } from '#convex/api'
