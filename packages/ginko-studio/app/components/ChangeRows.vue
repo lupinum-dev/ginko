@@ -347,7 +347,7 @@ async function undo(change: Change) {
           </template>
         </ol>
       </section>
-      <p v-if="!items.length && list.status.value === 'success'" class="text-muted-foreground min-[900px]:text-sm">{{ filter === 'entry' ? t('changes.done.entryEmpty') : filter && filter !== 'all' ? t('changes.noMatches') : t('entry.changes.empty') }}</p>
+      <p v-if="!items.length && list.status.value === 'success'" class="text-muted-foreground min-[900px]:text-sm">{{ filter === 'entry' ? t('changes.done.entryEmpty') : (filter && filter !== 'all') || brick ? t('changes.noMatches') : t('entry.changes.empty') }}</p>
       <div v-if="list.canLoadMore.value || list.isLoadingMore.value">
         <Button type="button" variant="outline" :disabled="!list.canLoadMore.value" @click="list.loadMore(PAGE)">{{ t('site.history.loadOlder') }}</Button>
       </div>

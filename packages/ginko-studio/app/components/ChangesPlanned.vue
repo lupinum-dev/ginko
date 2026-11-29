@@ -30,12 +30,13 @@ const { t, format, locale } = useI18n()
 const ops = useOps(computed(() => props.site))
 
 const SHOWN = 5
-const planned = useConvexQuery(api.planned.list, () => ({ site: props.site }))
+// The server filters before its cap, so a filter never hides a row that exists (round T7).
+const planned = useConvexQuery(api.planned.list, () => ({ site: props.site, mine: props.mine || undefined, brick: props.brick, entry: props.entry }))
 type Row = NonNullable<typeof planned.data.value>['rows'][number]
 
 const today = computed(() => todayIn(props.schema.timeZone))
-const rows = computed(() => (planned.data.value?.rows ?? []).filter((r) =>
-  r.day >= today.value && (!props.mine || (r.by !== undefined && 'self' in r.by)) && (!props.brick || r.brick === props.brick) && (!props.entry || r.entry === props.entry)))
+const rows = computed(() => (planned.data.value?.rows ?? []).filter((r) => r.day >= today.value))
+const filtered = computed(() => !!(props.mine || props.brick || props.entry))
 const all = ref(false)
 const emit = defineEmits<{ empty: [empty: boolean | undefined] }>()
 /** For the page (F9): true when the group has no rows, undefined while the read loads. */
@@ -104,7 +105,8 @@ const cancelPlan = (r: Row) => run(r.key, () => ops.unpublishEntry(r.entry, r.li
     <div v-if="planned.data.value === undefined && !planned.error.value" class="divide-y rounded-xl border bg-card" aria-hidden="true">
       <div v-for="n in 2" :key="n" class="flex gap-4 px-4 py-3.5"><Skeleton class="h-4 w-20" /><Skeleton class="h-4 flex-1" /></div>
     </div>
-    <p v-else-if="!rows.length" class="text-muted-foreground min-[900px]:text-sm">{{ t('changes.planned.empty') }}</p>
+    <p v-else-if="planned.error.value" class="font-semibold text-destructive" role="alert">{{ t('changes.loadFailed') }}</p>
+    <p v-else-if="!rows.length" class="text-muted-foreground min-[900px]:text-sm">{{ filtered ? t('changes.noMatches') : t('changes.planned.empty') }}</p>
     <ol v-else class="m-0 list-none divide-y rounded-xl border bg-card p-0">
       <li v-for="r in shown" :key="r.key" class="grid gap-x-4 gap-y-2 px-4 py-3 min-[640px]:grid-cols-[7.5rem_minmax(0,1fr)]" :data-planned="r.kind">
         <p class="text-[13px] font-medium tabular-nums min-[640px]:pt-0.5">{{ dayText(r.day) }}<span v-if="r.at !== undefined" class="text-muted-foreground"> · {{ clock(r.at) }}</span></p>

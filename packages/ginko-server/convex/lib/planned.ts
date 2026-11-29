@@ -88,18 +88,38 @@ async function datedStep(ctx: QueryCtx, actor: Actor, schema: Schema, entry: Doc
   return undefined
 }
 
-export async function plannedRows(ctx: QueryCtx, actor: Actor): Promise<{ rows: PlannedRow[]; cap: number; capped: boolean }> {
+/** What the page shows (round T7): the person's own plans, one area, one entry. */
+export interface PlannedFilter {
+  mine?: boolean
+  brick?: string
+  entry?: string
+}
+
+export async function plannedRows(ctx: QueryCtx, actor: Actor, only: PlannedFilter = {}): Promise<{ rows: PlannedRow[]; cap: number; capped: boolean }> {
   const schema = actor.site.schema as Schema
   const today = todayIn(schema.timeZone)
   const names = await labeler(ctx, actor)
   const who = async (user: string | undefined) => (user ? { by: await names.who(user) } : {})
   const titleOf = (entry: Doc<'entries'>) => entryLabel(schema, entry.brick, entry.data as Record<string, never>)
+  const one = only.entry === undefined ? undefined : ctx.db.normalizeId('entries', only.entry)
+  if (only.entry !== undefined && !one) return { rows: [], cap: PLANNED_CAP, capped: false }
+  /** Whether an entry and the person who planned it pass the filters; `by` is absent for what nobody planned (an end). */
+  const passes = (entry: Doc<'entries'>, by: string | undefined) =>
+    (one === undefined || entry._id === one) && (only.brick === undefined || entry.brick === only.brick) && (!only.mine || by === actor.user.id)
 
-  // 1. Planned publishing: one index range, soonest first.
-  const plans = await ctx.db.query('entries').withIndex('by_site_publishAt', (q) => q.eq('site', actor.site._id).gte('publishAt', 0)).take(PLANNED_CAP + 1)
+  // 1. Planned publishing: one index range, soonest first, the filters before the cap.
+  const plans: Doc<'entries'>[] = []
+  if (one) {
+    const entry = await ctx.db.get(one)
+    if (entry && entry.site === actor.site._id && entry.publishAt !== undefined) plans.push(entry)
+  } else {
+    for await (const entry of ctx.db.query('entries').withIndex('by_site_publishAt', (q) => q.eq('site', actor.site._id).gte('publishAt', 0))) {
+      if (!entry.deletedAt && passes(entry, entry.publishBy) && plans.push(entry) > PLANNED_CAP) break
+    }
+  }
   const online: Row[] = []
   for (const entry of plans.slice(0, PLANNED_CAP)) {
-    if (entry.deletedAt || entry.publishAt === undefined) continue
+    if (entry.deletedAt || entry.publishAt === undefined || !passes(entry, entry.publishBy)) continue
     const day = todayIn(schema.timeZone, new Date(entry.publishAt))
     const move = await planStep(ctx, actor, schema, entry, 'publish')
     const cancel = await planStep(ctx, actor, schema, entry, 'unpublish')
@@ -114,13 +134,14 @@ export async function plannedRows(ctx: QueryCtx, actor: Actor): Promise<{ rows: 
   const dated: Row[] = []
   const leaves: Row[] = []
   for (const [key, brick] of Object.entries(schema.bricks)) {
-    if (brick.retired) continue
+    if (brick.retired || (only.brick !== undefined && key !== only.brick)) continue
     const byEntry = await datedByBrick(ctx, actor.site._id, key)
     for (const [id, rows] of byEntry) {
+      if (one && id !== one) continue
       const entry = await ctx.db.get(id as Id<'entries'>)
       if (!entry || entry.deletedAt || (stateOf(entry) === 'draft' && entry.publishAt === undefined)) continue
       for (const row of rows) {
-        if (row.stopped) continue
+        if (row.stopped || !passes(entry, row.by)) continue
         const base = { entry: entry._id, brick: key, title: titleOf(entry), fields: Object.keys(row.fields), ...(row.name !== undefined ? { name: row.name } : {}), ...(row.yearly ? { yearly: row.yearly } : {}), change: row._id, ...(await who(row.by)) }
         const starts = async (day: string): Promise<Row> => {
           const move = await datedStep(ctx, actor, schema, entry, row, 'move')
@@ -146,9 +167,10 @@ export async function plannedRows(ctx: QueryCtx, actor: Actor): Promise<{ rows: 
       }
     }
     // An end the person typed (`showUntil`) is a plan; a period's end is the brick's rhythm (`repeats`), not a plan (F3).
-    if (brick.kind !== 'collection' || !brick.showUntil || brick.repeats) continue
+    // Nobody planned an end: "Nur meine" has none.
+    if (brick.kind !== 'collection' || !brick.showUntil || brick.repeats || only.mine) continue
     for (const entry of await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', actor.site._id).eq('brick', key).eq('deletedAt', undefined)).collect()) {
-      if (stateOf(entry) !== 'live') continue
+      if (stateOf(entry) !== 'live' || !passes(entry, undefined)) continue
       const until = shownUntil(brick, entry.data as Record<string, unknown>, schema.week)
       if (until === undefined || until < today) continue
       leaves.push({ key: `end:${entry._id}`, kind: 'leaves', day: until, entry: entry._id, brick: key, title: titleOf(entry) })

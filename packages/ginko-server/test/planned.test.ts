@@ -4,7 +4,7 @@ import { dayStartIn, type Schema } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { kitchen, opId, setRoles, setup } from './setup'
+import { kitchen, opId, people, setRoles, setup } from './setup'
 
 const NOW = Date.parse('2026-10-08T10:00:00Z')
 const SITE = { site: 'restaurant' }
@@ -106,15 +106,21 @@ describe('planned.list', () => {
   })
 
   // Wrong behaviour caught: a site with very many plans reads them all on every change, or cuts them without saying so.
-  it('reads at most 100 planned publishes and says that it cut', async () => {
+  // Round T7: "Nur meine" filtered after the cap, so the person's own plan behind 101 others was missing and the list
+  // said it was cut.
+  it('reads at most 100 planned publishes and says that it cut, after the filters', async () => {
     const s = await plannedSetup()
-    await s.t.run(async (ctx) => {
+    const own = await s.t.run(async (ctx) => {
       const template = (await ctx.db.get(s.entries['menu-saibling']!))!
       const { _id, _creationTime, ...rest } = template
-      for (let i = 0; i < 101; i++) await ctx.db.insert('entries', { ...rest, state: 'draft', publishAt: NOW + (i + 1) * 3_600_000 })
+      for (let i = 0; i < 101; i++) await ctx.db.insert('entries', { ...rest, state: 'draft', publishAt: NOW + (i + 1) * 3_600_000, publishBy: people.cook })
+      return ctx.db.insert('entries', { ...rest, state: 'draft', publishAt: NOW + 200 * 3_600_000, publishBy: people.owner })
     })
     const planned = await s.list()
     expect(planned.rows.filter((r) => r.kind === 'online')).toHaveLength(100)
     expect(planned).toMatchObject({ cap: 100, capped: true })
+    const mine = await s.as.owner.query(api.planned.list, { ...SITE, mine: true })
+    expect(mine.rows.map((r) => r.entry)).toEqual([own])
+    expect(mine.capped).toBe(false)
   })
 })

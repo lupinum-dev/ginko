@@ -117,7 +117,8 @@ test('the owner sees the three groups; the planned rows read day first, then wha
 })
 
 // Wrong behaviour caught: "Über KI" showed the planned group's empty line (untrue: a plan cannot be filtered so); "Nur
-// meine" or the area left rows of others or of other areas in a group, or the done list was not asked for the area.
+// meine" or the area left rows of others or of other areas in a group, or the done list or the planned list was not asked
+// for them.
 test('"Nur meine" and the area narrow all three groups; under "Über KI" the planned group is not shown', async () => {
   answers['proposals.list'] = [request(), request({ proposal: 'p2', via: 'agent', brick: 'notices', entry: 'e9', sentence: 'Text von „Ruhetag“ geändert' })]
   const wrapper = await mountPage()
@@ -129,13 +130,14 @@ test('"Nur meine" and the area narrow all three groups; under "Über KI" the pla
   expect(asked['changes.list']).toMatchObject({ by: 'ai' })
 
   await filter('Nur meine')
-  expect(lines(wrapper, '[data-planned]')).toEqual([expect.stringContaining('„Kürbissuppe“ geht online')])
+  // The planned group asks the server for the filter (it filters before its cap, round T7).
+  expect(asked['planned.list']).toMatchObject({ mine: true })
   expect(wrapper.text()).toContain('Nichts wartet auf ein Ja.')
   expect(asked['changes.list']).toMatchObject({ by: 'me' })
 
   await filter('Alle')
   await wrapper.get('select').setValue('notices')
-  expect(lines(wrapper, '[data-planned]')).toEqual([expect.stringContaining('„Ruhetag“ verlässt die Website')])
+  expect(asked['planned.list']).toEqual(expect.objectContaining({ brick: 'notices', mine: undefined }))
   expect(lines(wrapper, '[data-proposal]')).toEqual([expect.stringContaining('Ruhetag')])
   expect(asked['changes.list']).toMatchObject({ brick: 'notices' })
 })
