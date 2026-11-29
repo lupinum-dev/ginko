@@ -59,7 +59,6 @@ export function rowView(status: EntryStatus, viewer: RowViewer, { t, format }: W
     switch (w.kind) {
       case 'stopped': return { text: t(w.change ? 'site.status.changeStopped' : 'site.status.notPublished'), tone: 'warning' }
       case 'request':
-        if (w.yesAt !== undefined) return { text: t('site.status.yesFor', { when: when(w.yesAt) }), tone: 'info' }
         return { text: t(status.now === 'draft' && w.op === 'publish' ? 'site.status.publishAsked' : ASKED[w.op]), tone: 'warning' }
       case 'planned': return { text: t('site.status.planned', { when: when(w.at) }), tone: 'info' }
       case 'unpublished': return { text: t('site.status.changes'), tone: 'warning' }
@@ -73,7 +72,7 @@ export function rowView(status: EntryStatus, viewer: RowViewer, { t, format }: W
     }
   }
   const own = status.now === 'draft'
-    ? waiting.find((w) => (w.kind === 'stopped' && !w.change) || w.kind === 'planned' || (w.kind === 'request' && w.op === 'publish' && w.yesAt === undefined))
+    ? waiting.find((w) => (w.kind === 'stopped' && !w.change) || w.kind === 'planned' || (w.kind === 'request' && w.op === 'publish'))
     : undefined
   const now: Omit<RowBadge, 'key'> = status.now === 'online' ? { text: t('site.status.online'), tone: 'success' }
     : status.now === 'ended' ? { text: viewer.endedOn ? t('site.status.expired', { date: day(viewer.endedOn) }) : t('site.status.ended'), tone: 'soft' }
@@ -84,8 +83,7 @@ export function rowView(status: EntryStatus, viewer: RowViewer, { t, format }: W
 
 /**
  * The first action of R5, first match wins, and only one the person may use (F7). A plain online row or draft has
- * none: the row link is "Edit". A plan that came from a yes has no day to change in the editor (F2). An ended entry
- * has no action of its own: what else waits gives it (D144).
+ * none: the row link is "Edit". An ended entry has no action of its own: what else waits gives it (D144).
  */
 function actionOf(first: Waiting | undefined, viewer: RowViewer, t: Words['t']): { action?: RowAction } {
   const open = (to: 'publish' | 'day' | 'fix', label: `site.action.${'fix' | 'day' | 'days' | 'publish'}`, needed = false) =>
@@ -98,9 +96,9 @@ function actionOf(first: Waiting | undefined, viewer: RowViewer, t: Words['t']):
       // page keeps the way to take it back. A staff asker takes an open request back; another staff member learns that a
       // request waits, and nothing more (R3, R5).
       if (viewer.approver) return review()
-      if (first.mine && first.id && first.yesAt === undefined) return { action: { kind: 'withdraw', request: first.id, label: t('site.action.withdraw') } }
+      if (first.mine && first.id) return { action: { kind: 'withdraw', request: first.id, label: t('site.action.withdraw') } }
       return {}
-    case 'planned': return first.request ? review() : open('day', 'site.action.day')
+    case 'planned': return open('day', 'site.action.day')
     case 'unpublished': return open('publish', 'site.action.publish')
     // "Tage ändern" for a change with an end, as the editor's notice says (S4).
     case 'change': return open('day', first.until === undefined ? 'site.action.day' : 'site.action.days')

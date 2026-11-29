@@ -38,6 +38,8 @@ export const MIGRATIONS: readonly Migration[] = [
   { name: '2026-11-25-dated-changes', step: internal.datedChanges.migrateOlderWays },
   // The agent door's review switch moves to each key (D145): a key gets the value that held for it.
   { name: '2026-11-29-key-review', step: internal.agent.migrateKeyReview },
+  // Groups of requests go (D155): a member with a yes for the group's time is open again; `release` is cleared.
+  { name: '2026-11-29-no-groups', step: internal.proposals.migrateNoGroups },
 ]
 
 const known = new Set(MIGRATIONS.map((m) => m.name))

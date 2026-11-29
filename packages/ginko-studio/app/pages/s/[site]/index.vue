@@ -220,11 +220,6 @@ const tiles = computed<Tile[]>(() => waiting.value.map((item): Tile => {
       id: `s-${stoppedChangeId(item.row) ?? item.row.entry}`, kind: 'notLive', title: textOf(item.row.title, item.row.titleText), sub: textOf(item.row.cause, item.row.causeText),
       action: { label: t('today.waiting.open'), to: `/s/${s.slug.value}/all/${item.row.brick}/${item.row.entry}` },
     }
-    case 'notLive': return {
-      id: `n-${item.p.proposal}`, kind: 'notLive', title: ownLine(item.p),
-      sub: t('history.notLiveBecause', { when: ownWhen(item.p.at!), reason: textOf(item.p.reasonMsg, item.p.reason ?? '') }),
-      action: { label: t('today.waiting.inHistory'), to: history.value },
-    }
   }
 }))
 

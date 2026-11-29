@@ -32,7 +32,7 @@ import { ticketFor } from './uploads'
 /** SPEC 16: 60 calls per minute and key. */
 export const AGENT_RATE_LIMIT = 60
 const KEYS_PER_PERSON = 10
-const PROPOSAL_STATUS = ['open', 'scheduled', 'applied', 'rejected', 'stale', 'withdrawn']
+const PROPOSAL_STATUS = ['open', 'applied', 'rejected', 'stale', 'withdrawn']
 
 // ---- Keys: created, listed and revoked by the person in the platform ("Mit KI verbinden"). ----
 
@@ -357,7 +357,7 @@ export const lookup = internalQuery({
           proposal: p.proposal, status: p.status, sentence: lineFor(p, schema), op: p.op, brick: p.brick, entry: p.entry, via: p.via,
           createdAt: new Date(p.createdAt).toISOString(), reason: p.reason, change: p.change,
         }))
-        const waiting = mine.filter((p) => p.status === 'open' || p.status === 'scheduled').length
+        const waiting = mine.filter((p) => p.status === 'open').length
         return { text: waiting ? `${waiting} proposals wait for approval.` : 'Nothing waits for approval.', result: mine }
       }
     }

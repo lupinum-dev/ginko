@@ -55,11 +55,6 @@ describe('rowView', () => {
     ['R7 online with a change that did not take effect', online({ kind: 'stopped', at: AT, reason: { code: 'failed' }, change: { from: '2026-11-25', fields: ['price'] } }), owner, ['Online', 'Änderung nicht übernommen'], link('fix', 'Beheben', true)],
     ['R7 ended with changes not published', ended({ kind: 'unpublished', since: AT }), { ...owner, endedOn: '2026-11-25' }, ['Beendet am 25. Nov.', 'Änderungen nicht veröffentlicht'], link('publish', 'Änderungen veröffentlichen')],
     ['R7 ended with a change, a period that is over', ended({ kind: 'change', from: '2026-12-01', fields: ['price'] }), owner, ['Vorbei', 'Änderungen ab 1. Dez.'], link('day', 'Tag ändern')],
-    // F2: a yes for a later time. Taking offline stays a request and says its time; a draft's publish is a plan without
-    // a day to change, which an approver may look at and nobody else acts on.
-    ['a yes for later to take it offline', online({ kind: 'request', id: 'p3', op: 'unpublish', by: 'u2', at: AT, yesAt: AT }), owner, ['Online', 'Ja für 26. Nov., 09:00'], look],
-    ['a yes for later to publish a draft, seen by an approver', draft({ kind: 'planned', at: AT, request: true }), owner, ['Geplant für 26. Nov., 09:00'], look],
-    ['a yes for later to publish a draft, seen by staff', draft({ kind: 'planned', at: AT, request: true }), staff, ['Geplant für 26. Nov., 09:00'], undefined],
     // F5: a stopped dated change is not the draft's own stop.
     ['a draft whose dated change stopped keeps "Entwurf"', draft({ kind: 'stopped', at: AT, reason: { code: 'failed' }, change: { from: '2026-11-25', fields: ['price'] } }), owner, ['Entwurf', 'Änderung nicht übernommen'], link('fix', 'Beheben', true)],
     // F6: one badge per waiting thing, in the order of R5.
@@ -93,8 +88,7 @@ describe('rowView', () => {
     [online({ kind: 'request', id: 'p', op: 'unpublish' }), ['Online', 'Taking offline waits for a yes']],
     [online({ kind: 'request', id: 'p', op: 'remove' }), ['Online', 'Removal waits for a yes']],
     [online({ kind: 'request', id: 'p', op: 'publish' }), ['Online', 'Changes wait for a yes']],
-    [online({ kind: 'request', op: 'remove', yesAt: AT }), ['Online', 'Yes for 26 Nov, 09:00']],
-    [draft({ kind: 'planned', at: AT, request: true }), ['Planned for 26 Nov, 09:00']],
+    [draft({ kind: 'planned', at: AT }), ['Planned for 26 Nov, 09:00']],
     [ended(), ['Ended']],
   ])('in English: %j', (status, badges) => {
     expect(rowView(status, owner, words('en')).badges.map((b) => b.text)).toEqual(badges)

@@ -120,19 +120,10 @@
     "ownersOnly": "Seuls les propriétaires peuvent faire cela.",
     "cannotApproveOwnProposal": "Vous ne pouvez pas dire oui à votre propre demande.",
     "proposalNotFound": "Cette demande n’existe pas.",
-    "releaseNotFound": "Cette mise à jour n’existe pas.",
     "proposalNoLongerOpen": "Cette demande n’est plus ouverte.",
     "draftChangedLookAgain": "Le brouillon vient d’être modifié. Regardez-le à nouveau.",
-    "proposalInReleaseApproveRelease": "Cette demande fait partie d’une mise à jour. Dites oui à la mise à jour.",
     "reasonOneSentence": "Donnez le motif en une phrase ({reasonMax} caractères au maximum).",
     "onlyProposerCanWithdraw": "Seule la personne qui a fait la demande peut la retirer.",
-    "nameLength1ToMax": "Le nom doit comporter de 1 à {nameMax} caractères.",
-    "releaseNoLongerOpen": "Cette mise à jour n’est plus ouverte.",
-    "proposalInOtherRelease": "Cette demande fait déjà partie d’une autre mise à jour.",
-    "releaseTooManyProposals": "Une mise à jour contient {releaseMax} demandes au maximum.",
-    "proposalNotInRelease": "Cette demande ne fait pas partie de cette mise à jour.",
-    "releaseEmpty": "La mise à jour est vide.",
-    "proposalNoLongerFitsRelease": "Une demande ne convient plus. La mise à jour n’a pas été appliquée.",
     "ownersAndAdminsOnly": "Seuls les propriétaires et les administrateurs peuvent faire cela.",
     "reloadKeyMissing": "La clé de rechargement est manquante. Demandez à un administrateur de la définir.",
     "onlyOwnersAdminsManageKeys": "Seuls les propriétaires et les administrateurs peuvent gérer les clés.",
@@ -414,10 +405,6 @@
       "someone": "Quelqu’un",
       "viaAi": "(via IA : {ai})",
       "viaAiUnnamed": "(via IA)"
-    },
-    "notLive": {
-      "subject": "Pas passé en ligne : une modification prévue pour {site}",
-      "text": "Bonjour,\n\nune modification que vous aviez prévue pour « {site} » n’est pas passée en ligne, car elle ne convient plus :\n\n{what}\n\nLe motif figure dans l’historique : {path}\n"
     },
     "stopped": {
       "subject": "« {title} » n’est pas passé en ligne",

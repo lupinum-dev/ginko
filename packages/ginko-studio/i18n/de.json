@@ -478,7 +478,6 @@
       "notPublished": "Nicht veröffentlicht",
       "changeStopped": "Änderung nicht übernommen",
       "expired": "Beendet am {date}",
-      "yesFor": "Ja für {when}",
       "changesName": "Änderungen"
     },
     "quick": {
@@ -1184,12 +1183,6 @@
     "title": "{site} · Prüfen",
     "heading": "Prüfen",
     "empty": "Nichts wartet auf deine Entscheidung.",
-    "releases": "Releases",
-    "plannedAt": "geplant für {time}",
-    "approveRelease": "Ja zum Release",
-    "releaseBlocked": "Eine Änderung in diesem Release passt nicht mehr, deshalb kann es nicht online gehen. Nimm sie aus dem Release und sag dann erneut Ja.",
-    "removeFromRelease": "Aus Release nehmen",
-    "releaseApproved": "Ja zum Release. Auf der Website in etwa einer Minute.",
     "approve": "Ja sagen",
     "reject": "Nein sagen…",
     "rejectConfirm": "Nein sagen",
@@ -1239,7 +1232,6 @@
     "notApproved": "Die Antwort war Nein",
     "rejectedBy": "{who} hat Nein gesagt: „{reason}“",
     "rejectedByYou": "Du hast Nein gesagt: „{reason}“",
-    "notLive": "Nicht live gegangen",
     "notLiveBecause": "Geplant für {when}. {reason}",
     "undoBlocked": {
       "changed": "Danach noch einmal geändert. Geh stattdessen zu einer früheren Version zurück.",

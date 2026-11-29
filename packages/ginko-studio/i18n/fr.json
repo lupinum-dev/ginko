@@ -478,7 +478,6 @@
       "notPublished": "Non publié",
       "changeStopped": "La modification n’a pas pris effet",
       "expired": "Terminé le {date}",
-      "yesFor": "Oui pour {when}",
       "changesName": "Modifications"
     },
     "quick": {
@@ -1184,12 +1183,6 @@
     "title": "{site} · Relecture",
     "heading": "Relecture",
     "empty": "Rien n’attend votre décision.",
-    "releases": "Mises à jour",
-    "plannedAt": "prévu pour le {time}",
-    "approveRelease": "Dire oui à la mise à jour",
-    "releaseBlocked": "Une modification de cette mise à jour ne convient plus ; la mise à jour ne peut donc pas passer en ligne. Retirez cette modification de la mise à jour, puis dites oui de nouveau.",
-    "removeFromRelease": "Retirer de la mise à jour",
-    "releaseApproved": "Oui à la mise à jour. Sur le site web dans environ une minute.",
     "approve": "Dire oui",
     "reject": "Dire non…",
     "rejectConfirm": "Dire non",
@@ -1239,7 +1232,6 @@
     "notApproved": "La réponse a été non",
     "rejectedBy": "{who} a dit non : « {reason} »",
     "rejectedByYou": "Vous avez dit non : « {reason} »",
-    "notLive": "Pas passé en ligne",
     "notLiveBecause": "Prévu pour le {when}. {reason}",
     "undoBlocked": {
       "changed": "Modifié de nouveau depuis. Revenez plutôt à une version antérieure.",

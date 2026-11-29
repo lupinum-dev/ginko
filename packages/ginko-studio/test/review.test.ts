@@ -98,11 +98,11 @@ describe('ChangeDiff', () => {
 
 const row = (over: Partial<ProposalRow> = {}): ProposalRow => ({
   proposal: 'p1' as Id<'proposals'>, op: 'save', brick: 'menu', entry: null, task: null, sentence: 'Preis geändert', msg: null, status: 'open', author: { email: 'a@b.at' }, mine: false, via: 'ui', agent: null,
-  createdAt: Date.UTC(2026, 9, 8, 10), at: null, release: null, decidedBy: null, decidedAt: null, reason: null, reasonMsg: null, change: null,
+  createdAt: Date.UTC(2026, 9, 8, 10), decidedBy: null, decidedAt: null, reason: null, reasonMsg: null, change: null,
   canDecide: true, conflict: null, conflictMsg: null, ...over,
 })
-const mountRow = (proposal: ProposalRow, detail?: { diff: DiffField[] }, inRelease = false) =>
-  mount(ReviewRow, { props: { proposal, detail, open: true, busy: false, error: '', fields, locale: 'de', timeZone: 'Europe/Vienna', inRelease } })
+const mountRow = (proposal: ProposalRow, detail?: { diff: DiffField[] }) =>
+  mount(ReviewRow, { props: { proposal, detail, open: true, busy: false, error: '', fields, locale: 'de', timeZone: 'Europe/Vienna' } })
 /** Labels of the action buttons (the first button is the row's own expand toggle). */
 const actions = (wrapper: ReturnType<typeof mountRow>) => wrapper.findAll('button').map((b) => b.text()).slice(1)
 
@@ -117,10 +117,6 @@ describe('ReviewRow actions', () => {
     const enabled = (wrapper: ReturnType<typeof mountRow>) => wrapper.findAll('button').slice(1).map((b) => b.attributes('disabled') === undefined)
     expect(enabled(mountRow(row()))).toEqual([false, false])
     expect(enabled(mountRow(row(), { diff }))).toEqual([true, true])
-  })
-
-  test('a release member is decided with the release: only Reject', () => {
-    expect(actions(mountRow(row({ release: 'r1' as Id<'releases'> }), undefined, true))).toEqual(['Nein sagen…'])
   })
 
   test('your own proposal says so and has no actions', () => {

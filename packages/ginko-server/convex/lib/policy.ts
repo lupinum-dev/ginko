@@ -160,7 +160,7 @@ async function withdrawReplaced(ctx: MutationCtx, actor: Actor, entry: Id<'entri
     if (old.op !== 'save' || old.entry !== entry || old.via !== via) continue
     const was = scopeOf(schema, old.args)
     if (was.task !== now.task || was.locale !== now.locale || [...was.roots].some((r) => !now.roots.has(r))) continue
-    await ctx.db.patch(old._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now(), release: undefined })
+    await ctx.db.patch(old._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
   }
 }
 

@@ -81,7 +81,7 @@ vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => {
   const skipped = () => (typeof args === 'function' ? args() : args) === 'skip'
   if (name === 'sites.today') return { data: ref(states) }
   if (name === 'proposals.count') return { data: computed(() => (skipped() ? undefined : toReview)) }
-  if (name === 'proposals.mine') return { data: ref({ open: ownOpen, rejected: [], notLive: [] }) }
+  if (name === 'proposals.mine') return { data: ref({ open: ownOpen, rejected: [] }) }
   if (name === 'entries.stoppedPlans') return { data: stopped }
   if (name === 'entries.ofBricks') {
     const weeks = lunchWeeks.map((w, i) => ({ _id: `w${i}`, brick: 'lunch', kind: 'item', order: i, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, state: w.state, ...(w.publishAt === undefined ? {} : { publishAt: w.publishAt }), data: { week: w.week } }))

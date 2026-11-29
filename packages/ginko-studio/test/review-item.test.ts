@@ -20,7 +20,7 @@ vi.stubGlobal('useOps', () => ({ liveText: () => '', undoChange: async () => {} 
 
 const proposal: ProposalRow = {
   proposal: 'p1' as Id<'proposals'>, op: 'publish', brick: 'menu', entry: null, task: null, sentence: '„Neu“ veröffentlichen', msg: null, status: 'open', author: { email: 'a@b.at' }, mine: false, via: 'ui', agent: null,
-  createdAt: Date.UTC(2026, 10, 29, 10), at: null, release: null, decidedBy: null, decidedAt: null, reason: null, reasonMsg: null, change: null,
+  createdAt: Date.UTC(2026, 10, 29, 10), decidedBy: null, decidedAt: null, reason: null, reasonMsg: null, change: null,
   canDecide: true, conflict: null, conflictMsg: null,
 }
 

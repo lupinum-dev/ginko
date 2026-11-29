@@ -120,19 +120,10 @@
     "ownersOnly": "Das dürfen nur Inhaber.",
     "cannotApproveOwnProposal": "Zu deiner eigenen Anfrage kannst du nicht Ja sagen.",
     "proposalNotFound": "Diese Anfrage gibt es nicht.",
-    "releaseNotFound": "Diesen Release gibt es nicht.",
     "proposalNoLongerOpen": "Diese Anfrage ist nicht mehr offen.",
     "draftChangedLookAgain": "Der Entwurf wurde gerade geändert. Sieh ihn dir noch einmal an.",
-    "proposalInReleaseApproveRelease": "Diese Anfrage gehört zu einem Release. Sag Ja zum Release.",
     "reasonOneSentence": "Bitte nenne den Grund in einem Satz (höchstens {reasonMax} Zeichen).",
     "onlyProposerCanWithdraw": "Nur wer gefragt hat, kann die Anfrage zurücknehmen.",
-    "nameLength1ToMax": "Der Name braucht 1 bis {nameMax} Zeichen.",
-    "releaseNoLongerOpen": "Dieser Release ist nicht mehr offen.",
-    "proposalInOtherRelease": "Diese Anfrage gehört schon zu einem anderen Release.",
-    "releaseTooManyProposals": "Ein Release hat höchstens {releaseMax} Anfragen.",
-    "proposalNotInRelease": "Diese Anfrage gehört nicht zu diesem Release.",
-    "releaseEmpty": "Der Release ist leer.",
-    "proposalNoLongerFitsRelease": "Eine Anfrage passt nicht mehr. Der Release wurde nicht angewendet.",
     "ownersAndAdminsOnly": "Das dürfen nur Owner und Admins.",
     "reloadKeyMissing": "Der Schlüssel zum Neuladen fehlt. Bitte einen Admin bitten, ihn zu setzen.",
     "onlyOwnersAdminsManageKeys": "Nur Besitzer und Admins dürfen Schlüssel verwalten.",
@@ -414,10 +405,6 @@
       "someone": "Jemand",
       "viaAi": "(über KI: {ai})",
       "viaAiUnnamed": "(über KI)"
-    },
-    "notLive": {
-      "subject": "Nicht live gegangen: eine geplante Änderung für {site}",
-      "text": "Hallo,\n\neine Änderung, die du für „{site}“ geplant hast, ist nicht live gegangen, weil sie nicht mehr passt:\n\n{what}\n\nDen Grund findest du im Verlauf: {path}\n"
     },
     "stopped": {
       "subject": "„{title}“ ging nicht online",

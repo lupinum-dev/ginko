@@ -20,7 +20,6 @@ async function fixtures(s: S) {
   const save = await s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: s.entries['menu-frittaten']!, baseRev: 1, fields: { price: { amount: 1111 } } }) as { change: string }
   const proposal = await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry, baseRev: 1, fields: { price: { amount: 1500 } } }) as { proposal: string }
   const dated = (await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: s.entries['menu-frittaten']!, baseRev: 2, fields: { price: { amount: 1234 } }, from: '2026-11-01' }) as { dated: string }).dated
-  const release = (await s.as.owner.mutation(api.proposals.createRelease, { site: 'restaurant', name: 'GEHEIM-RELEASE' }) as { release: string }).release
   const member = await s.t.run(async (ctx) => (await ctx.db.query('memberships').collect()).find((m) => m.user === 'u-koch')!._id)
   const invite = (await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'geheim@example.com', role: 'kitchen' }) as { invite: string }).invite
   const pushKey = await s.as.owner.mutation(api.release.createPushKey, { site: 'restaurant', label: 'ci', scopes: ['release'] })
@@ -42,7 +41,7 @@ async function fixtures(s: S) {
     await ctx.db.patch(user, { data: { ...row.data, dish: entry } })
   })
   expect(await s.as.owner.query(api.entries.usedBy, { site: 'restaurant', entry })).toMatchObject([{ entry: user }])
-  return { dated, entry, file: file as string, folder: folder as string, change: save.change, proposal: proposal.proposal, release, member: member as string, invite, pushKey, agentKey, view, removed, user, connectCode }
+  return { dated, entry, file: file as string, folder: folder as string, change: save.change, proposal: proposal.proposal, member: member as string, invite, pushKey, agentKey, view, removed, user, connectCode }
 }
 
 type Fx = Awaited<ReturnType<typeof fixtures>>
@@ -126,11 +125,6 @@ const calls: Call[] = [
   { fn: 'proposals.ownFor', kind: 'query', args: (site, f) => ({ site, entry: f.entry }) },
   { fn: 'proposals.count', kind: 'query', args: (site) => ({ site }) },
   { fn: 'proposals.get', kind: 'query', args: (site, f) => ({ site, proposal: f.proposal }) },
-  { fn: 'proposals.releases', kind: 'query', args: (site) => ({ site }) },
-  { fn: 'proposals.createRelease', kind: 'mutation', args: (site) => ({ site, name: 'x' }) },
-  { fn: 'proposals.addToRelease', kind: 'mutation', args: (_s, f) => ({ release: f.release, proposal: f.proposal }) },
-  { fn: 'proposals.removeFromRelease', kind: 'mutation', args: (_s, f) => ({ release: f.release, proposal: f.proposal }) },
-  { fn: 'proposals.approveRelease', kind: 'mutation', args: (_s, f) => ({ release: f.release }) },
   { fn: 'uploads.prepare', kind: 'mutation', args: (site, f) => ({ site, folder: f.folder }) },
   { fn: 'uploads.get', kind: 'query', args: (site, f) => ({ site, upload: f.file }) },
   { fn: 'uploads.retryOne', kind: 'mutation', args: (site, f) => ({ site, upload: f.file }) },
@@ -161,7 +155,7 @@ const SECRETS = ['GEHEIM', 'Saibling', 'Frittaten', 'Gasthaus', 'koch@example.co
 async function snapshot(s: S) {
   return s.t.run(async (ctx) => {
     const out: Record<string, string[]> = {}
-    for (const table of ['sites', 'entries', 'memberships', 'invites', 'agentKeys', 'pushKeys', 'connectRequests', 'uploads', 'folders', 'proposals', 'releases', 'views', 'changes', 'fileRefs', 'admins', 'uploadTickets'] as const) {
+    for (const table of ['sites', 'entries', 'memberships', 'invites', 'agentKeys', 'pushKeys', 'connectRequests', 'uploads', 'folders', 'proposals', 'views', 'changes', 'fileRefs', 'admins', 'uploadTickets'] as const) {
       const rows = await ctx.db.query(table).collect()
       out[table] = rows.filter((r) => (r as { site?: unknown }).site === s.site || table === 'sites' && r._id === s.site || table === 'admins').map((r) => JSON.stringify(r)).sort()
     }

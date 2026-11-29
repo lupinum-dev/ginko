@@ -478,7 +478,6 @@
       "notPublished": "No publicado",
       "changeStopped": "El cambio no se aplicó",
       "expired": "Terminado el {date}",
-      "yesFor": "Sí para {when}",
       "changesName": "Cambios"
     },
     "quick": {
@@ -1184,12 +1183,6 @@
     "title": "{site} · Revisar",
     "heading": "Revisar",
     "empty": "Nada espera tu decisión.",
-    "releases": "Actualizaciones",
-    "plannedAt": "planificado para el {time}",
-    "approveRelease": "Decir que sí a la actualización",
-    "releaseBlocked": "Un cambio de esta actualización ya no encaja, así que la actualización no puede publicarse. Quita ese cambio de la actualización y vuelve a decir que sí.",
-    "removeFromRelease": "Quitar de la actualización",
-    "releaseApproved": "Sí a la actualización. En el sitio web en aproximadamente un minuto.",
     "approve": "Decir que sí",
     "reject": "Decir que no…",
     "rejectConfirm": "Decir que no",
@@ -1239,7 +1232,6 @@
     "notApproved": "La respuesta fue no",
     "rejectedBy": "{who} dijo que no: “{reason}”",
     "rejectedByYou": "Dijiste que no: “{reason}”",
-    "notLive": "No se publicó",
     "notLiveBecause": "Planificado para el {when}. {reason}",
     "undoBlocked": {
       "changed": "Cambiado de nuevo después. Vuelve mejor a una versión anterior.",

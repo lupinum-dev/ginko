@@ -269,6 +269,27 @@ Rules for a new migration:
 - **Removal condition:** the next major version, with step 2.
 - **Tracking issue:** none yet.
 
+## Groups of requests go (`2026-11-29-no-groups`, D155)
+
+- **Why:** a group of requests (`releases`) and a yes for a later time (request status `scheduled`, `at`) no longer
+  exist. Stored rows may still hold a member with a yes for its group's time, `release` on a request, and group rows.
+- **Introduced:** 29 November 2026 (checkpoint 4, slice 4).
+- **Compatibility code:**
+  - `convex/proposals.ts` `migrateNoGroups`: opens a `scheduled` member again with a history line, clears `release`,
+    cancels the group's waiting job and deletes the group row (ten groups per page).
+  - `convex/schema.ts`: the `releases` table with its indexes, the request fields `release` and `at`, the index
+    `by_release` and the status literal `scheduled` stay, optional, so stored rows still pass the schema on deploy.
+  - `convex/siteDeletion.ts` still sweeps `releases`, for a site deleted before the migration ran.
+- **Dependents:** every deployment with a group row from before the introduction date (no screen made one; tests did).
+- **Window (accepted):** a group run due between the deploy and the migration fails, because its function is gone; the
+  migration then opens its members as described.
+- **Steps:**
+  1. Deploy this code; the list runs `2026-11-29-no-groups`.
+  2. Contract step (next major): remove the `releases` table and its sweep in `siteDeletion.ts`, `release`, `at`,
+     `by_release` and the status `scheduled` from `proposals`, and the migration's step.
+- **Removal condition:** the next major version, with step 2.
+- **Tracking issue:** none yet.
+
 ## Nuxt 5 nightly: two extra packages in the pack check (`scripts/check-pack.ts` `useTarballs`)
 
 - **Why:** `pnpm check:pack --nuxt5` (CI job `nuxt5`) proves that the released packages build on a Nuxt 5 nightly. The

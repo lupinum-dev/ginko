@@ -92,10 +92,9 @@ async function liveRowsOf(ctx: QueryCtx, site: Id<'sites'>, key: string, brick: 
   return sortEntries(brick, rows.map((row): StoredEntry => ({ id: row._id, order: row.order, data: row.data }))).map((stored) => byId.get(stored.id)!)
 }
 
-/** The requests of a brick that wait: open ones and release members with a yes for a later time, oldest first. Two index ranges. */
+/** The requests of a brick that wait (the open ones), oldest first. One index range. */
 async function brickRequests(ctx: QueryCtx, site: Id<'sites'>, brick: string): Promise<Doc<'proposals'>[]> {
-  const range = (status: 'open' | 'scheduled') => ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', site).eq('status', status).eq('brick', brick)).collect()
-  return [...await range('open'), ...await range('scheduled')].sort((a, b) => a.createdAt - b.createdAt)
+  return await ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', site).eq('status', 'open').eq('brick', brick)).collect()
 }
 
 /** `brickRequests` by entry; an add request has no entry yet and stays out (R2). */

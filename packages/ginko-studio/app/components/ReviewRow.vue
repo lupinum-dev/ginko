@@ -28,7 +28,6 @@ const props = defineProps<{
   fields?: Fields
   locale: Locale
   timeZone: string
-  inRelease?: boolean
   /** The site, for the thumbnails of pictures in a rich text. */
   site?: string
   /** The area's name, shown as a tag. */
@@ -97,7 +96,7 @@ const waited = computed(() => (mounted.value ? format.relative(props.proposal.cr
       <ReviewDecide
         v-if="proposal.canDecide"
         :proposal="proposal.proposal" :ready="!!detail" :failed="!!error" :busy="busy"
-        :reject-only="stale || !!inRelease"
+        :reject-only="stale"
         @approve="emit('approve')" @reject="(reason) => emit('reject', reason)"
       />
       <p v-if="error" class="rounded-md bg-destructive/10 px-3 py-2.5 font-medium text-destructive" role="alert">{{ error }}</p>

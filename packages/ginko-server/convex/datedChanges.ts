@@ -463,7 +463,7 @@ export const migrateOneSite = internalMutation({
 })
 
 /** Cancels a job only while it still waits: one that ran, failed or was cancelled keeps its state in `_scheduled_functions`. */
-async function cancelWaiting(ctx: MutationCtx, job: Id<'_scheduled_functions'>) {
+export async function cancelWaiting(ctx: MutationCtx, job: Id<'_scheduled_functions'>) {
   if ((await ctx.db.system.get(job))?.state.kind === 'pending') await ctx.scheduler.cancel(job)
 }
 
@@ -509,7 +509,7 @@ async function convertTimed(ctx: MutationCtx, site: Doc<'sites'>) {
 const migrateOpId = (id: string) => `migrate:dated-changes:${id}`
 
 /** The entry's title, or its brick's key where the stored model cannot give one (an old model). */
-function titleOr(schema: Schema, entry: Doc<'entries'>): string {
+export function titleOr(schema: Schema, entry: Doc<'entries'>): string {
   try {
     return entryLabel(schema, entry.brick, entry.data as Data)
   } catch {

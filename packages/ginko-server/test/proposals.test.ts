@@ -1,4 +1,4 @@
-// Approvals and releases against SPEC 17: when a write becomes a proposal, how it is decided and
+// Approvals against SPEC 17: when a write becomes a proposal, how it is decided and
 // applied through the normal path, and the digest mail. The menu tasks of the restaurant are
 // put under `withYes` of the cook's role; the owner and admin stay direct.
 import type { Schema } from '@lupinum/ginko/internal'
@@ -33,7 +33,7 @@ async function approvalSetup(opts: { withYes?: boolean } = {}) {
     s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry, baseRev, fields: { price: { amount } } })
   const row = (id: Id<'entries'>) => s.t.run((ctx) => ctx.db.get(id))
   const proposalRow = (id: Id<'proposals'>) => s.t.run((ctx) => ctx.db.get(id))
-  const rows = (table: 'proposals' | 'changes' | 'outbox' | 'releases') => s.t.run((ctx) => ctx.db.query(table).collect())
+  const rows = (table: 'proposals' | 'changes' | 'outbox') => s.t.run((ctx) => ctx.db.query(table).collect())
   const advanceTo = async (time: number) => {
     vi.advanceTimersByTime(time - Date.now())
     await s.t.finishInProgressScheduledFunctions()
@@ -538,127 +538,19 @@ describe('reading', () => {
     expect(mine.open.map((p) => p.sentence)).toEqual(['Meins'])
   })
 
-  // Wrong behaviour caught: a plan made weeks ago that failed today, or an old proposal rejected today, is hidden behind 50 newer-created ones decided long ago.
+  // Wrong behaviour caught: an old proposal rejected today is hidden behind 50 newer-created ones decided long ago.
   it('mine finds what was decided in the last two weeks, however long ago it was created', async () => {
     const s = await approvalSetup()
     const base = { site: s.site, op: 'save' as const, brick: 'menu', args: {}, base: {}, via: 'ui' as const, author: people.owner, createdAt: NOW }
     const longAgo = NOW - 20 * 24 * HOUR
     await s.t.run(async (ctx) => {
-      await ctx.db.insert('proposals', { ...base, sentence: 'Geplant', status: 'stale', at: NOW - HOUR, decidedAt: NOW - HOUR })
       await ctx.db.insert('proposals', { ...base, sentence: 'Abgelehnt', status: 'rejected', decidedAt: NOW - HOUR })
       for (let i = 0; i < 50; i++) {
-        await ctx.db.insert('proposals', { ...base, sentence: `S${i}`, status: 'stale', at: longAgo, decidedAt: longAgo })
         await ctx.db.insert('proposals', { ...base, sentence: `R${i}`, status: 'rejected', decidedAt: longAgo })
       }
     })
     const mine = await s.as.owner.query(api.proposals.mine, { site: 'restaurant' })
-    expect([mine.notLive.map((p) => p.sentence), mine.rejected.map((p) => p.sentence)]).toEqual([['Geplant'], ['Abgelehnt']])
-  })
-})
-
-describe('releases', () => {
-  it('apply all proposals in one go', async () => {
-    const s = await approvalSetup()
-    const a = (await s.cookPrice(s.saibling, 1450)) as Proposed
-    const b = (await s.cookPrice(s.frittaten, 1100)) as Proposed
-    const { release } = await s.as.owner.mutation(api.proposals.createRelease, { site: 'restaurant', name: 'Herbstkarte' }) as { release: Id<'releases'> }
-    await s.as.owner.mutation(api.proposals.addToRelease, { release, proposal: a.proposal })
-    await s.as.owner.mutation(api.proposals.addToRelease, { release, proposal: b.proposal })
-    // A member is decided with its release, not alone.
-    expect((await errorOf(s.as.owner.mutation(api.proposals.approve, { proposal: a.proposal }))).code).toBe('INVALID')
-    expect((await s.as.owner.query(api.proposals.releases, { site: 'restaurant' })).map((r) => r.proposals.length)).toEqual([2])
-
-    expect(await s.as.owner.mutation(api.proposals.approveRelease, { release })).toMatchObject({ status: 'applied', applied: 2 })
-    // The inbox lists only releases still to decide.
-    expect(await s.as.owner.query(api.proposals.releases, { site: 'restaurant' })).toEqual([])
-    expect((await s.row(s.saibling))!.data.price).toEqual({ amount: 1450 })
-    expect((await s.row(s.frittaten))!.data.price).toEqual({ amount: 1100 })
-    expect((await s.rows('changes')).map((c) => c.approvedBy)).toEqual(['u-wirtin', 'u-wirtin'])
-  })
-
-  it('all or nothing: a stale member blocks the release and is named; without it the rest goes', async () => {
-    const s = await approvalSetup()
-    const a = (await s.cookPrice(s.saibling, 1450)) as Proposed
-    const b = (await s.cookPrice(s.frittaten, 1100)) as Proposed
-    const { release } = await s.as.owner.mutation(api.proposals.createRelease, { site: 'restaurant', name: 'Herbstkarte' }) as { release: Id<'releases'> }
-    for (const p of [a, b]) await s.as.owner.mutation(api.proposals.addToRelease, { release, proposal: p.proposal })
-    await s.ownerPrice(s.saibling, 1500)
-    const frittatenPrice = (await s.row(s.frittaten))!.data.price
-
-    const blocked = await s.as.owner.mutation(api.proposals.approveRelease, { release })
-    expect(blocked).toMatchObject({ status: 'stale', stale: [{ proposal: a.proposal, sentence: 'Preis von „Gebeizter Saibling“ geändert', reason: expect.stringContaining('Inzwischen') }] })
-    // Nothing of the release was written, not even the member that still fits.
-    expect((await s.row(s.frittaten))!.data.price).toEqual(frittatenPrice)
-    expect((await s.proposalRow(b.proposal))!.status).toBe('open')
-    // Asking again does not skip the stale member behind the owner's back.
-    expect(await s.as.owner.mutation(api.proposals.approveRelease, { release })).toMatchObject({ status: 'stale' })
-
-    await s.as.owner.mutation(api.proposals.removeFromRelease, { release, proposal: a.proposal })
-    expect(await s.as.owner.mutation(api.proposals.approveRelease, { release })).toMatchObject({ status: 'applied', applied: 1 })
-    expect((await s.row(s.frittaten))!.data.price).toEqual({ amount: 1100 })
-    expect((await s.row(s.saibling))!.data.price).toEqual({ amount: 1500 })
-  })
-
-  it('two proposals for the same field in one release block it: the second would not fit after the first', async () => {
-    const s = await approvalSetup()
-    const a = (await s.cookPrice(s.saibling, 1450)) as Proposed
-    // Through another task: a second save through the same task would replace the first proposal.
-    const b = (await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.edit', entry: s.saibling, baseRev: 1, fields: { price: { amount: 1600 } } })) as Proposed
-    const { release } = await s.as.owner.mutation(api.proposals.createRelease, { site: 'restaurant', name: 'Doppelt' }) as { release: Id<'releases'> }
-    for (const p of [a, b]) await s.as.owner.mutation(api.proposals.addToRelease, { release, proposal: p.proposal })
-    expect(await s.as.owner.mutation(api.proposals.approveRelease, { release })).toMatchObject({ status: 'stale', stale: [{ proposal: b.proposal }] })
-    expect(await s.row(s.saibling)).toMatchObject({ rev: 1 })
-  })
-
-  it('a release holds at most 50 proposals', async () => {
-    const s = await approvalSetup()
-    const { release } = await s.as.owner.mutation(api.proposals.createRelease, { site: 'restaurant', name: 'Voll' }) as { release: Id<'releases'> }
-    const ids = await s.t.run(async (ctx) => {
-      const out: Id<'proposals'>[] = []
-      for (let i = 0; i < 51; i++) {
-        out.push(await ctx.db.insert('proposals', { site: s.site, op: 'save', brick: 'menu', args: {}, base: {}, sentence: `P${i}`, author: 'u-koch', via: 'ui', status: 'open', createdAt: NOW, ...(i < 50 ? { release } : {}) }))
-      }
-      return out
-    })
-    expect((await errorOf(s.as.owner.mutation(api.proposals.addToRelease, { release, proposal: ids[50]! }))).code).toBe('INVALID')
-  })
-
-  it('a scheduled release applies at the time, all together', async () => {
-    const s = await approvalSetup()
-    const a = (await s.cookPrice(s.saibling, 1450)) as Proposed
-    const b = (await s.cookPrice(s.frittaten, 1100)) as Proposed
-    const { release } = await s.as.owner.mutation(api.proposals.createRelease, { site: 'restaurant', name: 'Nachts' }) as { release: Id<'releases'> }
-    for (const p of [a, b]) await s.as.owner.mutation(api.proposals.addToRelease, { release, proposal: p.proposal })
-    const at = NOW + 2 * HOUR
-    expect(await s.as.owner.mutation(api.proposals.approveRelease, { release, at })).toMatchObject({ status: 'scheduled', at })
-    expect((await s.row(s.saibling))!.data.price).toEqual({ amount: 1350 })
-    await s.advanceTo(at + MINUTE)
-    expect((await s.row(s.saibling))!.data.price).toEqual({ amount: 1450 })
-    expect((await s.row(s.frittaten))!.data.price).toEqual({ amount: 1100 })
-    expect(await s.t.run((ctx) => ctx.db.get(release))).toMatchObject({ status: 'applied' })
-  })
-
-  it('a scheduled release that fails while applying is recorded as stale, nothing is written, the approver is told', async () => {
-    const s = await approvalSetup()
-    const a = (await s.cookPrice(s.saibling, 1450)) as Proposed
-    const b = (await s.cookPrice(s.frittaten, 1100)) as Proposed
-    const { release } = await s.as.owner.mutation(api.proposals.createRelease, { site: 'restaurant', name: 'Nachts' }) as { release: Id<'releases'> }
-    for (const p of [a, b]) await s.as.owner.mutation(api.proposals.addToRelease, { release, proposal: p.proposal })
-    const at = NOW + 2 * HOUR
-    await s.as.owner.mutation(api.proposals.approveRelease, { release, at })
-    // The cook loses the task in between: the pre-check passes, the save itself refuses.
-    await setRoles(s, { kitchen: [] })
-    await s.advanceTo(at + MINUTE)
-    expect((await s.row(s.saibling))!.data.price).toEqual({ amount: 1350 })
-    expect(await s.t.run((ctx) => ctx.db.get(release))).toMatchObject({ status: 'stale' })
-    expect((await s.proposalRow(a.proposal))!).toMatchObject({ status: 'stale', reasonMsg: { key: 'history.staleRefused' } })
-    expect((await s.proposalRow(b.proposal))!.status).toBe('open')
-    expect((await s.rows('outbox')).map((m) => m.subject)).toContain('Nicht live gegangen: eine geplante Änderung für Gasthaus zur Linde')
-  })
-
-  it('staff cannot make or decide releases', async () => {
-    const s = await approvalSetup()
-    expect((await errorOf(s.as.cook.mutation(api.proposals.createRelease, { site: 'restaurant', name: 'X' }))).code).toBe('FORBIDDEN')
+    expect(mine.rejected.map((p) => p.sentence)).toEqual(['Abgelehnt'])
   })
 })
 
@@ -778,20 +670,20 @@ describe('retention', () => {
 })
 
 describe('a request on the list row (checkpoint 4, R1 to R4)', () => {
-  /** A request row as the store keeps it, for states no Studio write reaches in one step (a release member with a yes). */
-  const insertRequest = (s: Setup, fields: { brick: string; entry: Id<'entries'>; status: 'open' | 'scheduled' | 'withdrawn'; at?: number; op?: 'save' | 'publish'; args?: Record<string, unknown> }) =>
+  /** A request row as the store keeps it, for states no Studio write reaches in one step. */
+  const insertRequest = (s: Setup, fields: { brick: string; entry: Id<'entries'>; status: 'open' | 'withdrawn'; op?: 'save' | 'publish'; args?: Record<string, unknown> }) =>
     s.t.run((ctx) => ctx.db.insert('proposals', {
       site: s.site, op: fields.op ?? 'publish', brick: fields.brick, entry: fields.entry, args: fields.args ?? {}, base: {}, sentence: 'Test', author: people.cook, via: 'ui',
-      status: fields.status, createdAt: NOW, ...(fields.at === undefined ? {} : { at: fields.at }),
+      status: fields.status, createdAt: NOW,
     }))
   const menuRows = async (client: Setup['as']['owner']) => (await client.query(api.entries.list, { site: 'restaurant', brick: 'menu', limit: 2000 })).rows
 
   // Wrong behaviour caught: the list leaves open requests out, shows a withdrawn one, reads another brick's request
-  // onto a row, calls a release member with a yes "waiting for a yes" (R4), or drops a stopped plan (R15).
-  it('a row carries the stop and its open requests; a yes for later is marked, decided ones and other bricks are not', async () => {
+  // onto a row, or drops a stopped plan (R15).
+  it('a row carries the stop and its open requests; decided ones and other bricks are not', async () => {
     const s = await approvalSetup()
     const asked = (await s.cookPrice(s.saibling, 1450)) as Proposed
-    const scheduled = await insertRequest(s, { brick: 'menu', entry: s.frittaten, status: 'scheduled', at: NOW + 2 * HOUR })
+    const publish = await insertRequest(s, { brick: 'menu', entry: s.frittaten, status: 'open' })
     await insertRequest(s, { brick: 'menu', entry: s.frittaten, status: 'withdrawn' })
     const event = s.entries.weinabend!
     await insertRequest(s, { brick: 'events', entry: event, status: 'open' })
@@ -801,7 +693,7 @@ describe('a request on the list row (checkpoint 4, R1 to R4)', () => {
     const askedAt = (await s.proposalRow(asked.proposal))!.createdAt
     expect(rows.find((r) => r._id === s.saibling)?.requests).toEqual([{ id: asked.proposal, op: 'save', by: people.cook, at: askedAt }])
     const frittaten = rows.find((r) => r._id === s.frittaten)
-    expect(frittaten).toMatchObject({ state: 'draft', stopped, requests: [{ id: scheduled, op: 'publish', by: people.cook, at: NOW, yesAt: NOW + 2 * HOUR }] })
+    expect(frittaten).toMatchObject({ state: 'draft', stopped, requests: [{ id: publish, op: 'publish', by: people.cook, at: NOW }] })
     expect(rows.filter((r) => r.requests).map((r) => r._id).sort()).toEqual([s.saibling, s.frittaten].sort())
   })
 

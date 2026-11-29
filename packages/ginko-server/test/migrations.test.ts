@@ -44,7 +44,7 @@ describe('migrations.runPending', () => {
       await ctx.db.patch(entry, { trees: '{}', bytes: 99_999, treeBytes: undefined, contentAt: undefined })
       await ctx.db.patch(s.site, { bytes: 1, trashBytes: undefined, treeBytes: undefined, orderRevs: { menu: 3 } })
     })
-    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe(`Migrations: started ${MIGRATIONS[0]!.name} (7 pending). Progress: npx convex run ops:status`)
+    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe(`Migrations: started ${MIGRATIONS[0]!.name} (8 pending). Progress: npx convex run ops:status`)
     await s.t.finishAllScheduledFunctions(vi.runAllTimers)
 
     expect((await runs(s.t)).map((r) => [r.name, r.state])).toEqual(MIGRATIONS.map((m) => [m.name, 'done']))
@@ -54,7 +54,7 @@ describe('migrations.runPending', () => {
     // The recount ran after the entry migration: the counters are the sums over the migrated entries.
     const status = await s.t.query(internal.entries.storageStatus, { cursor: null })
     expect(status.sites).toMatchObject([{ site: 'restaurant', legacyRows: 0, countersMatch: true }])
-    expect((await s.t.query(internal.ops.status, {}))!.migrations).toEqual({ done: 7, pending: [], running: null, stopped: null, skipped: [] })
+    expect((await s.t.query(internal.ops.status, {}))!.migrations).toEqual({ done: 8, pending: [], running: null, stopped: null, skipped: [] })
   })
 
   // Wrong behaviour caught: every deploy runs the finished migrations again.
@@ -64,7 +64,7 @@ describe('migrations.runPending', () => {
     await s.t.mutation(internal.migrations.runPending, {})
     await s.t.finishAllScheduledFunctions(vi.runAllTimers)
     const before = (await jobs(s.t)).length
-    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe('Migrations: all 7 done.')
+    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe('Migrations: all 8 done.')
     expect(await jobs(s.t)).toHaveLength(before)
   })
 
@@ -81,7 +81,7 @@ describe('migrations.runPending', () => {
   // Wrong behaviour caught: a fresh install starts the chain over empty tables or reports work that does not exist.
   it('records every migration as done on a fresh deployment without running any', async () => {
     const t = convexTest(schema, modules)
-    expect(await t.mutation(internal.migrations.runPending, {})).toBe('Migrations: fresh deployment, 7 recorded as done.')
+    expect(await t.mutation(internal.migrations.runPending, {})).toBe('Migrations: fresh deployment, 8 recorded as done.')
     expect((await runs(t)).map((r) => [r.name, r.state, r.baseline])).toEqual(MIGRATIONS.map((m) => [m.name, 'done', true]))
     expect(await jobs(t)).toEqual([])
   })
@@ -107,15 +107,15 @@ describe('migrations.runPending', () => {
     expect(row!.cursor).not.toBeNull()
     expect((await runs(s.t))[0]).toMatchObject({ attempts: 2 })
     await s.t.finishAllScheduledFunctions(vi.runAllTimers)
-    expect((await s.t.query(internal.ops.status, {}))!.migrations).toMatchObject({ done: 7, stopped: null })
+    expect((await s.t.query(internal.ops.status, {}))!.migrations).toMatchObject({ done: 8, stopped: null })
   })
 })
 
 describe('2026-11-25-dated-changes (D130)', () => {
-  /** The earlier migrations as done, so runPending starts this one alone; then its pages, one step at a time. */
+  /** The other migrations as done, so runPending starts this one alone; then its pages, one step at a time. */
   async function runThisOne(s: Awaited<ReturnType<typeof setup>>) {
     await s.t.run(async (ctx) => {
-      for (const m of MIGRATIONS.slice(0, MIGRATIONS.findIndex((m) => m.name === '2026-11-25-dated-changes'))) await ctx.db.insert('serverMigrations', { name: m.name, state: 'done', cursor: null, pages: 0, attempts: 0, startedAt: 0, finishedAt: 0 })
+      for (const m of MIGRATIONS.filter((m) => m.name !== '2026-11-25-dated-changes')) await ctx.db.insert('serverMigrations', { name: m.name, state: 'done', cursor: null, pages: 0, attempts: 0, startedAt: 0, finishedAt: 0 })
     })
     expect(await s.t.mutation(internal.migrations.runPending, {})).toMatch('started 2026-11-25-dated-changes')
     for (let page = 0; page < 5 && (await runs(s.t)).some((r) => r.state === 'running'); page++) await oneStep(s.t)
@@ -580,6 +580,45 @@ describe('2026-11-29-key-review (D145, ruling 8)', () => {
     expect((await runs(s.t)).every((r) => r.state === 'done')).toBe(true)
     expect((await s.t.run((ctx) => ctx.db.get(key.id)))!.review).toBe(expected)
     expect((await s.t.run((ctx) => ctx.db.get(s.site)))!.agentReview).toBeUndefined()
+    vi.useRealTimers()
+  })
+})
+
+describe('2026-11-29-no-groups (D155)', () => {
+  // Wrong behaviour caught: after the upgrade a request that had a yes for its group's time stays "scheduled", a state no
+  // code reads any more, so it never goes online and nobody can decide it again; its old run still fires; it opens
+  // without a word on its entry; or a member keeps pointing at a group that is gone.
+  it('opens a member with a yes for the group\'s time with a history line, frees every member and removes the group', async () => {
+    vi.useFakeTimers()
+    const s = await setup()
+    const dish = s.entries['menu-frittaten']!
+    const later = Date.parse('2026-10-20T08:00:00Z')
+    const planned = await cookAsks(s, dish)
+    const waiting = await cookAsks(s, s.entries['menu-saibling']!)
+    const job = await s.t.run(async (ctx) => {
+      const job = await ctx.scheduler.runAt(later, internal.migrations.runPending, {})
+      const group = await ctx.db.insert('releases', { site: s.site, name: 'Herbst', at: later, job, status: 'scheduled', createdBy: people.owner, createdAt: 0, decidedBy: people.owner, decidedAt: 0 })
+      await ctx.db.patch(planned, { release: group, status: 'scheduled', at: later, decidedBy: people.owner, decidedAt: 0 })
+      await ctx.db.patch(waiting, { release: group })
+      for (const m of MIGRATIONS) if (m.name !== '2026-11-29-no-groups') await ctx.db.insert('serverMigrations', { name: m.name, state: 'done', cursor: null, pages: 0, attempts: 0, startedAt: 0, finishedAt: 0 })
+      return job
+    })
+    expect(await s.t.mutation(internal.migrations.runPending, {})).toMatch('started 2026-11-29-no-groups')
+    for (let page = 0; page < 3 && (await runs(s.t)).some((r) => r.state === 'running'); page++) await oneStep(s.t)
+    const after = await s.t.run(async (ctx) => ({
+      planned: (await ctx.db.get(planned))!,
+      waiting: (await ctx.db.get(waiting))!,
+      groups: await ctx.db.query('releases').collect(),
+      job: (await ctx.db.system.get(job))!.state.kind,
+      lines: (await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', dish)).collect()).filter((c) => c.kind === 'requestReopened'),
+    }))
+    expect((await runs(s.t)).every((r) => r.state === 'done')).toBe(true)
+    expect([after.planned.status, after.planned.at, after.planned.decidedBy, after.planned.release]).toEqual(['open', undefined, undefined, undefined])
+    expect([after.waiting.status, after.waiting.release]).toEqual(['open', undefined])
+    expect([after.groups, after.job]).toEqual([[], 'canceled'])
+    expect(after.lines.map((c) => c.sentence)).toEqual(['Anfrage zu „Frittatensuppe“ wieder offen: Sie hatte ein Ja für 20. Okt., 10:00. Wer Ja sagen darf, antwortet neu.'])
+    // Open again means an owner decides it anew.
+    expect(await s.as.owner.mutation(api.proposals.approve, { proposal: planned })).toMatchObject({ status: 'applied' })
     vi.useRealTimers()
   })
 })

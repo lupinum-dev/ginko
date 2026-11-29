@@ -1,4 +1,4 @@
-// Approvals and releases (SPEC 17): "a change that needs a yes". The write operations in
+// Approvals (SPEC 17): "a change that needs a yes". The write operations in
 // entries.ts create the proposals (lib/policy.ts); this file decides them. Approving runs the
 // same operation again as the author, with the approver named in the change row, so there is one
 // write path. A change that no longer fits (revision moved on) becomes `stale` and writes nothing.
@@ -8,29 +8,28 @@ import { paginationOptsValidator } from 'convex/server'
 import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
-import { internalAction, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { createAs, removeAs } from './lib/entries/structure'
 import { checkFuture, publishAs, unpublishAs } from './lib/entries/publishing'
 import { isPeriodRequest, savePeriodAs } from './lib/entries/period'
 import { stateOf } from './lib/entries/checks'
 import { saveAs } from './lib/entries/save'
-import { currentUser, fail, memberOf, type Actor } from './lib/access'
+import { currentUser, fail, memberOf, SYSTEM, type Actor } from './lib/access'
 import { rootOf } from './lib/content'
 import { diffFields } from './lib/diff'
-import { historyText, msg, type HistoryMsg, type Param } from './lib/history'
+import { historyText, msg, recorded, type HistoryMsg, type Param } from './lib/history'
 import { localeOfUser, t, type MessageKey } from './lib/i18n'
 import { queueMail, mailAvailable, siteOrigin } from './mail'
 import { labeler, namer, type Labeler } from './lib/names'
 import { pendingOf } from './lib/pending'
 import { taskOf } from './lib/policy'
+import { advance, stepArgs } from './lib/migrations'
+import { cancelWaiting, titleOr } from './datedChanges'
 
 const PAGE_SIZE = 50
-/** SPEC 17: a release groups at most this many proposals. */
-export const RELEASE_MAX = 50
 const REASON_MAX = 300
-const NAME_MAX = 80
 
-const status = v.union(v.literal('open'), v.literal('approved'), v.literal('scheduled'), v.literal('applied'), v.literal('rejected'), v.literal('stale'), v.literal('withdrawn'))
+const status = v.union(v.literal('open'), v.literal('approved'), v.literal('applied'), v.literal('rejected'), v.literal('stale'), v.literal('withdrawn'))
 
 // ---- Who may do what ----
 
@@ -52,16 +51,6 @@ async function actorForProposal(ctx: QueryCtx, id: string): Promise<{ actor: Act
   const actor = site ? await memberOf(ctx, site, user) : null
   if (!proposal || !actor) fail('NOT_FOUND', 'errors.proposalNotFound')
   return { actor, proposal }
-}
-
-async function actorForRelease(ctx: QueryCtx, id: string): Promise<{ actor: Actor; release: Doc<'releases'> }> {
-  const user = await currentUser(ctx)
-  const key = ctx.db.normalizeId('releases', id)
-  const release = key ? await ctx.db.get(key) : null
-  const site = release ? await ctx.db.get(release.site) : null
-  const actor = site ? await memberOf(ctx, site, user) : null
-  if (!release || !actor) fail('NOT_FOUND', 'errors.releaseNotFound')
-  return { actor, release }
 }
 
 async function siteActor(ctx: QueryCtx, slug: string): Promise<Actor> {
@@ -153,15 +142,11 @@ async function applyNow(ctx: MutationCtx, p: Doc<'proposals'>, approver: string)
   }
 }
 
-/** What earlier members of the same release already touched, so the check sees conflicts between them. */
-type Touched = Map<string, { roots: Set<string>; life: boolean }>
-
 /**
  * Whether the proposal still fits, without writing: the same preconditions the operation checks
- * (SPEC 4.2). Returns the reason (German text and catalog message) when it does not. Used before a
- * release is applied, so a stale member blocks the release without half of it being written.
+ * (SPEC 4.2). Returns the reason (German text and catalog message) when it does not.
  */
-async function staleReason(ctx: QueryCtx, p: Doc<'proposals'>, touched: Touched = new Map()): Promise<Stale | null> {
+async function staleReason(ctx: QueryCtx, p: Doc<'proposals'>): Promise<Stale | null> {
   const retry = staleBecause('history.staleChanged')
   const site = await ctx.db.get(p.site)
   if (!site) return staleBecause('history.staleSiteGone')
@@ -171,18 +156,16 @@ async function staleReason(ctx: QueryCtx, p: Doc<'proposals'>, touched: Touched 
   if (!entry || entry.site !== p.site) return staleBecause('history.staleEntryGone')
   if (entry.deletedAt) return staleBecause('history.staleEntryDeleted')
   const args = p.args as { baseRev?: number; lifeRev?: number; rev?: number; fields?: Record<string, Json>; confirm?: string[]; until?: string; yearly?: true }
-  const seen = touched.get(entry._id)
   if (p.op === 'save') {
     // A request for some days whose last day has passed comes too late (as its yes refuses it, round L5); one that comes
     // back every year never does: its yes waits for next year (slice 4).
     if (args.until !== undefined && !args.yearly && args.until < todayIn((site.schema as Schema).timeZone)) return staleBecause('history.staleTimeGone')
     const roots = [...new Set([...Object.keys(args.fields ?? {}), ...(args.confirm ?? []).map(rootOf)])]
     const base = args.baseRev ?? 0
-    if (base > entry.rev || roots.some((r) => (entry.fieldRevs[r] ?? 0) > base) || roots.some((r) => seen?.roots.has(r))) return retry
-    touched.set(entry._id, { roots: new Set([...(seen?.roots ?? []), ...roots]), life: seen?.life ?? false })
+    if (base > entry.rev || roots.some((r) => (entry.fieldRevs[r] ?? 0) > base)) return retry
     return null
   }
-  if (entry.lifeRev !== args.lifeRev || seen?.life) return retry
+  if (entry.lifeRev !== args.lifeRev) return retry
   if (p.op === 'publish' && (entry.state ?? 'live') !== 'draft') {
     // Publishing unpublished changes: they must still be the ones the author sent (the rev moves with every save).
     if (args.rev === undefined) return staleBecause('history.staleAlreadyLive')
@@ -190,7 +173,6 @@ async function staleReason(ctx: QueryCtx, p: Doc<'proposals'>, touched: Touched 
   }
   if (timeGone(p)) return staleBecause('history.staleTimeGone')
   if (p.op === 'unpublish' && (entry.state ?? 'live') === 'draft' && entry.publishAt === undefined && !entry.stopped) return staleBecause('history.staleAlreadyDraft')
-  touched.set(entry._id, { roots: seen?.roots ?? new Set(), life: true })
   return null
 }
 
@@ -202,16 +184,11 @@ async function markApplied(ctx: MutationCtx, p: Doc<'proposals'>, by: string, ch
   await ctx.db.patch(p._id, { status: 'applied', decidedBy: by, decidedAt: Date.now(), ...(change ? { change } : {}) })
 }
 
-/** Release member status back to open (a scheduled release that could not run). */
-async function reopen(ctx: MutationCtx, p: Doc<'proposals'>) {
-  await ctx.db.patch(p._id, { status: 'open', at: undefined, decidedBy: undefined, decidedAt: undefined })
-}
-
 // ---- Deciding one proposal ----
 
 /**
- * A yes to one proposal applies it now. A later time is a release's (`approveRelease`); a single change for a later
- * day is a dated change, which its author asks for with the day (D130).
+ * A yes to one proposal applies it now. A single change for a later day is a dated change, which its author asks for
+ * with the day (D130); a draft's time is in its publish request (D154).
  */
 export const approve = mutation({
   // `seen`: the token `get` returned with the draft, for a request that puts a draft online; other kinds ignore it.
@@ -220,7 +197,6 @@ export const approve = mutation({
     const { actor, proposal: p } = await actorForProposal(ctx, args.proposal)
     requireDecide(actor, p)
     if (p.status !== 'open') fail('CHANGED_SINCE', 'errors.proposalNoLongerOpen', undefined, { status: p.status })
-    if (p.release) fail('INVALID', 'errors.proposalInReleaseApproveRelease')
     // A yes is for the draft the owner looked at: one changed since is refused, and the open detail shows it anew.
     const draft = await draftNow(ctx, p)
     if (draft && args.seen !== seenOf(draft)) fail('CHANGED_SINCE', 'errors.draftChangedLookAgain')
@@ -245,7 +221,7 @@ export const reject = mutation({
     const reason = args.reason.trim()
     if (reason.length < 1 || reason.length > REASON_MAX) fail('INVALID', 'errors.reasonOneSentence', { reasonMax: REASON_MAX })
     if (p.status !== 'open') fail('CHANGED_SINCE', 'errors.proposalNoLongerOpen', undefined, { status: p.status })
-    await ctx.db.patch(p._id, { status: 'rejected', reason, decidedBy: actor.user.id, decidedAt: Date.now(), release: undefined })
+    await ctx.db.patch(p._id, { status: 'rejected', reason, decidedBy: actor.user.id, decidedAt: Date.now() })
     // A rejection needs the author to act, often the same day; an approval needs nothing (decisions: email on rejection only).
     if (p.author !== actor.user.id) await mailRejected(ctx, p, reason)
     return { proposal: p._id, status: 'rejected' }
@@ -259,7 +235,7 @@ export const withdraw = mutation({
     const { actor, proposal: p } = await actorForProposal(ctx, args.proposal)
     if (p.author !== actor.user.id) fail('FORBIDDEN', 'errors.onlyProposerCanWithdraw')
     if (p.status !== 'open') fail('CHANGED_SINCE', 'errors.proposalNoLongerOpen', undefined, { status: p.status })
-    await ctx.db.patch(p._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now(), release: undefined })
+    await ctx.db.patch(p._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
     return { proposal: p._id, status: 'withdrawn' }
   },
 })
@@ -270,17 +246,17 @@ async function summary(p: Doc<'proposals'>, actor: Actor, names: Labeler) {
   return {
     proposal: p._id, op: p.op, brick: p.brick, entry: p.entry ?? null, task: taskOf(p.args) ?? null, sentence: p.sentence, msg: p.msg ?? null, status: p.status,
     author: await names.who(p.author), mine: p.author === actor.user.id, via: p.via, agent: await names.key(p.agentKey),
-    createdAt: p.createdAt, at: p.at ?? null, release: p.release ?? null,
+    createdAt: p.createdAt,
     decidedBy: p.decidedBy ? await names.who(p.decidedBy) : null, decidedAt: p.decidedAt ?? null, reason: p.reason ?? null, reasonMsg: p.reasonMsg ?? null,
     change: p.change ?? null,
     /** Whether the signed-in person may approve or reject it (not staff, not their own). */
-    canDecide: isApprover(actor) && (p.author !== actor.user.id || p.via === 'agent') && (p.status === 'open' || p.status === 'scheduled'),
+    canDecide: isApprover(actor) && (p.author !== actor.user.id || p.via === 'agent') && p.status === 'open',
   }
 }
 
-/** A row of the inbox: an open or scheduled one carries `conflict` (and its message `conflictMsg`), why it would be stale if decided now. */
+/** A row of the inbox: an open one carries `conflict` (and its message `conflictMsg`), why it would be stale if decided now. */
 async function inboxRow(ctx: QueryCtx, p: Doc<'proposals'>, actor: Actor, names: Labeler) {
-  const conflict = p.status === 'open' || p.status === 'scheduled' ? await staleReason(ctx, p) : null
+  const conflict = p.status === 'open' ? await staleReason(ctx, p) : null
   return { ...(await summary(p, actor, names)), conflict: conflict?.reason ?? null, conflictMsg: conflict?.msg ?? null }
 }
 
@@ -341,14 +317,12 @@ export async function ownAs(ctx: QueryCtx, actor: Actor, wanted?: Doc<'proposals
   return Promise.all(rows.map((p) => summary(p, actor, names)))
 }
 
-/** Long enough to be read after a weekend off; older rejections and failed plans are only in the approver's history. */
+/** Long enough to be read after a weekend off; older rejections are only in the history. */
 const RECENT_MS = 14 * 24 * 60 * 60 * 1000
 
 /**
- * The top of History (UI.md 10.4), also for an approver: the person's own open proposals (`open`), their own
- * proposals rejected in the last two weeks (`rejected`), and members of a planned release that did not go live in the
- * last two weeks because they no longer fitted at its time (`notLive`): for an approver of the whole site, who
- * planned them, else their own. Each list reads at most 50 rows through an index.
+ * The top of History (UI.md 10.4), also for an approver: the person's own open proposals (`open`) and their own
+ * proposals rejected in the last two weeks (`rejected`). Each list reads at most 50 rows through an index.
  */
 export const mine = query({
   args: { site: v.string() },
@@ -358,9 +332,6 @@ export const mine = query({
     // crowded out by 50 newer ones. Convex does not re-run a query as time passes: a row may stay past day 14
     // until something else changes the result.
     const since = Date.now() - RECENT_MS
-    const stale = isApprover(actor)
-      ? await ctx.db.query('proposals').withIndex('by_site_status_decided', (q) => q.eq('site', actor.site._id).eq('status', 'stale').gt('decidedAt', since)).order('desc').take(PAGE_SIZE)
-      : await ownDocs(ctx, actor, 'stale', since)
     const names = await labeler(ctx, actor)
     const rows = (docs: Doc<'proposals'>[]) => Promise.all(docs.map((p) => summary(p, actor, names)))
     // A rejected save stays only while it is still the thing to fix (`followUp`): not after a newer proposal on the
@@ -373,7 +344,6 @@ export const mine = query({
     return {
       open: await rows(await ownDocs(ctx, actor, 'open')),
       rejected: await rows(rejected),
-      notLive: await rows(stale.filter((p) => p.at !== undefined)),
     }
   },
 })
@@ -467,7 +437,7 @@ export const get = query({
       ? [{ field: 'state', label: t(locale, 'history.stateField'), kind: 'state', before: when(before.state, before.publishAt), after: when(after.state, after.publishAt) }]
       : diffFields(brick?.fields, before, after, schema.locales[0]!, schema.week)
     const names = await labeler(ctx, actor)
-    const conflict = p.status === 'open' || p.status === 'scheduled' ? await staleReason(ctx, p) : null
+    const conflict = p.status === 'open' ? await staleReason(ctx, p) : null
     // A request that puts a draft online shows the draft as it would go online now, after what the request itself
     // changes, and the token of exactly that for the yes (A1).
     const draft = p.status === 'open' ? await draftNow(ctx, p) : undefined
@@ -479,235 +449,6 @@ export const get = query({
     }
   },
 })
-
-// ---- Releases: proposals approved together, all or none ----
-
-/** A release with every member as an `inboxRow`, so the inbox shows the members whichever page of `list` is loaded. */
-const releaseSummary = async (ctx: QueryCtx, r: Doc<'releases'>, actor: Actor, names: Labeler) => {
-  const members = await ctx.db.query('proposals').withIndex('by_release', (q) => q.eq('release', r._id)).collect()
-  return {
-    release: r._id, name: r.name, status: r.status, at: r.at ?? null, createdAt: r.createdAt, decidedAt: r.decidedAt ?? null,
-    proposals: await Promise.all(members.map((p) => inboxRow(ctx, p, actor, names))),
-  }
-}
-
-/**
- * The site's releases still to decide (open or stale), newest first (50 at most), each with its proposals.
- * Decided ones are left out: each member costs reads of its entry. Approvers only: staff sees proposals, not their grouping.
- */
-export const releases = query({
-  args: { site: v.string() },
-  handler: async (ctx, args) => {
-    const actor = await siteActor(ctx, args.site)
-    if (!isApprover(actor)) fail('FORBIDDEN', 'errors.ownersOnly')
-    const of = (status: 'open' | 'stale') =>
-      ctx.db.query('releases').withIndex('by_site_status', (q) => q.eq('site', actor.site._id).eq('status', status)).order('desc').take(50)
-    const rows = [...(await of('open')), ...(await of('stale'))].sort((a, b) => b._creationTime - a._creationTime).slice(0, 50)
-    const names = await labeler(ctx, actor)
-    return Promise.all(rows.map((r) => releaseSummary(ctx, r, actor, names)))
-  },
-})
-
-/** A new release; `at` is the planned time (an approval may set another). */
-export const createRelease = mutation({
-  args: { site: v.string(), name: v.string(), at: v.optional(v.number()) },
-  handler: async (ctx, args): Promise<Json> => {
-    const actor = await siteActor(ctx, args.site)
-    if (!isApprover(actor)) fail('FORBIDDEN', 'errors.ownersOnly')
-    const name = args.name.trim()
-    if (name.length < 1 || name.length > NAME_MAX) fail('INVALID', 'errors.nameLength1ToMax', { nameMax: NAME_MAX })
-    if (args.at !== undefined) checkFuture(args.at)
-    const release = await ctx.db.insert('releases', { site: actor.site._id, name, status: 'open', createdBy: actor.user.id, createdAt: Date.now(), ...(args.at === undefined ? {} : { at: args.at }) })
-    return { release, status: 'open' }
-  },
-})
-
-const EDITABLE = new Set(['open', 'stale'])
-
-export const addToRelease = mutation({
-  args: { release: v.string(), proposal: v.string() },
-  handler: async (ctx, args): Promise<Json> => {
-    const { actor, release } = await actorForRelease(ctx, args.release)
-    if (!isApprover(actor)) fail('FORBIDDEN', 'errors.ownersOnly')
-    const key = ctx.db.normalizeId('proposals', args.proposal)
-    const p = key ? await ctx.db.get(key) : null
-    if (!p || p.site !== release.site) fail('NOT_FOUND', 'errors.proposalNotFound')
-    if (!EDITABLE.has(release.status)) fail('CHANGED_SINCE', 'errors.releaseNoLongerOpen', undefined, { status: release.status })
-    if (p.status !== 'open') fail('CHANGED_SINCE', 'errors.proposalNoLongerOpen', undefined, { status: p.status })
-    if (p.release === release._id) return { release: release._id, proposals: (await ctx.db.query('proposals').withIndex('by_release', (q) => q.eq('release', release._id)).collect()).length }
-    if (p.release) fail('INVALID', 'errors.proposalInOtherRelease')
-    const members = await ctx.db.query('proposals').withIndex('by_release', (q) => q.eq('release', release._id)).collect()
-    if (members.length >= RELEASE_MAX) fail('INVALID', 'errors.releaseTooManyProposals', { releaseMax: RELEASE_MAX })
-    await ctx.db.patch(p._id, { release: release._id })
-    return { release: release._id, proposals: members.length + 1 }
-  },
-})
-
-export const removeFromRelease = mutation({
-  args: { release: v.string(), proposal: v.string() },
-  handler: async (ctx, args): Promise<Json> => {
-    const { actor, release } = await actorForRelease(ctx, args.release)
-    if (!isApprover(actor)) fail('FORBIDDEN', 'errors.ownersOnly')
-    const key = ctx.db.normalizeId('proposals', args.proposal)
-    const p = key ? await ctx.db.get(key) : null
-    if (!p || p.release !== release._id) fail('NOT_FOUND', 'errors.proposalNotInRelease')
-    if (!EDITABLE.has(release.status)) fail('CHANGED_SINCE', 'errors.releaseNoLongerOpen', undefined, { status: release.status })
-    await ctx.db.patch(p._id, { release: undefined })
-    return { release: release._id }
-  },
-})
-
-/** Stale members of a release, checked together without writing (a member can also collide with an earlier one). */
-async function staleMembers(ctx: QueryCtx, members: Doc<'proposals'>[]) {
-  const touched: Touched = new Map()
-  const stale: { proposal: Id<'proposals'>; sentence: string; reason: string; reasonMsg: HistoryMsg }[] = []
-  for (const p of members) {
-    const reason = await staleReason(ctx, p, touched)
-    if (reason) stale.push({ proposal: p._id, sentence: p.sentence, reason: reason.reason, reasonMsg: reason.msg })
-  }
-  return stale
-}
-
-/**
- * Applies every proposal of the release in one mutation: all or none. A member that no longer fits
- * is found first and marked stale; it blocks the release, which is answered with the list. Remove
- * the stale members (removeFromRelease) and approve again. With `at` (or the release's planned
- * time, when it is still ahead) the release is scheduled and re-checked when it runs.
- */
-export const approveRelease = mutation({
-  args: { release: v.string(), at: v.optional(v.number()) },
-  handler: async (ctx, args): Promise<Json> => {
-    const { actor, release } = await actorForRelease(ctx, args.release)
-    if (!isApprover(actor)) fail('FORBIDDEN', 'errors.ownersOnly')
-    if (!EDITABLE.has(release.status)) fail('CHANGED_SINCE', 'errors.releaseNoLongerOpen', undefined, { status: release.status })
-    const by = actor.user.id
-    const all = await ctx.db.query('proposals').withIndex('by_release', (q) => q.eq('release', release._id)).collect()
-    const members = all.filter((p) => p.status === 'open')
-    const blocked = all.filter((p) => p.status === 'stale').map((p) => ({ proposal: p._id, sentence: p.sentence, reason: p.reason ?? '', reasonMsg: p.reasonMsg ?? null }))
-    if (!members.length && !blocked.length) fail('INVALID', 'errors.releaseEmpty')
-    for (const p of members) requireDecide(actor, p)
-    if (blocked.length) return { release: release._id, status: 'stale', stale: blocked }
-
-    if (args.at !== undefined) checkFuture(args.at)
-    const now = Date.now()
-    const at = args.at ?? (release.at !== undefined && release.at > now ? release.at : undefined)
-    const stale = await staleMembers(ctx, members)
-    if (stale.length) {
-      for (const s of stale) await markStale(ctx, members.find((p) => p._id === s.proposal)!, { reason: s.reason, msg: s.reasonMsg }, by)
-      await ctx.db.patch(release._id, { status: 'stale' })
-      return { release: release._id, status: 'stale', stale }
-    }
-
-    if (at !== undefined) {
-      const job = await ctx.scheduler.runAt(at, internal.proposals.applyReleaseScheduled, { release: release._id, at })
-      for (const p of members) await ctx.db.patch(p._id, { status: 'scheduled', at, decidedBy: by, decidedAt: now })
-      await ctx.db.patch(release._id, { status: 'scheduled', at, job, decidedBy: by, decidedAt: now })
-      return { release: release._id, status: 'scheduled', at }
-    }
-
-    // Oldest first. The first failure throws: the mutation, and with it every write above, is rolled back.
-    for (const p of members.sort((a, b) => a._creationTime - b._creationTime)) {
-      const applied = await applyNow(ctx, p, by)
-      if (!applied.ok) fail('STALE', 'errors.proposalNoLongerFitsRelease', undefined, { release: release._id, stale: [{ proposal: p._id, sentence: p.sentence, reason: applied.reason, reasonMsg: applied.msg }] })
-      await markApplied(ctx, p, by, applied.change)
-    }
-    await ctx.db.patch(release._id, { status: 'applied', decidedBy: by, decidedAt: now, job: undefined })
-    return { release: release._id, status: 'applied', applied: members.length }
-  },
-})
-
-/**
- * The run of a scheduled release. A member that went stale blocks it; the others go back to open.
- * Applying is all or none, so a member that fails while being written rolls the whole run back. The
- * job is an action for that case: the failure is then recorded in its own mutation (`releaseFailed`)
- * instead of leaving the release "scheduled" with nobody told.
- */
-export const applyReleaseScheduled = internalAction({
-  args: { release: v.id('releases'), at: v.number() },
-  handler: async (ctx, args): Promise<null> => {
-    try {
-      await ctx.runMutation(internal.proposals.runScheduledRelease, args)
-    } catch (error) {
-      const data = error instanceof ConvexError ? error.data as { code?: string; details?: { stale?: StaleMember[] } } : undefined
-      await ctx.runMutation(internal.proposals.releaseFailed, { ...args, stale: data?.code === 'STALE' ? data.details?.stale ?? [] : [] })
-      // Anything but a member that no longer fits is a bug: it stays visible in the logs.
-      if (data?.code !== 'STALE') throw error
-    }
-    return null
-  },
-})
-
-type StaleMember = { proposal: Id<'proposals'>; reason: string; reasonMsg: HistoryMsg }
-
-export const runScheduledRelease = internalMutation({
-  args: { release: v.id('releases'), at: v.number() },
-  handler: async (ctx, args): Promise<null> => {
-    const release = await ctx.db.get(args.release)
-    if (!release || release.status !== 'scheduled' || release.at !== args.at || !release.decidedBy) return null
-    const by = release.decidedBy
-    const members = await scheduledMembers(ctx, release._id)
-    const site = await ctx.db.get(release.site)
-    const approver = site && await memberOf(ctx, site, { id: by })
-    const stale = approver && isApprover(approver)
-      ? await staleMembers(ctx, members)
-      : members.map((p) => { const why = staleBecause('history.staleApproverNotAllowed'); return { proposal: p._id, sentence: p.sentence, reason: why.reason, reasonMsg: why.msg } })
-    if (stale.length) {
-      await blockRelease(ctx, release, members, stale)
-      return null
-    }
-    for (const p of members) {
-      const applied = await applyNow(ctx, p, by)
-      if (!applied.ok) fail('STALE', 'errors.proposalNoLongerFitsRelease', undefined, { release: release._id, stale: [{ proposal: p._id, reason: applied.reason, reasonMsg: applied.msg }] })
-      await markApplied(ctx, p, by, applied.change)
-    }
-    await ctx.db.patch(release._id, { status: 'applied', job: undefined })
-    return null
-  },
-})
-
-/** A scheduled release whose run was rolled back: the failing member is stale with its reason, the others are open again. */
-export const releaseFailed = internalMutation({
-  args: { release: v.id('releases'), at: v.number(), stale: v.array(v.object({ proposal: v.id('proposals'), reason: v.string(), reasonMsg: v.any() })) },
-  handler: async (ctx, args): Promise<null> => {
-    const release = await ctx.db.get(args.release)
-    if (!release || release.status !== 'scheduled' || release.at !== args.at) return null
-    await blockRelease(ctx, release, await scheduledMembers(ctx, release._id), args.stale as StaleMember[])
-    return null
-  },
-})
-
-const scheduledMembers = async (ctx: QueryCtx, release: Id<'releases'>) =>
-  (await ctx.db.query('proposals').withIndex('by_release', (q) => q.eq('release', release)).collect())
-    .filter((p) => p.status === 'scheduled').sort((a, b) => a._creationTime - b._creationTime)
-
-/** The release did not go live: stale members keep their reason, the rest go back to open, and the approver is told. */
-async function blockRelease(ctx: MutationCtx, release: Doc<'releases'>, members: Doc<'proposals'>[], stale: StaleMember[]) {
-  const by = release.decidedBy!
-  for (const p of members) {
-    const s = stale.find((x) => x.proposal === p._id)
-    if (s) await markStale(ctx, p, { reason: s.reason, msg: s.reasonMsg }, by)
-    else await reopen(ctx, p)
-  }
-  await ctx.db.patch(release._id, { status: 'stale', job: undefined })
-  await mailNotLive(ctx, release.site, by, release.name)
-}
-
-/**
- * Tells the approver that a release they planned did not go live (SPEC 17). Without this, a planned
- * release that no longer fits fails at night and the inbox still says "scheduled".
- */
-async function mailNotLive(ctx: MutationCtx, siteId: Id<'sites'>, approver: string, what: HistoryMsg | string) {
-  const site = await ctx.db.get(siteId)
-  if (!site || !mailAvailable()) return
-  const member = await ctx.db.query('memberships').withIndex('by_site', (q) => q.eq('site', site._id)).filter((q) => q.eq(q.field('user'), approver)).first()
-  if (!member?.email) return
-  const locale = await localeOfUser(ctx, member.user)
-  await queueMail(ctx, 'notLive', {
-    to: member.email,
-    subject: t(locale, 'mail.notLive.subject', { site: site.name }),
-    text: t(locale, 'mail.notLive.text', { site: site.name, what: typeof what === 'string' ? what : historyText(what, locale, site.schema as Schema), path: `${siteOrigin()}/s/${site.slug}/history` }),
-  })
-}
 
 /**
  * Tells the author at once that their proposal was not approved, with the approver's reason and a link that reopens
@@ -775,5 +516,39 @@ export const sendDigest = internalMutation({
     const now = Date.now()
     for (const p of open) await ctx.db.patch(p._id, { mailedAt: now })
     return null
+  },
+})
+
+// ---- Migration: groups go (D155) ----
+
+/**
+ * `2026-11-29-no-groups`: a group of requests (`releases`) no longer exists. A member with a yes for the group's time
+ * (`scheduled`) is open again, so an approver decides it anew, with one history line on its entry that names the time;
+ * every member loses `release`; the group's waiting run is cancelled and the group row goes. Ten groups per page.
+ */
+export const migrateNoGroups = internalMutation({
+  args: stepArgs,
+  handler: async (ctx, args): Promise<null> => {
+    const page = await ctx.db.query('releases').paginate({ cursor: args.cursor, numItems: 10 })
+    for (const group of page.page) {
+      if (group.job) await cancelWaiting(ctx, group.job)
+      const site = await ctx.db.get(group.site)
+      for (const p of await ctx.db.query('proposals').withIndex('by_release', (q) => q.eq('release', group._id)).collect()) {
+        if (p.status !== 'scheduled') {
+          await ctx.db.patch(p._id, { release: undefined })
+          continue
+        }
+        await ctx.db.patch(p._id, { status: 'open', release: undefined, at: undefined, decidedBy: undefined, decidedAt: undefined })
+        const entry = p.entry ? await ctx.db.get(p.entry) : null
+        if (!site || !entry || p.at === undefined) continue
+        const schema = site.schema as Schema
+        await ctx.db.insert('changes', {
+          site: site._id, entry: entry._id, brick: entry.brick, ...SYSTEM, opId: `migrate:no-groups:${p._id}`, kind: 'requestReopened',
+          ...recorded(msg('history.requestReopened', { title: titleOr(schema, entry), at: p.at }), schema), entryRev: entry.rev, contentRev: site.contentRev, at: Date.now(),
+        })
+      }
+      await ctx.db.delete(group._id)
+    }
+    return advance(ctx, args.run, page.isDone ? null : page.continueCursor)
   },
 })

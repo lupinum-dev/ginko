@@ -369,8 +369,6 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
       rejected: keyed(ownRead.data.value?.rejected).map((r) => ({ ...r, fix: fixTask(r.key, r.p) })),
       unsaved: localRows.value,
       stopped: stoppedRead.data.value,
-      notLive: keyed(ownRead.data.value?.notLive),
-      now: Date.now(),
     })
   })
 

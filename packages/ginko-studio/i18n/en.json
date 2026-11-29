@@ -478,7 +478,6 @@
       "notPublished": "Not published",
       "changeStopped": "Change did not take effect",
       "expired": "Ended {date}",
-      "yesFor": "Yes for {when}",
       "changesName": "Changes"
     },
     "quick": {
@@ -1184,12 +1183,6 @@
     "title": "{site} · Review",
     "heading": "Review",
     "empty": "Nothing waits for your decision.",
-    "releases": "Releases",
-    "plannedAt": "planned for {time}",
-    "approveRelease": "Say yes to the release",
-    "releaseBlocked": "A change in this release no longer fits, so the release cannot go online. Remove it from the release, then say yes again.",
-    "removeFromRelease": "Remove from release",
-    "releaseApproved": "Yes to the release. On the website in about a minute.",
     "approve": "Say yes",
     "reject": "Say no…",
     "rejectConfirm": "Say no",
@@ -1239,7 +1232,6 @@
     "notApproved": "The answer was no",
     "rejectedBy": "{who} said no: “{reason}”",
     "rejectedByYou": "You said no: “{reason}”",
-    "notLive": "Did not go live",
     "notLiveBecause": "Planned for {when}. {reason}",
     "undoBlocked": {
       "changed": "Changed again since. Go back to an earlier version instead.",

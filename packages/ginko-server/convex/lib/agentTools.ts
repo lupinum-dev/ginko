@@ -220,7 +220,7 @@ export function fixedTools(actor: Actor): ToolDef[] {
     {
       name: 'ginko_proposals',
       description: 'Your own proposals with their state and reason (open, scheduled, applied, rejected, stale, withdrawn). Use it to tell the person what still waits for approval.',
-      inputSchema: object({ status: { type: 'string', enum: ['open', 'scheduled', 'applied', 'rejected', 'stale', 'withdrawn'] } }),
+      inputSchema: object({ status: { type: 'string', enum: ['open', 'applied', 'rejected', 'stale', 'withdrawn'] } }),
       annotations: READS,
     },
   )

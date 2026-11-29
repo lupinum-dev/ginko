@@ -10,7 +10,7 @@ import { entryPath } from '../utils/basics'
 import { useStudioSite } from '../utils/labels'
 import type { ProposalRow } from '../utils/review'
 
-const props = defineProps<{ site: string; schema: Schema; proposal: ProposalRow; open: boolean; inRelease?: boolean; variant?: 'row' | 'select' | 'pane' }>()
+const props = defineProps<{ site: string; schema: Schema; proposal: ProposalRow; open: boolean; variant?: 'row' | 'select' | 'pane' }>()
 const emit = defineEmits<{ toggle: [] }>()
 const { t } = useI18n()
 const textOf = useTextOf(() => ({ timeZone: props.schema.timeZone, main: props.schema.locales[0] }))
@@ -90,7 +90,6 @@ async function reject(reason: string) {
     :fields="fields"
     :locale="schema.locales[0]!"
     :time-zone="schema.timeZone"
-    :in-release="inRelease"
     :site="site"
     :area="area"
     :select="variant === 'select'"

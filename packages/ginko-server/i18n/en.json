@@ -118,19 +118,10 @@
     "ownersOnly": "Only owners can do that.",
     "cannotApproveOwnProposal": "You cannot say yes to your own request.",
     "proposalNotFound": "This request does not exist.",
-    "releaseNotFound": "This release does not exist.",
     "proposalNoLongerOpen": "This request is no longer open.",
     "draftChangedLookAgain": "The draft was changed just now. Look at it again.",
-    "proposalInReleaseApproveRelease": "This request belongs to a release. Say yes to the release.",
     "reasonOneSentence": "Please give the reason in one sentence (at most {reasonMax} characters).",
     "onlyProposerCanWithdraw": "Only the person who asked can take the request back.",
-    "nameLength1ToMax": "The name needs 1 to {nameMax} characters.",
-    "releaseNoLongerOpen": "This release is no longer open.",
-    "proposalInOtherRelease": "This request already belongs to a different release.",
-    "releaseTooManyProposals": "A release has at most {releaseMax} requests.",
-    "proposalNotInRelease": "This request does not belong to this release.",
-    "releaseEmpty": "The release is empty.",
-    "proposalNoLongerFitsRelease": "A request no longer fits. The release was not applied.",
     "ownersAndAdminsOnly": "Only owners and admins can do that.",
     "reloadKeyMissing": "The key for reloading is missing. Please ask an admin to set it.",
     "onlyOwnersAdminsManageKeys": "Only owners and admins can manage keys.",
@@ -414,10 +405,6 @@
       "someone": "Someone",
       "viaAi": "(via AI: {ai})",
       "viaAiUnnamed": "(via AI)"
-    },
-    "notLive": {
-      "subject": "Did not go live: a planned change for {site}",
-      "text": "Hello,\n\na change you planned for “{site}” did not go live, because it no longer fits:\n\n{what}\n\nThe reason is in the history: {path}\n"
     },
     "stopped": {
       "subject": "“{title}” did not go online",

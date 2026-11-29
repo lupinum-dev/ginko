@@ -342,7 +342,11 @@ export default defineSchema({
     agentKey: v.optional(v.id('agentKeys')),
     status: v.union(v.literal('open'), v.literal('approved'), v.literal('scheduled'), v.literal('applied'), v.literal('rejected'), v.literal('stale'), v.literal('withdrawn')),
     createdAt: v.number(),
-    /** When the scheduled release of this member applies (ms; `releases.at`). */
+    /**
+     * Retired (D155), with the status `scheduled` and `release`: the time of a group member's yes. Nothing writes them;
+     * the migration `2026-11-29-no-groups` opens such members again. Optional until the contract step
+     * (internals/migrations.md).
+     */
     at: v.optional(v.number()),
     /**
      * Retired (D130): the run of a scheduled single approval. Nothing writes it; the migration `2026-11-25-dated-changes`
@@ -365,10 +369,10 @@ export default defineSchema({
     // decidedAt last, so History reads "decided in the last two weeks" as a range; open rows have none and keep creation order.
     .index('by_site_status_decided', ['site', 'status', 'decidedAt']).index('by_site_author_status_decided', ['site', 'author', 'status', 'decidedAt'])
     .index('by_release', ['release']).index('by_decided', ['decidedAt'])
-    // A list reads the requests of its brick that wait (open, or with a yes for a later time) in one range each.
+    // A list reads the requests of its brick that wait (the open ones) in one range.
     .index('by_site_status_brick', ['site', 'status', 'brick']),
 
-  /** A group of proposals approved together, all or none (SPEC 17). */
+  /** Retired (D155): a group of proposals approved together. Nothing writes it; the migration `2026-11-29-no-groups` removes the rows. */
   releases: defineTable({
     site: v.id('sites'),
     name: v.string(),

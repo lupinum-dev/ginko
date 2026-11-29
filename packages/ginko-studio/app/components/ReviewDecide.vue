@@ -15,7 +15,7 @@ const props = defineProps<{
   ready: boolean
   failed?: boolean
   busy: boolean
-  /** No longer fits, or decided with its release: only Reject. */
+  /** No longer fits: only Reject. */
   rejectOnly: boolean
   /** The bigger buttons of the detail footer. */
   large?: boolean
