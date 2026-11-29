@@ -804,7 +804,9 @@ describe('roles (slice 2)', () => {
   })
 
   it('roleTasks of a model without roles gives nothing', () => {
-    expect(roleTasks(base(), 'kitchen')).toEqual({ held: [], withYes: [] })
+    const model = base()
+    delete model.roles
+    expect(roleTasks(model, 'kitchen')).toEqual({ held: [], withYes: [] })
   })
 })
 

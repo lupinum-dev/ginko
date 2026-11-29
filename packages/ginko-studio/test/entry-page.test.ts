@@ -58,7 +58,7 @@ test.each([
   vi.stubGlobal('allAccess', allAccess)
   vi.stubGlobal('useSiteData', async () => ({
     slug: ref('restaurant'), schema: ref({ ...schema, bricks: { dishes: staffBrick } }), site: ref({ slug: 'restaurant' }), main: ref('de'),
-    isManager: ref(false), bricks: ref([['dishes', staffBrick]]), may: (key: string, task: { id: string }) => key === 'dishes' && task.id === 'add',
+    isManager: ref(false), bricks: ref([['dishes', staffBrick]]), may: (key: string, task: { id: string }) => key === 'dishes' && task.id === 'add', needsYes: () => false,
   }))
   vi.stubGlobal('useConvexQuery', () => ({ data: ref({ _id: 'e1', brick: 'dishes', rev: 1, lifeRev: 1, state: 'live', data: { title: { de: 'Saibling' } }, ...(own ? { own } : {}) }), error: ref() }))
   try {

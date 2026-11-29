@@ -175,7 +175,7 @@ describe('week: the site states its week', () => {
   // breaks on it (they read the week of every site).
   it('is required on every site', () => {
     const { week: _week, ...noWeek } = stored()
-    const plain: Schema = { ...noWeek, bricks: { hours: { ...noWeek.bricks.hours!, status: undefined } } } as unknown as Schema
+    const plain: Schema = { ...noWeek, roles: undefined, bricks: { hours: { ...noWeek.bricks.hours!, status: undefined } } } as unknown as Schema
     expect(checkSchema(plain, statusRules)).toEqual(["week is missing. Write the site's week, for example `week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }`: the calendar and planned weeks start on firstDay, and rows of workdays are the workdays."])
   })
 })
@@ -184,6 +184,7 @@ describe('f.rows: a fixed table is its own field type', () => {
   it('a list with min = max and a `unique` column stays a list, not fixed rows', async () => {
     const schema = serializeSchema({
       ...restaurant,
+      roles: undefined,
       bricks: { slots: single({ label: 'Termine', fields: { days: f.list('Termine', { itemLabel: 'Termin', min: 2, max: 2, fields: { day: f.choice('Tag', { options: ['mo', 'tu'] }) } }) } }) },
     })
     expect(schema.bricks.slots!.fields.days!.type).toBe('list')
@@ -202,6 +203,7 @@ describe('f.rows: a fixed table is its own field type', () => {
   it('a list with `unique` refuses a doubled value; a rows field with `unique` is refused', async () => {
     const schema = serializeSchema({
       ...restaurant,
+      roles: undefined,
       bricks: { practice: single({ label: 'Praxis', fields: { times: f.list('Zeiten', { itemLabel: 'Zeit', min: 1, max: 12, unique: 'time', fields: { time: f.time('Zeit') } }) } }) },
     })
     expect(checkSchema(schema, statusRules)).toEqual([])
