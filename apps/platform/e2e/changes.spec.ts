@@ -190,3 +190,17 @@ test('a cook who saves a planned draft week is told the plan waits for a yes aga
   await expect(rows).toContainText('geplant für')
   await again.context.close()
 })
+
+// Wrong behaviour caught: a bookmark or mail link to the old Review or History page lands on a missing page, or loses its
+// query (the entry filter, a request).
+test('the old /review and /history addresses land on /changes and keep their query', async ({ browser, baseURL }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one viewport is enough for a redirect')
+  const owner = await pageAs(browser, 'owner', { width: 1440, height: 900 }, baseURL)
+  await owner.page.goto('/s/restaurant/review?x=1', { waitUntil: 'networkidle' })
+  await expect(owner.page).toHaveURL(/\/s\/restaurant\/changes\?x=1$/)
+  const id = dishId('Kürbisrisotto')
+  await owner.page.goto(`/s/restaurant/history?entry=${id}`, { waitUntil: 'networkidle' })
+  await expect(owner.page).toHaveURL(new RegExp(`/s/restaurant/changes\\?entry=${id}`))
+  await expect(owner.page.getByRole('heading', { level: 1 })).toContainText('Kürbisrisotto')
+  await owner.context.close()
+})

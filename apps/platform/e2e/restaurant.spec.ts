@@ -319,7 +319,7 @@ test.describe('Unterwegs (break-it 9)', () => {
 
   test('14. the back button with typed input in a sheet asks first and keeps the input', async ({ page }) => {
     // Arrive by a click inside the app (not a fresh load), so Back is an in-app navigation.
-    await page.goto('/s/restaurant/history', { waitUntil: 'networkidle' })
+    await page.goto('/s/restaurant/changes', { waitUntil: 'networkidle' })
     // The views are in the rail (wide) or the tab bar (phone); only one of them is visible.
     await page.getByRole('navigation', { name: 'Ansichten' }).getByRole('link', { name: 'Heute' }).click()
     await page.getByRole('button', { name: 'Hinweis hinzufügen' }).click()
