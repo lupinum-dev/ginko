@@ -109,7 +109,7 @@ about 8 kB), 15 Oct 2026, largest page of each template:
 | starter | 138.6 kB (`/`, `/about`, `/contact`) | 150 (default) |
 | nonprofit | 146.1 kB (the news list) | 150 (default) |
 | portfolio | 146.3 kB (the work list, `/work`) | 150 (default) |
-| restaurant | 156.3 kB (the events list and pages) | 160 (`scriptBudget`) |
+| restaurant | 161.7 kB (`/about`), 29 Nov 2026: reka-ui 2.12 added about 5 kB to every template, Ginko's runtime for dated values 1.3 kB | 165 (`scriptBudget`) |
 | local-business | 161.7 kB (the treatment pages), 16 Oct 2026, after the shared booking buttons | 165 (`scriptBudget`) |
 | saas | 146.6 kB (the blog list; home and pricing 146.4, 16 Oct) | 150 (default) |
 | blog | 145.5 kB (the posts list; 16 Oct) | 150 (default) |
