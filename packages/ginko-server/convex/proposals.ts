@@ -314,7 +314,7 @@ export async function ownAs(ctx: QueryCtx, actor: Actor, wanted?: Doc<'proposals
 const RECENT_MS = 14 * 24 * 60 * 60 * 1000
 
 /**
- * The top of History (UI.md 10.4), also for an approver: the person's own open proposals (`open`) and their own
+ * "Wartet auf eine Person" on Changes (UI.md 10.4), also for an approver: the person's own open proposals (`open`) and their own
  * proposals rejected in the last two weeks (`rejected`). Each list reads at most 50 rows through an index.
  */
 export const mine = query({

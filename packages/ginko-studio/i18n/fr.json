@@ -4,7 +4,7 @@
     "quick": "Aujourd’hui",
     "all": "Contenu",
     "changes": "Modifications",
-    "review": "Relecture",
+    "review": "Relire",
     "files": "Fichiers",
     "team": "Équipe",
     "ai": "IA",
@@ -55,7 +55,7 @@
     "language": "Langue",
     "deleteAccount": {
       "title": "Supprimer le compte",
-      "text": "Votre compte, vos appartenances et votre connexion sont supprimés. Vos modifications restent dans l’historique sous « Ancien membre ».",
+      "text": "Votre compte, vos appartenances et votre connexion sont supprimés. Ce que vous avez modifié reste sous Modifications comme « Ancien membre ».",
       "button": "Supprimer mon compte"
     },
     "lede": "Choisissez un site pour modifier son contenu.",
@@ -628,7 +628,7 @@
     },
     "delete": {
       "title": "Supprimer le site",
-      "text": "Tout le contenu, les fichiers, l’historique et les accès de {site} sont supprimés 7 jours après votre confirmation. D’ici là, vous pouvez annuler.",
+      "text": "Tout le contenu, les fichiers, la liste des modifications et les accès de {site} sont supprimés 7 jours après votre confirmation. D’ici là, vous pouvez annuler.",
       "confirmLabel": "Saisissez <slug>{slug}</slug> pour confirmer",
       "button": "Supprimer le site"
     },
@@ -695,7 +695,7 @@
       "copyFailed": "La copie n’a pas fonctionné. Sélectionnez le texte et copiez-le vous-même.",
       "newKey": "Nouvelle clé",
       "forWhich": "Pour quel assistant ?",
-      "labelHint": "Le nom apparaît dans l’historique, par exemple « Claude Code » ou « ChatGPT sur ordinateur portable ».",
+      "labelHint": "Le nom apparaît sous Modifications, par exemple « Claude Code » ou « ChatGPT sur ordinateur portable ».",
       "createKey": "Créer la clé",
       "yourKeys": "Vos clés",
       "noneYet": "Aucune pour l’instant.",
@@ -710,8 +710,8 @@
       "how": {
         "title": "Comment ça marche",
         "tasks": "Votre assistant peut faire exactement ce que vous pouvez faire ici, rien de plus.",
-        "history": "Chaque modification apparaît dans l’historique avec la mention « via IA » et peut être annulée.",
-        "review": "Si une modification a besoin d’un oui, elle attend dans Relecture, comme les vôtres.",
+        "history": "Ce qu’un assistant modifie apparaît sous Modifications avec la mention « via IA » et peut être annulé.",
+        "review": "Si une modification a besoin d’un oui, elle attend sous Modifications, comme les vôtres.",
         "assistants": "Fonctionne avec les assistants compatibles MCP, par exemple Claude, ChatGPT ou Cursor."
       }
     },
@@ -767,7 +767,7 @@
     },
     "backup": {
       "heading": "Sauvegarde",
-      "lead": "Télécharge tout le contenu (brouillons et corbeille compris) ainsi que toutes les images et tous les PDF dans un fichier ZIP. L’équipe, l’historique et les clés n’y figurent pas.",
+      "lead": "Télécharge tout le contenu (brouillons et corbeille compris) ainsi que toutes les images et tous les PDF dans un fichier ZIP. L’équipe, la liste des modifications et les clés n’y figurent pas.",
       "button": "Télécharger la sauvegarde",
       "size": "{count, plural, one {# fichier} other {# fichiers}}, {size} au total.",
       "progress": "Chargement de {done} fichiers sur {total}…",
@@ -1225,7 +1225,7 @@
       "removed": "Entrée supprimée, restaurez-la d’abord",
       "schema": "Les champs ont été restructurés depuis"
     },
-    "loadFailed": "L’historique n’a pas pu être chargé. Rechargez la page.",
+    "loadFailed": "Les modifications n’ont pas pu être chargées. Rechargez la page.",
     "fix": "Corriger",
     "approval": "Oui : {who}",
     "today": "Aujourd’hui",
@@ -1270,7 +1270,7 @@
       "sent": "Envoyé. Cela attend un oui."
     },
     "history": {
-      "ofEntry": "Historique de cette entrée"
+      "ofEntry": "Modifications de cette entrée"
     },
     "why": {
       "link": "Pourquoi pas sur le site web ?",
@@ -1288,7 +1288,7 @@
       "deleteNow": "Supprimer maintenant",
       "deleteNowNamed": "Supprimer maintenant : « {title} »",
       "confirmTitle": "Supprimer « {title} » définitivement ?",
-      "confirmBody": "Vous ne pourrez plus la restaurer ensuite. L’historique montre encore les versions antérieures pendant un an au plus.",
+      "confirmBody": "Vous ne pourrez plus la restaurer ensuite. Les versions antérieures restent sous Modifications pendant un an au plus.",
       "confirm": "Supprimer définitivement",
       "keeps": "Les entrées supprimées restent 30 jours tant que la corbeille ne contient pas plus de {limit}. Quand elle est pleine, les plus anciennes partent en premier.",
       "usedIn": "Ces entrées l’utilisent encore. Elle manquera à ces endroits sur le site web :"
@@ -1483,7 +1483,7 @@
     "waiting": {
       "label": "Vous attend",
       "more": "{count} de plus",
-      "inHistory": "Voir dans l’historique",
+      "inHistory": "Voir dans Modifications",
       "open": "Ouvrir"
     },
     "due": {

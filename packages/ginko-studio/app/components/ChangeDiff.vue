@@ -1,7 +1,7 @@
 <!-- What a change did, field by field (UI.md 10.5): "Before" and "After" in the words of the list
      (displayValue). Long text shows only the changed paragraphs, a rich text its changed blocks formatted (a heading
      as a heading, a bullet as a bullet, a picture as a thumbnail), each with a visible − / + in front so the change
-     does not depend on colour. Shared by History and Review. -->
+     does not depend on colour. Shared by the groups of Changes. -->
 <script setup lang="ts">
 import { api } from '#convex/api'
 import { useI18n } from '#imports'

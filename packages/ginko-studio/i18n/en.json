@@ -55,7 +55,7 @@
     "language": "Language",
     "deleteAccount": {
       "title": "Delete account",
-      "text": "Your account, your memberships and your sign-in are removed. Changes you made stay in the history as “Former member”.",
+      "text": "Your account, your memberships and your sign-in are removed. What you changed stays under Changes as “Former member”.",
       "button": "Delete my account"
     },
     "lede": "Choose a site to edit its content.",
@@ -628,7 +628,7 @@
     },
     "delete": {
       "title": "Delete site",
-      "text": "All content, files, history and access of {site} are deleted 7 days after you confirm. Until then you can cancel.",
+      "text": "All content, files, the list of changes and access of {site} are deleted 7 days after you confirm. Until then you can cancel.",
       "confirmLabel": "Type <slug>{slug}</slug> to confirm",
       "button": "Delete site"
     },
@@ -695,7 +695,7 @@
       "copyFailed": "Copying did not work. Please select the text and copy it yourself.",
       "newKey": "New key",
       "forWhich": "Which assistant is it for?",
-      "labelHint": "The name appears in the history, for example “Claude Code” or “ChatGPT on laptop”.",
+      "labelHint": "The name appears under Changes, for example “Claude Code” or “ChatGPT on laptop”.",
       "createKey": "Create key",
       "yourKeys": "Your keys",
       "noneYet": "None yet.",
@@ -710,8 +710,8 @@
       "how": {
         "title": "How it works",
         "tasks": "Your assistant may do exactly what you may do here, nothing more.",
-        "history": "Every change appears in History, marked “via AI”, and can be undone.",
-        "review": "If a change needs a yes, it waits in Review, just like your own changes.",
+        "history": "What an assistant changes appears under Changes, marked “via AI”, and can be undone.",
+        "review": "If a change needs a yes, it waits under Changes, like your own.",
         "assistants": "Works with assistants that support MCP, for example Claude, ChatGPT or Cursor."
       }
     },
@@ -767,7 +767,7 @@
     },
     "backup": {
       "heading": "Backup",
-      "lead": "Downloads all content (drafts and trash included) and all pictures and PDFs as a ZIP file. Team, history and keys are not included.",
+      "lead": "Downloads all content (drafts and trash included) and all pictures and PDFs as a ZIP file. The team, the list of changes and the keys are not included.",
       "button": "Download backup",
       "size": "{count, plural, one {# file} other {# files}}, {size} in total.",
       "progress": "Loading {done} of {total} files …",
@@ -1225,7 +1225,7 @@
       "removed": "Entry removed, restore it first",
       "schema": "The fields were restructured since"
     },
-    "loadFailed": "History could not be loaded. Please reload the page.",
+    "loadFailed": "The changes could not be loaded. Please reload the page.",
     "fix": "Fix it",
     "approval": "Yes: {who}",
     "today": "Today",
@@ -1270,7 +1270,7 @@
       "sent": "Sent. It waits for a yes."
     },
     "history": {
-      "ofEntry": "History of this entry"
+      "ofEntry": "Changes to this entry"
     },
     "why": {
       "link": "Why not on the website?",
@@ -1288,7 +1288,7 @@
       "deleteNow": "Delete now",
       "deleteNowNamed": "Delete now: “{title}”",
       "confirmTitle": "Delete “{title}” for good?",
-      "confirmBody": "You cannot restore it afterwards. The history still shows earlier versions for up to a year.",
+      "confirmBody": "You cannot restore it afterwards. Earlier versions stay under Changes for up to a year.",
       "confirm": "Delete for good",
       "keeps": "Removed entries stay for 30 days as long as the trash holds no more than {limit}. When it is full, the oldest go first.",
       "usedIn": "These entries still use it. It will be missing there on the website:"
@@ -1483,7 +1483,7 @@
     "waiting": {
       "label": "Waiting for you",
       "more": "{count} more",
-      "inHistory": "See in History",
+      "inHistory": "See in Changes",
       "open": "Open"
     },
     "due": {

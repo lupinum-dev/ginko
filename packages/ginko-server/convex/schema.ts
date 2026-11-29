@@ -368,7 +368,7 @@ export default defineSchema({
     mailedAt: v.optional(v.number()),
   })
     .index('by_site', ['site']).index('by_site_status', ['site', 'status']).index('by_site_author', ['site', 'author'])
-    // decidedAt last, so History reads "decided in the last two weeks" as a range; open rows have none and keep creation order.
+    // decidedAt last, so Changes reads "decided in the last two weeks" as a range; open rows have none and keep creation order.
     .index('by_site_status_decided', ['site', 'status', 'decidedAt']).index('by_site_author_status_decided', ['site', 'author', 'status', 'decidedAt'])
     .index('by_release', ['release']).index('by_decided', ['decidedAt'])
     // A list reads the requests of its brick that wait (the open ones) in one range.

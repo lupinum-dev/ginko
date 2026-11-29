@@ -55,7 +55,7 @@
     "language": "Idioma",
     "deleteAccount": {
       "title": "Eliminar cuenta",
-      "text": "Se eliminan tu cuenta, tus membresías y tu inicio de sesión. Los cambios que hiciste permanecen en el historial como “Antiguo miembro”.",
+      "text": "Se eliminan tu cuenta, tus membresías y tu inicio de sesión. Lo que cambiaste sigue en Cambios como “Antiguo miembro”.",
       "button": "Eliminar mi cuenta"
     },
     "lede": "Elige un sitio para editar su contenido.",
@@ -628,7 +628,7 @@
     },
     "delete": {
       "title": "Eliminar sitio",
-      "text": "Todo el contenido, los archivos, el historial y el acceso de {site} se eliminan 7 días después de que lo confirmes. Hasta entonces puedes cancelar.",
+      "text": "Todo el contenido, los archivos, la lista de cambios y el acceso de {site} se eliminan 7 días después de que lo confirmes. Hasta entonces puedes cancelar.",
       "confirmLabel": "Escribe <slug>{slug}</slug> para confirmar",
       "button": "Eliminar sitio"
     },
@@ -695,7 +695,7 @@
       "copyFailed": "No se pudo copiar. Selecciona el texto y cópialo tú.",
       "newKey": "Clave nueva",
       "forWhich": "¿Para qué asistente es?",
-      "labelHint": "El nombre aparece en el historial, por ejemplo “Claude Code” o “ChatGPT en el portátil”.",
+      "labelHint": "El nombre aparece en Cambios, por ejemplo “Claude Code” o “ChatGPT en el portátil”.",
       "createKey": "Crear clave",
       "yourKeys": "Tus claves",
       "noneYet": "Ninguna todavía.",
@@ -710,8 +710,8 @@
       "how": {
         "title": "Cómo funciona",
         "tasks": "Tu asistente puede hacer exactamente lo que tú puedes hacer aquí, nada más.",
-        "history": "Cada cambio aparece en el historial, marcado “vía IA”, y se puede deshacer.",
-        "review": "Si un cambio necesita un sí, espera en Revisar, igual que tus propios cambios.",
+        "history": "Lo que cambia un asistente aparece en Cambios, marcado “vía IA”, y se puede deshacer.",
+        "review": "Si un cambio necesita un sí, espera en Cambios, igual que los tuyos.",
         "assistants": "Funciona con asistentes compatibles con MCP, por ejemplo Claude, ChatGPT o Cursor."
       }
     },
@@ -767,7 +767,7 @@
     },
     "backup": {
       "heading": "Copia de seguridad",
-      "lead": "Descarga todo el contenido (también borradores y papelera) y todas las imágenes y PDF como archivo ZIP. El equipo, el historial y las claves no se incluyen.",
+      "lead": "Descarga todo el contenido (también borradores y papelera) y todas las imágenes y PDF como archivo ZIP. El equipo, la lista de cambios y las claves no se incluyen.",
       "button": "Descargar copia de seguridad",
       "size": "{count, plural, one {# archivo} other {# archivos}}, {size} en total.",
       "progress": "Cargando {done} de {total} archivos…",
@@ -1225,7 +1225,7 @@
       "removed": "Entrada eliminada, restáurala primero",
       "schema": "Los campos se reestructuraron desde entonces"
     },
-    "loadFailed": "No se pudo cargar el historial. Vuelve a cargar la página.",
+    "loadFailed": "No se pudieron cargar los cambios. Vuelve a cargar la página.",
     "fix": "Corregir",
     "approval": "Sí: {who}",
     "today": "Hoy",
@@ -1270,7 +1270,7 @@
       "sent": "Enviada. Espera un sí."
     },
     "history": {
-      "ofEntry": "Historial de esta entrada"
+      "ofEntry": "Cambios en esta entrada"
     },
     "why": {
       "link": "¿Por qué no está en el sitio web?",
@@ -1288,7 +1288,7 @@
       "deleteNow": "Eliminar ahora",
       "deleteNowNamed": "Eliminar ahora: “{title}”",
       "confirmTitle": "¿Eliminar “{title}” definitivamente?",
-      "confirmBody": "Después no podrás restaurarla. El historial sigue mostrando versiones anteriores hasta un año.",
+      "confirmBody": "Después no podrás restaurarla. En Cambios siguen las versiones anteriores hasta un año.",
       "confirm": "Eliminar definitivamente",
       "keeps": "Las entradas eliminadas se guardan 30 días mientras la papelera no supere los {limit}. Si se llena, las más antiguas se borran primero.",
       "usedIn": "Estas entradas todavía la usan. Después faltará allí en el sitio web:"
@@ -1483,7 +1483,7 @@
     "waiting": {
       "label": "Te espera",
       "more": "{count} más",
-      "inHistory": "Ver en el historial",
+      "inHistory": "Ver en Cambios",
       "open": "Abrir"
     },
     "due": {
