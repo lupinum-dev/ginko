@@ -163,6 +163,59 @@ describe('when a write needs a yes', () => {
   })
 })
 
+describe('a planned draft changed by a person whose publishing waits for a yes (slice 4, A5)', () => {
+  const newDish = (s: Awaited<ReturnType<typeof approvalSetup>>) => s.as.owner.mutation(api.entries.create, {
+    site: 'restaurant', opId: opId(), brick: 'menu', data: { category: 'starters', name: { de: 'Neu' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' },
+  }).then((r) => r.entry as Id<'entries'>)
+  /** After the cook's change: nothing went online at the time, and one open request publishes the draft at that time. */
+  const waitsAgain = async (s: Awaited<ReturnType<typeof approvalSetup>>, entry: Id<'entries'>, at: number) => {
+    await s.advanceTo(at + MINUTE)
+    const row = (await s.row(entry))!
+    expect({ state: row.state, publishAt: row.publishAt, price: (row.data as { price?: unknown }).price }).toEqual({ state: 'draft', publishAt: undefined, price: { amount: 950 } })
+    const open = (await s.rows('proposals')).filter((p) => p.status === 'open')
+    expect(open.map((p) => [p.op, p.author, (p.args as { at?: number }).at])).toEqual([['publish', 'u-koch', at]])
+    return open[0]!._id
+  }
+
+  // Wrong behaviour caught: the owner planned a draft, the cook changed it, and at its time the cook's text went online
+  // without anybody who may publish having seen it.
+  it('the owner\'s plan becomes the cook\'s request for the same time; a yes after the time puts the seen draft online', async () => {
+    const s = await approvalSetup()
+    const entry = await newDish(s)
+    const at = NOW + 2 * HOUR
+    await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry, lifeRev: 1, at })
+    const saved = await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.price', entry, baseRev: 2, fields: { price: { amount: 950 } } })
+    const request = await waitsAgain(s, entry, at)
+    expect(saved).toMatchObject({ planWaits: at })
+    await approveSeen(s, request)
+    expect((await s.row(entry))!.state).toBe('live')
+  })
+
+  // Wrong behaviour caught: the cook asked for a time, got the yes, then changed the draft; the plan kept the yes.
+  it('a plan the cook got a yes for waits again when the cook changes the draft', async () => {
+    const s = await approvalSetup()
+    const entry = await newDish(s)
+    const at = NOW + 2 * HOUR
+    const asked = await s.as.cook.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), task: 'menu.price', entry, lifeRev: 1, at }) as Proposed
+    await approveSeen(s, asked.proposal)
+    expect((await s.row(entry))!.publishAt).toBe(at)
+    await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.price', entry, baseRev: 2, fields: { price: { amount: 950 } } })
+    await waitsAgain(s, entry, at)
+  })
+
+  // D105 stays: a person who may publish alone changes a planned draft and the plan keeps its time.
+  it('the owner\'s own change keeps the plan', async () => {
+    const s = await approvalSetup()
+    const entry = await newDish(s)
+    const at = NOW + 2 * HOUR
+    await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry, lifeRev: 1, at })
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry, baseRev: 2, fields: { price: { amount: 950 } } })
+    await s.advanceTo(at + MINUTE)
+    expect((await s.row(entry))!.state).toBe('live')
+    expect(await s.rows('proposals')).toHaveLength(0)
+  })
+})
+
 describe('approving after the planned publish time', () => {
   const dish = { category: 'starters', name: { de: 'Neu' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' }
 

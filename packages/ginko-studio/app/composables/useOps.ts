@@ -393,6 +393,11 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
           show(result.pending ? t('ops.changesSaved') : t('ops.savedLikeLive'))
           return { proposal: undefined, rev: result.rev }
         }
+        // A5: the person changed a planned draft and may not publish alone, so its plan waits for a yes again.
+        if ('planWaits' in result && result.planWaits !== undefined) {
+          show(t('ops.planWaitsAgain', { day: whenText(result.planWaits, args.timeZone ?? 'UTC', format) }))
+          return { proposal: undefined, rev: result.rev, warnings: warningsOf(result) }
+        }
         // A draft is not on the website, so the message does not promise it (SPEC 15).
         const text = args.draft ? t('ops.draftSaved') : [args.publish ? t('ops.published') : t('ops.saved'), liveText(result), noteOf('translation' in result ? result.translation : undefined, args.main)].filter(Boolean).join(' ')
         show(text, change ? { action: { label: t('ops.undo'), run: () => undoChange(change, args.task) } } : {})

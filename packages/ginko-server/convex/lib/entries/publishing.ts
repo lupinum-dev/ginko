@@ -197,6 +197,27 @@ export async function unpublishAs(ctx: MutationCtx, actor: Actor, args: ObjectTy
   })
 }
 
+/**
+ * A5 (slice 4): a person whose publishing waits for a yes changed a draft that has a plan. The plan becomes that person's
+ * request to publish the draft at the same time, so nothing goes online that nobody who may publish has looked at; a
+ * person who may publish alone keeps the plan (D105). Runs after the save is written; returns the plan's time.
+ */
+export async function planToRequest(ctx: MutationCtx, actor: Actor, id: Id<'entries'>, task: string | undefined, opId: string): Promise<number> {
+  const entry = (await ctx.db.get(id))!
+  const at = entry.publishAt!
+  const schema = actor.site.schema as Schema
+  await cancelJob(ctx, entry)
+  const lifeRev = entry.lifeRev + 1
+  await ctx.db.patch(entry._id, { ...NO_PLAN, lifeRev })
+  const args: ObjectType<typeof publishArgs> = { site: actor.site.slug, opId: `${opId}:plan`, ...(task === undefined ? {} : { task }), entry: entry._id, lifeRev, at }
+  await propose(ctx, actor, {
+    op: 'publish', brick: entry.brick, entry: entry._id, args: args as unknown as Json, base: { lifeRev },
+    before: { state: 'draft' }, after: { state: 'draft', publishAt: at },
+    ...recorded(msg('history.publishProposalScheduled', { title: labelOf(schema, entry.brick, entry.data as Data), at }), schema),
+  })
+  return at
+}
+
 export const publishDueArgs = { entry: v.id('entries'), at: v.number() }
 
 export async function publishDueHandler(ctx: MutationCtx, args: ObjectType<typeof publishDueArgs>): Promise<null> {

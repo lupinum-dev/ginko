@@ -1130,6 +1130,7 @@
   "ops": {
     "saved": "Saved.",
     "draftSaved": "Draft saved.",
+    "planWaitsAgain": "Saved. Because you changed the draft, the plan for {day} waits for a yes again.",
     "liveHint": "On the website in about a minute.",
     "liveFrom": "On the website from {date}.",
     "translation": {

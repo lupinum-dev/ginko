@@ -1130,6 +1130,7 @@
   "ops": {
     "saved": "Gespeichert.",
     "draftSaved": "Entwurf gespeichert.",
+    "planWaitsAgain": "Gespeichert. Weil du den Entwurf geändert hast, wartet der Plan für {day} wieder auf ein Ja.",
     "liveHint": "Auf der Website in etwa einer Minute.",
     "liveFrom": "Auf der Website ab {date}.",
     "translation": {
