@@ -51,7 +51,9 @@ const navHidden = { md: 'max-md:hidden', lg: 'max-lg:hidden', xl: 'max-xl:hidden
       <div class="flex items-center gap-1">
         <SiteLanguageSwitch class="max-md:hidden print:hidden" />
         <SiteThemeToggle />
-        <SiteNavSheet v-if="links.length || alternates.length > 1" :links="links" :more="more" :until="until" />
+        <!-- The server renders the menu button as before; its code (the dialog, ~15 kB gzip) loads on the first tap, focus
+             or hover, and Vue replays that tap after loading, so every page loads less script. -->
+        <LazySiteNavSheet v-if="links.length || alternates.length > 1" hydrate-on-interaction :links="links" :more="more" :until="until" />
       </div>
     </div>
   </header>
