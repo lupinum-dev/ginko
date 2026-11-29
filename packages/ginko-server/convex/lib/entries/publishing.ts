@@ -126,7 +126,6 @@ export async function publishAs(ctx: MutationCtx, actor: Actor, args: ObjectType
     let change: Id<'changes'>
     if (at === undefined) {
       change = await goLive(ctx, schema, c, entry, byOf(actor), args.opId, recorded(msg(late ? 'history.publishedLate' : 'history.published', { title: label }), schema))
-      await answerPublishRequests(ctx, actor, entry, change)
     } else {
       // A new time replaces the old job, so the entry never goes online at the old time.
       await cancelJob(ctx, entry)
@@ -137,6 +136,8 @@ export async function publishAs(ctx: MutationCtx, actor: Actor, args: ObjectType
         ...recorded(msg('history.scheduled', { title: label, at }), schema), entryRev: entry.rev + 1, contentRev: c.contentRev, at: Date.now(),
       })
     }
+    // Publishing now or planning a time: either is the decider's answer to the open requests to publish this draft (F2).
+    await answerPublishRequests(ctx, actor, entry, change)
     await writeCounters(ctx, actor.site._id, c)
     // What the other languages show of the entry that went online now (the Studio's message after publishing, as after a create).
     const translation = at === undefined ? translationNotes(schema, entry.brick, entry, {}, Object.keys(structuralBrick(schema, entry.brick).fields)) : []

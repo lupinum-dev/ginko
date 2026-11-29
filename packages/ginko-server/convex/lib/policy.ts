@@ -176,8 +176,8 @@ export async function markApplied(ctx: MutationCtx, p: Doc<'proposals'>, by: str
 }
 
 /**
- * A person who may say yes publishes a draft themselves (F2): the open requests to publish that draft are answered by it,
- * as if they had said yes. Only requests on the living draft (op 'publish'); a snapshot request (a save, also a period
+ * A person who may say yes publishes a draft themselves, now or with a plan (F2): the open requests to publish that draft
+ * are answered by it, as if they had said yes. Only requests on the living draft (op 'publish'); a snapshot request (a save, also a period
  * one on an online week) is not what went online and keeps its own pins. The history row stays the publish's own.
  */
 export async function answerPublishRequests(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, change: Id<'changes'>) {
