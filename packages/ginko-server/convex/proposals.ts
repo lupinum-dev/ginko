@@ -3,7 +3,7 @@
 // same operation again as the author, with the approver named in the change row, so there is one
 // write path. A change that no longer fits (revision moved on) becomes `stale` and writes nothing.
 import type { Json } from '@lupinum/ginko'
-import { isDate, todayIn, type Schema } from '@lupinum/ginko/internal'
+import { isDate, sha256, stableJson, todayIn, type Schema } from '@lupinum/ginko/internal'
 import { paginationOptsValidator } from 'convex/server'
 import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api'
@@ -12,6 +12,7 @@ import { internalAction, internalMutation, mutation, query, type MutationCtx, ty
 import { createAs, removeAs } from './lib/entries/structure'
 import { checkFuture, publishAs, unpublishAs } from './lib/entries/publishing'
 import { isPeriodRequest, savePeriodAs } from './lib/entries/period'
+import { stateOf } from './lib/entries/checks'
 import { saveAs } from './lib/entries/save'
 import { currentUser, fail, memberOf, type Actor } from './lib/access'
 import { rootOf } from './lib/content'
@@ -100,6 +101,25 @@ function reasonOf(data: { code?: string; key?: string; params?: Record<string, s
  * whose after is online). That time no longer exists, and a yes now would take the entry offline.
  */
 const timeGone = (p: Doc<'proposals'>) => p.op === 'unpublish' && (p.after as { state?: unknown } | undefined)?.state === 'live'
+
+/**
+ * A request that puts a draft online (publishing a draft, or a period press on a week that is a draft, also one taken
+ * offline since) is not a snapshot: it points at the living draft, which anybody who may edit it can still correct
+ * (slice 4, A1). What would go online if decided now: the draft, with a press's fields laid over it. Undefined for the
+ * kinds that are snapshots (save, unpublished changes, dated change, remove, unpublish, an add), which keep their pins.
+ */
+async function draftNow(ctx: QueryCtx, p: Doc<'proposals'>): Promise<Record<string, Json> | undefined> {
+  if (!p.entry) return undefined
+  const period = isPeriodRequest(p.args)
+  if (!period && (p.op !== 'publish' || (p.before as { state?: unknown } | undefined)?.state !== 'draft')) return undefined
+  const entry = await ctx.db.get(p.entry)
+  if (!entry || entry.deletedAt || stateOf(entry) !== 'draft') return undefined
+  const data = entry.data as Record<string, Json>
+  return period ? { ...data, ...((p.args as { fields?: Record<string, Json> }).fields ?? {}) } : data
+}
+
+/** The token of what the owner looked at: `get` hands it out with the draft, `approve` takes it back (A1). */
+const seenOf = (draft: Record<string, Json>) => sha256(stableJson(draft))
 
 async function applyNow(ctx: MutationCtx, p: Doc<'proposals'>, approver: string): Promise<Applied> {
   if (timeGone(p)) return { ok: false, ...staleBecause('history.staleTimeGone') }
@@ -194,12 +214,16 @@ async function reopen(ctx: MutationCtx, p: Doc<'proposals'>) {
  * day is a dated change, which its author asks for with the day (D130).
  */
 export const approve = mutation({
-  args: { proposal: v.string() },
+  // `seen`: the token `get` returned with the draft, for a request that puts a draft online; other kinds ignore it.
+  args: { proposal: v.string(), seen: v.optional(v.string()) },
   handler: async (ctx, args): Promise<Json> => {
     const { actor, proposal: p } = await actorForProposal(ctx, args.proposal)
     requireDecide(actor, p)
     if (p.status !== 'open') fail('CHANGED_SINCE', 'errors.proposalNoLongerOpen', undefined, { status: p.status })
     if (p.release) fail('INVALID', 'errors.proposalInReleaseApproveRelease')
+    // A yes is for the draft the owner looked at: one changed since is refused, and the open detail shows it anew.
+    const draft = await draftNow(ctx, p)
+    if (draft && args.seen !== seenOf(draft)) fail('CHANGED_SINCE', 'errors.draftChangedLookAgain')
     const by = actor.user.id
 
     const applied = await applyNow(ctx, p, by)
@@ -444,9 +468,14 @@ export const get = query({
       : diffFields(brick?.fields, before, after, schema.locales[0]!, schema.week)
     const names = await labeler(ctx, actor)
     const conflict = p.status === 'open' || p.status === 'scheduled' ? await staleReason(ctx, p) : null
+    // A request that puts a draft online shows the draft as it would go online now, after what the request itself
+    // changes, and the token of exactly that for the yes (A1).
+    const draft = p.status === 'open' ? await draftNow(ctx, p) : undefined
+    const shown = new Set(diff.map((d) => d.field))
+    const rest = draft ? Object.fromEntries(Object.entries(draft).filter(([name]) => !shown.has(name))) : {}
     return {
-      ...(await summary(p, actor, names)), diff, base: p.base as Json,
-      conflict: conflict?.reason ?? null, conflictMsg: conflict?.msg ?? null,
+      ...(await summary(p, actor, names)), diff: [...diff, ...(draft ? diffFields(brick?.fields, {}, rest, schema.locales[0]!, schema.week) : [])], base: p.base as Json,
+      conflict: conflict?.reason ?? null, conflictMsg: conflict?.msg ?? null, seen: draft ? seenOf(draft) : null,
     }
   },
 })

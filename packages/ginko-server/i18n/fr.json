@@ -122,6 +122,7 @@
     "proposalNotFound": "Cette demande n’existe pas.",
     "releaseNotFound": "Cette mise à jour n’existe pas.",
     "proposalNoLongerOpen": "Cette demande n’est plus ouverte.",
+    "draftChangedLookAgain": "Le brouillon vient d’être modifié. Regardez-le à nouveau.",
     "proposalInReleaseApproveRelease": "Cette demande fait partie d’une mise à jour. Dites oui à la mise à jour.",
     "reasonOneSentence": "Donnez le motif en une phrase ({reasonMax} caractères au maximum).",
     "onlyProposerCanWithdraw": "Seule la personne qui a fait la demande peut la retirer.",

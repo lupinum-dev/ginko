@@ -163,6 +163,15 @@ export async function setup() {
 
 type Backend = Awaited<ReturnType<typeof setup>>['t']
 
+/**
+ * A yes as the Studio gives it: with the token of the detail the person looked at (slice 4, A1). A request that puts a
+ * draft online is refused without it; the other kinds ignore it.
+ */
+export async function approveSeen(s: Pick<Awaited<ReturnType<typeof setup>>, 'as'>, proposal: Id<'proposals'>, person: 'owner' | 'admin' = 'owner') {
+  const { seen } = await s.as[person].query(api.proposals.get, { site: 'restaurant', proposal })
+  return await s.as[person].mutation(api.proposals.approve, { proposal, ...(seen ? { seen } : {}) })
+}
+
 /** Ends the person's Better Auth session, as sign-out or revocation does. Their calls fail from then on. */
 export async function revokeSession(t: Backend, person: Person) {
   await t.mutation(components.betterAuth.adapter.deleteOne, { model: 'session', where: [{ field: 'id', value: sessionIdOf(people[person]) }] })

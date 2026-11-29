@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { tick } from './clock'
-import { errorOf, firstPage, kitchen, opId, people, setRoles, setup } from './setup'
+import { approveSeen, errorOf, firstPage, kitchen, opId, people, setRoles, setup } from './setup'
 
 const NOW = Date.parse('2026-10-08T10:00:00Z')
 const MINUTE = 60 * 1000
@@ -94,14 +94,15 @@ describe('when a write needs a yes', () => {
     // The approver reads the state change in their own language.
     await s.t.run((ctx) => ctx.db.insert('userSettings', { user: people.owner, remindByMail: false, locale: 'en' }))
     const detail = await s.as.owner.query(api.proposals.get, { site: 'restaurant', proposal: (publish as Proposed).proposal })
-    expect(detail.diff).toEqual([{ field: 'state', label: 'Status', kind: 'state', before: 'Draft', after: 'Online' }])
-    await s.as.owner.mutation(api.proposals.approve, { proposal: (publish as Proposed).proposal })
+    expect(detail.diff[0]).toEqual({ field: 'state', label: 'Status', kind: 'state', before: 'Draft', after: 'Online' })
+    await approveSeen(s, (publish as Proposed).proposal)
     expect((await s.row(draft.entry as Id<'entries'>))!.state).toBe('live')
   })
 
   // Wrong behaviour caught (D105): a yes before the time checked the asker's own later edits against the rev they asked
-  // with and refused the plan, naming the asker as the one who changed it; a plan does not freeze the text.
-  it('a plan asked with a time, edited by the asker, and approved before the time is made', async () => {
+  // with and refused the plan, naming the asker as the one who changed it; a plan does not freeze the text. The yes is
+  // for the draft as the owner looked at it, with the asker's edit (A1).
+  it('a plan asked with a time, edited by the asker, and approved before the time is made with the draft the owner saw', async () => {
     const s = await approvalSetup()
     const draft = await s.as.owner.mutation(api.entries.create, {
       site: 'restaurant', opId: opId(), brick: 'menu', data: { category: 'starters', name: { de: 'Neu' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' },
@@ -111,9 +112,39 @@ describe('when a write needs a yes', () => {
     const asked = await s.as.cook.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), task: 'menu.price', entry, lifeRev: 1, at, rev: 1 })
     expect(asked).toMatchObject({ status: 'open' })
     await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.price', entry, baseRev: 1, fields: { price: { amount: 950 } }, sentence: 'x' })
-    await s.as.owner.mutation(api.proposals.approve, { proposal: (asked as Proposed).proposal })
+    const detail = await s.as.owner.query(api.proposals.get, { site: 'restaurant', proposal: (asked as Proposed).proposal })
+    expect(detail.diff.find((d) => d.field === 'price')?.after).toEqual({ amount: 950 })
+    await approveSeen(s, (asked as Proposed).proposal)
     const row = (await s.row(entry))!
     expect({ state: row.state, publishAt: row.publishAt, price: (row.data as { price?: unknown }).price }).toEqual({ state: 'draft', publishAt: at, price: { amount: 950 } })
+  })
+
+  // Slice 4, A1. Wrong behaviour caught: a yes puts a draft online that the owner never saw (it changed after the detail
+  // loaded, by the asker or by anybody), a yes without the token goes through, or a correction leaves a dead request.
+  it('a yes to publish a draft is for the draft the owner looked at; a corrected draft is shown anew and needs a new look', async () => {
+    const s = await approvalSetup()
+    const draft = await s.as.owner.mutation(api.entries.create, {
+      site: 'restaurant', opId: opId(), brick: 'menu', data: { category: 'starters', name: { de: 'Neu' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' },
+    })
+    const entry = draft.entry as Id<'entries'>
+    const { proposal } = await s.as.cook.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), task: 'menu.price', entry, lifeRev: 1 }) as Proposed
+    const looked = await s.as.owner.query(api.proposals.get, { site: 'restaurant', proposal })
+    expect(looked.diff.find((d) => d.field === 'price')).toMatchObject({ before: null, after: { amount: 900 } })
+    // Without the token, or with a wrong one: refused, and the request stays open.
+    for (const seen of [undefined, 'not-what-was-shown']) {
+      expect(await errorOf(s.as.owner.mutation(api.proposals.approve, { proposal, ...(seen ? { seen } : {}) }))).toMatchObject({ code: 'CHANGED_SINCE', key: 'errors.draftChangedLookAgain' })
+    }
+    // The asker corrects the price after sending: the open detail shows the correction; the yes to the older look is refused.
+    await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry, baseRev: 1, fields: { price: { amount: 950 } }, sentence: 'x' })
+    const corrected = await s.as.owner.query(api.proposals.get, { site: 'restaurant', proposal })
+    expect([corrected.diff.find((d) => d.field === 'price')?.after, corrected.seen === looked.seen, corrected.conflict]).toEqual([{ amount: 950 }, false, null])
+    expect((await errorOf(s.as.owner.mutation(api.proposals.approve, { proposal, seen: looked.seen! }))).code).toBe('CHANGED_SINCE')
+    expect((await s.proposalRow(proposal))!.status).toBe('open')
+    // The owner fixes the price as well, looks again and says yes: what the owner saw goes online.
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry, baseRev: 2, fields: { price: { amount: 990 } } })
+    await approveSeen(s, proposal)
+    const row = (await s.row(entry))!
+    expect({ state: row.state, price: (row.data as { price?: unknown }).price, status: (await s.proposalRow(proposal))!.status }).toEqual({ state: 'live', price: { amount: 990 }, status: 'applied' })
   })
 
   it('an invalid change is refused when it is proposed, not at approval', async () => {
@@ -145,7 +176,7 @@ describe('approving after the planned publish time', () => {
 
     await s.advanceTo(NOW + 3 * HOUR)
     const now = tick()
-    const done = await s.as.owner.mutation(api.proposals.approve, { proposal: (sent as Proposed).proposal })
+    const done = await approveSeen(s, (sent as Proposed).proposal)
     expect(done).toMatchObject({ status: 'applied' })
     const published = (await s.row(draft.entry as Id<'entries'>))!
     expect(published).toMatchObject({ state: 'live', contentAt: now })

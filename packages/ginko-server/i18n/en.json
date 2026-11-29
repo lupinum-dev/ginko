@@ -120,6 +120,7 @@
     "proposalNotFound": "This request does not exist.",
     "releaseNotFound": "This release does not exist.",
     "proposalNoLongerOpen": "This request is no longer open.",
+    "draftChangedLookAgain": "The draft was changed just now. Look at it again.",
     "proposalInReleaseApproveRelease": "This request belongs to a release. Say yes to the release.",
     "reasonOneSentence": "Please give the reason in one sentence (at most {reasonMax} characters).",
     "onlyProposerCanWithdraw": "Only the person who asked can take the request back.",

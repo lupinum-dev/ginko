@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import * as bothHomes from '../../ginko/test/fixtures/both-homes-weekly'
-import { errorOf, kitchen, opId, people, renewSession, setRoles, setup } from './setup'
+import { approveSeen, errorOf, kitchen, opId, people, renewSession, setRoles, setup } from './setup'
 
 /** Wednesday 25 November 2026, 11:00 in Vienna: the running week is 23 to 29 November, the next 30 November to 6 December. */
 const NOW = Date.parse('2026-11-25T10:00:00Z')
@@ -449,8 +449,25 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     const asked = await s.press('cook', 'thisWeek', { dish: 'Knödel' }, seen)
     expect((await s.proposals())[0]!.args).toMatchObject({ seen })
     await s.as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry: seen.entry, lifeRev: seen.lifeRev })
-    await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal! })
+    await approveSeen(s, asked.proposal!)
     expect((await s.live()).map((r) => [(r.data as { dish: string }).dish, r.state ?? 'live'])).toEqual([['Knödel', 'live']])
+  })
+
+  // Slice 4, A1. Wrong behaviour caught: the yes to a press on a week that is a draft publishes fields the press did not
+  // send and the owner never saw (a note added after the detail loaded).
+  it('the yes to a press on a draft week is for the week the owner looked at, its other fields included', async () => {
+    const s = await periodSetup({ withYes: true })
+    await s.create(THIS, 'Gulasch')
+    const seen = (await s.seenOf(THIS))!
+    const asked = await s.press('cook', 'thisWeek', { dish: 'Knödel' }, seen)
+    await s.as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry: seen.entry, lifeRev: seen.lifeRev })
+    const looked = await s.as.owner.query(api.proposals.get, { site: 'restaurant', proposal: asked.proposal! })
+    const week = (await s.byStart(THIS))!
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: week._id, baseRev: week.rev, fields: { note: 'Nur mittags' } })
+    expect((await errorOf(s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal!, seen: looked.seen! }))).code).toBe('CHANGED_SINCE')
+    expect((await s.as.owner.query(api.proposals.get, { site: 'restaurant', proposal: asked.proposal! })).diff.find((d) => d.field === 'note')?.after).toBe('Nur mittags')
+    await approveSeen(s, asked.proposal!)
+    expect((await s.live()).map((r) => { const d = r.data as { dish: string; note?: string }; return [d.dish, d.note, r.state ?? 'live'] })).toEqual([['Knödel', 'Nur mittags', 'live']])
   })
 
   // State E, open. Wrong behaviour caught: the sheet of a period task finds no waiting request (it has no entry to ask

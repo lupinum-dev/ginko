@@ -122,6 +122,7 @@
     "proposalNotFound": "Diese Anfrage gibt es nicht.",
     "releaseNotFound": "Diesen Release gibt es nicht.",
     "proposalNoLongerOpen": "Diese Anfrage ist nicht mehr offen.",
+    "draftChangedLookAgain": "Der Entwurf wurde gerade geändert. Sieh ihn dir noch einmal an.",
     "proposalInReleaseApproveRelease": "Diese Anfrage gehört zu einem Release. Sag Ja zum Release.",
     "reasonOneSentence": "Bitte nenne den Grund in einem Satz (höchstens {reasonMax} Zeichen).",
     "onlyProposerCanWithdraw": "Nur wer gefragt hat, kann die Anfrage zurücknehmen.",

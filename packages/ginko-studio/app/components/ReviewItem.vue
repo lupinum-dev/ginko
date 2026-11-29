@@ -35,7 +35,9 @@ async function approve() {
   busy.value = true
   error.value = ''
   try {
-    const result = await approveMutation.mutate({ proposal: props.proposal.proposal }) as { status: string; change?: string | null; reason?: string; reasonMsg?: { key: string; params?: Record<string, unknown> } | null }
+    // A request that puts a draft online is decided for the draft on the screen: its token goes with the yes (A1).
+    const seen = detail.data.value?.seen
+    const result = await approveMutation.mutate({ proposal: props.proposal.proposal, ...(seen ? { seen } : {}) }) as { status: string; change?: string | null; reason?: string; reasonMsg?: { key: string; params?: Record<string, unknown> } | null }
     if (result.status === 'stale') show(result.reason ? textOf(result.reasonMsg, result.reason) : t('review.stale'), { tone: 'err' })
     else {
       const change = result.change

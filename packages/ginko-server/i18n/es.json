@@ -120,6 +120,7 @@
     "proposalNotFound": "Esta solicitud no existe.",
     "releaseNotFound": "Esta actualización no existe.",
     "proposalNoLongerOpen": "Esta solicitud ya no está abierta.",
+    "draftChangedLookAgain": "El borrador acaba de cambiar. Vuelve a mirarlo.",
     "proposalInReleaseApproveRelease": "Esta solicitud pertenece a una actualización. Di que sí a la actualización.",
     "reasonOneSentence": "Indica el motivo en una frase (máximo {reasonMax} caracteres).",
     "onlyProposerCanWithdraw": "Solo quien hizo la solicitud puede retirarla.",

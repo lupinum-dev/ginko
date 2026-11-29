@@ -6,7 +6,7 @@ import { collection, defineSite, f, runningPeriod, serializeSchema, todayIn, typ
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { errorOf, giveRole, opId, people, setRoles, setup } from './setup'
+import { approveSeen, errorOf, giveRole, opId, people, setRoles, setup } from './setup'
 
 /** Wednesday 25 November 2026, 11:00 in Vienna: no lunch week of the corpus is this week. */
 const NOW = Date.parse('2026-11-25T10:00:00Z')
@@ -226,7 +226,7 @@ describe('combined rows', () => {
     await cookWith(s, role)
     const own = await draftOf(s, 'cook', 'menu.add')
     const asked = await publish(s, 'menu.add', own) as { proposal?: Id<'proposals'> }
-    if (asked.proposal) await s.as.owner.mutation(api.proposals.approve, { proposal: asked.proposal })
+    if (asked.proposal) await approveSeen(s, asked.proposal)
     const rev = (await s.t.run((ctx) => ctx.db.get(own)))!.rev
     expect(await outcome(save(s, 'menu.add', { price: { amount: 950 } }, own, rev))).toBe(expected)
   })
