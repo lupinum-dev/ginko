@@ -263,7 +263,7 @@ test('rows keep the server\'s order and each shows its first action as a link in
   expect(rows.map((r) => [r.findAll('[class*="rounded"]').map((b) => b.text()).filter(Boolean).join(' · '), r.findAll('[data-test="row-action"]').map((a) => a.attributes('to'))[0] ?? null])).toEqual([
     ['Nicht veröffentlicht', '/s/restaurant/all/dishes/e1?do=fix'],
     ['Geplant für 20. Okt., 09:00', '/s/restaurant/all/dishes/e2?do=day'],
-    ['Online · Änderungen warten auf ein Ja', '/s/restaurant/review'],
+    ['Online · Änderungen warten auf ein Ja', '/s/restaurant/changes?entry=e3'],
     ['Entwurf', null],
     ['Online · Änderungen nicht veröffentlicht', '/s/restaurant/all/dishes/e5?do=publish'],
     ['Online', null],

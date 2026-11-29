@@ -8,7 +8,7 @@ import { api } from '#convex/api'
 import { navigateTo, useConvexQuery, useI18n } from '#imports'
 import { computed, nextTick, onMounted, ref, watch, type Component } from 'vue'
 import { ListboxFilter } from 'reka-ui'
-import { CircleCheckIcon, FileTextIcon, FolderIcon, GlobeIcon, HistoryIcon, ImageIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from '@lucide/vue'
+import { FileTextIcon, FolderIcon, GlobeIcon, HistoryIcon, ImageIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from '@lucide/vue'
 import type { Schema } from '@lupinum/ginko/internal'
 import { Badge } from '@studio/components/ui/badge'
 import { Button } from '@studio/components/ui/button'
@@ -67,11 +67,10 @@ const actions = computed<Item[]>(() => [
     value: `new:${key}`, icon: PlusIcon, label: t('basics.palette.newIn', { area: shownLabel(brick.label, main.value) }), run: () => go(site(`/all/${key}/new`)),
   })),
   { value: 'files', icon: ImageIcon, label: t('nav.files'), run: () => go(site('/files')) },
-  { value: 'history', icon: HistoryIcon, label: t('nav.history'), run: () => go(site('/history')) },
+  { value: 'changes', icon: HistoryIcon, label: t('nav.changes'), run: () => go(site('/changes')) },
   // Removed entries of every area; the page itself says what the person may restore.
   { value: 'trash', icon: Trash2Icon, label: t('basics.removed.link'), run: () => go(site('/all?removed')) },
   ...(manager.value ? [
-    { value: 'review', icon: CircleCheckIcon, label: t('basics.palette.review'), run: () => go(site('/review')) },
     { value: 'update', icon: RefreshCwIcon, label: t('basics.update.menu'), run: () => emit('update') },
   ] : []),
 ])

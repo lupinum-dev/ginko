@@ -25,7 +25,8 @@ useHead(() => ({ title: t('changes.pageTitle', { site: s.site.value?.name ?? t('
 type Filter = 'all' | 'mine' | 'ai' | 'entry'
 const query = (name: string) => (typeof route.query[name] === 'string' ? route.query[name] as string : undefined)
 const entry = computed(() => query('entry'))
-const request = query('request')
+// An old digest mail links `/review#<id>`: the redirect keeps the hash (internals/migrations.md).
+const request = query('request') ?? (route.hash.slice(1) || undefined)
 /** Without `?filter=`: "Dieser Eintrag" when the page was opened for an entry, else "Alle". */
 const plain = (): Filter => (entry.value ? 'entry' : 'all')
 const asked = query('filter')

@@ -2,10 +2,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { useI18n } from '#imports'
 import { describe, expect, test, vi } from 'vitest'
-import { computed, ref, watch } from 'vue'
+import { computed, defineComponent, h, ref, watch } from 'vue'
 import ChangeDiff from '../app/components/ChangeDiff.vue'
 import ChangeRows from '../app/components/ChangeRows.vue'
-import OwnProposals from '../app/components/OwnProposals.vue'
+import ProposalWithdraw from '../app/components/ProposalWithdraw.vue'
 import ReviewRow from '../app/components/ReviewRow.vue'
 import type { Id } from '../../ginko-server/convex/_generated/dataModel'
 import type { DiffField, ProposalRow } from '../app/utils/review'
@@ -160,15 +160,13 @@ describe('ReviewRow actions', () => {
   })
 })
 
-describe('OwnProposals', () => {
+describe('ProposalWithdraw', () => {
   // Wrong behaviour caught: Withdraw on row A, then on row B; when A finishes, B's button turns on again while B still runs.
   test('each Withdraw stays disabled while its own call runs', async () => {
-    const waiting = [row({ proposal: 'a' as Id<'proposals'>, mine: true }), row({ proposal: 'b' as Id<'proposals'>, mine: true })]
     const finish: (() => void)[] = []
-    // The components use Nuxt's auto-imports.
+    // The component uses Nuxt's auto-imports.
     for (const [name, fn] of Object.entries({ computed, ref, useI18n })) vi.stubGlobal(name, fn)
     vi.stubGlobal('useToast', () => ({ show: () => {} }))
-    vi.stubGlobal('useConvexQuery', () => ({ data: computed(() => ({ open: waiting, rejected: [], notLive: [] })) }))
     // Like the library: `pending` is true while the newest call of this mutation runs.
     vi.stubGlobal('useConvexMutation', () => {
       const pending = ref(false)
@@ -180,27 +178,13 @@ describe('OwnProposals', () => {
         },
       }
     })
-    const wrapper = mount(OwnProposals, { props: { site: 's', schema: { timeZone: 'Europe/Vienna', locales: ['de'], bricks: {} } as never, filter: 'all', manager: false, held: new Set<string>() } })
+    const wrapper = mount(defineComponent({ render: () => h('div', [h(ProposalWithdraw, { proposal: 'a' }), h(ProposalWithdraw, { proposal: 'b' })]) }))
     const [a, b] = wrapper.findAll('button')
     await a!.trigger('click')
     await b!.trigger('click')
     finish[0]!()
     await flushPromises()
     expect(wrapper.findAll('button').map((button) => button.attributes('disabled') !== undefined)).toEqual([false, true])
-    vi.unstubAllGlobals()
-  })
-
-  // Wrong behaviour caught: an owner's rejected assistant proposal offered "Korrigieren", which opened the task on the
-  // stored values: the Studio reopens only its own proposals.
-  test('"Korrigieren" is offered for a rejected proposal made in the Studio, not for an assistant\'s', () => {
-    const rejected = (proposal: string, via: 'ui' | 'agent') => row({ proposal: proposal as Id<'proposals'>, status: 'rejected', mine: true, via, entry: 'm1' as Id<'entries'>, task: 'menu.price', reason: 'Nein.', decidedAt: Date.UTC(2026, 9, 8, 11) })
-    for (const [name, fn] of Object.entries({ computed, ref, useI18n })) vi.stubGlobal(name, fn)
-    vi.stubGlobal('useConvexQuery', () => ({ data: computed(() => ({ open: [], rejected: [rejected('ui1', 'ui'), rejected('ai1', 'agent')], notLive: [] })) }))
-    const wrapper = mount(OwnProposals, {
-      props: { site: 's', schema: { timeZone: 'Europe/Vienna', locales: ['de'], bricks: {} } as never, filter: 'all', manager: true, held: new Set<string>() },
-      global: { stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
-    })
-    expect(wrapper.findAll('a').map((a) => a.attributes('href'))).toEqual(['/s/s?task=menu.price&reopen=ui1'])
     vi.unstubAllGlobals()
   })
 })

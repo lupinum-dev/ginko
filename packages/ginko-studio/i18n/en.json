@@ -3,9 +3,9 @@
     "claim": "Keep your website up to date.",
     "quick": "Today",
     "all": "Content",
+    "changes": "Changes",
     "review": "Review",
     "files": "Files",
-    "history": "History",
     "team": "Team",
     "ai": "AI",
     "mySites": "My sites",
@@ -440,7 +440,6 @@
       "all": "{site} · Content",
       "team": "{site} · Team",
       "ai": "{site} · Connect AI",
-      "history": "{site} · History",
       "area": "{area} · Content"
     },
     "fallback": {
@@ -739,7 +738,6 @@
       "revoked": "Key “{label}” revoked."
     },
     "history": {
-      "heading": "History",
       "loadOlder": "Load older"
     },
     "storage": {
@@ -1181,14 +1179,10 @@
     "changesDiscarded": "Changes discarded. The version on the website applies again."
   },
   "review": {
-    "title": "{site} · Review",
-    "heading": "Review",
-    "empty": "Nothing waits for your decision.",
     "approve": "Say yes",
     "reject": "Say no…",
     "rejectConfirm": "Say no",
     "reason": "Why? The person who asked sees this.",
-    "mine": "Your request",
     "stale": "No longer fits",
     "approved": "Said yes.",
     "rejected": "Said no.",
@@ -1199,10 +1193,6 @@
       "reordered": "The order changed",
       "picture": "Picture"
     },
-    "countOne": "1 change waits for you.",
-    "countMany": "{count} changes wait for you.",
-    "emptyHint": "When someone on your team or an AI assistant asks for a change, it shows up here, oldest first.",
-    "queue": "Changes to review",
     "openEntry": "Open entry",
     "gone": "This request was already answered or taken back.",
     "onlyReject": "It no longer fits, so the only answer is no."
@@ -1210,12 +1200,8 @@
   "history": {
     "filter": {
       "label": "Filter",
-      "all": "All",
-      "mine": "Mine",
-      "ai": "Via AI",
       "entry": "This entry"
     },
-    "entryHeading": "History: {title}",
     "backToEntry": "Back to “{title}”",
     "noMatches": "No changes match this filter.",
     "entryEmpty": "No changes yet. What is saved from now on shows up here.",
@@ -1264,7 +1250,6 @@
       "areas": "Areas",
       "sites": "Sites",
       "newIn": "New {area}",
-      "review": "Review",
       "empty": "Nothing found for “{query}”.",
       "failed": "Search did not work just now.",
       "keyOpen": "Open",

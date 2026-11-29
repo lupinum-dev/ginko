@@ -30,7 +30,7 @@ const schema = serializeSchema(defineSite({
 const manager = ref(true)
 vi.stubGlobal('definePageMeta', () => {})
 vi.stubGlobal('useHead', () => {})
-vi.stubGlobal('useRoute', () => ({ params: { site: 'restaurant' }, query: {} }))
+vi.stubGlobal('useRoute', () => ({ params: { site: 'restaurant' }, query: {}, hash: '' }))
 vi.stubGlobal('useRouter', () => ({ replace: () => {} }))
 vi.stubGlobal('useStudioSite', () => ({ shown: (label: Record<string, string>) => label.de }))
 vi.stubGlobal('useSiteData', async () => ({ slug: ref('restaurant'), schema: ref(schema), site: ref({ name: 'Restaurant' }), main: ref('de'), role: ref(manager.value ? 'owner' : 'staff'), isManager: manager, held: ref(new Set(['menu.price'])), withYes: ref(new Set()) }))
@@ -145,16 +145,18 @@ test('"Nur meine" and the area narrow all three groups; under "Über KI" the pla
 test('a person with a role sees their own request waiting, the one that got a no with its reason, and a stopped plan in Erledigt', async () => {
   manager.value = false
   answers['proposals.list'] = [request({ mine: true, canDecide: false })]
-  answers['proposals.mine'] = { open: [], rejected: [request({ proposal: 'p9', mine: true, canDecide: false, status: 'rejected', decidedBy: { kind: 'member', name: 'Maria' }, decidedAt: NOW - 600_000, reason: 'Bitte mit Beilage' })] }
+  // A no to an assistant's request has no "Korrigieren": the Studio reopens only its own requests.
+  const no = (over: Record<string, unknown>) => request({ mine: true, canDecide: false, status: 'rejected', decidedBy: { kind: 'member', name: 'Maria' }, decidedAt: NOW - 600_000, reason: 'Bitte mit Beilage', ...over })
+  answers['proposals.mine'] = { open: [], rejected: [no({ proposal: 'p9' }), no({ proposal: 'p8', via: 'agent' })] }
   answers['entries.stoppedPlans'] = [{ entry: 'e5', brick: 'menu', at: NOW - 7_200_000, mine: true, title: null, titleText: '„Martinigans“ ging nicht online', cause: null, causeText: 'Seine Zeit war schon vorbei, als die Inhalte importiert wurden.' }]
   const wrapper = await mountPage()
 
-  expect(wrapper.text()).toContain('2 · Die Website ändert sich erst, wenn jemand Ja sagt.')
+  expect(wrapper.text()).toContain('3 · Die Website ändert sich erst, wenn jemand Ja sagt.')
   expect(wrapper.get('[data-proposal]').text()).toContain('Wartet auf ein Ja')
   expect(wrapper.get('[data-proposal]').text()).not.toContain('Wartet auf dein Ja')
-  const no = wrapper.get('[data-rejected]')
-  expect(no.text()).toContain('Maria hat Nein gesagt: „Bitte mit Beilage“')
-  expect(no.get('a').attributes('href')).toBe('/s/restaurant?task=menu.price&reopen=p9')
+  const nos = wrapper.findAll('[data-rejected]')
+  expect(nos[0]!.text()).toContain('Maria hat Nein gesagt: „Bitte mit Beilage“')
+  expect(nos.map((r) => (r.find('a').exists() ? r.get('a').attributes('href') : null))).toEqual(['/s/restaurant?task=menu.price&reopen=p9', null])
 
   const stopped = wrapper.get('[data-stopped]')
   expect(stopped.text()).toMatch(/„Martinigans“ ging nicht online\s*Nicht online gegangen/)

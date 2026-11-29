@@ -197,14 +197,14 @@ const labelOf = (key: string) => shownLabel(s.schema.value!.bricks[key]!.label, 
 
 // "Wartet auf dich" in words, one action per tile.
 const textOf = useTextOf(() => ({ timeZone: s.schema.value?.timeZone, main: s.main.value }))
-const history = computed(() => `/s/${s.slug.value}/history`)
+const changes = computed(() => `/s/${s.slug.value}/changes`)
 const tiles = computed<Tile[]>(() => waiting.value.map((item): Tile => {
   switch (item.kind) {
     case 'rejected': return {
       id: `r-${item.p.proposal}`, kind: 'rejected', title: ownLine(item.p), sub: t('site.quick.rejected', { reason: item.p.reason ?? '' }), subWarn: true,
-      action: item.fix ? { label: t('site.quick.fix'), primary: true, run: () => fix(item.key, item.p) } : { label: t('today.waiting.inHistory'), to: history.value },
+      action: item.fix ? { label: t('site.quick.fix'), primary: true, run: () => fix(item.key, item.p) } : { label: t('today.waiting.inHistory'), to: changes.value },
     }
-    case 'review': return { id: 'review', kind: 'review', title: t('site.quick.toReview', { count: item.count }), action: { label: t('nav.review'), primary: true, to: `/s/${s.slug.value}/review` } }
+    case 'review': return { id: 'review', kind: 'review', title: t('site.quick.toReview', { count: item.count }), action: { label: t('nav.review'), primary: true, to: changes.value } }
     case 'unsaved': {
       const row = item.row
       const task = row.task

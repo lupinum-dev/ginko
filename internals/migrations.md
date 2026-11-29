@@ -306,6 +306,21 @@ Rules for a new migration:
 - **Removal condition:** the next major version, with no open `create` request on any deployment.
 - **Tracking issue:** none yet.
 
+## Old Studio addresses `/review` and `/history` lead to Changes (slice 4, B3)
+
+- **Why:** Changes (`/s/<site>/changes`) replaces "Prüfen" and "Verlauf". Mails sent before this version and people's
+  bookmarks still name the old addresses, some with `?entry=<id>` or, from the digest, `#<request>`.
+- **Introduced:** 29 November 2026 (checkpoint 4, slice 4, B3).
+- **Compatibility code:** `packages/ginko-studio/app/pages/s/[site]/review/index.vue` and `.../history/index.vue`
+  (only a `definePageMeta` redirect that keeps the query and the hash), and in `.../changes/index.vue` the hash read
+  as `?request=` (a server redirect never sees the hash; the browser keeps it, so it arrives on Changes).
+- **Dependents:** digest mails (`/review`, `/review#<request>`), the no-mail of an assistant's request and the not-live
+  mail (`/history`) sent before the mails link to Changes (B4), and bookmarks.
+- **Steps:** none; the redirects work as soon as this version is deployed.
+- **Removal condition:** the next major version, and at least 90 days after the release whose mails link to Changes.
+  Remove the two page files, the hash read and this entry together.
+- **Tracking issue:** none yet.
+
 ## Nuxt 5 nightly: two extra packages in the pack check (`scripts/check-pack.ts` `useTarballs`)
 
 - **Why:** `pnpm check:pack --nuxt5` (CI job `nuxt5`) proves that the released packages build on a Nuxt 5 nightly. The

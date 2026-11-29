@@ -1,4 +1,4 @@
-<!-- Takes the person's own request back, on one row of History's "Waiting" (OwnProposals) or of a list (the first action,
+<!-- Takes the person's own request back, on the asker's row of a request (Changes) or of a list (the first action,
      R5). Each row has its own mutation, so its button stays disabled while its own call runs, whatever happens on the
      other rows. -->
 <script setup lang="ts">

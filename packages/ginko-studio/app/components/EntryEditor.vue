@@ -260,8 +260,8 @@ const translationState = computed(() => translationLines(storedTranslation.value
 provide(TRANSLATION, {
   state: translation, source: sourceText, confirm: confirmTranslation, mainName: () => languageNames.value.main,
   missingNote: (leaf) => missingNote(storedTranslation.value, leaf, t, languageNames.value, hidesUntranslated(props.brick, leaf) ? title.value : undefined),
-  // History shows the main-language text before and after each change of this entry.
-  changesUrl: () => (props.entry ? `/s/${props.site.slug}/history?entry=${props.entry._id}` : undefined),
+  // Changes, for this entry, shows the main-language text before and after each of its changes.
+  changesUrl: () => (props.entry ? `/s/${props.site.slug}/changes?entry=${props.entry._id}` : undefined),
   address,
 })
 
@@ -826,7 +826,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
               <DropdownMenuContent align="end">
                 <DropdownMenuItem v-if="canDuplicate" class="min-h-9 pointer-coarse:min-h-11" :disabled="duplicating" @select="duplicate">{{ t('basics.duplicate.menu') }}</DropdownMenuItem>
                 <DropdownMenuItem as-child class="min-h-9 pointer-coarse:min-h-11">
-                  <NuxtLink :to="`/s/${site.slug}/history?entry=${entry._id}`">{{ t('basics.history.ofEntry') }}</NuxtLink>
+                  <NuxtLink :to="`/s/${site.slug}/changes?entry=${entry._id}`">{{ t('basics.history.ofEntry') }}</NuxtLink>
                 </DropdownMenuItem>
                 <DropdownMenuItem v-if="pending && !readOnly" class="min-h-9 pointer-coarse:min-h-11" @select="askDiscard = true">{{ t('entry.discard.menu') }}</DropdownMenuItem>
                 <DropdownMenuItem v-if="canRemove && brick.kind === 'collection'" variant="destructive" class="min-h-9 pointer-coarse:min-h-11" @select="askRemove = true">{{ t('entry.removeEntry') }}</DropdownMenuItem>

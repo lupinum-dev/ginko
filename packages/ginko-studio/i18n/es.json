@@ -3,9 +3,9 @@
     "claim": "Mantén tu web al día.",
     "quick": "Hoy",
     "all": "Contenido",
+    "changes": "Cambios",
     "review": "Revisar",
     "files": "Archivos",
-    "history": "Historial",
     "team": "Equipo",
     "ai": "IA",
     "mySites": "Mis sitios",
@@ -440,7 +440,6 @@
       "all": "{site} · Contenido",
       "team": "{site} · Equipo",
       "ai": "{site} · Conectar IA",
-      "history": "{site} · Historial",
       "area": "{area} · Contenido"
     },
     "fallback": {
@@ -739,7 +738,6 @@
       "revoked": "Clave “{label}” revocada."
     },
     "history": {
-      "heading": "Historial",
       "loadOlder": "Cargar anteriores"
     },
     "storage": {
@@ -1181,14 +1179,10 @@
     "changesDiscarded": "Cambios descartados. Vuelve a valer la versión del sitio web."
   },
   "review": {
-    "title": "{site} · Revisar",
-    "heading": "Revisar",
-    "empty": "Nada espera tu decisión.",
     "approve": "Decir que sí",
     "reject": "Decir que no…",
     "rejectConfirm": "Decir que no",
     "reason": "¿Por qué? Lo verá quien hizo la solicitud.",
-    "mine": "Tu solicitud",
     "stale": "Ya no encaja",
     "approved": "Has dicho que sí.",
     "rejected": "Has dicho que no.",
@@ -1199,10 +1193,6 @@
       "reordered": "El orden cambió",
       "picture": "Imagen"
     },
-    "countOne": "1 cambio espera tu decisión.",
-    "countMany": "{count} cambios esperan tu decisión.",
-    "emptyHint": "Cuando alguien de tu equipo o una IA pide un cambio, aparece aquí, el más antiguo primero.",
-    "queue": "Cambios por revisar",
     "openEntry": "Abrir entrada",
     "gone": "Esta solicitud ya se respondió o se retiró.",
     "onlyReject": "Ya no encaja, así que la única respuesta es no."
@@ -1210,12 +1200,8 @@
   "history": {
     "filter": {
       "label": "Filtro",
-      "all": "Todo",
-      "mine": "Mis cambios",
-      "ai": "Vía IA",
       "entry": "Esta entrada"
     },
-    "entryHeading": "Historial: {title}",
     "backToEntry": "Volver a “{title}”",
     "noMatches": "Ningún cambio coincide con este filtro.",
     "entryEmpty": "Todavía no hay cambios. Lo que se guarde a partir de ahora aparece aquí.",
@@ -1264,7 +1250,6 @@
       "areas": "Áreas",
       "sites": "Sitios",
       "newIn": "Nuevo en {area}",
-      "review": "Revisar",
       "empty": "No se encontró nada para “{query}”.",
       "failed": "La búsqueda no ha funcionado ahora mismo.",
       "keyOpen": "Abrir",

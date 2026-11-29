@@ -6,8 +6,8 @@
      server would refuse to undo (`undoBlocked`: saved again, removed, fields restructured) says why
      instead. "Zurück zu dieser Version" shows what it changes before it saves.
      Layout (design A): days (Today, Yesterday, dates), each a card whose rows share columns (time, what and who, then fixed
-     action slots); from 1280px "Show changes" opens the diff in a sticky right column so the list keeps its place, below it
-     opens in the row. The revert question always stays in its row. The default slot sits above the log (OwnProposals). -->
+     action slots); from 1100px "Show changes" opens the diff in a sticky column beside the list (until then the list has
+     the full width, F8), below it opens in the row. The revert question always stays in its row. -->
 <script setup lang="ts">
 import { nextTick } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
@@ -38,7 +38,6 @@ const props = defineProps<{
   /** Plans that did not go online (Changes, B2): each a row of its day, "Nicht online gegangen" with its cause. */
   stopped?: readonly StoppedRow[]
 }>()
-defineSlots<{ default?(): unknown }>()
 export interface StoppedRow { key: string; at: number; title: string; cause: string; brick: string; to?: string }
 const { t, format, locale } = useI18n()
 
@@ -221,7 +220,6 @@ async function undo(change: Change) {
 <template>
   <div :class="asideShown ? 'grid grid-cols-[minmax(0,1fr)_20rem] items-start gap-6' : ''">
     <div class="grid min-w-0 gap-6">
-      <slot />
       <p v-if="list.error.value" class="font-semibold text-destructive" role="alert">{{ t('history.loadFailed') }}</p>
       <div v-if="loading" class="grid gap-2" aria-hidden="true">
         <Skeleton class="h-4 w-24" />

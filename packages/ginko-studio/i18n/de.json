@@ -3,9 +3,9 @@
     "claim": "Halte deine Website aktuell.",
     "quick": "Heute",
     "all": "Inhalte",
+    "changes": "Änderungen",
     "review": "Prüfen",
     "files": "Dateien",
-    "history": "Verlauf",
     "team": "Team",
     "ai": "KI",
     "mySites": "Meine Seiten",
@@ -440,7 +440,6 @@
       "all": "{site} · Inhalte",
       "team": "{site} · Team",
       "ai": "{site} · Mit KI verbinden",
-      "history": "{site} · Verlauf",
       "area": "{area} · Inhalte"
     },
     "fallback": {
@@ -739,7 +738,6 @@
       "revoked": "Schlüssel „{label}“ widerrufen."
     },
     "history": {
-      "heading": "Verlauf",
       "loadOlder": "Ältere laden"
     },
     "storage": {
@@ -1181,14 +1179,10 @@
     "changesDiscarded": "Änderungen verworfen. Es gilt wieder die Fassung auf der Website."
   },
   "review": {
-    "title": "{site} · Prüfen",
-    "heading": "Prüfen",
-    "empty": "Nichts wartet auf deine Entscheidung.",
     "approve": "Ja sagen",
     "reject": "Nein sagen…",
     "rejectConfirm": "Nein sagen",
     "reason": "Warum? Das sieht, wer die Änderung angefragt hat.",
-    "mine": "Deine Anfrage",
     "stale": "Passt nicht mehr",
     "approved": "Ja gesagt.",
     "rejected": "Nein gesagt.",
@@ -1199,10 +1193,6 @@
       "reordered": "Die Reihenfolge wurde geändert",
       "picture": "Bild"
     },
-    "countOne": "1 Änderung wartet auf dich.",
-    "countMany": "{count} Änderungen warten auf dich.",
-    "emptyHint": "Wenn jemand aus deinem Team oder eine KI eine Änderung anfragt, steht sie hier, die älteste zuerst.",
-    "queue": "Änderungen zum Prüfen",
     "openEntry": "Eintrag öffnen",
     "gone": "Diese Anfrage wurde schon beantwortet oder zurückgenommen.",
     "onlyReject": "Sie passt nicht mehr, deshalb geht nur noch Nein."
@@ -1210,12 +1200,8 @@
   "history": {
     "filter": {
       "label": "Filter",
-      "all": "Alle",
-      "mine": "Meine",
-      "ai": "Über KI",
       "entry": "Dieser Eintrag"
     },
-    "entryHeading": "Verlauf: {title}",
     "backToEntry": "Zurück zu „{title}“",
     "noMatches": "Keine Änderungen für diesen Filter.",
     "entryEmpty": "Noch keine Änderungen. Was ab jetzt gespeichert wird, steht hier.",
@@ -1264,7 +1250,6 @@
       "areas": "Bereiche",
       "sites": "Seiten",
       "newIn": "Neu: {area}",
-      "review": "Prüfen",
       "empty": "Nichts gefunden für „{query}“.",
       "failed": "Die Suche hat gerade nicht geklappt.",
       "keyOpen": "Öffnen",

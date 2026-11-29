@@ -180,7 +180,7 @@ test.each<[boolean, number | undefined, string | null]>([
   const wrapper = await page()
   const tile = wrapper.find('li[data-test="to-review"]')
   expect(tile.exists() ? tile.get('p').text() : null).toBe(text)
-  if (text) expect([tile.get('a').text(), tile.get('a').attributes('href')]).toEqual(['Prüfen', '/s/linde/review'])
+  if (text) expect([tile.get('a').text(), tile.get('a').attributes('href')]).toEqual(['Prüfen', '/s/linde/changes'])
   wrapper.unmount()
   manager = true
   toReview = 0
