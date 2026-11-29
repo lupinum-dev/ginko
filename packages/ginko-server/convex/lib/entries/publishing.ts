@@ -11,7 +11,7 @@ import type { Data } from '../content'
 import { msg, recorded, type HistoryMsg, type Recorded } from '../history'
 import { dropPending, overlay, pendingOf } from '../pending'
 import { countersOf, NO_PLAN, writeCounters, type Counters } from '../lifecycle'
-import { needsProposal, propose, withdrawOlderPublish } from '../policy'
+import { answerPublishRequests, needsProposal, propose, withdrawOlderPublish } from '../policy'
 import { translationNotes } from '../translation'
 import { errorKind, mailStopped } from '../stopped'
 import { brokenNewLinks, checkNewLinks, commitEntry } from '../write'
@@ -126,6 +126,7 @@ export async function publishAs(ctx: MutationCtx, actor: Actor, args: ObjectType
     let change: Id<'changes'>
     if (at === undefined) {
       change = await goLive(ctx, schema, c, entry, byOf(actor), args.opId, recorded(msg(late ? 'history.publishedLate' : 'history.published', { title: label }), schema))
+      await answerPublishRequests(ctx, actor, entry, change)
     } else {
       // A new time replaces the old job, so the entry never goes online at the old time.
       await cancelJob(ctx, entry)

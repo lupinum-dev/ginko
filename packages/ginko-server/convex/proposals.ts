@@ -22,7 +22,7 @@ import { localeOfUser, t, type MessageKey } from './lib/i18n'
 import { queueMail, mailAvailable, siteOrigin } from './mail'
 import { labeler, namer, type Labeler } from './lib/names'
 import { pendingOf } from './lib/pending'
-import { taskOf } from './lib/policy'
+import { isApprover, isOwnProposal, markApplied, taskOf } from './lib/policy'
 import { advance, stepArgs } from './lib/migrations'
 import { cancelWaiting, titleOr } from './datedChanges'
 
@@ -33,13 +33,9 @@ const status = v.union(v.literal('open'), v.literal('approved'), v.literal('appl
 
 // ---- Who may do what ----
 
-/** Approvers are owners and admins. Staff reads and proposes, never decides. */
-const isApprover = (actor: Actor) => actor.role !== 'staff'
-
-/** Nobody approves their own proposal, except one made by their own agent key: that is "show me first". */
 function requireDecide(actor: Actor, p: Doc<'proposals'>) {
   if (!isApprover(actor)) fail('FORBIDDEN', 'errors.ownersOnly')
-  if (p.author === actor.user.id && p.via !== 'agent') fail('FORBIDDEN', 'errors.cannotApproveOwnProposal')
+  if (isOwnProposal(actor, p)) fail('FORBIDDEN', 'errors.cannotApproveOwnProposal')
 }
 
 /** The signed-in person as a member of the proposal's site. A foreign proposal looks like a missing one. */
@@ -181,10 +177,6 @@ async function markStale(ctx: MutationCtx, p: Doc<'proposals'>, why: Stale, by: 
   await ctx.db.patch(p._id, { status: 'stale', reason: why.reason, reasonMsg: why.msg, decidedBy: by, decidedAt: Date.now() })
 }
 
-async function markApplied(ctx: MutationCtx, p: Doc<'proposals'>, by: string, change: Id<'changes'> | undefined) {
-  await ctx.db.patch(p._id, { status: 'applied', decidedBy: by, decidedAt: Date.now(), ...(change ? { change } : {}) })
-}
-
 // ---- Deciding one proposal ----
 
 /**
@@ -251,7 +243,7 @@ async function summary(p: Doc<'proposals'>, actor: Actor, names: Labeler) {
     decidedBy: p.decidedBy ? await names.who(p.decidedBy) : null, decidedAt: p.decidedAt ?? null, reason: p.reason ?? null, reasonMsg: p.reasonMsg ?? null,
     change: p.change ?? null,
     /** Whether the signed-in person may approve or reject it (not staff, not their own). */
-    canDecide: isApprover(actor) && (p.author !== actor.user.id || p.via === 'agent') && p.status === 'open',
+    canDecide: isApprover(actor) && !isOwnProposal(actor, p) && p.status === 'open',
   }
 }
 

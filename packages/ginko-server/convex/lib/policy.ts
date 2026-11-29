@@ -164,6 +164,28 @@ async function withdrawReplaced(ctx: MutationCtx, actor: Actor, entry: Id<'entri
   }
 }
 
+/** Approvers are owners and admins. Staff reads and proposes, never decides. */
+export const isApprover = (actor: Actor) => actor.role !== 'staff'
+
+/** Nobody approves their own proposal, except one made by their own agent key: that is "show me first". */
+export const isOwnProposal = (actor: Actor, p: Doc<'proposals'>) => p.author === actor.user.id && p.via !== 'agent'
+
+/** A proposal decided with a yes and carried out: by `approve`, or by a direct publish of the draft it asks for (F2). */
+export async function markApplied(ctx: MutationCtx, p: Doc<'proposals'>, by: string, change: Id<'changes'> | undefined) {
+  await ctx.db.patch(p._id, { status: 'applied', decidedBy: by, decidedAt: Date.now(), ...(change ? { change } : {}) })
+}
+
+/**
+ * A person who may say yes publishes a draft themselves (F2): the open requests to publish that draft are answered by it,
+ * as if they had said yes. Only requests on the living draft (op 'publish'); a snapshot request (a save, also a period
+ * one on an online week) is not what went online and keeps its own pins. The history row stays the publish's own.
+ */
+export async function answerPublishRequests(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, change: Id<'changes'>) {
+  if (!isApprover(actor) || actor.agentKey || actor.approvedBy !== undefined) return
+  const open = await ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', actor.site._id).eq('status', 'open').eq('brick', entry.brick)).take(OPEN_MAX)
+  for (const p of open) if (p.entry === entry._id && p.op === 'publish' && !isOwnProposal(actor, p)) await markApplied(ctx, p, actor.user.id, change)
+}
+
 /**
  * A person asks again to publish the same draft (a second press, or another time): their older open publish requests
  * of that entry are withdrawn, as a newer save withdraws an older one, so the owner decides once (slice 4, R1). The plan

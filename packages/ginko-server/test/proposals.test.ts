@@ -380,6 +380,34 @@ describe('approving', () => {
     expect((await s.rows('proposals')).map((p) => [p._id, p.status])).toEqual([[first.proposal, 'withdrawn'], [again.proposal, 'open']])
   })
 
+  // F2. Wrong behaviour caught: the owner publishes the cook's draft herself and the cook's request stays open (the digest
+  // mails it, Today offers a second yes); a snapshot request is called approved though its values never went online; or a
+  // publisher who needs a yes answers a request.
+  it.each([
+    ['the owner publishes a draft the cook asked to publish', 'owner', 'publish', { status: 'applied', decidedBy: 'u-wirtin' }],
+    ['the owner publishes a draft with a waiting snapshot request', 'owner', 'save', { status: 'open' }],
+    ['the cook, who needs a yes, publishes the draft he asked for', 'cook', 'publish', { status: 'withdrawn' }],
+  ] as const)('%s', async (_, who, op, expected) => {
+    const s = await approvalSetup()
+    let entry: Id<'entries'>
+    if (op === 'publish') {
+      entry = (await s.as.cook.mutation(api.entries.create, { site: 'restaurant', opId: opId(), publish: {}, task: 'menu.add', brick: 'menu', data: { category: 'starters', name: { de: 'Neu' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } }) as Proposed & { entry: Id<'entries'> }).entry
+    } else {
+      // A request on the online dish, then the owner takes it offline: a draft with a snapshot request on it.
+      entry = s.frittaten
+      await s.cookPrice(entry, 590)
+      await s.as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry, lifeRev: 1 })
+    }
+    const asked = (await s.rows('proposals')).find((p) => p.status === 'open')!
+    const lifeRev = (await s.row(entry))!.lifeRev
+    await s.as[who].mutation(api.entries.publish, { site: 'restaurant', opId: opId(), task: 'menu.add', entry, lifeRev })
+    expect(await s.proposalRow(asked._id)).toMatchObject(expected)
+    const published = (await s.rows('changes')).filter((c) => c.entry === entry && c.kind === 'publish')
+    expect(published.map((c) => c.actor)).toEqual(who === 'owner' ? ['u-wirtin'] : [])
+    // The snapshot keeps its own pins: the price was not changed since, so the next yes still applies it.
+    if (op === 'save') expect(await s.as.owner.mutation(api.proposals.approve, { proposal: asked._id })).toMatchObject({ status: 'applied' })
+  })
+
   it('create and remove proposals apply through their own operations', async () => {
     const s = await approvalSetup()
     const created = await s.as.cook.mutation(api.entries.create, {
