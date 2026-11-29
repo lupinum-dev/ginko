@@ -259,6 +259,9 @@ Rules for a new migration:
   - core `SCHEMA_KEYS` keeps `agents`: a stored model may still hold `agents.review`, so the site's next release drops
     it without a refused diff; `checkSchema` refuses it in a new model.
 - **Dependents:** every deployment with assistant keys or a site setting from before the introduction date.
+- **Window (accepted):** a release between the deploy and the migration drops `agents.review` from the stored model,
+  so an old key without a value would then read "off"; accepted because 0 of the 11 real stored models hold `agents`
+  and no screen ever set the site switch.
 - **Steps:**
   1. Deploy this code; the list runs `2026-11-29-key-review` (one page).
   2. Contract step (next major): make `agentKeys.review` required, remove `sites.agentReview` and `oldReview`, and
