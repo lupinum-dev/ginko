@@ -3,7 +3,7 @@
 // too. The closure is lifted at the end, so the other specs of the run see a normal day. Not synced into a template;
 // run by `pnpm templates test <name> --platform`.
 import { expect, test } from '@playwright/test'
-import { job, studio } from '../../../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask } from '../../../../../scripts/templates/e2e/studio.ts'
 
 // The template's names for this job come from "closedToday": { task, todayLine, path } in
 // templates/_studio/<template>/jobs.json: the label of the hours brick's closed-today task, the site's words for "closed
@@ -13,7 +13,7 @@ const CLOSED = job('closedToday', ['task', 'todayLine', 'path'])
 test('the owner closes today with a reason, and the site says so', async ({ page }) => {
   const reason = `Gate seven private party ${Date.now()}`
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: CLOSED.task, exact: true }).click()
+  await todayTask(page, CLOSED.task).click()
   const sheet = page.getByRole('dialog')
   // A press for today only: no day to pick, one optional reason, one button.
   await expect(sheet.locator('[data-test="today-only"]')).toBeVisible()

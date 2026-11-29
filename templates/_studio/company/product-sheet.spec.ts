@@ -4,7 +4,7 @@
 // `pnpm templates test <name> --platform`.
 import { expect, test, type Page } from '@playwright/test'
 import { pdfBytes } from '../../../apps/platform/e2e/local.ts'
-import { job, studio } from '../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask } from '../../../scripts/templates/e2e/studio.ts'
 
 // The template's names for this job come from "product": { task, name, oldSheet, field, path, link, addFile, removeFile }
 // in templates/_studio/<template>/jobs.json: the label of the services edit task, the product's name in the main language,
@@ -15,7 +15,7 @@ const PRODUCT = job('product', ['task', 'name', 'oldSheet', 'field', 'path', 'li
 /** Opens the edit task for the product, sets its sheet to the file with this title and saves. Returns the Studio's confirmation. */
 async function attachSheet(page: Page, fileTitle: string) {
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: PRODUCT.task, exact: true }).click()
+  await todayTask(page, PRODUCT.task).click()
   await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${PRODUCT.name}`) }).click()
   const sheet = page.getByRole('dialog')
   await sheet.getByRole('combobox', { name: new RegExp(`^${PRODUCT.field}`) }).click()

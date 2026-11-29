@@ -4,7 +4,7 @@
 // `pnpm templates test <name> --platform`.
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
-import { job, studio } from '../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask, quickChanges } from '../../../scripts/templates/e2e/studio.ts'
 
 // The template's names for this job come from "reportPdf": { task, removeTask, path } in jobs.json: the labels of the
 // downloads brick's create and remove tasks and the reports page's address.
@@ -14,7 +14,7 @@ const fixture = fileURLToPath(new URL('./fixtures/gate-seven-report.pdf', import
 test('the owner uploads the report as a PDF, and the reports page links a file that opens', async ({ page, request }) => {
   const title = `Gate seven annual report ${Date.now()}`
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: REPORT.task, exact: true }).click()
+  await todayTask(page, REPORT.task).click()
   const sheet = page.getByRole('dialog')
   await sheet.getByLabel('Titel', { exact: true }).fill(title)
   await sheet.getByLabel('Datum', { exact: true }).fill(new Date().toISOString().slice(0, 10))
@@ -44,7 +44,8 @@ test('the owner uploads the report as a PDF, and the reports page links a file t
   // the Studio says so. The reports page must stop showing the title.
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
   // A remove task is behind its area's "⋯" (Weitere Aufgaben) when the area lists no rows (Studio utils/today.ts taskSplit).
-  const area = page.getByRole('region').filter({ has: page.getByRole('button', { name: REPORT.task, exact: true }) })
+  // `has` is searched inside each card, so it names the button alone, not its way from the page.
+  const area = quickChanges(page).getByRole('region').filter({ has: page.getByRole('button', { name: REPORT.task, exact: true }) })
   await area.getByRole('button', { name: /^Weitere Aufgaben in/ }).click()
   await page.getByRole('menuitem', { name: REPORT.removeTask, exact: true }).click()
   const remove = page.getByRole('dialog', { name: REPORT.removeTask })

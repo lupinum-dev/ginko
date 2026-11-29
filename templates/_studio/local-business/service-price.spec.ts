@@ -2,7 +2,7 @@
 // treatment in "change a price", sets the new amount, and the treatment's page shows it instead of the old one. Run by
 // `pnpm templates test local-business --platform`.
 import { expect, test } from '@playwright/test'
-import { job, studio } from '../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask } from '../../../scripts/templates/e2e/studio.ts'
 
 // The practice's names for this job come from "servicePrice": { task, service, price, shown, old, path } in jobs.json:
 // the label of the services brick's price task, the treatment's name in the main language, the new amount as typed in
@@ -17,7 +17,7 @@ test('the owner changes the price of a treatment, and its page shows the new pri
   await expect(shownPrice()).toHaveText(PRICE.old)
 
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: PRICE.task, exact: true }).click()
+  await todayTask(page, PRICE.task).click()
   // The task first asks which treatment.
   await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${PRICE.service}`) }).click()
   const sheet = page.getByRole('dialog')

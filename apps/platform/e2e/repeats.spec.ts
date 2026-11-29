@@ -2,7 +2,7 @@
 // seed leaves this week and the next one empty, with last week as the newest entry (scripts/seed-local.ts).
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { STATE } from './global-setup'
-import { openQuick, resetContent } from './local'
+import { openQuick, resetContent, todayTask } from './local'
 
 const SITE = 'http://localhost:3000'
 
@@ -30,7 +30,7 @@ async function setDish(page: Page, weekday: string, dish: string) {
 test('1. the cook enters this week from last week\'s copy; the owner says yes; the page shows the week', async ({ browser, viewport, baseURL }) => {
   const cook = await pageAs(browser, 'cook', viewport, baseURL)
   await openQuick(cook.page)
-  await cook.page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
+  await todayTask(cook.page, 'Mittagsmenü dieser Woche').click()
   const sheet = sheetOf(cook.page)
   await expect(sheet.locator('[data-test="period-line"]')).toHaveText(PERIOD_LINE)
   await expect(sheet.locator('[data-test="period-copied"]')).toContainText(/^Aus der Woche vom .+ übernommen\. Ändere, was diese Woche anders ist\.$/)
@@ -124,8 +124,8 @@ test('3. two people enter the same week: one entry, and the second keeps the typ
   const cook = await pageAs(browser, 'cook', viewport, baseURL)
   await openQuick(owner.page)
   await openQuick(cook.page)
-  await owner.page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
-  await cook.page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
+  await todayTask(owner.page, 'Mittagsmenü dieser Woche').click()
+  await todayTask(cook.page, 'Mittagsmenü dieser Woche').click()
   await setDish(cook.page, 'Dienstag', 'Kaspressknödelsuppe')
   await sheetOf(owner.page).getByRole('button', { name: 'Für diese Woche veröffentlichen', exact: true }).click()
   await expect(toast(owner.page)).toContainText(/Die Woche vom .+ ist veröffentlicht\./)
@@ -157,14 +157,14 @@ test('5. the empty running week is due on Today; once it is online it is not', a
   const owner = await pageAs(browser, 'owner', viewport, baseURL)
   await openQuick(owner.page)
   const status = owner.page.locator('section[aria-labelledby="b-lunch"] [data-test="status"]')
-  const dueLink = owner.page.locator('[data-test="verdict"] a[href="#b-lunch"]')
+  const dueRow = owner.page.locator('section[aria-labelledby="today-waiting"] li[data-test="due"]', { hasText: 'Mittagsmenü' })
   await expect(status).toHaveText('Diese Woche fehlt noch.')
-  await expect(dueLink).toHaveCount(1)
-  await owner.page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
+  await expect(dueRow).toHaveCount(1)
+  await todayTask(owner.page, 'Mittagsmenü dieser Woche').click()
   await setDish(owner.page, 'Montag', 'Frittatensuppe')
   await sheetOf(owner.page).getByRole('button', { name: 'Für diese Woche veröffentlichen', exact: true }).click()
   await expect(toast(owner.page)).toContainText(/Die Woche vom .+ ist veröffentlicht\./)
   await expect(status).toHaveText('Diese Woche ist online.')
-  await expect(dueLink).toHaveCount(0)
+  await expect(dueRow).toHaveCount(0)
   await owner.context.close()
 })

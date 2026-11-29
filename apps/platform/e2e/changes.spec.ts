@@ -2,7 +2,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { STATE } from './global-setup'
 import { addDays, todayIn } from '@lupinum/ginko/internal'
-import { agentCall, agentKeyFor, dishId, openQuick, resetContent } from './local'
+import { agentCall, agentKeyFor, dishId, openQuick, resetContent, todayTask } from './local'
 
 test.beforeEach(() => resetContent())
 
@@ -15,7 +15,7 @@ async function pageAs(browser: Browser, who: 'owner' | 'cook', viewport: { width
 async function cookAsksLunch(browser: Browser, baseURL: string | undefined) {
   const cook = await pageAs(browser, 'cook', { width: 1440, height: 900 }, baseURL)
   await openQuick(cook.page)
-  await cook.page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
+  await todayTask(cook.page, 'Mittagsmenü dieser Woche').click()
   await cook.page.getByRole('dialog').getByRole('button', { name: 'Für diese Woche zur Prüfung senden', exact: true }).click()
   await expect(cook.page.locator('[data-sonner-toast]')).toContainText(/ist gesendet und wartet auf ein Ja\./)
   await cook.context.close()
@@ -176,7 +176,7 @@ test('a cook who saves a planned draft week is told the plan waits for a yes aga
 
   const cook = await pageAs(browser, 'cook', { width: 1440, height: 900 }, baseURL)
   await openQuick(cook.page)
-  await cook.page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
+  await todayTask(cook.page, 'Mittagsmenü dieser Woche').click()
   const sheet = cook.page.getByRole('dialog')
   await expect(sheet.getByText('Lädt …')).toHaveCount(0)
   await sheet.getByRole('textbox', { name: 'Hinweis' }).fill('Heute mit Salat.')

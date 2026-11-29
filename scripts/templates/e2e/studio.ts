@@ -22,6 +22,14 @@ export function studioJob<Field extends string>(all: Record<string, Record<strin
 export const job = <Field extends string>(key: string, fields: readonly Field[]) => studioJob(JSON.parse(process.env.TEMPLATE_STUDIO ?? '{}'), key, fields)
 
 /**
+ * "Schnell ändern" on Today: the area cards with their task buttons. A due area's row in "Wartet auf dich" repeats the
+ * label of the area's first task, so a task is found here, in its card.
+ */
+export const quickChanges = (page: Page) => page.getByRole('region', { name: 'Schnell ändern', exact: true })
+/** A task button of an area card on Today. */
+export const todayTask = (page: Page, name: string) => quickChanges(page).getByRole('button', { name, exact: true })
+
+/**
  * "Veröffentlichen …" then "Jetzt" in Inhalte (SPEC 15): typed input is saved on the way and goes online. Speichern
  * alone keeps a change off the website, and a new entry is a draft until it is published.
  */
