@@ -23,6 +23,8 @@ import { queueMail, mailAvailable, siteOrigin } from './mail'
 import { labeler, namer, type Labeler } from './lib/names'
 import { pendingOf } from './lib/pending'
 import { isApprover, isOwnProposal, markApplied, taskOf } from './lib/policy'
+import type { Shows } from './lib/approved'
+import { dayStart } from './lib/dated'
 import { advance, stepArgs } from './lib/migrations'
 import { cancelWaiting, titleOr } from './datedChanges'
 
@@ -67,7 +69,7 @@ const staleBecause = (key: MessageKey, params?: Record<string, Param>): Stale =>
   return { reason: historyText(message, 'de', undefined), msg: message }
 }
 
-type Applied = { ok: true; change?: Id<'changes'> } | ({ ok: false } & Stale)
+type Applied = { ok: true; change?: Id<'changes'>; shows: Shows } | ({ ok: false } & Stale)
 
 /** A refusal of the operation (`fail`: code, catalog key, params) as the reason: its own text, then the ask to propose again. */
 function reasonOf(data: { code?: string; key?: string; params?: Record<string, string | number> }): Stale {
@@ -127,15 +129,32 @@ async function applyNow(ctx: MutationCtx, p: Doc<'proposals'>, approver: string)
       case 'publish': result = await publishAs(ctx, actor, args); break
       case 'unpublish': result = await unpublishAs(ctx, actor, args); break
     }
-    const data = result as { change?: Id<'changes'>; entry?: Id<'entries'> }
+    const data = result as { change?: Id<'changes'>; entry?: Id<'entries'>; publishAt?: number; from?: string }
     // Only a save can end without a change (the values were already there); every other operation writes one.
     const entry = data.entry ?? p.entry
     const change = data.change ?? (p.op !== 'save' && entry ? (await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', entry)).order('desc').first())?._id : undefined)
-    return { ok: true, ...(change ? { change } : {}) }
+    return { ok: true, ...(change ? { change } : {}), shows: await showsOf(ctx, p, data, change, (site.schema as Schema).timeZone) }
   } catch (error) {
     if (error instanceof ConvexError && typeof error.data === 'object' && error.data !== null && 'code' in error.data) return { ok: false, ...reasonOf(error.data as { code?: string; key?: string; params?: Record<string, string | number> }) }
     throw error
   }
+}
+
+/**
+ * From when the website shows what a yes carried out (the yes mail, B4): a plan's time, a dated change's first day while
+ * it is ahead, else now. A save that wrote nothing online (into a draft, into unpublished changes, or no change at all)
+ * shows nowhere.
+ */
+async function showsOf(ctx: MutationCtx, p: Doc<'proposals'>, data: { entry?: Id<'entries'>; publishAt?: number; from?: string }, change: Id<'changes'> | undefined, timeZone: string): Promise<Shows> {
+  if (data.publishAt !== undefined) return data.publishAt
+  if (data.from !== undefined) {
+    const start = dayStart(data.from, timeZone)
+    return start > Date.now() ? start : 'now'
+  }
+  if (p.op !== 'save' || isPeriodRequest(p.args)) return 'now'
+  const written = change ? await ctx.db.get(change) : null
+  const entry = await ctx.db.get((data.entry ?? p.entry)!)
+  return written?.kind === 'save' && entry && stateOf(entry) === 'live' && !(await pendingOf(ctx, entry._id)) ? 'now' : undefined
 }
 
 /**
@@ -200,7 +219,7 @@ export const approve = mutation({
       await markStale(ctx, p, applied, by)
       return { proposal: p._id, status: 'stale', reason: applied.reason, reasonMsg: applied.msg }
     }
-    await markApplied(ctx, p, by, applied.change)
+    await markApplied(ctx, p, by, applied.change, applied.shows)
     // A week planned ahead: the approver is told from when it shows.
     return { proposal: p._id, status: 'applied', change: applied.change ?? null }
   },
@@ -449,7 +468,7 @@ export const get = query({
 /**
  * Tells the author at once that their proposal was not approved, with the approver's reason and a link that reopens
  * it in its task (Schnell ändern), else Schnell ändern itself. An assistant's proposal is not reopened in the Studio
- * (`followUp`): its link is Verlauf, which lists it with the reason. In the author's language.
+ * (`followUp`): its link is Changes, which lists it with the reason. In the author's language.
  */
 async function mailRejected(ctx: MutationCtx, p: Doc<'proposals'>, reason: string) {
   const site = await ctx.db.get(p.site)
@@ -458,7 +477,7 @@ async function mailRejected(ctx: MutationCtx, p: Doc<'proposals'>, reason: strin
   if (!member?.email) return
   const locale = await localeOfUser(ctx, member.user)
   const task = taskOf(p.args)
-  const fix = p.via === 'agent' ? '/history' : p.op === 'save' && p.entry && task ? `?task=${encodeURIComponent(task)}&reopen=${p._id}` : ''
+  const fix = p.via === 'agent' ? '/changes' : p.op === 'save' && p.entry && task ? `?task=${encodeURIComponent(task)}&reopen=${p._id}` : ''
   await queueMail(ctx, 'rejected', {
     to: member.email,
     subject: t(locale, 'mail.rejected.subject', { site: site.name }),
@@ -506,7 +525,7 @@ export const sendDigest = internalMutation({
       await queueMail(ctx, 'digest', {
         to: owner.email!,
         subject: t(locale, 'mail.digest.subject', { count: open.length, site: site.name }),
-        text: t(locale, 'mail.digest.text', { count: open.length, site: site.name, lines: lines.join('\n'), path: `${siteOrigin()}/s/${site.slug}/review` }),
+        text: t(locale, 'mail.digest.text', { count: open.length, site: site.name, lines: lines.join('\n'), path: `${siteOrigin()}/s/${site.slug}/changes${open.length === 1 ? `?request=${open[0]!._id}` : ''}` }),
       })
     }
     const now = Date.now()

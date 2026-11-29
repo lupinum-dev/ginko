@@ -225,6 +225,26 @@ describe('on the day', () => {
     await s.advanceTo(DAY1 + 24 * 3600_000 + 1000)
     expect((await s.row(s.saibling))!.data).toMatchObject({ price: { amount: 1450 } })
   })
+  // B4. Wrong behaviour caught: the person who made a change and needs a yes is told to give it a new day, which they
+  // cannot alone; one who may not change the entry is told to plan it again.
+  it.each([
+    ['may change prices alone', kitchen.alone, 'alone'],
+    ['needs a yes for prices', { withYes: kitchen.alone }, 'yes'],
+    ['has no task for the menu', [], 'no'],
+  ] as const)('the person who made a stopped change and %s is told only what they can do', async (_, role, fix) => {
+    const s = await datedSetup()
+    await s.plan(1450)
+    const [change] = await s.dated(s.saibling)
+    await s.t.run((ctx) => ctx.db.patch(change!._id, { fields: { price: { amount: -5 } }, by: people.cook }))
+    await setRoles(s, { kitchen: role as Parameters<typeof setRoles>[1][string] })
+    await s.advanceTo(DAY1 + 1000)
+    const link = `https://ginko.test/s/restaurant/all/menu/${s.saibling}`
+    const [mail] = (await s.t.run((ctx) => ctx.db.query('outbox').collect())).filter((m) => m.to === 'koch@example.com')
+    expect(mail!.text).toBe(fix === 'alone'
+      ? `Hallo,\n\nfür deinen Eintrag war ab Freitag, 9. Oktober eine Änderung geplant: „Preis“. Sie wurde nicht übernommen, weil „Preis“ fehlt oder ungültig ist.\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte. Korrigiere die Änderung und gib ihr einen neuen Tag, oder streiche sie.\n\nEintrag öffnen: ${link}\n`
+      : `Hallo,\n\nfür „Gebeizter Saibling“ war ab Freitag, 9. Oktober eine Änderung geplant: „Preis“. Sie wurde nicht übernommen, weil „Preis“ fehlt oder ungültig ist.\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte.${fix === 'yes' ? ' Plane die Änderung neu; sie braucht dann wieder ein Ja.' : ''}\n\nEintrag öffnen: ${link}\n`)
+  })
+
   // Wrong behaviour caught: in Havana the clock jumps from 23:59 to 01:00 when summer time starts, so a run planned for
   // "00:00" lands on the day before and plans itself for that same instant without end.
   it('a change for the day summer time starts in Havana runs once, at the jump', async () => {

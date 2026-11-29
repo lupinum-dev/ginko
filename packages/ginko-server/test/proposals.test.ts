@@ -538,13 +538,13 @@ describe('the author follows up on their own proposal', () => {
 
   // Wrong behaviour caught: the mail about an assistant's rejected proposal linked to a sheet that cannot reopen it
   // (the Studio follows up only on its own proposals), so "Korrigieren" opened the stored values.
-  it('the mail about an assistant\'s rejected proposal links to Verlauf', async () => {
+  it('the mail about an assistant\'s rejected proposal links to Changes', async () => {
     const s = await approvalSetup()
     const { proposal } = await cookNote(s, 450)
     await s.t.run((ctx) => ctx.db.patch(proposal, { via: 'agent' }))
     await s.as.owner.mutation(api.proposals.reject, { proposal, reason: 'Bitte mit Preis.' })
     const [mail] = (await s.rows('outbox')).filter((m) => m.to === 'koch@example.com')
-    expect(mail!.text).toContain('Korrigieren: https://ginko.test/s/restaurant/history\n')
+    expect(mail!.text).toContain('Korrigieren: https://ginko.test/s/restaurant/changes\n')
   })
 })
 
@@ -711,7 +711,7 @@ describe('digest mail', () => {
     expect(mails[0]).toMatchObject({ to: 'wirtin@example.com', subject: expect.stringContaining('2 Anfragen') })
     expect(mails[0]!.text).toContain('koch@example.com: Preis von „Gebeizter Saibling“ geändert')
     expect(mails[0]!.text).toContain('koch@example.com: Preis von „Frittatensuppe“ geändert')
-    expect(mails[0]!.text).toContain('https://ginko.test/s/restaurant/review')
+    expect(mails[0]!.text).toContain('Prüfen: https://ginko.test/s/restaurant/changes\n')
 
     // The next proposal starts the next digest; the two already mailed are not listed again. The cook has set a name
     // meanwhile: the mail names them as the Studio does, with the address they verified.
@@ -722,6 +722,9 @@ describe('digest mail', () => {
     expect(later).toHaveLength(2)
     expect(later[1]!.text).toContain('Franz Koch (koch@example.com): Preis von „Gebeizter Saibling“ geändert')
     expect(later[1]!.text).not.toContain('Frittaten')
+    // One request: the link opens it.
+    const [one] = (await s.rows('proposals')).filter((p) => p.status === 'open' && p.sentence.includes('Saibling')).slice(-1)
+    expect(later[1]!.text).toContain(`Prüfen: https://ginko.test/s/restaurant/changes?request=${one!._id}\n`)
   })
 
   it('a proposal decided within the window is not mailed', async () => {
@@ -731,6 +734,32 @@ describe('digest mail', () => {
     await s.advanceTo(NOW + 11 * MINUTE)
     // Only the cook's rejection mail: no digest to the owner.
     expect((await s.rows('outbox')).map((m) => m.to)).toEqual(['koch@example.com'])
+  })
+})
+
+describe('yes mail', () => {
+  const at = NOW + 26 * 60 * MINUTE
+  // B4. Wrong behaviour caught: the asker never hears of the yes, also when the owner published or planned the draft
+  // herself (F2); a person is mailed about a yes they gave themselves; a request that did not apply is called a yes.
+  it.each([
+    ['the owner says yes to the cook\'s price', 'price', [['koch@example.com', 'Ja zu deiner Änderung für Gasthaus zur Linde',
+      'Hallo,\n\nwirtin@example.com hat Ja gesagt zu deiner Änderung für „Gasthaus zur Linde“:\n\nPreis von „Gebeizter Saibling“ geändert\n\nDas gilt ab jetzt auf der Website.\n\nAnsehen: https://ginko.test/s/restaurant/changes?filter=mine\n']]],
+    ['the owner plans the draft the cook asked to publish', 'plan', [['koch@example.com', 'Ja zu deiner Änderung für Gasthaus zur Linde',
+      'Hallo,\n\nwirtin@example.com hat Ja gesagt zu deiner Änderung für „Gasthaus zur Linde“:\n\n„Neu“ veröffentlichen\n\nDas gilt ab Freitag, 9. Oktober, 14:00 Uhr auf der Website.\n\nAnsehen: https://ginko.test/s/restaurant/changes?filter=mine\n']]],
+    ['the owner says yes to her own assistant\'s request', 'own', []],
+    ['the owner says yes to a request that no longer fits', 'stale', []],
+  ] as const)('%s', async (_, act, expected) => {
+    const s = await approvalSetup()
+    if (act === 'plan') {
+      const { entry } = await s.as.cook.mutation(api.entries.create, { site: 'restaurant', opId: opId(), publish: {}, task: 'menu.add', brick: 'menu', data: { category: 'starters', name: { de: 'Neu' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } }) as Proposed & { entry: Id<'entries'> }
+      await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry, lifeRev: (await s.row(entry))!.lifeRev, at })
+    } else {
+      const { proposal } = await s.cookPrice(s.saibling, 1450) as Proposed
+      if (act === 'own') await s.t.run((ctx) => ctx.db.patch(proposal, { author: people.owner, via: 'agent' }))
+      if (act === 'stale') await s.ownerPrice(s.saibling, 1500)
+      await s.as.owner.mutation(api.proposals.approve, { proposal })
+    }
+    expect((await s.rows('outbox')).map((m) => [m.to, m.subject, m.text])).toEqual(expected)
   })
 })
 

@@ -408,15 +408,23 @@
     },
     "stopped": {
       "subject": "“{title}” did not go online",
-      "text": "Hello,\n\nyour entry was planned for {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. It did not go online, because {because}\n\nThe entry is safe. Fix it, then publish it or give it a new day.\n\nOpen the entry: {path}\n"
+      "text": "Hello,\n\nyour entry was planned for {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. It did not go online, because {because}\n\nThe entry is safe. Fix it, then publish it or give it a new day.\n\nOpen the entry: {path}\n",
+      "asked": "Hello,\n\n“{title}” was planned for {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}} at your request. The entry did not go online, because {because}\n\nThe entry is safe.{fix, select, yes { Correct it and send it for review again.} other {}}\n\nOpen the entry: {path}\n"
     },
     "rejected": {
       "subject": "No to your change for {site}",
       "text": "Hello,\n\nyour change for “{site}” got a no:\n\n{what}\n\nReason: “{reason}”\n\nFix it: {path}\n"
     },
+    "approved": {
+      "subject": "Yes to your change for {site}",
+      "text": "Hello,\n\n{who} said yes to your change for “{site}”:\n\n{what}\n\n{when, select, none {} other {{when}\n\n}}See it: {path}\n",
+      "now": "It applies on the website from now.",
+      "at": "It applies on the website from {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}."
+    },
     "stoppedChange": {
       "subject": "Planned change to “{title}” did not take effect",
-      "text": "Hello,\n\na change of your entry was planned from {day, date, ::EEEEdMMMM}: {fields}. It did not take effect, because {because}\n\nThe entry is safe: the website shows the values it had. Fix the change and give it a new day, or cancel it.\n\nOpen the entry: {path}\n"
+      "text": "Hello,\n\na change of your entry was planned from {day, date, ::EEEEdMMMM}: {fields}. It did not take effect, because {because}\n\nThe entry is safe: the website shows the values it had. Fix the change and give it a new day, or cancel it.\n\nOpen the entry: {path}\n",
+      "asked": "Hello,\n\na change of “{title}” was planned from {day, date, ::EEEEdMMMM}: {fields}. It did not take effect, because {because}\n\nThe entry is safe: the website shows the values as before.{fix, select, yes { Plan the change again; it then needs a yes again.} other {}}\n\nOpen the entry: {path}\n"
     }
   },
   "stopped": {

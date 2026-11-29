@@ -18,7 +18,7 @@ export interface Mail {
 }
 
 /** What a mail is for: the logs name it with its key, never its subject (a subject can hold a title a client typed). */
-export type MailKind = 'code' | 'invite' | 'rejected' | 'digest' | 'reminder' | 'stopped' | 'auth'
+export type MailKind = 'code' | 'invite' | 'rejected' | 'approved' | 'digest' | 'reminder' | 'stopped' | 'auth'
 
 function mailWay(): 'outbox' | 'resend' | undefined {
   const way = process.env.GINKO_MAIL
