@@ -104,6 +104,7 @@
     "actionReusedWithOtherContent": "Esta acción ya se ejecutó con otro contenido.",
     "versionInvalid": "El valor de la versión no es válido.",
     "needsYesProposeAgain": "Esto necesita un sí aquí. Envía una solicitud en su lugar.",
+    "needsYesMove": "Mover necesita un sí aquí y no existe una solicitud para mover. Anula tu cambio y planifícalo de nuevo para el nuevo día.",
     "agentUndoNeedsReview": "Este sitio revisa los cambios de la IA, así que deshacer no está disponible. Usa ginko_revert para pedir la versión anterior.",
     "proposalTooLarge": "Esta solicitud es demasiado grande.",
     "tooManyOpenProposals": "Ya hay {openMax} solicitudes esperando un sí. Espera a que se respondan algunas.",
