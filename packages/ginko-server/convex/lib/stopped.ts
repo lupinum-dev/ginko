@@ -100,14 +100,24 @@ export async function mailStopped(ctx: MutationCtx, site: Doc<'sites'>, entry: S
   }))
 }
 
-/** The authors of the requests a person who may decide answered with the entry's last plan (F2: `answerPublishRequests`). */
+/** A mutation runs at most a second (Convex's limit): its writes fall within that time after the plan's change. */
+const MUTATION_SPAN = 1_000
+
+/**
+ * The authors of the requests a person who may decide answered with a plan of the entry (F2: `answerPublishRequests`):
+ * every plan since the entry was last online (its last 'publish' change) or made. A plan moved to a new time answers
+ * nothing new, so the askers of the first plan are still the people waiting for it.
+ */
 async function askersOfPlan(ctx: MutationCtx, site: Doc<'sites'>, entry: Doc<'entries'>['_id']): Promise<string[]> {
-  const plan = await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', entry)).order('desc').filter((q) => q.eq(q.field('kind'), 'schedule')).first()
-  if (!plan) return []
-  // They were marked applied in the plan's own write, so at its time.
-  const answered = await ctx.db.query('proposals').withIndex('by_site_status_decided', (q) => q.eq('site', site._id).eq('status', 'applied').gte('decidedAt', plan.at))
-    .filter((q) => q.eq(q.field('change'), plan._id)).take(100)
-  return answered.map((p) => p.author)
+  const askers = new Set<string>()
+  for await (const step of ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', entry)).order('desc')) {
+    if (step.kind === 'publish') break
+    if (step.kind !== 'schedule') continue
+    // They were marked applied in the plan's own write, so within that mutation.
+    const answered = await ctx.db.query('proposals').withIndex('by_site_status_decided', (q) => q.eq('site', site._id).eq('status', 'applied').gte('decidedAt', step.at).lte('decidedAt', step.at + MUTATION_SPAN)).take(100)
+    for (const p of answered) if (p.change === step._id) askers.add(p.author)
+  }
+  return [...askers]
 }
 
 /** `mailStopped` for a dated change that did not take effect (D127): to the person who made it and the owners. */

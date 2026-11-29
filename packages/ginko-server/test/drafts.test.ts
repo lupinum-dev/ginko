@@ -525,13 +525,15 @@ describe('people are told when a plan stops (D104)', () => {
   })
 
   // B4. Wrong behaviour caught: the owner's plan answered the cook's request (F2), the plan stops, and the cook never hears.
-  it('the person whose request the owner\'s plan answered is told when it stops', async () => {
+  // Round T1: also when the owner moved the plan, a second plan that answered nothing new.
+  it.each([['planned once', false], ['planned, then moved', true]] as const)('the person whose request the owner\'s plan answered is told when it stops (%s)', async (_, moved) => {
     vi.stubEnv('GINKO_MAIL', 'outbox')
     vi.stubEnv('SITE_URL', 'https://ginko.test')
     const s = await draftSetup()
     await setRoles(s, { kitchen: { withYes: ['events.add'] } })
     const { entry } = await s.as.cook.mutation(api.entries.create, { site: 'restaurant', opId: opId(), task: 'events.add', brick: 'events', data: event('Herbstfest'), publish: {} }) as { entry: Id<'entries'> }
     const at = Date.parse('2026-10-08T12:30:00Z')
+    if (moved) await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry, lifeRev: (await s.row(entry))!.lifeRev, at: at - HOUR })
     await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry, lifeRev: (await s.row(entry))!.lifeRev, at })
     await breakDraft(s, entry)
     await s.advanceTo(at + 1000)
