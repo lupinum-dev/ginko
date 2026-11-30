@@ -3,7 +3,7 @@
 // (`entries: { docs: '/docs/[slug]' }`); the layer serves its page there. Where a brick lives is `studio.bricks`. The
 // start page, the blog and the changelog are optional. Each brick is made from a private builder of the stored form
 // and turned into the written form by `defOf`, so its stored model is exactly what it was.
-import { authorsBrick, changelogBrick, collection, defOf, f, labelsIn, postsBrick, single } from '@lupinum/ginko/internal'
+import { authorsBrick, changelogBrick, collection, defOf, f, labelsIn, OWN_BRICK, postsBrick, single, type Label } from '@lupinum/ginko/internal'
 
 /** The registry of the Markdown components the layer renders, for `components` in `defineSite`. */
 export { components } from '@lupinum/ginko-components/registry'
@@ -15,14 +15,21 @@ const NAVIGATION = l('Navigation', 'Navigation', 'Navegación', 'Navigation')
 /**
  * The docs pages. Their address is a line in `entries`: `docs: '/docs/[slug]'` (or `/handbook/[slug]` inside a larger
  * site). `navExtras: false` leaves out Tab, Badge and Icon, which most sites do not use: editors then see only the text
- * and where the page sits (section, parent page, short title). `brick`: the key of this brick in `bricks`, default
- * `docs`; a site that names it otherwise (`wissen`) sets the same key as `ginkoDocs: { brick }` in nuxt.config.ts.
+ * and where the page sits (section, parent page, short title). The brick may have any key; a site can have several
+ * (`handbook: docsCollection({ label: 'Handbook' })` with its own line in `entries`), each a documentation of its own.
  */
-export function docsCollection(opts: { label?: string; max?: number; navExtras?: boolean; brick?: string } = {}) {
+export function docsCollection(opts: DocsOptions = {}) {
   return defOf(storedDocs(opts), { item: l('Seite', 'a page', 'una página', 'une page') })
 }
 
-function storedDocs(opts: { label?: string; max?: number; navExtras?: boolean; brick?: string }) {
+interface DocsOptions {
+  /** The collection's name in the Studio, and with several collections in the header and the search. One text or one per language. */
+  label?: Label
+  max?: number
+  navExtras?: boolean
+}
+
+function storedDocs(opts: DocsOptions) {
   return collection({
     label: opts.label ?? 'Docs',
     listing: { title: 'title' },
@@ -47,8 +54,8 @@ function storedDocs(opts: { label?: string; max?: number; navExtras?: boolean; b
         optional: true, group: NAVIGATION,
         hint: l('Beginnt eine Gruppe in der Navigation; die folgenden Seiten gehören dazu', 'Starts a group in the navigation; the pages after it belong to it', 'Empieza un grupo en la navegación; las páginas siguientes pertenecen a él', 'Commence un groupe dans la navigation ; les pages suivantes en font partie'),
       }),
-      /** Nests the entry under another doc in the side navigation and the breadcrumbs. */
-      parent: f.ref(l('Übergeordnete Seite', 'Parent page', 'Página superior', 'Page parente'), { to: opts.brick ?? 'docs', optional: true, group: NAVIGATION }),
+      /** Nests the entry under another doc in the side navigation and the breadcrumbs. `defineSite` points it at the brick's own key. */
+      parent: f.ref(l('Übergeordnete Seite', 'Parent page', 'Página superior', 'Page parente'), { to: OWN_BRICK, optional: true, group: NAVIGATION }),
       /** Section tab above the side navigation; a page without one follows the tab of the page before it. Children follow their parent. */
       tab: f.text(l('Reiter', 'Tab', 'Pestaña', 'Onglet'), { optional: true, max: 30, group: NAVIGATION }),
       /** A short label next to the entry in the side navigation, e.g. "New". */
