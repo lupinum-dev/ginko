@@ -5,6 +5,7 @@ import type { Schema } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
+import { OPEN_BYTES, OPEN_MAX, proposalBytes } from '../convex/lib/policy'
 import { tick } from './clock'
 import { approveSeen, errorOf, firstPage, kitchen, opId, people, setRoles, setup } from './setup'
 
@@ -17,12 +18,12 @@ type Setup = Awaited<ReturnType<typeof setup>>
 type Proposed = { proposal: Id<'proposals'>; status: 'open' }
 
 /** The restaurant with every menu task of the cook under withYes. Fake timers run first: the scheduler of convex-test uses setTimeout. */
-async function approvalSetup(opts: { withYes?: boolean } = {}) {
+async function approvalSetup(opts: { withYes?: boolean; transactionLimits?: boolean } = {}) {
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
   vi.stubEnv('GINKO_MAIL', 'outbox')
   vi.stubEnv('SITE_URL', 'https://ginko.test')
-  const s = await setup()
+  const s = await setup({ transactionLimits: opts.transactionLimits })
   if (opts.withYes ?? true) await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
   const saibling = s.entries['menu-saibling']!
   const frittaten = s.entries['menu-frittaten']!
@@ -709,6 +710,45 @@ describe('the agent door', () => {
     expect((await s.t.run((ctx) => ctx.db.get(key.id)))!.review).toBe(false)
     await s.as.owner.mutation(api.agent.revokeKey, { site: 'restaurant', key: key.id })
     expect(await errorOf(s.as.owner.mutation(api.agent.setKeyReview, { site: 'restaurant', key: key.id, review: true }))).toMatchObject({ code: 'INVALID', key: 'errors.keyNoLongerValid' })
+  })
+})
+
+describe('open requests are bounded in bytes (OPEN_BYTES)', () => {
+  /** Open requests of another person that hold `total` bytes together, in rows below the document limit. */
+  async function fillOpen(s: Setup, total: number) {
+    const rows = Math.ceil(total / (800 * 1024))
+    const part = Math.floor(total / rows)
+    const base = { op: 'save' as const, brick: 'menu', base: {}, sentence: 'x', msg: { key: 'history.changedEntry', params: { title: 'x' } }, author: 'u-other', via: 'ui' as const, status: 'open' as const, createdAt: Date.now() }
+    await s.t.run(async (ctx) => {
+      for (let i = 0; i < rows; i++) {
+        const size = proposalBytes({ ...base, args: { pad: '' } })
+        const pad = 'x'.repeat(part - size + (i === rows - 1 ? total - part * rows : 0))
+        await ctx.db.insert('proposals', { ...base, site: s.site, args: { pad } })
+      }
+    })
+    return rows
+  }
+
+  // Wrong behaviour caught: open requests are bounded only by their number (200), each up to 900 KB, so a site can hold
+  // far more than the 16 MiB a read of them may load, and the inbox count and the digest stop working.
+  it.each([
+    { name: 'a request that fits under the bound is taken', left: 20_000, taken: true },
+    { name: 'a request that would pass the bound is refused like one over the count', left: 100, taken: false },
+  ])('$name', async ({ left, taken }) => {
+    const s = await approvalSetup()
+    const rows = await fillOpen(s, OPEN_BYTES - left)
+    const sent = s.cookPrice(s.saibling, 1450)
+    if (taken) expect(await sent).toMatchObject({ status: 'open' })
+    else expect(await errorOf(sent)).toMatchObject({ code: 'INVALID', key: 'errors.tooManyOpenProposals', params: { openMax: OPEN_MAX } })
+    expect((await s.rows('proposals')).length).toBe(rows + (taken ? 1 : 0))
+  })
+
+  it('with the bound filled, the count and the digest run within the read limit of Convex', async () => {
+    const s = await approvalSetup({ transactionLimits: true })
+    const rows = await fillOpen(s, OPEN_BYTES - 20_000)
+    expect(await s.as.owner.query(api.proposals.count, { site: 'restaurant' })).toBe(rows)
+    await s.t.mutation(internal.proposals.sendDigest, { site: s.site })
+    expect((await s.rows('outbox')).map((m) => m.to)).toEqual(['wirtin@example.com'])
   })
 })
 

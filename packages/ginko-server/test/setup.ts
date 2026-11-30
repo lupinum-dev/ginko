@@ -85,8 +85,9 @@ type CorpusEntry = { id: string; order?: number; data: Record<string, Json>; pri
  * - site `andere` (same schema, its lunch without reminder; no entries) owned by the stranger
  * Returns the clients per person and a map corpus id → Convex entry id.
  */
-export async function setup() {
-  const t = convexTest(schema, modules)
+export async function setup(opts: { transactionLimits?: boolean } = {}) {
+  // `transactionLimits`: convex-test then enforces Convex's per-function limits (16 MiB read, 32,000 documents); off by default.
+  const t = convexTest({ schema, modules, transactionLimits: opts.transactionLimits ?? false })
   t.registerComponent('betterAuth', betterAuthSchema, betterAuthModules)
   // Raw `t.withIdentity({ subject, email })` calls in tests are signed-in users too: the
   // session claims are added here, so they resolve to the live session like `as.<person>`.
