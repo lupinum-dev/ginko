@@ -165,3 +165,31 @@ describe('fileRefsIn', () => {
     expect([...fileRefsIn(text)]).toEqual(ids)
   })
 })
+
+describe('footnotes', () => {
+  const notesOf = async (text: string) => {
+    const { value, problems } = await parseMarkdown(text, { profile: 'basic' })
+    const list = (value.nodes.at(-1) as unknown[]).find((n) => Array.isArray(n) && n[0] === 'ol') as unknown[]
+    return { notes: list.slice(2).map((li) => (li as unknown[]).slice(2, -2)), problems }
+  }
+
+  // Wrong behaviour caught: a note stays one raw string, so the site shows `*this*` and `[a](…)` literally and a bare
+  // address is no link.
+  test('a note is inline Markdown: emphasis, links and bare addresses, by the rules of the text', async () => {
+    const { notes, problems } = await notesOf('Text[^1].\n\n[^1]: See *this*, [the page](https://example.org) and https://example.com/x.\n')
+    expect(problems).toEqual([])
+    expect(notes).toEqual([[
+      'See ', ['em', {}, 'this'], ', ', ['a', { href: 'https://example.org' }, 'the page'], ' and ',
+      ['a', { href: 'https://example.com/x' }, 'https://example.com/x'], '.',
+    ]])
+  })
+
+  // Wrong behaviour caught: a note smuggles in what the inline rules refuse (an unsafe link, a component).
+  test.each([
+    ['[x](/a){onclick="alert(1)"}', 'blocked attribute'],
+    [':badge[neu]', 'component'],
+  ])('a note the inline rules refuse is a problem of the text: %s (%s)', async (note) => {
+    const { problems } = await notesOf(`Text[^1].\n\n[^1]: ${note}\n`)
+    expect(problems.length).toBeGreaterThan(0)
+  })
+})
