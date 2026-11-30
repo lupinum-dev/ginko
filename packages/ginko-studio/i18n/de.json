@@ -903,6 +903,13 @@
       "remove": "Link entfernen",
       "refused": "Wähle eine Seite aus der Liste oder gib eine Webadresse (https://…), E-Mail (mailto:) oder Telefon (tel:) ein."
     },
+    "footnote": {
+      "label": "Fußnote",
+      "remove": "Fußnote entfernen",
+      "apply": "Übernehmen",
+      "placeholder": "Quelle oder Anmerkung, gern mit https://…",
+      "name": "Fußnote {number}"
+    },
     "image": {
       "insertTitle": "Bild einfügen",
       "describeTitle": "Bild beschreiben",

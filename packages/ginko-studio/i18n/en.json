@@ -903,6 +903,13 @@
       "remove": "Remove link",
       "refused": "Choose a page from the list, or enter a web address (https://…), an email address (mailto:) or a phone number (tel:)."
     },
+    "footnote": {
+      "label": "Footnote",
+      "remove": "Remove footnote",
+      "apply": "Apply",
+      "placeholder": "Source or remark, an https://… address works too",
+      "name": "Footnote {number}"
+    },
     "image": {
       "insertTitle": "Insert image",
       "describeTitle": "Describe image",

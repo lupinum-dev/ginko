@@ -84,6 +84,8 @@ export function slashItems(options: SlashItemsOptions): SlashItem[] {
       { id: 'orderedList', label: 'Nummerierte Liste', describe: 'Liste mit Zahlen', group: SLASH_TEXT_GROUP, keywords: ['liste', 'zahlen', 'schritte'], kind: 'style', run: (e) => { e.chain().focus().toggleOrderedList().run() } },
       { id: 'taskList', label: 'Checkliste', describe: 'Liste mit Kästchen zum Abhaken', group: SLASH_TEXT_GROUP, keywords: ['aufgaben', 'todo', 'checkbox', 'kästchen'], kind: 'style', run: (e) => { toggleTaskList(e) } },
       { id: 'blockquote', label: 'Zitat', describe: 'Eingerückter Text, zum Beispiel eine Stimme', group: SLASH_TEXT_GROUP, keywords: ['quote', 'zitieren'], kind: 'style', run: (e) => { e.chain().focus().toggleBlockquote().run() } },
+      // At the cursor (`style` runs there, an `insert` from the toolbar would go below the block); the UI opens its note.
+      { id: 'footnote', label: 'Fußnote', describe: 'Eine Anmerkung oder Quelle, mit Nummer am Ende des Textes', group: SLASH_TEXT_GROUP, keywords: ['anmerkung', 'quelle', 'footnote', 'nachweis'], kind: 'style', run: (e) => { e.chain().focus().insertFootnote().run() } },
       { id: 'horizontalRule', label: 'Trennlinie', describe: 'Eine Linie zwischen zwei Abschnitten', group: SLASH_TEXT_GROUP, keywords: ['linie', 'strich', 'trenner'], kind: 'insert', run: (e) => { e.chain().focus().setHorizontalRule().run() } },
     )
   }

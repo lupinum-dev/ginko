@@ -903,6 +903,13 @@
       "remove": "Quitar enlace",
       "refused": "Elige una página de la lista o escribe una dirección web (https://…), un correo electrónico (mailto:) o un teléfono (tel:)."
     },
+    "footnote": {
+      "label": "Nota al pie",
+      "remove": "Quitar nota al pie",
+      "apply": "Aplicar",
+      "placeholder": "Fuente o comentario, también con https://…",
+      "name": "Nota al pie {number}"
+    },
     "image": {
       "insertTitle": "Insertar imagen",
       "describeTitle": "Describir imagen",

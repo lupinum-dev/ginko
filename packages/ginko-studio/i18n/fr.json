@@ -903,6 +903,13 @@
       "remove": "Supprimer le lien",
       "refused": "Choisissez une page dans la liste, ou saisissez une adresse web (https://…), une adresse e-mail (mailto:) ou un numéro de téléphone (tel:)."
     },
+    "footnote": {
+      "label": "Note de bas de page",
+      "remove": "Supprimer la note",
+      "apply": "Appliquer",
+      "placeholder": "Source ou remarque, aussi avec https://…",
+      "name": "Note {number}"
+    },
     "image": {
       "insertTitle": "Insérer une image",
       "describeTitle": "Décrire l’image",

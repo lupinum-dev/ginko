@@ -326,7 +326,7 @@ describe('the toolbar', () => {
       await wrapper.get('button[aria-label="Weitere Werkzeuge"]').trigger('click')
       await until(() => document.querySelectorAll('[role="menu"] [role^="menuitem"]').length > 0)
       const items = [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')]
-      expect(items.map((i) => i.textContent?.trim())).toEqual(['Durchgestrichen', 'Code', 'Suchen', 'Markdown'])
+      expect(items.map((i) => i.textContent?.trim())).toEqual(['Fußnote', 'Durchgestrichen', 'Code', 'Suchen', 'Markdown'])
       items.find((i) => i.textContent?.trim() === 'Suchen')!.click()
       await until(() => wrapper.find('[role="search"]').exists())
     } finally {
@@ -542,5 +542,44 @@ describe('table tools', () => {
     editor.commands.undo()
     expect(toast.dismiss).toHaveBeenCalled()
     expect(await saved()).toBe(text)
+  })
+})
+
+describe('footnotes', () => {
+  const field = () => document.querySelector<HTMLInputElement>('input[placeholder="Quelle oder Anmerkung, gern mit https://…"]')
+  const saved = (wrapper: Awaited<ReturnType<typeof mounted>>) => wrapper.emitted('update:modelValue')!.at(-1)![0]
+
+  // Wrong behaviour caught: an owner cannot see or change a footnote in the rich editor, or a new one stays without a note.
+  test('a footnote is a raised number; its note is changed and removed in a popover, and a new one asks for its note', async () => {
+    const wrapper = await mounted({ text: 'Eins[^1] und zwei.\n\n[^1]: Erste Quelle\n', profile: 'basic' })
+    const number = wrapper.get('button[aria-label="Fußnote 1"]')
+    expect(number.text()).toBe('1')
+    await number.trigger('click')
+    await until(() => field() !== null)
+    expect(field()!.value).toBe('Erste Quelle')
+    field()!.value = 'Siehe https://example.org'
+    field()!.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    field()!.closest('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await wait(350)
+    await wait(350)
+    expect(saved(wrapper)).toBe('Eins[^1] und zwei.\n\n[^1]: Siehe https://example.org\n')
+
+    // The toolbar adds one at the cursor; its field opens empty, and the note typed there is saved.
+    editorOf(wrapper).commands.setTextSelection(15)
+    await wrapper.get('button[aria-label="Fußnote"]').trigger('click')
+    await until(() => field() !== null && field()!.value === '')
+    field()!.value = 'Zweite'
+    field()!.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    field()!.closest('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await wait(350)
+    expect(saved(wrapper)).toBe('Eins[^1] und zwei[^2].\n\n[^1]: Siehe https://example.org\n[^2]: Zweite\n')
+
+    await wrapper.get('button[aria-label="Fußnote 1"]').trigger('click')
+    await until(() => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Fußnote entfernen'))
+    ;[...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Fußnote entfernen')!.click()
+    await wait(350)
+    expect(saved(wrapper)).toBe('Eins und zwei[^2].\n\n[^2]: Zweite\n')
   })
 })
