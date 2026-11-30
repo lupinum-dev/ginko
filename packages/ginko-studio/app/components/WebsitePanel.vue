@@ -1,8 +1,15 @@
 <!-- The panel of the website view (slice 6): the clicked entry, its badges as in its list row, the row's first action,
-     the person's tasks for it (the first one filled), and the links to its page and its editor. The page holds the
+     the person's tasks for it (the first one filled; „Aufheben“ in the place of a task the entry is done for today, as on
+     Today's pick list), and the links to its page and its editor. The page holds the
      reads and the task runner; this only shows them and says what was pressed. -->
-<script setup lang="ts">
+<script lang="ts">
 import type { Task } from '@lupinum/ginko'
+
+/** One offer of the panel: a task, or „Aufheben“ of the change its press made today (`lift`, as on Today's pick list). */
+export type PanelItem = { task: Task; lift?: { id: string; lift?: { task?: string } } }
+</script>
+
+<script setup lang="ts">
 import { XIcon } from '@lucide/vue'
 import type { RowAction, RowBadge } from '../utils/rowView'
 import { shownLabel } from '../utils/labels'
@@ -21,7 +28,9 @@ const props = defineProps<{
   action?: RowAction
   /** Where the action's link goes (an `open` or `review` action). */
   actionHref?: string
-  tasks: Task[]
+  items: PanelItem[]
+  /** A lift is on its way. */
+  lifting?: boolean
   main: string
   /** A task that waits for the entries cannot be pressed yet. */
   waits: (task: Task) => boolean
@@ -34,9 +43,11 @@ const props = defineProps<{
   /** The title row has a close button (the wide panel; the sheet brings its own). */
   closable?: boolean
 }>()
-const emit = defineEmits<{ press: [task: Task]; go: [path: string]; close: [] }>()
+const emit = defineEmits<{ press: [task: Task]; lift: [change: NonNullable<PanelItem['lift']>]; go: [path: string]; close: [] }>()
 const { t } = useI18n()
 const titleShown = computed(() => props.title ?? props.area)
+/** The page's one filled button: the first task that can be pressed („Aufheben“ is never it). */
+const first = computed(() => props.items.find((item) => !item.lift))
 </script>
 
 <template>
@@ -62,11 +73,17 @@ const titleShown = computed(() => props.title ?? props.area)
           </Button>
         </template>
       </div>
-      <div v-if="tasks.length" class="flex flex-wrap gap-2">
-        <Button
-          v-for="(task, i) in tasks" :key="task.id" type="button" :variant="i === 0 ? 'default' : 'outline'" :class="GROW_DEFAULT"
-          :disabled="waits(task)" @click="emit('press', task)"
-        >{{ shownLabel(task.label, main) }}</Button>
+      <div v-if="items.length" class="flex flex-wrap gap-2">
+        <template v-for="item in items" :key="item.task.id">
+          <Button
+            v-if="item.lift" type="button" variant="outline" :class="GROW_DEFAULT" :disabled="lifting"
+            :aria-label="t('entry.pick.lift', { name: titleShown ?? '' })" @click="emit('lift', item.lift)"
+          >{{ t('site.quick.clearToday') }}</Button>
+          <Button
+            v-else type="button" :variant="item === first ? 'default' : 'outline'" :class="GROW_DEFAULT"
+            :disabled="waits(item.task)" @click="emit('press', item.task)"
+          >{{ shownLabel(item.task.label, main) }}</Button>
+        </template>
       </div>
       <Button v-else-if="edit" as-child variant="default" class="justify-self-start"><NuxtLink :to="edit">{{ t('website.edit') }}</NuxtLink></Button>
       <p v-else class="text-sm text-muted-foreground">{{ t('website.noTask') }}</p>

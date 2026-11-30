@@ -12,14 +12,15 @@ import WebsitePage from '../app/pages/s/[site]/website/index.vue'
 const { computed, defineComponent, h, nextTick, onMounted, reactive, ref, Suspense, watch, watchEffect } = vue
 Object.entries({ computed, nextTick, onMounted, reactive, ref, watch, watchEffect, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
 
-const site = (bare = false) => serializeSchema(defineSite({
+const site = (bare = false, out = false) => serializeSchema(defineSite({
   site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de', 'en'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   pages: { home: { de: '/', en: '/en' } },
   bricks: {
     menu: collection({
       label: 'Speisekarte', max: 50, order: 'manual', listing: { title: 'name' },
-      fields: { name: f.text('Name'), price: f.money('Preis') },
+      fields: { name: f.text('Name'), price: f.money('Preis'), ...(out ? { soldOut: f.boolean('Aus', { optional: true, default: false }) } : {}) },
       tasks: bare ? undefined : [
+        ...(out ? [{ id: 'soldOut', label: 'Gericht heute aus', kind: 'edit' as const, fields: [], set: { soldOut: true }, when: { from: '@today', until: '@today' } }] : []),
         { id: 'add', label: 'Gericht hinzufügen', kind: 'create' },
         { id: 'remove', label: 'Gericht entfernen', kind: 'remove' },
         { id: 'edit', label: 'Gericht bearbeiten', kind: 'edit', fields: ['name', 'price'] },
@@ -31,7 +32,7 @@ const site = (bare = false) => serializeSchema(defineSite({
     contact: single({ label: 'Kontakt', fields: { phone: f.text('Telefon', { optional: true }) } }),
   },
 }))
-/** The site the page shows; `site(true)`: a model without any task. */
+/** The site the page shows; `site(true)`: a model without any task; `site(false, true)`: the menu has „Gericht heute aus“. */
 let schema = site()
 const contact = { _id: 'c1', brick: 'contact', kind: 'single', order: 0, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { phone: '+43 1 000' } }
 const dish = { _id: 'd1', brick: 'menu', kind: 'item', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { name: { de: 'Gericht A' }, price: 1450 } }
@@ -71,7 +72,8 @@ vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => ({
   error: ref(undefined),
 }))
 vi.stubGlobal('useConvex', () => ({ query: async () => [] }))
-vi.stubGlobal('useOps', () => ({ removeEntry: async () => true }))
+const cancelled: unknown[][] = []
+vi.stubGlobal('useOps', () => ({ removeEntry: async () => true, cancelChange: async (...a: unknown[]) => { cancelled.push(a) } }))
 
 /** The screen width matchMedia answers for. */
 let width = 1440
@@ -250,4 +252,17 @@ test.each(['@x.example/a', '//x.example'])('the address path %s is not a site pa
   width = 375
   await open({ path: bad })
   expect([framePath, wrapper!.findAll('a').map((a) => a.attributes('href')).filter((h) => h?.startsWith('https://'))]).toEqual(['/', ['https://restaurant.test/']])
+})
+
+// Wrong behaviour caught (V2): the panel offers „Gericht heute aus“ filled on a dish that is out today already (the server
+// refuses the save), where Today's pick list shows the dish as out and offers „Aufheben“.
+test('a dish out today: no „Gericht heute aus“, „Aufheben“ in its place, and the next task is the filled one', async () => {
+  schema = site(false, true)
+  entries = { d1: { ...dish, holding: [{ id: 'ch1', from: '2026-10-15', until: '2026-10-15', values: { soldOut: true }, lift: {} }] } }
+  cancelled.length = 0
+  await open({ entry: 'd1' })
+  expect(buttons()).toEqual([['Aufheben', 'outline'], ['Gericht bearbeiten', 'default'], ['Preis ändern', 'outline'], ['Gericht entfernen', 'outline']])
+  await panel().findAll('button').find((b) => b.text() === 'Aufheben')!.trigger('click')
+  await flushPromises()
+  expect(cancelled).toEqual([['ch1', undefined, 'taken']])
 })

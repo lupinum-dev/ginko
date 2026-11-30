@@ -6,7 +6,7 @@
      line with a link to the public page. -->
 <script setup lang="ts">
 import { api } from '#convex/api'
-import type { Brick, Task } from '@lupinum/ginko'
+import type { Brick, Json, Task } from '@lupinum/ginko'
 import { isSitePath } from '@lupinum/ginko/internal'
 import { shownUntil, statusOf } from '@lupinum/ginko/internal'
 import { useMediaQuery } from '@vueuse/core'
@@ -14,6 +14,10 @@ import WebsitePanel from '../../../../components/WebsitePanel.vue'
 import TaskHost from '../../../../components/TaskHost.vue'
 import { allAccess } from '../../../../composables/useAll'
 import { useTaskRunner } from '../../../../composables/useTaskRunner'
+import { useLift } from '../../../../composables/useLift'
+import { pressLift } from '../../../../utils/datedLines'
+import { pressable, valuesToday } from '../../../../utils/today'
+import type { PanelItem } from '../../../../components/WebsitePanel.vue'
 import type { Entry } from '../../../../composables/useSiteData'
 import { pageOf, titleOf } from '../../../../utils/content'
 import { shownLabel } from '../../../../utils/labels'
@@ -137,6 +141,25 @@ const tasks = computed<Task[]>(() => {
   return [...mine.filter((task) => task.kind === 'edit'), ...period, ...(e ? mine.filter((task) => task.kind === 'remove') : [])]
 })
 
+/**
+ * What the panel offers, as Today's pick list does (PickSheet): a task the entry is done for today („Gericht heute aus“
+ * on a dish that is out) is not offered; when its press made that change and the person may lift it, „Aufheben“ stands
+ * in its place.
+ */
+const offered = computed<PanelItem[]>(() => {
+  const e = entry.value
+  if (!e) return tasks.value.map((task) => ({ task }))
+  const today = valuesToday(e.data as Record<string, Json>, e.holding)
+  return tasks.value.flatMap((task) => {
+    if (pressable(task, today)) return [{ task }]
+    const change = pressLift(task, e.holding, s.today.value)
+    return change ? [{ task, lift: change }] : []
+  })
+})
+const { lifting, lift: liftChange } = useLift(useOps(s.slug), useToast().show)
+/** „Aufheben“ in the panel: the same cancel as Today's line; the live read brings the task back. */
+const lift = (change: NonNullable<PanelItem['lift']>) => liftChange(change.id, change.lift?.task, 'taken')
+
 const runner = useTaskRunner(s, {
   entriesOf: (key) => (key === brickKey.value && entry.value ? [entry.value] : []),
   singleOf: (key) => (key === singleKey.value ? live.value : undefined),
@@ -199,7 +222,7 @@ const editor = computed(() => (entry.value || singleKey.value) && editable.value
  */
 const edit = computed(() => {
   const b = brick.value
-  if (tasks.value.length || !editor.value || !b) return undefined
+  if (offered.value.length || !editor.value || !b) return undefined
   if (panelState.value === 'empty') return editor.value
   if (panelState.value !== 'ready' || !entry.value) return undefined
   const may = tasksFor(brickKey.value!, b, entry.value)
@@ -207,7 +230,7 @@ const edit = computed(() => {
 })
 const panel = computed(() => ({
   area: area.value, title: title.value, state: panelState.value, badges: view.value?.badges ?? [], action: view.value?.action,
-  actionHref: actionHref.value, tasks: tasks.value, main: s.main.value, waits: runner.waits, page: ownPage.value,
+  actionHref: actionHref.value, items: offered.value, lifting: lifting.value, main: s.main.value, waits: runner.waits, page: ownPage.value,
   // The filled button and the text link go to the same place: only one of them shows.
   edit: edit.value, editor: edit.value ? undefined : editor.value,
 }))
@@ -245,13 +268,13 @@ const close = () => keep({ entry: null })
     <!-- „Ändern“ from 1024 px: the aside is always there, so a click never narrows the frame under the pointer; with
          nothing selected it holds the line the bar holds below 1024 px. „Ansehen“: no panel, the frame has the width. -->
     <aside v-if="mounted && wide && mode === 'change'" class="w-[360px] flex-none overflow-y-auto border-l bg-card" :aria-label="selected ? area ?? t('nav.website') : t('nav.website')">
-      <WebsitePanel v-if="selected" v-bind="panel" closable @press="press" @go="(p) => keep({ path: p })" @close="close" />
+      <WebsitePanel v-if="selected" v-bind="panel" closable @press="press" @lift="lift" @go="(p) => keep({ path: p })" @close="close" />
       <p v-else-if="line" class="p-5 text-sm text-muted-foreground" data-test="website-line">{{ line }}</p>
     </aside>
     <Sheet v-else-if="mounted && !wide && !phone && mode === 'change'" :open="!!selected" @update:open="(o) => { if (!o) close() }">
       <SheetContent side="right" class="w-[360px] max-w-full">
         <SheetTitle class="sr-only">{{ area ?? t('nav.website') }}</SheetTitle>
-        <WebsitePanel v-bind="panel" @press="press" @go="(p) => keep({ path: p })" @close="close" />
+        <WebsitePanel v-bind="panel" @press="press" @lift="lift" @go="(p) => keep({ path: p })" @close="close" />
       </SheetContent>
     </Sheet>
     <TaskHost :runner="runner" :site="s" />
