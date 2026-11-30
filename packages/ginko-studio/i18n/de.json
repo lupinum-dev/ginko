@@ -907,7 +907,8 @@
       "label": "Fußnote",
       "remove": "Fußnote entfernen",
       "apply": "Übernehmen",
-      "placeholder": "Quelle oder Anmerkung, gern mit https://…",
+      "placeholder": "Quelle oder Anmerkung",
+      "help": "Eine Webadresse (https://…) wird ein Link.",
       "name": "Fußnote {number}"
     },
     "image": {

@@ -17,6 +17,7 @@ import { keepOpenOnTextFocus, useEditorTick } from './context.ts'
 const props = defineProps(nodeViewProps)
 const { t } = useI18n()
 const inputId = useId()
+const helpId = useId()
 // The editor itself, not Vue's proxy of it: a transaction made through the proxy does not match the view's state.
 const editor = () => toRaw(props.editor)
 const editable = editor().isEditable
@@ -83,7 +84,8 @@ const keepOpen = keepOpenOnTextFocus(editor, () => open.value)
         <form class="grid gap-3" @submit.prevent="apply">
           <div class="grid gap-2">
             <Label :for="inputId">{{ t('editor.footnote.name', { number }) }}</Label>
-            <Input :id="inputId" ref="input" v-model="text" autocomplete="off" :placeholder="t('editor.footnote.placeholder')" />
+            <Input :id="inputId" ref="input" v-model="text" autocomplete="off" :placeholder="t('editor.footnote.placeholder')" :aria-describedby="helpId" />
+            <p :id="helpId" class="text-sm text-muted-foreground">{{ t('editor.footnote.help') }}</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <Button type="submit" size="sm">{{ t('editor.footnote.apply') }}</Button>

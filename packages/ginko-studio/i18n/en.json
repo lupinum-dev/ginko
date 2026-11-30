@@ -907,7 +907,8 @@
       "label": "Footnote",
       "remove": "Remove footnote",
       "apply": "Apply",
-      "placeholder": "Source or remark, an https://… address works too",
+      "placeholder": "Source or remark",
+      "help": "A web address (https://…) becomes a link.",
       "name": "Footnote {number}"
     },
     "image": {

@@ -907,7 +907,8 @@
       "label": "Note de bas de page",
       "remove": "Supprimer la note",
       "apply": "Appliquer",
-      "placeholder": "Source ou remarque, aussi avec https://…",
+      "placeholder": "Source ou remarque",
+      "help": "Une adresse web (https://…) devient un lien.",
       "name": "Note {number}"
     },
     "image": {

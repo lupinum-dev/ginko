@@ -546,7 +546,7 @@ describe('table tools', () => {
 })
 
 describe('footnotes', () => {
-  const field = () => document.querySelector<HTMLInputElement>('input[placeholder="Quelle oder Anmerkung, gern mit https://…"]')
+  const field = () => document.querySelector<HTMLInputElement>('input[placeholder="Quelle oder Anmerkung"]')
   const saved = (wrapper: Awaited<ReturnType<typeof mounted>>) => wrapper.emitted('update:modelValue')!.at(-1)![0]
 
   // Wrong behaviour caught: an owner cannot see or change a footnote in the rich editor, or a new one stays without a note.
@@ -557,6 +557,7 @@ describe('footnotes', () => {
     await number.trigger('click')
     await until(() => field() !== null)
     expect(field()!.value).toBe('Erste Quelle')
+    expect(document.getElementById(field()!.getAttribute('aria-describedby')!)!.textContent).toBe('Eine Webadresse (https://…) wird ein Link.')
     field()!.value = 'Siehe https://example.org'
     field()!.dispatchEvent(new Event('input', { bubbles: true }))
     await flushPromises()

@@ -907,7 +907,8 @@
       "label": "Nota al pie",
       "remove": "Quitar nota al pie",
       "apply": "Aplicar",
-      "placeholder": "Fuente o comentario, también con https://…",
+      "placeholder": "Fuente o nota",
+      "help": "Una dirección web (https://…) se convierte en un enlace.",
       "name": "Nota al pie {number}"
     },
     "image": {
