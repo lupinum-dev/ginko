@@ -339,6 +339,9 @@ nuxt.hook('ginko-i18n:sources', (sources) => {
 `useI18n('cms')` then gives a translator whose keys are relative to that namespace. `namespace` is
 required, so a library never overrides the app's own keys.
 
+The app's own shared components need no hook: each folder in the app's `i18n/` is read as a namespace
+of the same name (`i18n/site/en.json` gives `useI18n('site')`), with the same rank as a library.
+
 ### Outside Nuxt
 
 The translator also runs without Nuxt: in Convex functions, emails, scripts or another framework.

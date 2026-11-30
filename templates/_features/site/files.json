@@ -29,7 +29,7 @@
   "i18n/site/en.json",
   "i18n/site/fr.json",
   "i18n/site/it.json",
-  "modules/feature-messages.ts",
+  
   "modules/feeds/index.ts",
   "modules/feeds/routes.ts",
   "modules/page-paths/index.ts",
