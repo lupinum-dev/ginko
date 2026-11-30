@@ -32,7 +32,10 @@ provideEditorFacts(() => slug.value, () => (data.value?.site.schema as { compone
 // Their link dialog offers the site's own pages: the static ones and the entries of collections with a page.
 provide(EDITOR_LINK_TARGETS, () => {
   const schema = data.value?.site.schema as Schema | undefined
-  return schema && { pages: schema.pages, routed: Object.entries(schema.bricks).filter(([, b]) => b.kind === 'collection' && !!b.route).map(([key]) => key) }
+  if (!schema) return undefined
+  let host: string | undefined
+  try { host = new URL(schema.url).hostname } catch { host = undefined }
+  return { pages: schema.pages, routed: Object.entries(schema.bricks).filter(([, b]) => b.kind === 'collection' && !!b.route).map(([key]) => key), host }
 })
 // Labels and prices under this layout read the site's main language and currency.
 provideStudioSite({ main: () => data.value?.site.schema.locales[0] ?? '', currency: () => data.value?.site.schema.currency ?? 'EUR', timeZone: () => data.value?.site.schema.timeZone ?? 'Europe/Vienna' })

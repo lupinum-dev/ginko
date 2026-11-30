@@ -901,7 +901,8 @@
       "noPage": "Aucune page trouvée.",
       "apply": "Appliquer",
       "remove": "Supprimer le lien",
-      "refused": "Choisissez une page dans la liste, ou saisissez une adresse web (https://…), une adresse e-mail (mailto:) ou un numéro de téléphone (tel:)."
+      "refused": "Choisissez une page dans la liste, ou saisissez une adresse web (https://…), une adresse e-mail (mailto:) ou un numéro de téléphone (tel:).",
+      "newTab": "Ouvrir dans un nouvel onglet"
     },
     "image": {
       "insertTitle": "Insérer une image",

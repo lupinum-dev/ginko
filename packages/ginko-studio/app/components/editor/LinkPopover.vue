@@ -3,17 +3,18 @@
      a picked page is stored as its route link; anything else is a typed address. Every address goes through the core's
      rule (`isSafeHref`) before it is set. -->
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, inject, nextTick, ref, useId, watch } from 'vue'
 import { useI18n } from '#imports'
 import { ListboxFilter } from 'reka-ui'
 import { isSafeHref } from '@lupinum/ginko/internal'
 import { normalizeHref } from '@lupinum/ginko-editor'
 import type { Editor } from '@tiptap/core'
 import { Button } from '@studio/components/ui/button'
+import { Checkbox } from '@studio/components/ui/checkbox'
 import { Command } from '@studio/components/ui/command'
 import { Label } from '@studio/components/ui/label'
 import { Popover, PopoverAnchor, PopoverContent } from '@studio/components/ui/popover'
-import { keepOpenOnTextFocus, LOOKS_LIKE_ADDRESS } from './context.ts'
+import { EDITOR_LINK_TARGETS, keepOpenOnTextFocus, LOOKS_LIKE_ADDRESS, opensElsewhere } from './context.ts'
 import LinkTargetList, { type LinkTarget } from './LinkTargetList.vue'
 
 const props = defineProps<{ editor: Editor }>()
@@ -29,11 +30,22 @@ const target = ref<LinkTarget | null>(null)
 const error = ref('')
 const hasLink = ref(false)
 const input = ref<{ $el?: Element } | null>()
+const newTabId = useId()
+const targets = inject(EDITOR_LINK_TARGETS, () => undefined)
+/** The link's other attributes (`props` of the mark), kept as they are; `target` and `rel` follow the checkbox. */
+let linkProps: Record<string, unknown> = {}
+/** "Open in a new tab": ticked by itself for another host, until the person sets it; an existing link shows its own. */
+const newTab = ref(false)
+let newTabSet = false
 
 watch(open, (isOpen) => {
   if (!isOpen) return
   hasLink.value = props.editor.isActive('link')
-  const current = hasLink.value ? String(props.editor.getAttributes('link').href ?? '') : ''
+  const attrs = hasLink.value ? props.editor.getAttributes('link') : {}
+  const current = String(attrs.href ?? '')
+  linkProps = { ...(attrs.props ?? {}) }
+  newTab.value = linkProps.target === '_blank'
+  newTabSet = hasLink.value
   // A route link shows as written until the list names it (`found`).
   target.value = current.startsWith('$') ? { href: current, label: current, area: '' } : null
   text.value = current
@@ -45,6 +57,19 @@ watch(open, (isOpen) => {
 })
 
 const query = computed(() => (target.value || LOOKS_LIKE_ADDRESS.test(text.value.trim()) ? '' : text.value))
+const address = computed(() => target.value?.href ?? normalizeHref(text.value))
+watch(address, (href) => { if (!newTabSet) newTab.value = opensElsewhere(href, targets()?.host) })
+function setNewTab(value: boolean | 'indeterminate') {
+  newTab.value = value === true
+  newTabSet = true
+}
+/** The mark's `props` with `target` and `rel` as the checkbox says; other `rel` words stay. */
+function withTab(): Record<string, unknown> {
+  const { target: _target, rel, ...rest } = linkProps
+  const words = (typeof rel === 'string' ? rel.split(/\s+/) : []).filter((w) => w && w !== 'noopener')
+  if (newTab.value) words.push('noopener')
+  return { ...rest, ...(newTab.value ? { target: '_blank' } : {}), ...(words.length ? { rel: words.join(' ') } : {}) }
+}
 
 function onText(value: string) {
   text.value = value
@@ -65,13 +90,14 @@ function pick(hit: LinkTarget) {
 function apply() {
   const typed = text.value.trim()
   if (!typed && hasLink.value) return remove()
-  const address = target.value?.href ?? normalizeHref(typed)
-  if (!typed || !isSafeHref(address)) { error.value = t('editor.link.refused'); return }
+  const href = address.value
+  if (!typed || !isSafeHref(href)) { error.value = t('editor.link.refused'); return }
+  const attrs = { href, props: withTab() }
   const chain = props.editor.chain().focus()
-  if (hasLink.value) chain.extendMarkRange('link').setLink({ href: address }).run()
+  if (hasLink.value) chain.extendMarkRange('link').setLink(attrs).run()
   // Without selected text the link brings its own: a page's title, else the address.
-  else if (props.editor.state.selection.empty) chain.insertContent({ type: 'text', text: target.value?.label ?? address, marks: [{ type: 'link', attrs: { href: address } }] }).run()
-  else chain.setLink({ href: address }).run()
+  else if (props.editor.state.selection.empty) chain.insertContent({ type: 'text', text: target.value?.label ?? href, marks: [{ type: 'link', attrs }] }).run()
+  else chain.setLink(attrs).run()
   open.value = false
 }
 
@@ -106,6 +132,10 @@ const keepOpen = keepOpenOnTextFocus(() => props.editor, () => open.value)
             <LinkTargetList :query="query" :current="target?.href" @pick="pick" @found="found" />
           </Command>
           <p v-if="error" :id="errorId" role="alert" class="text-sm text-destructive">{{ error }}</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <Checkbox :id="newTabId" :model-value="newTab" @update:model-value="setNewTab" />
+          <Label :for="newTabId" class="font-normal">{{ t('editor.link.newTab') }}</Label>
         </div>
         <div class="flex flex-wrap gap-2">
           <Button type="submit" size="sm">{{ t('editor.link.apply') }}</Button>
