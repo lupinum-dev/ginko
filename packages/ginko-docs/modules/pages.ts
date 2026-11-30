@@ -1,7 +1,8 @@
 // Registers the layer's pages and feeds from the site's Ginko config, so every address has one source (the bricks' routes)
 // and a site that embeds the docs gets only the pages it has content for. A page the site defines itself wins.
-import { addServerHandler, createResolver, defineNuxtModule, useLogger } from '@nuxt/kit'
+import { addServerHandler, addTemplate, addTypeTemplate, createResolver, defineNuxtModule, useLogger } from '@nuxt/kit'
 import type { NuxtModule } from 'nuxt/schema'
+import { docsCollections } from '../shared/docsCollections.ts'
 import { layerRoutes, type SiteOptions } from '../shared/layerRoutes.ts'
 import { BLOG_PATH, CHANGELOG_PATH } from '../shared/paths.ts'
 
@@ -17,6 +18,16 @@ const docsPages: NuxtModule = defineNuxtModule({
     // The app links to them, whoever serves the page (the layer or the site's own page).
     const { addresses, docs } = layerRoutes(site, [])
     nuxt.options.runtimeConfig.public.ginkoDocs = { blog: addresses.blog ?? '', changelog: addresses.changelog ?? '' }
+    // The browser's schema has no labels (core's appSchema), so the names of several docs collections (header, search)
+    // come from here, by brick key; with one collection the layer says "Docs" and needs none.
+    const collections = docsCollections(site?.bricks, site?.locales?.[0] ?? '')
+    const labels = collections.length > 1 ? Object.fromEntries(collections.map((c) => [c.key, c.label])) : {}
+    const template = addTemplate({ filename: 'docs-labels.mjs', write: true, getContents: () => `export default ${JSON.stringify(labels)}\n` })
+    nuxt.options.alias['#docs-labels'] = template.dst
+    addTypeTemplate({
+      filename: 'types/docs-labels.d.ts',
+      getContents: () => `declare module '#docs-labels' {\n  const labels: Record<string, string | Record<string, string>>\n  export default labels\n}\n`,
+    })
     if (site?.bricks && !docs.length) logger.warn('ginko.config.ts has no docs collection, so the layer adds no docs pages. Fix: add `docs: docsCollection()` to `bricks` and `docs: \'/docs/[slug]\'` to `entries`.')
     // The blog feeds are registered here, in setup: Nitro copies the server handlers when it starts, and a handler added
     // later is missing from the build. Nuxt resolves the pages before that only for a site without an `app/pages` folder.

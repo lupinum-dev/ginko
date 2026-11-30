@@ -1,11 +1,13 @@
 // The site's docs collections (shared/docsCollections.ts: every collection with a tree, a text and an address, in the
 // order of the site file) and the one of the current page.
+import labels from '#docs-labels'
 import schema from '#ginko/schema'
 import { labelOf } from '@lupinum/ginko/internal'
 import { docsCollections, type DocsCollection } from '../../shared/docsCollections'
 
 export function useDocsCollections(): DocsCollection[] {
-  return docsCollections(schema.bricks, useGinkoSite().mainLocale)
+  // The browser's schema carries no labels; the page module writes them when the site has several collections.
+  return docsCollections(schema.bricks, useGinkoSite().mainLocale).map((c) => ({ ...c, label: labels[c.key] ?? c.label }))
 }
 
 /**
