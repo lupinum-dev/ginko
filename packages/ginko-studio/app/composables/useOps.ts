@@ -7,7 +7,7 @@ import { isConvexCallError, normalizeConvexError } from '@lupinum/better-convex-
 import type { InjectionKey } from 'vue'
 import type { Json } from '@lupinum/ginko'
 import { occurrence, todayIn, type Place } from '@lupinum/ginko/internal'
-import { dayWords, whenText, yearlyDay as yearlyDayIn } from '../utils/when'
+import { dayWords, msToZoned, whenText, yearlyDay as yearlyDayIn } from '../utils/when'
 import { periodDays } from '../utils/periods'
 import { translationNote } from '../utils/content'
 import { UploadError } from './useUpload'
@@ -178,12 +178,18 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
     return true
   }
 
-  /** True when the entry is back; false when the restore went to approval or failed (the message says which). */
-  async function restoreEntry(entry: string, lifeRev: number, task?: string, label = t('ops.restored'), draft = false) {
+  /**
+   * True when the entry is back; false when the restore went to approval or failed (the message says which). The message
+   * says what it came back as (the server's `state`, `publishAt`); `draft` (a caller's own `label`) says only that label.
+   * `timeZone` words the day of a plan.
+   */
+  async function restoreEntry(entry: string, lifeRev: number, task?: string, label = t('ops.restored'), draft = false, timeZone = 'Europe/Vienna') {
     try {
       const result = await restore.mutate({ site: site.value, opId: opId(), task, entry, lifeRev })
       if (isProposal(result)) { sentForApproval(); return false }
-      show(draft ? label : `${label} ${t('ops.liveHint')}`, { action: { label: t('ops.undo'), run: async () => { await removeEntry(entry, result.lifeRev, task, t('ops.removed'), draft) } } })
+      const text = result.publishAt !== null && result.publishAt !== undefined ? t('ops.restoredPlanned', { day: dayText(msToZoned(result.publishAt, timeZone).slice(0, 10)) })
+        : result.state === 'draft' ? t('ops.restoredDraft') : t('ops.restoredLive')
+      show(draft ? label : text, { action: { label: t('ops.undo'), run: async () => { await removeEntry(entry, result.lifeRev, task, t('ops.removed'), draft) } } })
       return true
     } catch (error) {
       show(opErrorOf(error).message, { tone: 'err' })

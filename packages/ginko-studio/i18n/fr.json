@@ -1151,6 +1151,9 @@
     "removedNamed": "« {title} » est maintenant dans la corbeille.",
     "removedLiveHint": "Hors du site web dans environ une minute.",
     "restored": "Restauré.",
+    "restoredDraft": "Restauré comme brouillon.",
+    "restoredLive": "Restauré et en ligne.",
+    "restoredPlanned": "Restauré. Sera en ligne le {day}.",
     "entryGone": "Cette entrée a été supprimée entre-temps.",
     "leaveConfirm": "Vos modifications ne sont pas encore enregistrées. Quitter quand même ?",
     "value": {

@@ -42,7 +42,7 @@ const paths: [string, string, unknown, () => Promise<unknown>, number][] = [
   ['saveEntry', 'entries.save', { entry: 'e', rev: 2, change: 'c1' }, () => ops.saveEntry({ entry: 'e', baseRev: 1, fields: {}, op: 'o', main: 'de' }), 1],
   ['createEntry', 'entries.create', { entry: 'e', state: 'live' }, () => ops.createEntry({ brick: 'b', data: {}, op: 'o', main: 'de' }), 1],
   ['removeEntry', 'entries.remove', { entry: 'e', lifeRev: 2 }, () => ops.removeEntry('e', 1), 1],
-  ['restoreEntry', 'entries.restore', { entry: 'e', lifeRev: 3 }, () => ops.restoreEntry('e', 2), 1],
+  ['restoreEntry', 'entries.restore', { entry: 'e', lifeRev: 3, state: 'live', publishAt: null }, () => ops.restoreEntry('e', 2), 1],
   ['publishEntry', 'entries.publish', { entry: 'e', lifeRev: 2 }, () => ops.publishEntry('e', 1, { timeZone: 'Europe/Vienna', main: 'de' }), 1],
   ['unpublishEntry', 'entries.unpublish', { entry: 'e', lifeRev: 2, contentRev: 4 }, () => ops.unpublishEntry('e', 1, { timeZone: 'Europe/Vienna', wasLive: true, main: 'de' }), 1],
   ['undoChange', 'entries.undo', { change: 'c2' }, () => ops.undoChange('c1'), 1],
@@ -270,4 +270,17 @@ test.each([
   mocks.results.set('datedChanges.cancel', null)
   await ops.cancelChange('c1', 'hours.closedToday', said)
   expect(mocks.toasts.map((t) => t.text)).toEqual(toasts)
+})
+
+// Slice 7, item 40. Wrong behaviour caught: after a restore the toast said only "Restored. On the website in about a
+// minute", also for an entry that came back as a draft, so the person believed it was online.
+test.each([
+  ['a draft', { state: 'draft', publishAt: null }, 'Restored as a draft.'],
+  ['online', { state: 'live', publishAt: null }, 'Restored and online.'],
+  ['with a plan', { state: 'draft', publishAt: Date.UTC(2026, 11, 6, 10) }, 'Restored. Goes online on Sunday 6 December.'],
+] as const)('a restore says what the entry came back as: %s', async (_case, answer, text) => {
+  mocks.toasts.length = 0
+  mocks.results.set('entries.restore', { entry: 'e', contentRev: 3, lifeRev: 3, ...answer })
+  await ops.restoreEntry('e', 2, undefined, undefined, false, 'Europe/Vienna')
+  expect(mocks.toasts.map((m) => m.text)).toEqual([text])
 })

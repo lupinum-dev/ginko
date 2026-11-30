@@ -858,7 +858,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
               <PopoverContent align="start" class="w-80 max-w-[calc(100vw-2rem)]">
                 <WhyNotPublic
                   :site="site.slug" :entry="entry._id" :locale="locale" :time-zone="timeZone" :main="main"
-                  @publish="whyOpen = false; openPublish()" @restore="whyOpen = false; ops.restoreEntry(entry._id, entry.lifeRev, tasks?.remove)" @translate="whyOpen = false; switchLanguage($event)"
+                  @publish="whyOpen = false; openPublish()" @restore="whyOpen = false; ops.restoreEntry(entry._id, entry.lifeRev, tasks?.remove, undefined, false, schema.timeZone)" @translate="whyOpen = false; switchLanguage($event)"
                 />
               </PopoverContent>
             </Popover>
@@ -1007,7 +1007,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
             <PopoverContent align="start" class="w-80 max-w-[calc(100vw-2rem)]">
               <WhyNotPublic
                 :site="site.slug" :entry="entry._id" :locale="locale" :time-zone="timeZone" :main="main"
-                @publish="whyOpen = false; openPublish()" @restore="whyOpen = false; ops.restoreEntry(entry._id, entry.lifeRev, tasks?.remove)" @translate="whyOpen = false; switchLanguage($event)"
+                @publish="whyOpen = false; openPublish()" @restore="whyOpen = false; ops.restoreEntry(entry._id, entry.lifeRev, tasks?.remove, undefined, false, schema.timeZone)" @translate="whyOpen = false; switchLanguage($event)"
               />
             </PopoverContent>
           </Popover>

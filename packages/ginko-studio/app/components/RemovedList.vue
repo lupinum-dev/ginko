@@ -71,7 +71,7 @@ async function purge() {
         <!-- Phones: the buttons move under the title and date, so the title keeps the full width. -->
         <span class="flex shrink-0 flex-wrap gap-1 max-sm:basis-full sm:justify-end">
           <Button v-if="item.mayPurge" type="button" variant="ghost" size="sm" class="text-destructive hover:text-destructive" :aria-label="t('basics.removed.deleteNowNamed', { title: item.label })" @click="ask(item)">{{ t('basics.removed.deleteNow') }}</Button>
-          <Button v-if="item.mayRestore" type="button" variant="outline" size="sm" @click="ops.restoreEntry(item.entry, item.lifeRev, item.task)">{{ t('site.all.restore') }}</Button>
+          <Button v-if="item.mayRestore" type="button" variant="outline" size="sm" @click="ops.restoreEntry(item.entry, item.lifeRev, item.task, undefined, false, timeZone)">{{ t('site.all.restore') }}</Button>
         </span>
       </li>
     </ul>
