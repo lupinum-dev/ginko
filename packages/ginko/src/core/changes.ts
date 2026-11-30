@@ -305,7 +305,8 @@ export type ChangeIssue = Issue & { change: number; from?: Day }
  * changes the fields of day k (a rule across fields counts when the day sets one of its fields), and the errors of a
  * strict check of S_k that S_(k-1) did not have (a required field that a change shows through its `showWhen`). A
  * problem the entry already had elsewhere is not the change's. Each problem goes to the change of that day that sets
- * its field, else to the day's last change, once per path and code. `data` is the entry's stored data; `options` are
+ * its field, else (a value an end gave back) to the change that set that value, else to the day's last change, once per
+ * path and code. `data` is the entry's stored data; `options` are
  * passed to `validate` (references, files). Only errors.
  */
 export async function changeIssues(schema: Schema, brickKey: string, data: Record<string, Json>, changes: unknown, options: Omit<ValidateOptions, 'mode' | 'changed'> = {}): Promise<ChangeIssue[]> {
@@ -420,10 +421,11 @@ export async function changeIssues(schema: Schema, brickKey: string, data: Recor
       taken.add(keyOf(problem))
       const root = problem.path.split('.')[0]!
       const sets = (g: { change: Change }) => Object.hasOwn(g.change.set, root)
-      // The change of the day that sets the field; else after an end the normal change that set it, or the exception
-      // that ended; else the day's last change.
+      // The change of the day that sets the field; else, when an exception that ended set it, the end gave the normal value
+      // back: the normal change that set it, or the exception that ended; else the day's last change.
       const normal = good.filter((g) => !g.change.until && g.change.from <= day && sets(g)).at(-1)
-      const owner = ofDay.find(sets) ?? ofDay.at(-1) ?? normal ?? ended.find(sets) ?? ended.at(-1)!
+      const back = ended.some(sets)
+      const owner = ofDay.find(sets) ?? (back ? normal ?? ended.find(sets) : undefined) ?? ofDay.at(-1) ?? normal ?? ended.find(sets) ?? ended.at(-1)!
       out.push({ path: problem.path, code: problem.code, change: owner.index, from: day, ...msg('issues.changeValue', { day, problem: bare(problem) }) })
     }
     known = new Set(errors.map(keyOf))
