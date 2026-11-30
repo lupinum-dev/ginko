@@ -639,6 +639,17 @@ describe('rule 8: the reminder', () => {
     expect(await s.t.mutation(internal.reminders.sweep, { now })).toEqual({ sent: 0 })
   })
 
+  // Wrong behaviour caught: on the day the clock jumps from 02:00 to 03:00 (Sunday 29 March 2026 in Vienna) a reminder
+  // set for 02:00 never went out, because no sweep ever saw the hour 2.
+  it('a reminder for an hour the clock skips goes out one hour late, once', async () => {
+    const s = await periodSetup({ now: Date.parse('2026-03-20T10:00:00Z'), repeats: { remind: { daysBefore: 1, at: '02:00' } } })
+    // 01:30 in Vienna (CET), then 03:00 (CEST): the hour 02 never happens.
+    expect(await s.t.mutation(internal.reminders.sweep, { now: Date.parse('2026-03-29T00:30:00Z') })).toEqual({ sent: 0 })
+    expect(await s.t.mutation(internal.reminders.sweep, { now: Date.parse('2026-03-29T01:00:00Z') })).toEqual({ sent: 2 })
+    expect(await s.t.mutation(internal.reminders.sweep, { now: Date.parse('2026-03-29T01:30:00Z') })).toEqual({ sent: 0 })
+    expect(await s.t.mutation(internal.reminders.sweep, { now: Date.parse('2026-03-29T02:00:00Z') })).toEqual({ sent: 0 })
+  })
+
   it('sends nothing with remind: false', async () => {
     const s = await periodSetup({ repeats: { remind: false } })
     expect(await s.t.mutation(internal.reminders.sweep, { now: SUNDAY_17 })).toEqual({ sent: 0 })

@@ -22,6 +22,15 @@ function hourIn(timeZone: string, now: Date): number {
   return Number(hour)
 }
 
+/**
+ * Whether the hour `at` is now in `timeZone`. On the day the clock skips it (02:00 to 03:00 in spring) the next hour counts
+ * instead, so the reminder goes out one hour late rather than never.
+ */
+function isHour(timeZone: string, now: Date, at: number): boolean {
+  const hour = hourIn(timeZone, now)
+  return hour === at || (hour === (at + 1) % 24 && hourIn(timeZone, new Date(now.getTime() - 60 * 60 * 1000)) !== at)
+}
+
 /** Whether tomorrow is the first day of the site's week. */
 const isDayBeforeWeekStart = (date: string, schema: Schema) => startOfWeek(addDays(date, 1), weekOfSite(schema)) === addDays(date, 1)
 
@@ -45,7 +54,7 @@ export const sweep = internalMutation({
       const today = todayIn(schema.timeZone, now)
       const hour = hourIn(schema.timeZone, now)
       const weekly = isDayBeforeWeekStart(today, schema) && hour === REMIND_HOUR
-      const periods = periodsToRemind(schema, today, hour)
+      const periods = periodsToRemind(schema, today, (at) => isHour(schema.timeZone, now, at))
       if (!weekly && !periods.length) continue
       sent += await remindSite(ctx, site, schema, today, now.getTime(), { weekly, periods })
     }
@@ -55,12 +64,12 @@ export const sweep = internalMutation({
 
 /**
  * Rule 8 of `repeats`: the bricks whose reminder is due at this hour, with the first day of the period it is about. Due
- * when the site's day is `daysBefore` days before the start of the coming calendar period and the hour is `at`.
+ * when the site's day is `daysBefore` days before the start of the coming calendar period and the hour is `at` (`isHourNow`).
  */
-function periodsToRemind(schema: Schema, today: string, hour: number): { key: string; start: string }[] {
+function periodsToRemind(schema: Schema, today: string, isHourNow: (at: number) => boolean): { key: string; start: string }[] {
   return Object.entries(schema.bricks).flatMap(([key, brick]) => {
     const repeats = brick.retired ? undefined : repeatsOf(brick)
-    if (!repeats?.remind || Number(repeats.remind.at.slice(0, 2)) !== hour) return []
+    if (!repeats?.remind || !isHourNow(Number(repeats.remind.at.slice(0, 2)))) return []
     const start = addDays(periodOf(schema.week, today).start, 7)
     return addDays(today, repeats.remind.daysBefore) === start ? [{ key, start }] : []
   })
