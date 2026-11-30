@@ -106,7 +106,7 @@ export async function refuseAgentUndo(ctx: QueryCtx, actor: Actor, entry: Pick<D
 }
 
 /** The bytes a proposal row stores that grow with its content: the arguments, bases, both sides and its texts. */
-export const proposalBytes = (p: Pick<NewProposal, 'args' | 'base' | 'before' | 'after' | 'sentence' | 'msg'>): number => byteSize([p.args, p.base, p.before, p.after, p.sentence, p.msg])
+export const proposalBytes = (p: Pick<Doc<'proposals'>, 'args' | 'base' | 'before' | 'after' | 'sentence' | 'msg'>): number => byteSize([p.args, p.base, p.before, p.after, p.sentence, p.msg])
 
 export interface NewProposal extends Recorded {
   op: ProposalOp
