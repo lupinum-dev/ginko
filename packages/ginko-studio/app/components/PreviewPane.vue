@@ -23,8 +23,11 @@ const props = defineProps<{
   schema: Schema
   /** Undefined while they load: nothing is sent before, or the site would show without its entries. */
   entries: Entry[] | undefined
-  /** The form being edited: its brick, its entry (none = new), and the unsaved values. */
-  editing?: { brick: string; entry?: string; data: Data }
+  /**
+   * The form being edited: its brick, its entry (none = new), the unsaved values, and the keys of the fields it holds. A
+   * cleared field has no key in `data`, so for these keys the stored value never shows through.
+   */
+  editing?: { brick: string; entry?: string; data: Data; fields: string[] }
   locale: Locale
   /** The page to show first; undefined while the entry has no page to show (see `notice`). */
   path?: string
@@ -139,7 +142,8 @@ const screenLabel = (d: Device) => t(`entry.preview.${d}`)
 function bundle() {
   const entries: Record<string, StoredEntry[]> = {}
   for (const e of props.entries ?? []) {
-    const data = props.editing && props.editing.brick === e.brick && props.editing.entry === e._id ? { ...e.data, ...props.editing.data } : e.data
+    const edited = props.editing && props.editing.brick === e.brick && props.editing.entry === e._id ? props.editing : undefined
+    const data = edited ? { ...Object.fromEntries(Object.entries(e.data).filter(([k]) => !edited.fields.includes(k))), ...edited.data } : e.data
     ;(entries[e.brick] ??= []).push({ id: e._id, order: e.order, data: data as Record<string, Json>, prints: e.prints })
   }
   if (props.editing && !props.editing.entry) {
