@@ -397,7 +397,8 @@ const statusText = computed(() => status.value?.text ?? '')
  */
 const onWebsite = computed(() => {
   const e = props.entry
-  if (!e || !props.site.release || entryStatus.value?.now !== 'online') return undefined
+  // After mount: the server knows no screen width, and a link it wrote for another width would keep its address.
+  if (!mounted.value || !e || !props.site.release || entryStatus.value?.now !== 'online') return undefined
   const own = props.brick.kind === 'collection' ? pageOf(props.schema, props.brickKey, props.brick, e, locale.value, { released: true, today: today.value }) : undefined
   const path = own?.path ?? previewPageOf(props.schema, props.brickKey, locale.value)
   return wide.value

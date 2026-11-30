@@ -30,8 +30,12 @@ const { t, format } = useI18n()
 useHead(() => ({ title: t('website.pageTitle', { site: s.site.value?.name ?? t('site.fallback.site') }) }))
 const { editable, tasksFor } = allAccess(s)
 
+// The server renders without a screen width: the phone line and the frame are both in the HTML and CSS picks one; the frame
+// mounts in the browser only (a class the server wrote for another width would stay, Vue does not correct attributes).
 const phone = useMediaQuery('(max-width: 767px)')
 const wide = useMediaQuery('(min-width: 1024px)')
+const mounted = ref(false)
+onMounted(() => { mounted.value = true })
 
 // The address is the one source of the page, the language and the selected entry.
 const query = (key: string) => (typeof route.query[key] === 'string' ? route.query[key] as string : undefined)
@@ -184,14 +188,15 @@ const close = () => keep({ entry: null })
 </script>
 
 <template>
-  <div v-if="phone" class="grid gap-3 p-4">
+  <div>
+  <h1 class="sr-only">{{ t('nav.website') }}</h1>
+  <div class="grid justify-items-start gap-3 p-4 min-[768px]:hidden">
     <p class="text-muted-foreground">{{ t('website.phone') }}</p>
     <a v-if="publicHref" :href="publicHref" target="_blank" rel="noopener" class="font-medium">{{ t('website.show') }}<span class="sr-only"> {{ t('nav.newTab') }}</span></a>
   </div>
-  <div v-else class="flex h-[calc(100dvh-var(--studio-header-height)-7.5rem)] min-[900px]:h-[calc(100dvh-var(--studio-header-height)-1.5rem)]">
-    <h1 class="sr-only">{{ t('nav.website') }}</h1>
+  <div class="flex h-[calc(100dvh-var(--studio-header-height)-7.5rem)] max-[767px]:hidden min-[900px]:h-[calc(100dvh-var(--studio-header-height)-1.5rem)]">
     <PreviewPane
-      v-if="site && s.schema.value"
+      v-if="mounted && !phone && site && s.schema.value"
       class="min-w-0 flex-1"
       :site="site" :schema="s.schema.value" :entries="undefined" :online="online" :follow="true" :marks="marks"
       :locale="locale" :path="path" docked
@@ -210,15 +215,16 @@ const close = () => keep({ entry: null })
         <p data-test="website-line">{{ line }}</p>
       </template>
     </PreviewPane>
-    <aside v-if="wide && selected" class="w-[360px] flex-none overflow-y-auto border-l bg-card" :aria-label="area ?? t('nav.website')">
+    <aside v-if="mounted && wide && selected" class="w-[360px] flex-none overflow-y-auto border-l bg-card" :aria-label="area ?? t('nav.website')">
       <WebsitePanel v-bind="panel" closable @press="press" @go="(p) => keep({ path: p })" @close="close" />
     </aside>
-    <Sheet v-else-if="!wide" :open="!!selected" @update:open="(o) => { if (!o) close() }">
+    <Sheet v-else-if="mounted && !wide && !phone" :open="!!selected" @update:open="(o) => { if (!o) close() }">
       <SheetContent side="right" class="w-[360px] max-w-full">
         <SheetTitle class="sr-only">{{ area ?? t('nav.website') }}</SheetTitle>
         <WebsitePanel v-bind="panel" @press="press" @go="(p) => keep({ path: p })" @close="close" />
       </SheetContent>
     </Sheet>
     <TaskHost :runner="runner" :site="s" />
+  </div>
   </div>
 </template>

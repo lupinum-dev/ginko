@@ -17,7 +17,7 @@ const schema = serializeSchema(defineSite({
   pages: { home: { de: '/', en: '/en' } },
   bricks: {
     menu: collection({
-      label: 'Speisekarte', listing: { title: 'name' },
+      label: 'Speisekarte', max: 50, order: 'manual', listing: { title: 'name' },
       fields: { name: f.text('Name'), price: f.money('Preis') },
       tasks: [
         { id: 'add', label: 'Gericht hinzufügen', kind: 'create' },
@@ -27,7 +27,7 @@ const schema = serializeSchema(defineSite({
       ],
     }),
     hours: single({ label: 'Öffnungszeiten', fields: { note: f.text('Hinweis', { optional: true }) }, tasks: [{ id: 'note', label: 'Hinweis ändern', kind: 'edit', fields: ['note'] }] }),
-    events: collection({ label: 'Veranstaltungen', listing: { title: 'name' }, fields: { name: f.text('Name') }, tasks: [{ id: 'add', label: 'Veranstaltung hinzufügen', kind: 'create' }] }),
+    events: collection({ label: 'Veranstaltungen', max: 50, order: 'manual', listing: { title: 'name' }, fields: { name: f.text('Name') }, tasks: [{ id: 'add', label: 'Veranstaltung hinzufügen', kind: 'create' }] }),
   },
 }))
 const dish = { _id: 'd1', brick: 'menu', kind: 'item', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { name: { de: 'Gericht A' }, price: 1450 } }
