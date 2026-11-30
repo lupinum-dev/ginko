@@ -45,6 +45,13 @@ describe('layerRoutes', () => {
 
   // Wrong behaviour caught: a site that names its wiki brick `wissen` (German brick keys) gets no wiki pages, and its
   // `$wissen.<page>` links lead to the start page.
+  // Wrong behaviour caught: a collection named `blog` shares the route names of the layer's blog, and one page silently
+  // replaces the other.
+  it.each(['index', 'blog', 'changelog'])('refuses a docs collection with the key %s', (key) => {
+    const site = { locales: ['en'], bricks: { [key]: tree(`/${key}-docs/[slug]`) } }
+    expect(() => layerRoutes(site, [])).toThrow(`The docs collection \`${key}\` cannot have this key: the layer uses \`index\`, \`blog\` and \`changelog\` for its own pages. Fix: rename the brick in \`bricks\` and \`entries\`, for example \`${key}Docs\`.`)
+  })
+
   it('a docs brick under another key gets its pages and route links', () => {
     const site = { locales: ['de'], bricks: { wissen: tree('/wissen/[slug]', { route: { de: '/wissen/[slug]' } }) } }
     expect(layerRoutes(site, []).pages.map((p) => p.path)).toEqual(['/wissen/:slug()', '/wissen', '/'])

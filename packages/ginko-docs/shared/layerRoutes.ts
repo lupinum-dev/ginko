@@ -51,6 +51,9 @@ export function layerRoutes(site: SiteOptions | undefined, pages: Iterable<PageL
   // Each collection's line in `entries` is `<base>/[slug]` for the main language; other languages get a prefix from
   // ginko-i18n. Its two pages are named by its key (`docs-slug` and `docs` for the brick `docs`).
   const docs = docsCollections(bricks, main).map(({ key, base }) => ({ key, base }))
+  // The layer's own pages have these route names; a collection under one of them would replace one page silently.
+  const reserved = docs.find(({ key }) => ['index', 'blog', 'changelog'].includes(key))
+  if (reserved) throw new Error(`The docs collection \`${reserved.key}\` cannot have this key: the layer uses \`index\`, \`blog\` and \`changelog\` for its own pages. Fix: rename the brick in \`bricks\` and \`entries\`, for example \`${reserved.key}Docs\`.`)
   const docPages = docs.flatMap(({ key, base }): LayerPage[] => [
     { name: `${key}-slug`, path: `${base}/:slug()`, file: 'doc.vue', meta: { docsBrick: key } },
     { name: key, path: base, file: 'docs.vue', meta: { docsBrick: key } },
