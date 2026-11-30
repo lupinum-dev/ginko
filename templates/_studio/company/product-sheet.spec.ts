@@ -74,7 +74,8 @@ test('the owner attaches a PDF to a product, and the product page links it', asy
     await attachSheet(page, PRODUCT.oldSheet)
     await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
     // A remove task is behind its area's "⋯" (Weitere Aufgaben) when the area lists no rows (Studio utils/today.ts taskSplit).
-    const area = page.getByRole('region').filter({ has: page.getByRole('button', { name: PRODUCT.addFile, exact: true }) })
+    // The area's card: the region "Schnell ändern" around the cards holds the button too, with every card's "⋯".
+    const area = page.locator('section[data-card]').filter({ has: page.getByRole('button', { name: PRODUCT.addFile, exact: true }) })
     await area.getByRole('button', { name: /^Weitere Aufgaben in/ }).click()
     await page.getByRole('menuitem', { name: PRODUCT.removeFile, exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: new RegExp(fileTitle) }).click()
