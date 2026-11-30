@@ -31,7 +31,7 @@ describe('a link target field', () => {
     expect(wrapper.get('input').element.value).toBe('Gesäuse Nationalpark')
   })
 
-  // Wrong behaviour caught: the owner had to type an address by hand (and wrote `dokumentation/ueber-romi`).
+  // Wrong behaviour caught: the owner had to type an address by hand (and wrote `dokumentation/ueber-uns`).
   test('typing a title lists the page; picking it stores the route link and shows the title', async () => {
     const wrapper = mounted('')
     await wrapper.get('input').setValue('gesause')

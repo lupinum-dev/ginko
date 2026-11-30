@@ -239,7 +239,7 @@ function checkScalar(field: Field, value: unknown, path: string, locale: Locale 
       if (CONTROL.test(value)) return fail('FORMAT', 'controlChars')
       if (field.type === 'markdown') ctx?.texts?.push({ field, text: value, path, locale: locale ?? ctx!.main })
       if (field.type === 'text' && field.format && value !== '') {
-        // A link names what is wrong with it: "dokumentation/ueber-romi" (no leading /) is the usual slip.
+        // A link names what is wrong with it: "dokumentation/ueber-uns" (no leading /) is the usual slip.
         if (field.format === 'link') return isSafeHref(value) ? [] : fail('FORMAT', 'badLink')
         const ok = field.format === 'url' ? /^https?:\/\/[^\s]+$/i.test(value)
           : field.format === 'email' ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)

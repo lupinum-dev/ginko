@@ -198,7 +198,7 @@ describe('text formats (SPEC 2.2, 2.3)', () => {
     ['phone', '+43 662 123456', []],
     ['phone', '0662/123456', []],
     // A link target (`format: 'link'`): a relative address leaves the page it is on, so it is refused.
-    ['button', 'dokumentation/ueber-romi', [['button', 'FORMAT']]],
+    ['button', 'dokumentation/ueber-uns', [['button', 'FORMAT']]],
     ['button', 'javascript:alert(1)', [['button', 'FORMAT']]],
     ['button', '//example.org', [['button', 'FORMAT']]],
     ['button', '/', []],
@@ -214,7 +214,7 @@ describe('text formats (SPEC 2.2, 2.3)', () => {
 
   // Wrong behaviour caught: the refusal of a relative link says only "no valid format", and the owner does not learn how to write it.
   it('says how to write a link target', async () => {
-    const [issue] = (await validate(withContact, 'contact', { button: 'dokumentation/ueber-romi' }, check('create'))).errors
+    const [issue] = (await validate(withContact, 'contact', { button: 'dokumentation/ueber-uns' }, check('create'))).errors
     expect(issue?.message).toBe('„Ziel“ muss mit / beginnen (eine Seite dieser Website) oder eine Adresse wie https://… sein.')
   })
 })
