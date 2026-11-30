@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -263,5 +263,18 @@ describe('demo-reset --from', () => {
     expect(exported).toContain('from: 2027-03-15')
     expect(readFileSync(event, 'utf8')).toBe(original)
     expect(calls.some((args) => args.includes('ops:import'))).toBe(false)
+  })
+})
+
+// Wrong behaviour caught: a template or a feature's files.json brings back a local copy of code that now lives in
+// @lupinum/ginko or @lupinum/ginko-i18n, so new sites carry two versions of the same rule again.
+describe('templates', () => {
+  const templates = join(import.meta.dirname, '../../templates')
+  const folders = [...readdirSync(templates).filter((name) => !name.startsWith('_')), ...readdirSync(join(templates, '_features')).map((name) => `_features/${name}`)]
+    .filter((folder) => statSync(join(templates, folder)).isDirectory())
+  it.each(['site-url.ts', 'app/utils/telHref.ts', 'modules/page-paths', 'modules/feature-messages.ts'])('carry no %s', (path) => {
+    const listed = (folder: string) => existsSync(join(templates, folder, 'files.json'))
+      && (JSON.parse(readFileSync(join(templates, folder, 'files.json'), 'utf8')) as string[]).some((file) => file === path || file.startsWith(`${path}/`))
+    expect(folders.filter((folder) => existsSync(join(templates, folder, path)) || listed(folder))).toEqual([])
   })
 })
