@@ -1,8 +1,9 @@
 import { mkdirSync, readFileSync } from 'node:fs'
-import { basename, extname, join } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 import type { Locale } from '@lupinum/ginko'
-import { buildBundle, imageInfo, resolveRouteLinks, todayIn, type Bundle, type FileInfo, type Schema } from '@lupinum/ginko/internal'
+import { buildBundle, imageInfo, resolveRouteLinks, todayIn, withIcons, type Bundle, type Field, type FileInfo, type Schema } from '@lupinum/ginko/internal'
 import { hashOf, head } from './images.ts'
+import { installedIcons } from './icons.ts'
 import { makeVariants } from './variants.ts'
 import { readContent, type ContentError, type ReadOptions } from './read.ts'
 
@@ -34,7 +35,11 @@ export function publicBundle(bundle: Bundle, options: { keepSource?: boolean } =
 export async function buildFileBundles(options: BuildOptions): Promise<BuildResult> {
   const { contentDir, publicDir, schema, now = new Date() } = options
   const files = fileSchema(schema)
-  const { entries, files: fileInfo, images, errors, warnings, notes } = await readContent(contentDir, publicDir, files, { ...options, now })
+  // The icon set only for a site whose file bricks have an icon text: the site's own installed copy.
+  const iconBrick = brickWithIcons(files)
+  const drawingOf = iconBrick ? installedIcons(options.rootDir ?? dirname(contentDir)) : undefined
+  const { entries, files: fileInfo, images, errors, warnings, notes } = await readContent(contentDir, publicDir, files, { ...options, now, ...(drawingOf ? { icons: (name: string) => drawingOf(name) !== undefined } : {}) })
+  if (iconBrick && !drawingOf) notes.push({ file: files.bricks[iconBrick]!.kind === 'collection' ? `${iconBrick}/` : iconBrick, message: 'Icon names are checked only for their form, and pages draw no icon from the bundle: add @iconify-json/lucide to the site (pnpm add @iconify-json/lucide) to check them against the set and to carry their drawings.' })
   const imageFiles = new Set<string>()
   if (options.imageDir) await addVariants(fileInfo, images, publicDir, options.imageDir, imageFiles)
   const build = (locale: Locale) => buildBundle({
@@ -45,8 +50,17 @@ export async function buildFileBundles(options: BuildOptions): Promise<BuildResu
   // Links to an entry left out of a language (not translated) go to its main-language page.
   const main = build(schema.locales[0]!)
   const bundles: Partial<Record<Locale, Bundle>> = {}
-  for (const locale of schema.locales) bundles[locale] = resolveRouteLinks(locale === main.locale ? main : build(locale), files, main)
+  for (const locale of schema.locales) {
+    const bundle = resolveRouteLinks(locale === main.locale ? main : build(locale), files, main)
+    bundles[locale] = drawingOf ? withIcons(bundle, files, drawingOf) : bundle
+  }
   return { bundles, images, imageFiles, errors, warnings, notes }
+}
+
+/** The first brick with a text of `format: 'icon'` (a list or rows cell included), or undefined. */
+function brickWithIcons(schema: Schema): string | undefined {
+  const has = (field: Field): boolean => (field.type === 'text' && field.format === 'icon') || ((field.type === 'list' || field.type === 'rows') && Object.values(field.of).some(has))
+  return Object.keys(schema.bricks).find((key) => Object.values(schema.bricks[key]!.fields).some(has))
 }
 
 export interface BuildOptions extends ReadOptions {
@@ -57,6 +71,8 @@ export interface BuildOptions extends ReadOptions {
   schema: Schema
   /** Where the WebP variants of the site's images are written (the folder served at `/_ginko/img`). Without it, no variants are made. */
   imageDir?: string
+  /** The site's folder, where an installed `@iconify-json/lucide` is looked up. Default: the folder that holds `contentDir`. */
+  rootDir?: string
   /** For `ginko check`: keep the entries that ended, without an address, so their links are checked too (core `buildBundle`). */
   keepEnded?: boolean
 }
