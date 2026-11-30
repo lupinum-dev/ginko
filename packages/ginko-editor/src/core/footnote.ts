@@ -15,6 +15,13 @@ declare module '@tiptap/core' {
       removeFootnote: (pos: number) => ReturnType
     }
   }
+  interface Storage {
+    /**
+     * `inserted`: the label of the footnote `insertFootnote` has just made, until its node view takes it. Only that
+     * one opens its note by itself; a text that opens with an empty note moves no focus.
+     */
+    footnote: { inserted: string | null }
+  }
 }
 
 function footnotesOf(doc: PmNode): Array<{ node: PmNode; pos: number }> {
@@ -47,11 +54,16 @@ export const Footnote = Node.create({
     return [{ tag: 'sup[data-ginko-footnote]', getAttrs: (el: HTMLElement) => ({ label: el.getAttribute('data-ginko-footnote') ?? '1', note: el.getAttribute('title') ?? '' }) }]
   },
   renderHTML({ node }) { return ['sup', { 'data-ginko-footnote': node.attrs.label, title: node.attrs.note }, node.attrs.label] },
+  addStorage() {
+    return { inserted: null as string | null }
+  },
   addCommands() {
     return {
       insertFootnote: (note = '') => ({ state, commands }) => {
         const used = footnotesOf(state.doc).map((f) => Number(f.node.attrs.label)).filter(Number.isInteger)
-        return commands.insertContent({ type: this.name, attrs: { label: String(Math.max(0, ...used) + 1), note } })
+        const label = String(Math.max(0, ...used) + 1)
+        this.storage.inserted = label
+        return commands.insertContent({ type: this.name, attrs: { label, note } })
       },
       updateFootnote: (pos, note) => ({ state, tr, dispatch }) => {
         const label = state.doc.nodeAt(pos)?.attrs.label

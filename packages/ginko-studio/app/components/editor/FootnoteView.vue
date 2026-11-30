@@ -1,7 +1,8 @@
 <!-- Node view of a footnote (`[^1]`): a small raised number, as readers see it. A click opens the note: one field for its
      text (plain text; an address in it becomes a link on the site, and Markdown written in a file stays) and "Fußnote
-     entfernen". The number follows the order in the text by itself (footnoteNumber). A new footnote opens with an empty
-     field; closed still empty, it goes again, so no empty note is left behind. The layout follows LinkPopover. -->
+     entfernen". The number follows the order in the text by itself (footnoteNumber). Only a footnote just inserted opens
+     by itself, with an empty field; closed still empty, it goes again. Any footnote applied empty goes too. The layout
+     follows LinkPopover. -->
 <script setup lang="ts">
 import { computed, nextTick, ref, toRaw, useId, watch } from 'vue'
 import { useI18n } from '#imports'
@@ -24,12 +25,19 @@ const tick = useEditorTick(editor)
 const number = computed(() => { void tick.value; const pos = props.getPos(); return pos === undefined ? 0 : footnoteNumber(editor().state.doc, pos) })
 const note = computed(() => String(props.node.attrs.note ?? ''))
 
-const open = ref(editable && note.value === '')
+// Only the footnote the person has just inserted opens by itself (insertFootnote names it in the storage); a text that
+// opens with an empty note from a file shows its number and moves no focus.
+const storage = editor().storage.footnote
+const fresh = ref(editable && storage.inserted === props.node.attrs.label)
+if (fresh.value) storage.inserted = null
+const open = ref(fresh.value)
 const text = ref(note.value)
 const input = ref<{ $el?: Element } | null>()
 watch(open, (isOpen) => {
   if (!isOpen) {
-    if (editable && !note.value.trim()) remove()
+    // A new footnote closed before it got a note goes again; an existing one stays, even with an empty note.
+    if (fresh.value && !note.value.trim()) remove()
+    fresh.value = false
     return
   }
   text.value = note.value
@@ -43,8 +51,10 @@ function apply() {
   const pos = props.getPos()
   const typed = text.value.trim()
   if (pos === undefined) return
+  // Applied empty, any footnote goes: a number without a note helps no reader.
   if (!typed) return remove()
   editor().commands.updateFootnote(pos, typed)
+  fresh.value = false
   open.value = false
 }
 

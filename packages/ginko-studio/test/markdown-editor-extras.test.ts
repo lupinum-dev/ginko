@@ -582,4 +582,12 @@ describe('footnotes', () => {
     await wait(350)
     expect(saved(wrapper)).toBe('Eins und zwei[^2].\n\n[^2]: Zweite\n')
   })
+
+  // Wrong behaviour caught: opening a text whose file has an empty note pops a field open and moves the focus there.
+  test('a text with an empty note opens without opening the note', async () => {
+    const wrapper = await mounted({ text: 'Eins[^1].\n\n[^1]:\n', profile: 'basic' })
+    expect(wrapper.get('button[aria-label="Fußnote 1"]').text()).toBe('1')
+    await wait(100)
+    expect(field()).toBeNull()
+  })
 })
