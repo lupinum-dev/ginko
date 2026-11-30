@@ -18,6 +18,8 @@ export const EDITOR_COMPONENTS: InjectionKey<() => ComponentRegistry | undefined
  */
 export interface LinkTargets { pages: Record<string, Partial<Record<string, string>>>; routed: string[] }
 export const EDITOR_LINK_TARGETS: InjectionKey<() => LinkTargets | undefined> = Symbol('ginko:editor-link-targets')
+/** A typed address, mail or phone is no search: the page list (LinkTargetList) stays away for it. */
+export const LOOKS_LIKE_ADDRESS = /^(https?:|mailto:|tel:|www\.|[/#$])|@|^\S+\.[a-z]{2,}(\/|$)/i
 
 /** Provided by a Markdown editor for its parts (component settings): the library files of its pictures, and the language of the text. */
 export interface EditorFiles { images: FileImages; locale: () => string }

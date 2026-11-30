@@ -10,6 +10,7 @@ import { ownIssues, TRANSLATION } from '@lupinum/ginko-editor'
 import type { FieldIssue } from '@studio/composables/useEntryForm'
 import GinkoFieldChoice from './GinkoFieldChoice.vue'
 import GinkoFieldChoices from './GinkoFieldChoices.vue'
+import GinkoFieldLink from './GinkoFieldLink.vue'
 import GinkoFieldDate from './GinkoFieldDate.vue'
 import GinkoFieldDaterange from './GinkoFieldDaterange.vue'
 import GinkoFieldFile from './GinkoFieldFile.vue'
@@ -170,7 +171,8 @@ const missingText = computed(() => {
     </template>
 
     <template #default="{ describedBy, invalid }">
-      <Input v-if="field.type === 'text'" :id="id" :type="inputType" :model-value="text" :maxlength="max" :aria-invalid="invalid" :aria-describedby="describedBy" @update:model-value="set(String($event))" />
+      <GinkoFieldLink v-if="field.type === 'text' && field.format === 'link'" :id="id" :model-value="text" :maxlength="max" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
+      <Input v-else-if="field.type === 'text'" :id="id" :type="inputType" :model-value="text" :maxlength="max" :aria-invalid="invalid" :aria-describedby="describedBy" @update:model-value="set(String($event))" />
       <Textarea v-else-if="field.type === 'longtext'" :id="id" class="min-h-24" :model-value="text" :maxlength="max" :aria-invalid="invalid" :aria-describedby="describedBy" @update:model-value="set(String($event))" />
       <GinkoFieldNumber v-else-if="field.type === 'number'" :id="id" :field="field" :model-value="value" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
       <GinkoFieldMoney v-else-if="field.type === 'money'" :id="id" :field="field" :model-value="value" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />

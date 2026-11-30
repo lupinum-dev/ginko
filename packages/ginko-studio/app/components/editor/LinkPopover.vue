@@ -13,7 +13,7 @@ import { Button } from '@studio/components/ui/button'
 import { Command } from '@studio/components/ui/command'
 import { Label } from '@studio/components/ui/label'
 import { Popover, PopoverAnchor, PopoverContent } from '@studio/components/ui/popover'
-import { keepOpenOnTextFocus } from './context.ts'
+import { keepOpenOnTextFocus, LOOKS_LIKE_ADDRESS } from './context.ts'
 import LinkTargetList, { type LinkTarget } from './LinkTargetList.vue'
 
 const props = defineProps<{ editor: Editor }>()
@@ -44,9 +44,7 @@ watch(open, (isOpen) => {
   })
 })
 
-/** A typed address, mail or phone is no search: the list stays away for it. */
-const ADDRESS = /^(https?:|mailto:|tel:|www\.|[/#$])|@|^\S+\.[a-z]{2,}(\/|$)/i
-const query = computed(() => (target.value || ADDRESS.test(text.value.trim()) ? '' : text.value))
+const query = computed(() => (target.value || LOOKS_LIKE_ADDRESS.test(text.value.trim()) ? '' : text.value))
 
 function onText(value: string) {
   text.value = value
