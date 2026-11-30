@@ -76,7 +76,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "notice-messe",
+          "id": "notices/wir-sind-auf-der-hallenmesse-steyr-stand-b12",
           "data": {
             "text": "We are at the Steyr trade fair, booth B12.",
             "until": "2026-10-16"
@@ -84,7 +84,7 @@
           "fallback": []
         },
         {
-          "id": "notice-wartung",
+          "id": "notices/wartung-am-server-am-9-oktober-e-mails-koennen-verzoegert-ankommen",
           "data": {
             "text": "Wartung am Server am 9. Oktober, E-Mails können verzögert ankommen.",
             "until": "2026-10-09"
@@ -99,7 +99,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "news-cnc",
+          "id": "news/investition-cnc-fraesen",
           "data": {
             "title": "Brunner invests in five new CNC mills",
             "slug": "investment-cnc-mills",
@@ -156,7 +156,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "job-cnc",
+          "id": "jobs/cnc-zerspanungsmechaniker-in",
           "data": {
             "title": "CNC machinist",
             "kind": "fulltime",
@@ -190,7 +190,7 @@
           ]
         },
         {
-          "id": "job-einkauf",
+          "id": "jobs/mitarbeiter-in-einkauf-teilzeit",
           "data": {
             "title": "Purchasing clerk (part-time)",
             "kind": "parttime",
@@ -228,7 +228,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "msg-steyr",
+          "id": "events/hallenmesse-steyr",
           "data": {
             "title": "Steyr trade fair",
             "when": {
@@ -241,7 +241,7 @@
           "fallback": []
         },
         {
-          "id": "msg-stuttgart",
+          "id": "events/qualitaetsmesse-stuttgart",
           "data": {
             "title": "Qualitätsmesse Stuttgart",
             "when": {
@@ -261,7 +261,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "prod-serie-600",
+          "id": "products/drehteile-serie-600",
           "data": {
             "name": "Precision turned parts, series 600",
             "slug": "turned-parts-series-600",
@@ -305,7 +305,7 @@
           }
         },
         {
-          "id": "prod-spannsysteme",
+          "id": "products/spannsysteme",
           "data": {
             "name": "Clamping systems",
             "slug": "clamping-systems",
@@ -334,7 +334,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "ctc-hofer",
+          "id": "contacts/sabine-hofer",
           "data": {
             "name": "Sabine Hofer",
             "role": "Head of marketing",
@@ -352,7 +352,7 @@
           ]
         },
         {
-          "id": "ctc-leitner",
+          "id": "contacts/markus-leitner",
           "data": {
             "name": "Markus Leitner",
             "role": "Personalleitung",
@@ -364,7 +364,7 @@
           ]
         },
         {
-          "id": "ctc-brunner",
+          "id": "contacts/dr-eva-brunner",
           "data": {
             "name": "Dr. Eva Brunner",
             "role": "Managing director",
@@ -379,7 +379,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "cert-en1090",
+          "id": "certificates/en-1090-stahlbau",
           "data": {
             "title": "EN 1090 (Stahlbau)",
             "validUntil": "2026-06-30",
@@ -392,7 +392,7 @@
           "fallback": []
         },
         {
-          "id": "cert-iso",
+          "id": "certificates/iso-9001-2015",
           "data": {
             "title": "ISO 9001:2015",
             "validUntil": "2027-03-14",

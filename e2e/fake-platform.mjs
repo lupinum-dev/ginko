@@ -120,9 +120,9 @@ createServer((req, res) => {
       if (mode === 'closedTomorrow') hours.upcoming = [...(hours.upcoming ?? []), { data: { closed: true }, from: addDays(today, 1), name: 'Wasserrohrbruch', until: addDays(today, 1) }]
       // `availability`: Frittatensuppe is off the menu, the Schnitzel sold out today ("Gericht heute aus"), the Martini-Gansl fully booked.
       if (mode === 'availability') {
-        data('menu', 'menu-frittaten').onMenu = false
-        data('menu', 'menu-schnitzel').soldOut = true
-        data('events', 'martinigans').soldOut = true
+        data('menu', 'menu/frittatensuppe').onMenu = false
+        data('menu', 'menu/wiener-schnitzel-vom-kalb').soldOut = true
+        data('events', 'events/martini-gansl').soldOut = true
       }
     }
     return res.end(JSON.stringify(bundle))

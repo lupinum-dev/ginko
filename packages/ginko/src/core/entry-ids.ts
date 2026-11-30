@@ -13,6 +13,16 @@ export function entryId(brick: string, name: string): string {
 }
 
 /**
+ * The id a bundle names a stored entry by (D162): a single by its brick key, a named collection entry `<brick>/<name>`,
+ * and a collection entry without a name by its stored id, until the upgrade of checkpoint 6 gives every entry a name
+ * (internals/migrations.md). The platform's bundle and the contract corpus both map stored rows with it.
+ */
+export function bundleIdOf(entry: { id: string; brick: string; single: boolean; name?: string }): string {
+  if (entry.single) return entry.brick
+  return entry.name === undefined ? entry.id : entryId(entry.brick, entry.name)
+}
+
+/**
  * The data with every entry id of a `ref` field (one id, or a list with `multiple`, also in list and rows rows) found
  * in `map` replaced by its new id. Unknown ids stay as they are. The import maps exported ids to stored ones with it;
  * the platform's bundle maps stored ids to bundle ids.

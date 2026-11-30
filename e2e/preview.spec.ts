@@ -80,7 +80,7 @@ test('an entry whose draft slug changes and changes back shows again', async ({ 
     // `bundles` is a top-level const of the parent page's script: a global lexical binding, read by indirect eval.
     const bundles = (0, eval)('bundles') as { de: { bricks: { events: { items: { id: string; urls: Record<string, string>; data: Record<string, unknown> }[] } } } }
     const bundle = structuredClone(bundles.de)
-    const item = bundle.bricks.events.items.find((i) => i.id === 'weinabend')!
+    const item = bundle.bricks.events.items.find((i) => i.id === 'events/weinabend-ebner')!
     item.data.slug = s
     item.urls.de = `/veranstaltungen/${s}`
     const frame = document.getElementById('preview') as HTMLIFrameElement
@@ -97,8 +97,8 @@ test('an entry whose draft slug changes and changes back shows again', async ({ 
 // as a site's template would write them (ids of the corpus bundle: menu items, an event, the single "hours", and one that
 // is no entry) and assert on those (`[data-test^=m-]`): the restaurant's own `v-ginko` marks on the page (the hours on
 // the start page) are outlined beside them.
-const MARKED = '<div data-test="m-dish" data-ginko="menu-schnitzel"><a href="/speisekarte" data-test="in-mark">Schnitzel</a></div>'
-  + '<div data-test="m-hours" data-ginko="hours">Öffnungszeiten</div><div data-test="m-event" data-ginko="weinabend">Weinabend</div>'
+const MARKED = '<div data-test="m-dish" data-ginko="menu/wiener-schnitzel-vom-kalb"><a href="/speisekarte" data-test="in-mark">Schnitzel</a></div>'
+  + '<div data-test="m-hours" data-ginko="hours">Öffnungszeiten</div><div data-test="m-event" data-ginko="events/weinabend-ebner">Weinabend</div>'
   + '<div data-test="m-none" data-ginko="no-such-entry">Nichts</div>'
 
 async function openMarked(page: Page, session: string, follow = false) {
@@ -126,7 +126,7 @@ test('marks are outlined only for the bricks sent, and go with "off"', async ({ 
   expect(drawn).toBeGreaterThan(2)
   await expect.poll(async () => (await sent(request, 'ginko:at')).at(-1)).toMatchObject({ session: 's-marks', path: '/', marks: drawn })
   // A mark the page adds later (a list that grows) is outlined too.
-  await frame.locator('main').evaluate((main) => main.insertAdjacentHTML('beforeend', '<p data-test="m-late" data-ginko="menu-risotto">Risotto</p>'))
+  await frame.locator('main').evaluate((main) => main.insertAdjacentHTML('beforeend', '<p data-test="m-late" data-ginko="menu/kuerbisrisotto">Risotto</p>'))
   await expect(frame.locator('[data-test=m-late]')).toHaveAttribute('data-ginko-on', '')
   await marks(page, { on: false, bricks: [] })
   await expect(frame.locator('[data-ginko-on], [data-ginko-sel], [data-test^=m-][tabindex]')).toHaveCount(0)
@@ -137,12 +137,12 @@ test('marks are outlined only for the bricks sent, and go with "off"', async ({ 
 test('a click on a mark reports its id and follows no link; Enter does the same', async ({ page, request }) => {
   const frame = await openMarked(page, 's-click', true)
   await marks(page, { on: true, bricks: ['menu', 'hours'] })
-  await frame.locator('[data-test=m-hours]').evaluate((hours) => hours.insertAdjacentHTML('beforeend', '<span data-test="m-inner" data-ginko="menu-saibling">Saibling</span>'))
+  await frame.locator('[data-test=m-hours]').evaluate((hours) => hours.insertAdjacentHTML('beforeend', '<span data-test="m-inner" data-ginko="menu/gebeizter-saibling">Saibling</span>'))
   await frame.locator('[data-test=in-mark]').click()
   await frame.locator('[data-test=m-inner]').click()
   await frame.locator('[data-test=m-hours]').focus()
   await frame.locator('[data-test=m-hours]').press('Enter')
-  await expect.poll(async () => (await sent(request, 'ginko:mark')).map((m) => m.id)).toEqual(['menu-schnitzel', 'menu-saibling', 'hours'])
+  await expect.poll(async () => (await sent(request, 'ginko:mark')).map((m) => m.id)).toEqual(['menu/wiener-schnitzel-vom-kalb', 'menu/gebeizter-saibling', 'hours'])
   expect(await sent(request, 'ginko:navigate')).toEqual([])
   await expect(frame.locator('[data-test=m-dish]')).toBeVisible()
 })

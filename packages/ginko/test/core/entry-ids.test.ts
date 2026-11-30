@@ -78,3 +78,25 @@ describe('servedBundle with storedIds: every entry id is the bundle id', () => {
     expect(read(await served(storedIds))).toEqual(expected)
   })
 })
+
+describe('what a link `$docs.weinabend` names', () => {
+  // Wrong behaviour caught: an old stored id that is also a word (the contract corpus has `weinabend`) resolves through
+  // another entry's slug, or a slug wins over the entry whose name it is. The order is the name, then the stored id,
+  // then the slug (links.ts `find`).
+  const named = { id: 'k5named', order: 1, data: { title: de('Weinabend'), slug: de('sommer') } }
+  const stored = { id: 'weinabend', order: 2, data: { title: de('Herbst'), slug: de('herbst') } }
+  const slugged = { id: 'k6slug', order: 3, data: { title: de('Fest'), slug: de('weinabend') } }
+  const linker = { id: 'k9link', order: 4, data: { title: de('Links'), slug: de('links'), more: '$docs.weinabend' } }
+  const ids = new Map([['k5named', 'docs/weinabend'], ['weinabend', 'docs/herbst'], ['k6slug', 'docs/fest'], ['k9link', 'docs/links']])
+  it.each<[string, StoredEntry[], string]>([
+    ['the entry named weinabend', [named, stored, slugged, linker], '/doku/sommer'],
+    ['else the entry stored as weinabend', [stored, slugged, linker], '/doku/herbst'],
+    ['else the entry with the slug weinabend', [slugged, linker], '/doku/weinabend'],
+  ])('%s', async (_case, docs, href) => {
+    const bundle = await servedBundle({
+      schema, requestedLocale: 'de', entries: { people: [], docs }, files: () => undefined, schemaRev: 1, contentRev: 1, generatedAt: '2026-10-08T00:00:00.000Z', today: '2026-10-08',
+      storedIds: ids,
+    })
+    expect(itemsOf(bundle, 'docs').find((i) => i.id === 'docs/links')!.data.more).toBe(href)
+  })
+})

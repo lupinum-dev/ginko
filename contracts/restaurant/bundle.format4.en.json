@@ -140,7 +140,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "notice-ausgebucht",
+          "id": "notices/heute-sind-wir-ausgebucht",
           "data": {
             "text": "We are fully booked today.",
             "until": "2026-10-08"
@@ -148,7 +148,7 @@
           "fallback": []
         },
         {
-          "id": "notice-weinabend",
+          "id": "notices/weinabend-am-16-oktober-nur-noch-wenige-plaetze",
           "data": {
             "text": "Weinabend am 16. Oktober: nur noch wenige Plätze.",
             "until": "2026-10-16"
@@ -163,7 +163,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "week-2026-10-12",
+          "id": "lunch/2026-10-12",
           "data": {
             "weekOf": "2026-10-12",
             "days": {
@@ -239,7 +239,7 @@
           ]
         },
         {
-          "id": "week-2026-10-05",
+          "id": "lunch/2026-10-05",
           "data": {
             "weekOf": "2026-10-05",
             "days": {
@@ -316,7 +316,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "menu-saibling",
+          "id": "menu/gebeizter-saibling",
           "data": {
             "category": "starters",
             "name": "Cured char",
@@ -337,7 +337,7 @@
           ]
         },
         {
-          "id": "menu-frittaten",
+          "id": "menu/frittatensuppe",
           "data": {
             "category": "soups",
             "name": "Frittatensuppe",
@@ -359,7 +359,7 @@
           ]
         },
         {
-          "id": "menu-schnitzel",
+          "id": "menu/wiener-schnitzel-vom-kalb",
           "data": {
             "category": "mains",
             "name": "Viennese schnitzel of veal",
@@ -389,7 +389,7 @@
           ]
         },
         {
-          "id": "menu-risotto",
+          "id": "menu/kuerbisrisotto",
           "data": {
             "category": "mains",
             "name": "Kürbisrisotto",
@@ -409,7 +409,7 @@
           ]
         },
         {
-          "id": "menu-dal",
+          "id": "menu/linsen-dal-mit-reis",
           "data": {
             "category": "mains",
             "name": "Linsen-Dal mit Reis",
@@ -425,7 +425,7 @@
           ]
         },
         {
-          "id": "menu-marillen",
+          "id": "menu/marillenknoedel",
           "data": {
             "category": "desserts",
             "name": "Apricot dumplings",
@@ -443,7 +443,7 @@
           "fallback": []
         },
         {
-          "id": "menu-veltliner",
+          "id": "menu/gruener-veltliner-0-125-l",
           "data": {
             "category": "drinks",
             "name": "Grüner Veltliner, 0,125 l",
@@ -461,7 +461,7 @@
           ]
         },
         {
-          "id": "menu-topfen",
+          "id": "menu/topfenstrudel",
           "data": {
             "category": "desserts",
             "name": "Topfenstrudel",
@@ -481,7 +481,7 @@
           ]
         },
         {
-          "id": "menu-spargel",
+          "id": "menu/spargel-mit-sauce-hollandaise",
           "data": {
             "category": "mains",
             "name": "Spargel mit Sauce hollandaise",
@@ -506,7 +506,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "weinabend",
+          "id": "events/weinabend-ebner",
           "data": {
             "title": "Wine evening with winemaker Lena Ebner",
             "slug": "wine-evening-ebner",

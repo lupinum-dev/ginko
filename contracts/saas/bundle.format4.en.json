@@ -63,7 +63,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "plan-start",
+          "id": "pricing/start",
           "data": {
             "name": "Start",
             "priceEur": {
@@ -98,7 +98,7 @@
           "fallback": []
         },
         {
-          "id": "plan-team",
+          "id": "pricing/team",
           "data": {
             "name": "Team",
             "priceEur": {
@@ -139,7 +139,7 @@
           ]
         },
         {
-          "id": "plan-pro",
+          "id": "pricing/pro",
           "data": {
             "name": "Pro",
             "priceEur": {
@@ -180,7 +180,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "cl-2140",
+          "id": "changelog/2-14-0",
           "data": {
             "version": "2.14.0",
             "date": "2026-10-06",
@@ -209,7 +209,7 @@
           ]
         },
         {
-          "id": "cl-2132",
+          "id": "changelog/2-13-2",
           "data": {
             "version": "2.13.2",
             "date": "2026-09-22",
@@ -235,7 +235,7 @@
           "fallback": []
         },
         {
-          "id": "cl-2130",
+          "id": "changelog/2-13-0",
           "data": {
             "version": "2.13.0",
             "date": "2026-09-08",
@@ -266,7 +266,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "bl-pausen",
+          "id": "blog/pausen-richtig-abrechnen",
           "data": {
             "title": "How to bill breaks correctly",
             "slug": "billing-breaks-correctly",
@@ -308,7 +308,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "t-keller",
+          "id": "testimonials/seit-taktwerk-stimmen-unsere-stunden-die-lohnabrechnung-dauert-halb-so-lang",
           "data": {
             "quote": "Seit Taktwerk stimmen unsere Stunden. Die Lohnabrechnung dauert halb so lang.",
             "name": "Urs Keller",
@@ -326,7 +326,7 @@
           ]
         },
         {
-          "id": "t-brandt",
+          "id": "testimonials/auf-der-baustelle-stempeln-alle-mit-dem-handy-das-spart-mir-jeden-montag-eine-st",
           "data": {
             "quote": "Auf der Baustelle stempeln alle mit dem Handy. Das spart mir jeden Montag eine Stunde.",
             "name": "Anna Brandt",
@@ -337,7 +337,7 @@
           ]
         },
         {
-          "id": "t-wirth",
+          "id": "testimonials/der-export-passt-direkt-in-unsere-software-kein-abtippen-mehr",
           "data": {
             "quote": "The export fits straight into our software. No more typing.",
             "name": "Stefan Wirth",
@@ -351,7 +351,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "faq-offline",
+          "id": "faq/kann-ich-taktwerk-offline-nutzen",
           "data": {
             "question": "Can I use Taktwerk offline?",
             "answer": {
@@ -373,7 +373,7 @@
           "fallback": []
         },
         {
-          "id": "faq-test",
+          "id": "faq/gibt-es-eine-testphase",
           "data": {
             "question": "Gibt es eine Testphase?",
             "answer": {
@@ -406,7 +406,7 @@
           ]
         },
         {
-          "id": "faq-daten",
+          "id": "faq/wo-liegen-meine-daten",
           "data": {
             "question": "Wo liegen meine Daten?",
             "answer": {
@@ -439,7 +439,7 @@
           ]
         },
         {
-          "id": "faq-kuendigung",
+          "id": "faq/kann-ich-jederzeit-kuendigen",
           "data": {
             "question": "Kann ich jederzeit kündigen?",
             "answer": {
@@ -469,7 +469,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "nt-wartung",
+          "id": "notices/wartung-am-12-oktober-von-22-bis-23-uhr",
           "data": {
             "text": "Maintenance on 12 October, 10 to 11 pm.",
             "until": "2026-10-12"
