@@ -97,12 +97,12 @@ export function useGinkoToday(): Ref<string> {
 }
 
 /**
- * The text of a fact (`facts` in ginko.config): `useGinkoFact('practice.price')` → "98 €", the value the bundle holds
- * (a dated change counts from its day on), formatted for the current language. The same text `:fact{name="…"}`
+ * The text of a fact (`facts` in ginko.config): `useGinkoFact('practice.price')` → "98 €", the value that holds today
+ * (read from the visible bundle, like `useGinko`), formatted for the current language. The same text `:fact{name="…"}`
  * shows in a Markdown field, in search and in the page's Markdown twin. Undefined while the field is empty.
  */
 export function useGinkoFact(name: MaybeRefOrGetter<string>): ComputedRef<string | undefined> {
-  const bundle = useGinkoBundle()
+  const bundle = useVisibleBundle()
   const { languages } = useRuntimeConfig().public.ginko as GinkoPublicConfig
   return computed(() => {
     const b = bundle.value
@@ -142,8 +142,9 @@ export function useGinko<K extends BrickKey>(brick: K): ComputedRef<BrickValue<B
 }
 
 /**
- * The bundle with only the entries shown today (`showUntil`), in every collection, by the reader's day: a page from a
- * cache is right after midnight (D111), and the targets of an `include` are filtered too, so a reference to an entry
+ * The bundle brought up to the reader's day (`shownBundle`): only the entries shown today (`showUntil`), in every
+ * collection, and the values of today in a brick with a `timeline`. A page from a cache is right after midnight
+ * (D111), and the targets of an `include` are filtered too, so a reference to an entry
  * that ended is not resolved (the id stays), as for a target that does not exist. The server routes apply the same rule
  * (`loadServerBundles`).
  */

@@ -1,12 +1,13 @@
 // Helpers for showing and editing stored values in the UI. The storage format is the server's
 // (SPEC 2.2); these only translate it for people and back.
-import { formatMoney, type Brick, type CollectionBrick, type Currency, type Field, type Fields, type Json, type Locale, type Task } from '@lupinum/ginko'
+import { type Brick, type CollectionBrick, type Currency, type Field, type Fields, type Json, type Locale, type Task } from '@lupinum/ginko'
 import { DAY_KEYS, createAsks, entryTitle, fileRefsIn, isTranslatable, leavesOf, ordered, printOf, slugBases, slugify, stableJson, statusOf, untranslatedMode, urlsFor, type DayKey, type Schema } from '@lupinum/ginko/internal'
 import { textIn } from '@lupinum/ginko-editor'
 import type { api } from '#convex/api'
 import type { FunctionReturnType } from 'convex/server'
 import { shownLabel } from './labels'
 import type { Words } from './when'
+import { periodTitle } from './periods'
 
 /** The Studio's words (`useI18n()`: t, format) and the site's currency (`useStudioSite().currency()`), for values shown as text. */
 export type ValueWords = Words & { currency: Currency }
@@ -40,8 +41,8 @@ export function titleOf(brick: Brick, data: Data, locale: Locale): string {
   return typedTitle(brick, data, locale) ?? shownLabel(brick.label, locale)
 }
 
-/** The name the entry's own input gives it (core `entryTitle`, labels for the person); undefined while nothing is typed. */
-export const typedTitle = (brick: Brick, data: Data, locale: Locale): string | undefined => entryTitle(brick, data, locale, (label) => shownLabel(label, locale))
+/** The name the entry's own input gives it (core `entryTitle`, labels for the person; a period by its days); undefined while nothing is typed. */
+export const typedTitle = (brick: Brick, data: Data, locale: Locale): string | undefined => periodTitle(brick, data) ?? entryTitle(brick, data, locale, (label) => shownLabel(label, locale))
 
 /** The publish panel's question about what was typed, new entry or edited: "Wann soll „Herbstfest“ online gehen?". */
 export function publishQuestion(brick: Brick, data: Data, locale: Locale, t: Words['t']): string {
@@ -247,13 +248,20 @@ export function mainLocaleOf(schema: Schema): Locale {
   return schema.locales[0]!
 }
 
+/** An amount in minor units in the Studio's language, with no-break spaces as `formatMoney` writes them. */
+function moneyText(amount: number, currency: Currency, format: Words['format']): string {
+  const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
+  return format.currency(amount / 10 ** digits, currency).replace(/\s/g, '\u00a0')
+}
+
 /** A value as a short text for people (conflict notes, summaries). Money shows in the field's currency, else the site's. */
 export function displayValue(field: Field, value: unknown, locale: Locale, words: ValueWords): string {
   const { t, format } = words
   if (value === undefined || value === null || value === '') return t('ops.value.empty')
   switch (field.type) {
     case 'text': case 'longtext': case 'slug': return textIn(value, locale) || t('ops.value.empty')
-    case 'money': return formatMoney({ amount: (value as { amount: number }).amount, currency: field.currency ?? words.currency }, locale)
+    // Money, number and day follow the Studio's language (`format`); only a text keeps the site's `locale`.
+    case 'money': return moneyText((value as { amount: number }).amount, field.currency ?? words.currency, format)
     case 'boolean': return value ? t('ops.value.yes') : t('ops.value.no')
     case 'date': return formatDay(String(value), format)
     case 'time': return String(value)

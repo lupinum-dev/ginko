@@ -40,7 +40,6 @@ import { rowView } from '../utils/rowView'
 import EntryFields from './EntryFields.vue'
 import { groupFields, type FieldGroup } from '../utils/groups'
 import { refDebounced, useElementSize, useMediaQuery } from '@vueuse/core'
-import { useId } from 'vue'
 import { useBottomBar } from '../composables/useBottomBar'
 import { siteOrigin } from '../utils/origin'
 import { provideSiteRefs } from '../composables/useSiteRefs'
@@ -233,7 +232,9 @@ function sourceText(path: string): string {
   return typeof text === 'string' ? text : ''
 }
 
-// The link opens the local site on a local platform; the browser decides, so only after mount (no hydration mismatch).
+// The links open the local site on a local platform (the platform's host decides, the same on server and client).
+const platformHost = useRequestURL().hostname
+// After mount: the server knows no screen width, so the website link of `onWebsite` waits for the browser.
 const mounted = ref(false)
 onMounted(() => { mounted.value = true })
 /** The entry's page in the open language: none while it is not translated there; a link only while the website shows it. */
@@ -241,7 +242,7 @@ function address() {
   if (!props.entry || props.brick.kind !== 'collection') return undefined
   const page = pageOf(props.schema, props.brickKey, props.brick, props.entry, locale.value, { released: !!props.site.release, today: todayIn(props.schema.timeZone) })
   if (!page) return undefined
-  return page.online && mounted.value ? { path: page.path, href: `${siteOrigin(props.site)}${page.path}` } : { path: page.path }
+  return page.online ? { path: page.path, href: `${siteOrigin(props.site, platformHost)}${page.path}` } : { path: page.path }
 }
 
 // A confirmed leaf whose row was removed meanwhile would make the save INVALID: drop it (Astra 11).
@@ -294,7 +295,8 @@ const title = computed(() => {
 })
 const savedOnce = ref(false)
 const formEl = ref<HTMLFormElement | null>(null)
-const formId = useId()
+// A fixed id: Vue's useId differs between server and client behind Nuxt's async layout (hydration warning). One editor per page.
+const formId = 'entry-editor-form'
 
 // Wide screens remember whether the preview was open (per browser; storage can be missing or refused). Phones start
 // closed: there the preview sits under the long form.
@@ -403,7 +405,7 @@ const onWebsite = computed(() => {
   const path = own?.path ?? previewPageOf(props.schema, props.brickKey, locale.value)
   return wide.value
     ? { to: `/s/${props.site.slug}/website?path=${encodeURIComponent(path)}&locale=${locale.value}&entry=${props.brick.kind === 'single' ? props.brickKey : e._id}` }
-    : { href: `${siteOrigin(props.site)}${path}` }
+    : { href: `${siteOrigin(props.site, platformHost)}${path}` }
 })
 const statusVariant = computed(() => status.value?.tone ?? 'soft')
 /** The right column's status card: online, unpublished changes, draft or scheduled; a new entry starts as a draft. */

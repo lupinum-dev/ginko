@@ -4,6 +4,7 @@
 // So every test gets them registered here. They are registered, not stubbed: a test that registers the real component
 // (`global.components`) or stubs it (`global.stubs`) still wins. Each one renders its slot, so no text a test reads is lost.
 import { config } from '@vue/test-utils'
+import { vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 
 /** NuxtLink as an anchor that keeps `to` (as the tests' own NuxtLink stubs do). */
@@ -30,3 +31,6 @@ config.global.components = {
   ClientOnly,
   ...Object.fromEntries(siblings.map((name) => [name, sibling(name)])),
 }
+
+// Nuxt's `useRequestURL`: the platform's own host, which a test mounts on as the browser's (jsdom's localhost).
+vi.stubGlobal('useRequestURL', () => new URL(window.location.href))

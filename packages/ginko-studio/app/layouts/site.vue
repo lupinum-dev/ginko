@@ -74,10 +74,9 @@ onMounted(() => { switching.value = false; checkUnsaved() })
 const notLoaded = computed(() => !!error.value && !data.value && !signedOut.value && !noAccess.value)
 // `force`: a second try within Nuxt's 10 s guard must reload too.
 const reload = () => reloadNuxtApp({ force: true })
-// "Seite ansehen" opens the local site on a local platform; the browser decides, so after mount (no hydration mismatch).
-const mounted = ref(false)
-onMounted(() => { mounted.value = true })
-const viewUrl = computed(() => data.value && (mounted.value ? siteOrigin(data.value.site) : data.value.site.url))
+// "Seite ansehen" opens the local site on a local platform; the platform's host decides, the same on server and client.
+const platformHost = useRequestURL().hostname
+const viewUrl = computed(() => data.value && siteOrigin(data.value.site, platformHost))
 const manager = computed(() => data.value?.role === 'owner' || data.value?.role === 'admin')
 // How many requests wait for this person's yes (UI.md 10.2); the server decides who may decide. Hidden at zero, so a
 // solo owner sees nothing new. Read once the site is known, as before: the server render does not know the person.

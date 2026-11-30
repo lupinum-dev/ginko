@@ -120,7 +120,12 @@ type Check = [path: string, expect: RegExp | ((body: string) => string | undefin
  * composables, not `any`) and, for a create-ginko site, the packaged `ginko check`. */
 async function checkSite(siteDir: string, checks: Check[], { ginkoCheck = true } = {}): Promise<string[]> {
   for (const [name, cmd] of [['npm install', 'npm install --no-audit --no-fund --loglevel=error'], ['nuxt build', 'npx nuxt build']] as const) {
-    const failed = await step(siteDir, name, cmd)
+    let failed = await step(siteDir, name, cmd)
+    // A known flake of rolldown in the Nuxt 5 nightly (1 of 3 builds on 30 Nov 2026): one more build, and only for it.
+    if (failed.some((line) => line.includes('Unable to get file name for unknown file'))) {
+      console.log(`${siteDir} ${name}: rolldown said "Unable to get file name for unknown file"; building once more`)
+      failed = await step(siteDir, name, cmd)
+    }
     if (failed.length) return failed
   }
   return [

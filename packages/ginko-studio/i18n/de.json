@@ -158,6 +158,7 @@
     "twin": "„{title}“ gibt es schon. Speichern legt einen zweiten Eintrag an.",
     "saveContinues": "Speichern läuft weiter. Ohne Verbindung wird es übernommen, sobald sie wieder da ist.",
     "notSaved": "Nicht gespeichert: {reason}",
+    "fieldOutside": "„{field}“ muss zuerst korrigiert werden. Das geht unter „{all}“.",
     "notSavedReopen": "Nicht gespeichert. Bitte die Aufgabe noch einmal öffnen.",
     "readOnly": "Diesen Eintrag kannst du nicht ändern. Deine Rechte in „{area}“: {tasks}. Muss hier etwas geändert werden, frag die Person, die dich eingeladen hat.",
     "readOnlyOthers": "Diesen Eintrag kannst du nicht ändern: Hier änderst du nur Einträge, die du selbst angelegt hast. Muss hier etwas geändert werden, frag die Person, die dich eingeladen hat.",
@@ -335,7 +336,7 @@
     "stopped": "Die geplante Änderung für {day} wurde nicht übernommen: {changes}.",
     "stoppedYearly": "Die jährliche Änderung für {day} bis {until} wurde nicht übernommen: {changes}. Sie kommt nicht von selbst wieder: Wähle die Tage neu („Tage ändern“) oder hebe sie auf.",
     "changedSince": "Seit der Planung geändert: {fields}. Ab dem geplanten Tag gilt trotzdem der geplante Wert.",
-    "cancel": "Änderung aufheben",
+    "cancel": "Aufheben",
     "cancelQuestion": "Diese geplante Änderung aufheben? Das lässt sich nicht rückgängig machen.",
     "keep": "Behalten",
     "changeDay": "Tag ändern",
@@ -345,7 +346,6 @@
     "notADate": "Das ist kein Datum. Bitte wähle einen Tag oder leere das Feld.",
     "nothingChanged": "Es ist noch nichts geändert. Ändere zuerst einen Wert.",
     "secondChange": "Die geplante Änderung ab {day} bleibt bestehen. Das hier wird eine zweite Änderung.",
-    "cancelled": "Geplante Änderung aufgehoben.",
     "moved": "Die Änderung gilt jetzt ab {day}.",
     "until": "Gilt bis",
     "untilBeforeFrom": "„Gilt bis“ muss am oder nach „Gilt ab“ liegen.",
@@ -666,6 +666,7 @@
       "openInvites": "Offene Einladungen",
       "validUntil": "gültig bis {date}",
       "revokeInvite": "Einladung zurücknehmen",
+      "resendInvite": "Erneut senden",
       "inviteRevoked": "Einladung an {email} zurückgenommen.",
       "invite": "Einladen",
       "role": "Rolle",
@@ -674,6 +675,7 @@
       },
       "sendInvite": "Einladung senden",
       "inviteSent": "Einladung an {email} gesendet.",
+      "inviteResent": "Einladung erneut gesendet.",
       "keysOfMember": "Schlüssel, die {email} erstellt hat ({count})",
       "keysStay": "Diese Schlüssel gehören zur Seite und funktionieren weiter, bis du sie widerrufst. Wird ein Schlüssel noch gebraucht, zum Beispiel für die automatische Veröffentlichung, lass ihn bestehen."
     },
@@ -1150,6 +1152,9 @@
     "removedNamed": "„{title}“ liegt jetzt im Papierkorb.",
     "removedLiveHint": "In etwa einer Minute nicht mehr auf der Website.",
     "restored": "Wiederhergestellt.",
+    "restoredDraft": "Wiederhergestellt als Entwurf.",
+    "restoredLive": "Wiederhergestellt und online.",
+    "restoredEnded": "Wiederhergestellt. Die Website zeigt es nicht: Sein Zeitraum ist vorbei.",
     "entryGone": "Dieser Eintrag wurde inzwischen entfernt.",
     "leaveConfirm": "Deine Änderungen sind noch nicht gespeichert. Trotzdem weggehen?",
     "value": {
@@ -1252,6 +1257,10 @@
       "sortDefault": "Standardreihenfolge",
       "sortAsc": "{field}, A bis Z",
       "sortDesc": "{field}, Z bis A",
+      "sortDateAsc": "{field}, früheste zuerst",
+      "sortDateDesc": "{field}, späteste zuerst",
+      "sortNumberAsc": "{field}, niedrigste zuerst",
+      "sortNumberDesc": "{field}, höchste zuerst",
       "save": "Ansicht speichern …",
       "saveTitle": "Diese Ansicht speichern",
       "saveHelp": "Speichert die aktuelle Suche und Sortierung nur für dich.",
@@ -1267,7 +1276,9 @@
     "loadMore": "Mehr anzeigen",
     "retry": "Erneut versuchen",
     "loadFailed": "Das ließ sich nicht laden. Bitte lade die Seite neu.",
-    "notLoaded": "Das ließ sich nicht laden."
+    "notLoaded": "Das ließ sich nicht laden.",
+    "contentFailed": "Die Inhalte konnten nicht geladen werden.",
+    "reloadPage": "Seite neu laden"
   },
   "files": {
     "title": "Dateien",
@@ -1590,6 +1601,7 @@
     "phone": "Die Website-Ansicht braucht einen breiteren Bildschirm.",
     "show": "Auf der Website zeigen",
     "edit": "Bearbeiten",
-    "openPublic": "Website öffnen"
+    "openPublic": "Website öffnen",
+    "lift": "{task}: aufheben"
   }
 }

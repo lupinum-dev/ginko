@@ -200,6 +200,20 @@ describe('the runs (start and end)', () => {
     expect((await s.history(s.saibling)).at(-1)).toMatchObject({ kind: 'datedEnded', actor: 'system', msg: { key: 'history.datedEnded' } })
   })
 
+  // Wrong behaviour caught: a start run that came after the last day wrote "ended; the website shows the normal value
+  // again" for a change that never held, and a `datedEnded` line the Changes list counts as a change of the website.
+  it('a start run that comes after the last day writes one "never shown" line and no ended line', async () => {
+    const s = await untilSetup()
+    await s.offer(990, '2026-10-09', '2026-10-10')
+    const [row] = await s.dated(s.saibling)
+    vi.setSystemTime(at('2026-10-12') + 1000)
+    await s.t.mutation(internal.datedChanges.applyDue, { change: row!._id, from: '2026-10-09' })
+    expect(await s.dated(s.saibling)).toEqual([])
+    const lines = (await s.history(s.saibling)).filter((c) => c.actor === 'system')
+    expect(lines.map((c) => [c.kind, c.msg?.key])).toEqual([['datedMissed', 'history.datedMissed']])
+    expect(await s.t.run((ctx) => ctx.db.query('outbox').collect())).toEqual([])
+  })
+
   // Row "start run fails its checks" and number 4. Wrong behaviour caught: an offer that fails its checks shows anyway,
   // or fails silently.
   it('a start run that fails stops the row with its reason and a mail; the row shows on no day', async () => {

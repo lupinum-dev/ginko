@@ -158,6 +158,7 @@
     "twin": "“{title}” ya existe. Al guardar se crea una segunda entrada.",
     "saveContinues": "Todavía guardando. Si no tienes conexión, se guardará en cuanto vuelva.",
     "notSaved": "Sin guardar: {reason}",
+    "fieldOutside": "«{field}» hay que corregirlo primero. Puedes hacerlo en «{all}».",
     "notSavedReopen": "Sin guardar. Abre la tarea de nuevo.",
     "readOnly": "No puedes cambiar esta entrada. Tus permisos en “{area}”: {tasks}. Si hay que cambiar algo aquí, pregunta a la persona que te invitó.",
     "readOnlyOthers": "No puedes cambiar esta entrada: aquí solo cambias las entradas que añadiste tú. Si hay que cambiar algo aquí, pregunta a la persona que te invitó.",
@@ -333,10 +334,10 @@
     "sentFrom": "Enviado a revisión. Planificado desde el {day}.",
     "waiting": "Desde el {day}: {changes}.",
     "stopped": "El cambio planificado para el {day} no se aplicó: {changes}.",
-    "stoppedYearly": "El cambio anual del {day} al {until} no se aplicó: {changes}. No vuelve por sí solo: elige los días de nuevo («Cambiar días») o anúlalo.",
+    "stoppedYearly": "El cambio anual del {day} al {until} no se aplicó: {changes}. No vuelve por sí solo: elige los días de nuevo («Cambiar días») o retíralo.",
     "changedSince": "Cambiado desde que se planificó: {fields}. Desde el día planificado se aplica igualmente el valor planificado.",
-    "cancel": "Anular cambio",
-    "cancelQuestion": "¿Anular este cambio planificado? No se puede deshacer.",
+    "cancel": "Retirar",
+    "cancelQuestion": "¿Retirar este cambio planificado? No se puede deshacer.",
     "keep": "Mantener",
     "changeDay": "Cambiar día",
     "edit": "Editar",
@@ -345,7 +346,6 @@
     "notADate": "Esto no es una fecha. Elige un día o vacía el campo.",
     "nothingChanged": "Todavía no has cambiado nada. Cambia primero un valor.",
     "secondChange": "El cambio planificado desde el {day} se mantiene. Esto será un segundo cambio.",
-    "cancelled": "Cambio planificado anulado.",
     "moved": "El cambio empieza ahora el {day}.",
     "until": "Válido hasta",
     "untilBeforeFrom": "«Válido hasta» debe ser el mismo día o después de «Válido desde».",
@@ -403,7 +403,7 @@
     "holdingNamed": "{name}: hasta el {until} la web muestra: {changes} (si no, {normal})",
     "holdingPlainNamed": "{name}: hasta el {until} la web muestra: {changes}",
     "comesBack": "{text}. Vuelve cada año.",
-    "cancelYearlyQuestion": "¿Anular este cambio? Entonces tampoco volverá el próximo año.",
+    "cancelYearlyQuestion": "¿Retirar este cambio? Entonces tampoco volverá el próximo año.",
     "publishYearlyOn": "Publicar cada año el {day}",
     "reviewYearlyOn": "Enviar a revisión, cada año el {day}",
     "waitingOn": "El {day}: {changes}",
@@ -666,6 +666,7 @@
       "openInvites": "Invitaciones abiertas",
       "validUntil": "válida hasta {date}",
       "revokeInvite": "Revocar",
+      "resendInvite": "Volver a enviar",
       "inviteRevoked": "Invitación a {email} revocada.",
       "invite": "Invitar",
       "role": "Rol",
@@ -674,6 +675,7 @@
       },
       "sendInvite": "Enviar invitación",
       "inviteSent": "Invitación enviada a {email}.",
+      "inviteResent": "Invitación reenviada.",
       "keysOfMember": "Claves que creó {email} ({count})",
       "keysStay": "Estas claves pertenecen al sitio y siguen funcionando hasta que las revoques. Si una clave aún se necesita, por ejemplo para la publicación automática, consérvala."
     },
@@ -1150,6 +1152,9 @@
     "removedNamed": "“{title}” está ahora en la papelera.",
     "removedLiveHint": "Dejará de estar en el sitio web en aproximadamente un minuto.",
     "restored": "Restaurado.",
+    "restoredDraft": "Restaurado como borrador.",
+    "restoredLive": "Restaurado y en línea.",
+    "restoredEnded": "Restaurado. El sitio web no lo muestra: su período ya terminó.",
     "entryGone": "Esta entrada se eliminó mientras tanto.",
     "leaveConfirm": "Tus cambios aún no están guardados. ¿Salir de todos modos?",
     "value": {
@@ -1252,6 +1257,10 @@
       "sortDefault": "Orden predeterminado",
       "sortAsc": "{field}, de A a Z",
       "sortDesc": "{field}, de Z a A",
+      "sortDateAsc": "{field}, primero las más antiguas",
+      "sortDateDesc": "{field}, primero las más recientes",
+      "sortNumberAsc": "{field}, de menor a mayor",
+      "sortNumberDesc": "{field}, de mayor a menor",
       "save": "Guardar vista…",
       "saveTitle": "Guardar esta vista",
       "saveHelp": "Guarda la búsqueda y el orden actuales solo para ti.",
@@ -1267,7 +1276,9 @@
     "loadMore": "Mostrar más",
     "retry": "Reintentar",
     "loadFailed": "No se pudo cargar. Vuelve a cargar la página.",
-    "notLoaded": "No se pudo cargar."
+    "notLoaded": "No se pudo cargar.",
+    "contentFailed": "No se pudo cargar el contenido.",
+    "reloadPage": "Volver a cargar la página"
   },
   "files": {
     "title": "Archivos",
@@ -1590,6 +1601,7 @@
     "phone": "La vista del sitio web necesita una pantalla más ancha.",
     "show": "Mostrar en el sitio web",
     "edit": "Editar",
-    "openPublic": "Abrir el sitio web"
+    "openPublic": "Abrir el sitio web",
+    "lift": "Retirar: {task}"
   }
 }

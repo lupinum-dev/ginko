@@ -468,11 +468,12 @@ export async function writeDated(ctx: MutationCtx, actor: Actor, entry: Doc<'ent
     if (plan.same) {
       id = plan.same._id
       // Someone else saves into a waiting row, or restarts a stopped one and keeps fields of it: it now holds values of
-      // several people (H2, I2); a patch keeps a set flag.
+      // several people (H2, I2); a patch keeps a set flag. A save that gives every field of the row anew leaves none of
+      // the old values and the saver is `by`: the row is theirs alone again, so the mark goes.
       const keepsOld = Object.keys(plan.same.fields).some((root) => !plan.roots.includes(root) && Object.hasOwn(plan.fields, root))
-      const shared = plan.same.by !== actor.user.id && (!plan.same.stopped || keepsOld)
+      const mark = !keepsOld ? { shared: undefined } : plan.same.by !== actor.user.id ? { shared: true as const } : {}
       // The save says yearly and the name anew: one it leaves out goes.
-      await ctx.db.patch(id, { yearly: undefined, name: undefined, ...row, from: plan.from, stopped: undefined, ...(shared ? { shared: true as const } : {}) })
+      await ctx.db.patch(id, { yearly: undefined, name: undefined, ...row, from: plan.from, stopped: undefined, ...mark })
       // New days move its run (a waiting exception moved, the end of a holding one, yearly switched); a restarted
       // (stopped) row gets its run again.
       if (!plan.same.job || plan.same.from !== plan.from || plan.same.until !== plan.until || plan.same.yearly !== plan.yearly || (holding !== undefined && plan.same.holds === undefined)) {

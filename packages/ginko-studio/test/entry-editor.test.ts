@@ -810,7 +810,7 @@ test('a field a holding offer covers says what the website shows until when, rea
     await flushPromises()
     const hint = wrapper.get('[data-test="covered-hint"]')
     const short = new Intl.DateTimeFormat('de-AT', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${until}T12:00:00Z`)) // 2099: not this year (R12)
-    expect([hint.text().replace(/\s/g, ' '), wrapper.get('#f-price').attributes('aria-describedby')?.split(' ')]).toEqual([`Die Website zeigt bis ${short} 9,90 €.`, expect.arrayContaining([hint.attributes('id')])])
+    expect([hint.text().replace(/\s/g, ' '), wrapper.get('#f-price').attributes('aria-describedby')?.split(' ')]).toEqual([`Die Website zeigt bis ${short} € 9,90.`, expect.arrayContaining([hint.attributes('id')])])
     wrapper.unmount()
   } finally {
     vi.stubGlobal('useConvexQuery', () => ({ data: ref(undefined), error: ref(undefined) }))

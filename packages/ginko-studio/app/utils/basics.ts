@@ -22,3 +22,8 @@ const SORTABLE = new Set(['text', 'number', 'date', 'daterange', 'money'])
 export function sortableFields(brick: Brick): [string, Brick['fields'][string]][] {
   return ordered(brick.fields).filter(([, field]) => !field.retired && SORTABLE.has(field.type))
 }
+
+/** The prefix of the sort words of a field type (`basics.views.<prefix>Asc` / `Desc`): text A to Z, days earliest first, amounts lowest first. */
+export function sortWords(type: string): 'sort' | 'sortDate' | 'sortNumber' {
+  return type === 'date' || type === 'daterange' ? 'sortDate' : type === 'number' || type === 'money' ? 'sortNumber' : 'sort'
+}

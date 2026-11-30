@@ -31,8 +31,8 @@ const diff: DiffField[] = [
 describe('ChangeDiff', () => {
   test('a price shows Vorher and Nachher; a long text shows only the changed paragraphs with − and +', () => {
     const text = mount(ChangeDiff, { props: { diff, fields, locale: 'de' } }).text()
-    expect(text).toMatch(/Vorher\s*8,50/)
-    expect(text).toMatch(/Nachher\s*9,20/)
+    expect(text).toMatch(/Vorher\s*€\s*8,50/)
+    expect(text).toMatch(/Nachher\s*€\s*9,20/)
     expect(text).toContain('− Mit Salat.')
     expect(text).toContain('+ Mit Salat und Brot.')
     expect(text).not.toContain('Hausgemacht')
@@ -92,8 +92,8 @@ describe('ChangeDiff', () => {
   // Slice 4, R3. Wrong behaviour caught: the owner says yes to a lunch week and sees only the German dishes, while the
   // yes puts the English ones online too; or a list in the main language alone gets a needless tag.
   test.each([
-    ['German and English', { de: 'Gulaschsuppe', en: 'Goulash soup' }, /^Tage\s*DE\s*\+ Gulaschsuppe\s*Preis: 10,90\s*€\s*EN\s*\+ Goulash soup\s*Preis: 10,90\s*€$/],
-    ['German only', { de: 'Gulaschsuppe' }, /^Tage\s*\+ Gulaschsuppe\s*Preis: 10,90\s*€$/],
+    ['German and English', { de: 'Gulaschsuppe', en: 'Goulash soup' }, /^Tage\s*DE\s*\+ Gulaschsuppe\s*Preis: €\s*10,90\s*EN\s*\+ Goulash soup\s*Preis: €\s*10,90$/],
+    ['German only', { de: 'Gulaschsuppe' }, /^Tage\s*\+ Gulaschsuppe\s*Preis: €\s*10,90$/],
   ])('a list with text in %s shows its rows once per language that has text, tagged, the main one first', (_, dish, expected) => {
     const week = { days: { type: 'list', label: 'Tage', itemLabel: 'Tag', max: 5, of: { dish: { pos: 0, type: 'text', label: 'Gericht' }, price: { pos: 1, type: 'money', label: 'Preis', currency: 'EUR' } } } } as never
     const rows: DiffField[] = [{ field: 'days', label: 'Tage', kind: 'list', before: null, after: null, rows: [{ id: 'a', change: 'added', before: null, after: { _id: 'a', dish, price: { amount: 1090 } } }] }]

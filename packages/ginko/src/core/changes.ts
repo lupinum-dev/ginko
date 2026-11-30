@@ -48,7 +48,7 @@ export const MAX_DATED = 20
 const byDay = (a: Change, b: Change) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)
 
 /** A change with an end. */
-export const isException = (change: Change): change is Change & { until: Day } => change.until !== undefined
+export const isException = <C extends Pick<Change, 'until'>>(change: C): change is C & { until: Day } => change.until !== undefined
 
 const isLeap = (year: number) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
 /** The first day of `year` on or after month and day `md` (`MM-DD`): 29 February is 1 March in a year without it. */
@@ -132,9 +132,9 @@ export function startTie<C extends Change>(change: Change & { until: Day }, othe
 
 /**
  * The exceptions that hold on `day`, each with the days of the time that holds, in the order of those times' starts
- * (the last one wins where they overlap).
+ * (the last one wins where they overlap). Also for the changes of a bundle as rules (`shownBundle`).
  */
-export function holdingOn(changes: readonly Change[] | undefined, day: Day): { change: Change & { until: Day }; time: Time }[] {
+export function holdingOn<C extends Omit<Change, 'set'>>(changes: readonly C[] | undefined, day: Day): { change: C & { until: Day }; time: Time }[] {
   return (changes ?? []).filter(isException).flatMap((change) => {
     const time = occurrence(change, day)
     return time && time.from <= day ? [{ change, time }] : []
@@ -187,7 +187,7 @@ export interface ChangeTime { from: Day; until?: Day; name?: string; yearly?: tr
 export interface DatedItem { data: object; upcoming?: readonly Upcoming[]; holding?: readonly Holding[] }
 
 /** The days of a change of the bundle as a rule: a yearly one that names 29 February gets that day back (`leapDay`). */
-function ruleDays(time: { from: Day; until?: Day; yearly?: true; leapDay?: 'from' | 'until' }): { from: Day; until?: Day } {
+export function ruleDays(time: { from: Day; until?: Day; yearly?: true; leapDay?: 'from' | 'until' }): { from: Day; until?: Day } {
   const leap = (day: Day) => `${day.slice(0, 4)}-02-29`
   return {
     from: time.leapDay === 'from' ? leap(time.from) : time.from,
@@ -200,9 +200,12 @@ function ruleDays(time: { from: Day; until?: Day; yearly?: true; leapDay?: 'from
  * bundle's day cover put back (`holding[].normal`), then every change for good of `upcoming` whose day is at or before
  * `day` in the order of their days, then the changes with an end whose time covers `day` (`occurrence`; the later start
  * wins). The order of `dataOn`, on what a page has: only the fields of the brick's `timeline.public` can differ from the
- * bundle's day. `by` names, per field a change gives on `day`, the time of that change. For a day before the bundle's
- * day it does not know a change that already ended or a change for good that already came (the server wrote it into
- * the entry). A cleared field (`null`) is left out, as in `data`.
+ * bundle's day. `by` names, per field a change gives on `day`, the time of that change. A cleared field (`null`) is left
+ * out, as in `data`.
+ *
+ * The limit: it answers the item's own day and later days. A day before cannot take back a change for good that
+ * already came, nor know a change that already ended: the server wrote the first into the entry, so `data` holds its
+ * value. A bundle built on the start day of a change for good gives the new value for the day before it too.
  */
 export function valuesOn<I extends DatedItem>(item: I, day: Day): { data: I['data']; by: Record<string, ChangeTime> } {
   const data: Record<string, unknown> = { ...(item.data as Record<string, unknown>) }
@@ -233,7 +236,7 @@ export function valuesOn<I extends DatedItem>(item: I, day: Day): { data: I['dat
  * The changes whose next start is still ahead of `day`, each with the days of that time (an exception) or its day, in
  * the order of those starts. A yearly change that does not hold waits for its next time.
  */
-export function waitingChanges(changes: readonly Change[] | undefined, day: Day): { change: Change; from: Day; until?: Day }[] {
+export function waitingChanges<C extends Omit<Change, 'set'>>(changes: readonly C[] | undefined, day: Day): { change: C; from: Day; until?: Day }[] {
   return (changes ?? []).flatMap((change) => {
     const time = isException(change) ? occurrence(change, day) : { from: change.from }
     return time && time.from > day ? [{ change, ...time }] : []
@@ -305,7 +308,8 @@ export type ChangeIssue = Issue & { change: number; from?: Day }
  * changes the fields of day k (a rule across fields counts when the day sets one of its fields), and the errors of a
  * strict check of S_k that S_(k-1) did not have (a required field that a change shows through its `showWhen`). A
  * problem the entry already had elsewhere is not the change's. Each problem goes to the change of that day that sets
- * its field, else to the day's last change, once per path and code. `data` is the entry's stored data; `options` are
+ * its field, else (a value an end gave back) to the change that set that value, else to the day's last change, once per
+ * path and code. `data` is the entry's stored data; `options` are
  * passed to `validate` (references, files). Only errors.
  */
 export async function changeIssues(schema: Schema, brickKey: string, data: Record<string, Json>, changes: unknown, options: Omit<ValidateOptions, 'mode' | 'changed'> = {}): Promise<ChangeIssue[]> {
@@ -420,10 +424,11 @@ export async function changeIssues(schema: Schema, brickKey: string, data: Recor
       taken.add(keyOf(problem))
       const root = problem.path.split('.')[0]!
       const sets = (g: { change: Change }) => Object.hasOwn(g.change.set, root)
-      // The change of the day that sets the field; else after an end the normal change that set it, or the exception
-      // that ended; else the day's last change.
+      // The change of the day that sets the field; else, when an exception that ended set it, the end gave the normal value
+      // back: the normal change that set it, or the exception that ended; else the day's last change.
       const normal = good.filter((g) => !g.change.until && g.change.from <= day && sets(g)).at(-1)
-      const owner = ofDay.find(sets) ?? ofDay.at(-1) ?? normal ?? ended.find(sets) ?? ended.at(-1)!
+      const back = ended.some(sets)
+      const owner = ofDay.find(sets) ?? (back ? normal ?? ended.find(sets) : undefined) ?? ofDay.at(-1) ?? normal ?? ended.find(sets) ?? ended.at(-1)!
       out.push({ path: problem.path, code: problem.code, change: owner.index, from: day, ...msg('issues.changeValue', { day, problem: bare(problem) }) })
     }
     known = new Set(errors.map(keyOf))

@@ -367,6 +367,18 @@ describe('changeIssues with exceptions', () => {
     expect(await codes(changes)).toEqual(expected)
   })
 
+  // Wrong behaviour caught: an offer ends on the day another change starts, and the normal price it covered (cleared by an
+  // earlier change) comes back and breaks the entry; the issue went to the change that starts that day, which sets no
+  // price, instead of the one that cleared it.
+  it('a value that comes back at an end is blamed on the change that set it, not on one that starts that day', async () => {
+    const issues = await changeIssues(schema(), 'dishes', dish, [
+      { from: '2026-11-10', set: { price: null } },
+      { from: '2026-12-01', set: { note: de('neu') } },
+      { from: '2026-11-01', until: '2026-11-30', set: { price: money(990) } },
+    ])
+    expect(issues.map((i) => [i.change, i.path, i.code, i.from])).toEqual([[0, 'price', 'REQUIRED', '2026-12-01']])
+  })
+
   it('a problem of an exception is named with its first day', async () => {
     const [issue] = await changeIssues(schema(), 'dishes', dish, [{ from: '2026-11-01', until: '2026-11-30', set: { price: null } }])
     expect([issue?.from, issue?.message]).toEqual(['2026-11-01', 'Änderung ab 2026-11-01: „Preis“ fehlt.'])

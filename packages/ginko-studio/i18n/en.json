@@ -158,6 +158,7 @@
     "twin": "“{title}” already exists. Saving creates a second one.",
     "saveContinues": "Still saving. If you are offline, it is saved as soon as the connection is back.",
     "notSaved": "Not saved: {reason}",
+    "fieldOutside": "“{field}” has to be corrected first. You can do that under “{all}”.",
     "notSavedReopen": "Not saved. Please open the task again.",
     "readOnly": "You cannot change this entry. Your rights in “{area}”: {tasks}. If something here needs changing, ask the person who invited you.",
     "readOnlyOthers": "You cannot change this entry: here you only change entries you added yourself. If something here needs changing, ask the person who invited you.",
@@ -333,10 +334,10 @@
     "sentFrom": "Sent for review. Planned from {day}.",
     "waiting": "From {day}: {changes}.",
     "stopped": "The planned change for {day} did not take effect: {changes}.",
-    "stoppedYearly": "The yearly change for {day} to {until} was not applied: {changes}. It does not come back by itself: choose the days again (“Change days”) or cancel it.",
+    "stoppedYearly": "The yearly change for {day} to {until} was not applied: {changes}. It does not come back by itself: choose the days again (“Change days”) or take it back.",
     "changedSince": "Changed since it was planned: {fields}. From the planned day, the planned value still applies.",
-    "cancel": "Cancel change",
-    "cancelQuestion": "Cancel this planned change? This cannot be undone.",
+    "cancel": "Take back",
+    "cancelQuestion": "Take back this planned change? This cannot be undone.",
     "keep": "Keep it",
     "changeDay": "Change day",
     "edit": "Edit",
@@ -345,7 +346,6 @@
     "notADate": "This is not a date. Choose a day or clear the field.",
     "nothingChanged": "Nothing is changed yet. Change a value first.",
     "secondChange": "The planned change from {day} stays. This will be a second change.",
-    "cancelled": "Planned change cancelled.",
     "moved": "The change now starts on {day}.",
     "until": "Ends on",
     "untilBeforeFrom": "“Ends on” must be on or after “Starts on”.",
@@ -403,7 +403,7 @@
     "holdingNamed": "{name}: until {until} the website shows: {changes} (otherwise {normal})",
     "holdingPlainNamed": "{name}: until {until} the website shows: {changes}",
     "comesBack": "{text}. Comes back every year.",
-    "cancelYearlyQuestion": "Cancel this change? It then does not come back next year either.",
+    "cancelYearlyQuestion": "Take back this change? It then does not come back next year either.",
     "publishYearlyOn": "Publish every year on {day}",
     "reviewYearlyOn": "Send for review, every year on {day}",
     "waitingOn": "On {day}: {changes}",
@@ -666,6 +666,7 @@
       "openInvites": "Open invitations",
       "validUntil": "valid until {date}",
       "revokeInvite": "Revoke",
+      "resendInvite": "Send again",
       "inviteRevoked": "Invitation to {email} revoked.",
       "invite": "Invite",
       "role": "Role",
@@ -674,6 +675,7 @@
       },
       "sendInvite": "Send invitation",
       "inviteSent": "Invitation sent to {email}.",
+      "inviteResent": "Invitation sent again.",
       "keysOfMember": "Keys {email} created ({count})",
       "keysStay": "These keys belong to the site and keep working until you revoke them. If a key is still needed, for example for automatic publishing, keep it."
     },
@@ -1150,6 +1152,9 @@
     "removedNamed": "“{title}” is now in the trash.",
     "removedLiveHint": "Off the website in about a minute.",
     "restored": "Restored.",
+    "restoredDraft": "Restored as a draft.",
+    "restoredLive": "Restored and online.",
+    "restoredEnded": "Restored. The website does not show it: its time is over.",
     "entryGone": "This entry was removed in the meantime.",
     "leaveConfirm": "Your changes are not saved yet. Leave anyway?",
     "value": {
@@ -1252,6 +1257,10 @@
       "sortDefault": "Default order",
       "sortAsc": "{field}, A to Z",
       "sortDesc": "{field}, Z to A",
+      "sortDateAsc": "{field}, earliest first",
+      "sortDateDesc": "{field}, latest first",
+      "sortNumberAsc": "{field}, lowest first",
+      "sortNumberDesc": "{field}, highest first",
       "save": "Save view…",
       "saveTitle": "Save this view",
       "saveHelp": "Saves the current search and sort for you only.",
@@ -1267,7 +1276,9 @@
     "loadMore": "Show more",
     "retry": "Try again",
     "loadFailed": "This could not be loaded. Please reload the page.",
-    "notLoaded": "This could not be loaded."
+    "notLoaded": "This could not be loaded.",
+    "contentFailed": "The content could not be loaded.",
+    "reloadPage": "Reload the page"
   },
   "files": {
     "title": "Files",
@@ -1590,6 +1601,7 @@
     "phone": "The website view needs a wider screen.",
     "show": "Show on the website",
     "edit": "Edit",
-    "openPublic": "Open website"
+    "openPublic": "Open website",
+    "lift": "Take back: {task}"
   }
 }

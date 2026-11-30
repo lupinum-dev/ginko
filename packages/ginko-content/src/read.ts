@@ -431,7 +431,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
   const warnings: ContentError[] = []
   const notes: ContentError[] = []
   const entries: Record<string, StoredEntry[]> = {}
-  // The build's day: a dated change in a file starts with the first build on or after its day (D120).
+  // The build's day: the values the bundle holds are those of this day (D120); pages read the day they are shown on through valuesOn.
   const today = now.slice(0, 10)
   let notedAhead = false
   const files: Record<string, FileInfo> = {}
@@ -709,13 +709,13 @@ export async function readContent(contentDir: string, publicDir: string, schema:
     /**
      * The warning for each field of a change without an end whose day has come (it would hide every later edit of the
      * field), the warning for an exception that ended (it changes nothing any more), and the note, once per site, that
-     * a change still ahead waits for a build (D122). An exception that holds is right where it is.
+     * a change still ahead is noted (D122; the page shows it on its day without a build, only a host's HTML cache can hold the old page until a rebuild). An exception that holds is right where it is.
      */
     function reportChanges(written: Record<string, unknown>[], changes: Change[], file: string, line: number | undefined) {
       const at = line !== undefined ? { line } : {}
       changes.forEach((change, i) => {
         if (change.from > today) {
-          if (!notedAhead) notes.push({ file, path: `$changes.${i}`, message: `A change from ${change.from} is still to come: a dated change in a file starts with the first build on or after its day. Build the site on that day, for example with a daily build.`, ...at })
+          if (!notedAhead) notes.push({ file, path: `$changes.${i}`, message: `A change from ${change.from} is still to come: a page shows the fields its brick names in timeline.public on that day without a build; other fields change with the first build on or after it. A host's HTML cache can hold the old page until it is rebuilt or revalidated.`, ...at })
           notedAhead = true
           return
         }

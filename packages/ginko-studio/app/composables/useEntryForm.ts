@@ -623,6 +623,7 @@ export function useEntryForm(o: EntryFormOptions) {
     writeLocalDraft(key, {
       v: 1, savedAt: Date.now(), baseRev: baseRev.value, locale: o.locale(), fields, brick: o.brickKey(), ...(title ? { title } : {}), ...(base ? { base } : {}),
       ...(from ? { from } : {}), ...(until ? { until } : {}), ...(o.yearly?.value ? { yearly: true as const } : {}), ...(name ? { name } : {}),
+      ...(o.draft ? { online: !o.draft() } : {}),
     })
   }
   // Typed back to what was there: the next write removes the copy (a save removes it at once, in write()).

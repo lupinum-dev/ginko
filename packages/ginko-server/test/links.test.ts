@@ -147,7 +147,7 @@ describe('links of a plan (D106)', () => {
   }
 
   // Wrong behaviour caught: a plan cannot link to an entry that goes online with it or before it, or it can link to
-  // one that comes later or never.
+  // one that comes later or never. The refusal says the draft is not online yet (`linkNotOnline`), not "leads nowhere".
   it.each([
     { name: 'planned for the same time', offset: 0, ok: true },
     { name: 'planned earlier', offset: -HOUR, ok: true },
@@ -157,7 +157,7 @@ describe('links of a plan (D106)', () => {
     const base = Date.now() + 2 * HOUR
     const s = await plannedPair(offset === undefined ? undefined : base + offset)
     if (ok) expect(await s.planA()).toMatchObject({ state: 'draft', publishAt: s.at })
-    else expect(await errorOf(s.planA())).toMatchObject({ code: 'INVALID', key: 'errors.linkBroken' })
+    else expect(await errorOf(s.planA())).toMatchObject({ code: 'INVALID', key: 'errors.linkNotOnline', params: { link: expect.stringMatching(/^\$events\./) } })
   })
 
   // Wrong behaviour caught: a planned draft took a new link to an entry that is not online by its time through a save,
@@ -176,7 +176,7 @@ describe('links of a plan (D106)', () => {
     await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: a.entry, lifeRev: 1, at })
     const linked = s.save(a.entry, 1, { description: { de: `[Ziel]($events.${slug.de})` } })
     if (ok) expect(await linked).toMatchObject({ entry: a.entry })
-    else expect(await errorOf(linked)).toMatchObject({ code: 'INVALID', key: 'errors.linkBroken' })
+    else expect(await errorOf(linked)).toMatchObject({ code: 'INVALID', key: 'errors.linkNotOnline' })
   })
 
   // Wrong behaviour caught: an undo of a planned draft brought back a link to an entry that is not online by its time,
@@ -188,7 +188,7 @@ describe('links of a plan (D106)', () => {
     const a = (await s.create(`[Ziel]($events.${slug.de})`)) as { entry: Id<'entries'> }
     const unlinked = (await s.save(a.entry, 1, { description: { de: 'Ohne Link' } })) as { change: string }
     await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: a.entry, lifeRev: 1, at: Date.now() + 2 * HOUR })
-    expect(await errorOf(s.as.owner.mutation(api.entries.undo, { site: 'restaurant', opId: opId(), change: unlinked.change }))).toMatchObject({ code: 'INVALID', key: 'errors.linkBroken' })
+    expect(await errorOf(s.as.owner.mutation(api.entries.undo, { site: 'restaurant', opId: opId(), change: unlinked.change }))).toMatchObject({ code: 'INVALID', key: 'errors.linkNotOnline' })
   })
 
   // The known edge, kept on purpose: A and B are due together, A's job runs first and counts B as online, then B
@@ -240,7 +240,10 @@ describe('restore from the trash (D109)', () => {
       })
     }
     const before = (await s.t.run((ctx) => ctx.db.get(s.site)))!.contentRev
-    await s.as.owner.mutation(api.entries.restore, { site: 'restaurant', opId: opId(), entry: a.entry, lifeRev: 2 })
+    const restored = await s.as.owner.mutation(api.entries.restore, { site: 'restaurant', opId: opId(), entry: a.entry, lifeRev: 2 })
+    // The answer says what the entry came back as, for the Studio's words ("Wiederhergestellt als Entwurf."). A removal
+    // takes the plan away, so nothing comes back planned.
+    expect(restored).toMatchObject({ state: state ?? 'online' })
     const row = (await s.t.run((ctx) => ctx.db.get(a.entry)))!
     const changes = await s.t.run((ctx) => ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', a.entry)).collect())
     const site = (await s.t.run((ctx) => ctx.db.get(s.site)))!

@@ -111,6 +111,7 @@
     "agentUndoNeedsReview": "Ce site fait relire les modifications de l’IA ; l’annulation n’est donc pas disponible. Utilisez ginko_revert pour demander la version précédente.",
     "proposalTooLarge": "Cette demande est trop volumineuse.",
     "tooManyOpenProposals": "{openMax} demandes attendent déjà un oui. Patientez jusqu’à ce que certaines aient reçu une réponse.",
+    "openProposalsTooLarge": "Les demandes ouvertes sont trop volumineuses ensemble. Patientez jusqu’à ce que certaines aient reçu une réponse.",
     "tooManyInvites": "Trop d’invitations en peu de temps : {max} par heure au maximum. Réessayez plus tard.",
     "tooManyUploads": "Vous avez importé beaucoup de fichiers en peu de temps. Réessayez plus tard.",
     "fileNoLongerAvailable": "Un fichier n’est plus disponible. Importez-le de nouveau.",
@@ -197,6 +198,7 @@
     "fileTypeNotAllowed": "Ce type de fichier n’est pas autorisé (autorisés : {allowed}).",
     "fileTooBig": "Le fichier est trop volumineux ({max, number} Mo au maximum).",
     "linkBroken": "Le lien « {link} » ne mène nulle part. Corrigez-le et enregistrez de nouveau.",
+    "linkNotOnline": "« {link} » mène à un brouillon qui n’est pas encore en ligne à ce moment-là. Publiez-le d’abord ou choisissez un moment plus tardif.",
     "lastOwnerCannotBeRemoved": "Le dernier propriétaire ne peut pas être retiré.",
     "lastOwnerOfSites": "Vous êtes le dernier propriétaire de {sites}. Ajoutez d’abord un autre propriétaire ou supprimez le site.",
     "deleteSiteConfirm": "Saisissez l’adresse du site pour confirmer.",
@@ -359,6 +361,7 @@
     "datedMovedYearly": "« {title} » : {what} vaut maintenant chaque année du {day, date, ::MMMMd} au {until, date, ::MMMMd}",
     "datedStarted": "« {title} » : {fields} s’applique maintenant jusqu’au {until, date, ::MMMMd}, comme prévu",
     "datedEnded": "« {title} » : modification temporaire ({fields}) du {day, date, ::MMMMd} au {until, date, ::MMMMd} terminée ; le site affiche à nouveau la valeur normale",
+    "datedMissed": "« {title} » : modification temporaire ({fields}) du {day, date, ::MMMMd} au {until, date, ::MMMMd} jamais affichée : sa période était déjà terminée",
     "datedEndedNow": "« {title} » : modification temporaire ({fields}) terminée plus tôt ; le site affiche à nouveau la valeur normale",
     "datedStartedYearly": "« {title} » : {what} s’applique maintenant jusqu’au {until, date, ::MMMMd}, comme chaque année",
     "datedEndedYearlyNow": "« {title} » : {what} annulé ; le site affiche à nouveau la valeur normale, et le changement ne revient plus chaque année",
@@ -402,7 +405,7 @@
     },
     "digest": {
       "subject": "{count, plural, one {À relire : # demande pour {site}} other {À relire : # demandes pour {site}}}",
-      "text": "Bonjour,\n\npour « {site} », {count, plural, one {# modification attend} other {# modifications attendent}} votre oui :\n\n{lines}\n\nÀ relire : {path}\n",
+      "text": "Bonjour,\n\npour « {site} », {count, plural, one {# demande attend} other {# demandes attendent}} votre oui :\n\n{lines}\n\nÀ relire : {path}\n",
       "someone": "Quelqu’un",
       "viaAi": "(via IA : {ai})",
       "viaAiUnnamed": "(via IA)"

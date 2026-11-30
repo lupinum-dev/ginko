@@ -153,6 +153,7 @@ function stoppedChangeId(row: object): string | undefined {
 provide(TODAY, reactive({
   slug: s.slug, main: s.main, isManager: s.isManager, today: s.today, timeZone: computed(() => s.schema.value?.timeZone ?? 'UTC'),
   removing, lifting, entriesOf, isTimed: areas.isTimed,
+  contentFailed: computed(() => !!areas.shownRead.error?.value && areas.shownRead.data.value === undefined),
   start, waits, withYes: s.withYes, asked: areas.askedToPublish, openRow, remove: removeEntry, lift, showExpired: areas.showExpired, expand: areas.expand,
 }))
 </script>

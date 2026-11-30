@@ -96,6 +96,9 @@ function choose(item: SlashItem | undefined) {
   if (!item) return
   chosen = item
   open.value = false
+  // The text takes the focus now: TipTap's own focus waits a frame and the menu's waits for its close animation, and
+  // keys typed meanwhile went into the menu's filter field.
+  if (item.id !== 'image') props.editor.view.focus()
   void runSlashItem(props.editor, item)
   emit('chosen', item)
 }

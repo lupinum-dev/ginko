@@ -178,12 +178,16 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
     return true
   }
 
-  /** True when the entry is back; false when the restore went to approval or failed (the message says which). */
+  /**
+   * True when the entry is back; false when the restore went to approval or failed (the message says which). The message
+   * says what it came back as (the server's `state`: draft, online, or ended); `draft` (a caller's own `label`) says only that label.
+   */
   async function restoreEntry(entry: string, lifeRev: number, task?: string, label = t('ops.restored'), draft = false) {
     try {
       const result = await restore.mutate({ site: site.value, opId: opId(), task, entry, lifeRev })
       if (isProposal(result)) { sentForApproval(); return false }
-      show(draft ? label : `${label} ${t('ops.liveHint')}`, { action: { label: t('ops.undo'), run: async () => { await removeEntry(entry, result.lifeRev, task, t('ops.removed'), draft) } } })
+      const text = result.state === 'draft' ? t('ops.restoredDraft') : result.state === 'ended' ? t('ops.restoredEnded') : t('ops.restoredLive')
+      show(draft ? label : text, { action: { label: t('ops.undo'), run: async () => { await removeEntry(entry, result.lifeRev, task, t('ops.removed'), draft) } } })
       return true
     } catch (error) {
       show(opErrorOf(error).message, { tone: 'err' })
@@ -223,10 +227,10 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
   /**
    * A change waiting for a later day (D131): `cancel` takes it out (the entry stays as it is, nothing goes offline),
    * `setDay` moves it to another day (a stopped one starts again). Throw OpError for the notice to show.
-   * `said`: what the toast says: a waiting change is cancelled, a today-only one that holds is taken back, a longer one
+   * `said`: what the toast says: a waiting or today-only one that holds is taken back, a longer one
    * that holds is ended now; `null` for none (the pick sheet shows the result itself, round Q-12).
    */
-  async function cancelChange(change: string, task?: string, said: 'cancelled' | 'taken' | 'ended' | null = 'cancelled') {
+  async function cancelChange(change: string, task?: string, said: 'taken' | 'ended' | null = 'taken') {
     try {
       await cancelDated.mutate({ site: site.value, opId: opId(), task, change })
       if (said) show(t(`dated.${said}`))
@@ -385,7 +389,7 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
             : args.until === undefined ? liveText({ from: args.from })
             : args.until !== args.from ? t('dated.liveFromUntil', { date: dayText(args.from), until: dayText(args.until) })
             : oneDay(args.from, args.timeZone) ? t('dated.liveToday') : t('dated.liveOn', { date: dayText(args.from) })
-          show(result.dated === null ? t('dated.cancelled') : `${t('ops.saved')} ${days}`)
+          show(result.dated === null ? t('dated.taken') : `${t('ops.saved')} ${days}`)
           return { proposal: undefined, rev: result.rev }
         }
         // A live entry keeps the save unpublished unless `publish`: the message says so, and there is nothing to undo on the website.

@@ -249,7 +249,7 @@ async function startException(ctx: MutationCtx, site: Doc<'sites'>, entry: Doc<'
   const today = todayIn(schema.timeZone)
   const { until } = time
   // Its days passed before it could start (the run came late): it ends without ever holding.
-  if (until < today) return await endException(ctx, site, entry, row, time)
+  if (until < today) return await endException(ctx, site, entry, row, time, true)
   const rows = await datedOf(ctx, entry._id)
   const others = rows.filter((r) => r._id !== row._id && isHolding(r))
   // An entry that is not online gets no exception (as a save refuses one, `exceptionOnlyOnline`): it would show unchecked the
@@ -318,9 +318,9 @@ export const endDue = internalMutation({
 /**
  * Ends the time `time` of an exception whose last day passed (called from its run), with a history line and a new
  * `contentRev`. A one-off row goes; a yearly row stays without `holds` and waits for the start run of its next time
- * (slice 4).
+ * (slice 4). `missed`: the start run came after the last day, so the change never held; its line says "never shown", not "ended".
  */
-async function endException(ctx: MutationCtx, site: Doc<'sites'>, entry: Doc<'entries'>, row: Dated, time: Time): Promise<null> {
+async function endException(ctx: MutationCtx, site: Doc<'sites'>, entry: Doc<'entries'>, row: Dated, time: Time, missed = false): Promise<null> {
   const schema = site.schema as Schema
   const title = entryLabel(schema, entry.brick, entry.data as Data)
   const fields = fieldNames(schema, entry.brick, Object.keys(row.fields))
@@ -333,10 +333,11 @@ async function endException(ctx: MutationCtx, site: Doc<'sites'>, entry: Doc<'en
     await dropDated(ctx, row, true)
     history = msg('history.datedEnded', { title, fields, day: dayStart(time.from, schema.timeZone), until: dayStart(time.until, schema.timeZone) })
   }
+  if (missed) history = msg('history.datedMissed', { title, fields: row.name ?? fields, day: dayStart(time.from, schema.timeZone), until: dayStart(time.until, schema.timeZone) })
   const contentRev = site.contentRev + 1
   await ctx.db.patch(site._id, { contentRev })
   await ctx.db.insert('changes', {
-    site: site._id, entry: entry._id, brick: entry.brick, ...SYSTEM, opId: `dated:${row._id}`, kind: 'datedEnded',
+    site: site._id, entry: entry._id, brick: entry.brick, ...SYSTEM, opId: `dated:${row._id}`, kind: missed ? 'datedMissed' : 'datedEnded',
     ...recorded(history, schema),
     ...(row.by ? { plannedBy: row.by } : {}), entryRev: entry.rev, contentRev, at: Date.now(),
   })

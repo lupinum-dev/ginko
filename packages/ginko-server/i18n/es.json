@@ -109,6 +109,7 @@
     "agentUndoNeedsReview": "Este sitio revisa los cambios de la IA, así que deshacer no está disponible. Usa ginko_revert para pedir la versión anterior.",
     "proposalTooLarge": "Esta solicitud es demasiado grande.",
     "tooManyOpenProposals": "Ya hay {openMax} solicitudes esperando un sí. Espera a que se respondan algunas.",
+    "openProposalsTooLarge": "Las solicitudes abiertas son demasiado grandes en conjunto. Espera a que se respondan algunas.",
     "tooManyInvites": "Demasiadas invitaciones en poco tiempo: como máximo {max} por hora. Vuelve a enviarla más tarde.",
     "tooManyUploads": "Has subido muchos archivos en poco tiempo. Inténtalo más tarde.",
     "fileNoLongerAvailable": "Un archivo ya no está disponible. Súbelo de nuevo.",
@@ -197,6 +198,7 @@
     "fileTypeNotAllowed": "Este tipo de archivo no está permitido (permitidos: {allowed}).",
     "fileTooBig": "El archivo es demasiado grande (máximo {max, number} MB).",
     "linkBroken": "El enlace “{link}” no lleva a ninguna parte. Corrígelo y guarda de nuevo.",
+    "linkNotOnline": "«{link}» lleva a un borrador que todavía no está en línea en ese momento. Publícalo primero o elige un momento posterior.",
     "lastOwnerCannotBeRemoved": "No se puede eliminar al último propietario.",
     "lastOwnerOfSites": "Eres el último propietario de {sites}. Añade primero otro propietario o elimina el sitio.",
     "deleteSiteConfirm": "Escribe la dirección del sitio para confirmar.",
@@ -359,6 +361,7 @@
     "datedMovedYearly": "“{title}”: {what} vale ahora cada año del {day, date, ::MMMMd} al {until, date, ::MMMMd}",
     "datedStarted": "“{title}”: {fields} vale ahora hasta el {until, date, ::MMMMd}, como estaba planificado",
     "datedEnded": "“{title}”: cambio temporal ({fields}) del {day, date, ::MMMMd} al {until, date, ::MMMMd} terminado; la web vuelve a mostrar el valor normal",
+    "datedMissed": "“{title}”: cambio temporal ({fields}) del {day, date, ::MMMMd} al {until, date, ::MMMMd} nunca se mostró: su periodo ya había terminado",
     "datedEndedNow": "“{title}”: cambio temporal ({fields}) terminado antes de tiempo; la web vuelve a mostrar el valor normal",
     "datedStartedYearly": "“{title}”: {what} vale ahora hasta el {until, date, ::MMMMd}, como cada año",
     "datedEndedYearlyNow": "“{title}”: {what} anulado; la web vuelve a mostrar el valor normal y el cambio ya no vuelve cada año",
@@ -402,7 +405,7 @@
     },
     "digest": {
       "subject": "{count, plural, one {Por revisar: # solicitud para {site}} other {Por revisar: # solicitudes para {site}}}",
-      "text": "Hola:\n\nen “{site}”, {count, plural, one {# cambio espera} other {# cambios esperan}} tu sí:\n\n{lines}\n\nRevisar: {path}\n",
+      "text": "Hola:\n\nen “{site}”, {count, plural, one {# solicitud espera} other {# solicitudes esperan}} tu sí:\n\n{lines}\n\nRevisar: {path}\n",
       "someone": "Alguien",
       "viaAi": "(vía IA: {ai})",
       "viaAiUnnamed": "(vía IA)"

@@ -6,7 +6,7 @@
      again). Neither can be undone, so the message after it offers no Rückgängig. An exception (slice 3) names both days;
      "Tage ändern" moves both while it waits and only its end while it holds, and a holding one ends with "Jetzt beenden"
      (asked first): the website shows the normal value again at once. A yearly one (slice 4) is removed for good with
-     "Änderung aufheben", also while it holds; its question says it does not come back next year. -->
+     "Aufheben", also while it holds; its question says it does not come back next year. -->
 <script setup lang="ts">
 import type { Brick, Currency, Label as LabelText } from '@lupinum/ginko'
 import { todayIn } from '@lupinum/ginko/internal'

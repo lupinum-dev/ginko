@@ -19,6 +19,11 @@ export const DIGEST_DELAY = 10 * 60 * 1000
 const PROPOSAL_BYTES = 900 * 1024
 /** Open proposals per site; more than this is a flood, not a review queue. */
 export const OPEN_MAX = 200
+/**
+ * The stored bytes of a site's open proposals together. Reads of them (`openCount`, the digest, this check) stay far
+ * below Convex's 16 MiB read limit however large single proposals are; over it a new one is refused as over `OPEN_MAX`.
+ */
+export const OPEN_BYTES = 6 * 1024 * 1024
 
 /**
  * Whether agent writes of this key are proposals: the key's own switch (D145, ruling 8; a new key has it on). A key
@@ -100,6 +105,9 @@ export async function refuseAgentUndo(ctx: QueryCtx, actor: Actor, entry: Pick<D
   if (effectiveReview(await ctx.db.get(actor.agentKey), actor.site)) fail('FORBIDDEN', 'errors.agentUndoNeedsReview')
 }
 
+/** The bytes a proposal row stores that grow with its content: the arguments, bases, both sides and its texts. */
+export const proposalBytes = (p: Pick<Doc<'proposals'>, 'args' | 'base' | 'before' | 'after' | 'sentence' | 'msg'>): number => byteSize([p.args, p.base, p.before, p.after, p.sentence, p.msg])
+
 export interface NewProposal extends Recorded {
   op: ProposalOp
   brick: string
@@ -121,6 +129,7 @@ export async function propose(ctx: MutationCtx, actor: Actor, p: NewProposal): P
   if (p.op === 'save' && p.entry) await withdrawReplaced(ctx, actor, p.entry, p.args)
   const open = await ctx.db.query('proposals').withIndex('by_site_status', (q) => q.eq('site', actor.site._id).eq('status', 'open')).take(OPEN_MAX)
   if (open.length >= OPEN_MAX) fail('INVALID', 'errors.tooManyOpenProposals', { openMax: OPEN_MAX })
+  if (open.reduce((sum, row) => sum + proposalBytes(row), proposalBytes(p)) > OPEN_BYTES) fail('INVALID', 'errors.openProposalsTooLarge')
   const proposal = await ctx.db.insert('proposals', {
     site: actor.site._id, op: p.op, brick: p.brick, ...(p.entry ? { entry: p.entry } : {}),
     args: p.args, base: p.base, ...(p.before === undefined ? {} : { before: p.before }), ...(p.after === undefined ? {} : { after: p.after }),

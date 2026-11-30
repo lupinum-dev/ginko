@@ -70,8 +70,8 @@ test.describe('Koch', () => {
     await page.goto('/s/restaurant/website?path=%2Fspeisekarte', { waitUntil: 'networkidle' })
     const site = frameOf(page)
     await expect(site.locator('li.dish[data-ginko-on]').first()).toBeVisible()
-    await expect(site.locator('footer[data-ginko]')).toHaveCount(1)
-    await expect(site.locator('footer[data-ginko-on]')).toHaveCount(0)
+    await expect(site.locator('footer [data-ginko]')).toHaveCount(2)
+    await expect(site.locator('footer [data-ginko-on]')).toHaveCount(0)
     await site.locator('li.dish', { hasText: 'Wiener Schnitzel vom Kalb' }).click()
     await expect(panelTasks(page)).toHaveText(['Gericht bearbeiten', 'Preis ändern', 'Gericht entfernen'])
 

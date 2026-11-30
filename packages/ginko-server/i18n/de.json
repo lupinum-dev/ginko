@@ -111,6 +111,7 @@
     "agentUndoNeedsReview": "Diese Website prüft Änderungen der KI, darum geht Rückgängig hier nicht. Frag mit ginko_revert die frühere Version an.",
     "proposalTooLarge": "Diese Anfrage ist zu groß.",
     "tooManyOpenProposals": "Es warten schon {openMax} Anfragen auf ein Ja. Bitte warte, bis einige beantwortet sind.",
+    "openProposalsTooLarge": "Die offenen Anfragen sind zusammen zu groß. Bitte warte, bis einige beantwortet sind.",
     "tooManyInvites": "Zu viele Einladungen in kurzer Zeit: höchstens {max} pro Stunde. Bitte später noch einmal senden.",
     "tooManyUploads": "Du hast in kurzer Zeit sehr viele Dateien hochgeladen. Versuche es später noch einmal.",
     "fileNoLongerAvailable": "Eine Datei ist nicht (mehr) verfügbar. Bitte neu hochladen.",
@@ -197,6 +198,7 @@
     "fileTypeNotAllowed": "Dieser Dateityp ist nicht erlaubt (erlaubt: {allowed}).",
     "fileTooBig": "Die Datei ist zu groß (höchstens {max, number} MB).",
     "linkBroken": "Der Link „{link}“ führt ins Leere. Bitte korrigieren und noch einmal speichern.",
+    "linkNotOnline": "„{link}“ führt zu einem Entwurf, der zu diesem Zeitpunkt noch nicht online ist. Veröffentliche ihn zuerst oder wähle einen späteren Zeitpunkt.",
     "lastOwnerCannotBeRemoved": "Der letzte Besitzer kann nicht entfernt werden.",
     "lastOwnerOfSites": "Du bist der letzte Inhaber von {sites}. Füge zuerst einen weiteren Inhaber hinzu oder lösche die Seite.",
     "deleteSiteConfirm": "Bitte gib zur Bestätigung die Adresse der Seite ein.",
@@ -359,6 +361,7 @@
     "datedMovedYearly": "„{title}“: {what} gilt jetzt jedes Jahr vom {day, date, ::MMMMd} bis {until, date, ::MMMMd}",
     "datedStarted": "„{title}“: {fields} gilt jetzt bis {until, date, ::MMMMd}, wie geplant",
     "datedEnded": "„{title}“: befristete Änderung ({fields}) vom {day, date, ::MMMMd} bis {until, date, ::MMMMd} beendet; die Website zeigt wieder den normalen Wert",
+    "datedMissed": "„{title}“: befristete Änderung ({fields}) vom {day, date, ::MMMMd} bis {until, date, ::MMMMd} nie angezeigt: ihr Zeitraum war schon vorbei",
     "datedEndedNow": "„{title}“: befristete Änderung ({fields}) vorzeitig beendet; die Website zeigt wieder den normalen Wert",
     "datedStartedYearly": "„{title}“: {what} gilt jetzt bis {until, date, ::MMMMd}, wie jedes Jahr",
     "datedEndedYearlyNow": "„{title}“: {what} aufgehoben; die Website zeigt wieder den normalen Wert, und die Änderung kommt nicht mehr jedes Jahr wieder",
@@ -402,7 +405,7 @@
     },
     "digest": {
       "subject": "{count, plural, one {Zu prüfen: # Anfrage für {site}} other {Zu prüfen: # Anfragen für {site}}}",
-      "text": "Hallo,\n\nfür „{site}“ {count, plural, one {wartet # Änderung} other {warten # Änderungen}} auf dein Ja:\n\n{lines}\n\nPrüfen: {path}\n",
+      "text": "Hallo,\n\nfür „{site}“ {count, plural, one {wartet # Anfrage} other {warten # Anfragen}} auf dein Ja:\n\n{lines}\n\nPrüfen: {path}\n",
       "someone": "Jemand",
       "viaAi": "(über KI: {ai})",
       "viaAiUnnamed": "(über KI)"
