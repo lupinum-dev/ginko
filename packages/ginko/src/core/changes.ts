@@ -48,7 +48,7 @@ export const MAX_DATED = 20
 const byDay = (a: Change, b: Change) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)
 
 /** A change with an end. */
-export const isException = (change: Change): change is Change & { until: Day } => change.until !== undefined
+export const isException = <C extends Pick<Change, 'until'>>(change: C): change is C & { until: Day } => change.until !== undefined
 
 const isLeap = (year: number) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
 /** The first day of `year` on or after month and day `md` (`MM-DD`): 29 February is 1 March in a year without it. */
@@ -132,9 +132,9 @@ export function startTie<C extends Change>(change: Change & { until: Day }, othe
 
 /**
  * The exceptions that hold on `day`, each with the days of the time that holds, in the order of those times' starts
- * (the last one wins where they overlap).
+ * (the last one wins where they overlap). Also for the changes of a bundle as rules (`shownBundle`).
  */
-export function holdingOn(changes: readonly Change[] | undefined, day: Day): { change: Change & { until: Day }; time: Time }[] {
+export function holdingOn<C extends Omit<Change, 'set'>>(changes: readonly C[] | undefined, day: Day): { change: C & { until: Day }; time: Time }[] {
   return (changes ?? []).filter(isException).flatMap((change) => {
     const time = occurrence(change, day)
     return time && time.from <= day ? [{ change, time }] : []
@@ -187,7 +187,7 @@ export interface ChangeTime { from: Day; until?: Day; name?: string; yearly?: tr
 export interface DatedItem { data: object; upcoming?: readonly Upcoming[]; holding?: readonly Holding[] }
 
 /** The days of a change of the bundle as a rule: a yearly one that names 29 February gets that day back (`leapDay`). */
-function ruleDays(time: { from: Day; until?: Day; yearly?: true; leapDay?: 'from' | 'until' }): { from: Day; until?: Day } {
+export function ruleDays(time: { from: Day; until?: Day; yearly?: true; leapDay?: 'from' | 'until' }): { from: Day; until?: Day } {
   const leap = (day: Day) => `${day.slice(0, 4)}-02-29`
   return {
     from: time.leapDay === 'from' ? leap(time.from) : time.from,
@@ -236,7 +236,7 @@ export function valuesOn<I extends DatedItem>(item: I, day: Day): { data: I['dat
  * The changes whose next start is still ahead of `day`, each with the days of that time (an exception) or its day, in
  * the order of those starts. A yearly change that does not hold waits for its next time.
  */
-export function waitingChanges(changes: readonly Change[] | undefined, day: Day): { change: Change; from: Day; until?: Day }[] {
+export function waitingChanges<C extends Omit<Change, 'set'>>(changes: readonly C[] | undefined, day: Day): { change: C; from: Day; until?: Day }[] {
   return (changes ?? []).flatMap((change) => {
     const time = isException(change) ? occurrence(change, day) : { from: change.from }
     return time && time.from > day ? [{ change, ...time }] : []

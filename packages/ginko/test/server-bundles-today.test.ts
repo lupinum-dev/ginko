@@ -12,13 +12,14 @@ vi.mock('nuxt/server', () => ({
   useRuntimeConfig: () => ({ public: { ginko: config } }),
 }))
 vi.mock('#ginko/files', () => ({ default: {} }))
-// A bundle built the day before (from a cache): the new price of the dish starts today and is still in `upcoming`.
+// A bundle built the day before (from a cache): the new price of the dish starts today and is still in `upcoming`, beside
+// a later one.
 vi.mock('../src/nuxt/runtime/fetch.ts', () => ({
   PlatformError: class extends Error {},
   loadBundle: async () => ({
     locale: 'de',
     mainLocale: 'de',
-    bricks: { menu: { kind: 'collection', items: [{ id: 'menu/suppe', fallback: [], data: { name: 'Suppe', price: price(900) }, upcoming: [{ from: '2026-10-15', data: { price: price(950) } }] }] } },
+    bricks: { menu: { kind: 'collection', items: [{ id: 'menu/suppe', fallback: [], data: { name: 'Suppe', price: price(900) }, upcoming: [{ from: '2026-10-15', data: { price: price(950) } }, { from: '2026-11-01', data: { price: price(990) } }] }] } },
   }),
 }))
 
@@ -35,5 +36,5 @@ test('a server route reads the values of the site\'s day, with the waiting chang
   const { de } = await loadServerBundles({} as Parameters<typeof loadServerBundles>[0], config, ['de'])
   const brick = de!.bricks.menu!
   const [item] = brick.kind === 'collection' ? brick.items : []
-  expect([item?.data.price, item?.upcoming?.length]).toEqual([price(950), 1])
+  expect([item?.data.price, item?.upcoming]).toEqual([price(950), [{ from: '2026-11-01', data: { price: price(990) } }]])
 })

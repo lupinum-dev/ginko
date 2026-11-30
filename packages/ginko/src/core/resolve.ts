@@ -5,7 +5,7 @@ import { sha256, stableJson } from './sha256.ts'
 import { resolveRouteLinks } from './links.ts'
 import { resolveFileRefs } from './file-refs.ts'
 import { BUNDLE_FORMAT, withMarkdownTrees, type Bundle, type BundleBrick, type BundleItem, type MarkdownTrees, type Holding, type LeapDay, type Upcoming } from './bundle.ts'
-import { dataOn, holdingOn, isException, occurrence, valuesOn, waitingChanges, type Change } from './changes.ts'
+import { dataOn, holdingOn, isException, occurrence, ruleDays, valuesOn, waitingChanges, type Change } from './changes.ts'
 import type { MarkdownTree } from './markdown.ts'
 import type { Brick, CollectionBrick, Field, Fields, Json, Locale, Schema } from './types.ts'
 
@@ -258,20 +258,52 @@ export function shownOn(brick: Brick, data: Record<string, unknown>, today: stri
 
 /**
  * The bundle brought up to `today`: what a page or a server route reads on that day. The entries that ended before
- * `today` are gone (`shownOn`), and a brick with a `timeline` gets the values of `today` in `data` (`valuesOn`), with
- * `holding` and `upcoming` kept. `buildBundle` already does both for the day it ran, so this matters for a bundle from
- * a cache, read after midnight. Applying it twice for one day gives the same bundle.
+ * `today` are gone (`shownOn`), and each item of a brick with a `timeline` gets the form a build on `today` gives, as
+ * far as the bundle knows it (`onDay`): the values of `today` in `data` (`valuesOn`), the exceptions that hold on
+ * `today` in `holding`, the changes still ahead in `upcoming`. `buildBundle` already does all this for the day it ran,
+ * so this matters for a bundle from a cache read after midnight, or a file site built days before. An item without
+ * `holding` and `upcoming` stays the same object. Applying it twice for one day gives the same bundle.
+ *
+ * The limit: a change for good that starts while an exception on the same field holds is told from the day the field
+ * shows it (`firstUncovered`): a bundle brought up to a day inside that time gives the same values on every day as a new
+ * bundle, but names the old normal value and the change still ahead, where a new bundle names the new normal value.
  */
 export function shownBundle(bundle: Bundle, schema: Schema, today: string): Bundle {
   const bricks = Object.fromEntries(Object.entries(bundle.bricks).map(([key, value]) => {
     const def = schema.bricks[key]
     if (!def) return [key, value]
-    const dated = <T extends { data: Record<string, unknown>; upcoming?: Upcoming[]; holding?: Holding[] }>(item: T): T =>
-      def.timeline && (item.upcoming || item.holding) ? { ...item, data: valuesOn(item, today).data } : item
-    if (value.kind === 'single') return [key, dated(value)]
-    return [key, { ...value, items: value.items.map(dated).filter((item) => shownOn(def, item.data, today, schema.week)) }]
+    const timed = (item: { upcoming?: Upcoming[]; holding?: Holding[] }) => def.timeline && (item.upcoming || item.holding)
+    if (value.kind === 'single') return [key, timed(value) ? onDay(value, today, undefined) : value]
+    const items = value.items.map((item) => (timed(item) ? onDay(item, today, shownUntil(def, item.data, schema.week)) : item))
+    return [key, { ...value, items: items.filter((item) => shownOn(def, item.data, today, schema.week)) }]
   }))
   return { ...bundle, bricks }
+}
+
+/**
+ * An item of a bundle in the form `buildBundle` gives on `today` (`aheadOf`), for the fields of `timeline.public`: its
+ * changes with an end become rules again (`ruleDays`) and take the time that covers `today` (`holdingOn`) or the next
+ * one (`waitingChanges`); a change for good whose day came and a one-off change that ended go, and `normal` holds the
+ * normal values of `today` (the bundle day's normal values with the changes for good that came since). `last` is the
+ * item's last shown day: a change that starts after it is left out, as in `upcomingOf`.
+ */
+function onDay<T extends { data: Record<string, unknown>; upcoming?: Upcoming[]; holding?: Holding[] }>(item: T, today: string, last: string | undefined) {
+  const { upcoming: ahead = [], holding: held = [], ...rest } = item
+  // As rules: a yearly change that names 29 February gets that day back, so `labelsOf` gives its `leapDay` again.
+  const rules = [...ahead, ...held].map((c) => ({ ...c, ...ruleDays(c) }))
+  const came = ahead.filter((u) => u.until === undefined && u.from <= today).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
+  const normalOf = (fields: string[]) => {
+    const out = Object.fromEntries(fields.map((name) => {
+      const under = held.find((h) => Object.hasOwn(h.normal, name))
+      return [name, under ? under.normal[name] : Object.hasOwn(item.data, name) ? item.data[name] : null]
+    }))
+    for (const u of came) for (const name of fields) if (Object.hasOwn(u.data, name)) out[name] = u.data[name]
+    return out
+  }
+  const holding: Holding[] = holdingOn(rules, today).map(({ change, time }) => ({ ...time, ...labelsOf(change), data: change.data, normal: normalOf(Object.keys(change.data)) }))
+  const upcoming: Upcoming[] = waitingChanges(rules, today).filter(({ from }) => last === undefined || from <= last)
+    .map(({ change, from, until }) => ({ from, ...(until ? { until } : {}), ...labelsOf(change), data: change.data }))
+  return { ...rest, data: valuesOn(item, today).data, ...(upcoming.length ? { upcoming } : {}), ...(holding.length ? { holding } : {}) }
 }
 
 /**
@@ -487,7 +519,7 @@ export function holdingOf(schema: Schema, key: string, entry: StoredEntry, ctx: 
  * The name and `yearly` of a change, each only when it has one (slice 4): a page may show "Sommer, jedes Jahr". A yearly
  * change that names 29 February says which day (`leapDay`, slice 6), so `valuesOn` reads its leap years right.
  */
-const labelsOf = (change: Change): { name?: string; yearly?: true; leapDay?: LeapDay } => ({
+const labelsOf = (change: Pick<Change, 'from' | 'until' | 'yearly' | 'name'>): { name?: string; yearly?: true; leapDay?: LeapDay } => ({
   ...(change.name ? { name: change.name } : {}),
   ...(change.yearly ? { yearly: true } : {}),
   ...(change.yearly && change.from.endsWith('-02-29') ? { leapDay: 'from' as const } : change.yearly && change.until?.endsWith('-02-29') ? { leapDay: 'until' as const } : {}),
