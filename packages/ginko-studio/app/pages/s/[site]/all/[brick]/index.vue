@@ -2,8 +2,8 @@
 <script setup lang="ts">
 import { ChevronDownIcon, ChevronUpIcon, PlusIcon } from '@lucide/vue'
 import { api } from '#convex/api'
-import { entryPeriod, shownUntil, statusOf, treeOf, type EntryStatus } from '@lupinum/ginko/internal'
-import { periodDays, repeatsOf } from '../../../../../utils/periods'
+import { shownUntil, statusOf, treeOf, type EntryStatus } from '@lupinum/ginko/internal'
+import { periodTitle, repeatsOf } from '../../../../../utils/periods'
 import { useFreePeriods } from '../../../../../composables/useFreePeriods'
 import { languageName, listingDetail } from '../../../../../utils/content'
 import { rowView } from '../../../../../utils/rowView'
@@ -67,11 +67,7 @@ const canCreate = computed(() => !!access.value && (access.value.all || !!access
 
 // A repeating collection names each entry by its period ("Woche vom 23. bis 29. Nov."), never by its first day.
 const repeats = computed(() => repeatsOf(brick.value))
-const rowTitle = (row: Row) => {
-  const period = repeats.value && s.schema.value ? entryPeriod(repeats.value, s.schema.value.week, row.dates as Record<string, unknown>) : undefined
-  if (period) return t('period.week', { days: periodDays(period, uiLocale.value, s.today.value) })
-  return row.title ?? (brick.value ? shown(brick.value.label) : '')
-}
+const rowTitle = (row: Row) => (brick.value && periodTitle(brick.value, row.dates as Record<string, unknown>)) || row.title || (brick.value ? shown(brick.value.label) : '')
 // "Neu" offers a free period (the running or the coming one without an entry); with none it says why instead.
 const free = useFreePeriods({ site: () => s.slug.value, schema: () => s.schema.value, key: () => key.value, today: () => s.today.value })
 const noneFree = computed(() => !!free.value && !free.value.length)
@@ -198,11 +194,11 @@ const ops = useOps(s.slug)
               </div>
             </div>
             <!-- The first action (R5, R6): a border button when the row waits for a person, a plain one for a choice. Its name
-                 says the row (F12). In a narrow row (a phone) it has its own line under the badges, at the row's start. -->
+                 says the row (F12). In a narrow row (a phone) it has its own line under the badges; the quiet ones pull back by the button's padding so their text lines up with the badges. -->
             <div v-if="actionsOf(e).length" class="relative flex items-center @max-[32rem]:order-last @max-[32rem]:basis-full">
               <template v-for="a in actionsOf(e)" :key="a.kind">
-                <ProposalWithdraw v-if="a.kind === 'withdraw'" :proposal="a.request" :label="a.label" :aria-label="t('site.action.named', { action: a.label, title: rowTitle(e) })" @withdrawn="focusRow(e._id)" />
-                <Button v-else as-child :variant="a.needed ? 'outline' : 'ghost'" class="h-11 min-[900px]:h-9" data-test="row-action">
+                <ProposalWithdraw v-if="a.kind === 'withdraw'" :proposal="a.request" :label="a.label" class="@max-[32rem]:-ml-3.5" :aria-label="t('site.action.named', { action: a.label, title: rowTitle(e) })" @withdrawn="focusRow(e._id)" />
+                <Button v-else as-child :variant="a.needed ? 'outline' : 'ghost'" :class="['h-11 min-[900px]:h-9', !a.needed && '@max-[32rem]:-ml-3.5']" data-test="row-action">
                   <NuxtLink :to="a.kind === 'review' ? `/s/${s.slug.value}/changes?entry=${e._id}` : `/s/${s.slug.value}/all/${key}/${e._id}?do=${a.do}`" :aria-label="t('site.action.named', { action: a.label, title: rowTitle(e) })">{{ a.label }}</NuxtLink>
                 </Button>
               </template>

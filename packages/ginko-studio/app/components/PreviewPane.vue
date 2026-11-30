@@ -57,7 +57,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 /** A local platform previews the local site; a hosted one the site's own URL. */
-const origin = computed(() => siteOrigin(props.site))
+const platformHost = useRequestURL().hostname
+const origin = computed(() => siteOrigin(props.site, platformHost))
 
 const session = ref(crypto.randomUUID())
 /** The page shown; `loaded` is the one the frame was loaded with (a following frame goes on from there without a reload). */

@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { api } from '#convex/api'
 import { EllipsisIcon } from '@lucide/vue'
-import { sortableFields } from '../utils/basics'
+import { sortableFields, sortWords } from '../utils/basics'
 import { opErrorOf } from '../composables/useOps'
 import { useStudioSite } from '../utils/labels'
 import type { Brick } from '@lupinum/ginko'
@@ -69,8 +69,8 @@ async function remove(view: View) {
     <NativeSelect v-model="choice" class="h-10 pointer-coarse:h-11 min-[900px]:h-9 min-[900px]:text-sm" :aria-label="t('basics.views.sortLabel')">
       <NativeSelectOption value="">{{ t('basics.views.sortDefault') }}</NativeSelectOption>
       <template v-for="[key, field] in fields" :key="key">
-        <NativeSelectOption :value="`${key}|asc`">{{ t('basics.views.sortAsc', { field: shown(field.label) }) }}</NativeSelectOption>
-        <NativeSelectOption :value="`${key}|desc`">{{ t('basics.views.sortDesc', { field: shown(field.label) }) }}</NativeSelectOption>
+        <NativeSelectOption :value="`${key}|asc`">{{ t(`basics.views.${sortWords(field.type)}Asc`, { field: shown(field.label) }) }}</NativeSelectOption>
+        <NativeSelectOption :value="`${key}|desc`">{{ t(`basics.views.${sortWords(field.type)}Desc`, { field: shown(field.label) }) }}</NativeSelectOption>
       </template>
     </NativeSelect>
     <ul v-if="views?.length" class="m-0 flex list-none flex-wrap items-center gap-1.5 p-0 max-sm:basis-full" :aria-label="t('basics.views.listLabel')">

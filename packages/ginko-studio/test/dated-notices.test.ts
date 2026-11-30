@@ -43,9 +43,9 @@ describe('the notices of changes for a later day', () => {
     ]
     const wrapper = mountNotices()
     expect(wrapper.findAll('[role="status"]').map((n) => n.find('p').text().replace(/\s/g, ' '))).toEqual([
-      'Ab [2099-03-05]: Preis 12,90 €.',
-      'Ab [2099-04-01]: Name, Preis 22,90 €, Öffnet 11:30, Vegan: ja.',
-      'Die geplante Änderung für [2099-02-01] wurde nicht übernommen: Preis 12,90 €.',
+      'Ab [2099-03-05]: Preis € 12,90.',
+      'Ab [2099-04-01]: Name, Preis € 22,90, Öffnet 11:30, Vegan: ja.',
+      'Die geplante Änderung für [2099-02-01] wurde nicht übernommen: Preis € 12,90.',
     ])
     expect(wrapper.text()).toContain('Seit der Planung geändert: Preis.')
     wrapper.unmount()
@@ -57,7 +57,7 @@ describe('the notices of changes for a later day', () => {
     rows.value = [change('d1', '2099-06-01', { until: '2099-08-31', yearly: true, stopped: { code: 'invalid', fields: ['price'] } })]
     const wrapper = mountNotices()
     expect(wrapper.get('[data-notice="d1"] p').text().replace(/\s/g, ' ')).toBe(
-      'Die jährliche Änderung für [2099-06-01] bis [2099-08-31] wurde nicht übernommen: Preis 12,90 €. Sie kommt nicht von selbst wieder: Wähle die Tage neu („Tage ändern“) oder hebe sie auf.')
+      'Die jährliche Änderung für [2099-06-01] bis [2099-08-31] wurde nicht übernommen: Preis € 12,90. Sie kommt nicht von selbst wieder: Wähle die Tage neu („Tage ändern“) oder hebe sie auf.')
     wrapper.unmount()
   })
 
@@ -66,13 +66,13 @@ describe('the notices of changes for a later day', () => {
   test('cancel asks first and cancels only the change', async () => {
     rows.value = [change('d1', '2099-03-05')]
     const wrapper = mountNotices()
-    await press(wrapper, 'Änderung aufheben')
+    await press(wrapper, 'Aufheben')
     expect(ops.cancelChange).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('Diese geplante Änderung aufheben? Das lässt sich nicht rückgängig machen.')
     await press(wrapper, 'Behalten')
     expect(ops.cancelChange).not.toHaveBeenCalled()
-    await press(wrapper, 'Änderung aufheben')
-    await press(wrapper, 'Änderung aufheben')
+    await press(wrapper, 'Aufheben')
+    await press(wrapper, 'Aufheben')
     expect(ops.cancelChange).toHaveBeenCalledWith('d1', 'items.price')
     expect(ops.unpublishEntry).not.toHaveBeenCalled()
     wrapper.unmount()
@@ -102,7 +102,7 @@ describe('the notices of changes for a later day', () => {
     rows.value = [change('d1', '2099-03-05'), change('d2', '2099-04-01')]
     const wrapper = mountNotices()
     const active = () => document.activeElement?.textContent?.trim() ?? document.activeElement?.id
-    await press(wrapper, 'Änderung aufheben')
+    await press(wrapper, 'Aufheben')
     expect(active()).toBe('Behalten')
     await press(wrapper, 'Behalten')
     expect(document.activeElement?.id).toBe('dated-cancel-d1-open')
@@ -124,7 +124,7 @@ describe('the notices of changes for a later day', () => {
 
     await wrapper.get('#dated-cancel-d1-open').trigger('click')
     await flushPromises()
-    await press(wrapper, 'Änderung aufheben')
+    await press(wrapper, 'Aufheben')
     expect(document.activeElement?.id).toBe('dated-day-d2-open')
     wrapper.unmount()
   })
@@ -136,8 +136,8 @@ describe('the notices of changes for a later day', () => {
     document.body.append(title)
     rows.value = [change('d1', '2099-03-05')]
     const wrapper = mount(DatedNotices, { props: { site: 'cafe', entry: 'i1', brick: schema.bricks.items!, main: 'de', timeZone: 'Europe/Vienna', currency: 'EUR', lastFocus: 'entry-title' }, attachTo: document.body })
-    await press(wrapper, 'Änderung aufheben')
-    await press(wrapper, 'Änderung aufheben')
+    await press(wrapper, 'Aufheben')
+    await press(wrapper, 'Aufheben')
     expect(document.activeElement).toBe(title)
     wrapper.unmount()
     title.remove()
@@ -148,7 +148,7 @@ describe('the notices of changes for a later day', () => {
   test('only the steps the person may take are offered', () => {
     rows.value = [change('d1', '2099-03-05', { mayMove: false }), change('d2', '2099-04-01', { mayMove: false, mayCancel: false })]
     const wrapper = mountNotices()
-    expect(wrapper.findAll('[data-notice]').map((n) => n.findAll('button').map((b) => b.text()))).toEqual([['Änderung aufheben'], []])
+    expect(wrapper.findAll('[data-notice]').map((n) => n.findAll('button').map((b) => b.text()))).toEqual([['Aufheben'], []])
     wrapper.unmount()
   })
 })
@@ -166,8 +166,8 @@ describe('the notices of a change with an end', () => {
     rows.value = [offer('d1', '2099-12-06', '2099-12-31'), offer('d2', '2026-11-01', '2099-12-31', { holds: true })]
     const wrapper = mountNotices()
     expect(wrapper.findAll('[data-notice]').map((n) => [n.find('p').text().replace(/\s/g, ' '), n.findAll('button').map((b) => b.text())])).toEqual([
-      [`Von ${fmt('2099-12-06')} bis ${fmt('2099-12-31')}: Preis 9,90 €`, ['Tage ändern', 'Änderung aufheben']],
-      [`Bis ${fmt('2099-12-31')} zeigt die Website: Preis 9,90 € (sonst 12,90 €)`, ['Tage ändern', 'Jetzt beenden']],
+      [`Von ${fmt('2099-12-06')} bis ${fmt('2099-12-31')}: Preis € 9,90`, ['Tage ändern', 'Aufheben']],
+      [`Bis ${fmt('2099-12-31')} zeigt die Website: Preis € 9,90 (sonst € 12,90)`, ['Tage ändern', 'Jetzt beenden']],
     ])
     wrapper.unmount()
   })
@@ -252,10 +252,10 @@ describe('the notices of a change that comes back every year, and of a named one
     ]
     const wrapper = mountNotices()
     expect(wrapper.findAll('[data-notice]').map((n) => n.find('p').text().replace(/\s/g, ' '))).toEqual([
-      `Sommer: jedes Jahr von ${short('2099-06-01')} bis ${short('2099-08-31')}: Preis 9,90 €`,
-      `Bis ${fmt('2099-12-31')} zeigt die Website: Preis 9,90 € (sonst 12,90 €). Kommt jedes Jahr wieder.`,
-      `Betriebsurlaub: von ${fmt('2099-02-03')} bis ${fmt('2099-02-17')}: Preis 9,90 €`,
-      `Herbst: bis ${fmt('2099-11-30')} zeigt die Website: Preis 9,90 € (sonst 12,90 €). Kommt jedes Jahr wieder.`,
+      `Sommer: jedes Jahr von ${short('2099-06-01')} bis ${short('2099-08-31')}: Preis € 9,90`,
+      `Bis ${fmt('2099-12-31')} zeigt die Website: Preis € 9,90 (sonst € 12,90). Kommt jedes Jahr wieder.`,
+      `Betriebsurlaub: von ${fmt('2099-02-03')} bis ${fmt('2099-02-17')}: Preis € 9,90`,
+      `Herbst: bis ${fmt('2099-11-30')} zeigt die Website: Preis € 9,90 (sonst € 12,90). Kommt jedes Jahr wieder.`,
     ])
     wrapper.unmount()
   })
@@ -270,10 +270,10 @@ describe('the notices of a change that comes back every year, and of a named one
     ]
     const wrapper = mountNotices()
     expect(wrapper.findAll('[data-notice]').map((n) => n.find('p').text().replace(/\s/g, ' '))).toEqual([
-      `Jedes Jahr am ${short('2099-12-24')}: Preis 9,90 €`,
-      `Probetag: jedes Jahr am ${short('2099-12-25')}: Preis 9,90 €`,
-      `Probetag: am ${fmt('2099-12-23')}: Preis 9,90 €`,
-      `Am ${fmt('2099-12-22')}: Preis 9,90 €`,
+      `Jedes Jahr am ${short('2099-12-24')}: Preis € 9,90`,
+      `Probetag: jedes Jahr am ${short('2099-12-25')}: Preis € 9,90`,
+      `Probetag: am ${fmt('2099-12-23')}: Preis € 9,90`,
+      `Am ${fmt('2099-12-22')}: Preis € 9,90`,
     ])
     wrapper.unmount()
   })
@@ -284,11 +284,11 @@ describe('the notices of a change that comes back every year, and of a named one
     ops.cancelChange.mockClear()
     rows.value = [offer('d2', '2026-11-01', '2099-12-31', { yearly: true, holds: true })]
     const wrapper = mountNotices()
-    expect(wrapper.get('[data-notice="d2"]').findAll('button').map((b) => b.text())).toEqual(['Tage ändern', 'Änderung aufheben'])
-    await press(wrapper, 'Änderung aufheben')
+    expect(wrapper.get('[data-notice="d2"]').findAll('button').map((b) => b.text())).toEqual(['Tage ändern', 'Aufheben'])
+    await press(wrapper, 'Aufheben')
     expect(ops.cancelChange).not.toHaveBeenCalled()
     expect(wrapper.get('[role="alert"]').text()).toContain('Diese Änderung aufheben? Sie kommt dann auch nächstes Jahr nicht wieder.')
-    await press(wrapper, 'Änderung aufheben')
+    await press(wrapper, 'Aufheben')
     expect(ops.cancelChange).toHaveBeenCalledWith('d2', 'items.price')
     wrapper.unmount()
   })

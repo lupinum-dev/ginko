@@ -31,6 +31,8 @@ export interface TodayContext {
   remove: (key: string, entry: Entry, task: Task) => void
   /** Lifts a change that holds today (datedChanges.cancel with the task the server named). */
   lift: (held: HeldView) => Promise<boolean>
+  /** The entries of the cards did not load: the buttons that need them stay disabled and the card says why. */
+  contentFailed: boolean
   showExpired: (key: string) => void
   expand: (key: string) => void
 }

@@ -109,6 +109,7 @@
     "agentUndoNeedsReview": "This site reviews AI changes, so undo is not available. Use ginko_revert to ask for the earlier version.",
     "proposalTooLarge": "This request is too large.",
     "tooManyOpenProposals": "{openMax} requests already wait for a yes. Please wait until some are answered.",
+    "openProposalsTooLarge": "The open requests are too large together. Please wait until some are answered.",
     "tooManyInvites": "Too many invitations in a short time: at most {max} per hour. Please send again later.",
     "tooManyUploads": "You have uploaded a lot of files in a short time. Please try again later.",
     "fileNoLongerAvailable": "A file is not available (anymore). Please upload it again.",
@@ -197,6 +198,7 @@
     "fileTypeNotAllowed": "This file type is not allowed (allowed: {allowed}).",
     "fileTooBig": "The file is too large (at most {max, number} MB).",
     "linkBroken": "The link “{link}” leads nowhere. Please fix it and save again.",
+    "linkNotOnline": "“{link}” leads to a draft that is not online at that time. Publish it first or choose a later time.",
     "lastOwnerCannotBeRemoved": "The last owner cannot be removed.",
     "lastOwnerOfSites": "You are the last owner of {sites}. Add another owner or delete the site first.",
     "deleteSiteConfirm": "Please type the address of the site to confirm.",
@@ -359,6 +361,7 @@
     "datedMovedYearly": "“{title}”: {what} now holds every year from {day, date, ::MMMMd} until {until, date, ::MMMMd}",
     "datedStarted": "“{title}”: {fields} holds now until {until, date, ::MMMMd}, as planned",
     "datedEnded": "“{title}”: temporary change ({fields}) from {day, date, ::MMMMd} until {until, date, ::MMMMd} ended; the website shows the normal value again",
+    "datedMissed": "“{title}”: temporary change ({fields}) from {day, date, ::MMMMd} until {until, date, ::MMMMd} never shown: its period was already over",
     "datedEndedNow": "“{title}”: temporary change ({fields}) ended early; the website shows the normal value again",
     "datedStartedYearly": "“{title}”: {what} holds now until {until, date, ::MMMMd}, as every year",
     "datedEndedYearlyNow": "“{title}”: {what} cancelled; the website shows the normal value again, and the change no longer comes back every year",
@@ -402,7 +405,7 @@
     },
     "digest": {
       "subject": "{count, plural, one {To review: # request for {site}} other {To review: # requests for {site}}}",
-      "text": "Hello,\n\nfor “{site}”, {count, plural, one {# change is} other {# changes are}} waiting for your yes:\n\n{lines}\n\nReview: {path}\n",
+      "text": "Hello,\n\nfor “{site}”, {count, plural, one {# request is} other {# requests are}} waiting for your yes:\n\n{lines}\n\nReview: {path}\n",
       "someone": "Someone",
       "viaAi": "(via AI: {ai})",
       "viaAiUnnamed": "(via AI)"

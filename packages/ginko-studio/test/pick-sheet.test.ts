@@ -114,3 +114,18 @@ test.each([
   expect(active.dataset.entry ?? active.id).toBe(focused)
   wrapper.unmount()
 })
+
+// Wrong behaviour caught: Enter in the search did nothing, so a keyboard user typed a name and had to Tab to its row;
+// or Enter picked a row that is done for today, or one of several hits.
+test.each([
+  ['one hit', 'sup', [soup([])], ['Suppe']],
+  ['two hits', 's', [soup([]), { ...soup([]), _id: 'e2', data: { name: 'Salat' } }], []],
+  ['one hit that is done today', 'sup', [soup([held(TODAY)])], []],
+] as const)('Enter in the search picks only a single hit that is not done: %s', async (_name, typed, entries, picked) => {
+  const wrapper = mount(PickSheet, { props: { brick, task: brick.tasks![0]!, entries: entries as never, main: 'de', site: 'cafe' }, attachTo: document.body })
+  await flushPromises()
+  await wrapper.get('#pick-search').setValue(typed)
+  await wrapper.get('#pick-search').trigger('keydown', { key: 'Enter' })
+  expect((wrapper.emitted('pick') ?? []).map(([entry]) => (entry as { data: { name: string } }).data.name)).toEqual(picked)
+  wrapper.unmount()
+})

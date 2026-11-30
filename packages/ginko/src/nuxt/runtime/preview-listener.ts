@@ -127,9 +127,11 @@ export function listenToPlatform(
 /** The website view: the frame follows links of its own language (set by each `ginko:preview`). */
 let follow = false
 
+// The frame inside a mark stays 2px wide (a parent with overflow hidden cannot clip it away, and it covers no more of the
+// first letters); a hovered or selected mark gets its extra strength outside, as a shadow.
 const MARK_STYLE = `[data-ginko-on]{outline:2px solid #047857;outline-offset:-2px;cursor:pointer}
-[data-ginko-on]:hover,[data-ginko-on]:focus-visible{outline-width:3px;outline-offset:-3px;background-color:rgba(4,120,87,.06)}
-[data-ginko-sel]{outline-width:4px;outline-offset:-4px;background-color:rgba(4,120,87,.1)}`
+[data-ginko-on]:hover,[data-ginko-on]:focus-visible{box-shadow:0 0 0 1px #047857;background-color:rgba(4,120,87,.06)}
+[data-ginko-sel]{box-shadow:0 0 0 2px #047857;background-color:rgba(4,120,87,.1)}`
 
 /**
  * The marks. An element counts when it carries `data-ginko`, its id belongs to a brick the Studio named (an item of a

@@ -13,9 +13,9 @@ const closedToday = computed(() => (todays.value.data.closed === true ? { reason
 const days: Weekday[] = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su']
 const menu = useGinko('menu')
 const { language } = useI18n()
-// Each dish with its values of today (`valuesOn`): one turned off with "onMenu" is left out; one marked "Gericht heute
+// `useGinko` gives each dish its values of today: one turned off with "onMenu" is left out; one marked "Gericht heute
 // aus" in the Studio stays, with `soldOut`.
-const dishes = computed(() => menu.value.items.map((i) => ({ ...i, data: valuesOn(i, today.value).data })).filter((i) => i.data.onMenu !== false).map((i) => ({ ...i, soldOut: i.data.soldOut === true })))
+const dishes = computed(() => menu.value.items.filter((i) => i.data.onMenu !== false).map((i) => ({ ...i, soldOut: i.data.soldOut === true })))
 const categories = [['starters', 'Vorspeisen'], ['soups', 'Suppen'], ['mains', 'Hauptspeisen'], ['desserts', 'Nachspeisen'], ['drinks', 'Getränke']] as const
 useGinkoSeo({ title: 'Speisekarte und Öffnungszeiten' })
 </script>

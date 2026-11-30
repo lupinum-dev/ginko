@@ -32,7 +32,7 @@ const daysAfter = (day: string, days: number) => new Date(Date.parse(`${day}T12:
 export function useMenu() {
   const menu = useGinko('menu')
   const today = useGinkoToday()
-  const dishes = computed(() => dishesOn(menu.value.items, today.value).map(({ item, data }) => {
+  const dishes = computed(() => dishesOn(menu.value.items).map(({ item, data }) => {
     const coming = item.upcoming?.find((change) => change.data.price && change.from > today.value && change.from <= daysAfter(today.value, 14))
     const next = coming?.data.price ? { from: coming.from, price: coming.data.price } : undefined
     return { item, soldOut: data.soldOut === true, price: data.price, next }

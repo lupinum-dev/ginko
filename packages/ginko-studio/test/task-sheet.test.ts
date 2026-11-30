@@ -700,10 +700,23 @@ describe('"Gilt ab" of a task that asks for the day (D131)', () => {
     // J2: the button says what it sends, a change of that day, not "Speichern".
     const short = new Intl.DateTimeFormat('de', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
     expect(footer(wrapper)[0]).toBe(`Ab ${short} veröffentlichen`)
-    await wrapper.get('form').trigger('submit')
+    await press(wrapper, footer(wrapper)[0]!)
     await flushPromises()
     const calls = ops.saveEntry.mock.calls.map((c) => (c as unknown as [{ from?: string; publish?: true }])[0])
     expect([calls.map((c) => [c.from, c.publish]), wrapper.get('[role="alert"]').text(), wrapper.emitted('close')]).toEqual([[[day, undefined]], 'Nur ein Eintrag, der online ist, bekommt eine Änderung ab einem Tag.', undefined])
+    wrapper.unmount()
+  })
+
+  // Wrong behaviour caught: on the sheet of a draft entry the primary button was a submit button, so Enter in a field
+  // sent the change for the typed day, as a press on the button does (a live entry's Enter never sends).
+  test('Enter in the sheet of a draft entry with a day sends nothing and moves to the button', async () => {
+    const wrapper = mountAsk()
+    await ready(wrapper)
+    await wrapper.get('#sheet-starts-on').setValue(inDays(10))
+    await wrapper.setProps({ entry: { ...stored, state: 'draft' } as never })
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect([ops.saveEntry.mock.calls.length, document.activeElement?.id, wrapper.get('#sheet-primary').attributes('type')]).toEqual([0, 'sheet-primary', 'button'])
     wrapper.unmount()
   })
 
@@ -1095,6 +1108,35 @@ describe('"Gilt ab" of a task that asks for the day (D131)', () => {
     localStorage.clear()
   })
 
+  // Slice 7, item 18. Wrong behaviour caught: the copy was typed into a draft; meanwhile the entry went online and
+  // someone changed the field. After the restore the conflict answer said nothing about the entry being online now.
+  test('after restoring a local copy typed into a draft, the answer says the entry is online now', async () => {
+    localStorage.clear()
+    const first = mount(TaskSheet, {
+      props: { site: 'cafe', brickKey: 'items', brick, task: brick.tasks![0]!, main: 'de', locales: ['de'], schema: menu, entry: { ...stored, state: 'draft' } as never },
+      global: { stubs: { GinkoField: FieldStub } },
+      attachTo: document.body,
+    })
+    await ready(first)
+    await first.get('input[name="title"]').setValue('Neu')
+    first.unmount()
+
+    const second = mount(TaskSheet, {
+      props: { site: 'cafe', brickKey: 'items', brick, task: brick.tasks![0]!, main: 'de', locales: ['de'], schema: menu, entry: { ...stored, rev: 5, fieldRevs: { title: 5 }, data: { title: 'Fremd' } } as never },
+      global: { stubs: { GinkoField: FieldStub } },
+      attachTo: document.body,
+    })
+    answer({ data: { title: 'Fremd' } })
+    await flushPromises()
+    await answerWith(second, 'Wiederherstellen')
+    await flushPromises()
+    await keepMine(second)
+    await flushPromises()
+    onlyMerged(second, 0, 'Der Eintrag ist inzwischen online.')
+    second.unmount()
+    localStorage.clear()
+  })
+
   // Wrong behaviour caught (I1 e): "Beides behalten" saved at once with the step of the first try, as the other answer did.
   test('"Beides behalten" saves nothing; the primary button then sends the day', async () => {
     const listed = serializeSchema(defineSite({
@@ -1301,6 +1343,20 @@ describe('"Gilt ab" and "Gilt bis" of a task with an end (slice 3)', () => {
     wrapper.unmount()
   })
 
+  // Wrong behaviour caught: after a pick the browser focused "Schließen", so the keyboard user had to Tab to the first
+  // field (or to the button of a press that has no field).
+  test.each([
+    ['a task with a field: the first field', 0, 'INPUT'],
+    ['a pure press task: the primary button', 1, 'sheet-primary'],
+  ] as const)('a sheet opened by a pick focuses %s', async (_name, task, expected) => {
+    const wrapper = mountTask(task)
+    answer({ data: {} })
+    await flushPromises()
+    const active = document.activeElement as HTMLElement
+    expect(expected === 'INPUT' ? active.tagName : active.id).toBe(expected)
+    wrapper.unmount()
+  })
+
   // Row "the person needs a yes". Wrong behaviour caught: under approval the button claims to publish.
   test('under approval the button sends both days for review', async () => {
     const wrapper = mountTask(0, { approval: true })
@@ -1405,10 +1461,10 @@ describe('"Gilt ab" and "Gilt bis" of a task with an end (slice 3)', () => {
     const wrapper = mountTask()
     await ready(wrapper, '12,90')
     expect(wrapper.findAll('[data-test="dated-waiting"]').map((n) => plain(n.text()))).toEqual([
-      `Von ${withDay(inDays(10))} bis ${withDay(inDays(40))}: Preis 9,90 €`,
-      `Bis ${withDay(until)} zeigt die Website: Preis 9,90 € (sonst 12,90 €)`,
+      `Von ${withDay(inDays(10))} bis ${withDay(inDays(40))}: Preis € 9,90`,
+      `Bis ${withDay(until)} zeigt die Website: Preis € 9,90 (sonst € 12,90)`,
     ])
-    expect(plain(wrapper.get('[data-test="covered-hint"]').text())).toBe(`Die Website zeigt bis ${short(until)} 9,90 €.`)
+    expect(plain(wrapper.get('[data-test="covered-hint"]').text())).toBe(`Die Website zeigt bis ${short(until)} € 9,90.`)
     wrapper.unmount()
   })
 
@@ -1697,6 +1753,25 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     await ready(offer)
     expect([offer.find('#sheet-yearly').exists(), offer.find('#sheet-name').exists()]).toEqual([false, false])
     offer.unmount()
+  })
+
+  // Wrong behaviour caught: after "Zurückziehen" the stored values came back but the days, the switch and the name of the
+  // withdrawn request stayed, so the next Speichern made a dated change nobody asked for.
+  test('after the open request goes away the days, the switch and the name go back to what they were', async () => {
+    const [from, until] = [inDays(10), inDays(60)]
+    ownProposal.value = { task: 'items.season', status: 'open', fits: true, proposal: 'p1', fields: { price: { amount: 990 } }, from, until, yearly: true, name: 'Sommer', createdAt: 0 }
+    const wrapper = mount(TaskSheet, {
+      props: { site: 'cafe', brickKey: 'items', brick, task: brick.tasks![0]!, main: 'de', locales: ['de'], schema: seasons, entry: stored as never },
+      global: { stubs: { GinkoField: FieldStub, ProposalWithdraw: true } },
+      attachTo: document.body,
+    })
+    answer({ data: {} })
+    await flushPromises()
+    expect([value(wrapper, '#sheet-starts-on'), value(wrapper, '#sheet-until'), checked(wrapper), value(wrapper, '#sheet-name')]).toEqual([from, until, 'true', 'Sommer'])
+    ownProposal.value = null
+    await flushPromises()
+    expect([value(wrapper, '#sheet-starts-on'), value(wrapper, '#sheet-until'), checked(wrapper), value(wrapper, '#sheet-name')]).toEqual(['', '', 'false', ''])
+    wrapper.unmount()
   })
 
   // Row "save, yearly on, days ahead" and "the primary button says what is sent". Wrong behaviour caught: the button names
@@ -2075,9 +2150,47 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     const wrapper = mountTask(0)
     await ready(wrapper, '12,90')
     expect(wrapper.findAll('[data-test="dated-waiting"]').map((n) => n.text().replace(/\s/g, ' '))).toEqual([
-      `Sommer: jedes Jahr von ${short(inDays(10))} bis ${short(inDays(40))}: Preis 9,90 €`,
-      `Bis ${fmt(inDays(20), { weekday: 'short', day: 'numeric', month: 'short' })} zeigt die Website: Preis 9,90 € (sonst 12,90 €). Kommt jedes Jahr wieder.`,
+      `Sommer: jedes Jahr von ${short(inDays(10))} bis ${short(inDays(40))}: Preis € 9,90`,
+      `Bis ${fmt(inDays(20), { weekday: 'short', day: 'numeric', month: 'short' })} zeigt die Website: Preis € 9,90 (sonst € 12,90). Kommt jedes Jahr wieder.`,
     ])
+    wrapper.unmount()
+  })
+})
+
+// Slice 7, item 10. Wrong behaviour caught: the server refused a save because of a field that is not in this sheet; the
+// sheet marked nothing and said only "Bitte prüfe die markierten Felder.", with nothing marked to check.
+describe('a refusal about fields outside the sheet', () => {
+  const site = serializeSchema(defineSite({
+    site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR',
+    pages: { home: { de: '/' } },
+    bricks: { banner: single({
+      label: 'Banner',
+      fields: { text: f.text('Text', { translate: false }), note: f.text('Notiz', { translate: false }), intro: f.text('Einleitung', { translate: false }), outro: f.text('Schluss', { translate: false }), extra: f.text('Zusatz', { translate: false }) },
+      tasks: [{ id: 'say', label: 'Banner ändern', kind: 'edit', fields: ['text'] }],
+    }) },
+  }))
+  const generic = 'Bitte prüfe die markierten Felder.'
+  const outside = (name: string) => `„${name}“ muss zuerst korrigiert werden. Das geht unter „Inhalte“.`
+  test.each([
+    [['note'], outside('Notiz')],
+    [['note', 'intro', 'outro'], `${outside('Notiz')} ${outside('Einleitung')} ${outside('Schluss')}`],
+    [['note', 'intro', 'outro', 'extra'], `${outside('Notiz')} ${outside('Einleitung')} ${outside('Schluss')} ${generic}`],
+    [['text'], generic],
+  ])('the issues at %j are said as: %s', async (paths, said) => {
+    const brick = site.bricks.banner!
+    const entry = { _id: 'b1', brick: 'banner', kind: 'single', order: 0, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { text: 'Gespeichert', note: '', intro: '', outro: '', extra: '' } }
+    const wrapper = mount(TaskSheet, {
+      props: { site: 'restaurant', brickKey: 'banner', brick, task: brick.tasks![0]!, entry: entry as never, main: 'de', locales: ['de'], schema: site },
+      global: { stubs: { GinkoField: FieldStub } },
+      attachTo: document.body,
+    })
+    answer({ data: entry.data })
+    await flushPromises()
+    await wrapper.get('input[name="text"]').setValue('Neu')
+    ops.saveEntry.mockRejectedValueOnce({ code: 'INVALID', key: 'errors.pleaseCheckMarkedFields', message: generic, details: { errors: paths.map((path) => ({ path, code: 'FORMAT', message: 'Das passt so nicht.' })) } })
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe(said)
     wrapper.unmount()
   })
 })

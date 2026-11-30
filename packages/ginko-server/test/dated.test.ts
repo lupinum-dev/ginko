@@ -641,6 +641,28 @@ describe('a dated change that needs a yes', () => {
     expect([row!.by, row!.stopped, row!.shared, Object.keys(row!.fields).sort()]).toEqual([people.cook, undefined, true, ['price', 'veg']])
   })
 
+  // Wrong behaviour caught: a row marked shared stayed so for life; after one person saved every field of it anew, it
+  // held only their values, yet a person whose change needs a yes still could not cancel it without one. A save that
+  // leaves a root of the old row in place keeps the mark.
+  it.each([
+    { name: 'every field of the row anew', fields: { price: { amount: 1500 }, veg: 'vegetarian' }, shared: undefined },
+    { name: 'one field of the row, the other stays', fields: { veg: 'vegetarian' }, shared: true },
+  ])('a save of $name: shared is $shared', async ({ fields, shared }) => {
+    const s = await datedSetup({ withYes: true })
+    await s.t.run(async (ctx) => {
+      const schema = (await ctx.db.get(s.site))!.schema as Schema
+      for (const task of schema.bricks.menu!.tasks ?? []) if (task.id === 'price') (task as { fields: string[] }).fields = ['price', 'veg']
+      await ctx.db.patch(s.site, { schema })
+    })
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: s.saibling, baseRev: 1, fields: { veg: 'vegan' }, from: '2026-10-09' })
+    const sent = await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.price', entry: s.saibling, baseRev: 1, fields: { price: { amount: 1450 } }, from: '2026-10-09' }) as unknown as Proposed
+    await s.as.owner.mutation(api.proposals.approve, { proposal: sent.proposal })
+    expect((await s.dated(s.saibling))[0]).toMatchObject({ by: people.cook, shared: true })
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: s.saibling, baseRev: 1, fields, from: '2026-10-09' })
+    const [row] = await s.dated(s.saibling)
+    expect([row!.by, row!.shared]).toEqual([people.owner, shared])
+  })
+
   // Wrong behaviour caught (I2.6 b): the owner moved the asker's change into the owner's own change of another day; the
   // merged row was the owner's alone, so the asker's values in it were not marked as someone else's.
   it('moving someone else\'s change into another day\'s change marks the merged row shared', async () => {

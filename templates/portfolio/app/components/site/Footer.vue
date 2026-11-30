@@ -70,7 +70,7 @@ const year = useGinkoToday().value.slice(0, 4)
           <SiteLanguageSwitch names />
           <nav v-if="legal.items.length" :aria-label="t('footer.legal')">
             <ul class="flex flex-wrap gap-x-5">
-              <li v-for="item in legal.items" :key="item.id" v-ginko="item">
+              <li v-for="item in legal.items" :key="item.id">
                 <SiteNavLink :to="item.urls?.[locale] ?? ''" class="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-foreground hover:underline aria-[current=page]:text-foreground aria-[current=page]:underline">{{ item.data.title }}</SiteNavLink>
               </li>
             </ul>

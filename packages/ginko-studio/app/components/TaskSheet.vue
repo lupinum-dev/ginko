@@ -152,8 +152,11 @@ const mine = computed(() => (own.value && own.value.task === ref_.value ? own.va
 /** The proposal's values of this task's fields. */
 const proposedValues = (o: NonNullable<typeof mine.value>): Data =>
   Object.fromEntries(Object.entries(o.fields as Data).filter(([k]) => Object.hasOwn(fields.value, k)))
+let beforeRequest = { startsOn: '', untilOn: '', yearly: false, changeName: '' }
 /** Starts the form from an own proposal's values over `start`. */
 function loadProposal(start: Data, o: NonNullable<typeof mine.value>) {
+  // What the day fields held before the request, for when it goes away (a reopen starts from a clean form too).
+  if (!fromProposal.value) beforeRequest = { startsOn: startsOn.value, untilOn: untilOn.value, yearly: yearly.value, changeName: changeName.value }
   // A dated request keeps its day: sending it again replaces it with a request for that day, not for now. Set
   // before the load, so the form counts them as where it started, not as input.
   if (o.from) startsOn.value = o.from
@@ -290,6 +293,8 @@ const shrunk = computed(() => (dirty.value ? shrunkTexts(fields.value, baseline.
 const startable = (o: typeof mine.value) => o?.status === 'open' && o.fits
 watch(mine, (now, before) => {
   if (!(fromProposal.value || waiting.value) || !startable(before) || startable(now) || dirty.value || !seed.value) return
+  // The day fields first, as in loadProposal: the form counts them as where it started, not as input.
+  ;({ startsOn: startsOn.value, untilOn: untilOn.value, yearly: yearly.value, changeName: changeName.value } = beforeRequest)
   form.load(startValues())
   fromProposal.value = false
 })
@@ -326,7 +331,23 @@ const dialog = ref<HTMLDialogElement | null>(null)
 // too, through EditorContent) and the slash menu render into the <dialog> instead, next to the <form>, never inside it.
 // A nested ConfigProvider replaces the whole context: pass on what app.vue sets (today only useId).
 const reka = injectConfigProviderContext({})
-onMounted(() => dialog.value?.showModal())
+/**
+ * After a pick the keyboard person is at the sheet's first field (or its button, for a press with no field), not at
+ * "Schließen". Only while the focus is still where the browser put it, so nothing the person focused is taken away.
+ */
+function focusStart() {
+  const d = dialog.value
+  const active = document.activeElement
+  if (!d || (active && active !== document.body && active !== d && !active.closest('header'))) return
+  const first = d.querySelector<HTMLElement>('[data-test="sheet-fields"] :is(input, textarea, select, [contenteditable="true"], [role="switch"]):not([type="hidden"]):not([disabled])')
+  ;(first ?? document.getElementById('sheet-primary'))?.focus()
+}
+const fromPick = computed(() => props.task.kind === 'edit' && !!props.task.pick)
+onMounted(() => {
+  dialog.value?.showModal()
+  if (fromPick.value && ready.value) focusStart()
+})
+watch(ready, (now) => { if (now && fromPick.value && dialog.value) nextTick(focusStart) })
 /**
  * The view that shows an issue: a text in another language there (`name.en`, `days.<rowId>.dish.en`, `image.alt.en`),
  * anything else in the main language, which shows every field (`name.de`, a list column such as `exceptions.<rowId>.when`).
@@ -337,6 +358,18 @@ function viewOf(path: string): Locale {
 }
 /** Each view marks only its own issues: a German error never sits on the English input, nor the other way round. */
 const shownIssues = computed(() => issues.value.filter((issue) => viewOf(issue.path) === lang.value))
+/**
+ * A refusal about a field this sheet does not show marks nothing here, so the generic line would send the person looking
+ * for a mark. Name up to three such fields and where to fix them; more, or one without a label, keeps the generic line.
+ */
+const outsideLine = computed(() => {
+  if (!problem.value) return ''
+  const outside = [...new Set(issues.value.map((issue) => issue.path.split('.')[0]!))].filter((key) => !Object.hasOwn(fields.value, key))
+  if (!outside.length) return ''
+  const named = outside.filter((key) => Object.hasOwn(props.brick.fields, key)).slice(0, 3)
+  const sentences = named.map((key) => t('entry.fieldOutside', { field: shown(props.brick.fields[key]!.label), all: t('nav.all') }))
+  return named.length < outside.length ? [...sentences, problem.value].join(' ') : sentences.join(' ')
+})
 watch(issues, (list) => {
   if (!list.length) return
   // The view of the errors; with errors in several, the main language first (fixing a text there clears its others).
@@ -359,8 +392,11 @@ async function finish(ok: boolean) {
 // The publish step (TEMPLATES 7.3): a create task asks what happens to the new entry; an edit of a live entry whether
 // the change goes online now or waits unpublished. Only the Veröffentlichen button publishes.
 const publishStep = computed(() => isCreate.value || (!!props.entry && props.entry.state !== 'draft'))
-/** Only a press on the primary button writes: Enter and Ctrl+S save a draft instead, or (a period sheet) nothing. */
-const pressOnly = computed(() => publishStep.value || isPeriod.value)
+/**
+ * Only a press on the primary button writes: Enter and Ctrl+S save a draft instead, or (a period sheet, or a save with
+ * a day, also on a draft entry) nothing.
+ */
+const pressOnly = computed(() => publishStep.value || isPeriod.value || !showsDraftButton.value)
 /**
  * The time of a planned draft week, for a person who needs a yes and has typed nothing (F1 × A5): the week goes online
  * then by itself, so there is nothing to send and the sheet has no press.
@@ -455,6 +491,12 @@ const movedSince = ref('')
 function beforeSend() {
   merged.value = false
   onlineAtSave = publishStep.value
+}
+/** A restored copy brings back the online state it was typed in, so a conflict answer after it can say what changed. */
+function restoreCopy() {
+  const online = localOffer.value?.online
+  if (online !== undefined) onlineAtSave = online
+  return form.restoreLocal()
 }
 function afterMerge(ok: boolean) {
   if (!ok) return
@@ -584,7 +626,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             </div>
             <p v-if="copiedLine" class="rounded-md bg-muted px-3 py-2.5 text-sm" data-test="period-copied">{{ copiedLine }}</p>
             <p v-if="takenLine" class="rounded-md bg-warning/10 px-3 py-2.5 font-semibold text-warning" role="status" data-test="period-taken">{{ takenLine }}</p>
-            <LocalDraftOffer v-if="localOffer" :saved-at="localOffer.savedAt" :busy="busy" @restore="form.restoreLocal()" @discard="form.dropLocal()" />
+            <LocalDraftOffer v-if="localOffer" :saved-at="localOffer.savedAt" :busy="busy" @restore="restoreCopy" @discard="form.dropLocal()" />
             <ConflictPanel
               v-if="conflict"
               :conflict="conflict" :draft="draft" :baseline="baseline" :fields="brick.fields" :locale="main" :main="main"
@@ -600,7 +642,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <p class="font-semibold text-warning [overflow-wrap:anywhere]">{{ t('changes.rejectedBy', { who: mine.decidedBy ? whoText(mine.decidedBy, t) : t('who.member'), reason: mine.reason ?? '' }) }}</p>
               <Button v-if="!fromProposal && !dirty" type="button" variant="outline" size="sm" class="justify-self-start" @click="reopenOwn">{{ t('entry.reopenProposal') }}</Button>
             </div>
-            <p v-if="problem" :class="PROBLEM" role="alert">{{ problem }}</p>
+            <p v-if="problem" :class="PROBLEM" role="alert">{{ outsideLine || problem }}</p>
             <p v-if="twin" class="rounded-md bg-warning/10 px-3 py-2.5 font-semibold text-warning">{{ t('entry.twin', { title: twin }) }}</p>
             <div v-for="n in waitingNotices" :key="n.id" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md bg-warning/10 py-1 pr-1 pl-3">
               <p class="py-1.5 font-semibold text-warning [overflow-wrap:anywhere]" role="status" data-test="dated-waiting">{{ n.text }}</p>

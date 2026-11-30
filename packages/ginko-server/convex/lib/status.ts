@@ -2,7 +2,7 @@
 // of `repeats`, shown by the Studio (sites.today) and mailed when due (reminders.ts) in the same words.
 // A single's line comes from a status rule of the patterns, by name (`statusRules`).
 import type { Brick, Json } from '@lupinum/ginko'
-import { brickStatus, dataOn, labelOf, putsOnline, runningPeriod, type Schema, type TodayLine } from '@lupinum/ginko/internal'
+import { brickStatus, dataOn, labelOf, putsOnline, runningPeriod, type Repeats, type Schema, type TodayLine } from '@lupinum/ginko/internal'
 import { statusRules } from '@lupinum/ginko/patterns'
 import type { Doc } from '../_generated/dataModel'
 import type { QueryCtx } from '../_generated/server'
@@ -17,12 +17,22 @@ export interface BrickState {
   due: boolean
 }
 
+/** A `BrickState` that also says whether only the running period's missing entry makes it due (`repeats`), not its status line. */
+export interface BrickStateWhy extends BrickState {
+  onlyPeriodMissing: boolean
+}
+
 /**
  * The state of each brick in `keys` on `today` (retired and unknown ones left out). `own`: a staff member's user id;
  * their drafts line counts only the drafts they created. `decider`: the user id of an owner or admin, who says yes to
  * the requests of others.
  */
 export async function statesOf(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, keys: readonly string[], today: string, own?: string, decider?: string): Promise<BrickState[]> {
+  return (await statesWhy(ctx, site, keys, today, own, decider)).map(({ onlyPeriodMissing: _, ...state }) => state)
+}
+
+/** `statesOf` with the reason a `repeats` brick is due, for the reminder mail. */
+export async function statesWhy(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, keys: readonly string[], today: string, own?: string, decider?: string): Promise<BrickStateWhy[]> {
   const schema = site.schema as Schema
   const cache = new Map<string, Doc<'entries'>[]>()
   const rowsOf = async (key: string) => {
@@ -33,7 +43,7 @@ export async function statesOf(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, ke
     }
     return rows
   }
-  const out: BrickState[] = []
+  const out: BrickStateWhy[] = []
   for (const key of keys) {
     const brick = Object.hasOwn(schema.bricks, key) ? schema.bricks[key]! : undefined
     if (!brick || brick.retired) continue
@@ -50,19 +60,32 @@ export async function statesOf(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, ke
     if (repeats) {
       const running = runningPeriod(repeats, schema.week, today).start
       const entered = rows.some((row) => row.state !== 'draft' && periodStartOf(schema, repeats, row) === running)
-      // A request is for the running period through its period task, or as a request on that period's entry. Only one
-      // that puts the week online on a yes stands for it (review R1): a request to remove the draft leaves the week missing.
-      const forRunning = (p: Doc<'proposals'>) => putsOnline(p.op === 'create' ? 'add' : p.op) && (requestPeriod(p.args) === running || (!!p.entry && rows.some((row) => row._id === p.entry && periodStartOf(schema, repeats, row) === running)))
-      const asked = own !== undefined && (await ctx.db.query('proposals').withIndex('by_site_author_status_decided', (q) => q.eq('site', site._id).eq('author', own).eq('status', 'open')).take(100))
-        .some((p) => p.brick === key && requestPeriod(p.args) === running)
-      // As isOwnProposal: an agent's request through the person's key is still theirs to decide.
-      const toDecide = decider !== undefined && (await ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', site._id).eq('status', 'open').eq('brick', key)).take(100))
-        .some((p) => (p.author !== decider || p.via === 'agent') && forRunning(p))
-      missing = !entered && !asked && !toDecide
+      const waits = await requestWaits(ctx, site, schema, key, repeats, rows, running, { own, decider })
+      missing = !entered && !waits
     }
-    out.push({ brick: key, line: status.line, due: status.due || missing })
+    out.push({ brick: key, line: status.line, due: status.due || missing, onlyPeriodMissing: missing && !status.due })
   }
   return out
+}
+
+/**
+ * Whether a request waits for the period that starts on `period`, for the person `who`: their own open request for it
+ * (`own`, a staff member's user id), or, for someone who decides (`decider`, an owner or admin's user id), a request of
+ * another person for it. Today's line and the reminder mail both skip a person for whom it holds (slice 5, F1).
+ */
+export async function requestWaits(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, schema: Schema, key: string, repeats: Repeats, rows: readonly Doc<'entries'>[], period: string, who: { own?: string; decider?: string }): Promise<boolean> {
+  const { own, decider } = who
+  // A staff member sees only their own drafts (as the status line counts them).
+  const visible = rows.filter((row) => own === undefined || row.state !== 'draft' || row.createdBy === own)
+  // A request is for the period through its period task, or as a request on that period's entry. Only one that puts the
+  // week online on a yes stands for it (review R1): a request to remove the draft leaves the week missing.
+  const forPeriod = (p: Doc<'proposals'>) => putsOnline(p.op === 'create' ? 'add' : p.op) && (requestPeriod(p.args) === period || (!!p.entry && visible.some((row) => row._id === p.entry && periodStartOf(schema, repeats, row) === period)))
+  const asked = own !== undefined && (await ctx.db.query('proposals').withIndex('by_site_author_status_decided', (q) => q.eq('site', site._id).eq('author', own).eq('status', 'open')).take(100))
+    .some((p) => p.brick === key && requestPeriod(p.args) === period)
+  // As isOwnProposal: an agent's request through the person's key is still theirs to decide.
+  const toDecide = decider !== undefined && (await ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', site._id).eq('status', 'open').eq('brick', key)).take(100))
+    .some((p) => (p.author !== decider || p.via === 'agent') && forPeriod(p))
+  return asked || toDecide
 }
 
 /** A `YYYY-MM-DD` day as the Studio shows it (`formatDay`): day, month and year in the reader's language. */

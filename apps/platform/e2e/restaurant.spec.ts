@@ -231,7 +231,13 @@ test.describe('Wirtin', () => {
     await page.keyboard.type('Gemütlicher Abend')
     await page.keyboard.press('Enter')
     await page.getByRole('button', { name: 'Blocktyp' }).click()
-    await page.getByRole('option', { name: 'Unterüberschrift' }).click()
+    // The text has the focus in the same moment as the choice, not a frame later: on a busy machine the first typed
+    // letters went into the menu's filter field ("ogramm").
+    const focusedAtOnce = await page.getByRole('option', { name: 'Unterüberschrift' }).evaluate((option) => {
+      ;(option as HTMLElement).click()
+      return Boolean(document.activeElement?.closest('[contenteditable=true]'))
+    })
+    expect(focusedAtOnce, 'the text has the focus right after the choice').toBe(true)
     await page.keyboard.type('Programm')
     await expect(text.getByRole('heading', { name: 'Programm' })).toBeVisible()
   })

@@ -1,9 +1,12 @@
 // One entry per period (`repeats`, checkpoint 3 slice 5) in the Studio: which entry a period task works on, the entry a
 // new period copies from, and the words for a period. The period itself comes from core (`runningPeriod`, `nextPeriod`),
 // the same functions the server reads at the press, so the sheet and the server name the same week.
+import { useI18n } from '#imports'
+import { hasInjectionContext, inject, type Ref } from 'vue'
 import type { Brick } from '@lupinum/ginko'
-import { entryPeriod, nextPeriod, runningPeriod, type Period, type Repeats, type Schema } from '@lupinum/ginko/internal'
+import { entryPeriod, nextPeriod, runningPeriod, todayIn, type Period, type Repeats, type Schema, type SiteWeek } from '@lupinum/ginko/internal'
 import type { Task } from './content'
+import { useStudioSite } from './labels'
 
 export type PeriodTask = Extract<Task, { kind: 'period' }>
 
@@ -59,4 +62,19 @@ export function periodDays(period: Pick<Period, 'start' | 'end'>, locale: string
   const at = (day: string) => new Date(`${day}T12:00:00Z`)
   const year = [period.start, period.end].every((day) => day.slice(0, 4) === today.slice(0, 4)) ? {} : { year: 'numeric' } as const
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC', ...year }).formatRange(at(period.start), at(period.end))
+}
+
+/**
+ * The name of an entry of a repeating collection as the sheet words its week ("Woche vom 7.–13. Dez."), the one form of
+ * the Studio. It reads the site and the Studio's language from the screen it runs in (as `shownLabel` does); undefined
+ * for another entry, without a start, or outside a screen, so the caller falls back to the core title.
+ */
+export function periodTitle(brick: Brick, data: Record<string, unknown>): string | undefined {
+  const repeats = repeatsOf(brick)
+  if (!repeats || !hasInjectionContext()) return undefined
+  const week = inject<Ref<SiteWeek | undefined> | undefined>('ginko:week', undefined)?.value
+  const period = week && entryPeriod(repeats, week, data)
+  if (!period) return undefined
+  const { t, locale } = useI18n()
+  return t('period.week', { days: periodDays(period, locale.value, todayIn(useStudioSite().timeZone())) })
 }

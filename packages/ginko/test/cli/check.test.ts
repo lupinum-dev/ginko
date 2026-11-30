@@ -168,7 +168,7 @@ describe('ginko check and links in content files', () => {
     const { code, lines } = await runCheck(path)
     expect(lines.filter((l) => /^(Warning|Note): content\/menu/.test(l))).toEqual([
       'Warning: content/menu/suppe.yml ($changes.0.set.price): The day of this change (2020-01-01) has come: write 9.5 into “price” and remove the change. While it stays, it wins over the field.',
-      'Note: content/menu/suppe.yml ($changes.1): A change from 2099-01-01 is still to come: a dated change in a file starts with the first build on or after its day. Build the site on that day, for example with a daily build.',
+      'Note: content/menu/suppe.yml ($changes.1): A change from 2099-01-01 is still to come: a page shows the fields its brick names in timeline.public on that day without a build; other fields change with the first build on or after it. A host\'s HTML cache can hold the old page until it is rebuilt or revalidated.',
     ])
     expect(code).toBe(0)
   })

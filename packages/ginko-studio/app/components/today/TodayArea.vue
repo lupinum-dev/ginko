@@ -30,6 +30,9 @@ const ctx = inject(TODAY)!
 const label = (task: Task) => shownLabel(task.label, ctx.main)
 const area = computed(() => shownLabel(props.sec.brick.label, ctx.main))
 const main = computed(() => props.view.split.buttons[0])
+/** A task of this card waits for entries that failed to load: it stays disabled, so the card says why. */
+const failed = computed(() => ctx.contentFailed && [...props.view.split.buttons, ...props.view.split.more].some((task) => ctx.waits(task)))
+const reload = () => reloadNuxtApp({ force: true })
 const others = computed(() => props.view.split.buttons.slice(1))
 const hasState = computed(() => {
   const v = props.view
@@ -109,6 +112,11 @@ function menuClosed(event: Event) {
       <CircleXIcon class="mt-0.5 size-3.5 flex-none" aria-hidden="true" /><span class="min-w-0 [overflow-wrap:anywhere]">{{ t('today.rejectedNote', { line: ownLine(p) }) }}</span>
     </p>
   </div>
+
+  <p v-if="failed" class="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground" role="status" data-test="content-failed">
+    <CircleAlertIcon class="size-4 flex-none" aria-hidden="true" />{{ t('basics.contentFailed') }}
+    <Button type="button" variant="ghost" size="sm" class="max-[639px]:min-h-12" @click="reload">{{ t('basics.reloadPage') }}</Button>
+  </p>
 
   <!-- Phone: the card's main task full width, the others in two columns; with two card columns they wrap in one row. -->
   <div v-if="main || view.split.more.length" class="grid gap-2 @[680px]:flex @[680px]:flex-wrap @[680px]:items-center">

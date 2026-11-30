@@ -60,16 +60,18 @@ let entries: Record<string, unknown> = { d1: dish }
 /** The online bundle per language that has answered; until a language answers, the read keeps its last answer (as Convex does). */
 const answered = reactive<Record<string, unknown>>({ de: bundle })
 let lastOnline: unknown
+/** `entries.get` fails: an error and no data. */
+let getFails = false
 vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => ({
   data: computed(() => {
     const a = typeof args === 'function' ? args() : args
     if (a === 'skip') return undefined
     if (String(fn) === 'bundle.online') return (lastOnline = answered[(a as { locale: string }).locale] ?? lastOnline)
-    if (String(fn) === 'entries.get') return entries[(a as { entry: string }).entry] ?? null
+    if (String(fn) === 'entries.get') return getFails ? undefined : entries[(a as { entry: string }).entry] ?? null
     if (String(fn) === 'entries.single') return (a as { brick: string }).brick === 'contact' ? contact : null
     return undefined
   }),
-  error: ref(undefined),
+  error: ref(getFails && String(fn) === 'entries.get' ? new Error('offline') : undefined),
 }))
 vi.stubGlobal('useConvex', () => ({ query: async () => [] }))
 const cancelled: unknown[][] = []
@@ -153,6 +155,19 @@ test('a click on a dish opens its panel; a task opens its sheet on that dish', a
   await panel().findAll('button').find((b) => b.text() === 'Preis ändern')!.trigger('click')
   await flushPromises()
   expect(wrapper!.get('[data-test="sheet"]').text()).toBe('price d1')
+})
+
+// Wrong behaviour caught: a read that failed leaves an empty panel, so the person waits for tasks that never come.
+test('an entry that fails to load: the panel says so and offers a reload', async () => {
+  getFails = true
+  const reload = vi.fn()
+  vi.stubGlobal('reloadNuxtApp', reload)
+  await open()
+  await report('mark', 'd1')
+  expect(panel().text()).toContain('Die Inhalte konnten nicht geladen werden.')
+  await panel().findAll('button').find((b) => b.text() === 'Seite neu laden')!.trigger('click')
+  expect(reload).toHaveBeenCalledOnce()
+  getFails = false
 })
 
 describe('the panel says what there is to do', () => {
@@ -256,13 +271,13 @@ test.each(['@x.example/a', '//x.example'])('the address path %s is not a site pa
 
 // Wrong behaviour caught (V2): the panel offers „Gericht heute aus“ filled on a dish that is out today already (the server
 // refuses the save), where Today's pick list shows the dish as out and offers „Aufheben“.
-test('a dish out today: no „Gericht heute aus“, „Aufheben“ in its place, and the next task is the filled one', async () => {
+test('a dish out today: no „Gericht heute aus“, „Gericht heute aus: aufheben“ in its place, and the next task is the filled one', async () => {
   schema = site(false, true)
   entries = { d1: { ...dish, holding: [{ id: 'ch1', from: '2026-10-15', until: '2026-10-15', values: { soldOut: true }, lift: {} }] } }
   cancelled.length = 0
   await open({ entry: 'd1' })
-  expect(buttons()).toEqual([['Aufheben', 'outline'], ['Gericht bearbeiten', 'default'], ['Preis ändern', 'outline'], ['Gericht entfernen', 'outline']])
-  await panel().findAll('button').find((b) => b.text() === 'Aufheben')!.trigger('click')
+  expect(buttons()).toEqual([['Gericht heute aus: aufheben', 'outline'], ['Gericht bearbeiten', 'default'], ['Preis ändern', 'outline'], ['Gericht entfernen', 'outline']])
+  await panel().findAll('button').find((b) => b.text() === 'Gericht heute aus: aufheben')!.trigger('click')
   await flushPromises()
   expect(cancelled).toEqual([['ch1', undefined, 'taken']])
 })

@@ -86,6 +86,11 @@ const matches = computed(() => {
   const t = searchable(term.value.trim())
   return props.entries.filter((e) => !t || searchable(titleOf(props.brick, e.data, props.main)).includes(t))
 })
+/** Enter in the search picks the one hit, unless it is done for today (then nothing is offered to pick). */
+function pickOnly() {
+  const [only, ...rest] = matches.value
+  if (only && !rest.length && !doneOf(only).length) emit('pick', only)
+}
 const groups = computed(() => {
   const g = group.value
   if (!g) return [{ label: '', items: matches.value }]
@@ -106,7 +111,7 @@ const groups = computed(() => {
       </header>
       <div class="border-b bg-card px-4 pt-2 pb-3">
         <label for="pick-search" class="sr-only">{{ t('entry.pick.search') }}</label>
-        <Input id="pick-search" ref="search" v-model="term" type="search" :placeholder="t('entry.pick.search')" autocomplete="off" />
+        <Input id="pick-search" ref="search" v-model="term" type="search" :placeholder="t('entry.pick.search')" autocomplete="off" @keydown.enter.prevent="pickOnly" />
       </div>
       <div class="overflow-auto px-4 pt-2 pb-6">
         <p v-if="refused" role="alert" :class="PROBLEM">{{ refused }}</p>

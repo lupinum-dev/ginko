@@ -235,7 +235,7 @@ export default defineSchema({
     by: v.optional(v.string()),
     /**
      * Someone other than `by` saved into it while it waited (a save, an approved request, the migration's join): it holds
-     * values of several people, so it is nobody's own to cancel without a yes (H2). Set once, for the row's life.
+     * values of several people, so it is nobody's own to cancel without a yes (H2). Goes again when one save gives every field of the row anew.
      */
     shared: v.optional(v.literal(true)),
     /** When it was made or last saved into (ms). */

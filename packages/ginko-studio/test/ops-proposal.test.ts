@@ -42,7 +42,7 @@ const paths: [string, string, unknown, () => Promise<unknown>, number][] = [
   ['saveEntry', 'entries.save', { entry: 'e', rev: 2, change: 'c1' }, () => ops.saveEntry({ entry: 'e', baseRev: 1, fields: {}, op: 'o', main: 'de' }), 1],
   ['createEntry', 'entries.create', { entry: 'e', state: 'live' }, () => ops.createEntry({ brick: 'b', data: {}, op: 'o', main: 'de' }), 1],
   ['removeEntry', 'entries.remove', { entry: 'e', lifeRev: 2 }, () => ops.removeEntry('e', 1), 1],
-  ['restoreEntry', 'entries.restore', { entry: 'e', lifeRev: 3 }, () => ops.restoreEntry('e', 2), 1],
+  ['restoreEntry', 'entries.restore', { entry: 'e', lifeRev: 3, state: 'online' }, () => ops.restoreEntry('e', 2), 1],
   ['publishEntry', 'entries.publish', { entry: 'e', lifeRev: 2 }, () => ops.publishEntry('e', 1, { timeZone: 'Europe/Vienna', main: 'de' }), 1],
   ['unpublishEntry', 'entries.unpublish', { entry: 'e', lifeRev: 2, contentRev: 4 }, () => ops.unpublishEntry('e', 1, { timeZone: 'Europe/Vienna', wasLive: true, main: 'de' }), 1],
   ['undoChange', 'entries.undo', { change: 'c2' }, () => ops.undoChange('c1'), 1],
@@ -71,7 +71,7 @@ test('a change for a later day sent for review names its day', async () => {
 // save emptied that day's change, so the person believed a change was planned.
 test.each([
   ['a change waits for that day', { entry: 'e', rev: 2, change: 'c1', dated: 'd1', from: '2026-12-05' }, ['Saved. On the website from Saturday 5 December.'], undefined],
-  ['the save emptied that day', { entry: 'e', rev: 2, change: 'c1', dated: null, from: '2026-12-05' }, ['Planned change cancelled.'], undefined],
+  ['the save emptied that day', { entry: 'e', rev: 2, change: 'c1', dated: null, from: '2026-12-05' }, ['Taken back.'], undefined],
   ['nothing was written', { entry: 'e', rev: 2, contentRev: 3, warnings: [] }, [], true],
 ] as const)('a save with a day: %s', async (_case, answer, toasts, unchanged) => {
   mocks.toasts.length = 0
@@ -263,11 +263,24 @@ test('an add sent for review hands back its draft with the request', async () =>
 test.each([
   ['a today-only change that holds, taken back', 'taken', ['Taken back.']],
   ['a longer change that holds, ended now', 'ended', ['Ended.']],
-  ['a change that waits', undefined, ['Planned change cancelled.']],
+  ['a change that waits', undefined, ['Taken back.']],
   ['the pick sheet says it itself', null, []],
 ] as const)('the cancel of %s says so', async (_name, said, toasts) => {
   mocks.toasts.length = 0
   mocks.results.set('datedChanges.cancel', null)
   await ops.cancelChange('c1', 'hours.closedToday', said)
   expect(mocks.toasts.map((t) => t.text)).toEqual(toasts)
+})
+
+// Slice 7, item 40. Wrong behaviour caught: after a restore the toast said only "Restored. On the website in about a
+// minute", also for an entry that came back as a draft, so the person believed it was online.
+test.each([
+  ['a draft', { state: 'draft' }, 'Restored as a draft.'],
+  ['online', { state: 'online' }, 'Restored and online.'],
+  ['ended', { state: 'ended' }, 'Restored. The website does not show it: its time is over.'],
+] as const)('a restore says what the entry came back as: %s', async (_case, answer, text) => {
+  mocks.toasts.length = 0
+  mocks.results.set('entries.restore', { entry: 'e', contentRev: 3, lifeRev: 3, ...answer })
+  await ops.restoreEntry('e', 2)
+  expect(mocks.toasts.map((m) => m.text)).toEqual([text])
 })

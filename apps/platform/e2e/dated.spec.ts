@@ -14,7 +14,7 @@ const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString
 test.use({ storageState: STATE.owner })
 test.beforeEach(() => resetContent())
 
-const toast = (page: Page) => page.locator('[data-sonner-toast]').filter({ hasText: /Gespeichert|Veröffentlicht|aufgehoben/ })
+const toast = (page: Page) => page.locator('[data-sonner-toast]').filter({ hasText: /Gespeichert|Veröffentlicht|[Aa]ufgehoben/ })
 
 /** Opens "Preis ändern" for the dish and returns the sheet. */
 async function openPrice(page: Page) {
@@ -73,10 +73,10 @@ test('"Änderung aufheben" in Alles bearbeiten takes the change out and its noti
   await page.getByRole('link', { name: DISH, exact: true }).click()
   const notices = page.locator('[data-test="dated-notices"]')
   await expect(notices).toContainText(`Ab ${longDay(addDays(today(), 1))}: Preis 18,50 €.`)
-  await notices.getByRole('button', { name: 'Änderung aufheben' }).click()
+  await notices.getByRole('button', { name: 'Aufheben', exact: true }).click()
   await expect(notices.getByRole('alert')).toHaveText('Diese geplante Änderung aufheben? Das lässt sich nicht rückgängig machen.')
-  await notices.getByRole('button', { name: 'Änderung aufheben' }).click()
-  await expect(toast(page)).toContainText('Geplante Änderung aufgehoben.')
+  await notices.getByRole('button', { name: 'Aufheben', exact: true }).click()
+  await expect(toast(page)).toContainText('Aufgehoben.')
   await expect(notices).toHaveCount(0)
 
   await openPrice(page)
