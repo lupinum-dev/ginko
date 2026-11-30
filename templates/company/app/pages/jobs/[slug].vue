@@ -18,7 +18,7 @@ usePageSeo(() => ({ title: job.value.data.title, description: job.value.data.des
 </script>
 
 <template>
-  <article>
+  <article v-ginko="job">
     <div class="mx-auto max-w-page px-gutter pt-8 md:pt-12">
       <NuxtLink :to="path('jobs')" class="-ms-1 inline-flex min-h-11 items-center gap-2 px-1 text-small font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
         <ArrowLeft class="size-4 rtl:-scale-x-100" aria-hidden="true" />

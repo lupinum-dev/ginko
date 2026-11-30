@@ -7,7 +7,7 @@ const contact = useGinko('contact')
 </script>
 
 <template>
-  <footer class="footer">
+  <footer v-ginko="contact" class="footer">
     <div class="wrap grid">
       <div>
         <p class="name">{{ siteName }}</p>

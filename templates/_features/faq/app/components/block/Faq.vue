@@ -10,7 +10,7 @@ withDefaults(defineProps<{ items: { id: string, question: string, answer: string
 
 <template>
   <Accordion type="single" collapsible :unmount-on-hide="false" class="border-t">
-    <AccordionItem v-for="item in items" :key="item.id" :value="item.id">
+    <AccordionItem v-for="item in items" :key="item.id" v-ginko="item" :value="item.id">
       <AccordionTrigger :heading-level="headingLevel">{{ item.question }}</AccordionTrigger>
       <AccordionContent class="whitespace-pre-line">{{ item.answer }}</AccordionContent>
     </AccordionItem>

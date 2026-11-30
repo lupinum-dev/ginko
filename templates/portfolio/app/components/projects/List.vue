@@ -16,6 +16,7 @@ const wide = (i: number) => props.feature && i === 0 && props.items.length % 2 =
     <li
       v-for="(project, i) in items"
       :key="project.id"
+      v-ginko="project"
       class="group relative flex flex-col gap-4 rounded-block has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-3 has-[a:focus-visible]:outline-ring"
       :class="wide(i) && 'md:col-span-2'"
     >

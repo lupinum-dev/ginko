@@ -3,7 +3,7 @@
 // every help page as a card. A new file in content/docs/ shows up here and in the navigation by itself.
 const { t } = useI18n()
 const docs = useGinko('docs')
-const cards = computed(() => docs.value.items.map((item) => ({ key: item.id, title: item.data.title, text: item.data.description ?? undefined, to: item.url })))
+const cards = computed(() => docs.value.items.map((item) => ({ key: item.id, id: item.id, title: item.data.title, text: item.data.description ?? undefined, to: item.url })))
 usePageSeo(() => ({ title: t('help.title'), description: t('help.lead') }))
 </script>
 

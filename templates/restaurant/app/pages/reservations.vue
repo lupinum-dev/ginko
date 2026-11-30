@@ -27,9 +27,9 @@ usePageSeo(() => ({ title: page.value.data.title, description: page.value.data.l
 
 <template>
   <article>
-    <BlockPageHeader :title="page.data.title" :lead="page.data.lead ?? undefined" />
+    <BlockPageHeader v-ginko="page" :title="page.data.title" :lead="page.data.lead ?? undefined" />
     <div class="mx-auto flex max-w-page flex-col gap-4 px-gutter pb-10">
-      <div v-if="contact.phone || contact.email" class="flex flex-wrap gap-3">
+      <div v-if="contact.phone || contact.email" v-ginko="site" class="flex flex-wrap gap-3">
         <Button v-if="contact.phone" as-child size="lg" class="max-sm:w-full">
           <a :href="telHref(contact.phone)"><Phone aria-hidden="true" />{{ t('call', { phone: contact.phone }) }}</a>
         </Button>
@@ -39,10 +39,10 @@ usePageSeo(() => ({ title: page.value.data.title, description: page.value.data.l
       </div>
       <HoursToday />
     </div>
-    <div v-if="parts.intro.length" :lang="langOf(page, 'body')">
+    <div v-if="parts.intro.length" v-ginko="page" :lang="langOf(page, 'body')">
       <ProseBody :value="{ nodes: parts.intro }" />
     </div>
-    <BlockSection v-for="section in parts.sections" :key="section.title" :title="section.title" :lang="langOf(page, 'body')">
+    <BlockSection v-for="section in parts.sections" :key="section.title" v-ginko="page" :title="section.title" :lang="langOf(page, 'body')">
       <GinkoMarkdown :value="{ nodes: section.nodes }" class="prose" />
     </BlockSection>
     <BlockSection :title="th('title')">

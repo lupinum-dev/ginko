@@ -5,7 +5,7 @@ import { markdownComponents } from '../lib/markdownComponents'
 import type { ItemOf } from '@lupinum/ginko'
 import type { docsHome } from '@lupinum/ginko-docs/config'
 
-type Home = Pick<ItemOf<ReturnType<typeof docsHome>['fields']>, 'data'>
+type Home = Pick<ItemOf<ReturnType<typeof docsHome>['fields']>, 'id' | 'data'>
 // The layer cannot know the site's bricks at compile time; index.vue renders this only when `home` exists.
 const home = (useGinko as unknown as (b: string) => ComputedRef<Home>)('home')
 const data = computed(() => home.value.data)
@@ -22,7 +22,7 @@ const external = (href: string) => /^https?:\/\//.test(href)
 <template>
   <div class="docs-landing">
     <div class="docs-landing-inner">
-      <section class="docs-hero">
+      <section v-ginko="home" class="docs-hero">
         <h1>{{ data.title }}</h1>
         <p v-if="data.description">{{ data.description }}</p>
         <div v-if="data.links.length" class="docs-hero-links">
@@ -40,7 +40,7 @@ const external = (href: string) => /^https?:\/\//.test(href)
           </button>
         </div>
       </section>
-      <ul v-if="data.features.length" class="docs-features">
+      <ul v-if="data.features.length" v-ginko="home" class="docs-features">
         <li v-for="f in data.features" :key="f.title" class="docs-feature">
           <div v-if="f.icon" class="docs-feature-icon">
             <DocsIcon :name="f.icon" class="docs-icon" />
@@ -52,7 +52,7 @@ const external = (href: string) => /^https?:\/\//.test(href)
           <p>{{ f.description }}</p>
         </li>
       </ul>
-      <GinkoMarkdown v-if="data.body" :value="data.body" :components="markdownComponents" class="docs-prose docs-landing-body" />
+      <GinkoMarkdown v-if="data.body" v-ginko="home" :value="data.body" :components="markdownComponents" class="docs-prose docs-landing-body" />
     </div>
   </div>
 </template>

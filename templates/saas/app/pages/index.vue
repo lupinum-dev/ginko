@@ -29,6 +29,7 @@ usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.
 <template>
   <div>
     <BlockHero
+      v-ginko="home"
       :title="home.data.title"
       :lead="home.data.lead"
       :image="home.data.image"
@@ -38,7 +39,7 @@ usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.
       <p class="text-small text-muted-foreground">{{ heroNote }}</p>
     </BlockHero>
 
-    <BlockSection v-if="features.length" :title="t('home.features', { name })" :lead="t('home.featuresLead')">
+    <BlockSection v-if="features.length" v-ginko="home" :title="t('home.features', { name })" :lead="t('home.featuresLead')">
       <BlockFeatures :items="features" />
     </BlockSection>
 
@@ -49,11 +50,11 @@ usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.
     <BlockSection v-if="logos.items.length || quote" :title="t('home.customers')" :lead="t('home.customersLead', { name })">
       <div class="flex flex-col gap-12">
         <BlockLogos v-if="logos.items.length" :items="logos.items" />
-        <BlockQuote v-if="quote" :text="quote.data.text" :name="quote.data.name" :role="quote.data.role" />
+        <BlockQuote v-if="quote" v-ginko="quote" :text="quote.data.text" :name="quote.data.name" :role="quote.data.role" />
       </div>
     </BlockSection>
 
-    <BlockSection v-if="facts.length" :title="t('home.security')">
+    <BlockSection v-if="facts.length" v-ginko="home" :title="t('home.security')">
       <div class="flex flex-col gap-6">
         <BlockFeatures :items="facts" />
         <NuxtLink v-if="security[0]" :to="security[0].to" class="inline-flex min-h-11 items-center gap-2 self-start font-medium text-primary underline-offset-4 hover:underline">

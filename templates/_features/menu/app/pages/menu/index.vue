@@ -31,7 +31,7 @@ usePageSeo(() => ({ title: t('title'), description: t('lead') }))
     </div>
     <BlockSection v-for="group in groups" :id="`menu-${group.category}`" :key="group.category" :title="t(`categories.${group.category}`)">
       <ul class="flex flex-col divide-y border-y">
-        <li v-for="dish in group.dishes" :key="dish.item.id">
+        <li v-for="dish in group.dishes" :key="dish.item.id" v-ginko="dish.item">
           <MenuDish :dish="dish" />
         </li>
       </ul>

@@ -10,7 +10,7 @@ const nav = ['pricing', 'changelog', 'blog', 'faq'] as const
 </script>
 
 <template>
-  <footer class="footer">
+  <footer v-ginko="company" class="footer">
     <div class="wrap grid">
       <div>
         <p class="name"><span class="mark" aria-hidden="true" />{{ siteName }}</p>

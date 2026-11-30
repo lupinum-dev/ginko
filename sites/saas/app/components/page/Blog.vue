@@ -14,7 +14,7 @@ const blog = useGinko('blog')
     <h1 class="page-title">{{ labels.pages.blog.title }}</h1>
     <p v-if="!blog.items.length" class="empty">{{ t('noPosts') }}</p>
     <ul v-else class="posts">
-      <li v-for="post in blog.items" :key="post.id" class="post">
+      <li v-for="post in blog.items" :key="post.id" v-ginko="post" class="post">
         <NuxtLink v-if="safeHref(post.data.image?.url)" :to="post.url" class="image-link" tabindex="-1" aria-hidden="true">
           <img :src="safeHref(post.data.image?.url)" alt="" :width="post.data.image!.width" :height="post.data.image!.height" loading="lazy">
         </NuxtLink>

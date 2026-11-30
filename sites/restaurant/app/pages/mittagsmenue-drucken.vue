@@ -43,7 +43,7 @@ const range = computed(() => {
       <p class="house">{{ siteName }}</p>
     </header>
 
-    <main>
+    <main v-ginko="week">
       <h1>{{ t('lunchWeek') }}</h1>
       <template v-if="week">
         <p class="range" data-test="print-week">{{ range }}</p>
@@ -64,7 +64,7 @@ const range = computed(() => {
       <p v-else class="pending">{{ t('lunchPending') }}</p>
     </main>
 
-    <footer class="foot">
+    <footer v-ginko="contact" class="foot">
       {{ siteName }}, {{ contact.data.street }}, {{ contact.data.postalCode }} {{ contact.data.city }}, <a :href="telHref(contact.data.phone)">{{ contact.data.phone }}</a>
     </footer>
   </div>

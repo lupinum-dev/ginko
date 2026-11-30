@@ -4,6 +4,7 @@
     "quick": "Hoy",
     "all": "Contenido",
     "changes": "Cambios",
+    "website": "Sitio web",
     "review": "Revisar",
     "files": "Archivos",
     "team": "Equipo",
@@ -1573,5 +1574,22 @@
     "yesterday": "Ayer",
     "more": "Más acciones",
     "detail": "Antes y después"
+  },
+  "website": {
+    "pageTitle": "{site} · Sitio web",
+    "mode": "Modo",
+    "change": "Cambiar",
+    "view": "Ver",
+    "hint": "Haz clic en una zona marcada para cambiarla.",
+    "noMarks": "En esta página no hay nada marcado. Todo está en «Contenido».",
+    "openPage": "Abrir la página",
+    "openEditor": "Abrir en Contenido",
+    "gone": "Esta entrada ya no existe.",
+    "noTask": "Aquí no puedes cambiar nada.",
+    "notFilled": "Todavía sin rellenar.",
+    "phone": "La vista del sitio web necesita una pantalla más ancha.",
+    "show": "Mostrar en el sitio web",
+    "edit": "Editar",
+    "openPublic": "Abrir el sitio web"
   }
 }

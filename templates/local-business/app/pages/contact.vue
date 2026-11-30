@@ -6,7 +6,7 @@ import { Accessibility, CircleParking, MapPin, TramFront } from '@lucide/vue'
 // access, parking and public transport, the opening hours, and photos of the practice. No form: nothing is sent to
 // other companies. The address per language comes from `pages.contact` in ginko.config.ts.
 const gallery = useGinko('gallery')
-const { visit, address, maps } = useVisit()
+const { site, visit, address, maps } = useVisit()
 const { name } = useGinkoSite()
 const { t } = useI18n()
 const langOf = useGinkoLang()
@@ -31,7 +31,7 @@ usePageSeo(() => ({ title: t('contact.title'), description: t('contact.lead') })
 
     <BlockSection :title="t('contact.directions')">
       <div class="flex flex-col gap-8">
-        <div v-if="address.length" class="flex flex-col gap-2">
+        <div v-if="address.length" v-ginko="site" class="flex flex-col gap-2">
           <address class="flex flex-col not-italic">
             <span class="font-semibold"><bdi>{{ name }}</bdi></span>
             <span v-for="line in address" :key="line"><bdi>{{ line }}</bdi></span>
@@ -40,7 +40,7 @@ usePageSeo(() => ({ title: t('contact.title'), description: t('contact.lead') })
             <MapPin class="size-4 shrink-0" aria-hidden="true" />{{ t('visit.maps') }}
           </a>
         </div>
-        <dl v-if="directions.length" class="flex flex-col border-b">
+        <dl v-if="directions.length" v-ginko="visit" class="flex flex-col border-b">
           <div v-for="row in directions" :key="row.key" class="grid items-baseline gap-1 border-t py-4 sm:grid-cols-[minmax(0,14rem)_1fr] sm:gap-6">
             <dt class="flex items-center gap-2 font-semibold">
               <component :is="row.icon" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />{{ row.label }}
@@ -55,7 +55,7 @@ usePageSeo(() => ({ title: t('contact.title'), description: t('contact.lead') })
       <HoursTable />
     </BlockSection>
 
-    <BlockSection v-if="images.length" :title="t('contact.practice')" :side="false">
+    <BlockSection v-if="images.length" v-ginko="gallery" :title="t('contact.practice')" :side="false">
       <BlockGallery :images="images" />
     </BlockSection>
   </div>

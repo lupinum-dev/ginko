@@ -23,7 +23,7 @@ usePageSeo(() => ({ title: t('lunch.title'), description: week.value ? `${t('lun
       <div class="flex max-w-4xl flex-col gap-4">
         <p v-if="served" class="tabular-nums">{{ t('lunch.served', { from: served.from, to: served.to }) }}</p>
         <MenuLunchDays />
-        <p v-if="week.data.note" class="text-muted-foreground" :lang="langOf(week, 'note')">{{ week.data.note }}</p>
+        <p v-if="week.data.note" v-ginko="week" class="text-muted-foreground" :lang="langOf(week, 'note')">{{ week.data.note }}</p>
       </div>
       <section v-if="used.length" class="flex max-w-4xl flex-col gap-4" aria-labelledby="lunch-allergens">
         <h2 id="lunch-allergens" class="text-h3">{{ t('allergens.title') }}</h2>

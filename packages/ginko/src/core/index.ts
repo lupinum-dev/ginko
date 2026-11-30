@@ -12,6 +12,7 @@ export { rowDiffs, keyedRowDiffs, mergeRows, mergeKeyedRows, type RowDiff } from
 export { releaseData, recheckAll, withPublishedOn, planDay } from './release.ts'
 export { resolveEntry, upcomingOf, holdingOf, withHolding, buildBundle, servedBundle, applyDefaults, defaultsFor, shownOn, shownUntil, shownBundle, deletesEnded, sortEntries, untranslatedMode, routeUrls, urlsFor, urlClashes, blockedSlugs, type UrlClash, printOf, type StoredEntry, type FileInfo, type ResolveContext, type BuildBundleInput } from './resolve.ts'
 export { BUNDLE_FORMAT, isBundle, bundleFits, knownBricks, withFileBricks, markdownTrees, type MarkdownTrees, type Bundle, type BundleBrick, type BundleItem, type Upcoming, type Holding } from './bundle.ts'
+export { readPreviewMessage, previewMessageOf, isSitePath, type PreviewFrameMessage, type PreviewFocus, type ReadyMessage, type PreviewMessage, type FocusMessage, type NavigateMessage, type MarksMessage, type MarkMessage, type AtMessage } from './preview-messages.ts'
 export { valuesOn, type ChangeTime, type DatedItem } from './changes.ts'
 export { dataOn, holdingOn, isException, keptChanges, occurrence, sizeDays, startTie, waitingChanges, yearTooLong, leapDayAlone,changeIssues, MAX_DATED, NAME_MAX, nameProblem, changeRefusal, fixedFields, hasTranslatablePart, type Change, type ChangeIssue, type Time } from './changes.ts'
 export { withMarkdownRefs, fileMarkdownRef, platformMarkdownRef, type MarkdownRefOf } from './markdown-refs.ts'

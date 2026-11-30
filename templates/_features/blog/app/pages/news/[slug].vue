@@ -46,7 +46,7 @@ usePageSeo(() => ({
 
 <template>
   <div>
-    <article>
+    <article v-ginko="entry">
       <BlockPageHeader :title="post.title" :lead="post.description">
         <p class="text-small text-muted-foreground tabular-nums">
           <time :datetime="post.date">{{ format.date(post.date) }}</time>
@@ -68,13 +68,13 @@ usePageSeo(() => ({
       </div>
       <nav v-if="older || newer" :aria-label="t('pager')" class="mx-auto max-w-page px-gutter pt-10">
         <ul class="grid max-w-4xl gap-3 sm:grid-cols-2">
-          <li v-if="older">
+          <li v-if="older" v-ginko="older">
             <NuxtLink :to="older.to" rel="prev" class="flex h-full min-h-11 flex-col gap-1 rounded-block border p-5 transition-colors duration-150 hover:bg-accent">
               <span class="inline-flex items-center gap-2 text-small text-muted-foreground"><ArrowLeft class="size-4 rtl:-scale-x-100" aria-hidden="true" />{{ t('older') }}</span>
               <span class="font-medium">{{ older.title }}</span>
             </NuxtLink>
           </li>
-          <li v-if="newer" class="sm:col-start-2">
+          <li v-if="newer" v-ginko="newer" class="sm:col-start-2">
             <NuxtLink :to="newer.to" rel="next" class="flex h-full min-h-11 flex-col items-end gap-1 rounded-block border p-5 text-end transition-colors duration-150 hover:bg-accent">
               <span class="inline-flex items-center gap-2 text-small text-muted-foreground">{{ t('newer') }}<ArrowRight class="size-4 rtl:-scale-x-100" aria-hidden="true" /></span>
               <span class="font-medium">{{ newer.title }}</span>

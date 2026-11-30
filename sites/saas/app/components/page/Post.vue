@@ -19,7 +19,7 @@ useSeoMeta({
 </script>
 
 <template>
-  <article class="wrap page-body post">
+  <article v-ginko="post" class="wrap page-body post">
     <NuxtLink :to="path('blog')" class="back">{{ t('allPosts') }}</NuxtLink>
     <h1 class="page-title" :lang="langOf(post, 'title')">{{ post.data.title }}</h1>
     <p class="facts mono">{{ post.data.author }} · <time :datetime="post.data.date">{{ format.date(post.data.date) }}</time></p>

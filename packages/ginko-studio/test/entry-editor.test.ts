@@ -937,3 +937,28 @@ describe('?do= from a list row', () => {
     vi.stubGlobal('useRoute', () => ({ query: {} }))
   })
 })
+
+// Wrong behaviour caught: "Auf der Website zeigen" shows for an entry that is not online (the website view would not
+// show it), opens the website view on a phone (which has only the one line there) instead of the public page, or
+// loses the entry, so the view opens with nothing selected.
+test.each([
+  ['an online entry from 768 px opens the website view with it selected', 'live', 1024, { href: '/s/restaurant/website?path=%2F&locale=de&entry=e1' }],
+  ['an online entry on a phone opens the public page in a new tab', 'live', 375, { href: 'https://restaurant.test/', target: '_blank' }],
+  ['a draft has no link', 'draft', 1024, undefined],
+] as const)('%s', async (_name, state, width, link) => {
+  const media = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => {
+    const min = /min-width:\s*(\d+)px/.exec(query)
+    return { matches: !min || width >= Number(min[1]), media: query, addEventListener: () => {}, removeEventListener: () => {} } as unknown as MediaQueryList
+  })
+  const entry = { _id: 'e1', brick: 'blog', kind: 'item', order: 0, data: { title: { de: 'Herbstfest' } }, rev: 3, fieldRevs: {}, lifeRev: 2, prints: {}, state } as const
+  const wrapper = mount(EntryEditor, {
+    props: { site: { slug: 'restaurant', url: 'https://restaurant.test', previewOrigins: [], schemaRev: 1, contentRev: 1, name: 'Restaurant', release: 1 }, schema, brickKey: 'blog', brick: schema.bricks.blog!, entry, canRemove: false },
+    global: { stubs: { EntryFields: true, PreviewPane: true, DatedNotices: true } },
+  })
+  // The screen width counts once mounted (before, the editor assumes a wide one).
+  await flushPromises()
+  const found = wrapper.findAll('a').find((a) => a.text().startsWith('Auf der Website zeigen'))
+  expect(found && { href: found.attributes('href'), ...(found.attributes('target') ? { target: found.attributes('target') } : {}) }).toEqual(link)
+  wrapper.unmount()
+  media.mockRestore()
+})

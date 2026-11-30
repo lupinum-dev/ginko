@@ -30,7 +30,7 @@ const next = computed<Card[]>(() => {
   const count = jobs.value.length
   return [
     { key: 'jobs', title: t('home.jobs.title', { name }), to: path('jobs'), meta: count ? t('home.jobs.count', { count }) : t('home.jobs.none'), text: t('home.jobs.text') },
-    ...(fair ? [{ key: fair.id, title: fair.data.title, to: fair.url, meta: when(fair.data, 'short'), text: fair.data.location ?? undefined }] : []),
+    ...(fair ? [{ key: fair.id, id: fair.id, title: fair.data.title, to: fair.url, meta: when(fair.data, 'short'), text: fair.data.location ?? undefined }] : []),
   ]
 })
 // The tab and search result say what the company makes; the share card keeps the sentence of the first screen.
@@ -40,6 +40,7 @@ usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.
 <template>
   <div>
     <BlockHero
+      v-ginko="home"
       :title="home.data.title"
       :lead="home.data.lead"
       :image="home.data.image"
@@ -59,7 +60,7 @@ usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.
     <BlockSection v-if="logos.items.length || quote" :title="t('home.references')" :lead="t('home.referencesLead')">
       <div class="flex flex-col gap-12">
         <BlockLogos v-if="logos.items.length" :items="logos.items" />
-        <BlockQuote v-if="quote" :text="quote.data.text" :name="quote.data.name" :role="quote.data.role" />
+        <BlockQuote v-if="quote" v-ginko="quote" :text="quote.data.text" :name="quote.data.name" :role="quote.data.role" />
       </div>
     </BlockSection>
 
@@ -75,7 +76,7 @@ usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.
     </BlockSection>
 
     <BlockCta :title="t('home.cta.title')" :text="t('home.cta.text')" :action="{ label: t('home.sales'), to: path('team') }">
-      <p v-if="contact.phone || contact.email" class="flex flex-wrap gap-x-6 text-body">
+      <p v-if="contact.phone || contact.email" v-ginko="site" class="flex flex-wrap gap-x-6 text-body">
         <a v-if="contact.phone" :href="telHref(contact.phone)" dir="ltr" class="inline-flex min-h-11 items-center font-medium tabular-nums underline underline-offset-4">{{ contact.phone }}</a>
         <a v-if="contact.email" :href="`mailto:${contact.email}`" dir="ltr" class="inline-flex min-h-11 items-center font-medium underline underline-offset-4">{{ contact.email }}</a>
       </p>

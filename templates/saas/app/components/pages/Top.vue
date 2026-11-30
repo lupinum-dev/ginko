@@ -16,7 +16,7 @@ const { t } = useI18n()
     <section aria-labelledby="about-team" class="flex flex-col gap-6 border-y py-8 break-inside-avoid">
       <h2 id="about-team" class="text-h3">{{ t('about.team') }}</h2>
       <ul class="grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-        <li v-for="person in people.items" :key="person.id" class="flex gap-4">
+        <li v-for="person in people.items" :key="person.id" v-ginko="person" class="flex gap-4">
           <InitialsAvatar :name="person.data.name" />
           <div class="flex flex-col gap-1">
             <h3 class="font-semibold">{{ person.data.name }}</h3>

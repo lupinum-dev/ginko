@@ -176,6 +176,8 @@ export default defineNuxtModule<SiteInput>({
       filename: 'types/ginko.d.ts',
       getContents: () => [
         `declare module ${JSON.stringify(composables)} { interface GinkoRegister { site: typeof import(${JSON.stringify(resolve(nuxt.options.rootDir, 'ginko.config'))}).default } }`,
+        // `v-ginko` in templates (runtime/mark.ts, registered by runtime/plugin.ts).
+        `declare module 'vue' { interface GlobalDirectives { vGinko: ReturnType<typeof import(${JSON.stringify(resolve(`./runtime/mark.${runtimeExt}`))}).ginkoMark> } }`,
         'export {}',
       ].join('\n'),
     })

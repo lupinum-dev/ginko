@@ -23,7 +23,7 @@ usePageSeo(() => ({
 </script>
 
 <template>
-  <article>
+  <article v-ginko="page">
     <template v-if="PagesHeader">
       <component :is="PagesHeader" :id="page.id" />
       <div v-if="action" class="mx-auto flex max-w-page flex-col px-gutter pb-10">

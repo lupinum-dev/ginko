@@ -42,7 +42,7 @@ const tile = 'relative grid h-8 w-14 place-items-center rounded-[10px] group-ari
         <nav class="grid gap-0.5" :aria-label="t('nav.more')">
           <NuxtLink
             v-for="l in rest" :key="l.to" :to="l.to" :aria-current="isSiteLinkActive(route.path, l) ? 'page' : undefined"
-            class="flex min-h-12 items-center gap-3 rounded-lg px-3 text-[15px] font-medium text-foreground no-underline hover:bg-hover aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+            :class="['flex min-h-12 items-center gap-3 rounded-lg px-3 text-[15px] font-medium text-foreground no-underline hover:bg-hover aria-[current=page]:bg-muted aria-[current=page]:font-semibold', l.wide && 'max-[767px]:hidden']"
           >
             <component :is="l.icon" class="size-5 text-muted-foreground" aria-hidden="true" />{{ l.label }}
           </NuxtLink>

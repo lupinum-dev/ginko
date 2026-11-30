@@ -111,6 +111,7 @@ export function useUpcomingEvents(limit?: () => number | undefined) {
   const { when, status } = useEventText()
   return computed(() => events.value.items.slice(0, limit?.()).map((item) => ({
     key: item.id,
+    id: item.id,
     title: item.data.title,
     to: item.url ?? '',
     // Date, time, price and "fully booked" in one line of tabular numbers above the title.

@@ -10,6 +10,7 @@ export function useProjectCards() {
     const { ends } = projectCampaign(project.data)
     return {
       key: project.id,
+      id: project.id,
       title: project.data.title,
       to: project.urls?.[locale.value] ?? '',
       text: project.data.summary,

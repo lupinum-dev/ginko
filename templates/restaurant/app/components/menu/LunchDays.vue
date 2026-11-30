@@ -16,7 +16,7 @@ const first = computed(() => Math.max(0, days.value.findIndex((day) => day.today
 </script>
 
 <template>
-  <ol class="flex flex-col border-t">
+  <ol v-ginko="week" class="flex flex-col border-t">
     <li
       v-for="(day, index) in days"
       :key="day.day"

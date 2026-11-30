@@ -49,7 +49,7 @@ const year = useGinkoToday().value.slice(0, 4)
         <div v-if="status" class="py-2 print:hidden">
           <component :is="status" />
         </div>
-        <address v-if="contact.email || contact.phone || contact.city" class="flex flex-col text-small text-muted-foreground not-italic">
+        <address v-if="contact.email || contact.phone || contact.city" v-ginko="site" class="flex flex-col text-small text-muted-foreground not-italic">
           <!-- Each line keeps the direction of its own text (bdi), so a Latin address keeps its order and its full
                stops on a right-to-left page; email and phone are always left to right. -->
           <span v-if="contact.city" class="flex flex-col py-2">
@@ -65,12 +65,12 @@ const year = useGinkoToday().value.slice(0, 4)
 
     <div class="border-t print:hidden">
       <div class="mx-auto flex max-w-page flex-col gap-2 px-gutter py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-        <p>© {{ year }} <bdi>{{ contact.legalName || name }}</bdi></p>
+        <p v-ginko="site">© {{ year }} <bdi>{{ contact.legalName || name }}</bdi></p>
         <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 print:hidden">
           <SiteLanguageSwitch names />
           <nav v-if="legal.items.length" :aria-label="t('footer.legal')">
             <ul class="flex flex-wrap gap-x-5">
-              <li v-for="item in legal.items" :key="item.id">
+              <li v-for="item in legal.items" :key="item.id" v-ginko="item">
                 <SiteNavLink :to="item.urls?.[locale] ?? ''" class="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-foreground hover:underline aria-[current=page]:text-foreground aria-[current=page]:underline">{{ item.data.title }}</SiteNavLink>
               </li>
             </ul>

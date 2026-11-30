@@ -45,7 +45,7 @@ const top = () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduc
 
 <template>
   <div class="docs-page">
-    <article class="docs-article">
+    <article v-ginko="doc" class="docs-article">
       <nav v-if="crumbs.length > 1" class="docs-crumbs" :aria-label="t('docs.breadcrumb')">
         <ol>
           <li v-for="(c, i) in crumbs" :key="c.path + i">

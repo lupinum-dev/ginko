@@ -14,7 +14,7 @@ const closed = computed(() => todayState(ctx.value, today.value).kind !== 'open'
 </script>
 
 <template>
-  <div v-if="week">
+  <div v-if="week" v-ginko="week">
     <p class="week">{{ t('weekOf', { date: format.date(week.data.weekOf, { day: 'numeric', month: 'long' }) }) }}. {{ t('lunchHint') }}.</p>
     <ol class="days">
       <li v-for="d in days" :key="d.day" :class="{ today: d.day === todayKey, closed: d.day === todayKey && closed }" data-test="lunch" :aria-current="d.day === todayKey ? 'date' : undefined">

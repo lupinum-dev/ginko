@@ -2,10 +2,12 @@
      message with a bundle the core builds from the stored entries plus the unsaved form values.
      Nothing reaches production; the preview page never fetches. The frame renders the site at a screen width
      (phone 390px to desktop 1920px) and is scaled down to the pane, so a narrow pane still shows the whole page. At
-     actual size it is not scaled and the pane scrolls instead. -->
+     actual size it is not scaled and the pane scrolls instead.
+     The website view (slice 6) feeds it a ready bundle instead (`online`, what visitors see): the frame follows links,
+     draws the marks it is told, and reports a click on a mark and the page it went to. -->
 <script setup lang="ts">
 import type { Json, Locale } from '@lupinum/ginko'
-import { servedBundle, todayIn, type FileInfo, type Schema, type StoredEntry } from '@lupinum/ginko/internal'
+import { readPreviewMessage, servedBundle, todayIn, type Bundle, type FileInfo, type FocusMessage, type MarksMessage, type PreviewMessage, type Schema, type StoredEntry } from '@lupinum/ginko/internal'
 import type { Entry } from '../composables/useSiteData'
 import type { Data } from '../utils/content'
 import { siteOrigin } from '../utils/origin'
@@ -34,17 +36,41 @@ const props = defineProps<{
   docked?: boolean
   /** The field being edited: the page outlines where it shows `text`, with the field's label. */
   focus?: { path: string; text: string; label: string }
+  /** A ready bundle sent as it is, in place of one built from `entries` and `editing` (the website view). */
+  online?: Bundle
+  /** The frame follows links itself and reports the page it went to (`at`). */
+  follow?: boolean
+  /** The marks the frame draws: on or off, the bricks outlined, the selected entry. */
+  marks?: { on: boolean; bricks: string[]; selected?: string }
 }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{
+  close: []
+  /** The site answered; `can` lists what it supports ('marks'). */
+  ready: [can: readonly string[]]
+  /** A click on a mark: the entry's id (a single: its brick key). */
+  mark: [id: string]
+  /** The frame is at another page (it followed a link), with the number of marks there. */
+  at: [path: string, marks: number]
+  /** The frame wants a page in another language: it is loaded anew. */
+  navigate: [path: string]
+}>()
 
 const { t } = useI18n()
 /** A local platform previews the local site; a hosted one the site's own URL. */
 const origin = computed(() => siteOrigin(props.site))
 
 const session = ref(crypto.randomUUID())
+/** The page shown; `loaded` is the one the frame was loaded with (a following frame goes on from there without a reload). */
 const path = ref(props.path)
-watch(() => props.path, (p) => { path.value = p; session.value = crypto.randomUUID() })
-const src = computed(() => `${origin.value}/__ginko/preview?path=${encodeURIComponent(path.value ?? '')}&locale=${props.locale}&session=${session.value}`)
+const loaded = ref(props.path)
+watch(session, () => { loaded.value = path.value })
+watch(() => props.path, (p) => {
+  // The page holding a following frame names the page the frame went to itself: no reload.
+  if (props.follow && p === path.value) return
+  path.value = p
+  session.value = crypto.randomUUID()
+})
+const src = computed(() => `${origin.value}/__ginko/preview?path=${encodeURIComponent(loaded.value ?? '')}&locale=${props.locale}&session=${session.value}`)
 const frame = ref<HTMLIFrameElement | null>(null)
 const ready = ref(false)
 /** No `ginko:ready` in time: the site is down, refuses framing, or has no preview route. The owner gets a way out. */
@@ -126,9 +152,12 @@ function bundle() {
 
 let sends = 0
 async function send() {
-  if (!ready.value || !props.entries || !frame.value?.contentWindow) return
+  if (!ready.value || (!props.online && !props.entries) || !frame.value?.contentWindow) return
   const run = ++sends
-  const message = { type: 'ginko:preview', session: session.value, site: props.site.slug, locale: props.locale, bundle: JSON.parse(JSON.stringify(await bundle())), focus: focusNow() }
+  const built = props.online ?? await bundle()
+  const message: PreviewMessage = props.online
+    ? { type: 'ginko:preview', session: session.value, site: props.site.slug, locale: props.locale, bundle: JSON.parse(JSON.stringify(built)), ...(props.follow && { follow: true as const }) }
+    : { type: 'ginko:preview', session: session.value, site: props.site.slug, locale: props.locale, bundle: JSON.parse(JSON.stringify(built)), focus: focusNow() }
   // A newer edit was sent while this one was parsed.
   if (run === sends) frame.value?.contentWindow?.postMessage(message, origin.value)
 }
@@ -141,9 +170,17 @@ const focusNow = () => ({ text: props.focus?.text ?? '', label: props.focus?.lab
  */
 function sendFocus() {
   if (!ready.value || !frame.value?.contentWindow) return
-  frame.value.contentWindow.postMessage({ type: 'ginko:focus', session: session.value, site: props.site.slug, ...focusNow() }, origin.value)
+  frame.value.contentWindow.postMessage({ type: 'ginko:focus', session: session.value, site: props.site.slug, ...focusNow() } satisfies FocusMessage, origin.value)
 }
 watch(() => [props.focus?.path, scale.value], sendFocus)
+
+function sendMarks() {
+  if (!ready.value || !props.marks || !frame.value?.contentWindow) return
+  const { on, bricks, selected } = props.marks
+  const message: MarksMessage = { type: 'ginko:marks', session: session.value, site: props.site.slug, on, bricks: [...bricks], ...(selected && { selected }) }
+  frame.value.contentWindow.postMessage(message, origin.value)
+}
+watch(() => props.marks, sendMarks, { deep: true })
 
 let timer: ReturnType<typeof setTimeout> | undefined
 function sendSoon() {
@@ -152,22 +189,33 @@ function sendSoon() {
 }
 // The form's values change inside one object; the entries come as a new list with every update, so they need no deep watch.
 watch(() => props.editing, sendSoon, { deep: true })
-watch(() => [props.entries, props.locale, props.revision], sendSoon)
+watch(() => [props.entries, props.locale, props.revision, props.online], sendSoon)
 watch(() => props.locale, () => { session.value = crypto.randomUUID() })
 watch(src, () => { ready.value = false; if (path.value) waitForReady(); else clearTimeout(readyTimer) })
 
 function onMessage(event: MessageEvent) {
   if (event.source !== frame.value?.contentWindow || event.origin !== origin.value) return
-  const data = event.data as { type?: string; session?: string; path?: string }
+  const data = readPreviewMessage(event.data)
   if (data?.session !== session.value) return
   if (data.type === 'ginko:ready') {
     ready.value = true
     stuck.value = false
     clearTimeout(readyTimer)
     send()
-  } else if (data.type === 'ginko:navigate' && typeof data.path === 'string' && data.path.startsWith('/') && !data.path.startsWith('//')) {
+    sendMarks()
+    emit('ready', data.can ?? [])
+  } else if (data.type === 'ginko:navigate') {
+    emit('navigate', data.path)
+    // A following frame belongs to a page that sets the new path and locale: those props load the frame once. Here the
+    // frame would load first in the old language and then again.
+    if (props.follow) return
     path.value = data.path
     session.value = crypto.randomUUID()
+  } else if (data.type === 'ginko:mark') {
+    emit('mark', data.id)
+  } else if (data.type === 'ginko:at' && props.follow) {
+    path.value = data.path
+    emit('at', data.path, data.marks)
   }
 }
 onMounted(() => { window.addEventListener('message', onMessage); if (path.value) waitForReady() })
@@ -175,7 +223,7 @@ onBeforeUnmount(() => { window.removeEventListener('message', onMessage); clearT
 </script>
 
 <template>
-  <section :class="['@container grid h-full grid-rows-[auto_1fr] overflow-hidden bg-sidebar', docked ? 'border-l' : 'rounded-xl border']" :aria-label="t('entry.preview.label')">
+  <section :class="['@container grid h-full overflow-hidden bg-sidebar', $slots.bar ? 'grid-rows-[auto_auto_1fr]' : 'grid-rows-[auto_1fr]', docked ? 'border-l' : 'rounded-xl border']" :aria-label="t('entry.preview.label')">
     <header class="flex min-h-12 items-center gap-2 border-b bg-card px-3 py-1.5 text-sm">
       <div class="flex flex-none gap-0.5 rounded-[9px] bg-muted p-[3px]" role="group" :aria-label="t('entry.preview.device')">
         <button
@@ -187,6 +235,7 @@ onBeforeUnmount(() => { window.removeEventListener('message', onMessage); clearT
           <span class="sr-only">{{ screenLabel(d) }}, {{ SCREENS[d].width }} px</span>
         </button>
       </div>
+      <slot name="header" />
       <!-- The width the page is drawn at, and how much it is scaled down to fit. -->
       <span class="flex-none text-xs text-muted-foreground tabular-nums @max-[28rem]:hidden" aria-hidden="true">{{ width }} px<template v-if="scale < 1"> · {{ Math.round(scale * 100) }} %</template></span>
       <Button
@@ -200,10 +249,12 @@ onBeforeUnmount(() => { window.removeEventListener('message', onMessage); clearT
       <Button v-if="path" as-child variant="ghost" size="sm" class="text-muted-foreground">
         <a :href="siteHref" target="_blank" rel="noopener"><span class="@max-[40rem]:sr-only">{{ t('entry.preview.open') }}</span><SquareArrowOutUpRightIcon aria-hidden="true" /><span class="sr-only"> {{ t('nav.newTab') }}</span></a>
       </Button>
-      <Button v-if="docked" type="button" variant="ghost" size="icon-sm" class="text-muted-foreground" :aria-label="t('entry.preview.close')" @click="emit('close')">
+      <Button v-if="docked && !follow" type="button" variant="ghost" size="icon-sm" class="text-muted-foreground" :aria-label="t('entry.preview.close')" @click="emit('close')">
         <XIcon aria-hidden="true" />
       </Button>
     </header>
+    <!-- One quiet line under the header (the website view's hint). -->
+    <div v-if="$slots.bar" class="border-b bg-card px-3 py-2 text-sm text-muted-foreground"><slot name="bar" /></div>
     <div v-if="!path" class="grid place-content-center p-6 text-center" role="status">
       <p class="max-w-[36ch] text-sm text-muted-foreground">{{ notice }}</p>
     </div>

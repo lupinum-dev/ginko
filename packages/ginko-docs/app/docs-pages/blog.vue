@@ -28,7 +28,7 @@ if (import.meta.server) useResponseHeader('x-nitro-prerender').value = blog.feed
         <a :href="blog.feedPath.value" type="application/rss+xml"><DocsIcon name="lucide:rss" class="docs-icon" />{{ t('docs.rss') }}</a>
       </header>
       <ul class="docs-posts">
-        <li v-for="post in posts.items" :key="post.id">
+        <li v-for="post in posts.items" :key="post.id" v-ginko="post">
           <div class="docs-post-side">
             <p class="docs-meta"><time :datetime="post.data.date">{{ blog.formatDate(post.data.date) }}</time></p>
             <p v-if="blog.authorsOf(post).length" class="docs-authors">

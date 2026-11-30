@@ -3,7 +3,7 @@
 import { api } from '#convex/api'
 import type { ComponentRegistry, Schema } from '@lupinum/ginko/internal'
 import { provideGinkoAssets } from '@lupinum/ginko-editor'
-import { ChevronRightIcon, FileTextIcon, HistoryIcon, ImageIcon, SearchIcon, SparklesIcon, SquareArrowOutUpRightIcon, SunIcon, UsersIcon } from '@lucide/vue'
+import { ChevronRightIcon, FileTextIcon, GlobeIcon, HistoryIcon, ImageIcon, SearchIcon, SparklesIcon, SquareArrowOutUpRightIcon, SunIcon, UsersIcon } from '@lucide/vue'
 import { isSiteLinkActive, type SiteLink } from '../utils/siteLinks'
 import { useBottomBar } from '../composables/useBottomBar'
 import { EDITOR_COMPONENTS, EDITOR_LINK_TARGETS } from '@studio/components/editor/context'
@@ -107,6 +107,8 @@ const links = computed<SiteLink[]>(() => [
   // Every member: what waits, what is planned, what is done (slice 4, B3). Third, so phones have it as a tab; the count of
   // waiting requests is for owners and admins, who answer them.
   { to: `${base.value}/changes`, label: t('nav.changes'), icon: HistoryIcon, count: toReview.value || undefined },
+  // The website as a way in (slice 6). Fourth, so the phone's tab bar keeps its three; a phone has no website view.
+  { to: `${base.value}/website`, label: t('nav.website'), icon: GlobeIcon, wide: true },
   { to: `${base.value}/files`, label: t('nav.files'), icon: ImageIcon },
   // Every member: owners and admins manage the team there, a person with a role reads their role and who says yes.
   { to: `${base.value}/team`, label: t('nav.team'), icon: UsersIcon },

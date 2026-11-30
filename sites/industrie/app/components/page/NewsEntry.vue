@@ -14,7 +14,7 @@ const data = computed(() => entry.value.data)
 </script>
 
 <template>
-  <article class="wrap entry">
+  <article v-ginko="entry" class="wrap entry">
     <NuxtLink :to="path('news')" class="back">← {{ t('allNews') }}</NuxtLink>
     <p class="date mono">{{ format.date(data.date) }}</p>
     <h1 class="page-title" :lang="langOf(entry, 'title')">{{ data.title }}</h1>

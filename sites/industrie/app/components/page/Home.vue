@@ -27,7 +27,7 @@ const certificate = computed(() => certificates.value.items.find((c) => certStat
       <ul class="facts mono" :aria-label="t('factsTitle')">
         <li><span class="num">{{ facts.employees }}</span> {{ t('employees') }}</li>
         <li><span class="num">{{ facts.exportCountries }}</span> {{ t('exportCountries') }}</li>
-        <li v-if="certificate">
+        <li v-if="certificate" v-ginko="certificate">
           <NuxtLink :to="path('certificates')" class="cert-title">{{ certificate.data.title }}</NuxtLink>
           <span class="until">{{ t('validUntil') }} {{ format.date(certificate.data.validUntil) }}</span>
         </li>

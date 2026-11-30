@@ -1,10 +1,11 @@
-// Bundle reads for the public endpoint (SPEC 6). The HTTP layer lives in routes/bundle.ts;
+// Bundle reads for the public endpoint (SPEC 6) and the Studio's website view. The HTTP layer lives in routes/bundle.ts;
 // the bundle itself is built by the core `servedBundle`, never here.
 import type { Json } from '@lupinum/ginko'
 import { servedBundle, todayIn, type Bundle, type FileInfo, type MarkdownTrees, type Schema, type StoredEntry } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
-import { internalMutation, internalQuery, type QueryCtx } from './_generated/server'
+import { internalMutation, internalQuery, query, type QueryCtx } from './_generated/server'
+import { actorFor } from './lib/access'
 import { newOrder } from './lib/content'
 import { datedByBrick, isHolding, shownChanges } from './lib/dated'
 import { readTrees } from './lib/trees'
@@ -66,6 +67,19 @@ export const build = internalQuery({
     if (!site || site.deleting) return 'SITE_NOT_FOUND'
     if (minRev && (site.schemaRev < minRev.schemaRev || site.contentRev < minRev.contentRev)) return 'STALE'
     return bundleOf(ctx, site, locale, { stableFiles })
+  },
+})
+
+/**
+ * What is online for a member of the site (slice 6, the website view): the bundle the public endpoint returns for this
+ * language, with the public site's file addresses. It shows nothing a visitor could not see; the Studio subscribes,
+ * so a change that reaches the website re-runs it.
+ */
+export const online = query({
+  args: { site: v.string(), locale: v.string() },
+  handler: async (ctx, args): Promise<Bundle> => {
+    const actor = await actorFor(ctx, args.site)
+    return bundleOf(ctx, actor.site, args.locale, { stableFiles: true })
   },
 })
 

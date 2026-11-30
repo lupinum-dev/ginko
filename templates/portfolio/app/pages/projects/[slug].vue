@@ -28,7 +28,7 @@ usePageSeo(() => ({
 </script>
 
 <template>
-  <article>
+  <article v-ginko="project">
     <BlockPageHeader
       :title="project.data.title"
       :lead="project.data.summary"

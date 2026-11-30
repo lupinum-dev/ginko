@@ -28,7 +28,7 @@ const currencies = [{ value: 'EUR' as const, label: 'EUR' }, { value: 'CHF' as c
     <p v-if="!pricing.items.length" class="empty">{{ t('noPlans') }}</p>
     <template v-else>
       <ul class="plans">
-        <li v-for="plan in pricing.items" :key="plan.id" class="plan" :class="{ featured: plan.data.featured }">
+        <li v-for="plan in pricing.items" :key="plan.id" v-ginko="plan" class="plan" :class="{ featured: plan.data.featured }">
           <span v-if="plan.data.featured" class="badge">{{ t('popular') }}</span>
           <h2>{{ plan.data.name }}</h2>
           <p class="price" aria-live="polite">
@@ -49,7 +49,7 @@ const currencies = [{ value: 'EUR' as const, label: 'EUR' }, { value: 'CHF' as c
       </ul>
       <p class="vat">{{ labels.vat[currency] }}</p>
       <!-- The trial button of the hero: on phones the header has none, so the pricing page offers it here. -->
-      <a v-if="safeHref(hero.data.buttonUrl)" class="button trial" :href="safeHref(hero.data.buttonUrl)" rel="noopener" :lang="langOf(hero, 'buttonText')">{{ hero.data.buttonText }}</a>
+      <a v-if="safeHref(hero.data.buttonUrl)" v-ginko="hero" class="button trial" :href="safeHref(hero.data.buttonUrl)" rel="noopener" :lang="langOf(hero, 'buttonText')">{{ hero.data.buttonText }}</a>
     </template>
   </div>
 </template>

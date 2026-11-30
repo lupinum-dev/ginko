@@ -4,6 +4,7 @@
     "quick": "Aujourd’hui",
     "all": "Contenu",
     "changes": "Modifications",
+    "website": "Site web",
     "review": "Relire",
     "files": "Fichiers",
     "team": "Équipe",
@@ -1573,5 +1574,22 @@
     "yesterday": "Hier",
     "more": "Plus d’actions",
     "detail": "Avant et après"
+  },
+  "website": {
+    "pageTitle": "{site} · Site web",
+    "mode": "Mode",
+    "change": "Modifier",
+    "view": "Voir",
+    "hint": "Clique sur une zone encadrée pour la modifier.",
+    "noMarks": "Rien n’est encadré sur cette page. Tu trouves tout dans « Contenu ».",
+    "openPage": "Ouvrir la page",
+    "openEditor": "Ouvrir dans Contenu",
+    "gone": "Cette entrée n’existe plus.",
+    "noTask": "Tu ne peux rien modifier ici.",
+    "notFilled": "Pas encore rempli.",
+    "phone": "La vue du site web a besoin d’un écran plus large.",
+    "show": "Afficher sur le site web",
+    "edit": "Modifier",
+    "openPublic": "Ouvrir le site"
   }
 }

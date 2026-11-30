@@ -1,10 +1,12 @@
 // A stand-in for the platform's bundle endpoint (SPEC 6), for site end-to-end tests.
 // Serves contracts/<site>/bundle.format3.<locale>.json, its dates moved to today (e2e/corpus.mjs). Control: GET /__control?mode=ok|503|hang|huge|proto|nofiles|closedToday|closedTomorrow|availability (also clears
 // the recorded requests and messages), GET /__control/requests (the bundle requests seen, to check minRev
-// forwarding) and GET /__control/messages (the navigate messages the preview page sent to the parent).
+// forwarding) and GET /__control/messages (the navigate messages the preview page sent to the parent;
+// ?type=ginko:mark, ginko:at or ginko:ready for those instead).
 // GET /__parent?src=<preview url> is a page that frames the site preview like the platform does. On
 // ginko:ready it answers with a preview bundle (the first notice reads "VORSCHAU"), sent by message, not
-// fetched; ginko:navigate messages are recorded.
+// fetched; with &follow=1 the bundle says the frame follows links itself (the Studio's website view). Every message of
+// the frame is recorded. `marks({ on, bricks, selected })` in the parent page sends ginko:marks, as the website view does.
 import { createServer } from 'node:http'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -40,21 +42,24 @@ function previewBundle(locale) {
   return bundle
 }
 
-function parentPage(src) {
+function parentPage(src, follow) {
   const bundles = { de: previewBundle('de'), en: previewBundle('en') }
   return `<!doctype html><title>Plattform</title>
 <iframe id="preview" src="${src.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" style="width:100%;height:90vh;border:0"></iframe>
 <script>
 const frame = document.getElementById('preview')
 const bundles = ${JSON.stringify(bundles)}
+let session = ''
+window.marks = (payload) => frame.contentWindow.postMessage({ type: 'ginko:marks', session, site: 'restaurant', ...payload }, new URL(frame.src).origin)
 window.addEventListener('message', (event) => {
   if (event.source !== frame.contentWindow) return
   const frameUrl = new URL(frame.src)
   if (event.data?.type === 'ginko:ready') {
+    session = event.data.session
     const locale = frameUrl.searchParams.get('locale')
-    frame.contentWindow.postMessage({ type: 'ginko:preview', session: event.data.session, site: 'restaurant', locale, bundle: bundles[locale] }, frameUrl.origin)
+    frame.contentWindow.postMessage({ type: 'ginko:preview', session, site: 'restaurant', locale, bundle: bundles[locale]${follow ? ', follow: true' : ''} }, frameUrl.origin)
   }
-  if (event.data?.type === 'ginko:navigate') fetch('/__control/record', { method: 'POST', body: JSON.stringify(event.data) })
+  if (typeof event.data?.type === 'string') fetch('/__control/record', { method: 'POST', body: JSON.stringify(event.data) })
 })
 </script>`
 }
@@ -63,7 +68,11 @@ createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${port}`)
   if (url.pathname === '/__control') { mode = url.searchParams.get('mode') ?? 'ok'; requests.length = 0; messages.length = 0; return res.end(mode) }
   if (url.pathname === '/__control/requests') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(requests)) }
-  if (url.pathname === '/__control/messages') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(messages)) }
+  if (url.pathname === '/__control/messages') {
+    const type = url.searchParams.get('type') ?? 'ginko:navigate'
+    res.setHeader('content-type', 'application/json')
+    return res.end(JSON.stringify(messages.filter((m) => m.type === type)))
+  }
   if (url.pathname === '/__control/record' && req.method === 'POST') {
     let body = ''
     req.on('data', (chunk) => { body += chunk })
@@ -71,7 +80,7 @@ createServer((req, res) => {
   }
   if (url.pathname === '/__parent') {
     res.setHeader('content-type', 'text/html; charset=utf-8')
-    return res.end(parentPage(url.searchParams.get('src') ?? ''))
+    return res.end(parentPage(url.searchParams.get('src') ?? '', url.searchParams.get('follow') === '1'))
   }
   const match = url.pathname.match(/^\/bundle\/([a-z][a-z0-9-]*)$/)
   if (match) {

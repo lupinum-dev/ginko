@@ -23,6 +23,7 @@ usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.
 <template>
   <div>
     <BlockHero
+      v-ginko="home"
       :title="home.data.title"
       :lead="home.data.lead"
       :image="home.data.image"
@@ -47,7 +48,7 @@ usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.
     </BlockSection>
 
     <BlockSection v-if="quote" :title="t('home.voices')">
-      <BlockQuote :text="quote.data.text" :name="quote.data.name" :role="quote.data.role" />
+      <BlockQuote v-ginko="quote" :text="quote.data.text" :name="quote.data.name" :role="quote.data.role" />
     </BlockSection>
 
     <BlockSection v-if="logos.items.length" :title="t('home.partners')">

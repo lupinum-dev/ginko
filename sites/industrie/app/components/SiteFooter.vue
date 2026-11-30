@@ -15,7 +15,7 @@ const links = computed((): { key: GinkoPageKey; label: string }[] => [
 </script>
 
 <template>
-  <footer class="footer">
+  <footer v-ginko="company" class="footer">
     <div class="wrap grid">
       <div>
         <p class="name">{{ companyName }}</p>

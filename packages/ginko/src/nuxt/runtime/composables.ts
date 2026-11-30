@@ -119,7 +119,8 @@ export function useGinkoWeek(): WeekInfo {
 }
 
 /**
- * The content of one brick: `{ data, fallback }` for a single, `{ items }` for a collection.
+ * The content of one brick: `{ id, data, fallback }` for a single (`id` is its brick key, so `v-ginko` can mark it),
+ * `{ items }` for a collection.
  * Collections contain only the entries shown today (`showUntil`), in order. A collection with `repeats` also has
  * `current` and `next`: the entry of the running period and of the one after it, by the site's today, so an open tab
  * turns at midnight.
@@ -136,7 +137,7 @@ export function useGinko<K extends BrickKey>(brick: K): ComputedRef<BrickValue<B
       return { items, ...periods } as BrickValue<Bricks[K]>
     }
     // The bundle is checked against this schema on load (bundleFits), so its brick has this shape.
-    return value as unknown as BrickValue<Bricks[K]>
+    return (value?.kind === 'single' ? { ...value, id: brick } : value) as unknown as BrickValue<Bricks[K]>
   })
 }
 

@@ -25,7 +25,7 @@ usePageSeo(() => ({
 </script>
 
 <template>
-  <article>
+  <article v-ginko="person">
     <header class="mx-auto max-w-page px-gutter pt-12 pb-8 md:pt-20 md:pb-12">
       <div class="flex max-w-3xl flex-col gap-5">
         <InitialsAvatar :name="person.data.name" size="lg" />

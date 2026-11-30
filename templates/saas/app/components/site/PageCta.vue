@@ -8,5 +8,5 @@ const { name } = useGinkoSite()
 </script>
 
 <template>
-  <BlockCta :title="t('home.cta.title', { name })" :text="t('home.cta.text', { name })" :action="{ label: t('home.trial'), to: home.data.trialUrl }" />
+  <BlockCta v-ginko="home" :title="t('home.cta.title', { name })" :text="t('home.cta.text', { name })" :action="{ label: t('home.trial'), to: home.data.trialUrl }" />
 </template>

@@ -46,7 +46,7 @@ const next = computed(() => {
       </section>
     </div>
     <ProseBody :value="data.body" class="pt-10 md:pt-12" />
-    <nav v-if="next" :aria-label="t('project.next')" class="mx-auto max-w-page px-gutter pt-section print:hidden">
+    <nav v-if="next" v-ginko="next" :aria-label="t('project.next')" class="mx-auto max-w-page px-gutter pt-section print:hidden">
       <NuxtLink :to="next.url" class="group flex items-center justify-between gap-6 border-t pt-8">
         <span class="flex min-w-0 flex-col gap-2">
           <span class="text-small text-muted-foreground">{{ t('project.next') }}</span>

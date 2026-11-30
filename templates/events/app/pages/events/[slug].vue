@@ -43,7 +43,7 @@ const businessAddress = computed(() => {
 </script>
 
 <template>
-  <article>
+  <article v-ginko="event">
     <template v-if="EventHeader">
       <component :is="EventHeader" :event="event" />
       <div class="mx-auto flex max-w-page flex-col px-gutter pb-8 md:pb-12">

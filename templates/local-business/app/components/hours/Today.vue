@@ -7,7 +7,7 @@
  * `small`: in small text, for the footer.
  */
 defineProps<{ small?: boolean }>()
-const { state, todayRule, nextOpen, now } = useHours()
+const { hours, state, todayRule, nextOpen, now } = useHours()
 const { t, format, locale } = useI18n('hours')
 // The owner's reason (a change's name) is written once, in the site's main language; a holiday's name is the page's.
 const { mainLocale } = useGinkoSite()
@@ -44,7 +44,7 @@ const next = computed(() => (state.value.kind === 'over' || state.value.kind ===
 </script>
 
 <template>
-  <div class="flex flex-col gap-1 print:hidden" data-hours-now>
+  <div v-ginko="hours" class="flex flex-col gap-1 print:hidden" data-hours-now>
     <p class="flex flex-wrap items-center gap-x-2 tabular-nums" :class="small ? 'text-small' : 'text-body'">
       <span class="inline-flex items-center gap-2 font-semibold">
         <span class="size-2.5 shrink-0 rounded-full" :class="open ? 'bg-success' : 'bg-muted-foreground'" aria-hidden="true" />
