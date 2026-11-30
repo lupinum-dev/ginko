@@ -305,10 +305,8 @@ export async function restoreHandler(ctx: MutationCtx, args: ObjectType<typeof r
     })
     await writeCounters(ctx, actor.site._id, c)
     // The new lifeRev lets the UI undo this at once (restore after remove, remove after restore). `state` is what it came
-    // back as; `publishAt` is its plan, none today: a removal takes the plan away.
-    const state: 'live' | 'draft' = online ? 'live' : 'draft'
-    const publishAt: number | null = null
-    return { entry: entry._id, contentRev: c.contentRev, lifeRev: entry.lifeRev + 1, state, publishAt }
+    // back as (a removal takes the plan away, so it never comes back planned).
+    return { entry: entry._id, contentRev: c.contentRev, lifeRev: entry.lifeRev + 1, state: online ? 'live' as const : 'draft' as const }
   })
 }
 

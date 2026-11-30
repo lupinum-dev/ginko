@@ -229,7 +229,7 @@ const ops = useOps(s.slug)
         <ul class="m-0 list-none divide-y overflow-hidden rounded-xl border bg-card p-0">
           <li v-for="e in removed" :key="e._id" class="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 text-muted-foreground">
             <span class="min-w-0 break-words min-[900px]:text-sm">{{ e.title ?? shown(brick.label) }}</span>
-            <Button type="button" variant="outline" size="sm" @click="ops.restoreEntry(e._id, e.lifeRev, access?.all ? undefined : access?.remove, undefined, false, s.schema.value?.timeZone)">{{ t('site.all.restore') }}</Button>
+            <Button type="button" variant="outline" size="sm" @click="ops.restoreEntry(e._id, e.lifeRev, access?.all ? undefined : access?.remove)">{{ t('site.all.restore') }}</Button>
           </li>
         </ul>
       </section>

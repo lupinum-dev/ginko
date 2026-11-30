@@ -436,7 +436,8 @@ describe('a stopped plan (D103)', () => {
     const removed = await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: b.entry, lifeRev: await life(b.entry) })
     expect(await shape(b.entry)).toEqual({ state: 'draft', planned: false, stopped: false })
     const restored = await s.as.owner.mutation(api.entries.restore, { site: 'restaurant', opId: opId(), entry: b.entry, lifeRev: (removed as { lifeRev: number }).lifeRev })
-    expect(restored).toMatchObject({ state: 'draft', publishAt: null })
+    expect(restored).toMatchObject({ state: 'draft' })
+    expect(restored).not.toHaveProperty('publishAt')
     expect(await shape(b.entry)).toEqual({ state: 'draft', planned: false, stopped: false })
     expect(await both()).toEqual([])
 
