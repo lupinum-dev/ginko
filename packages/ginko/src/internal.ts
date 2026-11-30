@@ -3,7 +3,7 @@
 // Site code imports from '@lupinum/ginko'.
 export * from './core/index.ts'
 // The icon names of `format: 'icon'` texts, and the bundle's map of their drawings (platform, file bundles, components).
-export { iconName, withIcons } from './core/icons.ts'
+export { iconLookup, iconName, withIcons, type IconSetData } from './core/icons.ts'
 // The export folder's layout, shared by `ginko export` and the Studio's backup download.
 export { defaultDir, pathOf } from './cli/model.ts'
 // Builders of the patterns' stored bricks with a preset's own texts (the gastro preset pins its restaurant wording with

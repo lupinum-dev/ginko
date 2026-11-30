@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { withFileBricks, type Bundle, type Schema } from '../../src/core/index.ts'
-import { withIcons } from '../../src/internal.ts'
+import { iconLookup, withIcons } from '../../src/internal.ts'
 
 // Services with an icon each, and a page head with an icon in a list of features; `note` is a text without a format.
 const schema = {
@@ -51,5 +51,15 @@ describe('withFileBricks and icons', () => {
     const files = { ...bundleOf({ team: { kind: 'collection', items: [] } }), icons: { sprout: drawing('sprout') } }
     expect(withFileBricks(platform, files, schema).icons).toEqual({ leaf: drawing('leaf'), sprout: drawing('sprout') })
     expect(Object.hasOwn(withFileBricks(bundleOf({}), bundleOf({}), schema), 'icons')).toBe(false)
+  })
+})
+
+describe('iconLookup', () => {
+  // Wrong behaviour caught: a stored alias (an icon's old name) draws nothing, or an icon of its own size is squeezed into the set's grid.
+  it('reads an icon, an alias of it and an icon of its own size', () => {
+    const drawingOf = iconLookup({ width: 24, height: 24, icons: { leaf: { body: '<path/>' }, wide: { body: '<rect/>', width: 32 } }, aliases: { blatt: { parent: 'leaf' } } })
+    expect([drawingOf('leaf'), drawingOf('blatt'), drawingOf('wide'), drawingOf('constructor')]).toEqual([
+      { body: '<path/>', viewBox: '0 0 24 24' }, { body: '<path/>', viewBox: '0 0 24 24' }, { body: '<rect/>', viewBox: '0 0 32 24' }, undefined,
+    ])
   })
 })
