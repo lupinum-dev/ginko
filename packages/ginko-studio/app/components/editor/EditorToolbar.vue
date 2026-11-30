@@ -132,6 +132,14 @@ const bar = ref<HTMLElement>()
 let observer: ResizeObserver | undefined
 onMounted(() => {
   if (typeof ResizeObserver === 'undefined' || !bar.value) return
+  // Measure once now: the observer reports only when the browser renders, so until then (a page that loads in the
+  // background) every tool stood in the row and ran past a phone screen. The bar's width comes from its column, never
+  // from its tools, so this is the width the row has. A bar without a width is not laid out (hidden, or a test DOM):
+  // the observer reports once it is.
+  if (bar.value.clientWidth > 0) {
+    const padding = getComputedStyle(bar.value)
+    width.value = bar.value.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight)
+  }
   observer = new ResizeObserver(([entry]) => {
     if (!entry) return
     width.value = entry.contentRect.width

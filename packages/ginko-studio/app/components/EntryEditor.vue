@@ -1070,7 +1070,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
       :site="site"
       :schema="schema"
       :entries="previewEntries"
-      :editing="{ brick: brickKey, entry: entry?._id, data: previewData }"
+      :editing="{ brick: brickKey, entry: entry?._id, data: previewData, fields: Object.keys(fields) }"
       :locale="locale"
       :path="previewPath"
       :notice="previewNotice"

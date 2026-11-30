@@ -436,11 +436,12 @@ async function finishRename(save: boolean) {
               @keydown.enter.prevent="finishRename(true)" @keydown.esc.prevent="finishRename(false)" @blur="finishRename(true)"
             />
             <h3 v-else class="m-0 text-xs font-semibold">{{ labelOf('section', sec.title) }}</h3>
-            <span v-if="!editing" class="ml-auto flex opacity-0 group-hover/head:opacity-100 group-focus-within/head:opacity-100 pointer-coarse:opacity-100">
-              <Button v-if="canArrange && sectionHolder(sec.nodes, sec.title)" type="button" variant="ghost" size="icon" class="size-8" :aria-label="t('site.tree.renameSection', { name: labelOf('section', sec.title) })" @click="startRename('section', sectionHolder(sec.nodes, sec.title))">
+            <!-- Always there, muted until the pointer or the focus is on it, so an owner sees that a heading can change. -->
+            <span v-if="!editing" class="ml-auto flex">
+              <Button v-if="canArrange && sectionHolder(sec.nodes, sec.title)" type="button" variant="ghost" size="icon" class="size-8 text-muted-foreground/50 hover:text-foreground focus-visible:text-foreground" :aria-label="t('site.tree.renameSection', { name: labelOf('section', sec.title) })" @click="startRename('section', sectionHolder(sec.nodes, sec.title))">
                 <PencilIcon aria-hidden="true" />
               </Button>
-              <Button v-if="canCreate && canArrange" type="button" variant="ghost" size="icon" class="size-8" :aria-label="t('site.tree.newInSection', { name: labelOf('section', sec.title) })" @click="newPageAt({ before: sec.nodes[0]!.row.id })">
+              <Button v-if="canCreate && canArrange" type="button" variant="ghost" size="icon" class="size-8 text-muted-foreground/50 hover:text-foreground focus-visible:text-foreground" :aria-label="t('site.tree.newInSection', { name: labelOf('section', sec.title) })" @click="newPageAt({ before: sec.nodes[0]!.row.id })">
                 <PlusIcon aria-hidden="true" />
               </Button>
             </span>
@@ -485,7 +486,7 @@ async function finishRename(save: boolean) {
             </Badge>
             <DropdownMenu v-if="canArrange">
               <DropdownMenuTrigger as-child>
-                <Button type="button" variant="ghost" size="icon" class="size-8 text-muted-foreground opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 aria-expanded:opacity-100 pointer-coarse:size-11 pointer-coarse:opacity-100" :aria-label="t('site.tree.actions', { title: titleOf(node.row.id) })">
+                <Button type="button" variant="ghost" size="icon" class="size-8 text-muted-foreground/50 hover:text-foreground focus-visible:text-foreground aria-expanded:text-foreground pointer-coarse:size-11" :aria-label="t('site.tree.actions', { title: titleOf(node.row.id) })">
                   <EllipsisIcon aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
@@ -521,6 +522,8 @@ async function finishRename(save: boolean) {
     </div>
     <div v-if="canArrange && query.data.value" class="flex flex-wrap gap-x-4 gap-y-1 px-1 pt-2 text-[13px] text-muted-foreground">
       <span class="pointer-coarse:hidden">{{ t('site.tree.hint') }}</span>
+      <!-- Not a drag hint: on a phone the menu is the way, so this one shows there too. -->
+      <span>{{ t('site.tree.startHint') }}</span>
       <span class="pointer-coarse:hidden">{{ t('site.tree.keys') }}</span>
       <span>{{ t('site.tree.live') }}</span>
     </div>

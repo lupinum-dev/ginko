@@ -134,7 +134,7 @@ test('a built bundle carries the drawings of the icons its entries and the form 
   const known = ref<Record<string, { body: string; viewBox: string }> | undefined>(undefined)
   const drawings = (names: () => string[]) => computed(() => { asked.push(names()); return known.value })
   const wrapper = mount(PreviewPane, {
-    props: { site, schema, entries: entries as never, editing: { brick: 'services', entry: 'pflege', data: { icon: 'leaf' } }, locale: 'de', path: '/' },
+    props: { site, schema, entries: entries as never, editing: { brick: 'services', entry: 'pflege', data: { icon: 'leaf' }, fields: ['icon'] }, locale: 'de', path: '/' },
     global: { provide: { [ICONS as symbol]: { find: () => computed(() => undefined), drawings } } },
   })
   const frame = wrapper.get('iframe').element
@@ -167,7 +167,7 @@ test('a built bundle names the entries by their bundle id, the form\'s new entry
     { _id: 'k7beratung', bundleId: 'services/beratung', brick: 'services', order: 1, data: { title: 'Beratung' }, prints: {} },
     { _id: 'k7pflege', bundleId: 'services/pflege', brick: 'services', order: 2, data: { title: 'Pflege' }, prints: {} },
   ]
-  const wrapper = mount(PreviewPane, { props: { site, schema, entries: entries as never, editing: { brick: 'services', data: { title: 'Neu' } }, locale: 'de', path: '/' } })
+  const wrapper = mount(PreviewPane, { props: { site, schema, entries: entries as never, editing: { brick: 'services', data: { title: 'Neu' }, fields: ['title'] }, locale: 'de', path: '/' } })
   const frame = wrapper.get('iframe').element
   const source = new MessageChannel().port1
   const post = vi.spyOn(source, 'postMessage').mockImplementation(() => {})
@@ -179,4 +179,39 @@ test('a built bundle names the entries by their bundle id, the form\'s new entry
   const last = post.mock.calls.at(-1)![0] as { bundle: Bundle }
   const services = last.bundle.bricks.services as { items: { id: string }[] }
   expect(services.items.map((i) => i.id).sort()).toEqual(['new', 'services/beratung', 'services/pflege'])
+})
+
+// Wrong behaviour caught: a cleared optional field has no key in the form's values, so the stored value showed through
+// on the preview page (a cleared note or icon stayed) until the entry was saved.
+test.each([
+  ['note', { icon: 'lucide:sprout', note: { de: 'Nur mit Termin' } }, { icon: 'lucide:sprout' }, { icon: 'lucide:sprout' }, ['sprout']],
+  ['icon', { icon: 'lucide:sprout', note: { de: 'Nur mit Termin' } }, { note: { de: 'Nur mit Termin' } }, { note: 'Nur mit Termin' }, []],
+])('a cleared %s does not show its stored value in the preview', async (_field, stored, typed, shown, icons) => {
+  vi.useFakeTimers()
+  const site = { slug: 'gaertnerei', url: 'https://gaertnerei.test', previewOrigins: [], schemaRev: 1, contentRev: 1 }
+  const schema = {
+    locales: ['de'], timeZone: 'Europe/Vienna', week: { firstDay: 'mo', workdays: ['mo'] },
+    bricks: { services: { kind: 'collection', label: 'Leistungen', order: { field: 'manual', direction: 'asc' }, fields: {
+      icon: { type: 'text', label: 'Symbol', format: 'icon', optional: true },
+      note: { type: 'text', label: 'Hinweis', optional: true },
+    } } },
+  } as unknown as Schema
+  const entries = [{ _id: 'pflege', bundleId: 'services/pflege', brick: 'services', order: 1, data: stored, prints: {} }]
+  const asked: string[][] = []
+  const drawings = (names: () => string[]) => computed(() => { asked.push(names()); return undefined })
+  const wrapper = mount(PreviewPane, {
+    props: { site, schema, entries: entries as never, editing: { brick: 'services', entry: 'pflege', data: typed, fields: ['icon', 'note'] }, locale: 'de', path: '/' },
+    global: { provide: { [ICONS as symbol]: { find: () => computed(() => undefined), drawings } } },
+  })
+  const frame = wrapper.get('iframe').element
+  const source = new MessageChannel().port1
+  const post = vi.spyOn(source, 'postMessage').mockImplementation(() => {})
+  Object.defineProperty(frame, 'contentWindow', { value: source })
+  const session = new URL(frame.getAttribute('src')!).searchParams.get('session')
+  window.dispatchEvent(new MessageEvent('message', { source, origin: 'https://gaertnerei.test', data: { session, type: 'ginko:ready', can: [] } }))
+  await flushPromises()
+  const last = post.mock.calls.at(-1)![0] as { bundle: Bundle }
+  // The page gets the typed values only; the icons asked for follow them (the `withIcons` wrap still runs).
+  expect((last.bundle.bricks.services as { items: { data: unknown }[] }).items.map((item) => item.data)).toEqual([shown])
+  expect(asked.at(-1)).toEqual(icons)
 })
