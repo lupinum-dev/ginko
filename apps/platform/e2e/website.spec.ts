@@ -18,7 +18,8 @@ test.describe('Wirtin', () => {
   test.use({ storageState: STATE.owner })
 
   // Wrong behaviour caught: the price takes more steps from the dish on the website than the job's target (spec part 7:
-  // 4 without a day), the click on the dish opens nothing or another entry, or the frame keeps the old price after the save.
+  // 4 without a day), the click on the dish opens nothing or another entry or narrows the frame, or the frame keeps the old
+  // price after the save.
   test('1. a price from a click on the dish takes 4 steps, and the frame shows the new price', async ({ page }) => {
     await openQuick(page)
     await page.getByRole('link', { name: 'Website', exact: true }).click()
@@ -29,9 +30,14 @@ test.describe('Wirtin', () => {
     const dish = site.locator('li.dish', { hasText: 'Wiener Schnitzel vom Kalb' })
     await expect(dish).toHaveAttribute('data-ginko-on', '')
 
+    // The panel's place is there before the click: the click does not narrow the frame under the pointer.
+    const frame = page.locator('iframe[title="Vorschau der Website"]')
+    const before = (await frame.boundingBox())?.width
     let steps = 0
     const step = async (action: Promise<unknown>) => { await action; steps += 1 }
     await step(dish.click())
+    await expect(panel(page)).toBeVisible()
+    expect((await frame.boundingBox())?.width).toBe(before)
     await step(panelTasks(page).filter({ hasText: 'Preis ändern' }).click())
     const sheet = page.getByRole('dialog')
     await step(sheet.getByRole('textbox', { name: 'Preis', exact: true }).fill('22,50'))

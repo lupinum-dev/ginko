@@ -1588,6 +1588,8 @@
     "noTask": "You cannot change anything here.",
     "notFilled": "Not filled in yet.",
     "phone": "The website view needs a wider screen.",
-    "show": "Show on the website"
+    "show": "Show on the website",
+    "edit": "Edit",
+    "openPublic": "Open website"
   }
 }

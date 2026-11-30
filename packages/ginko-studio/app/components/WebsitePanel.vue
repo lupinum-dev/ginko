@@ -27,8 +27,10 @@ const props = defineProps<{
   waits: (task: Task) => boolean
   /** The entry's own page, when the frame shows another one. */
   page?: string
-  /** The entry's editor, when the person may open it. */
+  /** The entry's editor, when the person may open it (as a text link). */
   editor?: string
+  /** The entry's editor when there is no task and the person may change the entry there: one filled button. */
+  edit?: string
   /** The title row has a close button (the wide panel; the sheet brings its own). */
   closable?: boolean
 }>()
@@ -51,14 +53,14 @@ const titleShown = computed(() => props.title ?? props.area)
     <p v-if="state === 'gone'" class="text-sm" role="status">{{ t('website.gone') }}</p>
     <template v-else-if="state !== 'loading'">
       <p v-if="state === 'empty'" class="text-sm text-muted-foreground">{{ t('website.notFilled') }}</p>
-      <div v-if="badges.length" class="flex flex-wrap gap-1.5">
+      <div v-if="badges.length || action" class="flex flex-wrap items-center gap-1.5">
         <Badge v-for="b in badges" :key="b.key" :variant="b.tone">{{ b.text }}</Badge>
-      </div>
-      <div v-if="action">
-        <ProposalWithdraw v-if="action.kind === 'withdraw'" :proposal="action.request" :label="action.label" />
-        <Button v-else-if="actionHref" as-child :variant="action.needed ? 'outline' : 'ghost'" data-test="row-action">
-          <NuxtLink :to="actionHref">{{ action.label }}</NuxtLink>
-        </Button>
+        <template v-if="action">
+          <ProposalWithdraw v-if="action.kind === 'withdraw'" :proposal="action.request" :label="action.label" size="sm" class="h-8" />
+          <Button v-else-if="actionHref" as-child size="sm" :variant="action.needed ? 'outline' : 'ghost'" data-test="row-action">
+            <NuxtLink :to="actionHref">{{ action.label }}</NuxtLink>
+          </Button>
+        </template>
       </div>
       <div v-if="tasks.length" class="flex flex-wrap gap-2">
         <Button
@@ -66,6 +68,7 @@ const titleShown = computed(() => props.title ?? props.area)
           :disabled="waits(task)" @click="emit('press', task)"
         >{{ shownLabel(task.label, main) }}</Button>
       </div>
+      <Button v-else-if="edit" as-child variant="default" class="justify-self-start"><NuxtLink :to="edit">{{ t('website.edit') }}</NuxtLink></Button>
       <p v-else class="text-sm text-muted-foreground">{{ t('website.noTask') }}</p>
     </template>
     <div v-if="state !== 'gone' && (page || editor)" class="flex flex-wrap gap-x-4 gap-y-1 text-sm">

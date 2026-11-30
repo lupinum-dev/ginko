@@ -180,9 +180,23 @@ const ownPage = computed(() => {
   return page?.online && page.path !== path.value ? page.path : undefined
 })
 const editor = computed(() => (entry.value || singleKey.value) && editable.value.some(([k]) => k === brickKey.value) ? editorPath.value : undefined)
+/**
+ * The editor path when the panel has no task and the editor's form is not read-only for this person and entry (the
+ * entry editor's own rule: all access, or `save` among the tasks for it); a single not filled yet opens to be filled.
+ */
+const edit = computed(() => {
+  const b = brick.value
+  if (tasks.value.length || !editor.value || !b) return undefined
+  if (panelState.value === 'empty') return editor.value
+  if (panelState.value !== 'ready' || !entry.value) return undefined
+  const may = tasksFor(brickKey.value!, b, entry.value)
+  return may.all || may.save ? editor.value : undefined
+})
 const panel = computed(() => ({
   area: area.value, title: title.value, state: panelState.value, badges: view.value?.badges ?? [], action: view.value?.action,
-  actionHref: actionHref.value, tasks: tasks.value, main: s.main.value, waits: runner.waits, page: ownPage.value, editor: editor.value,
+  actionHref: actionHref.value, tasks: tasks.value, main: s.main.value, waits: runner.waits, page: ownPage.value,
+  // The filled button and the text link go to the same place: only one of them shows.
+  edit: edit.value, editor: edit.value ? undefined : editor.value,
 }))
 const close = () => keep({ entry: null })
 </script>
@@ -192,7 +206,7 @@ const close = () => keep({ entry: null })
   <h1 class="sr-only">{{ t('nav.website') }}</h1>
   <div class="grid justify-items-start gap-3 p-4 min-[768px]:hidden">
     <p class="text-muted-foreground">{{ t('website.phone') }}</p>
-    <a v-if="publicHref" :href="publicHref" target="_blank" rel="noopener" class="font-medium">{{ t('website.show') }}<span class="sr-only"> {{ t('nav.newTab') }}</span></a>
+    <a v-if="publicHref" :href="publicHref" target="_blank" rel="noopener" class="font-medium">{{ t('website.openPublic') }}<span class="sr-only"> {{ t('nav.newTab') }}</span></a>
   </div>
   <div class="flex h-[calc(100dvh-var(--studio-header-height)-7.5rem)] max-[767px]:hidden min-[900px]:h-[calc(100dvh-var(--studio-header-height)-1.5rem)]">
     <PreviewPane
@@ -211,14 +225,17 @@ const close = () => keep({ entry: null })
           >{{ t(`website.${m}`) }}</button>
         </div>
       </template>
-      <template v-if="line" #bar>
+      <template v-if="line && !wide" #bar>
         <p data-test="website-line">{{ line }}</p>
       </template>
     </PreviewPane>
-    <aside v-if="mounted && wide && selected" class="w-[360px] flex-none overflow-y-auto border-l bg-card" :aria-label="area ?? t('nav.website')">
-      <WebsitePanel v-bind="panel" closable @press="press" @go="(p) => keep({ path: p })" @close="close" />
+    <!-- „Ändern“ from 1024 px: the aside is always there, so a click never narrows the frame under the pointer; with
+         nothing selected it holds the line the bar holds below 1024 px. „Ansehen“: no panel, the frame has the width. -->
+    <aside v-if="mounted && wide && mode === 'change'" class="w-[360px] flex-none overflow-y-auto border-l bg-card" :aria-label="selected ? area ?? t('nav.website') : t('nav.website')">
+      <WebsitePanel v-if="selected" v-bind="panel" closable @press="press" @go="(p) => keep({ path: p })" @close="close" />
+      <p v-else-if="line" class="p-5 text-sm text-muted-foreground" data-test="website-line">{{ line }}</p>
     </aside>
-    <Sheet v-else-if="mounted && !wide && !phone" :open="!!selected" @update:open="(o) => { if (!o) close() }">
+    <Sheet v-else-if="mounted && !wide && !phone && mode === 'change'" :open="!!selected" @update:open="(o) => { if (!o) close() }">
       <SheetContent side="right" class="w-[360px] max-w-full">
         <SheetTitle class="sr-only">{{ area ?? t('nav.website') }}</SheetTitle>
         <WebsitePanel v-bind="panel" @press="press" @go="(p) => keep({ path: p })" @close="close" />

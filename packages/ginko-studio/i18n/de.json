@@ -1588,6 +1588,8 @@
     "noTask": "Hier kannst du nichts ändern.",
     "notFilled": "Noch nicht ausgefüllt.",
     "phone": "Die Website-Ansicht braucht einen breiteren Bildschirm.",
-    "show": "Auf der Website zeigen"
+    "show": "Auf der Website zeigen",
+    "edit": "Bearbeiten",
+    "openPublic": "Website öffnen"
   }
 }

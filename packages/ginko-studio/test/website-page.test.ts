@@ -12,14 +12,14 @@ import WebsitePage from '../app/pages/s/[site]/website/index.vue'
 const { computed, defineComponent, h, nextTick, onMounted, reactive, ref, Suspense, watch, watchEffect } = vue
 Object.entries({ computed, nextTick, onMounted, reactive, ref, watch, watchEffect, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
 
-const schema = serializeSchema(defineSite({
+const site = (bare = false) => serializeSchema(defineSite({
   site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de', 'en'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   pages: { home: { de: '/', en: '/en' } },
   bricks: {
     menu: collection({
       label: 'Speisekarte', max: 50, order: 'manual', listing: { title: 'name' },
       fields: { name: f.text('Name'), price: f.money('Preis') },
-      tasks: [
+      tasks: bare ? undefined : [
         { id: 'add', label: 'Gericht hinzufügen', kind: 'create' },
         { id: 'remove', label: 'Gericht entfernen', kind: 'remove' },
         { id: 'edit', label: 'Gericht bearbeiten', kind: 'edit', fields: ['name', 'price'] },
@@ -28,8 +28,12 @@ const schema = serializeSchema(defineSite({
     }),
     hours: single({ label: 'Öffnungszeiten', fields: { note: f.text('Hinweis', { optional: true }) }, tasks: [{ id: 'note', label: 'Hinweis ändern', kind: 'edit', fields: ['note'] }] }),
     events: collection({ label: 'Veranstaltungen', max: 50, order: 'manual', listing: { title: 'name' }, fields: { name: f.text('Name') }, tasks: [{ id: 'add', label: 'Veranstaltung hinzufügen', kind: 'create' }] }),
+    contact: single({ label: 'Kontakt', fields: { phone: f.text('Telefon', { optional: true }) } }),
   },
 }))
+/** The site the page shows; `site(true)`: a model without any task. */
+let schema = site()
+const contact = { _id: 'c1', brick: 'contact', kind: 'single', order: 0, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { phone: '+43 1 000' } }
 const dish = { _id: 'd1', brick: 'menu', kind: 'item', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { name: { de: 'Gericht A' }, price: 1450 } }
 const bundle = { format: 3, site: 'restaurant', locale: 'de', bricks: {} }
 
@@ -50,7 +54,7 @@ const replaced: Record<string, string>[] = []
 vi.stubGlobal('useRoute', () => route)
 vi.stubGlobal('useRouter', () => ({ replace: ({ query }: { query: Record<string, string> }) => { replaced.push(query); route.query = query } }))
 vi.stubGlobal('useKeptEntry', (_id: unknown, live: () => unknown) => ({ entry: computed(live), removed: ref(false) }))
-/** What `entries.get` knows (others: null, as for a removed entry); `entries.single` answers null (not filled yet). */
+/** What `entries.get` knows (others: null, as for a removed entry); `entries.single` knows the contact (others: not filled yet). */
 let entries: Record<string, unknown> = { d1: dish }
 vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => ({
   data: computed(() => {
@@ -58,7 +62,7 @@ vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => ({
     if (a === 'skip') return undefined
     if (String(fn) === 'bundle.online') return bundle
     if (String(fn) === 'entries.get') return entries[(a as { entry: string }).entry] ?? null
-    if (String(fn) === 'entries.single') return null
+    if (String(fn) === 'entries.single') return (a as { brick: string }).brick === 'contact' ? contact : null
     return undefined
   }),
   error: ref(undefined),
@@ -109,12 +113,13 @@ afterEach(() => {
   held = new Set()
   entries = { d1: dish }
   width = 1440
+  schema = site()
 })
 
 // Wrong behaviour caught: a person with a role sees outlines on areas they cannot change (a create task alone gives no
 // entry to change), or an owner misses an area.
 test.each([
-  ['an owner', true, [], ['menu', 'hours', 'events']],
+  ['an owner', true, [], ['menu', 'hours', 'events', 'contact']],
   ['a cook with a price task and a create task', false, ['menu.price', 'events.add'], ['menu']],
   ['a person with a remove task only', false, ['menu.remove'], ['menu']],
 ])('%s gets outlines on the right areas', async (_who, isManager, tasks, bricks) => {
@@ -131,7 +136,7 @@ test('a click on a dish opens its panel; a task opens its sheet on that dish', a
   await open()
   await report('mark', 'd1')
   expect(replaced.at(-1)).toEqual({ entry: 'd1' })
-  expect(frame().props('marks')).toEqual({ on: true, bricks: ['menu', 'hours', 'events'], selected: 'd1' })
+  expect(frame().props('marks')).toEqual({ on: true, bricks: ['menu', 'hours', 'events', 'contact'], selected: 'd1' })
   expect(panel().text()).toContain('Speisekarte')
   expect(panel().get('h2').text()).toBe('Gericht A')
   expect(panel().text()).toContain('Online')
@@ -159,6 +164,22 @@ describe('the panel says what there is to do', () => {
     await open({ entry: 'd1' })
     expect([panel().text().includes('Hier kannst du nichts ändern.'), buttons(), panel().find('a[href="/s/restaurant/all/menu/d1"]').exists()]).toEqual([true, [], false])
   })
+
+  // Wrong behaviour caught: an owner told „Hier kannst du nichts ändern.“ on an area without tasks (on a model without
+  // any task, on every panel), or a create task alone counted as the right to change another person's entry.
+  test.each([
+    ['an owner on a single without tasks', true, [], false, { entry: 'contact' }, '/s/restaurant/all/contact'],
+    ['an owner on a model without any task', true, [], true, { entry: 'd1' }, '/s/restaurant/all/menu/d1'],
+    ['a person with only a create task on an entry they did not make', false, ['menu.add'], false, { entry: 'd1' }, undefined],
+  ])('%s', async (_name, isManager, tasks, bare, query, edit) => {
+    manager = isManager
+    held = new Set(tasks)
+    schema = site(bare)
+    await open(query)
+    const button = panel().findAll('a[data-slot="button"]').find((a) => a.text() === 'Bearbeiten')
+    expect([button?.attributes('href'), button?.attributes('data-variant'), panel().text().includes('Hier kannst du nichts ändern.')]).toEqual(edit ? [edit, 'default', false] : [undefined, undefined, true])
+    if (edit) expect(panel().text()).not.toContain('In Inhalte öffnen')
+  })
 })
 
 // Wrong behaviour caught: the address keeps the first page after the frame followed a link (a reload opens another page),
@@ -177,10 +198,34 @@ test('the frame keeps the address, the language and the line under the header', 
   expect([frame().props('marks').on, line().exists()]).toEqual([false, false])
 })
 
+// Wrong behaviour caught (W2): the panel appears only on the first click and narrows the frame under the pointer (the
+// pointer then sits on another entry), or „Ansehen“ keeps a panel full of task buttons while nothing is outlined.
+describe('the panel beside the frame', () => {
+  test('from 1024 px the aside is there before a click, and stays when one is selected and closed', async () => {
+    await open()
+    await report('ready', ['marks'])
+    await report('at', '/', 3)
+    expect(wrapper!.get('aside').text()).toBe('Klick auf einen umrandeten Bereich, um ihn zu ändern.')
+    await report('mark', 'd1')
+    expect(wrapper!.get('aside').find('[data-test="website-panel"]').exists()).toBe(true)
+    await panel().get('button[aria-label="Schließen"]').trigger('click')
+    await flushPromises()
+    expect([replaced.at(-1), wrapper!.get('aside').text()]).toEqual([{}, 'Klick auf einen umrandeten Bereich, um ihn zu ändern.'])
+  })
+
+  test.each([1440, 820])('„Ansehen“ at %i px shows neither aside nor sheet, and keeps the entry in the address', async (w) => {
+    width = w
+    await open({ entry: 'd1' })
+    await wrapper!.findAll('button').find((b) => b.text() === 'Ansehen')!.trigger('click')
+    await flushPromises()
+    expect([wrapper!.find('aside').exists(), document.body.querySelector('[data-test="website-panel"]'), route.query.entry]).toEqual([false, null, 'd1'])
+  })
+})
+
 // Wrong behaviour caught: a phone gets a frame too small to use instead of the way to the public page.
 test('a phone gets one line and a link to the public page', async () => {
   width = 375
   await open({ path: '/speisekarte' })
   expect([frame().exists(), wrapper!.text().includes('Die Website-Ansicht braucht einen breiteren Bildschirm.')]).toEqual([false, true])
-  expect(wrapper!.get('a[href="https://restaurant.test/speisekarte"]').text()).toContain('Auf der Website zeigen')
+  expect(wrapper!.get('a[href="https://restaurant.test/speisekarte"]').text()).toContain('Website öffnen')
 })
