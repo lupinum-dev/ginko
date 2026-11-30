@@ -197,6 +197,7 @@
     "fileTypeNotAllowed": "This file type is not allowed (allowed: {allowed}).",
     "fileTooBig": "The file is too large (at most {max, number} MB).",
     "linkBroken": "The link “{link}” leads nowhere. Please fix it and save again.",
+    "linkNotOnline": "“{link}” leads to a draft that is not online at that time. Publish it first or choose a later time.",
     "lastOwnerCannotBeRemoved": "The last owner cannot be removed.",
     "lastOwnerOfSites": "You are the last owner of {sites}. Add another owner or delete the site first.",
     "deleteSiteConfirm": "Please type the address of the site to confirm.",

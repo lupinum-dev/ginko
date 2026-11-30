@@ -197,6 +197,7 @@
     "fileTypeNotAllowed": "Ce type de fichier n’est pas autorisé (autorisés : {allowed}).",
     "fileTooBig": "Le fichier est trop volumineux ({max, number} Mo au maximum).",
     "linkBroken": "Le lien « {link} » ne mène nulle part. Corrigez-le et enregistrez de nouveau.",
+    "linkNotOnline": "« {link} » mène à un brouillon qui n’est pas encore en ligne à ce moment-là. Publiez-le d’abord ou choisissez un moment plus tardif.",
     "lastOwnerCannotBeRemoved": "Le dernier propriétaire ne peut pas être retiré.",
     "lastOwnerOfSites": "Vous êtes le dernier propriétaire de {sites}. Ajoutez d’abord un autre propriétaire ou supprimez le site.",
     "deleteSiteConfirm": "Saisissez l’adresse du site pour confirmer.",

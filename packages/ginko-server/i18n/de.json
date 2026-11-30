@@ -197,6 +197,7 @@
     "fileTypeNotAllowed": "Dieser Dateityp ist nicht erlaubt (erlaubt: {allowed}).",
     "fileTooBig": "Die Datei ist zu groß (höchstens {max, number} MB).",
     "linkBroken": "Der Link „{link}“ führt ins Leere. Bitte korrigieren und noch einmal speichern.",
+    "linkNotOnline": "„{link}“ führt zu einem Entwurf, der zu diesem Zeitpunkt noch nicht online ist. Veröffentliche ihn zuerst oder wähle einen späteren Zeitpunkt.",
     "lastOwnerCannotBeRemoved": "Der letzte Besitzer kann nicht entfernt werden.",
     "lastOwnerOfSites": "Du bist der letzte Inhaber von {sites}. Füge zuerst einen weiteren Inhaber hinzu oder lösche die Seite.",
     "deleteSiteConfirm": "Bitte gib zur Bestätigung die Adresse der Seite ein.",

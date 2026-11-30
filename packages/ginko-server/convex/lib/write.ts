@@ -2,7 +2,7 @@
 // the entry with its revisions, the change row and the file references in one place.
 import type { Field, Fields, Json } from '@lupinum/ginko'
 import type { FileField } from '@lupinum/ginko/internal'
-import { checkLinks, entryBytes, fileProblem, fitsBudget, linkTargets, stableJson, type LinkIssue, type Schema, type ValidateOptions } from '@lupinum/ginko/internal'
+import { checkLinks, entryBytes, fileProblem, fitsBudget, linkTargets, slugKeyOf, stableJson, type LinkIssue, type Schema, type ValidateOptions } from '@lupinum/ginko/internal'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import { bundleOf, type NewItem } from '../bundle'
@@ -107,7 +107,28 @@ export interface LiveEdit {
  */
 export async function checkNewLinks(ctx: QueryCtx, site: Doc<'sites'>, edits: LiveEdit[], plannedBy?: number) {
   const issue = await brokenNewLinks(ctx, site, edits, plannedBy)
-  if (issue) fail('INVALID', 'errors.linkBroken', { link: issue.href }, { field: issue.field, link: issue.href })
+  if (!issue) return
+  const key = (await leadsToDraft(ctx, site, issue)) ? 'errors.linkNotOnline' : 'errors.linkBroken'
+  fail('INVALID', key, { link: issue.href }, { field: issue.field, link: issue.href })
+}
+
+/**
+ * True when a broken `$<brick>.<id-or-address>` link names an entry that exists as a draft: it is not missing, it is just not
+ * online at the time of the edit. Read only on the refusal path. An ended or removed entry, or a page, stays "broken".
+ */
+async function leadsToDraft(ctx: QueryCtx, site: Doc<'sites'>, issue: LinkIssue): Promise<boolean> {
+  if (issue.key !== 'links.linkBroken' || !issue.href.startsWith('$')) return false
+  const [head, ...rest] = issue.href.slice(1).split('#')[0]!.split('.')
+  const ref = rest.join('.')
+  const brick = (site.schema as Schema).bricks[head!]
+  if (!brick || brick.kind !== 'collection') return false
+  const slugKey = slugKeyOf(brick)
+  const rows = await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', site._id).eq('brick', head!).eq('deletedAt', undefined)).collect()
+  const addressOf = (row: Doc<'entries'>) => {
+    const slugs = slugKey ? (row.data as Data)[slugKey] : undefined
+    return typeof slugs === 'object' && slugs !== null && !Array.isArray(slugs) ? slugs[issue.locale] : undefined
+  }
+  return rows.some((row) => row.state === 'draft' && (row._id === ref || addressOf(row) === ref))
 }
 
 /**
