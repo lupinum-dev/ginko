@@ -115,6 +115,18 @@ test('a revoked invitation is confirmed and the focus moves to "Einladen"', asyn
   wrapper.unmount()
 })
 
+// Wrong behaviour caught: a lost invitation mail could only be fixed by revoking and typing the address and role again,
+// or "Erneut senden" sent another role or asked first.
+test('"Erneut senden" creates the invitation again with the same address and role, and says so', async () => {
+  settles = true
+  const wrapper = mountPage()
+  await flushPromises()
+  await buttonIn(wrapper.get('section[aria-labelledby="invites-title"]'), 'Erneut senden')!.trigger('click')
+  await flushPromises()
+  expect([calls, sent.get('invites.create'), toasts]).toEqual([['invites.create'], { site: 'restaurant', email: 'anna@example.test', role: 'readers' }, ['Einladung erneut gesendet.']])
+  wrapper.unmount()
+})
+
 // Wrong behaviour caught (A17): the signed-in owner's own row offered removal and looked like everyone else's, so an
 // owner could lock themselves out by mistake. Slice 3: the panel names the person, by address when they have no name.
 test('the own panel says "Du hast die Rolle Inhaber" and offers no removal', async () => {

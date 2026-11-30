@@ -171,6 +171,17 @@ async function revoke(id: string, email: string) {
   }
 }
 
+/** "Erneut senden": the same create as the form, which replaces the pending invitation and mails a new link. */
+async function resend(i: { email: string; role: string; roleKey: string | null }) {
+  inviteError.value = null
+  try {
+    await createInvite.mutate({ site: s.slug.value, email: i.email, role: i.roleKey ?? i.role })
+    show(t('site.team.inviteResent'))
+  } catch (error) {
+    inviteError.value = opErrorOf(error).message
+  }
+}
+
 /** "valid until 15.10." in the site's time zone. */
 const validUntil = (expiresAt: number) => t('site.team.validUntil', { date: format.date(new Date(expiresAt), { timeZone: s.schema.value?.timeZone ?? 'Europe/Vienna', day: 'numeric', month: 'numeric' }) })
 
@@ -480,7 +491,10 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
                   <p class="font-medium [overflow-wrap:anywhere] min-[900px]:text-sm">{{ i.email }}</p>
                   <p class="text-[13px] text-muted-foreground">{{ roleName(i.role, i.roleKey) }}, {{ validUntil(i.expiresAt) }}</p>
                 </div>
-                <Button type="button" variant="outline" size="sm" class="flex-none" :disabled="revokeInvite.pending.value" @click="revoke(i.id, i.email)">{{ t('site.team.revokeInvite') }}</Button>
+                <div class="flex flex-none flex-wrap justify-end gap-1">
+                  <Button type="button" variant="outline" size="sm" :disabled="revokeInvite.pending.value" @click="revoke(i.id, i.email)">{{ t('site.team.revokeInvite') }}</Button>
+                  <Button type="button" variant="ghost" size="sm" :disabled="createInvite.pending.value" @click="resend(i)">{{ t('site.team.resendInvite') }}</Button>
+                </div>
               </li>
             </ul>
           </section>

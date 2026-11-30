@@ -665,6 +665,7 @@
       "openInvites": "Invitations en attente",
       "validUntil": "valable jusqu’au {date}",
       "revokeInvite": "Révoquer",
+      "resendInvite": "Renvoyer",
       "inviteRevoked": "Invitation à {email} révoquée.",
       "invite": "Inviter",
       "role": "Rôle",
@@ -673,6 +674,7 @@
       },
       "sendInvite": "Envoyer l’invitation",
       "inviteSent": "Invitation envoyée à {email}.",
+      "inviteResent": "Invitation renvoyée.",
       "keysOfMember": "Clés créées par {email} ({count})",
       "keysStay": "Ces clés appartiennent au site et continuent de fonctionner jusqu’à ce que vous les révoquiez. Si une clé est encore nécessaire, par exemple pour la publication automatique, conservez-la."
     },

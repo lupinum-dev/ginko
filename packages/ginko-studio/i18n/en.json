@@ -665,6 +665,7 @@
       "openInvites": "Open invitations",
       "validUntil": "valid until {date}",
       "revokeInvite": "Revoke",
+      "resendInvite": "Send again",
       "inviteRevoked": "Invitation to {email} revoked.",
       "invite": "Invite",
       "role": "Role",
@@ -673,6 +674,7 @@
       },
       "sendInvite": "Send invitation",
       "inviteSent": "Invitation sent to {email}.",
+      "inviteResent": "Invitation sent again.",
       "keysOfMember": "Keys {email} created ({count})",
       "keysStay": "These keys belong to the site and keep working until you revoke them. If a key is still needed, for example for automatic publishing, keep it."
     },

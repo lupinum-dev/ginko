@@ -665,6 +665,7 @@
       "openInvites": "Invitaciones abiertas",
       "validUntil": "válida hasta {date}",
       "revokeInvite": "Revocar",
+      "resendInvite": "Volver a enviar",
       "inviteRevoked": "Invitación a {email} revocada.",
       "invite": "Invitar",
       "role": "Rol",
@@ -673,6 +674,7 @@
       },
       "sendInvite": "Enviar invitación",
       "inviteSent": "Invitación enviada a {email}.",
+      "inviteResent": "Invitación reenviada.",
       "keysOfMember": "Claves que creó {email} ({count})",
       "keysStay": "Estas claves pertenecen al sitio y siguen funcionando hasta que las revoques. Si una clave aún se necesita, por ejemplo para la publicación automática, consérvala."
     },
