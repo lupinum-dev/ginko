@@ -1,6 +1,6 @@
 <!-- The panel of the website view (slice 6): the clicked entry, its badges as in its list row, the row's first action,
-     the person's tasks for it (the first one filled; „Aufheben“ in the place of a task the entry is done for today, as on
-     Today's pick list), and the links to its page and its editor. The page holds the
+     the person's tasks for it (the first one filled; „<task>: aufheben“ in the place of a task the entry is done for
+     today, as on Today's pick list), and the links to its page and its editor. The page holds the
      reads and the task runner; this only shows them and says what was pressed. -->
 <script lang="ts">
 import type { Task } from '@lupinum/ginko'
@@ -46,7 +46,7 @@ const props = defineProps<{
 const emit = defineEmits<{ press: [task: Task]; lift: [change: NonNullable<PanelItem['lift']>]; go: [path: string]; close: [] }>()
 const { t } = useI18n()
 const titleShown = computed(() => props.title ?? props.area)
-/** The page's one filled button: the first task that can be pressed („Aufheben“ is never it). */
+/** The page's one filled button: the first task that can be pressed (a lift is never it). */
 const first = computed(() => props.items.find((item) => !item.lift))
 </script>
 
@@ -76,9 +76,8 @@ const first = computed(() => props.items.find((item) => !item.lift))
       <div v-if="items.length" class="flex flex-wrap gap-2">
         <template v-for="item in items" :key="item.task.id">
           <Button
-            v-if="item.lift" type="button" variant="outline" :class="GROW_DEFAULT" :disabled="lifting"
-            :aria-label="t('entry.pick.lift', { name: titleShown ?? '' })" @click="emit('lift', item.lift)"
-          >{{ t('site.quick.clearToday') }}</Button>
+            v-if="item.lift" type="button" variant="outline" :class="GROW_DEFAULT" :disabled="lifting" @click="emit('lift', item.lift)"
+          >{{ t('website.lift', { task: shownLabel(item.task.label, main) }) }}</Button>
           <Button
             v-else type="button" :variant="item === first ? 'default' : 'outline'" :class="GROW_DEFAULT"
             :disabled="waits(item.task)" @click="emit('press', item.task)"

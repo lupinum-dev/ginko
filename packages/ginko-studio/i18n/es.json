@@ -1590,6 +1590,7 @@
     "phone": "La vista del sitio web necesita una pantalla más ancha.",
     "show": "Mostrar en el sitio web",
     "edit": "Editar",
-    "openPublic": "Abrir el sitio web"
+    "openPublic": "Abrir el sitio web",
+    "lift": "Retirar: {task}"
   }
 }

@@ -256,13 +256,13 @@ test.each(['@x.example/a', '//x.example'])('the address path %s is not a site pa
 
 // Wrong behaviour caught (V2): the panel offers „Gericht heute aus“ filled on a dish that is out today already (the server
 // refuses the save), where Today's pick list shows the dish as out and offers „Aufheben“.
-test('a dish out today: no „Gericht heute aus“, „Aufheben“ in its place, and the next task is the filled one', async () => {
+test('a dish out today: no „Gericht heute aus“, „Gericht heute aus: aufheben“ in its place, and the next task is the filled one', async () => {
   schema = site(false, true)
   entries = { d1: { ...dish, holding: [{ id: 'ch1', from: '2026-10-15', until: '2026-10-15', values: { soldOut: true }, lift: {} }] } }
   cancelled.length = 0
   await open({ entry: 'd1' })
-  expect(buttons()).toEqual([['Aufheben', 'outline'], ['Gericht bearbeiten', 'default'], ['Preis ändern', 'outline'], ['Gericht entfernen', 'outline']])
-  await panel().findAll('button').find((b) => b.text() === 'Aufheben')!.trigger('click')
+  expect(buttons()).toEqual([['Gericht heute aus: aufheben', 'outline'], ['Gericht bearbeiten', 'default'], ['Preis ändern', 'outline'], ['Gericht entfernen', 'outline']])
+  await panel().findAll('button').find((b) => b.text() === 'Gericht heute aus: aufheben')!.trigger('click')
   await flushPromises()
   expect(cancelled).toEqual([['ch1', undefined, 'taken']])
 })
