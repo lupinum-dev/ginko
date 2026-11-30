@@ -10,6 +10,7 @@ import { ownIssues, TRANSLATION } from '@lupinum/ginko-editor'
 import type { FieldIssue } from '@studio/composables/useEntryForm'
 import GinkoFieldChoice from './GinkoFieldChoice.vue'
 import GinkoFieldChoices from './GinkoFieldChoices.vue'
+import GinkoFieldIcon from './GinkoFieldIcon.vue'
 import GinkoFieldLink from './GinkoFieldLink.vue'
 import GinkoFieldDate from './GinkoFieldDate.vue'
 import GinkoFieldDaterange from './GinkoFieldDaterange.vue'
@@ -93,7 +94,7 @@ const slugAddress = computed(() => {
 })
 const max = computed(() => ('max' in props.field && typeof props.field.max === 'number' ? props.field.max : undefined))
 const showCount = computed(() => (props.field.type === 'text' || props.field.type === 'longtext') && max.value !== undefined && text.value.length >= max.value * 0.8)
-const inputType = computed(() => (props.field.type === 'text' && props.field.format ? ({ url: 'url', email: 'email', tel: 'tel', link: 'text' } as const)[props.field.format] : 'text'))
+const inputType = computed(() => (props.field.type === 'text' && props.field.format ? ({ url: 'url', email: 'email', tel: 'tel', link: 'text', icon: 'text' } as const)[props.field.format] : 'text'))
 // A choice with up to five options shows radio buttons (GinkoFieldChoice), more a select.
 const radios = computed(() => props.field.type === 'choice' && props.field.options.length <= 5)
 const isGroup = computed(() => ['list', 'rows', 'choices', 'daterange', 'image', 'file'].includes(props.field.type))
@@ -171,7 +172,8 @@ const missingText = computed(() => {
     </template>
 
     <template #default="{ describedBy, invalid }">
-      <GinkoFieldLink v-if="field.type === 'text' && field.format === 'link'" :id="id" :model-value="text" :maxlength="max" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
+      <GinkoFieldIcon v-if="field.type === 'text' && field.format === 'icon'" :id="id" :model-value="text" :optional="!!field.optional" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
+      <GinkoFieldLink v-else-if="field.type === 'text' && field.format === 'link'" :id="id" :model-value="text" :maxlength="max" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
       <Input v-else-if="field.type === 'text'" :id="id" :type="inputType" :model-value="text" :maxlength="max" :aria-invalid="invalid" :aria-describedby="describedBy" @update:model-value="set(String($event))" />
       <Textarea v-else-if="field.type === 'longtext'" :id="id" class="min-h-24" :model-value="text" :maxlength="max" :aria-invalid="invalid" :aria-describedby="describedBy" @update:model-value="set(String($event))" />
       <GinkoFieldNumber v-else-if="field.type === 'number'" :id="id" :field="field" :model-value="value" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />

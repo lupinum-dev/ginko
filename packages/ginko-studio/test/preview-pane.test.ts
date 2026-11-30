@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, test, vi } from 'vitest'
+import { computed, ref } from 'vue'
 import type { Bundle, Schema } from '@lupinum/ginko/internal'
 import PreviewPane from '../app/components/PreviewPane.vue'
+import { ICONS } from '../app/components/fields/icons'
 import { focusText, previewPageOf } from '../app/utils/previewPage'
 
 afterEach(() => vi.useRealTimers())
@@ -113,4 +115,41 @@ test('a pane fed by a ready bundle sends it with follow and the marks, and repor
   await wrapper.setProps({ path: '/en/menu', locale: 'en' })
   const next = new URL(wrapper.get('iframe').attributes('src')!).searchParams
   expect([next.get('path'), next.get('locale'), next.get('session') !== session]).toEqual(['/en/menu', 'en', true])
+})
+
+// Wrong behaviour caught: the bundle the pane builds from the entries and the form has no drawings, so an icon just
+// picked (not saved) or a draft's icon draws nothing on the preview page, though `<GinkoIcon>` draws it once online.
+test('a built bundle carries the drawings of the icons its entries and the form use', async () => {
+  vi.useFakeTimers()
+  const site = { slug: 'gaertnerei', url: 'https://gaertnerei.test', previewOrigins: [], schemaRev: 1, contentRev: 1 }
+  const schema = {
+    locales: ['de'], timeZone: 'Europe/Vienna', week: { firstDay: 'mo', workdays: ['mo'] },
+    bricks: { services: { kind: 'collection', label: 'Leistungen', order: { field: 'manual', direction: 'asc' }, fields: { icon: { type: 'text', label: 'Symbol', format: 'icon', optional: true } } } },
+  } as unknown as Schema
+  const entries = [
+    { _id: 'beratung', brick: 'services', order: 1, data: { icon: 'lucide:sprout' }, prints: {} },
+    { _id: 'pflege', brick: 'services', order: 2, data: { icon: 'docs:github' }, prints: {} },
+  ]
+  const asked: string[][] = []
+  const known = ref<Record<string, { body: string; viewBox: string }> | undefined>(undefined)
+  const drawings = (names: () => string[]) => computed(() => { asked.push(names()); return known.value })
+  const wrapper = mount(PreviewPane, {
+    props: { site, schema, entries: entries as never, editing: { brick: 'services', entry: 'pflege', data: { icon: 'leaf' } }, locale: 'de', path: '/' },
+    global: { provide: { [ICONS as symbol]: { find: () => computed(() => undefined), drawings } } },
+  })
+  const frame = wrapper.get('iframe').element
+  const source = new MessageChannel().port1
+  const post = vi.spyOn(source, 'postMessage').mockImplementation(() => {})
+  Object.defineProperty(frame, 'contentWindow', { value: source })
+  const session = new URL(frame.getAttribute('src')!).searchParams.get('session')
+  window.dispatchEvent(new MessageEvent('message', { source, origin: 'https://gaertnerei.test', data: { session, type: 'ginko:ready', can: [] } }))
+  await flushPromises()
+  // The names asked for: the stored `lucide:sprout` and the picked `leaf` (it replaced `docs:github`, which is never asked).
+  expect(asked.at(-1)).toEqual(['leaf', 'sprout'])
+  const leaf = { body: '<path d="leaf"/>', viewBox: '0 0 24 24' }
+  const sprout = { body: '<path d="sprout"/>', viewBox: '0 0 24 24' }
+  known.value = { leaf, sprout }
+  await vi.advanceTimersByTimeAsync(300)
+  const last = post.mock.calls.at(-1)![0] as { bundle: Bundle }
+  expect(last.bundle.icons).toEqual({ leaf, sprout })
 })

@@ -20,6 +20,7 @@ import ConflictPanel from './ConflictPanel.vue'
 import ScheduleField from './ScheduleField.vue'
 import StartsOnField from './StartsOnField.vue'
 import ProposalWithdraw from './ProposalWithdraw.vue'
+import { provideSiteIcons } from '../composables/useSiteIcons'
 import { provideSiteRefs } from '../composables/useSiteRefs'
 import { useFactUses } from '../composables/useFacts'
 import FactUses from './FactUses.vue'
@@ -81,6 +82,7 @@ const { t, format, locale: uiLocale } = useI18n()
 const shown = (label: LabelText) => shownLabel(label, props.main)
 
 provideSiteRefs(() => props.site, () => props.schema, () => props.main)
+provideSiteIcons(() => props.site)
 // A fact field ("Preis ändern") says which texts quote it, so the change is made knowing where it shows.
 const factUses = useFactUses(() => props.site, () => props.schema, () => props.brickKey)
 const factQuotes = (key: string) => factUses.quotes()?.[key]

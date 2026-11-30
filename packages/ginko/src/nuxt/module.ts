@@ -287,7 +287,7 @@ async function useFiles(schema: Schema, site: SiteInput, nuxt: Nuxt) {
   const fileOptions = { keepSource: false }
   await nuxt.callHook('ginko:files', fileOptions)
   const build = async () => {
-    const result = await content.buildFileBundles({ contentDir, publicDir, schema, drafts: nuxt.options.dev, imageDir })
+    const result = await content.buildFileBundles({ contentDir, publicDir, rootDir: nuxt.options.rootDir, schema, drafts: nuxt.options.dev, imageDir })
     const report = result.errors.map((e) => `- ${content.errorLine(e)}`).join('\n')
     if (result.errors.length && !nuxt.options.dev) throw new Error(`[ginko] Errors in content/:\n${report}`)
     if (result.errors.length) console.error(`[ginko] Errors in content/ (these files are missing from the site):\n${report}`)

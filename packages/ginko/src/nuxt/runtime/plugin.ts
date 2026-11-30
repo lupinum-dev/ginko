@@ -4,7 +4,7 @@
 // and in preview mode nothing fetches (the preview page starts its listener: preview-listener.ts).
 import { addAlternatesResolver, addRouteMiddleware, createError, defineNuxtPlugin, navigateTo, useRequestHeader, useRequestURL, useResponseHeader, useRuntimeConfig, useState } from '#imports'
 import schema from '#ginko/schema'
-import { findRedirect, platformMarkdownRef, withMarkdownRefs, type Bundle, type Locale } from '../../internal.ts'
+import { bundleIcon, findRedirect, GINKO_ICONS_KEY, platformMarkdownRef, withMarkdownRefs, type Bundle, type IconDrawing, type Locale } from '../../internal.ts'
 import { BUNDLE_STATE, PREVIEW_STATE } from './composables.ts'
 import { loadBundle as loadBundleCore, PlatformError } from './fetch.ts'
 import { serverTrees } from './markdown.ts'
@@ -39,6 +39,8 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   const preview = useState<{ session: string; locale: Locale } | null>(PREVIEW_STATE, () => null)
   // `v-ginko` (slice 6): registered on every page, since an unknown directive fails on the server; it writes only in the frame.
   nuxtApp.vueApp.directive('ginko', ginkoMark(() => preview.value !== null))
+  // The icon drawings the loaded bundles carry, by the value as stored.
+  nuxtApp.vueApp.provide(GINKO_ICONS_KEY, (value: string): IconDrawing | undefined => bundleIcon(Object.values(bundles.value), value))
 
   const load = async (locale: Locale) => {
     if (bundles.value[locale]) return

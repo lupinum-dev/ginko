@@ -53,8 +53,11 @@ interface FieldBase {
  * A short text. `format` checks its form: `url` a web address (http or https), `email`, `tel`, and `link` where a button or
  * a navigation line leads: a page of the site (`/path`, or the route link `$<brick>.<id>` the Studio stores for a picked
  * page, which the bundle turns into the page's path), an `#anchor`, a web address, or a `mailto:`/`tel:` link (`isSafeHref`).
+ * `icon` names an icon of the Lucide set (`book-open`; the older `lucide:book-open` names the same one); the bundle carries
+ * its drawing (`Bundle.icons`) and `<GinkoIcon>` draws it. A name with another prefix (`docs:github`) is an icon the site
+ * draws itself: accepted as written, not checked, no drawing.
  */
-export interface TextField extends FieldBase { type: 'text'; max?: number; format?: 'url' | 'email' | 'tel' | 'link' }
+export interface TextField extends FieldBase { type: 'text'; max?: number; format?: 'url' | 'email' | 'tel' | 'link' | 'icon' }
 export interface LongTextField extends FieldBase { type: 'longtext'; max?: number }
 /**
  * Markdown text (V1.md rule 1), stored as a string; the bundle carries the parsed tree. `profile`
