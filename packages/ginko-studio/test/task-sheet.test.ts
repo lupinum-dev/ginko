@@ -700,10 +700,23 @@ describe('"Gilt ab" of a task that asks for the day (D131)', () => {
     // J2: the button says what it sends, a change of that day, not "Speichern".
     const short = new Intl.DateTimeFormat('de', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`))
     expect(footer(wrapper)[0]).toBe(`Ab ${short} veröffentlichen`)
-    await wrapper.get('form').trigger('submit')
+    await press(wrapper, footer(wrapper)[0]!)
     await flushPromises()
     const calls = ops.saveEntry.mock.calls.map((c) => (c as unknown as [{ from?: string; publish?: true }])[0])
     expect([calls.map((c) => [c.from, c.publish]), wrapper.get('[role="alert"]').text(), wrapper.emitted('close')]).toEqual([[[day, undefined]], 'Nur ein Eintrag, der online ist, bekommt eine Änderung ab einem Tag.', undefined])
+    wrapper.unmount()
+  })
+
+  // Wrong behaviour caught: on the sheet of a draft entry the primary button was a submit button, so Enter in a field
+  // sent the change for the typed day, as a press on the button does (a live entry's Enter never sends).
+  test('Enter in the sheet of a draft entry with a day sends nothing and moves to the button', async () => {
+    const wrapper = mountAsk()
+    await ready(wrapper)
+    await wrapper.get('#sheet-starts-on').setValue(inDays(10))
+    await wrapper.setProps({ entry: { ...stored, state: 'draft' } as never })
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect([ops.saveEntry.mock.calls.length, document.activeElement?.id, wrapper.get('#sheet-primary').attributes('type')]).toEqual([0, 'sheet-primary', 'button'])
     wrapper.unmount()
   })
 

@@ -375,8 +375,11 @@ async function finish(ok: boolean) {
 // The publish step (TEMPLATES 7.3): a create task asks what happens to the new entry; an edit of a live entry whether
 // the change goes online now or waits unpublished. Only the Veröffentlichen button publishes.
 const publishStep = computed(() => isCreate.value || (!!props.entry && props.entry.state !== 'draft'))
-/** Only a press on the primary button writes: Enter and Ctrl+S save a draft instead, or (a period sheet) nothing. */
-const pressOnly = computed(() => publishStep.value || isPeriod.value)
+/**
+ * Only a press on the primary button writes: Enter and Ctrl+S save a draft instead, or (a period sheet, or a save with
+ * a day, also on a draft entry) nothing.
+ */
+const pressOnly = computed(() => publishStep.value || isPeriod.value || !showsDraftButton.value)
 /**
  * The time of a planned draft week, for a person who needs a yes and has typed nothing (F1 × A5): the week goes online
  * then by itself, so there is nothing to send and the sheet has no press.
