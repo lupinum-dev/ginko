@@ -109,6 +109,7 @@
     "agentUndoNeedsReview": "This site reviews AI changes, so undo is not available. Use ginko_revert to ask for the earlier version.",
     "proposalTooLarge": "This request is too large.",
     "tooManyOpenProposals": "{openMax} requests already wait for a yes. Please wait until some are answered.",
+    "openProposalsTooLarge": "The open requests are too large together. Please wait until some are answered.",
     "tooManyInvites": "Too many invitations in a short time: at most {max} per hour. Please send again later.",
     "tooManyUploads": "You have uploaded a lot of files in a short time. Please try again later.",
     "fileNoLongerAvailable": "A file is not available (anymore). Please upload it again.",

@@ -109,6 +109,7 @@
     "agentUndoNeedsReview": "Este sitio revisa los cambios de la IA, así que deshacer no está disponible. Usa ginko_revert para pedir la versión anterior.",
     "proposalTooLarge": "Esta solicitud es demasiado grande.",
     "tooManyOpenProposals": "Ya hay {openMax} solicitudes esperando un sí. Espera a que se respondan algunas.",
+    "openProposalsTooLarge": "Las solicitudes abiertas son demasiado grandes en conjunto. Espera a que se respondan algunas.",
     "tooManyInvites": "Demasiadas invitaciones en poco tiempo: como máximo {max} por hora. Vuelve a enviarla más tarde.",
     "tooManyUploads": "Has subido muchos archivos en poco tiempo. Inténtalo más tarde.",
     "fileNoLongerAvailable": "Un archivo ya no está disponible. Súbelo de nuevo.",

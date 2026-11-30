@@ -128,7 +128,8 @@ export async function propose(ctx: MutationCtx, actor: Actor, p: NewProposal): P
   if (byteSize([p.args, p.before, p.after]) > PROPOSAL_BYTES) fail('TOO_LARGE', 'errors.proposalTooLarge')
   if (p.op === 'save' && p.entry) await withdrawReplaced(ctx, actor, p.entry, p.args)
   const open = await ctx.db.query('proposals').withIndex('by_site_status', (q) => q.eq('site', actor.site._id).eq('status', 'open')).take(OPEN_MAX)
-  if (open.length >= OPEN_MAX || open.reduce((sum, row) => sum + proposalBytes(row), proposalBytes(p)) > OPEN_BYTES) fail('INVALID', 'errors.tooManyOpenProposals', { openMax: OPEN_MAX })
+  if (open.length >= OPEN_MAX) fail('INVALID', 'errors.tooManyOpenProposals', { openMax: OPEN_MAX })
+  if (open.reduce((sum, row) => sum + proposalBytes(row), proposalBytes(p)) > OPEN_BYTES) fail('INVALID', 'errors.openProposalsTooLarge')
   const proposal = await ctx.db.insert('proposals', {
     site: actor.site._id, op: p.op, brick: p.brick, ...(p.entry ? { entry: p.entry } : {}),
     args: p.args, base: p.base, ...(p.before === undefined ? {} : { before: p.before }), ...(p.after === undefined ? {} : { after: p.after }),

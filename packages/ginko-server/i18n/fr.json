@@ -111,6 +111,7 @@
     "agentUndoNeedsReview": "Ce site fait relire les modifications de l’IA ; l’annulation n’est donc pas disponible. Utilisez ginko_revert pour demander la version précédente.",
     "proposalTooLarge": "Cette demande est trop volumineuse.",
     "tooManyOpenProposals": "{openMax} demandes attendent déjà un oui. Patientez jusqu’à ce que certaines aient reçu une réponse.",
+    "openProposalsTooLarge": "Les demandes ouvertes sont trop volumineuses ensemble. Patientez jusqu’à ce que certaines aient reçu une réponse.",
     "tooManyInvites": "Trop d’invitations en peu de temps : {max} par heure au maximum. Réessayez plus tard.",
     "tooManyUploads": "Vous avez importé beaucoup de fichiers en peu de temps. Réessayez plus tard.",
     "fileNoLongerAvailable": "Un fichier n’est plus disponible. Importez-le de nouveau.",

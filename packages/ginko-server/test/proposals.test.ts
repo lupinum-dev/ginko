@@ -739,7 +739,7 @@ describe('open requests are bounded in bytes (OPEN_BYTES)', () => {
     const rows = await fillOpen(s, OPEN_BYTES - left)
     const sent = s.cookPrice(s.saibling, 1450)
     if (taken) expect(await sent).toMatchObject({ status: 'open' })
-    else expect(await errorOf(sent)).toMatchObject({ code: 'INVALID', key: 'errors.tooManyOpenProposals', params: { openMax: OPEN_MAX } })
+    else expect(await errorOf(sent)).toMatchObject({ code: 'INVALID', key: 'errors.openProposalsTooLarge' })
     expect((await s.rows('proposals')).length).toBe(rows + (taken ? 1 : 0))
   })
 

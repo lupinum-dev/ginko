@@ -111,6 +111,7 @@
     "agentUndoNeedsReview": "Diese Website prüft Änderungen der KI, darum geht Rückgängig hier nicht. Frag mit ginko_revert die frühere Version an.",
     "proposalTooLarge": "Diese Anfrage ist zu groß.",
     "tooManyOpenProposals": "Es warten schon {openMax} Anfragen auf ein Ja. Bitte warte, bis einige beantwortet sind.",
+    "openProposalsTooLarge": "Die offenen Anfragen sind zusammen zu groß. Bitte warte, bis einige beantwortet sind.",
     "tooManyInvites": "Zu viele Einladungen in kurzer Zeit: höchstens {max} pro Stunde. Bitte später noch einmal senden.",
     "tooManyUploads": "Du hast in kurzer Zeit sehr viele Dateien hochgeladen. Versuche es später noch einmal.",
     "fileNoLongerAvailable": "Eine Datei ist nicht (mehr) verfügbar. Bitte neu hochladen.",
