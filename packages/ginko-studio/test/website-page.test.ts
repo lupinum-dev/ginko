@@ -229,3 +229,14 @@ test('a phone gets one line and a link to the public page', async () => {
   expect([frame().exists(), wrapper!.text().includes('Die Website-Ansicht braucht einen breiteren Bildschirm.')]).toEqual([false, true])
   expect(wrapper!.get('a[href="https://restaurant.test/speisekarte"]').text()).toContain('Website öffnen')
 })
+
+// Wrong behaviour caught (V1): a shared link whose `path` names another host (`@host/…`, `//host`) turns the public link
+// and the frame's links into links to that host.
+test.each(['@x.example/a', '//x.example'])('the address path %s is not a site path: the start page is used', async (bad) => {
+  await open({ path: bad })
+  const framePath = frame().props('path')
+  wrapper!.unmount()
+  width = 375
+  await open({ path: bad })
+  expect([framePath, wrapper!.findAll('a').map((a) => a.attributes('href')).filter((h) => h?.startsWith('https://'))]).toEqual(['/', ['https://restaurant.test/']])
+})

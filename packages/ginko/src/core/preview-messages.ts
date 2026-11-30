@@ -34,8 +34,8 @@ const isText = (value: unknown): value is string => typeof value === 'string'
 const isTextOr = (value: unknown) => value === undefined || isText(value)
 const isTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText)
 const isFocus = (value: Fields) => isTextOr(value.text) && isTextOr(value.label) && (value.zoom === undefined || typeof value.zoom === 'number')
-/** A site path: starts with one slash, never two (another host). */
-const isPath = (value: unknown): value is string => isText(value) && value.startsWith('/') && !value.startsWith('//')
+/** A site path: starts with one slash, never two (another host). The Studio checks a path from its address with it too. */
+export const isSitePath = (value: unknown): value is string => isText(value) && value.startsWith('/') && !value.startsWith('//')
 
 /** One checker per message type: the fields beside `type` and `session`. */
 const CHECKS: { [T in PreviewFrameMessage['type']]: (m: Fields) => boolean } = {
@@ -43,10 +43,10 @@ const CHECKS: { [T in PreviewFrameMessage['type']]: (m: Fields) => boolean } = {
   'ginko:preview': (m) => isText(m.site) && isText(m.locale) && typeof m.bundle === 'object' && m.bundle !== null
     && (m.focus === undefined || (typeof m.focus === 'object' && m.focus !== null && isFocus(m.focus as Fields))) && (m.follow === undefined || m.follow === true),
   'ginko:focus': (m) => isText(m.site) && isFocus(m),
-  'ginko:navigate': (m) => isPath(m.path),
+  'ginko:navigate': (m) => isSitePath(m.path),
   'ginko:marks': (m) => isText(m.site) && typeof m.on === 'boolean' && isTexts(m.bricks) && isTextOr(m.selected),
   'ginko:mark': (m) => isText(m.id) && m.id !== '',
-  'ginko:at': (m) => isPath(m.path) && Number.isInteger(m.marks) && (m.marks as number) >= 0,
+  'ginko:at': (m) => isSitePath(m.path) && Number.isInteger(m.marks) && (m.marks as number) >= 0,
 }
 
 /** The message `data` is, when it has the shape of one of the preview messages; else undefined. */

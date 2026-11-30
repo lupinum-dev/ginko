@@ -7,6 +7,7 @@
 <script setup lang="ts">
 import { api } from '#convex/api'
 import type { Brick, Task } from '@lupinum/ginko'
+import { isSitePath } from '@lupinum/ginko/internal'
 import { shownUntil, statusOf } from '@lupinum/ginko/internal'
 import { useMediaQuery } from '@vueuse/core'
 import WebsitePanel from '../../../../components/WebsitePanel.vue'
@@ -43,7 +44,11 @@ const locale = computed(() => {
   const l = query('locale')
   return l && s.schema.value?.locales.includes(l) ? l : s.main.value
 })
-const path = computed(() => query('path') ?? (s.schema.value ? startPage(s.schema.value, locale.value) : '/'))
+// Only a site path: `@host/…` or `//host` from a shared link would turn every link to the site into a link to that host.
+const path = computed(() => {
+  const asked = query('path')
+  return isSitePath(asked) ? asked : s.schema.value ? startPage(s.schema.value, locale.value) : '/'
+})
 /** The clicked mark: an entry's id, or a single's brick key. */
 const selected = computed(() => query('entry'))
 function keep(next: { path?: string; locale?: string; entry?: string | null }) {
