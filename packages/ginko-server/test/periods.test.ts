@@ -561,6 +561,19 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: week._id, lifeRev: week.lifeRev })
     expect(await dueFor('owner')).toBe(false)
   })
+
+  // Slice 5 review R1. Wrong behaviour caught: a request to REMOVE the running week's draft counts as a request to put
+  // it online, so the owner's due row goes away while the week is still missing on the website.
+  it('Today: a request to remove the running week\'s draft leaves the week due for the owner', async () => {
+    const s = await periodSetup({ withYes: true })
+    const draft = await s.create(THIS, 'Gulasch', false)
+    await s.t.run((ctx) => ctx.db.insert('proposals', {
+      site: s.site, op: 'remove', brick: 'weekly', entry: draft.entry, args: { site: 'restaurant', opId: 'remove-press', entry: draft.entry }, base: {},
+      sentence: 'Woche löschen', author: 'u-koch', via: 'ui', status: 'open', createdAt: Date.now(),
+    }))
+    const today = await s.as.owner.query(api.sites.today, { site: 'restaurant' }) as { brick: string; due: boolean }[]
+    expect(today.find((x) => x.brick === 'weekly')?.due).toBe(true)
+  })
 })
 
 describe('the Studio list (paper, "List")', () => {

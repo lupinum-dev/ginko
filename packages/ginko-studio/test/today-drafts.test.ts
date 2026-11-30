@@ -99,12 +99,14 @@ describe('the step of a row', () => {
 
 // F2, then slice 5 F1. Wrong behaviour caught: the owner gets "Veröffentlichen" on a draft whose publish waits for her yes,
 // a second way to say yes beside the request, or sees it here beside the review row of "Wartet auf dich"; or her own
-// request hides her draft.
+// request hides her draft; or a request that puts nothing online (a removal) hides her change.
 test('a draft whose publish waits for the owner\'s yes is left to the review row', () => {
   const asked = entry('a', 'Vom Koch', { requests: [{ op: 'publish', id: 'p1', by: 'u-koch', at: BASE }] })
   const own = entry('b', 'Von mir', { since: BASE - HOUR, requests: [{ op: 'publish', id: 'p2', by: 'u-wirtin', at: BASE, mine: true }] })
-  const rows = mountDrafts([asked, own], { isManager: true }).findAll('li')
-  expect(rows.map((li) => [li.find('.font-medium').text(), li.get('button').text()])).toEqual([['Von mir', 'Veröffentlichen']])
+  // Review R1: a request to remove the page puts nothing of it online, so the owner's own change stays here.
+  const removal = entry('c', 'Aushang', { state: undefined, since: undefined, pending: { since: BASE + HOUR, at: BASE + HOUR, fields: ['title'], own: true }, requests: [{ op: 'remove', id: 'p3', by: 'u-koch', at: BASE }] })
+  const rows = mountDrafts([asked, own, removal], { isManager: true }).findAll('li')
+  expect(rows.map((li) => [li.find('.font-medium').text(), li.get('button').text()])).toEqual([['Aushang', 'Veröffentlichen'], ['Von mir', 'Veröffentlichen']])
 })
 
 // Wrong behaviour caught: a live page with saved, unpublished changes is forgotten (not listed), listed for staff who did

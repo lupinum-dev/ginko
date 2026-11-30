@@ -1,7 +1,7 @@
 // Today's pure rules (UI.md 3): which tasks are buttons and which go into a card's "⋯" menu, the values of today
 // (rule 3 and the row badges), what waits for the person and the count of their drafts. Generic: nothing here knows the
 // restaurant.
-import { doneToday } from '@lupinum/ginko/internal'
+import { doneToday, putsOnline, type RequestOp } from '@lupinum/ginko/internal'
 import type { CollectionBrick, Json } from '@lupinum/ginko'
 import type { FunctionReturnType } from 'convex/server'
 import type { api } from '#convex/api'
@@ -91,18 +91,19 @@ export function waitingOf(i: {
 }
 
 /** An entry as Today's drafts read it (entries.ofBricks, slim). */
-type DraftEntry = { _id: string; state?: string; deleted?: boolean; own?: boolean; since?: number; pending?: { own?: boolean; since: number }; requests?: readonly { mine?: true }[] }
+type DraftEntry = { _id: string; state?: string; deleted?: boolean; own?: boolean; since?: number; pending?: { own?: boolean; since: number }; requests?: readonly { mine?: true; op: RequestOp }[] }
 
 /**
  * The drafts and unpublished changes Today offers one person, newest first: staff see the drafts they made and the
  * changes they saved last, owners and admins all of them (an owner publishes what others prepared). Removed entries,
  * entries the person already asked to publish (`asked`: the request line says so) and, for an owner or admin, entries
- * whose publish waits for their yes (the review row says so, slice 5 F1) are left out. TodayDrafts lists them; the
+ * whose publish waits for their yes (the review row says so, slice 5 F1; a request to remove or unpublish puts nothing
+ * online, so it hides nothing: review R1) are left out. TodayDrafts lists them; the
  * drafts line of "Wartet auf dich" (row 6) counts them.
  */
 export function todayDrafts<E extends DraftEntry>(entries: readonly E[], asked: ReadonlySet<string>, manager: boolean): E[] {
   const since = (e: E) => e.since ?? e.pending?.since ?? 0
-  const toDecide = (e: E) => manager && !!e.requests?.some((r) => !r.mine)
+  const toDecide = (e: E) => manager && !!e.requests?.some((r) => !r.mine && putsOnline(r.op))
   return entries
     .filter((e) => !e.deleted && !asked.has(e._id) && !toDecide(e) && (e.state === 'draft' ? manager || !!e.own : !!e.pending && (manager || !!e.pending.own)))
     .toSorted((a, b) => since(b) - since(a))

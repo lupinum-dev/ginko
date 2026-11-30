@@ -17,6 +17,9 @@ export type StopReason = { code: 'link'; href: string } | { code: 'invalid'; fie
 /** What a request asks for (`add` is a new entry: it has no row of its own to show it on). */
 export type RequestOp = 'publish' | 'unpublish' | 'save' | 'add' | 'remove'
 
+/** Whether a yes to the request puts the entry's waiting content online: a removal or an unpublish puts nothing online. */
+export const putsOnline = (op: RequestOp) => op !== 'remove' && op !== 'unpublish'
+
 /**
  * One thing that waits. `by` is a user id; a file entry and an imported plan have no person. A `planned` with
  * `request` is a draft's publish request with a yes for a later time (R4, F2): the yes is given, the time is set, and
