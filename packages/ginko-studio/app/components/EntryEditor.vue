@@ -390,6 +390,20 @@ const status = computed(() => {
   return st.now === 'draft' ? badges[0] : badges.find((b) => b.key !== 'now' && !b.key.startsWith('ends')) ?? badges[0]
 })
 const statusText = computed(() => status.value?.text ?? '')
+/**
+ * "Auf der Website zeigen" (slice 6): where an online entry shows, its own page, else the page its brick names
+ * (previewPageOf, the start page without one). From 768 px it opens the website view there with the entry selected (a
+ * single by its brick key, as its mark names it); a phone opens the public page in a new tab.
+ */
+const onWebsite = computed(() => {
+  const e = props.entry
+  if (!e || !props.site.release || entryStatus.value?.now !== 'online') return undefined
+  const own = props.brick.kind === 'collection' ? pageOf(props.schema, props.brickKey, props.brick, e, locale.value, { released: true, today: today.value }) : undefined
+  const path = own?.path ?? previewPageOf(props.schema, props.brickKey, locale.value)
+  return wide.value
+    ? { to: `/s/${props.site.slug}/website?path=${encodeURIComponent(path)}&locale=${locale.value}&entry=${props.brick.kind === 'single' ? props.brickKey : e._id}` }
+    : { href: `${siteOrigin(props.site)}${path}` }
+})
 const statusVariant = computed(() => status.value?.tone ?? 'soft')
 /** The right column's status card: online, unpublished changes, draft or scheduled; a new entry starts as a draft. */
 const statusCard = computed(() => !!statusText.value || offlineable.value)
@@ -954,6 +968,10 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
               <span v-else-if="dirty && !busy" class="font-medium text-warning">{{ t('entry.unsaved') }}</span>
             </template>
             <Button type="button" variant="ghost" class="ml-auto" :aria-pressed="showPreview" @click="togglePreview">{{ showPreview ? t('entry.preview.close') : t('entry.preview.label') }}</Button>
+            <Button v-if="onWebsite?.to" as-child variant="ghost"><NuxtLink :to="onWebsite.to">{{ t('website.show') }}</NuxtLink></Button>
+            <Button v-else-if="onWebsite" as-child variant="ghost">
+              <a :href="onWebsite.href" target="_blank" rel="noopener">{{ t('website.show') }}<span class="sr-only"> {{ t('nav.newTab') }}</span></a>
+            </Button>
             <template v-if="offlineable && entry && state === 'live' && !removed">
               <Button v-if="!askUnpublish" type="button" variant="ghost" @click="askUnpublish = true">{{ t('entry.unpublish.button') }}</Button>
               <span v-else class="flex basis-full flex-wrap items-center gap-2">
@@ -1031,6 +1049,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
       <Button type="button" variant="ghost" class="h-9 gap-2 px-3" :aria-pressed="showPreview" @click="togglePreview">
         <component :is="showPreview ? EyeOffIcon : EyeIcon" aria-hidden="true" />{{ showPreview ? t('entry.preview.close') : t('entry.preview.label') }}
       </Button>
+      <Button v-if="onWebsite?.to" as-child variant="ghost" class="h-9 px-3"><NuxtLink :to="onWebsite.to">{{ t('website.show') }}</NuxtLink></Button>
       <Button v-if="publishable && !publishing && !removed && !sideMode" type="button" variant="outline" class="h-9" :disabled="busy" @click="openPublish">{{ scheduledAt ? t('entry.publish.changeSchedule') : t('entry.publish.open') }}</Button>
       <Button v-if="offlineable && entry && state === 'live' && !removed && !sideMode && !askUnpublish" type="button" variant="ghost" class="h-9 text-muted-foreground" @click="askUnpublish = true">{{ t('entry.unpublish.button') }}</Button>
       <Button v-if="!readOnly" type="submit" :form="formId" class="h-9" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="shrunk.length ? 'entry-shrunk' : undefined" :aria-disabled="saveBlocked ? 'true' : undefined">{{ saveLabel }}</Button>
