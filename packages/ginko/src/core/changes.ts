@@ -200,9 +200,12 @@ function ruleDays(time: { from: Day; until?: Day; yearly?: true; leapDay?: 'from
  * bundle's day cover put back (`holding[].normal`), then every change for good of `upcoming` whose day is at or before
  * `day` in the order of their days, then the changes with an end whose time covers `day` (`occurrence`; the later start
  * wins). The order of `dataOn`, on what a page has: only the fields of the brick's `timeline.public` can differ from the
- * bundle's day. `by` names, per field a change gives on `day`, the time of that change. For a day before the bundle's
- * day it does not know a change that already ended or a change for good that already came (the server wrote it into
- * the entry). A cleared field (`null`) is left out, as in `data`.
+ * bundle's day. `by` names, per field a change gives on `day`, the time of that change. A cleared field (`null`) is left
+ * out, as in `data`.
+ *
+ * The limit: it answers the item's own day and later days. A day before cannot take back a change for good that
+ * already came, nor know a change that already ended: the server wrote the first into the entry, so `data` holds its
+ * value. A bundle built on the start day of a change for good gives the new value for the day before it too.
  */
 export function valuesOn<I extends DatedItem>(item: I, day: Day): { data: I['data']; by: Record<string, ChangeTime> } {
   const data: Record<string, unknown> = { ...(item.data as Record<string, unknown>) }

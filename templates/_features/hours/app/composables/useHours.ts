@@ -43,6 +43,7 @@ export function useHours() {
   /** Today's opening spans (empty when closed). */
   const todayRule = computed(() => hoursOn(ctx.value, today.value))
   const line = computed(() => hoursLine(todays.value.data, { timeZone, now: new Date(now.value), holidays: calendarOfCountry(country) ?? 'none', reason: todays.value.by.closed?.name }))
+  // On the first day of new opening hours, yesterday's span past midnight is taken from the new hours.
   const yesterday = computed(() => {
     const rule = hoursOn(ctx.value, plusDays(today.value, -1))
     return rule.closed ? [] : rule.times
