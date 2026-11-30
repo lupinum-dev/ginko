@@ -54,6 +54,7 @@ const calls: Call[] = [
   { fn: 'changes.list#nofilter', kind: 'query', args: (site) => ({ site, paginationOpts: firstPage }) },
   { fn: 'changes.get', kind: 'query', args: (site, f) => ({ site, change: f.change }) },
   { fn: 'changes.recent', kind: 'query', args: (site) => ({ site, since: 0, limit: 5 }) },
+  { fn: 'bundle.online', kind: 'query', args: (site) => ({ site, locale: 'de' }) },
   { fn: 'agent.createKey', kind: 'mutation', args: (site) => ({ site, label: 'x' }) },
   { fn: 'agent.keys', kind: 'query', args: (site) => ({ site }) },
   { fn: 'agent.revokeKey', kind: 'mutation', args: (site, f) => ({ site, key: f.agentKey.id }) },
@@ -182,7 +183,9 @@ describe('tenant isolation: owner of "andere" against "restaurant"', () => {
           // A backup carries the caller's own schema, which "andere" shares with the restaurant (a default names the
           // Gasthaus); the rest of it must hold nothing of the restaurant.
           const text = JSON.stringify(name === 'backup.download' ? { ...(result as object), schema: null } : result)
-          const hit = SECRETS.filter((x) => text.includes(x)).concat([f.entry, f.file, f.folder, f.change, f.proposal, f.member, f.removed, f.user].filter((x) => text.includes(x)))
+          // The bundle of "andere" is its own website, whose schema defaults name the Gasthaus too.
+          const secrets = name === 'bundle.online' && target === 'andere' ? SECRETS.filter((x) => x !== 'Gasthaus') : SECRETS
+          const hit = secrets.filter((x) => text.includes(x)).concat([f.entry, f.file, f.folder, f.change, f.proposal, f.member, f.removed, f.user].filter((x) => text.includes(x)))
           if (hit.length && !['uploads.urls', 'sites.meta'].includes(name)) leaks.push(`${c.fn}: ${hit.join(',')}`)
         } catch {
           // Refused: the expected answer for a stranger.
