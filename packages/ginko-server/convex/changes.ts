@@ -188,7 +188,8 @@ export const recent = query({
   handler: async (ctx, args) => {
     const actor = await actorFor(ctx, args.site)
     const me = actor.user.id
-    const limit = Math.max(1, Math.min(Math.floor(args.limit), RECENT_MAX))
+    // As listHandler: a limit that is no finite number (NaN passes Math.min) takes the cap (review R7).
+    const limit = Number.isFinite(args.limit) ? Math.max(1, Math.min(Math.floor(args.limit), RECENT_MAX)) : RECENT_MAX
     const { page, isDone } = await ctx.db.query('changes').withIndex('by_site_at', (q) => q.eq('site', actor.site._id).gte('at', args.since)).order('desc')
       .paginate({ cursor: null, numItems: 500, maximumBytesRead: PAGE_BYTES })
     const readEntry = entryReader(ctx)

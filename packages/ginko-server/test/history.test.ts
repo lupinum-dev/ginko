@@ -195,6 +195,17 @@ describe('changes.recent (Today, "Seit gestern")', () => {
     expect([rows.some((r) => r.kind === kind), more]).toEqual([shown, false])
   })
 
+  // Review R7. Wrong behaviour caught: `limit: NaN` passes the cap (Math.min with NaN is NaN), and every row since comes back.
+  it('a limit that is no number is capped like any other', async () => {
+    const s = await setup()
+    const since = Date.now() - 1
+    await s.t.run(async (ctx) => {
+      const site = (await ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'restaurant')).unique())!
+      for (let i = 0; i < 25; i++) await ctx.db.insert('changes', { site: site._id, entry: s.entries['menu-saibling']!, brick: 'menu', actor: 'u-koch', opId: opId(), kind: 'reorder', sentence: 'reorder', contentRev: site.contentRev, at: Date.now() + i })
+    })
+    expect((await s.as.owner.query(api.changes.recent, { site: 'restaurant', since, limit: Number.NaN, notMine: true })).rows).toHaveLength(20)
+  })
+
   // Review R6. Wrong behaviour caught: an online entry that was removed and then deleted for good reads as a draft, so
   // its removal (which took it off the website) drops out of "Seit gestern" while its publish row still shows.
   it('the removal of an online entry stays after the entry is deleted for good', async () => {
