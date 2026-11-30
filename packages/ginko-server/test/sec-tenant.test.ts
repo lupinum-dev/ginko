@@ -85,6 +85,7 @@ const calls: Call[] = [
   { fn: 'entries.save', kind: 'mutation', args: (site, f) => ({ site, opId: o(), entry: f.entry, baseRev: 1, fields: { price: { amount: 1 } } }) },
   { fn: 'entries.savePeriod', kind: 'mutation', args: (site) => ({ site, opId: o(), task: 'lunch.thisWeek', period: '2026-11-23', fields: {}, seen: null }) },
   { fn: 'entries.undo', kind: 'mutation', args: (site, f) => ({ site, opId: o(), change: f.change }) },
+  { fn: 'entries.byBundleId', kind: 'query', args: (site) => ({ site, id: 'menu/gebeizter-saibling' }) },
   { fn: 'entries.versionAt', kind: 'query', args: (site, f) => ({ site, entry: f.entry, change: f.change }) },
   { fn: 'entries.revert', kind: 'mutation', args: (site, f) => ({ site, opId: o(), entry: f.entry, change: f.change }) },
   { fn: 'entries.create', kind: 'mutation', args: (site) => ({ site, opId: o(), brick: 'menu', data: {} }) },
