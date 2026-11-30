@@ -278,6 +278,16 @@ describe('what the site file must say', () => {
     expect(site.bricks.news.tasks).toEqual([{ id: 'write', label: 'Schreiben', kind: 'create' }])
   })
 
+  // Wrong: a second tree made by the same pattern (a second documentation) keeps a parent field that points at the
+  // first brick, so the site must repeat its key in the pattern's options, or the Studio offers the other brick's pages.
+  it('points a tree parent written with OWN_BRICK at its own brick, and still refuses one that names another brick', () => {
+    const tree = (to: string) => collection({ untranslated: 'fallback', label: 'Pages', listing: { title: 'title' }, tree: { parent: 'parent' }, fields: { title: f.text('Title'), parent: f.ref('Parent', { to, optional: true }) } })
+    const site = defineSite({ ...base, locales: ['en'], bricks: { guide: tree(stored.OWN_BRICK), handbook: tree(stored.OWN_BRICK) } })
+    expect([site.bricks.guide.fields.parent.to, site.bricks.handbook.fields.parent.to]).toEqual(['guide', 'handbook'])
+    const wrong = defineSite({ ...base, locales: ['en'], bricks: { guide: tree(stored.OWN_BRICK), handbook: tree('guide') } })
+    expect(checkSite(wrong, statusRules)).toContainEqual(expect.stringContaining('handbook.tree.parent'))
+  })
+
   // Wrong: a ready-made brick given without its call stops with "Cannot convert undefined or null to object".
   it('names a brick function that was not called', () => {
     const notices = () => news

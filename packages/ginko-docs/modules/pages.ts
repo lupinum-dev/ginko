@@ -26,9 +26,6 @@ const docsPages: NuxtModule<DocsModuleOptions> = defineNuxtModule<DocsModuleOpti
     nuxt.options.runtimeConfig.public.ginkoDocs = { brick, blog: addresses.blog ?? '', changelog: addresses.changelog ?? '' }
     const docs = site?.bricks?.[brick]
     if (site?.bricks && !docs) logger.warn(`ginko.config.ts has no brick \`${brick}\`, so the docs are empty. Fix: name the docs brick \`${brick}\`, or set \`ginkoDocs: { brick: '<key>' }\` in nuxt.config.ts.`)
-    // docsCollection's "Parent page" field points at its own brick, so both must know the key.
-    const parent = docs?.fields?.parent?.to
-    if (parent && parent !== brick) logger.warn(`The docs brick \`${brick}\` has a "Parent page" field that points at \`${parent}\`. Fix: \`docsCollection({ brick: '${brick}', ... })\`.`)
     // The blog feeds are registered here, in setup: Nitro copies the server handlers when it starts, and a handler added
     // later is missing from the build. Nuxt resolves the pages before that only for a site without an `app/pages` folder.
     const feeds = addresses.blog

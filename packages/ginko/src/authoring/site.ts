@@ -180,6 +180,18 @@ const MOVED: Record<string, string> = {
   planned: 'a planned change is a dated change now: remove `planned` and its two fields, write `timeline: { public: [\'<field>\'] }` on the brick and `when: { from: \'ask\' }` on the task that changes the field',
 }
 
+/**
+ * `to` of a ref field that points at its own brick, for a pattern that cannot know the key a site gives it (the parent
+ * page of `docsCollection`, a second documentation under another key). `defineSite` writes the brick's key in its place.
+ */
+export const OWN_BRICK: string = '@own'
+
+/** The fields with every `to: OWN_BRICK` replaced by `key`; the same object when there is none. */
+function ownRefs(key: string, fields: BrickDef['fields']): BrickDef['fields'] {
+  if (!Object.values(fields).some((field) => field.type === 'ref' && field.to === OWN_BRICK)) return fields
+  return Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.type === 'ref' && field.to === OWN_BRICK ? { ...field, to: key } : field]))
+}
+
 /** The stored-form brick for a brick as written. */
 function compileBrick(key: string, brick: BrickDef, label: Label, item: Label | undefined, main: Locale, taskTexts: (id: string) => Record<Locale, string | undefined>, problems: string[]): Brick {
   for (const [old, now] of Object.entries(MOVED)) if (Object.hasOwn(brick, old)) problems.push(`${key}.${old}: ${now}.`)
@@ -193,7 +205,7 @@ function compileBrick(key: string, brick: BrickDef, label: Label, item: Label | 
   const common = {
     label,
     ...(brick.describe !== undefined ? { describe: brick.describe } : {}),
-    fields: brick.fields,
+    fields: ownRefs(key, brick.fields),
     ...(brick.body !== undefined ? { body: brick.body } : {}),
     ...(brick.preview !== undefined ? { preview: brick.preview } : {}),
     ...(brick.layout ? { layout: brick.layout } : {}),
