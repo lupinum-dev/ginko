@@ -59,14 +59,19 @@ describe('the icon picker', () => {
     expect(document.querySelector('button[aria-haspopup="dialog"]')?.textContent?.trim()).toBe('leaf')
   })
 
-  // Wrong behaviour caught: the field shows a stored `lucide:leaf` as raw text without its drawing, or an empty field
-  // shows nothing to click.
-  test.each([['leaf', 'leaf'], ['lucide:leaf', 'leaf'], ['', 'Icon wählen']])('the button for %j shows %s', async (value, shown) => {
+  // Wrong behaviour caught: the field shows a stored `lucide:leaf` as raw text without its drawing, an empty field shows
+  // nothing to click, or an icon the site draws itself (`docs:leaf`) shows as the Lucide icon of the same name.
+  test.each([
+    ['leaf', 'leaf', 'leaf'],
+    ['lucide:leaf', 'leaf', 'leaf'],
+    ['', 'Icon wählen', ''],
+    ['docs:leaf', 'docs:leaf', ''],
+  ])('the button for %j shows %s', async (value, shown, drawn) => {
     mounted(value)
     await flushPromises()
     expect(button().textContent?.trim()).toBe(shown)
     // The drawing, not the chevron (a Lucide component).
-    expect(button().querySelector('svg:not(.lucide) path')?.getAttribute('d') ?? '').toBe(value ? 'leaf' : '')
+    expect(button().querySelector('svg:not(.lucide) path')?.getAttribute('d') ?? '').toBe(drawn)
   })
 
   // Wrong behaviour caught: every key sends a search; the search box is not focused on open; a pick does not close the

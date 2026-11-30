@@ -37,11 +37,15 @@ watch(open, (isOpen) => {
 })
 
 const found = find(() => (open.value ? sent.value : undefined), LIMIT)
-/** The bare name of the stored value (`lucide:book-open` is `book-open`), for the button and the ring. */
-const chosen = computed(() => iconName(props.modelValue) ?? props.modelValue)
+/**
+ * The bare name of the stored value (`lucide:book-open` is `book-open`), for the button and the ring. A name with another
+ * prefix (`docs:github`, an icon the site draws itself) shows as written, without a drawing; a pick replaces it.
+ */
+const setName = computed(() => iconName(props.modelValue))
+const chosen = computed(() => setName.value ?? props.modelValue)
 // The button's drawing: the stored name searched for itself comes first (names that start with the text lead).
-const own = find(() => chosen.value || undefined, 1)
-const drawing = computed(() => (own.value?.items[0]?.name === chosen.value ? own.value.items[0] : undefined))
+const own = find(() => setName.value, 1)
+const drawing = computed(() => (setName.value && own.value?.items[0]?.name === setName.value ? own.value.items[0] : undefined))
 
 const items = computed(() => found.value?.items ?? [])
 const total = computed(() => found.value?.total ?? 0)
