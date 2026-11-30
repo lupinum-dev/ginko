@@ -360,6 +360,7 @@
     "datedMovedYearly": "“{title}”: {what} vale ahora cada año del {day, date, ::MMMMd} al {until, date, ::MMMMd}",
     "datedStarted": "“{title}”: {fields} vale ahora hasta el {until, date, ::MMMMd}, como estaba planificado",
     "datedEnded": "“{title}”: cambio temporal ({fields}) del {day, date, ::MMMMd} al {until, date, ::MMMMd} terminado; la web vuelve a mostrar el valor normal",
+    "datedMissed": "“{title}”: cambio temporal ({fields}) del {day, date, ::MMMMd} al {until, date, ::MMMMd} nunca se mostró: su periodo ya había terminado",
     "datedEndedNow": "“{title}”: cambio temporal ({fields}) terminado antes de tiempo; la web vuelve a mostrar el valor normal",
     "datedStartedYearly": "“{title}”: {what} vale ahora hasta el {until, date, ::MMMMd}, como cada año",
     "datedEndedYearlyNow": "“{title}”: {what} anulado; la web vuelve a mostrar el valor normal y el cambio ya no vuelve cada año",

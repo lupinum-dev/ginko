@@ -360,6 +360,7 @@
     "datedMovedYearly": "“{title}”: {what} now holds every year from {day, date, ::MMMMd} until {until, date, ::MMMMd}",
     "datedStarted": "“{title}”: {fields} holds now until {until, date, ::MMMMd}, as planned",
     "datedEnded": "“{title}”: temporary change ({fields}) from {day, date, ::MMMMd} until {until, date, ::MMMMd} ended; the website shows the normal value again",
+    "datedMissed": "“{title}”: temporary change ({fields}) from {day, date, ::MMMMd} until {until, date, ::MMMMd} never shown: its period was already over",
     "datedEndedNow": "“{title}”: temporary change ({fields}) ended early; the website shows the normal value again",
     "datedStartedYearly": "“{title}”: {what} holds now until {until, date, ::MMMMd}, as every year",
     "datedEndedYearlyNow": "“{title}”: {what} cancelled; the website shows the normal value again, and the change no longer comes back every year",
