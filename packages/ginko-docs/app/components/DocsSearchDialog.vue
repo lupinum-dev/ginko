@@ -4,6 +4,8 @@
 // platform content by the site's server), loaded when the dialog first opens.
 // Hits are grouped by page: the page itself first, then its sections. Arrow keys move, Enter opens.
 import type { SearchHit, SearchIndex, SearchIndexJson } from '@lupinum/ginko/search'
+import { BLOG_PATH, CHANGELOG_PATH } from '../../shared/paths'
+import { searchAreaOf, type SearchArea } from '../lib/docsSearch'
 
 const { t, locale } = useI18n()
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
@@ -30,14 +32,15 @@ const hits = computed<SearchHit[]>(() => {
   return q && engine.value ? engine.value.search(engine.value.index, q, { limit: 12 }) : []
 })
 // One group per page, in the order of its best hit; the page hit (no heading) leads its group and its sections
-// are indented under it. Pages then sit under their area (Docs, Blog, Changelog), again in the order of the best
-// hit; the area labels show only when hits come from more than one area.
-const AREAS = { docs: 'docs.docs', blog: 'docs.blog', changelog: 'docs.changelog' } as const
-function areaOf(url: string): keyof typeof AREAS | undefined {
-  const local = url.startsWith(`/${locale.value}/`) ? url.slice(locale.value.length + 1) : url
-  const first = local.split(/[/#?]/)[1] ?? ''
-  return Object.hasOwn(AREAS, first) ? (first as keyof typeof AREAS) : undefined
-}
+// are indented under it. Pages then sit under their area (each docs collection, Blog, Changelog), again in the order of
+// the best hit; the area labels show only when hits come from more than one area.
+const labelOf = useDocsLabel()
+const areas = computed<SearchArea[]>(() => [
+  ...useDocsCollections().map((c) => ({ base: c.base, label: labelOf(c) })),
+  { base: BLOG_PATH, label: t('docs.blog') },
+  { base: CHANGELOG_PATH, label: t('docs.changelog') },
+])
+const areaOf = (url: string) => searchAreaOf(url, locale.value, areas.value)
 const groups = computed(() => {
   const byPage = new Map<string, SearchHit[]>()
   for (const hit of hits.value) {
@@ -47,8 +50,8 @@ const groups = computed(() => {
   const byArea = new Map<string, { label?: string; rows: { hit: SearchHit; indent: boolean }[] }>()
   for (const list of byPage.values()) {
     const area = areaOf(list[0]!.url)
-    const group = byArea.get(area ?? '') ?? { label: area ? t(AREAS[area]) : undefined, rows: [] }
-    byArea.set(area ?? '', group)
+    const group = byArea.get(area?.base ?? '') ?? { label: area?.label, rows: [] }
+    byArea.set(area?.base ?? '', group)
     const hasPage = list.some((h) => !h.heading)
     group.rows.push(...list.sort((a, b) => Number(!!a.heading) - Number(!!b.heading)).map((hit) => ({ hit, indent: hasPage && !!hit.heading })))
   }

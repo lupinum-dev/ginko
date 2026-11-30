@@ -1,6 +1,6 @@
 // What is docs-specific on top of Ginko's navigation: the tree comes from `useGinkoNav`, the
 // breadcrumb chain from `useGinkoBreadcrumbs`; this adds tabs and sections from the entries' fields.
-import { labelOf, navTabs } from '@lupinum/ginko/internal'
+import { navTabs } from '@lupinum/ginko/internal'
 import { docView } from '../../shared/docsCollections'
 import { enrichNav, type DocNode, type DocTab } from '../lib/docsNav'
 
@@ -42,18 +42,13 @@ export function useDocs(brick: string = useDocsBrick()) {
   const first = computed(() => nodes.value[0]?.path)
 
   /** Where the collection lives in this language (its line in `entries` of the site file), e.g. `/de/docs`. */
-  const { t, localePath } = useI18n()
-  const locale = useGinkoLocale()
-  const { mainLocale } = useGinkoSite()
+  const { localePath } = useI18n()
   const mainBase = collection?.base ?? '/docs'
   const base = computed(() => localePath(mainBase))
 
-  /**
-   * The collection's name for visitors: with one collection the layer's word ("Docs"), with several the brick's label
-   * in the reader's language, so the header and the search tell them apart.
-   */
-  const several = useDocsCollections().length > 1
-  const label = computed(() => (several && collection ? labelOf(collection.label, locale.value, mainLocale) : t('docs.docs')))
+  /** The collection's name for visitors (useDocsLabel). */
+  const labelOf = useDocsLabel()
+  const label = computed(() => labelOf(collection))
 
   return { key, names, nodes, tabs, activeTab, sections, crumbs, first, base, mainBase, label }
 }
