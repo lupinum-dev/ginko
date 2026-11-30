@@ -102,7 +102,7 @@ export interface LiveEdit {
  * Cheap first: without a new link target in the Markdown text no bundle is built. Otherwise the bundles of
  * all languages are built with the new data of every edit in place of the stored one and checked by the core
  * `checkLinks` without a `files` option (the platform does not know the site's public files, so an unknown
- * plain path is not an error). A plain draft is not going online and is not passed; a draft that goes online is: the
+ * plain path in Markdown is not an error; in a `format: 'link'` text it is, unless it may be a file: `mayBeFile`). A plain draft is not going online and is not passed; a draft that goes online is: the
  * plan call, the save and undo of a planned draft, with `plannedBy` its time (D106), and publishing at once.
  */
 export async function checkNewLinks(ctx: QueryCtx, site: Doc<'sites'>, edits: LiveEdit[], plannedBy?: number) {
@@ -148,13 +148,20 @@ export async function brokenNewLinks(ctx: QueryCtx, site: Doc<'sites'>, edits: L
   const overrides = new Map(edits.map((e) => [e.entry._id as string, e.after]))
   const items: NewItem[] = edits.filter((e) => e.isNew).map((e) => ({ brick: e.entry.brick, id: e.entry._id, data: e.after }))
   const bundles = await Promise.all(schema.locales.map((locale) => bundleOf(ctx, site, locale, { overrides, added: items, plannedBy, keepEnded: true })))
-  for (const issue of checkLinks(bundles, schema)) {
+  for (const issue of checkLinks(bundles, schema, { linkValueFiles: mayBeFile })) {
     if (issue.severity !== 'error') continue
     const edit = edits.find((e) => issue.brick === e.entry.brick && (issue.id === e.entry._id || issue.id === e.entry.brick))
     if (edit && added.get(edit.entry._id)?.has(issue.href)) return issue
   }
   return undefined
 }
+
+/**
+ * For a `format: 'link'` text, a `/path` that no page or entry has may still be a public file of the site, which the
+ * platform does not know: a last part with an extension (`/media/menu.pdf`) passes, a page address (`/about`) does not.
+ * Markdown links keep the rule of `checkNewLinks` (no unknown path is an error).
+ */
+const mayBeFile = (path: string) => /\.[a-z0-9]{1,8}$/i.test(path.slice(path.lastIndexOf('/') + 1))
 
 /** The `refs` callback for validate(): looks up every entry the data points to (live entries of the target brick on this site). */
 export async function refsFor(ctx: QueryCtx, site: Id<'sites'>, fields: Fields, data: Data): Promise<NonNullable<ValidateOptions['refs']>> {

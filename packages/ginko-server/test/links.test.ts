@@ -273,6 +273,9 @@ describe("a link target text (format: 'link')", () => {
     ['a missing page', '$page.unknown', 'errors.linkBroken'],
     ['a missing entry', '$events.nope', 'errors.linkBroken'],
     ['a page of the site', '$page.menu', undefined],
+    ['an address no page has', '/nirgends', 'errors.linkBroken'],
+    ['a page by its address', '/speisekarte#mittag', undefined],
+    ['what may be a file of the site', '/media/karte.pdf', undefined],
     ['a web address', 'https://example.org/tickets', undefined],
   ])('a live entry whose link text names %s: %s', async (_name, ticket, key) => {
     const s = await ticketSetup()
