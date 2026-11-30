@@ -56,11 +56,14 @@ vi.stubGlobal('useRouter', () => ({ replace: ({ query }: { query: Record<string,
 vi.stubGlobal('useKeptEntry', (_id: unknown, live: () => unknown) => ({ entry: computed(live), removed: ref(false) }))
 /** What `entries.get` knows (others: null, as for a removed entry); `entries.single` knows the contact (others: not filled yet). */
 let entries: Record<string, unknown> = { d1: dish }
+/** The online bundle per language that has answered; until a language answers, the read keeps its last answer (as Convex does). */
+const answered = reactive<Record<string, unknown>>({ de: bundle })
+let lastOnline: unknown
 vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => ({
   data: computed(() => {
     const a = typeof args === 'function' ? args() : args
     if (a === 'skip') return undefined
-    if (String(fn) === 'bundle.online') return bundle
+    if (String(fn) === 'bundle.online') return (lastOnline = answered[(a as { locale: string }).locale] ?? lastOnline)
     if (String(fn) === 'entries.get') return entries[(a as { entry: string }).entry] ?? null
     if (String(fn) === 'entries.single') return (a as { brick: string }).brick === 'contact' ? contact : null
     return undefined
@@ -112,6 +115,9 @@ afterEach(() => {
   manager = true
   held = new Set()
   entries = { d1: dish }
+  for (const l of Object.keys(answered)) delete answered[l]
+  answered.de = bundle
+  lastOnline = undefined
   width = 1440
   schema = site()
 })
@@ -193,7 +199,12 @@ test('the frame keeps the address, the language and the line under the header', 
   await report('at', '/kontakt', 0)
   expect([replaced.at(-1), line().text()]).toEqual([{ path: '/kontakt' }, 'Auf dieser Seite ist nichts umrandet. Unter „Inhalte“ findest du alles.'])
   await report('navigate', '/en/menu')
-  expect([replaced.at(-1), frame().props('locale')]).toEqual([{ path: '/en/menu', locale: 'en' }, 'en'])
+  // The English bundle has not answered yet: the frame gets none rather than the German one under an English page.
+  expect([replaced.at(-1), frame().props('locale'), frame().props('online')]).toEqual([{ path: '/en/menu', locale: 'en' }, 'en', undefined])
+  const english = { ...bundle, locale: 'en' }
+  answered.en = english
+  await flushPromises()
+  expect(frame().props('online')).toEqual(english)
   await wrapper!.findAll('button').find((b) => b.text() === 'Ansehen')!.trigger('click')
   expect([frame().props('marks').on, line().exists()]).toEqual([false, false])
 })

@@ -61,7 +61,10 @@ function keep(next: { path?: string; locale?: string; entry?: string | null }) {
   for (const [k, v] of Object.entries({ ...route.query, ...next })) if (typeof v === 'string') merged[k] = v
   router.replace({ query: merged })
 }
-/** The language of a page the frame went to: the first segment when it names a language other than the main one. */
+/**
+ * The language of a page the frame went to: the first segment when it names a language other than the main one.
+ * Assumes the site's i18n strategy is `prefix_except_default` or `prefix` (the two ginko-i18n has; `localeFromPath` agrees).
+ */
 function localeOf(p: string) {
   const first = p.split('/')[1]
   return s.schema.value?.locales.find((l) => l !== s.main.value && l === first) ?? s.main.value
