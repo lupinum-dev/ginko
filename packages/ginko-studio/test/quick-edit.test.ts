@@ -271,7 +271,7 @@ describe('the pick list reads `listing`', () => {
     const out = { ...entries[0]!, holding: [{ id: 'c1', from: today, until: today, values: { soldOut: true } }] }
     const wrapper = mount(PickSheet, { props: { brick: dishes, task: dishes.tasks!.find((t) => t.id === 'soldOut')!, entries: [out, entries[1]!] as never, main: 'de' } })
     const rows = wrapper.findAll('li')
-    expect(rows.map((li) => [li.text().replace(/\s+/g, ' '), li.find('button').exists()])).toEqual([['LinsencurryAus', false], ['Strudel6,90 €', true]])
+    expect(rows.map((li) => [li.text().replace(/\s+/g, ' '), li.find('button').exists()])).toEqual([['LinsencurryAus', false], ['Strudel€ 6,90', true]])
     wrapper.unmount()
     // Another task offers it as before.
     const price = mount(PickSheet, { props: { brick: dishes, task: dishes.tasks!.find((t) => t.id === 'price')!, entries: [out] as never, main: 'de' } })

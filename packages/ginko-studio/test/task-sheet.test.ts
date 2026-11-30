@@ -1432,10 +1432,10 @@ describe('"Gilt ab" and "Gilt bis" of a task with an end (slice 3)', () => {
     const wrapper = mountTask()
     await ready(wrapper, '12,90')
     expect(wrapper.findAll('[data-test="dated-waiting"]').map((n) => plain(n.text()))).toEqual([
-      `Von ${withDay(inDays(10))} bis ${withDay(inDays(40))}: Preis 9,90 €`,
-      `Bis ${withDay(until)} zeigt die Website: Preis 9,90 € (sonst 12,90 €)`,
+      `Von ${withDay(inDays(10))} bis ${withDay(inDays(40))}: Preis € 9,90`,
+      `Bis ${withDay(until)} zeigt die Website: Preis € 9,90 (sonst € 12,90)`,
     ])
-    expect(plain(wrapper.get('[data-test="covered-hint"]').text())).toBe(`Die Website zeigt bis ${short(until)} 9,90 €.`)
+    expect(plain(wrapper.get('[data-test="covered-hint"]').text())).toBe(`Die Website zeigt bis ${short(until)} € 9,90.`)
     wrapper.unmount()
   })
 
@@ -2121,8 +2121,8 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     const wrapper = mountTask(0)
     await ready(wrapper, '12,90')
     expect(wrapper.findAll('[data-test="dated-waiting"]').map((n) => n.text().replace(/\s/g, ' '))).toEqual([
-      `Sommer: jedes Jahr von ${short(inDays(10))} bis ${short(inDays(40))}: Preis 9,90 €`,
-      `Bis ${fmt(inDays(20), { weekday: 'short', day: 'numeric', month: 'short' })} zeigt die Website: Preis 9,90 € (sonst 12,90 €). Kommt jedes Jahr wieder.`,
+      `Sommer: jedes Jahr von ${short(inDays(10))} bis ${short(inDays(40))}: Preis € 9,90`,
+      `Bis ${fmt(inDays(20), { weekday: 'short', day: 'numeric', month: 'short' })} zeigt die Website: Preis € 9,90 (sonst € 12,90). Kommt jedes Jahr wieder.`,
     ])
     wrapper.unmount()
   })
