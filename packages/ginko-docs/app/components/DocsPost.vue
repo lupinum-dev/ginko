@@ -30,7 +30,7 @@ useHead(() => ({ link: [{ rel: 'alternate', type: 'application/rss+xml', title: 
 <template>
   <div class="docs-blog">
     <div class="docs-blog-panel">
-      <article class="docs-post">
+      <article v-ginko="post" class="docs-post">
         <nav class="docs-crumbs" :aria-label="t('docs.breadcrumb')">
           <ol>
             <li><NuxtLink :to="blog.blogPath.value">{{ t('docs.blog') }}</NuxtLink></li>
