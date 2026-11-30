@@ -3,6 +3,7 @@
 // reader sees follows the order of first use; the UI counts it (`footnoteNumber`), the text keeps the label.
 import { Node } from '@tiptap/core'
 import type { Node as PmNode } from '@tiptap/pm/model'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -41,6 +42,41 @@ export function footnoteNumber(doc: PmNode, pos: number): number {
   return label === undefined ? 0 : labels.indexOf(label) + 1
 }
 
+/**
+ * One label, one note: after a change that leaves a label with two different notes (a sentence with `[^1]` pasted
+ * into a text that has its own `[^1]`), the note the text had before keeps the label (else the first one in the text)
+ * and each other note moves to the next free number. The same label with the same note stays one note.
+ */
+const oneNotePerLabel = new Plugin({
+  key: new PluginKey('footnoteLabels'),
+  appendTransaction(transactions, before, after) {
+    if (!transactions.some((t) => t.docChanged)) return null
+    const had = new Map(footnotesOf(before.doc).map((f) => [f.node.attrs.label as string, f.node.attrs.note as string]))
+    const now = footnotesOf(after.doc)
+    const notesOf = new Map<string, string[]>()
+    for (const f of now) {
+      const notes = notesOf.get(f.node.attrs.label) ?? []
+      if (!notes.includes(f.node.attrs.note)) notes.push(f.node.attrs.note)
+      notesOf.set(f.node.attrs.label, notes)
+    }
+    if ([...notesOf.values()].every((notes) => notes.length === 1)) return null
+    let next = Math.max(0, ...now.map((f) => Number(f.node.attrs.label)).filter(Number.isInteger))
+    const moved = new Map<string, string>() // `label\0note` → new label
+    const tr = after.tr
+    for (const f of now) {
+      const { label, note } = f.node.attrs as { label: string; note: string }
+      const notes = notesOf.get(label)!
+      if (notes.length === 1) continue
+      const keeper = had.has(label) && notes.includes(had.get(label)!) ? had.get(label)! : notes[0]
+      if (note === keeper) continue
+      const key = `${label}\0${note}`
+      if (!moved.has(key)) moved.set(key, String(++next))
+      tr.setNodeMarkup(f.pos, undefined, { ...f.node.attrs, label: moved.get(key) })
+    }
+    return tr
+  },
+})
+
 export const Footnote = Node.create({
   name: 'footnote',
   group: 'inline',
@@ -54,6 +90,9 @@ export const Footnote = Node.create({
     return [{ tag: 'sup[data-ginko-footnote]', getAttrs: (el: HTMLElement) => ({ label: el.getAttribute('data-ginko-footnote') ?? '1', note: el.getAttribute('title') ?? '' }) }]
   },
   renderHTML({ node }) { return ['sup', { 'data-ginko-footnote': node.attrs.label, title: node.attrs.note }, node.attrs.label] },
+  addProseMirrorPlugins() {
+    return [oneNotePerLabel]
+  },
   addStorage() {
     return { inserted: null as string | null }
   },

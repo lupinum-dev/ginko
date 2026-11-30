@@ -6,7 +6,7 @@ import { Slice } from '@tiptap/pm/model'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { describe, expect, test, vi } from 'vitest'
 import {
-  cancelUpload, createGinkoEditor, docProblems, figureTag, finishUpload, imageFrameOf, isUploading, linkCardTag, makeFigure, makeLinkCard, setImageFrame, sourceProblems, startUpload,
+  cancelUpload, createGinkoEditor, docProblems, figureTag, finishUpload, footnoteNumber, imageFrameOf, isUploading, linkCardTag, makeFigure, makeLinkCard, setImageFrame, sourceProblems, startUpload,
   type GinkoEditorOptions, type GinkoRichEditor,
 } from '../src/core/index.ts'
 
@@ -40,6 +40,29 @@ describe('plain text that is Markdown', () => {
     expect(paste(handle, { text: 'Eins[^1] und zwei[^2]\n\n[^1]: 5 \\* 3 \\* 2\n[^2]: a \\[b\\]' })).toBe(true)
     await tick()
     expect(await handle.markdown()).toBe('Eins[^1] und zwei[^2]\n\n[^1]: 5 \\* 3 \\* 2\n[^2]: a \\[b\\]')
+  })
+
+  // Wrong behaviour caught: a pasted `[^1]` with its own note joins the text's `[^1]`, and one of the notes is lost.
+  test.each([
+    ['Markdown text', (handle: GinkoRichEditor) => paste(handle, { text: 'b[^1]\n\n[^1]: B' })],
+    ['the editor\'s own HTML', (handle: GinkoRichEditor) => handle.editor.view.pasteHTML('<p>b<sup data-ginko-footnote="1" title="B">1</sup></p>')],
+  ])('a pasted footnote with a used label and another note gets the next number (%s)', async (_, run) => {
+    const handle = await open('a[^1]\n\n[^1]: A\n', 'basic')
+    handle.editor.commands.setTextSelection(handle.editor.state.doc.content.size - 1)
+    run(handle)
+    await tick()
+    const shown: number[] = []
+    handle.editor.state.doc.descendants((node, pos) => { if (node.type.name === 'footnote') shown.push(footnoteNumber(handle.editor.state.doc, pos)) })
+    expect(shown).toEqual([1, 2])
+    expect(await handle.markdown()).toBe('a[^1]b[^2]\n\n[^1]: A\n[^2]: B\n')
+  })
+
+  test('a pasted footnote with a used label and the same note stays one note', async () => {
+    const handle = await open('a[^1]\n\n[^1]: A\n', 'basic')
+    handle.editor.commands.setTextSelection(handle.editor.state.doc.content.size - 1)
+    paste(handle, { text: 'b[^1]\n\n[^1]: A' })
+    await tick()
+    expect(await handle.markdown()).toBe('a[^1]b[^1]\n\n[^1]: A\n')
   })
 
   test('a Markdown the profile does not allow stays text', async () => {
