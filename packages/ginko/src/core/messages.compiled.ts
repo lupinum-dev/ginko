@@ -112,6 +112,14 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "“ hat kein gültiges Format."
    ],
+   "badLink": [
+    "„",
+    [
+     "a",
+     "label"
+    ],
+    "“ muss mit / beginnen (eine Seite dieser Website) oder eine Adresse wie https://… sein."
+   ],
    "badSlug": [
     "„",
     [
@@ -1719,6 +1727,14 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” has no valid format."
    ],
+   "badLink": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "” has to start with / (a page of this site) or be an address like https://…"
+   ],
    "badSlug": [
     "“",
     [
@@ -3325,6 +3341,14 @@ export const compiled: Record<string, MessageTree> = {
      "label"
     ],
     "” no tiene un formato válido."
+   ],
+   "badLink": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "” tiene que empezar con / (una página de este sitio) o ser una dirección como https://…"
    ],
    "badSlug": [
     "“",
@@ -4935,6 +4959,14 @@ export const compiled: Record<string, MessageTree> = {
     ],
     " » n’a pas un format valide."
    ],
+   "badLink": [
+    "« ",
+    [
+     "a",
+     "label"
+    ],
+    " » doit commencer par / (une page de ce site) ou être une adresse comme https://…"
+   ],
    "badSlug": [
     "« ",
     [
@@ -6542,6 +6574,14 @@ export const compiled: Record<string, MessageTree> = {
      "label"
     ],
     "” non ha un formato valido."
+   ],
+   "badLink": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "” deve iniziare con / (una pagina di questo sito) o essere un indirizzo come https://…"
    ],
    "badSlug": [
     "“",
@@ -8185,6 +8225,14 @@ export const compiled: Record<string, MessageTree> = {
      "label"
     ],
     "» غير صالح."
+   ],
+   "badLink": [
+    "يجب أن يبدأ «",
+    [
+     "a",
+     "label"
+    ],
+    "» بـ / (صفحة من هذا الموقع) أو أن يكون عنوانًا مثل https://…"
    ],
    "badSlug": [
     "«",

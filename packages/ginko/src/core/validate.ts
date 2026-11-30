@@ -1,5 +1,6 @@
 import { ALT_INVISIBLE, ALT_MAX, effectiveAlt, effectiveMax, effectiveProfile, isShown, isTranslatable, MAX_CENTS, rowKeysOf } from './fields.ts'
 import { fileRefUses } from './file-refs.ts'
+import { isSafeHref } from './href.ts'
 import { parseMarkdown } from './markdown.ts'
 import { labelOf } from './labels.ts'
 import { bare, DEFAULT_LOCALE, msg, type CoreKey, type Described, type Msg } from './messages.ts'
@@ -238,6 +239,8 @@ function checkScalar(field: Field, value: unknown, path: string, locale: Locale 
       if (CONTROL.test(value)) return fail('FORMAT', 'controlChars')
       if (field.type === 'markdown') ctx?.texts?.push({ field, text: value, path, locale: locale ?? ctx!.main })
       if (field.type === 'text' && field.format && value !== '') {
+        // A link names what is wrong with it: "dokumentation/ueber-uns" (no leading /) is the usual slip.
+        if (field.format === 'link') return isSafeHref(value) ? [] : fail('FORMAT', 'badLink')
         const ok = field.format === 'url' ? /^https?:\/\/[^\s]+$/i.test(value)
           : field.format === 'email' ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
           : /^\+?[0-9 ()/-]{5,30}$/.test(value) && (value.match(/[0-9]/g)?.length ?? 0) >= 5
