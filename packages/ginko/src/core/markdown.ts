@@ -235,8 +235,12 @@ export interface ParsedMarkdown {
   hidden?: true
 }
 
-/** A problem of a text; `line` (1-based, in the parsed text, frontmatter included) when it belongs to one line. */
-export type MarkdownProblem = Described & { line?: number }
+/**
+ * A problem of a text; `line` (1-based, in the parsed text, frontmatter included) when it belongs to one line; `note`
+ * (the number a reader sees) when it is in a footnote. A note's problem is the message `markdown.inNote` around the
+ * inline rule's own one, so every place that translates problems leads it with "Fußnote 2: ".
+ */
+export type MarkdownProblem = Described & { line?: number; note?: number }
 
 /** Parses Markdown with comark, checks it against the profile, adds heading anchors and the toc (h2, h3). */
 export async function parseMarkdown(text: string, options: ParseOptions = {}): Promise<ParsedMarkdown> {
@@ -303,12 +307,14 @@ export async function parseFootnoteNotes(nodes: readonly Json[], options: ParseO
   if (!section || !list) return { nodes: [...nodes], problems: [] }
   const problems: MarkdownProblem[] = []
   const items: Json[] = []
-  for (const item of list.slice(2)) {
+  for (const [index, item] of list.slice(2).entries()) {
     // `['li', props, note, ' ', backLink]`, the plugin's shape; a parsed note has several children before the two.
     const [tag, props, ...rest] = item as Json[]
     if (rest.length !== 3 || typeof rest[0] !== 'string') { items.push(item); continue }
     const note = await parseMarkdown(rest[0], { ...options, profile: 'inline', frontmatter: false })
-    for (const problem of note.problemMessages) { const { line: _line, ...own } = problem; problems.push(own) }
+    // The plugin lists the notes in the order of first use, the order of their numbers on the page.
+    const number = index + 1
+    for (const problem of note.problemMessages) problems.push({ ...msg('markdown.inNote', { number, problem: bare(problem) }), note: number })
     const paragraph = note.value.nodes[0]
     const inline = Array.isArray(paragraph) && paragraph[0] === 'p' ? paragraph.slice(2) : []
     items.push([tag, props, ...inline, ...rest.slice(1)] as Json)

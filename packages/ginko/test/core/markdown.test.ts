@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { fileRefsIn, parseMarkdown, plainText, type ComponentRegistry, type MarkdownProfile } from '../../src/core/index.ts'
+import { coreMessage, fileRefsIn, parseMarkdown, plainText, type ComponentRegistry, type MarkdownProfile } from '../../src/core/index.ts'
 
 describe('parseMarkdown profiles', () => {
   // Each row: text, profile, does the profile refuse it.
@@ -194,5 +194,14 @@ describe('footnotes', () => {
   ])('a note the inline rules refuse is a problem of the text: %s (%s)', async (note) => {
     const { problems } = await notesOf(`Text[^1].\n\n[^1]: ${note}\n`)
     expect(problems.length).toBeGreaterThan(0)
+  })
+
+  // Wrong behaviour caught: an owner with several notes gets a problem that does not say which note it is in. The
+  // number is the reader's (order of first use), not the order of the definition lines.
+  test('a note problem names the note by its number, in every language', async () => {
+    const { problems, problemMessages } = await parseMarkdown('Eins[^b] und zwei[^a].\n\n[^a]: ## Titel\n[^b]: Gut.\n', { profile: 'basic' })
+    expect(problems).toEqual(['Fußnote 2: „h2“ ist hier nicht erlaubt (nur Text mit fett, kursiv, Code und Links).'])
+    expect(problemMessages[0]!.note).toBe(2)
+    expect(coreMessage('en', problemMessages[0]!.key, problemMessages[0]!.params)).toMatch(/^Footnote 2: /)
   })
 })

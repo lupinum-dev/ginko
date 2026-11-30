@@ -663,6 +663,18 @@ export const compiled: Record<string, MessageTree> = {
      "text"
     ],
     "“ ist weder Link noch Bild: Es fehlt „]“ oder die Adresse in runden Klammern. Eckige Klammern als Text: \\[ und \\]."
+   ],
+   "inNote": [
+    "Fußnote ",
+    [
+     "a",
+     "number"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
    ]
   },
   "component": {
@@ -2270,6 +2282,18 @@ export const compiled: Record<string, MessageTree> = {
      "text"
     ],
     "” is neither a link nor an image: a “]” or the address in round brackets is missing. Square brackets as text: \\[ and \\]."
+   ],
+   "inNote": [
+    "Footnote ",
+    [
+     "a",
+     "number"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
    ]
   },
   "component": {
@@ -3877,6 +3901,18 @@ export const compiled: Record<string, MessageTree> = {
      "text"
     ],
     "” no es ni un enlace ni una imagen: falta “]” o la dirección entre paréntesis. Corchetes como texto: \\[ y \\]."
+   ],
+   "inNote": [
+    "Nota ",
+    [
+     "a",
+     "number"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
    ]
   },
   "component": {
@@ -5486,6 +5522,18 @@ export const compiled: Record<string, MessageTree> = {
      "text"
     ],
     " » n’est ni un lien ni une image : il manque un « ] » ou l’adresse entre parenthèses. Crochets en tant que texte : \\[ et \\]."
+   ],
+   "inNote": [
+    "Note ",
+    [
+     "a",
+     "number"
+    ],
+    " : ",
+    [
+     "a",
+     "problem"
+    ]
    ]
   },
   "component": {
@@ -7094,6 +7142,18 @@ export const compiled: Record<string, MessageTree> = {
      "text"
     ],
     "” non è né un link né un’immagine: manca una “]” o l’indirizzo tra parentesi tonde. Parentesi quadre come testo: \\[ e \\]."
+   ],
+   "inNote": [
+    "Nota ",
+    [
+     "a",
+     "number"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
    ]
   },
   "component": {
@@ -8805,6 +8865,18 @@ export const compiled: Record<string, MessageTree> = {
      "text"
     ],
     "» ليس رابطًا ولا صورة: ينقص «]» أو العنوان بين قوسين دائريين. لكتابة الأقواس المربعة كنص: \\[ و\\]."
+   ],
+   "inNote": [
+    "الحاشية ",
+    [
+     "a",
+     "number"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
    ]
   },
   "component": {

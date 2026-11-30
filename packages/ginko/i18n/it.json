@@ -88,7 +88,8 @@
     "oneParagraph": "Qui è consentito un solo paragrafo.",
     "tooComplex": "Il testo è troppo complesso (al massimo {max} elementi).",
     "componentNotClosed": "Il componente “{tag}” non è chiuso: dopo il suo contenuto manca una riga con “{close}”.",
-    "bracketText": "“[{text}” non è né un link né un’immagine: manca una “]” o l’indirizzo tra parentesi tonde. Parentesi quadre come testo: \\[ e \\]."
+    "bracketText": "“[{text}” non è né un link né un’immagine: manca una “]” o l’indirizzo tra parentesi tonde. Parentesi quadre come testo: \\[ e \\].",
+    "inNote": "Nota {number}: {problem}"
   },
   "component": {
     "or": "{first} o {second}",
