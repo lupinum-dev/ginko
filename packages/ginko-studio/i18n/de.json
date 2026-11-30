@@ -4,6 +4,7 @@
     "quick": "Heute",
     "all": "Inhalte",
     "changes": "Änderungen",
+    "website": "Website",
     "review": "Prüfen",
     "files": "Dateien",
     "team": "Team",
@@ -1573,5 +1574,20 @@
     "yesterday": "Gestern",
     "more": "Weitere Aktionen",
     "detail": "Vorher und Nachher"
+  },
+  "website": {
+    "pageTitle": "{site} · Website",
+    "mode": "Modus",
+    "change": "Ändern",
+    "view": "Ansehen",
+    "hint": "Klick auf einen umrandeten Bereich, um ihn zu ändern.",
+    "noMarks": "Auf dieser Seite ist nichts umrandet. Unter „Inhalte“ findest du alles.",
+    "openPage": "Seite öffnen",
+    "openEditor": "In Inhalte öffnen",
+    "gone": "Diesen Eintrag gibt es nicht mehr.",
+    "noTask": "Hier kannst du nichts ändern.",
+    "notFilled": "Noch nicht ausgefüllt.",
+    "phone": "Die Website-Ansicht braucht einen breiteren Bildschirm.",
+    "show": "Auf der Website zeigen"
   }
 }

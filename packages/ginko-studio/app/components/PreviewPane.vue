@@ -220,7 +220,7 @@ onBeforeUnmount(() => { window.removeEventListener('message', onMessage); clearT
 </script>
 
 <template>
-  <section :class="['@container grid h-full grid-rows-[auto_1fr] overflow-hidden bg-sidebar', docked ? 'border-l' : 'rounded-xl border']" :aria-label="t('entry.preview.label')">
+  <section :class="['@container grid h-full overflow-hidden bg-sidebar', $slots.bar ? 'grid-rows-[auto_auto_1fr]' : 'grid-rows-[auto_1fr]', docked ? 'border-l' : 'rounded-xl border']" :aria-label="t('entry.preview.label')">
     <header class="flex min-h-12 items-center gap-2 border-b bg-card px-3 py-1.5 text-sm">
       <div class="flex flex-none gap-0.5 rounded-[9px] bg-muted p-[3px]" role="group" :aria-label="t('entry.preview.device')">
         <button
@@ -246,10 +246,12 @@ onBeforeUnmount(() => { window.removeEventListener('message', onMessage); clearT
       <Button v-if="path" as-child variant="ghost" size="sm" class="text-muted-foreground">
         <a :href="siteHref" target="_blank" rel="noopener"><span class="@max-[40rem]:sr-only">{{ t('entry.preview.open') }}</span><SquareArrowOutUpRightIcon aria-hidden="true" /><span class="sr-only"> {{ t('nav.newTab') }}</span></a>
       </Button>
-      <Button v-if="docked" type="button" variant="ghost" size="icon-sm" class="text-muted-foreground" :aria-label="t('entry.preview.close')" @click="emit('close')">
+      <Button v-if="docked && !follow" type="button" variant="ghost" size="icon-sm" class="text-muted-foreground" :aria-label="t('entry.preview.close')" @click="emit('close')">
         <XIcon aria-hidden="true" />
       </Button>
     </header>
+    <!-- One quiet line under the header (the website view's hint). -->
+    <div v-if="$slots.bar" class="border-b bg-card px-3 py-2 text-sm text-muted-foreground"><slot name="bar" /></div>
     <div v-if="!path" class="grid place-content-center p-6 text-center" role="status">
       <p class="max-w-[36ch] text-sm text-muted-foreground">{{ notice }}</p>
     </div>

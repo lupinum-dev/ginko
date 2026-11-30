@@ -9,7 +9,7 @@ export function previewPageOf(schema: Schema, brickKey: string, locale: Locale):
 }
 
 /** The page whose path in the main language is `/`, in `locale`; else `/`. */
-function startPage(schema: Schema, locale: Locale): string {
+export function startPage(schema: Schema, locale: Locale): string {
   const main = schema.locales[0]
   const start = Object.values(schema.pages).find((paths) => main !== undefined && paths[main] === '/')
   return start?.[locale] ?? '/'

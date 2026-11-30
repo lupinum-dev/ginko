@@ -4,6 +4,7 @@
     "quick": "Today",
     "all": "Content",
     "changes": "Changes",
+    "website": "Website",
     "review": "Review",
     "files": "Files",
     "team": "Team",
@@ -1573,5 +1574,20 @@
     "yesterday": "Yesterday",
     "more": "More actions",
     "detail": "Before and after"
+  },
+  "website": {
+    "pageTitle": "{site} · Website",
+    "mode": "Mode",
+    "change": "Change",
+    "view": "View",
+    "hint": "Click an outlined area to change it.",
+    "noMarks": "Nothing is outlined on this page. You find everything under “Content”.",
+    "openPage": "Open the page",
+    "openEditor": "Open in Content",
+    "gone": "This entry no longer exists.",
+    "noTask": "You cannot change anything here.",
+    "notFilled": "Not filled in yet.",
+    "phone": "The website view needs a wider screen.",
+    "show": "Show on the website"
   }
 }

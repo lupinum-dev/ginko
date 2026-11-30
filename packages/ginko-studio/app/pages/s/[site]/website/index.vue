@@ -1,0 +1,224 @@
+<!-- Website (slice 6, design V2 5.13 part 4): the site as it is online in the one frame (PreviewPane fed by
+     `bundle.online`), with outlines on what the person may change. „Ändern“: a click on an outline opens the panel with
+     that entry's state and the person's tasks for it, other links are followed; „Ansehen“: the plain website. A task
+     opens the same sheet as on Today (useTaskRunner, TaskHost). The address keeps the page, the language and the
+     selected entry (`?path=&locale=&entry=`), so a reload and a shared link open the same place. Below 768 px: one
+     line with a link to the public page. -->
+<script setup lang="ts">
+import { api } from '#convex/api'
+import type { Brick, Task } from '@lupinum/ginko'
+import { shownUntil, statusOf } from '@lupinum/ginko/internal'
+import { useMediaQuery } from '@vueuse/core'
+import WebsitePanel from '../../../../components/WebsitePanel.vue'
+import TaskHost from '../../../../components/TaskHost.vue'
+import { allAccess } from '../../../../composables/useAll'
+import { useTaskRunner } from '../../../../composables/useTaskRunner'
+import type { Entry } from '../../../../composables/useSiteData'
+import { pageOf, titleOf } from '../../../../utils/content'
+import { shownLabel } from '../../../../utils/labels'
+import { siteOrigin } from '../../../../utils/origin'
+import { entryIn, periodOfTask, repeatsOf } from '../../../../utils/periods'
+import { startPage } from '../../../../utils/previewPage'
+import { rowView } from '../../../../utils/rowView'
+import { Sheet, SheetContent, SheetTitle } from '@studio/components/ui/sheet'
+
+definePageMeta({ layout: 'site' })
+const s = await useSiteData()
+const route = useRoute()
+const router = useRouter()
+const { t, format } = useI18n()
+useHead(() => ({ title: t('website.pageTitle', { site: s.site.value?.name ?? t('site.fallback.site') }) }))
+const { editable, tasksFor } = allAccess(s)
+
+const phone = useMediaQuery('(max-width: 767px)')
+const wide = useMediaQuery('(min-width: 1024px)')
+
+// The address is the one source of the page, the language and the selected entry.
+const query = (key: string) => (typeof route.query[key] === 'string' ? route.query[key] as string : undefined)
+const locale = computed(() => {
+  const l = query('locale')
+  return l && s.schema.value?.locales.includes(l) ? l : s.main.value
+})
+const path = computed(() => query('path') ?? (s.schema.value ? startPage(s.schema.value, locale.value) : '/'))
+/** The clicked mark: an entry's id, or a single's brick key. */
+const selected = computed(() => query('entry'))
+function keep(next: { path?: string; locale?: string; entry?: string | null }) {
+  const merged: Record<string, string> = {}
+  for (const [k, v] of Object.entries({ ...route.query, ...next })) if (typeof v === 'string') merged[k] = v
+  router.replace({ query: merged })
+}
+/** The language of a page the frame went to: the first segment when it names a language other than the main one. */
+function localeOf(p: string) {
+  const first = p.split('/')[1]
+  return s.schema.value?.locales.find((l) => l !== s.main.value && l === first) ?? s.main.value
+}
+
+const site = computed(() => s.site.value)
+const publicHref = computed(() => (site.value ? `${siteOrigin(site.value)}${path.value}` : undefined))
+const onlineRead = useConvexQuery(api.bundle.online, () => (phone.value ? 'skip' : { site: s.slug.value, locale: locale.value }))
+/** What visitors see in this language; a bundle of the language before stays out of the frame while the new one loads. */
+const online = computed(() => {
+  const b = onlineRead.data.value
+  return b && (b.requestedLocale ?? b.locale) === locale.value ? b : undefined
+})
+
+const mode = ref<'change' | 'view'>('change')
+/** Outlined: every area for an owner or admin; for a person with a role, the areas where they change or remove entries. */
+const markBricks = computed(() => s.bricks.value
+  .filter(([key, brick]) => s.isManager.value || (brick.tasks ?? []).some((task) => task.kind !== 'create' && s.may(key, task)))
+  .map(([key]) => key))
+const marks = computed(() => ({ on: mode.value === 'change', bricks: markBricks.value, ...(selected.value ? { selected: selected.value } : {}) }))
+/** The marks on the frame's page, as the site reports them; a site that cannot draw marks has none. */
+const marksHere = ref<number>()
+function onReady(can: readonly string[]) {
+  if (!can.includes('marks')) marksHere.value = 0
+}
+function onAt(p: string, count: number) {
+  marksHere.value = count
+  if (p !== path.value) keep({ path: p })
+}
+function onNavigate(p: string) {
+  marksHere.value = undefined
+  keep({ path: p, locale: localeOf(p) })
+}
+const line = computed(() => {
+  if (mode.value !== 'change' || marksHere.value === undefined) return undefined
+  if (marksHere.value === 0) return t('website.noMarks')
+  return selected.value ? undefined : t('website.hint')
+})
+
+// The selected entry, live: a collection's entry by its id, a single by its brick (null until it is filled).
+const singleKey = computed(() => (selected.value && s.schema.value?.bricks[selected.value]?.kind === 'single' ? selected.value : undefined))
+const getRead = useConvexQuery(api.entries.get, () => (selected.value && !singleKey.value && !phone.value ? { site: s.slug.value, entry: selected.value } : 'skip'))
+const singleRead = useConvexQuery(api.entries.single, () => (singleKey.value && !phone.value ? { site: s.slug.value, brick: singleKey.value } : 'skip'))
+const live = computed<Entry | undefined>(() => {
+  if (singleKey.value) return singleRead.data.value ?? undefined
+  const e = getRead.data.value
+  return e && !e.deleted && e._id === selected.value ? e : undefined
+})
+const { entry: kept } = useKeptEntry(() => (singleKey.value ? undefined : selected.value), () => live.value)
+const loaded = computed(() => (singleKey.value ? singleRead.data.value !== undefined : getRead.data.value !== undefined))
+const entry = computed(() => (singleKey.value ? live.value : kept.value))
+const brickKey = computed(() => singleKey.value ?? entry.value?.brick)
+const brick = computed<Brick | undefined>(() => (brickKey.value ? s.schema.value?.bricks[brickKey.value] : undefined))
+const panelState = computed(() => {
+  if (!loaded.value) return 'loading' as const
+  if (singleKey.value) return live.value ? 'ready' as const : 'empty' as const
+  return live.value ? 'ready' as const : 'gone' as const
+})
+
+/** The person's tasks for this entry, in the model's order: edit tasks, the period task whose period it is, remove. */
+const tasks = computed<Task[]>(() => {
+  const key = brickKey.value
+  const b = brick.value
+  const schema = s.schema.value
+  if (!key || !b || !schema || panelState.value === 'gone' || panelState.value === 'loading') return []
+  const mine = (b.tasks ?? []).filter((task) => s.may(key, task))
+  const e = entry.value
+  const repeats = repeatsOf(b)
+  const period = mine.filter((task) => task.kind === 'period' && !!repeats && !!e && entryIn(schema, repeats, [e], periodOfTask(schema, repeats, task, s.today.value))?._id === e._id)
+  return [...mine.filter((task) => task.kind === 'edit'), ...period, ...(e ? mine.filter((task) => task.kind === 'remove') : [])]
+})
+
+const runner = useTaskRunner(s, {
+  entriesOf: (key) => (key === brickKey.value && entry.value ? [entry.value] : []),
+  singleOf: (key) => (key === singleKey.value ? live.value : undefined),
+  loaded: () => loaded.value,
+  removeTaskOf: (key) => (key === brickKey.value ? tasks.value.find((task) => task.id === 'remove') : undefined),
+})
+/** A task on this entry opens its sheet the way a Today row does; a single not filled yet opens its edit task empty. */
+function press(task: Task) {
+  const key = brickKey.value
+  const e = entry.value
+  if (!key) return
+  if (task.kind === 'remove') { if (e) runner.removeEntry(key, e, task); return }
+  if (task.kind === 'edit' && e) runner.openRow(key, task, e._id)
+  else runner.start(key, task)
+}
+
+// What the entry's list row shows (utils/rowView), from the one status (`statusOf`, pending maps to unpublished).
+const view = computed(() => {
+  const b = brick.value
+  const schema = s.schema.value
+  const e = live.value
+  if (!b || !schema || !e) return undefined
+  const state = e.state ?? 'live'
+  const pending = state === 'live' ? e.pending : undefined
+  const st = statusOf(b, {
+    data: e.data,
+    state,
+    ...(e.publishAt === undefined ? {} : { publishAt: e.publishAt }),
+    ...(pending ? { unpublished: { since: pending.since } } : {}),
+    ...(e.changes ? { changes: e.changes } : {}),
+    ...(e.stopped ? { stopped: e.stopped } : {}),
+    ...(e.requests ? { requests: e.requests } : {}),
+  }, s.today.value, schema.week)
+  const repeats = repeatsOf(b)
+  const overOnly = !!repeats || (b.kind === 'collection' && !!b.showUntil && b.fields[b.showUntil.field]?.type === 'daterange')
+  const endedOn = st.now === 'ended' && !overOnly ? shownUntil(b, e.data, schema.week) : undefined
+  const may = tasksFor(brickKey.value!, b, e)
+  return rowView(st, { approver: s.isManager.value, timeZone: schema.timeZone, today: s.today.value, repeats: !!repeats, canEdit: may.all || !!may.save, ...(endedOn ? { endedOn } : {}) }, { t, format })
+})
+const editorPath = computed(() => (brickKey.value ? `/s/${s.slug.value}/all/${brickKey.value}${singleKey.value ? '' : `/${entry.value?._id}`}` : undefined))
+const actionHref = computed(() => {
+  const a = view.value?.action
+  if (!a || a.kind === 'withdraw') return undefined
+  return a.kind === 'review' ? `/s/${s.slug.value}/changes?entry=${entry.value?._id}` : `${editorPath.value}?do=${a.do}`
+})
+const area = computed(() => (brick.value ? shownLabel(brick.value.label, s.main.value) : undefined))
+const title = computed(() => (brick.value && entry.value && brick.value.kind === 'collection' ? titleOf(brick.value, entry.value.data, s.main.value) : undefined))
+/** The entry's own page when it is online there and the frame shows another one. */
+const ownPage = computed(() => {
+  const b = brick.value
+  const e = live.value
+  if (!b || b.kind !== 'collection' || !e || !s.schema.value) return undefined
+  const page = pageOf(s.schema.value, brickKey.value!, b, e, locale.value, { released: !!site.value?.release, today: s.today.value })
+  return page?.online && page.path !== path.value ? page.path : undefined
+})
+const editor = computed(() => (entry.value || singleKey.value) && editable.value.some(([k]) => k === brickKey.value) ? editorPath.value : undefined)
+const panel = computed(() => ({
+  area: area.value, title: title.value, state: panelState.value, badges: view.value?.badges ?? [], action: view.value?.action,
+  actionHref: actionHref.value, tasks: tasks.value, main: s.main.value, waits: runner.waits, page: ownPage.value, editor: editor.value,
+}))
+const close = () => keep({ entry: null })
+</script>
+
+<template>
+  <div v-if="phone" class="grid gap-3 p-4">
+    <p class="text-muted-foreground">{{ t('website.phone') }}</p>
+    <a v-if="publicHref" :href="publicHref" target="_blank" rel="noopener" class="font-medium">{{ t('website.show') }}<span class="sr-only"> {{ t('nav.newTab') }}</span></a>
+  </div>
+  <div v-else class="flex h-[calc(100dvh-var(--studio-header-height)-7.5rem)] min-[900px]:h-[calc(100dvh-var(--studio-header-height)-1.5rem)]">
+    <h1 class="sr-only">{{ t('nav.website') }}</h1>
+    <PreviewPane
+      v-if="site && s.schema.value"
+      class="min-w-0 flex-1"
+      :site="site" :schema="s.schema.value" :entries="undefined" :online="online" :follow="true" :marks="marks"
+      :locale="locale" :path="path" docked
+      @ready="onReady" @mark="(id: string) => keep({ entry: id })" @at="onAt" @navigate="onNavigate"
+    >
+      <template #header>
+        <div class="flex flex-none gap-0.5 rounded-[9px] bg-muted p-[3px]" role="group" :aria-label="t('website.mode')">
+          <button
+            v-for="m in (['change', 'view'] as const)" :key="m" type="button" :aria-pressed="mode === m"
+            class="inline-flex h-7 items-center rounded-md px-2.5 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/80 aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs dark:aria-pressed:bg-input/40 pointer-coarse:h-10"
+            @click="mode = m"
+          >{{ t(`website.${m}`) }}</button>
+        </div>
+      </template>
+      <template v-if="line" #bar>
+        <p data-test="website-line">{{ line }}</p>
+      </template>
+    </PreviewPane>
+    <aside v-if="wide && selected" class="w-[360px] flex-none overflow-y-auto border-l bg-card" :aria-label="area ?? t('nav.website')">
+      <WebsitePanel v-bind="panel" closable @press="press" @go="(p) => keep({ path: p })" @close="close" />
+    </aside>
+    <Sheet v-else-if="!wide" :open="!!selected" @update:open="(o) => { if (!o) close() }">
+      <SheetContent side="right" class="w-[360px] max-w-full">
+        <SheetTitle class="sr-only">{{ area ?? t('nav.website') }}</SheetTitle>
+        <WebsitePanel v-bind="panel" @press="press" @go="(p) => keep({ path: p })" @close="close" />
+      </SheetContent>
+    </Sheet>
+    <TaskHost :runner="runner" :site="s" />
+  </div>
+</template>

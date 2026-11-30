@@ -1,0 +1,186 @@
+// @vitest-environment happy-dom
+// The website view (slice 6): the site as it is online in the frame, outlines on what the person may change, a panel
+// for the clicked entry with the person's tasks, and the address that keeps the page, the language and the entry.
+// The German catalog is the real one; Nuxt's auto-imports become globals, Convex and the frame are replaced.
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import * as vue from 'vue'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { collection, defineSite, f, serializeSchema, single } from '@lupinum/ginko/internal'
+import { useI18n } from '#imports'
+import WebsitePage from '../app/pages/s/[site]/website/index.vue'
+
+const { computed, defineComponent, h, nextTick, onMounted, reactive, ref, Suspense, watch, watchEffect } = vue
+Object.entries({ computed, nextTick, onMounted, reactive, ref, watch, watchEffect, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
+
+const schema = serializeSchema(defineSite({
+  site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de', 'en'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
+  pages: { home: { de: '/', en: '/en' } },
+  bricks: {
+    menu: collection({
+      label: 'Speisekarte', listing: { title: 'name' },
+      fields: { name: f.text('Name'), price: f.money('Preis') },
+      tasks: [
+        { id: 'add', label: 'Gericht hinzufügen', kind: 'create' },
+        { id: 'remove', label: 'Gericht entfernen', kind: 'remove' },
+        { id: 'edit', label: 'Gericht bearbeiten', kind: 'edit', fields: ['name', 'price'] },
+        { id: 'price', label: 'Preis ändern', kind: 'edit', fields: ['price'] },
+      ],
+    }),
+    hours: single({ label: 'Öffnungszeiten', fields: { note: f.text('Hinweis', { optional: true }) }, tasks: [{ id: 'note', label: 'Hinweis ändern', kind: 'edit', fields: ['note'] }] }),
+    events: collection({ label: 'Veranstaltungen', listing: { title: 'name' }, fields: { name: f.text('Name') }, tasks: [{ id: 'add', label: 'Veranstaltung hinzufügen', kind: 'create' }] }),
+  },
+}))
+const dish = { _id: 'd1', brick: 'menu', kind: 'item', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { name: { de: 'Gericht A' }, price: 1450 } }
+const bundle = { format: 3, site: 'restaurant', locale: 'de', bricks: {} }
+
+let manager = true
+/** The tasks a person with a role holds (`brick.task`). */
+let held = new Set<string>()
+vi.stubGlobal('definePageMeta', () => {})
+vi.stubGlobal('useHead', () => {})
+vi.stubGlobal('useToast', () => ({ show: () => {} }))
+vi.stubGlobal('useSiteData', async () => ({
+  slug: ref('restaurant'), schema: ref(schema), site: ref({ slug: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', previewOrigins: [], schemaRev: 1, contentRev: 1, release: 1 }),
+  main: ref('de'), today: ref('2026-10-15'), isManager: ref(manager),
+  may: (brick: string, task: { id: string }) => manager || held.has(`${brick}.${task.id}`), needsYes: () => false,
+  bricks: computed(() => Object.entries(schema.bricks)),
+}))
+const route = reactive({ path: '/s/restaurant/website', query: {} as Record<string, string> })
+const replaced: Record<string, string>[] = []
+vi.stubGlobal('useRoute', () => route)
+vi.stubGlobal('useRouter', () => ({ replace: ({ query }: { query: Record<string, string> }) => { replaced.push(query); route.query = query } }))
+vi.stubGlobal('useKeptEntry', (_id: unknown, live: () => unknown) => ({ entry: computed(live), removed: ref(false) }))
+/** What `entries.get` knows (others: null, as for a removed entry); `entries.single` answers null (not filled yet). */
+let entries: Record<string, unknown> = { d1: dish }
+vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => ({
+  data: computed(() => {
+    const a = typeof args === 'function' ? args() : args
+    if (a === 'skip') return undefined
+    if (String(fn) === 'bundle.online') return bundle
+    if (String(fn) === 'entries.get') return entries[(a as { entry: string }).entry] ?? null
+    if (String(fn) === 'entries.single') return null
+    return undefined
+  }),
+  error: ref(undefined),
+}))
+vi.stubGlobal('useConvex', () => ({ query: async () => [] }))
+vi.stubGlobal('useOps', () => ({ removeEntry: async () => true }))
+
+/** The screen width matchMedia answers for. */
+let width = 1440
+vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => {
+  const min = /min-width:\s*(\d+)px/.exec(query)
+  const max = /max-width:\s*(\d+)px/.exec(query)
+  const matches = (!min || width >= Number(min[1])) && (!max || width <= Number(max[1]))
+  return { matches, media: query, addEventListener: () => {}, removeEventListener: () => {} } as unknown as MediaQueryList
+})
+
+/** The frame: its props, and a way to send what the site reports. */
+const Frame = defineComponent({
+  name: 'PreviewPane',
+  props: ['site', 'online', 'follow', 'marks', 'path', 'locale', 'entries', 'schema'],
+  emits: ['ready', 'mark', 'at', 'navigate'],
+  template: '<div data-test="frame"><slot name="header" /><slot name="bar" /></div>',
+})
+const Sheet = { name: 'TaskSheet', props: ['task', 'entry'], template: '<p data-test="sheet">{{ task.id }} {{ entry?._id ?? "new" }}</p>' }
+
+let wrapper: VueWrapper | undefined
+async function open(query: Record<string, string> = {}) {
+  route.query = query
+  replaced.length = 0
+  wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(WebsitePage) }) }), {
+    global: { stubs: { PreviewPane: Frame, TaskSheet: Sheet, PickSheet: true, I18nT: true } },
+  })
+  await flushPromises()
+  return wrapper
+}
+const frame = () => wrapper!.findComponent(Frame)
+async function report(event: string, ...args: unknown[]) {
+  frame().vm.$emit(event, ...args)
+  await flushPromises()
+}
+const panel = () => wrapper!.find('[data-test="website-panel"]')
+const buttons = () => panel().findAll('button[data-slot="button"]').filter((b) => b.attributes('data-variant') !== 'ghost').map((b) => [b.text(), b.attributes('data-variant')])
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = undefined
+  manager = true
+  held = new Set()
+  entries = { d1: dish }
+  width = 1440
+})
+
+// Wrong behaviour caught: a person with a role sees outlines on areas they cannot change (a create task alone gives no
+// entry to change), or an owner misses an area.
+test.each([
+  ['an owner', true, [], ['menu', 'hours', 'events']],
+  ['a cook with a price task and a create task', false, ['menu.price', 'events.add'], ['menu']],
+  ['a person with a remove task only', false, ['menu.remove'], ['menu']],
+])('%s gets outlines on the right areas', async (_who, isManager, tasks, bricks) => {
+  manager = isManager
+  held = new Set(tasks)
+  await open()
+  expect(frame().props()).toMatchObject({ online: bundle, follow: true, path: '/', locale: 'de', marks: { on: true, bricks } })
+})
+
+// Wrong behaviour caught: the panel shows another entry's tasks or the person's create task, the first task is not the
+// one filled button, a task opens an empty form instead of that entry's, or the address loses the entry (a reload or
+// a shared link opens nothing).
+test('a click on a dish opens its panel; a task opens its sheet on that dish', async () => {
+  await open()
+  await report('mark', 'd1')
+  expect(replaced.at(-1)).toEqual({ entry: 'd1' })
+  expect(frame().props('marks')).toEqual({ on: true, bricks: ['menu', 'hours', 'events'], selected: 'd1' })
+  expect(panel().text()).toContain('Speisekarte')
+  expect(panel().get('h2').text()).toBe('Gericht A')
+  expect(panel().text()).toContain('Online')
+  expect(buttons()).toEqual([['Gericht bearbeiten', 'default'], ['Preis ändern', 'outline'], ['Gericht entfernen', 'outline']])
+  expect(panel().get('a[href="/s/restaurant/all/menu/d1"]').text()).toBe('In Inhalte öffnen')
+  await panel().findAll('button').find((b) => b.text() === 'Preis ändern')!.trigger('click')
+  await flushPromises()
+  expect(wrapper!.get('[data-test="sheet"]').text()).toBe('price d1')
+})
+
+describe('the panel says what there is to do', () => {
+  // Wrong behaviour caught: an empty panel, or task buttons that lead to an entry that is gone or a form for nothing.
+  test.each([
+    ['a single not filled yet offers its edit task', { entry: 'hours' }, 'Noch nicht ausgefüllt.', [['Hinweis ändern', 'default']]],
+    ['an entry that no longer exists offers nothing', { entry: 'gone' }, 'Diesen Eintrag gibt es nicht mehr.', []],
+  ])('%s', async (_name, query, line, tasks) => {
+    await open(query)
+    expect([panel().text().includes(line), buttons()]).toEqual([true, tasks])
+  })
+
+  // A person whose tasks are all in other areas: no task here, and no editor to open (Inhalte does not list the area).
+  test('a person without a task for the entry is told so', async () => {
+    manager = false
+    held = new Set(['events.add'])
+    await open({ entry: 'd1' })
+    expect([panel().text().includes('Hier kannst du nichts ändern.'), buttons(), panel().find('a[href="/s/restaurant/all/menu/d1"]').exists()]).toEqual([true, [], false])
+  })
+})
+
+// Wrong behaviour caught: the address keeps the first page after the frame followed a link (a reload opens another page),
+// a link into English keeps the German bundle, the hint shows on a page without outlines, or „Ansehen“ still outlines.
+test('the frame keeps the address, the language and the line under the header', async () => {
+  await open()
+  const line = () => wrapper!.find('[data-test="website-line"]')
+  await report('ready', ['marks'])
+  await report('at', '/', 3)
+  expect(line().text()).toBe('Klick auf einen umrandeten Bereich, um ihn zu ändern.')
+  await report('at', '/kontakt', 0)
+  expect([replaced.at(-1), line().text()]).toEqual([{ path: '/kontakt' }, 'Auf dieser Seite ist nichts umrandet. Unter „Inhalte“ findest du alles.'])
+  await report('navigate', '/en/menu')
+  expect([replaced.at(-1), frame().props('locale')]).toEqual([{ path: '/en/menu', locale: 'en' }, 'en'])
+  await wrapper!.findAll('button').find((b) => b.text() === 'Ansehen')!.trigger('click')
+  expect([frame().props('marks').on, line().exists()]).toEqual([false, false])
+})
+
+// Wrong behaviour caught: a phone gets a frame too small to use instead of the way to the public page.
+test('a phone gets one line and a link to the public page', async () => {
+  width = 375
+  await open({ path: '/speisekarte' })
+  expect([frame().exists(), wrapper!.text().includes('Die Website-Ansicht braucht einen breiteren Bildschirm.')]).toEqual([false, true])
+  expect(wrapper!.get('a[href="https://restaurant.test/speisekarte"]').text()).toContain('Auf der Website zeigen')
+})
