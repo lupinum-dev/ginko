@@ -223,10 +223,10 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
   /**
    * A change waiting for a later day (D131): `cancel` takes it out (the entry stays as it is, nothing goes offline),
    * `setDay` moves it to another day (a stopped one starts again). Throw OpError for the notice to show.
-   * `said`: what the toast says: a waiting change is cancelled, a today-only one that holds is taken back, a longer one
+   * `said`: what the toast says: a waiting or today-only one that holds is taken back, a longer one
    * that holds is ended now; `null` for none (the pick sheet shows the result itself, round Q-12).
    */
-  async function cancelChange(change: string, task?: string, said: 'cancelled' | 'taken' | 'ended' | null = 'cancelled') {
+  async function cancelChange(change: string, task?: string, said: 'taken' | 'ended' | null = 'taken') {
     try {
       await cancelDated.mutate({ site: site.value, opId: opId(), task, change })
       if (said) show(t(`dated.${said}`))
@@ -385,7 +385,7 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
             : args.until === undefined ? liveText({ from: args.from })
             : args.until !== args.from ? t('dated.liveFromUntil', { date: dayText(args.from), until: dayText(args.until) })
             : oneDay(args.from, args.timeZone) ? t('dated.liveToday') : t('dated.liveOn', { date: dayText(args.from) })
-          show(result.dated === null ? t('dated.cancelled') : `${t('ops.saved')} ${days}`)
+          show(result.dated === null ? t('dated.taken') : `${t('ops.saved')} ${days}`)
           return { proposal: undefined, rev: result.rev }
         }
         // A live entry keeps the save unpublished unless `publish`: the message says so, and there is nothing to undo on the website.

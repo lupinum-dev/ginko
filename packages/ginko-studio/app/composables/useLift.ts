@@ -4,7 +4,7 @@
 // arguments, so this file needs no auto-import.
 import { ref } from 'vue'
 
-type Said = 'cancelled' | 'taken' | 'ended' | null
+type Said = 'taken' | 'ended' | null
 type Cancel = { cancelChange: (change: string, task?: string, said?: Said) => Promise<void> }
 type Show = (text: string, opts: { tone: 'err' }) => void
 
