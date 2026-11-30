@@ -28,7 +28,7 @@ const URL_ONLY = /^https?:\/\/[^\s]+$/i
 
 /** Plain text that is meant as Markdown: a line starting a heading, list, quote or code block, or inline syntax. */
 export function looksLikeMarkdown(text: string): boolean {
-  if (/^( {0,3}#{1,6} \S|\s*[-*+] \S|\s*\d{1,9}[.)] \S|\s*> ?\S|```|~~~|\s*[-*_]{3,}\s*$|\|.+\|\s*$)/m.test(text)) return true
+  if (/^( {0,3}#{1,6} \S|\[\^[^\s\]]+\]: \S|\s*[-*+] \S|\s*\d{1,9}[.)] \S|\s*> ?\S|```|~~~|\s*[-*_]{3,}\s*$|\|.+\|\s*$)/m.test(text)) return true
   return /\*\*[^*\n]+\*\*|(?<![\w*])_[^_\n]+_(?![\w*])|\[[^\]\n]+\]\([^)\s]+\)|`[^`\n]+`|~~[^~\n]+~~/.test(text)
 }
 

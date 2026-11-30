@@ -37,10 +37,9 @@ describe('plain text that is Markdown', () => {
   // and the saved note is other Markdown than the pasted one.
   test('a pasted footnote keeps the Markdown source of its note', async () => {
     const handle = await open('', 'basic')
-    // The heading makes the clipboard Markdown for looksLikeMarkdown; a definition line alone does not.
-    expect(paste(handle, { text: '## Titel\n\nEins[^1] und zwei[^2]\n\n[^1]: 5 \\* 3 \\* 2\n[^2]: a \\[b\\]' })).toBe(true)
+    expect(paste(handle, { text: 'Eins[^1] und zwei[^2]\n\n[^1]: 5 \\* 3 \\* 2\n[^2]: a \\[b\\]' })).toBe(true)
     await tick()
-    expect(await handle.markdown()).toBe('## Titel\n\nEins[^1] und zwei[^2]\n\n[^1]: 5 \\* 3 \\* 2\n[^2]: a \\[b\\]')
+    expect(await handle.markdown()).toBe('Eins[^1] und zwei[^2]\n\n[^1]: 5 \\* 3 \\* 2\n[^2]: a \\[b\\]')
   })
 
   test('a Markdown the profile does not allow stays text', async () => {
