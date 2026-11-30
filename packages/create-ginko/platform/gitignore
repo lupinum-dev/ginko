@@ -6,3 +6,5 @@ node_modules
 .env
 .env.local
 .vercel
+# local agent key, written by `pnpm local:dev`
+.mcp.json
