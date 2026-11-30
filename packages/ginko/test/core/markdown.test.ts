@@ -6,6 +6,9 @@ describe('parseMarkdown profiles', () => {
   test.each<[string, MarkdownProfile, boolean]>([
     ['Hallo **fett** und [Link](https://example.com)', 'inline', false],
     ['Eins\n\nZwei', 'inline', true],
+    // A footnote is a block at the end of the text (the notes), so a one-line field refuses it; `basic` takes it.
+    ['Eins[^1]\n\n[^1]: Quelle', 'inline', true],
+    ['Eins[^1]\n\n[^1]: Quelle', 'basic', false],
     ['## Titel\n\n- a\n- b\n\n> Zitat', 'basic', false],
     ['| a |\n|---|\n| 1 |', 'basic', true],
     ['| a |\n|---|\n| 1 |\n\n```ts\nconst a = 1\n```', 'rich', false],
