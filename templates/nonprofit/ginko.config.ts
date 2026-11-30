@@ -7,7 +7,6 @@ import { downloads, events, legal, notices, people, posts, site } from '@lupinum
 import { logos, quotes } from './app/bricks/logos-quotes.ts'
 import { pages } from './app/bricks/pages.ts'
 import { projects } from './app/bricks/projects.ts'
-import { locales, localized } from './app/routes.ts'
 
 export default defineSite({
   name: 'River Commons',
@@ -22,28 +21,29 @@ export default defineSite({
   week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   // German public holidays, and `addressCountry` in the NGO JSON-LD.
   country: 'DE',
-  locales,
+  locales: ['en', 'de', 'fr', 'ar'],
   languages: { en: 'en-GB', de: 'de-DE', fr: 'fr-FR', ar: 'ar' },
   currency: 'EUR',
   // The site's id on a Ginko platform, and the bricks the team edits in Ginko Studio: none yet, every brick is in files.
   // `roles`: volunteers write news posts, and a post goes online after the owner's yes.
   studio: { id: 'nonprofit', bricks: [], roles: { volunteers: { label: { en: 'Volunteers', de: 'Ehrenamtliche', fr: 'Bénévoles' }, withYes: ['posts.write'] } } },
-  // The fixed pages. `localized` gives the path in each language with the words of app/routes.ts; Ginko adds the language.
+  // The fixed pages: a string is the same path in every language, a map names the path per language. Without the
+  // language prefix: Ginko adds it (`/de/ueber-uns`).
   pages: {
-    home: localized('/'),
-    news: localized('/news'),
-    events: localized('/events'),
-    projects: localized('/projects'),
-    team: localized('/team'),
-    downloads: localized('/reports'),
+    home: '/',
+    news: { en: '/news', de: '/aktuelles', fr: '/actualites', ar: '/akhbar' },
+    events: { en: '/events', de: '/veranstaltungen', fr: '/evenements', ar: '/faaliyat' },
+    projects: { en: '/projects', de: '/projekte', fr: '/projets', ar: '/mashari' },
+    team: { en: '/team', de: '/team', fr: '/equipe', ar: '/fariq' },
+    downloads: { en: '/reports', de: '/berichte', fr: '/rapports', ar: '/taqarir' },
   },
   // The page of one entry, by brick.
   entries: {
-    legal: localized('/legal/[slug]'),
-    posts: localized('/news/[slug]'),
-    projects: localized('/projects/[slug]'),
-    events: localized('/events/[slug]'),
-    pages: localized('/[slug]'),
+    legal: { en: '/legal/[slug]', de: '/rechtliches/[slug]', fr: '/informations-legales/[slug]', ar: '/qanuni/[slug]' },
+    posts: { en: '/news/[slug]', de: '/aktuelles/[slug]', fr: '/actualites/[slug]', ar: '/akhbar/[slug]' },
+    projects: { en: '/projects/[slug]', de: '/projekte/[slug]', fr: '/projets/[slug]', ar: '/mashari/[slug]' },
+    events: { en: '/events/[slug]', de: '/veranstaltungen/[slug]', fr: '/evenements/[slug]', ar: '/faaliyat/[slug]' },
+    pages: '/[slug]',
   },
   bricks: {
     // The home page's mission statement: title, lead and the photo next to it (content/home.md).

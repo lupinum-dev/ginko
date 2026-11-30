@@ -194,9 +194,9 @@ policy.
   webaim.org/resources/contrastchecker). `DESIGN.md` has the rules and the colours of the other templates.
 - **Fonts.** `--font-body` (and optionally `--font-heading`) in `main.css`. `@nuxt/fonts` downloads the font at build
   time and serves it from your site.
-- **Addresses.** The words of the addresses per language are `segments` in `app/routes.ts`: `posts` (`/posts`,
-  `/de/beitraege`), `tags` (the word of a topic page: `topics`, `themen`) and `about` (`/about`, `/de/ueber-uns`,
-  also the authors' pages). Change a word there; pages and links follow.
+- **Addresses.** The address of each page per language is in `pages` and `entries` of `ginko.config.ts`: `news`
+  (`/posts`, `/de/beitraege`) and `team` (`/about`, `/de/ueber-uns`, also the authors' pages). Change a path there;
+  pages and links follow.
 
 `DESIGN.md` explains the tokens and components. The parts in `app/components/ui/` are
 [shadcn-vue](https://www.shadcn-vue.com) components.
@@ -205,24 +205,24 @@ policy.
 
 Add a Vue file in `app/pages/`, for example `app/pages/now.vue` for a "What we are doing now" page. Start it with
 `<BlockPageHeader>` and call `usePageSeo()`, like `app/pages/about/[slug].vue`. Register it in `ginko.config.ts`
-under `pages` (`now: localized('/now')`), so `useGinkoPath()('now')` links to it and the sitemap lists it, and add
-its German word to `segments` in `app/routes.ts` (`now: { en: 'now', de: 'jetzt' }`). Put it in the menu with
+under `pages` with its path per language (`now: { en: '/now', de: '/jetzt' }`, without the language prefix), so
+`useGinkoPath()('now')` links to it and the sitemap lists it. Put it in the menu with
 `{ page: 'now', label: { en: 'Now', de: 'Jetzt' } }` in `nav`.
 
 For pages written in Markdown, take the `pages` brick from Ginko's starter template (`app/bricks/pages.ts` and
-`app/pages/[...slug].vue`, with `pages: pages({ route: localized('/[slug]'), source: 'files' })` in `bricks`); then
+`app/pages/[...slug].vue`, with `pages: pages({ route: '/[slug]', source: 'files' })` in `bricks`); then
 `content/pages/<n>.<name>.md` becomes a page.
 
 ## Add or remove a language
 
-The languages are the `locales` list in `app/routes.ts`; the first is the main language, whose addresses have no
+The languages are the `locales` list in `ginko.config.ts`; the first is the main language, whose addresses have no
 prefix.
 
-- **Remove one:** delete it from `locales` and its words from `segments`, then delete its files (`*.de.md`,
+- **Remove one:** delete it from `locales` and from the path maps in `pages` and `entries`, then delete its files (`*.de.md`,
   `i18n/de.json`, `i18n/*/de.json`), its line in `languages` in `ginko.config.ts`, and its `tagline` and `nav`
   labels in `app/app.config.ts`. Or start fresh with `npm create ginko@latest my-blog -- --template blog --locales en`.
-- **Add one** (for example French): add `'fr'` to `locales` and to `languages`, give each word in `segments` its
-  French form, add the `.fr.md` translations (a post without one is not shown in French), `i18n/fr.json`, and the
+- **Add one** (for example French): add `'fr'` to `locales` and to `languages`, give each path map in `pages` and
+  `entries` its French path, add the `.fr.md` translations (a post without one is not shown in French), `i18n/fr.json`, and the
   features' texts in French (`i18n/site/fr.json`, `i18n/blog/fr.json`, `i18n/people/fr.json`: Ginko's other
   templates have them).
 

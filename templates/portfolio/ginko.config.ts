@@ -6,7 +6,6 @@ import { defineSite, extend, f, single, siteUrl } from '@lupinum/ginko'
 import { legal, notices, people, posts, site } from '@lupinum/ginko/patterns'
 import { pages } from './app/bricks/pages.ts'
 import { projects } from './app/bricks/projects.ts'
-import { locales, localized } from './app/routes.ts'
 
 export default defineSite({
   name: 'Studio Maren Holt',
@@ -21,24 +20,24 @@ export default defineSite({
   week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   // German public holidays, and `addressCountry` in the studio's JSON-LD.
   country: 'DE',
-  locales,
+  locales: ['en', 'de'],
   languages: { en: 'en-GB', de: 'de-DE' },
   // Money fields would use it; this site shows no prices.
   currency: 'EUR',
   // The site's id on a Ginko platform, and the bricks the studio edits in Ginko Studio: none yet, every brick is in files.
   studio: { id: 'portfolio', bricks: [] },
   pages: {
-    home: localized('/'),
-    projects: localized('/projects'),
-    team: localized('/team'),
-    news: localized('/news'),
+    home: '/',
+    projects: { en: '/work', de: '/projekte' },
+    team: '/studio',
+    news: '/journal',
   },
   // The page of one entry, by brick.
   entries: {
-    legal: localized('/legal/[slug]'),
-    projects: localized('/projects/[slug]'),
-    posts: localized('/news/[slug]'),
-    pages: localized('/[slug]'),
+    legal: { en: '/legal/[slug]', de: '/rechtliches/[slug]' },
+    projects: { en: '/work/[slug]', de: '/projekte/[slug]' },
+    posts: '/journal/[slug]',
+    pages: '/[slug]',
   },
   bricks: {
     // The first screen of the home page: what the studio does in one sentence and a lead (content/home.md).

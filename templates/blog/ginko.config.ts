@@ -4,7 +4,6 @@
 // Studio").
 import { defineSite, extend, f, single, siteUrl } from '@lupinum/ginko'
 import { legal, notices, people, posts, site } from '@lupinum/ginko/patterns'
-import { locales, localized } from './app/routes.ts'
 
 export default defineSite({
   name: 'Field Notes',
@@ -18,24 +17,24 @@ export default defineSite({
   timeZone: 'Europe/Berlin',
   // The site's week: the calendar starts on firstDay, and workdays are the days you work.
   week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
-  locales,
+  locales: ['en', 'de'],
   languages: { en: 'en-GB', de: 'de-DE' },
   // Required by Ginko; the blog shows no prices.
   currency: 'EUR',
   // The site's id on a Ginko platform, and the bricks the team edits in Ginko Studio: none yet, every brick is in files.
   studio: { id: 'blog', bricks: [] },
   pages: {
-    home: localized('/'),
+    home: '/',
     // The list of all posts (app/pages/news/index.vue, from the blog feature) and the authors (app/pages/team.vue,
-    // from the people feature). A tag's page is under the posts: /posts/topics/<tag> (app/routes.ts, `tags`).
-    news: localized('/posts'),
-    team: localized('/about'),
+    // from the people feature). A tag's page is under the posts (app/pages/news/tags/[tag].vue).
+    news: { en: '/posts', de: '/beitraege' },
+    team: { en: '/about', de: '/ueber-uns' },
   },
   // The page of one entry, by brick.
   entries: {
-    posts: localized('/posts/[slug]'),
-    people: localized('/about/[slug]'),
-    legal: localized('/legal/[slug]'),
+    posts: { en: '/posts/[slug]', de: '/beitraege/[slug]' },
+    people: { en: '/about/[slug]', de: '/ueber-uns/[slug]' },
+    legal: { en: '/legal/[slug]', de: '/rechtliches/[slug]' },
   },
   bricks: {
     // The line at the top of the home page: what the blog is about (content/home.md).

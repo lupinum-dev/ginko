@@ -151,13 +151,13 @@ function pruneLabels(source, chosen) {
 }
 
 /**
- * Splits ginko.config.ts at its locale maps: the object after `languages:`, `route:` and `pages:` (whose values are
- * paths or path maps) goes through `inMaps`, the source around them through `elsewhere`.
+ * Splits ginko.config.ts at its locale maps: the object after `languages:`, `route:`, `pages:` and `entries:` (whose
+ * values are paths or path maps) goes through `inMaps`, the source around them through `elsewhere`.
  */
 function editConfig(source, inMaps, elsewhere) {
   let out = ''
   let from = 0
-  for (const match of source.matchAll(/\b(?:languages|route|pages)\s*:\s*\{/g)) {
+  for (const match of source.matchAll(/\b(?:languages|route|pages|entries)\s*:\s*\{/g)) {
     const open = match.index + match[0].length - 1
     if (open < from) continue
     let depth = 0
@@ -356,13 +356,14 @@ const withSuffix = (path, locale) => path.replace(/(\.[^./]+)$/, `.${locale}$1`)
 /**
  * Keeps the languages `chosen` (a subset of the template's `authored` locales; the first is the new main language) and
  * removes the others: their content files, their message files (`i18n/<locale>.json` and `i18n/<folder>/<locale>.json`),
- * and their entries in the locale maps: every map in `app/routes.ts` and `app/app.config.ts`, and `languages`, `route`
- * and `pages` in `ginko.config.ts`. The labels in `ginko.config.ts` and `app/bricks/` keep the site's languages
- * (pruneLabels). The `locales` list (in `app/routes.ts` if it exists, else in `ginko.config.ts`) becomes `chosen`.
+ * and their entries in the locale maps: every map in `app/app.config.ts`, and `languages`, `route`, `pages` and
+ * `entries` in `ginko.config.ts` (a path map keeps its map form; a string path is the same in every language and stays).
+ * The labels in `ginko.config.ts` and `app/bricks/` keep the site's languages (pruneLabels). The `locales` list in
+ * `ginko.config.ts` becomes `chosen`.
  * When the main language changes, the main files (no suffix) and the new main language's files (`.<locale>.md`) swap
  * names; a file without a translation stays as it is.
  * Contract for templates: URL prefixes derive from the locales list in code, so the swap needs no route edits, and
- * `app/routes.ts` and `app/app.config.ts` hold only locale maps (route slugs, texts per language), no other object
+ * `app/app.config.ts` holds only locale maps (route slugs, texts per language), no other object
  * keyed by a language code.
  */
 export function pruneLocales(dir, authored, chosen) {
@@ -393,9 +394,8 @@ export function pruneLocales(dir, authored, chosen) {
   for (const name of existsSync(messages) ? readdirSync(messages, { recursive: true }).map(String) : []) {
     if (dropped.some((locale) => name.split(/[\\/]/).at(-1) === `${locale}.json`)) rmSync(join(messages, name))
   }
-  const sources = ['app/routes.ts', 'ginko.config.ts'].map((file) => join(dir, file)).filter((path) => existsSync(path))
-  const list = sources.find((path) => /\blocales\s*[:=]\s*\[/.test(readFileSync(path, 'utf8')))
-  if (!list) throw new Error('The template names no locales list (`locales: [...]` or `const locales = [...]`) in app/routes.ts or ginko.config.ts.')
+  const list = join(dir, 'ginko.config.ts')
+  if (!existsSync(list) || !/\blocales\s*[:=]\s*\[/.test(readFileSync(list, 'utf8'))) throw new Error('The template names no locales list (`locales: [...]` or `const locales = [...]`) in ginko.config.ts.')
   const withoutDropped = (source) => dropped.reduce(pruneMaps, source)
   const edit = (file, change) => {
     const path = join(dir, file)
@@ -404,7 +404,6 @@ export function pruneLocales(dir, authored, chosen) {
     if (path === list) source = source.replace(/(\blocales\s*[:=]\s*\[)[^\]]*(\])/, (_, open, close) => `${open}${chosen.map((l) => `'${l}'`).join(', ')}${close}`)
     writeFileSync(path, source)
   }
-  edit('app/routes.ts', withoutDropped)
   edit('app/app.config.ts', withoutDropped)
   edit('ginko.config.ts', (source) => editConfig(source, withoutDropped, (rest) => pruneLabels(rest, chosen)))
   const bricks = join(dir, 'app/bricks')

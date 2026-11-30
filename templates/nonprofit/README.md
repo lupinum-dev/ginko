@@ -131,8 +131,7 @@ leave the site by themselves. Without a `booking` link, an event page offers you
   `nuxt.config.ts`). `@nuxt/fonts` downloads the fonts at build time and serves them from your site.
 - **Organisation type.** `organization: 'NGO'` in `app/app.config.ts` tells search engines what you are; address and
   contact come from `content/site.md`, the country from `country` in `ginko.config.ts`.
-- **Addresses.** The words of the addresses per language (`news` → `aktuelles`, `actualites`, `akhbar`) are in
-  `app/routes.ts`. Change a word there; the pages, the menu and the links follow.
+- **Addresses.** The address of each page per language (`news` → `aktuelles`, `actualites`, `akhbar`) is in `pages` and `entries` of `ginko.config.ts`. Change a path there; the pages, the menu and the links follow.
 
 `DESIGN.md` explains the tokens and components. The parts in `app/components/ui/` are
 [shadcn-vue](https://www.shadcn-vue.com) components.
@@ -146,19 +145,18 @@ frontmatter. It appears at `/volunteering`; each translation sets its own addres
 
 **A page with its own layout:** add a Vue file in `app/pages/`, for example `app/pages/partners.vue`. Start it with
 `<BlockPageHeader>` and call `usePageSeo()`, like `app/pages/team.vue`. Register it in `ginko.config.ts` under `pages`
-(`partners: localized('/partners')`) and add the words of its address per language to `segments` in `app/routes.ts`
-(`partners: { en: 'partners', de: 'partner', fr: 'partenaires', ar: 'shuraka' }`). It then answers at `/partners`,
+(`partners: { en: '/partners', de: '/partner', fr: '/partenaires', ar: '/shuraka' }`, without the language prefix). It then answers at `/partners`,
 `/de/partner`, … and `useGinkoPath()('partners')` links to it.
 
 ## Add or remove a language
 
-The languages are the `locales` list in `app/routes.ts`; the first is the main language, whose addresses have no
+The languages are the `locales` list in `ginko.config.ts`; the first is the main language, whose addresses have no
 prefix. Arabic is written right to left: the layout turns around by itself (the page sets `dir="rtl"`).
 
 - **Remove one:** start fresh with `npm create ginko@latest my-site -- --template nonprofit --locales en,de`, or
-  delete it from `locales` and from the maps in `app/routes.ts` and `languages` in `ginko.config.ts`, then delete its
+  delete it from `locales` and from `languages` and the path maps in `pages` and `entries` of `ginko.config.ts`, then delete its
   files (`*.fr.md`, `i18n/fr.json`, `i18n/*/fr.json`).
-- **Add one** (for example Spanish): add `'es'` to `locales` and a word per address in `app/routes.ts`, its tag to
+- **Add one** (for example Spanish): add `'es'` to `locales` and a path to each map in `pages` and `entries`, its tag to
   `languages` in `ginko.config.ts` (`es: 'es-ES'`), and the Spanish labels of `nav`, `footer` and `tagline` in
   `app/app.config.ts` (without them they show in the main language). Add `i18n/es.json` and the texts of every
   `i18n/<feature>/en.json` translated as `i18n/<feature>/es.json`.
