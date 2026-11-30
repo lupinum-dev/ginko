@@ -112,7 +112,7 @@ phone menu loads its code on first use; reka-ui 2.12 had added about 12 kB raw t
 | docs | 135.4 kB (a docs page, `/docs/getting-started`) | 150 (default) |
 | nonprofit | 141.0 kB (the news list) | 150 (default) |
 | company | 142.8 kB (the news list) | 150 (default) |
-| portfolio | 149.2 kB (the work list, `/work`) | 150 (default) |
+| portfolio | 150.5 kB (the work list, `/work`; measured 30 Nov 2026) | 155 (`scriptBudget`) |
 | saas | 161.0 kB (a help page, `/help/shifts`) | 165 (`scriptBudget`) |
 | local-business | 157.0 kB (the contact page) | 160 (`scriptBudget`) |
 | events | 160.5 kB (an event page) | 165 (`scriptBudget`) |
