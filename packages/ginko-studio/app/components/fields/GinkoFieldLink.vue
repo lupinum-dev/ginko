@@ -1,6 +1,7 @@
 <!-- A text with `format: 'link'`: where a button or a navigation line leads. The box takes a typed address, or a title
      that lists the site's own pages under it (LinkTargetList, as in the link dialog of a text); a picked page is stored
-     as its route link (`$<brick>.<id>`) and shows its title, not the stored value. -->
+     as its route link (`$<brick>.<id>`) and shows its title, not the stored value. The list shows only while the box has
+     the focus: a search left in a form must not keep a list open under it. -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '#imports'
@@ -28,7 +29,11 @@ watch(() => props.modelValue, (value) => {
   text.value = value
 }, { immediate: true })
 
-const query = computed(() => (target.value || LOOKS_LIKE_ADDRESS.test(text.value.trim()) ? '' : text.value))
+const focused = ref(false)
+const query = computed(() => (!focused.value || target.value || LOOKS_LIKE_ADDRESS.test(text.value.trim()) ? '' : text.value))
+function onFocusOut(event: FocusEvent) {
+  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) focused.value = false
+}
 
 function give(value: string) {
   given = value
@@ -53,7 +58,7 @@ function pick(hit: LinkTarget) {
 
 <template>
   <!-- Enter on a highlighted page picks it (the list handles it). -->
-  <Command class="gap-2 overflow-visible bg-transparent">
+  <Command class="gap-2 overflow-visible bg-transparent" @focusin="focused = true" @focusout="onFocusOut">
     <!-- Home and End move the caret in the typed address; the list would take them (and cancel them) even when none shows. -->
     <div class="contents" @keydown.home.capture.stop @keydown.end.capture.stop>
       <ListboxFilter
@@ -63,6 +68,9 @@ function pick(hit: LinkTarget) {
         @update:model-value="onText"
       />
     </div>
-    <LinkTargetList :query="query" :current="target?.href" @pick="pick" @found="found" />
+    <!-- A click on a page keeps the focus in the box, so the list does not close before the click lands. -->
+    <div class="contents" @mousedown.prevent>
+      <LinkTargetList :query="query" :current="target?.href" @pick="pick" @found="found" />
+    </div>
   </Command>
 </template>

@@ -18,6 +18,7 @@ afterEach(() => { wrappers.splice(0).forEach((w) => w.unmount()); document.body.
 const mounted = (modelValue: string) => {
   const wrapper = mount(GinkoFieldLink, { props: { id: 'button', modelValue, invalid: false }, attachTo: document.body, global: { provide } })
   wrappers.push(wrapper)
+  wrapper.get('input').element.focus()
   return wrapper
 }
 
@@ -42,6 +43,18 @@ describe('a link target field', () => {
     await flushPromises()
     expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['$referenzen.k57gs'])
     expect(wrapper.get('input').element.value).toBe('Gesäuse Nationalpark')
+  })
+
+  // Wrong behaviour caught: a search left in the form kept its list open under the box while the owner worked elsewhere.
+  test('the list shows only while the box has the focus', async () => {
+    const wrapper = mounted('')
+    await wrapper.get('input').setValue('gesause')
+    await flushPromises()
+    expect(wrapper.findAll('[role="option"]')).toHaveLength(1)
+    const elsewhere = document.body.appendChild(document.createElement('button'))
+    elsewhere.focus()
+    await flushPromises()
+    expect(wrapper.findAll('[role="option"]')).toHaveLength(0)
   })
 
   // Wrong behaviour caught: a typed `/#termin` was taken as a search for a page and changed into one.
