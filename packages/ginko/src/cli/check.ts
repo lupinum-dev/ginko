@@ -1,6 +1,6 @@
 // `ginko check`: SPEC 5.3. Steps 2–4 of the release against production, plus the budget.
 // It reads the state and never writes.
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { calendarOfCountry, checkSite, effectiveMax, isTranslatable, largestEntryBytes, largestFieldBytes, platformSchema, serializeSchema, SITE_BUDGET, type SiteInput } from '../core/index.ts'
 import type { Fetch } from '../nuxt/external-links.ts'
@@ -34,6 +34,7 @@ export async function check(input: {
   }
   warnEntrySize(input.config, input.log)
   warnNoCalendar(input.config, input.log)
+  noteNoMarks(input.config, input.root, input.log)
   const image = checkSeoImage(input.config, input.root, input.log)
   const links = await checkFileLinks({ config: input.config, root: input.root, log: input.log, fetch: input.fetch }) && image
   if (!input.connect) {
@@ -78,6 +79,28 @@ function warnEntrySize(config: SiteInput, log: (line: string) => void) {
 function warnNoCalendar(config: SiteInput, log: (line: string) => void) {
   if (config.country === undefined || config.calendar !== undefined || calendarOfCountry(config.country)) return
   log(`Warning: Ginko has no public-holiday calendar for country “${config.country}”, so opening hours count no public holidays (stored as holidays: 'none'). Set \`calendar\` in ginko.config.ts to your own function (year) => holidays, or to 'none' to keep it so.`)
+}
+
+/**
+ * A site with Studio bricks whose `app/` holds no `v-ginko` gives the Studio's website view nothing to outline: one note,
+ * never a failure. Per page it cannot be decided (cards and blocks draw an entry in another file), so it is one note for
+ * the site; the view's own line covers a single page without marks.
+ */
+function noteNoMarks(config: SiteInput, root: string, log: (line: string) => void) {
+  if (!Object.values(config.bricks).some((b) => b.source !== 'files')) return
+  if (vueFiles(join(root, 'app')).some((file) => readFileSync(file, 'utf8').includes('v-ginko'))) return
+  log("Note: No page marks its content with v-ginko: the Studio's website view will have nothing to click.")
+}
+
+/** Every `.vue` file below `dir` (none when it is missing), without node_modules and dot folders. */
+function vueFiles(dir: string): string[] {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name.startsWith('.') || entry.name === 'node_modules') return []
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return vueFiles(path)
+    return entry.name.endsWith('.vue') ? [path] : []
+  })
 }
 
 /** `seo.image` as a path (`/og.png`) must exist in public/: otherwise every page points its share image at a 404. Absolute URLs are not fetched. */

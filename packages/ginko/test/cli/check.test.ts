@@ -37,6 +37,8 @@ function siteWith(markdown: string, site: object = config) {
   return join(root, 'ginko.config.ts')
 }
 
+const NO_MARKS = 'Note: No page marks its content with v-ginko: the Studio\'s website view will have nothing to click.'
+
 /** The exit code and the report on stderr, without the closing line of a failed check. */
 async function runCheck(configPath: string, argv: string[] = [], fetch: CliDeps['fetch'] = async () => { throw new Error('no platform call expected') }) {
   const lines: string[] = []
@@ -98,7 +100,7 @@ describe('ginko check and links in content files', () => {
     const path = siteWith('Siehe [Start]($page.home).', { ...config, bricks: { ...config.bricks, news } })
     expect((await runCheck(path)).result).toMatchObject({ ok: false, error: { code: 'USAGE' } })
     const offline = await runCheck(path, ['--offline'])
-    expect(offline.lines).toEqual(['OK: schema and links are fine.', 'Skipped the comparison with production (--offline).'])
+    expect(offline.lines).toEqual([NO_MARKS, 'OK: schema and links are fine.', 'Skipped the comparison with production (--offline).'])
     expect(offline.result).toEqual({ ok: true, compared: false })
     expect(offline.code).toBe(0)
   })
@@ -124,6 +126,7 @@ describe('ginko check and links in content files', () => {
   it('keeps exit 1 for a broken link when the platform comparison fails', async () => {
     const { code, lines, result } = await runCheck(siteWith('Siehe [Nichts]($page.nope).', { ...config, bricks: { ...config.bricks, news } }))
     expect(lines).toEqual([
+      NO_MARKS,
       expect.stringContaining('$page.nope'),
       'Skipped the comparison with production: The environment variable GINKO_PLATFORM is missing.',
     ])
@@ -179,5 +182,21 @@ describe('ginko check and links in content files', () => {
     const { code, lines } = await runCheck(path)
     expect(lines).toContainEqual(expect.stringMatching(/^content\/menu\/preise\.csv:2 \(price\): Column “price”/))
     expect(code).toBe(1)
+  })
+})
+
+// Wrong behaviour caught: a site with Studio bricks ships without a single mark and nobody learns why the website view
+// outlines nothing, or the note turns into a failure, or it nags a site of file bricks or a site that marks its pages.
+describe('ginko check notes a site without marks', () => {
+  it.each([
+    ['Studio bricks, no mark under app/', { news }, '<template><h1>Start</h1></template>', true],
+    ['Studio bricks, a mark in a component', { news }, '<template><li v-ginko="item">x</li></template>', false],
+    ['file bricks only', {}, '<template><h1>Start</h1></template>', false],
+  ])('%s', async (_name, bricks, vue, noted) => {
+    const path = siteWith('Siehe [Start]($page.home).', { ...config, bricks: { ...config.bricks, ...bricks } })
+    mkdirSync(join(dirname(path), 'app/components/list'), { recursive: true })
+    writeFileSync(join(dirname(path), 'app/components/list/Item.vue'), vue)
+    const { code, lines } = await runCheck(path, ['--offline'])
+    expect([code, lines.includes(NO_MARKS)]).toEqual([0, noted])
   })
 })
