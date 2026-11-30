@@ -261,10 +261,13 @@ jobs:
         env:
           GINKO_NO_LOAD_WAIT: '1'
       # Also after a red step above: the two runs prove different things.
+      # The run's logs and the Playwright trace of a failed job go where the upload below finds them (without this
+      # they are in a temp folder and a red gate 7 leaves nothing to read).
       - if: success() || failure()
         run: pnpm templates test ${{ matrix.template }} --platform
         env:
           GINKO_NO_LOAD_WAIT: '1'
+          GINKO_PLATFORM_LOGS: ${{ github.workspace }}/test-results/templates/platform
       - if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
