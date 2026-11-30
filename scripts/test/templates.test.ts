@@ -272,7 +272,7 @@ describe('templates', () => {
   const templates = join(import.meta.dirname, '../../templates')
   const folders = [...readdirSync(templates).filter((name) => !name.startsWith('_')), ...readdirSync(join(templates, '_features')).map((name) => `_features/${name}`)]
     .filter((folder) => statSync(join(templates, folder)).isDirectory())
-  it.each(['site-url.ts', 'app/utils/telHref.ts', 'modules/page-paths', 'modules/feature-messages.ts'])('carry no %s', (path) => {
+  it.each(['site-url.ts', 'app/routes.ts', 'app/utils/telHref.ts', 'modules/page-paths', 'modules/feature-messages.ts'])('carry no %s', (path) => {
     const listed = (folder: string) => existsSync(join(templates, folder, 'files.json'))
       && (JSON.parse(readFileSync(join(templates, folder, 'files.json'), 'utf8')) as string[]).some((file) => file === path || file.startsWith(`${path}/`))
     expect(folders.filter((folder) => existsSync(join(templates, folder, path)) || listed(folder))).toEqual([])

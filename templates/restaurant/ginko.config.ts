@@ -10,7 +10,7 @@ import { pages } from './app/bricks/pages.ts'
 export default defineSite({
   name: 'Gasthaus zur Linde',
   // `color` fills the share cards: the light `--brand` of app/assets/css/main.css.
-  seo: { description: 'A family Gasthaus in Vienna: Viennese cooking, a lunch menu on weekdays, and a shady garden.', color: '#c2410c' },
+  seo: { description: 'A family Gasthaus in Vienna: Viennese cooking, a lunch menu on weekdays, and a shady garden.', color: '#c2410c', noindex: ['menuPrint'] },
   url: siteUrl('https://example.com'),
   timeZone: 'Europe/Vienna',
   // Austrian public holidays count for the opening hours (stored as `holidays: 'AT'`), and JSON-LD names Austria.
@@ -23,6 +23,8 @@ export default defineSite({
   pages: {
     home: '/',
     menu: { en: '/menu', de: '/speisekarte', it: '/menu' },
+    // The print version of the menu (app/pages/menu/print.vue): out of the sitemap, and search engines skip it.
+    menuPrint: { en: '/menu/print', de: '/speisekarte/drucken', it: '/menu/stampa' },
     lunch: { en: '/lunch', de: '/mittagsmenue', it: '/pranzo' },
     events: { en: '/events', de: '/veranstaltungen', it: '/eventi' },
     gallery: { en: '/gallery', de: '/galerie', it: '/galleria' },

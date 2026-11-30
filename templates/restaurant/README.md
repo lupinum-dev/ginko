@@ -204,7 +204,7 @@ event (its page then shows "Book a place" instead of phone and email). Name the 
 | Gallery | `content/gallery*.md`, the `gallery` brick and page in `ginko.config.ts`, `app/pages/gallery.vue`, `app/components/block/Gallery.vue`, `app/components/site/Lightbox.vue`, `i18n/gallery/`, the gallery section of `app/pages/index.vue` (`useGinko('gallery')` and the photos card), the `gallery` entry of `footer` (leave `footer: []`), the `gallery` import in `ginko.config.ts` |
 | Winter hours | the change with `week` in `$changes` of `content/hours.md` |
 | Notices | `content/notices/` (keep the brick: without entries nothing shows) |
-| Print version of the menu | `app/pages/menu/print.vue`, `app/layouts/print.vue`, the print link in `app/pages/menu/index.vue`, the word `print` in `segments` |
+| Print version of the menu | `app/pages/menu/print.vue`, `app/layouts/print.vue`, the print link in `app/pages/menu/index.vue`, the `menuPrint` page and its entry in `seo.noindex` in `ginko.config.ts` |
 | A legal text | its files in `content/legal/` |
 | A language | see "Add or remove a language" |
 | Dark mode | `<SiteThemeToggle />` in `app/components/site/Header.vue`, `app/components/site/ThemeToggle.vue`, and `@nuxtjs/color-mode` with its `colorMode` options in `nuxt.config.ts` and `package.json` |

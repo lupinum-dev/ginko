@@ -138,7 +138,7 @@ The text, in Markdown. Headings start at `##`.
   ```
 
 - **Topics:** `tags` are free text, at most ten per post. Each tag gets a page under the posts
-  (`/posts/topics/birds`) with every post that carries it; the home page and the list of posts link all of them.
+  (`/posts/tags/birds`) with every post that carries it; the home page and the list of posts link all of them.
   Write a tag the same way in every post. Tags are per language, so the German tag pages are the German tags'; the
   language switch on a tag page leads to the other language's list of posts.
 - **Code and quotes:** fenced code blocks (with a language, such as ```` ```text ````) and `>` quotes are styled.

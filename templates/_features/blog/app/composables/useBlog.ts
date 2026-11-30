@@ -67,9 +67,9 @@ export function tagLabel(tag: string) {
 }
 
 /**
- * The address of a tag's page (news/tags/[tag].vue) in the current language: `/news/tags/water`, or with the words
- * of `segments` in app/routes.ts `/de/aktuelles/themen/wasser`. The page has no `pages` key, so the address comes from
- * its route (ginko-i18n names the route of each language `<name>__<code>`).
+ * The address of a tag's page (news/tags/[tag].vue) in the current language: the news page's path, then `/tags/` and
+ * the tag (`/news/tags/water`, `/de/aktuelles/tags/wasser`). The page has no `pages` key, so the address comes from its
+ * route (ginko-i18n names the route of each language `<name>__<code>`), which works whatever the main language is.
  */
 export function useTagPath() {
   const router = useRouter()
