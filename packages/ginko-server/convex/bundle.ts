@@ -6,7 +6,7 @@ import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, internalQuery, query, type QueryCtx } from './_generated/server'
 import { actorFor } from './lib/access'
-import { bundleIdOf, newOrder } from './lib/content'
+import { bundleIdOf } from './lib/content'
 import { datedByBrick, isHolding, shownChanges } from './lib/dated'
 import { iconDrawing } from './lib/icons'
 import { readTrees } from './lib/trees'
@@ -105,9 +105,6 @@ export function stableFileUrl(upload: Id<'uploads'>, storageId: Id<'_storage'>):
   return `/__ginko/file/${upload}/${storageId}`
 }
 
-/** An entry that is not stored yet, with its bundle id (a temporary one while it has no name), as the link check sees it. */
-export interface NewItem { brick: string; id: string; data: Record<string, Json> }
-
 /** The stored trees of a row: its `entryTrees`, else the legacy `trees` on the row (until `entries:migrateStorage` ran). */
 async function storedTrees(ctx: QueryCtx, row: Doc<'entries'>): Promise<MarkdownTrees | undefined> {
   return (await readTrees(ctx, row._id)) ?? (row.trees === undefined ? undefined : (JSON.parse(row.trees) as MarkdownTrees))
@@ -124,8 +121,6 @@ function latestChange(entries: Record<string, StoredEntry[]>, fallback: number):
 export interface BundleOptions {
   /** Data that is about to be written, by entry id; it also lets a draft through (the link check reads the state after the write). */
   overrides?: ReadonlyMap<string, Record<string, Json>>
-  /** Entries that do not exist yet (a create that is only proposed). */
-  added?: readonly NewItem[]
   /** File URLs on the site's own address (`/__ginko/file/…`) instead of live storage URLs. */
   stableFiles?: boolean
   /** For the link check of a plan (D106), in ms: a draft planned for that time or earlier counts as online. */
@@ -136,7 +131,7 @@ export interface BundleOptions {
 
 /** The bundle of a site that is known to exist; the link checks build one per language with it. */
 export async function bundleOf(ctx: QueryCtx, site: Doc<'sites'>, locale: string, options: BundleOptions = {}): Promise<Bundle> {
-  const { overrides, added = [], stableFiles = false, plannedBy, keepEnded } = options
+  const { overrides, stableFiles = false, plannedBy, keepEnded } = options
   const schema = site.schema as Schema
   // A missing locale parameter (empty string) means the main language, not an unknown locale.
   const requestedLocale = locale === '' ? schema.locales[0]! : locale
@@ -168,11 +163,6 @@ export async function bundleOf(ctx: QueryCtx, site: Doc<'sites'>, locale: string
       const changes = shownChanges(timeline ? own : own.filter(isHolding), today)
       return { id: row._id, order: row.order, data: override ?? row.data, prints: row.prints, ...(trees ? { trees } : {}), updatedAt, ...(changes.length ? { changes } : {}) }
     }))
-    // An entry that does not exist yet (a create that is only proposed) joins its collection where entries.create puts it.
-    const brick = schema.bricks[key]!
-    for (const item of added) {
-      if (item.brick === key && brick.kind === 'collection') list.push({ id: item.id, order: newOrder(brick, list.map((e) => e.order ?? 0)), data: item.data, prints: {}, updatedAt: new Date().toISOString() })
-    }
     entries[key] = list
   }
 
