@@ -76,7 +76,7 @@ const keepOpen = keepOpenOnTextFocus(editor, () => open.value)
         <!-- contenteditable=false: the number is one unit of the text; the cursor moves around it. -->
         <button
           type="button" contenteditable="false" :title="note"
-          class="ginko-footnote-number mx-px rounded-sm bg-muted px-1 align-super text-[0.75em] leading-none font-semibold text-primary hover:bg-accent"
+          class="ginko-footnote-number mx-px rounded-sm bg-foreground/10 px-1 align-super text-[0.75em] leading-none font-semibold text-primary hover:bg-foreground/20"
           :aria-label="t('editor.footnote.name', { number })"
         >{{ number }}</button>
       </PopoverTrigger>
