@@ -1,6 +1,7 @@
 import { parseMarkdown, type MarkdownTree } from './markdown.ts'
 import { isTable, rowsIn } from './fields.ts'
 import type { Brick, Currency, Fields, Json, Locale, Schema } from './types.ts'
+import type { IconDrawing } from './icons.ts'
 
 /** 3: text fields carry comark trees; collection items carry `updatedAt` and, for file entries, `source`. Other formats are refused. */
 export const BUNDLE_FORMAT = 3
@@ -71,6 +72,8 @@ export interface Bundle {
   contentRev: number
   generatedAt: string
   bricks: Record<string, BundleBrick>
+  /** The drawing of each icon name the entries use (`format: 'icon'`), by bare name; absent when they use none. */
+  icons?: Record<string, IconDrawing>
 }
 
 /**
@@ -97,13 +100,14 @@ export function knownBricks(bundle: Bundle, schema: Pick<Schema, 'bricks'>): Bun
 /**
  * The page bundle of a site with file bricks (CONTENT.md): the platform's bricks, then the file
  * bricks on top. A platform brick with a file brick's key is dropped: one brick, one source.
- * Revisions and metadata come from the platform bundle when there is one.
+ * Revisions and metadata come from the platform bundle when there is one; the icon drawings are those of both.
  */
 export function withFileBricks(platform: Bundle | undefined, files: Bundle | undefined, schema: Pick<Schema, 'bricks'>): Bundle {
   const base = platform ?? files
   if (!base) throw new Error('withFileBricks: no bundle')
   const fromPlatform = Object.entries(platform?.bricks ?? {}).filter(([key]) => schema.bricks[key]?.source !== 'files')
-  return { ...base, bricks: { ...Object.fromEntries(fromPlatform), ...files?.bricks } }
+  const icons = { ...platform?.icons, ...files?.icons }
+  return { ...base, bricks: { ...Object.fromEntries(fromPlatform), ...files?.bricks }, ...(Object.keys(icons).length ? { icons } : {}) }
 }
 
 /** Leaf path (as `StoredEntry.prints`: `body`, `sections.<row id>.text`) → the tree of its text, or of each locale's text. */

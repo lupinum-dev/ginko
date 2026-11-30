@@ -6,6 +6,7 @@ import { msg, type CoreKey, type Msg } from './messages.ts'
 import { entryRedirects, matchRedirect, type Redirect } from './redirects.ts'
 import { isTable, rowsIn, slugKeyOf } from './fields.ts'
 import type { Fields, Json, Schema } from './types.ts'
+import { mapTextValues, type At } from './text-values.ts'
 
 export type LinkLevel = 'error' | 'warn' | 'off'
 export interface LinkConfig { broken?: LinkLevel; anchors?: LinkLevel; /** A link to a path that redirects; default `warn`. */ redirected?: LinkLevel
@@ -61,38 +62,6 @@ export function mapTrees(bundle: Bundle, fn: (tree: Tree, at: { brick: string; i
     ? { ...b, data: data(b.data, key, key), ...ahead(b, key, key) }
     : { ...b, items: b.items.map((item) => ({ ...item, data: data(item.data, key, item.id), ...ahead(item, key, item.id) })) }]))
   return { ...bundle, bricks }
-}
-
-type At = { brick: string; id: string; field: string }
-
-/**
- * Calls `fn` for every value of a text field with `format: 'link'` (also in list and rows cells, and in the values ahead
- * and holding) with where it is, named as `mapTrees` names it; its result replaces the value. No mutation.
- */
-function mapLinkValues(bundle: Bundle, schema: Pick<Schema, 'bricks'>, fn: (href: string, at: At) => string): Bundle {
-  const walk = (fields: Fields, data: Record<string, unknown>, at: { brick: string; id: string }, prefix: string): Record<string, unknown> => {
-    const out = { ...data }
-    for (const [key, field] of Object.entries(fields)) {
-      const value = data[key]
-      const path = prefix ? `${prefix}.${key}` : key
-      if (field.type === 'text' && field.format === 'link' && typeof value === 'string' && value !== '') out[key] = fn(value, { ...at, field: path })
-      else if (field.type === 'list' && Array.isArray(value)) out[key] = value.map((row, i) => (isRecord(row) ? walk(field.of, row, at, `${path}.${i}`) : row))
-      else if (field.type === 'rows' && isRecord(value)) out[key] = Object.fromEntries(Object.entries(value).map(([k, row]) => [k, isRecord(row) ? walk(field.of, row, at, `${path}.${k}`) : row]))
-    }
-    return out
-  }
-  const ahead = (fields: Fields, of: { upcoming?: Upcoming[]; holding?: Holding[] }, at: { brick: string; id: string }) => ({
-    ...(of.upcoming ? { upcoming: of.upcoming.map((u) => ({ ...u, data: walk(fields, u.data, at, `upcoming.${u.from}`) })) } : {}),
-    ...(of.holding ? { holding: of.holding.map((h) => ({ ...h, data: walk(fields, h.data, at, `holding.${h.from}`), normal: walk(fields, h.normal, at, `holding.${h.from}.normal`) })) } : {}),
-  })
-  const bricks = Object.fromEntries(Object.entries(bundle.bricks).map(([key, b]) => {
-    const fields = Object.hasOwn(schema.bricks, key) ? schema.bricks[key]!.fields : undefined
-    if (!fields) return [key, b]
-    return [key, b.kind === 'single'
-      ? { ...b, data: walk(fields, b.data, { brick: key, id: key }, ''), ...ahead(fields, b, { brick: key, id: key }) }
-      : { ...b, items: b.items.map((item) => ({ ...item, data: walk(fields, item.data, { brick: key, id: item.id }, ''), ...ahead(fields, item, { brick: key, id: item.id }) })) }]
-  }))
-  return { ...bundle, bricks } as Bundle
 }
 
 /** The entry a link `$<brick>.<ref>` names: by its file ID (`<brick>/<ref>`), its ID, or its address in the bundle's locale. */
@@ -159,7 +128,7 @@ export function resolveRouteLinks(bundle: Bundle, schema: Pages, main?: Bundle):
     ...(tree.summary ? { summary: resolve(tree.summary, false) } : {}),
   }))
   // A link value that cannot be resolved stays as written: the link check reports it, since no path starts with `$`.
-  return mapLinkValues(trees, schema, (href) => (href.startsWith('$') ? routed(href) ?? href : href))
+  return mapTextValues(trees, schema, 'link', (href) => (href.startsWith('$') ? routed(href) ?? href : href))
 }
 
 function eachNode(nodes: readonly Json[], fn: (node: Node) => void) {
@@ -248,7 +217,7 @@ export function checkLinks(bundles: Bundle[], schema: Pages, options: CheckLinks
     })
     // The values of `format: 'link'` texts: resolved, a route link no longer starts with `$`; one that does is broken.
     // A bare `#anchor` is on the page that shows the button or navigation, which the check does not know: not judged.
-    mapLinkValues(bundle, schema, (href, at) => {
+    mapTextValues(bundle, schema, 'link', (href, at) => {
       judge(href, href.startsWith('$'), undefined, report(at))
       return href
     })
