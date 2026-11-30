@@ -98,4 +98,19 @@ test('a pane fed by a ready bundle sends it with follow and the marks, and repor
   // The header names the page the frame went to; the frame is the same one (no reload, no new session).
   await wrapper.setProps({ path: '/speisekarte' })
   expect([wrapper.get('header').text().includes('/speisekarte'), wrapper.get('iframe').attributes('src')]).toEqual([true, src])
+
+  // A message from another origin, or from another window with the site's origin (a page script, another frame), does
+  // nothing: no panel opens, the address keeps its page.
+  window.dispatchEvent(new MessageEvent('message', { source, origin: 'https://other.example', data: { session, type: 'ginko:mark', id: 'menu-2' } }))
+  window.dispatchEvent(new MessageEvent('message', { source: new MessageChannel().port1, origin: 'https://restaurant.test', data: { session, type: 'ginko:at', path: '/kontakt', marks: 0 } }))
+  await flushPromises()
+  expect([wrapper.emitted('mark')?.length, wrapper.emitted('at')?.length]).toEqual([1, 1])
+
+  // Another language (V4): the pane only reports it; the page's new path and locale load the frame once, in that language.
+  from({ type: 'ginko:navigate', path: '/en/menu' })
+  await flushPromises()
+  expect([wrapper.emitted('navigate'), wrapper.get('iframe').attributes('src')]).toEqual([[['/en/menu']], src])
+  await wrapper.setProps({ path: '/en/menu', locale: 'en' })
+  const next = new URL(wrapper.get('iframe').attributes('src')!).searchParams
+  expect([next.get('path'), next.get('locale'), next.get('session') !== session]).toEqual(['/en/menu', 'en', true])
 })

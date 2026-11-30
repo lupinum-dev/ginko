@@ -205,9 +205,12 @@ function onMessage(event: MessageEvent) {
     sendMarks()
     emit('ready', data.can ?? [])
   } else if (data.type === 'ginko:navigate') {
+    emit('navigate', data.path)
+    // A following frame belongs to a page that sets the new path and locale: those props load the frame once. Here the
+    // frame would load first in the old language and then again.
+    if (props.follow) return
     path.value = data.path
     session.value = crypto.randomUUID()
-    emit('navigate', data.path)
   } else if (data.type === 'ginko:mark') {
     emit('mark', data.id)
   } else if (data.type === 'ginko:at' && props.follow) {
