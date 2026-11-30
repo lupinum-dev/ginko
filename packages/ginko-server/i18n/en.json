@@ -403,7 +403,7 @@
     },
     "digest": {
       "subject": "{count, plural, one {To review: # request for {site}} other {To review: # requests for {site}}}",
-      "text": "Hello,\n\nfor “{site}”, {count, plural, one {# change is} other {# changes are}} waiting for your yes:\n\n{lines}\n\nReview: {path}\n",
+      "text": "Hello,\n\nfor “{site}”, {count, plural, one {# request is} other {# requests are}} waiting for your yes:\n\n{lines}\n\nReview: {path}\n",
       "someone": "Someone",
       "viaAi": "(via AI: {ai})",
       "viaAiUnnamed": "(via AI)"

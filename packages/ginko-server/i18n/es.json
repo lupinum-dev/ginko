@@ -403,7 +403,7 @@
     },
     "digest": {
       "subject": "{count, plural, one {Por revisar: # solicitud para {site}} other {Por revisar: # solicitudes para {site}}}",
-      "text": "Hola:\n\nen “{site}”, {count, plural, one {# cambio espera} other {# cambios esperan}} tu sí:\n\n{lines}\n\nRevisar: {path}\n",
+      "text": "Hola:\n\nen “{site}”, {count, plural, one {# solicitud espera} other {# solicitudes esperan}} tu sí:\n\n{lines}\n\nRevisar: {path}\n",
       "someone": "Alguien",
       "viaAi": "(vía IA: {ai})",
       "viaAiUnnamed": "(vía IA)"

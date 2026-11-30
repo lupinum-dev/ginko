@@ -725,6 +725,8 @@ describe('digest mail', () => {
     const mails = await s.rows('outbox')
     expect(mails).toHaveLength(1)
     expect(mails[0]).toMatchObject({ to: 'wirtin@example.com', subject: expect.stringContaining('2 Anfragen') })
+    // The text names them as the subject does: requests, not changes.
+    expect(mails[0]!.text).toContain('warten 2 Anfragen auf dein Ja')
     expect(mails[0]!.text).toContain('koch@example.com: Preis von „Gebeizter Saibling“ geändert')
     expect(mails[0]!.text).toContain('koch@example.com: Preis von „Frittatensuppe“ geändert')
     expect(mails[0]!.text).toContain('Prüfen: https://ginko.test/s/restaurant/changes\n')
