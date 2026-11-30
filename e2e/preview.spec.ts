@@ -93,9 +93,10 @@ test('an entry whose draft slug changes and changes back shows again', async ({ 
   await expect(frame.getByText('Diese Seite gibt es nicht.')).toHaveCount(0)
 })
 
-// Slice 6, "Judged by" 3: the marks of the Studio's website view. The restaurant has no `v-ginko` yet (Part C), so the
-// tests lay marked elements into the page as a site's template would write them: ids of the corpus bundle (menu items,
-// an event, the single "hours") and one that is no entry.
+// Slice 6, "Judged by" 3: the marks of the Studio's website view. The tests lay their own marked elements into the page
+// as a site's template would write them (ids of the corpus bundle: menu items, an event, the single "hours", and one that
+// is no entry) and assert on those (`[data-test^=m-]`): the restaurant's own `v-ginko` marks on the page (the hours on
+// the start page) are outlined beside them.
 const MARKED = '<div data-test="m-dish" data-ginko="menu-schnitzel"><a href="/speisekarte" data-test="in-mark">Schnitzel</a></div>'
   + '<div data-test="m-hours" data-ginko="hours">Öffnungszeiten</div><div data-test="m-event" data-ginko="weinabend">Weinabend</div>'
   + '<div data-test="m-none" data-ginko="no-such-entry">Nichts</div>'
@@ -115,13 +116,15 @@ test('marks are outlined only for the bricks sent, and go with "off"', async ({ 
   const frame = await openMarked(page, 's-marks')
   expect((await sent(request, 'ginko:ready'))[0]).toMatchObject({ session: 's-marks', can: ['marks'] })
   await marks(page, { on: true, bricks: ['menu', 'hours'], selected: 'hours' })
-  const on = frame.locator('[data-ginko-on]')
-  await expect(on).toHaveCount(2)
+  await expect(frame.locator('[data-test^=m-][data-ginko-on]')).toHaveCount(2)
   await expect(frame.locator('[data-test=m-dish]')).toHaveAttribute('tabindex', '0')
   await expect(frame.locator('[data-test=m-hours]')).toHaveAttribute('data-ginko-sel', '')
   await expect(frame.locator('[data-test=m-event]')).not.toHaveAttribute('data-ginko-on')
   await expect(frame.locator('[data-test=m-none]')).not.toHaveAttribute('data-ginko-on')
-  await expect.poll(async () => (await sent(request, 'ginko:at')).at(-1)).toMatchObject({ session: 's-marks', path: '/', marks: 2 })
+  // `ginko:at` counts every outline on the page, the page's own marks with the laid-in ones.
+  const drawn = await frame.locator('[data-ginko-on]').count()
+  expect(drawn).toBeGreaterThan(2)
+  await expect.poll(async () => (await sent(request, 'ginko:at')).at(-1)).toMatchObject({ session: 's-marks', path: '/', marks: drawn })
   // A mark the page adds later (a list that grows) is outlined too.
   await frame.locator('main').evaluate((main) => main.insertAdjacentHTML('beforeend', '<p data-test="m-late" data-ginko="menu-risotto">Risotto</p>'))
   await expect(frame.locator('[data-test=m-late]')).toHaveAttribute('data-ginko-on', '')
