@@ -715,7 +715,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       const at = line !== undefined ? { line } : {}
       changes.forEach((change, i) => {
         if (change.from > today) {
-          if (!notedAhead) notes.push({ file, path: `$changes.${i}`, message: `A change from ${change.from} is still to come: a dated change in a file starts with the first build on or after its day. Build the site on that day, for example with a daily build.`, ...at })
+          if (!notedAhead) notes.push({ file, path: `$changes.${i}`, message: `A change from ${change.from} is still to come: a page shows the fields its brick names in timeline.public on that day without a build; other fields change with the first build on or after it. A host's HTML cache can hold the old page until it is rebuilt or revalidated.`, ...at })
           notedAhead = true
           return
         }

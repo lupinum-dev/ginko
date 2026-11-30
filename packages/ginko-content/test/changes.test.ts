@@ -80,7 +80,7 @@ describe('$changes in a file', () => {
   it('warns for each field of a change whose day has come and notes once that a change waits for a build', async () => {
     const r = await read({ 'content/menu/suppe.yml': soup, 'content/practice.yml': 'price: 90\nroom: A\n$changes:\n  - from: 2027-01-01\n    set: { price: 95 }\n' })
     expect(r.warnings).toEqual([{ file: 'menu/suppe.yml', path: '$changes.0.set.price', message: 'The day of this change (2026-10-01) has come: write 9.5 into “price” and remove the change. While it stays, it wins over the field.' }])
-    expect(r.notes).toEqual([{ file: 'menu/suppe.yml', path: '$changes.1', message: 'A change from 2026-11-01 is still to come: a dated change in a file starts with the first build on or after its day. Build the site on that day, for example with a daily build.' }])
+    expect(r.notes).toEqual([{ file: 'menu/suppe.yml', path: '$changes.1', message: 'A change from 2026-11-01 is still to come: a page shows the fields its brick names in timeline.public on that day without a build; other fields change with the first build on or after it. A host\'s HTML cache can hold the old page until it is rebuilt or revalidated.' }])
   })
 
   // Wrong behaviour caught: an entry held back by its $publishAt still tells the owner to write a change's value into
@@ -157,7 +157,7 @@ $changes:
   it('notes one still to come, warns about one that has ended, and says nothing to write for one that holds', async () => {
     const ended = 'name: Suppe\nprice: 9\n$changes:\n  - from: 2026-09-01\n    until: 2026-09-30\n    set: { price: 7 }\n'
     expect((await read({ 'content/menu/suppe.yml': offer })).warnings).toEqual([])
-    expect((await read({ 'content/menu/suppe.yml': offer })).notes).toEqual([{ file: 'menu/suppe.yml', path: '$changes.1', message: 'A change from 2026-11-15 is still to come: a dated change in a file starts with the first build on or after its day. Build the site on that day, for example with a daily build.' }])
+    expect((await read({ 'content/menu/suppe.yml': offer })).notes).toEqual([{ file: 'menu/suppe.yml', path: '$changes.1', message: 'A change from 2026-11-15 is still to come: a page shows the fields its brick names in timeline.public on that day without a build; other fields change with the first build on or after it. A host\'s HTML cache can hold the old page until it is rebuilt or revalidated.' }])
     expect((await read({ 'content/menu/suppe.yml': ended })).warnings).toEqual([{ file: 'menu/suppe.yml', path: '$changes.0', message: 'This change ended on 2026-09-30 and changes nothing any more: it can be deleted.' }])
   })
 
