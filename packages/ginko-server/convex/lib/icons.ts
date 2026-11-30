@@ -9,9 +9,18 @@ export const iconDrawing = iconLookup(lucide)
 /** Whether the set has the icon `name`: validate()'s `icons`. */
 export const hasIcon = (name: string): boolean => iconDrawing(name) !== undefined
 
-/** The names the picker lists: the icons the set does not hide (an old name stays valid for stored values, unlisted). */
-const listed = Object.keys(lucide.icons).filter((name) => !lucide.icons[name]!.hidden).sort()
-const aliases = Object.entries(lucide.aliases ?? {}).map(([alias, { parent }]) => [alias, parent] as const).filter(([, parent]) => listed.includes(parent))
+/**
+ * The names the picker lists: the icons the set does not hide (an old name stays valid for stored values, unlisted),
+ * and the aliases of those icons. Built on the first search, so a save, which loads this module too, does not pay for it.
+ */
+let names: { listed: string[]; aliases: Array<readonly [string, string]> } | undefined
+function pickerNames() {
+  if (names) return names
+  const listed = Object.keys(lucide.icons).filter((name) => !lucide.icons[name]!.hidden).sort()
+  const shown = new Set(listed)
+  const aliases = Object.entries(lucide.aliases ?? {}).map(([alias, { parent }]) => [alias, parent] as const).filter(([, parent]) => shown.has(parent))
+  return (names = { listed, aliases })
+}
 
 /**
  * The picker's search: a name matches when it holds every typed word; an alias matches and gives its icon's own name.
@@ -20,6 +29,7 @@ const aliases = Object.entries(lucide.aliases ?? {}).map(([alias, { parent }]) =
  */
 export function findIcons(text: string, limit: number): { total: number; items: Array<{ name: string } & IconDrawing> } {
   const words = text.toLowerCase().trim().split(/[\s-]+/).filter(Boolean)
+  const { listed, aliases } = pickerNames()
   const holds = (name: string) => words.every((word) => name.includes(word))
   const found = new Set(listed.filter(holds))
   for (const [alias, parent] of aliases) if (holds(alias)) found.add(parent)
