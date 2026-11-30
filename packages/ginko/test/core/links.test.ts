@@ -193,4 +193,10 @@ describe("format: 'link' texts", () => {
     ])
     expect(checkLinks([resolveRouteLinks(withNav({ button: '$blog.blog/hallo#start', links: [{ label: 'a', href: '/speisekarte' }] }), linked)], linked, { files: () => false })).toEqual([])
   })
+
+  // Wrong behaviour caught: a navigation line `#kontakt` got "anchor missing", though its anchor is on the page that shows
+  // the navigation, which the check cannot know.
+  it('does not judge a bare #anchor of a link value', () => {
+    expect(checkLinks([resolveRouteLinks(withNav({ button: '#kontakt', links: [{ label: 'a', href: '#preise' }] }), linked)], linked, { files: () => false, linkCheck: { anchors: 'error' } })).toEqual([])
+  })
 })

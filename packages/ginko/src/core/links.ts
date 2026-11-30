@@ -206,8 +206,8 @@ export function checkLinks(bundles: Bundle[], schema: Pages, options: CheckLinks
       const broken = (href: string, key: LinkKey, params: Msg['params']) => { if (levels.broken !== 'off') add(levels.broken, href, key, params) }
       return { add, broken }
     }
-    /** Judges one link target; `here` are the texts a bare `#anchor` points into. */
-    const judge = (href: string, isBroken: boolean, here: Tree[], { add, broken }: ReturnType<typeof report>) => {
+    /** Judges one link target; `here` are the texts a bare `#anchor` points into, undefined when they are not known. */
+    const judge = (href: string, isBroken: boolean, here: Tree[] | undefined, { add, broken }: ReturnType<typeof report>) => {
       if (isBroken) {
         // A link to a brick of the schema that this bundle does not carry (a platform brick in a file bundle) cannot be judged here.
         const head = href.slice(1).split('.')[0]!
@@ -247,13 +247,9 @@ export function checkLinks(bundles: Bundle[], schema: Pages, options: CheckLinks
       return tree
     })
     // The values of `format: 'link'` texts: resolved, a route link no longer starts with `$`; one that does is broken.
-    // A bare `#anchor` points into the texts of its own entry.
+    // A bare `#anchor` is on the page that shows the button or navigation, which the check does not know: not judged.
     mapLinkValues(bundle, schema, (href, at) => {
-      const b = bundle.bricks[at.brick]!
-      const data = b.kind === 'single' ? b.data : b.items.find((i) => i.id === at.id)?.data ?? {}
-      const own: Tree[] = []
-      mapTrees({ ...bundle, bricks: { x: { kind: 'single', data, fallback: [] } } }, (t) => { own.push(t); return t })
-      judge(href, href.startsWith('$'), own, report(at))
+      judge(href, href.startsWith('$'), undefined, report(at))
       return href
     })
   }
