@@ -145,3 +145,35 @@ it.each([
 ])('isSafeHref(%j) accepts route links', (href, ok) => {
   expect(isSafeHref(href)).toBe(ok)
 })
+
+describe("format: 'link' texts", () => {
+  // A navigation (a list of a label and a link target) and a button target on a single brick.
+  const linked = {
+    ...schema,
+    bricks: {
+      ...schema.bricks,
+      nav: { kind: 'single', fields: {
+        button: { type: 'text', format: 'link' },
+        note: { type: 'text' },
+        links: { type: 'list', of: { label: { type: 'text' }, href: { type: 'text', format: 'link' } } },
+      } },
+    },
+  } as unknown as Pick<Schema, 'pages' | 'bricks'>
+  const withNav = (data: Record<string, unknown>, locale = 'de'): Bundle => {
+    const b = bundle([post])
+    return { ...b, locale, bricks: { ...b.bricks, nav: { kind: 'single', data, fallback: [] } } } as Bundle
+  }
+  const navOf = (b: Bundle) => (b.bricks.nav as { data: Record<string, any> }).data
+
+  // Wrong behaviour caught: a picked page reaches the site as `$blog.blog/hallo` (a broken address), or in the wrong language.
+  it.each([
+    ['de', '$blog.blog/hallo', '/blog/hallo'],
+    ['de', '$page.menu#preise', '/speisekarte#preise'],
+    ['en', '$page.menu', '/en/menu'],
+    ['de', '/#termin', '/#termin'],
+    ['de', 'https://example.org/x', 'https://example.org/x'],
+  ])('in %s, %s reads %s', (locale, href, expected) => {
+    const out = navOf(resolveRouteLinks(withNav({ button: href, note: '$page.menu', links: [{ label: 'x', href }] }, locale), linked))
+    expect([out.button, out.links[0].href, out.note]).toEqual([expected, expected, '$page.menu'])
+  })
+})

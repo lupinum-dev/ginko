@@ -63,6 +63,38 @@ export function mapTrees(bundle: Bundle, fn: (tree: Tree, at: { brick: string; i
   return { ...bundle, bricks }
 }
 
+type At = { brick: string; id: string; field: string }
+
+/**
+ * Calls `fn` for every value of a text field with `format: 'link'` (also in list and rows cells, and in the values ahead
+ * and holding) with where it is, named as `mapTrees` names it; its result replaces the value. No mutation.
+ */
+function mapLinkValues(bundle: Bundle, schema: Pick<Schema, 'bricks'>, fn: (href: string, at: At) => string): Bundle {
+  const walk = (fields: Fields, data: Record<string, unknown>, at: { brick: string; id: string }, prefix: string): Record<string, unknown> => {
+    const out = { ...data }
+    for (const [key, field] of Object.entries(fields)) {
+      const value = data[key]
+      const path = prefix ? `${prefix}.${key}` : key
+      if (field.type === 'text' && field.format === 'link' && typeof value === 'string' && value !== '') out[key] = fn(value, { ...at, field: path })
+      else if (field.type === 'list' && Array.isArray(value)) out[key] = value.map((row, i) => (isRecord(row) ? walk(field.of, row, at, `${path}.${i}`) : row))
+      else if (field.type === 'rows' && isRecord(value)) out[key] = Object.fromEntries(Object.entries(value).map(([k, row]) => [k, isRecord(row) ? walk(field.of, row, at, `${path}.${k}`) : row]))
+    }
+    return out
+  }
+  const ahead = (fields: Fields, of: { upcoming?: Upcoming[]; holding?: Holding[] }, at: { brick: string; id: string }) => ({
+    ...(of.upcoming ? { upcoming: of.upcoming.map((u) => ({ ...u, data: walk(fields, u.data, at, `upcoming.${u.from}`) })) } : {}),
+    ...(of.holding ? { holding: of.holding.map((h) => ({ ...h, data: walk(fields, h.data, at, `holding.${h.from}`), normal: walk(fields, h.normal, at, `holding.${h.from}.normal`) })) } : {}),
+  })
+  const bricks = Object.fromEntries(Object.entries(bundle.bricks).map(([key, b]) => {
+    const fields = Object.hasOwn(schema.bricks, key) ? schema.bricks[key]!.fields : undefined
+    if (!fields) return [key, b]
+    return [key, b.kind === 'single'
+      ? { ...b, data: walk(fields, b.data, { brick: key, id: key }, ''), ...ahead(fields, b, { brick: key, id: key }) }
+      : { ...b, items: b.items.map((item) => ({ ...item, data: walk(fields, item.data, { brick: key, id: item.id }, ''), ...ahead(fields, item, { brick: key, id: item.id }) })) }]
+  }))
+  return { ...bundle, bricks } as Bundle
+}
+
 /** The entry a link `$<brick>.<ref>` names: by its file ID (`<brick>/<ref>`), its ID, or its address in the bundle's locale. */
 function find(bundle: Bundle, schema: Pages, brick: string, ref: string): BundleItem | undefined {
   const b = Object.hasOwn(bundle.bricks, brick) ? bundle.bricks[brick] : undefined
@@ -86,7 +118,8 @@ function routeTarget(bundle: Bundle, schema: Pages, ref: string, main: Bundle | 
 }
 
 /**
- * The bundle with `$…` links turned into paths and `::snippet` components replaced by their text.
+ * The bundle with `$…` links turned into paths and `::snippet` components replaced by their text: in Markdown, and in
+ * the values of text fields with `format: 'link'`, which a page then reads as a plain `href`.
  * `$page.<key>` is a page of `schema.pages`; `$<brick>.<slug-or-id>` is an entry's URL; a `#anchor` is kept.
  * `main` is the main-language bundle (from `buildBundle`, links unresolved): an entry left out of this locale because
  * it is not translated (`untranslated: 'hide'`) is found there, and the link goes to its main-language page.
@@ -99,6 +132,12 @@ export function resolveRouteLinks(bundle: Bundle, schema: Pages, main?: Bundle):
     const body = hasSnippets ? find(bundle, schema, 'snippets', name)?.data.body : undefined
     return isTree(body) ? body.nodes : undefined
   }
+  /** The path of a `$…` link with its `#anchor`, or undefined. */
+  const routed = (href: string) => {
+    const hash = href.indexOf('#')
+    const target = routeTarget(bundle, schema, hash === -1 ? href.slice(1) : href.slice(1, hash), main)
+    return target === undefined ? undefined : target + (hash === -1 ? '' : href.slice(hash))
+  }
   const resolve = (nodes: Json[], nested: boolean): Json[] => nodes.flatMap((node): Json[] => {
     if (!isNode(node)) return [node]
     const [tag, props, ...children] = node
@@ -109,17 +148,18 @@ export function resolveRouteLinks(bundle: Bundle, schema: Pages, main?: Bundle):
     let next = props
     const href = props.href
     if (tag === 'a' && typeof href === 'string' && href.startsWith('$')) {
-      const hash = href.indexOf('#')
-      const target = routeTarget(bundle, schema, hash === -1 ? href.slice(1) : href.slice(1, hash), main)
-      next = target === undefined ? { ...props, 'data-broken': true } : { ...props, href: target + (hash === -1 ? '' : href.slice(hash)) }
+      const target = routed(href)
+      next = target === undefined ? { ...props, 'data-broken': true } : { ...props, href: target }
     }
     return [[tag, next, ...resolve(children, nested)] as Json]
   })
-  return mapTrees(bundle, (tree) => ({
+  const trees = mapTrees(bundle, (tree) => ({
     ...tree,
     nodes: resolve(tree.nodes, false),
     ...(tree.summary ? { summary: resolve(tree.summary, false) } : {}),
   }))
+  // A link value that cannot be resolved stays as written: the link check reports it, since no path starts with `$`.
+  return mapLinkValues(trees, schema, (href) => (href.startsWith('$') ? routed(href) ?? href : href))
 }
 
 function eachNode(nodes: readonly Json[], fn: (node: Node) => void) {
