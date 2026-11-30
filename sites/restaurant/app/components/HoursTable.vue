@@ -42,7 +42,7 @@ const todayCell = computed(() => {
 </script>
 
 <template>
-  <div class="hours">
+  <div v-ginko="hours" class="hours">
     <table>
       <caption class="sr">{{ t('hours') }}</caption>
       <tbody>

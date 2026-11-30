@@ -30,7 +30,7 @@ useSeoMeta({ title: () => `${t('menu')} | Gasthaus zur Linde` })
     <section v-for="g in groups" :key="g.key" class="group" :aria-labelledby="`cat-${g.key}`">
       <h2 :id="`cat-${g.key}`">{{ g.title }}</h2>
       <ul class="dishes">
-        <li v-for="item in g.items" :key="item.id" class="dish" :class="{ 'sold-out': item.soldOut }">
+        <li v-for="item in g.items" :key="item.id" v-ginko="item" class="dish" :class="{ 'sold-out': item.soldOut }">
           <div class="line">
             <!-- The space keeps "heute aus" a word of its own for screen readers ("…vom Kalb heute aus"). -->
             <h3><span :lang="langOf(item, 'name')">{{ item.data.name }}</span><template v-if="item.soldOut">{{ ' ' }}<span class="out" data-test="sold-out">{{ t('soldOutToday') }}</span></template></h3>

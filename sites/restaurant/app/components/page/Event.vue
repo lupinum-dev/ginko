@@ -37,7 +37,7 @@ useGinkoSeo(() => ({ title: event.value.data.title, image: event.value.data.imag
 </script>
 
 <template>
-  <article class="wrap event">
+  <article v-ginko="event" class="wrap event">
     <NuxtLink :to="path('events')" class="back">{{ t('allEvents') }}</NuxtLink>
     <h1 class="page-title" :lang="langOf(event, 'title')">{{ event.data.title }}</h1>
     <p class="facts">

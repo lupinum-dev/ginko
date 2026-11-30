@@ -30,22 +30,22 @@ const dish = computed(() => {
   <section class="board" aria-labelledby="board-title">
     <h2 id="board-title" class="date">{{ format.date(today, { weekday: 'long', day: 'numeric', month: 'long' }) }}</h2>
 
-    <p v-if="state.kind === 'open'" class="status" data-test="status">
+    <p v-if="state.kind === 'open'" v-ginko="hours" class="status" data-test="status">
       <span class="status-label">{{ t('openToday') }}</span>
       <span class="status-times">{{ spansText(state.times, t('and')) }}</span>
       <span v-if="state.reason" class="status-reason" :lang="state.field ? langOf(hours, state.field) : undefined">{{ state.reason }}</span>
     </p>
-    <p v-else class="status" data-test="status">
+    <p v-else v-ginko="hours" class="status" data-test="status">
       <span class="status-label">{{ state.kind === 'restDay' ? t('restDay') : t('closedToday') }}</span>
       <span v-if="state.kind === 'holiday'" class="status-reason" data-test="note" :lang="lang">{{ state.holiday[lang] }}</span>
       <span v-else-if="state.kind === 'closed' && state.reason" class="status-reason" data-test="note" :lang="mainLocale">{{ state.reason }}</span>
     </p>
 
     <ul v-if="shown.length" class="notices">
-      <li v-for="n in shown" :key="n.id" data-test="notice" :lang="langOf(n, 'text')">{{ n.data.text }}</li>
+      <li v-for="n in shown" :key="n.id" v-ginko="n" data-test="notice" :lang="langOf(n, 'text')">{{ n.data.text }}</li>
     </ul>
 
-    <div v-if="dish && lunch" class="lunch">
+    <div v-if="dish && lunch" v-ginko="lunch" class="lunch">
       <h3>{{ t('lunchToday') }}</h3>
       <p class="dish">
         <span :lang="langOf(lunch, `days.${weekdayOf(today)}.dish`)">{{ dish.dish }}</span>

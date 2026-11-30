@@ -16,7 +16,7 @@ const month = (date: string) => new Intl.DateTimeFormat(lang.value === 'de' ? 'd
 
 <template>
   <ol v-if="items.length" class="events">
-    <li v-for="e in items" :key="e.id" class="event">
+    <li v-for="e in items" :key="e.id" v-ginko="e" class="event">
       <p class="date" aria-hidden="true"><span class="d">{{ day(e.data.when.from) }}</span><span class="m">{{ month(e.data.when.from) }}</span></p>
       <div class="body">
         <h3 :lang="langOf(e, 'title')"><NuxtLink :to="e.url">{{ e.data.title }}</NuxtLink></h3>

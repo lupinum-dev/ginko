@@ -14,14 +14,14 @@ useSeoMeta({ title: () => `${title.value} | Gasthaus zur Linde` })
 <template>
   <div class="wrap">
     <h1 class="page-title">{{ title }}</h1>
-    <address v-if="field === 'imprint'" class="provider" data-test="provider">
+    <address v-if="field === 'imprint'" v-ginko="contact" class="provider" data-test="provider">
       <strong>{{ siteName }}</strong><br>
       {{ contact.data.street }}<br>
       {{ contact.data.postalCode }} {{ contact.data.city }}<br>
       {{ t('phone') }}: <a :href="telHref(contact.data.phone)">{{ contact.data.phone }}</a>
       <template v-if="contact.data.email"><br>{{ t('email') }}: <a :href="`mailto:${contact.data.email}`">{{ contact.data.email }}</a></template>
     </address>
-    <GinkoMarkdown :value="legal.data[field]" class="prose body" :lang="langOf(legal, field)" />
+    <GinkoMarkdown v-ginko="legal" :value="legal.data[field]" class="prose body" :lang="langOf(legal, field)" />
   </div>
 </template>
 
