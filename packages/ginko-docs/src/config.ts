@@ -60,8 +60,11 @@ function storedDocs(opts: DocsOptions) {
       tab: f.text(l('Reiter', 'Tab', 'Pestaña', 'Onglet'), { optional: true, max: 30, group: NAVIGATION }),
       /** A short label next to the entry in the side navigation, e.g. "New". */
       badge: f.text(l('Badge', 'Badge', 'Insignia', 'Badge'), { optional: true, max: 20, group: NAVIGATION }),
-      /** An icon name such as `lucide:book-open` (any installed Iconify set), shown before the title in the side navigation. */
-      icon: f.text(l('Symbol', 'Icon', 'Icono', 'Icône'), { optional: true, max: 60, translate: false, group: NAVIGATION, hint: 'lucide:book-open' }),
+      /**
+       * A Lucide icon such as `book-open`, shown before the title in the side navigation. A name with another prefix
+       * (`docs:github`, an installed Iconify set) is an icon the site draws itself from its build.
+       */
+      icon: f.text(l('Symbol', 'Icon', 'Icono', 'Icône'), { optional: true, max: 60, translate: false, format: 'icon', group: NAVIGATION, hint: 'lucide:book-open' }),
       slug: f.slug(l('Adresse', 'Address', 'Dirección', 'Adresse'), { from: 'title' }),
     }),
   })
@@ -100,7 +103,7 @@ function storedHome() {
       features: f.list('Features', {
         itemLabel: 'Feature',
         fields: {
-          icon: f.text('Icon', { optional: true, max: 60, translate: false }),
+          icon: f.text('Icon', { optional: true, max: 60, translate: false, format: 'icon' }),
           title: f.text('Title', { max: 80 }),
           description: f.longtext('Description', { max: 300 }),
           href: f.text('Link', { optional: true, max: 300 }),

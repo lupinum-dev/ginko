@@ -1,4 +1,5 @@
 import { defineSite } from '@lupinum/ginko'
+import { serializeSchema, validate } from '@lupinum/ginko/internal'
 import { expect, it } from 'vitest'
 import { blogCollections, changelogCollection, docsCollection, docsHome } from '../src/config.ts'
 
@@ -30,4 +31,23 @@ it('points the parent page of each docs collection at its own brick', () => {
     bricks: { docs: docsCollection(), handbook: docsCollection({ label: 'Handbook' }) },
   })
   expect([site.bricks.docs.fields.parent.to, site.bricks.handbook.fields.parent.to]).toEqual(['docs', 'handbook'])
+})
+
+// Wrong behaviour caught: the page icon and a start page feature's icon take any text (an owner types „Buch“ and the
+// page shows nothing), or the docs layer's own `docs:` logos are refused.
+it('takes an icon name in the page icon and the feature icon, with the docs logos', async () => {
+  const schema = serializeSchema(defineSite({
+    name: 'Docs', url: 'https://docs.example', timeZone: 'Europe/Vienna', currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo'] }, locales: ['en'],
+    entries: { docs: '/docs/[slug]' },
+    bricks: { home: docsHome(), docs: docsCollection() },
+  }))
+  // Only the icon's issues: the rest of each made-up entry is left out on purpose.
+  const codes = async (brick: string, data: unknown) => (await validate(schema, brick, data, { mode: 'create' })).errors.filter((i) => i.path.endsWith('icon')).map((i) => [i.path, i.code])
+  const page = (icon: string) => ({ icon })
+  const home = (icon: string) => ({ features: [{ _id: 'feature001', icon }] })
+  expect(await codes('docs', page('Buch'))).toEqual([['icon', 'FORMAT']])
+  expect(await codes('docs', page('lucide:book-open'))).toEqual([])
+  expect(await codes('docs', page('docs:github'))).toEqual([])
+  expect(await codes('home', home('Buch'))).toEqual([['features.feature001.icon', 'FORMAT']])
+  expect(await codes('home', home('docs:github'))).toEqual([])
 })
