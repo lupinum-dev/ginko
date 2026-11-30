@@ -50,9 +50,9 @@ pages; a site can add its own components next to it (see "Inside an existing sit
 
 Limits of the layer:
 
-- It finds its content by brick key, so keep these names: `docs` (docsCollection), `home` (docsHome), `posts` and
-  `authors` (blogCollections), `changelog` (changelogCollection). Only the docs brick is required. One site has one docs
-  collection. The docs brick may have another key (see below); the others may not.
+- It finds the start page, the blog and the changelog by brick key, so keep these names: `home` (docsHome), `posts`
+  and `authors` (blogCollections), `changelog` (changelogCollection). A docs collection may have any key (see below).
+  Only a docs collection is required.
 - The docs live at their line in `entries`; the blog list at the parent of the posts' line (`/blog` for
   `posts: '/blog/[slug]'`); the changelog at `pages.changelog`. Ginko adds the language prefix in other languages,
   for example `/de/blog`.
@@ -64,16 +64,15 @@ import ginko from './ginko.config.ts'
 export default defineNuxtConfig({ extends: ['@lupinum/ginko-docs'], modules: ['@lupinum/ginko/nuxt'], ginko })
 ```
 
-A site that names its docs brick otherwise, such as `wissen` for a German site, sets the key in two places: on the
-brick (its "Parent page" field points at its own brick) and as the layer's option. Route links then use the same key:
-`$wissen.kosten`.
+The layer serves every docs collection of the site file: each collection with a navigation tree, a text and a line in
+`entries`, in the order of `bricks`. So the docs brick may have another key, such as `wissen` for a German site, and a
+site may have a second documentation. Each one has its own address, side navigation, search area and header link
+(named by its `label`; with one collection the header says "Docs"). Route links use the key: `$wissen.kosten`.
 
 ```ts
 // ginko.config.ts
-entries: { wissen: '/wissen/[slug]' },
-bricks: { wissen: docsCollection({ brick: 'wissen' }) },
-// nuxt.config.ts
-export default defineNuxtConfig({ extends: ['@lupinum/ginko-docs'], modules: ['@lupinum/ginko/nuxt'], ginko, ginkoDocs: { brick: 'wissen' } })
+entries: { docs: '/docs/[slug]', wissen: '/wissen/[slug]' },
+bricks: { docs: docsCollection(), wissen: docsCollection({ label: 'Wissen' }) },
 ```
 
 ## Configure
