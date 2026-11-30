@@ -1,6 +1,7 @@
 // A save or publish that ADDS a broken link is refused (V1: link check blocks on error); old links, warnings and drafts never block.
 import { describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
+import type { Schema } from '@lupinum/ginko/internal'
 import type { Id } from '../convex/_generated/dataModel'
 import { errorOf, kitchen, opId, setRoles, setup } from './setup'
 
@@ -249,5 +250,41 @@ describe('restore from the trash (D109)', () => {
     const site = (await s.t.run((ctx) => ctx.db.get(s.site)))!
     expect({ deleted: row.deletedAt !== undefined, state: row.state, contentRev: site.contentRev - before, change: changes.at(-1)!.msg })
       .toEqual({ deleted: false, state, contentRev: state ? 0 : 1, change: { key: history, params: expect.objectContaining(params) } })
+  })
+})
+
+describe("a link target text (format: 'link')", () => {
+  // Events get a ticket button whose target is a link text: a typed address or a picked page (`$<brick>.<id>`).
+  async function ticketSetup() {
+    const s = await linkSetup()
+    await s.t.run(async (ctx) => {
+      const schema = (await ctx.db.get(s.site))!.schema as Schema
+      schema.bricks.events!.fields.ticket = { type: 'text', label: 'Tickets', format: 'link', optional: true }
+      await ctx.db.patch(s.site, { schema })
+    })
+    const create = (ticket: string, publish?: object) => s.as.owner.mutation(api.entries.create, {
+      site: 'restaurant', opId: opId(), brick: 'events', data: { title: { de: 'Fest' }, when: { from: '2026-11-20', to: '2026-11-20' }, description: { de: 'Text' }, ticket }, ...(publish ? { publish } : {}),
+    })
+    return { ...s, create }
+  }
+
+  // Wrong behaviour caught: a button that leads nowhere goes live, and the owner finds it on the site instead of at save.
+  it.each([
+    ['a missing page', '$page.unknown', 'errors.linkBroken'],
+    ['a missing entry', '$events.nope', 'errors.linkBroken'],
+    ['a page of the site', '$page.menu', undefined],
+    ['a web address', 'https://example.org/tickets', undefined],
+  ])('a live entry whose link text names %s: %s', async (_name, ticket, key) => {
+    const s = await ticketSetup()
+    const call = s.create(ticket, {})
+    if (key) expect(await errorOf(call)).toMatchObject({ code: 'INVALID', key, params: { link: ticket } })
+    else expect(await call).toMatchObject({ entry: expect.any(String) })
+  })
+
+  // Wrong behaviour caught: a button to an entry that is still a draft is refused as "leads nowhere", so the owner looks for a missing page.
+  it('a link text to a draft says the draft is not online yet', async () => {
+    const s = await ticketSetup()
+    const draft = (await s.create('https://example.org')) as { entry: string }
+    expect(await errorOf(s.create(`$events.${draft.entry}`, {}))).toMatchObject({ code: 'INVALID', key: 'errors.linkNotOnline' })
   })
 })
