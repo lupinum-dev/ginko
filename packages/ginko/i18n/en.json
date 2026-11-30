@@ -89,7 +89,8 @@
     "oneParagraph": "Only one paragraph is allowed here.",
     "tooComplex": "Text is too complex (at most {max} elements).",
     "componentNotClosed": "The component “{tag}” is not closed: a line with “{close}” is missing after its content.",
-    "bracketText": "“[{text}” is neither a link nor an image: a “]” or the address in round brackets is missing. Square brackets as text: \\[ and \\]."
+    "bracketText": "“[{text}” is neither a link nor an image: a “]” or the address in round brackets is missing. Square brackets as text: \\[ and \\].",
+    "inNote": "Footnote {number}: {problem}"
   },
   "component": {
     "or": "{first} or {second}",

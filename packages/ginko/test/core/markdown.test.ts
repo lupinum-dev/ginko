@@ -1,11 +1,14 @@
 import { describe, expect, test } from 'vitest'
-import { fileRefsIn, parseMarkdown, plainText, type ComponentRegistry, type MarkdownProfile } from '../../src/core/index.ts'
+import { coreMessage, fileRefsIn, parseMarkdown, plainText, type ComponentRegistry, type MarkdownProfile } from '../../src/core/index.ts'
 
 describe('parseMarkdown profiles', () => {
   // Each row: text, profile, does the profile refuse it.
   test.each<[string, MarkdownProfile, boolean]>([
     ['Hallo **fett** und [Link](https://example.com)', 'inline', false],
     ['Eins\n\nZwei', 'inline', true],
+    // A footnote is a block at the end of the text (the notes), so a one-line field refuses it; `basic` takes it.
+    ['Eins[^1]\n\n[^1]: Quelle', 'inline', true],
+    ['Eins[^1]\n\n[^1]: Quelle', 'basic', false],
     ['## Titel\n\n- a\n- b\n\n> Zitat', 'basic', false],
     ['| a |\n|---|\n| 1 |', 'basic', true],
     ['| a |\n|---|\n| 1 |\n\n```ts\nconst a = 1\n```', 'rich', false],
@@ -163,5 +166,42 @@ describe('fileRefsIn', () => {
     ['the YAML props block of a component', '::figure\n```yaml [props]\nsrc: $file.k57a\n```\n::', ['k57a']],
   ])('%s', (_name, text, ids) => {
     expect([...fileRefsIn(text)]).toEqual(ids)
+  })
+})
+
+describe('footnotes', () => {
+  const notesOf = async (text: string) => {
+    const { value, problems } = await parseMarkdown(text, { profile: 'basic' })
+    const list = (value.nodes.at(-1) as unknown[]).find((n) => Array.isArray(n) && n[0] === 'ol') as unknown[]
+    return { notes: list.slice(2).map((li) => (li as unknown[]).slice(2, -2)), problems }
+  }
+
+  // Wrong behaviour caught: a note stays one raw string, so the site shows `*this*` and `[a](…)` literally and a bare
+  // address is no link.
+  test('a note is inline Markdown: emphasis, links and bare addresses, by the rules of the text', async () => {
+    const { notes, problems } = await notesOf('Text[^1].\n\n[^1]: See *this*, [the page](https://example.org) and https://example.com/x.\n')
+    expect(problems).toEqual([])
+    expect(notes).toEqual([[
+      'See ', ['em', {}, 'this'], ', ', ['a', { href: 'https://example.org' }, 'the page'], ' and ',
+      ['a', { href: 'https://example.com/x' }, 'https://example.com/x'], '.',
+    ]])
+  })
+
+  // Wrong behaviour caught: a note smuggles in what the inline rules refuse (an unsafe link, a component).
+  test.each([
+    ['[x](/a){onclick="alert(1)"}', 'blocked attribute'],
+    [':badge[neu]', 'component'],
+  ])('a note the inline rules refuse is a problem of the text: %s (%s)', async (note) => {
+    const { problems } = await notesOf(`Text[^1].\n\n[^1]: ${note}\n`)
+    expect(problems.length).toBeGreaterThan(0)
+  })
+
+  // Wrong behaviour caught: an owner with several notes gets a problem that does not say which note it is in. The
+  // number is the reader's (order of first use), not the order of the definition lines.
+  test('a note problem names the note by its number, in every language', async () => {
+    const { problems, problemMessages } = await parseMarkdown('Eins[^b] und zwei[^a].\n\n[^a]: ## Titel\n[^b]: Gut.\n', { profile: 'basic' })
+    expect(problems).toEqual(['Fußnote 2: „h2“ ist hier nicht erlaubt (nur Text mit fett, kursiv, Code und Links).'])
+    expect(problemMessages[0]!.note).toBe(2)
+    expect(coreMessage('en', problemMessages[0]!.key, problemMessages[0]!.params)).toMatch(/^Footnote 2: /)
   })
 })

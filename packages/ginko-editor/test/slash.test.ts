@@ -7,7 +7,7 @@ import type { Editor } from '@tiptap/core'
 import { describe, expect, test } from 'vitest'
 import { createGinkoEditor, filterSlashItems, runSlashItem, slashItems, slashItemsAt, toggleTaskList } from '../src/core/index.ts'
 
-const TEXT = ['heading2', 'heading3', 'heading4', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'horizontalRule']
+const TEXT = ['heading2', 'heading3', 'heading4', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'footnote', 'horizontalRule']
 const RICH = [...TEXT, 'table', 'codeBlock', 'image']
 
 describe('slashItems', () => {

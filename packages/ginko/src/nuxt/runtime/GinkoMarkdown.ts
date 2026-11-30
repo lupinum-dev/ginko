@@ -10,6 +10,7 @@ import { GinkoMarkdown as GinkoMarkdownTree } from '../../vue.ts'
 import type { MarkdownTree, MarkdownValue } from '../../internal.ts'
 import { useGinkoMarkdown } from './markdown.ts'
 import { GinkoFact } from './GinkoFact.ts'
+import { useGinkoLocale, useGinkoSite } from './composables.ts'
 
 // Dev only: one warning per broken file reference (a missing or not yet processed upload) until the dev server restarts.
 const warned = new Set<string>()
@@ -36,6 +37,9 @@ export const GinkoMarkdown = defineComponent({
     provide(GINKO_TOC_KEY, computed(() => tree?.value?.toc ?? null))
     // Before the await too: useRoute needs the Nuxt instance, which this plain async setup no longer has after it.
     const route = import.meta.dev ? useRoute() : undefined
+    // The heading above a text's footnotes is in the reader's language (markdown-view.ts, footnotesHeading).
+    const locale = useGinkoLocale()
+    const { mainLocale } = useGinkoSite()
     tree = await useGinkoMarkdown(() => props.value)
     if (import.meta.dev && route) {
       watchEffect(() => {
@@ -47,6 +51,6 @@ export const GinkoMarkdown = defineComponent({
       })
     }
     // The site's registry: a component keeps the props it declares there (attributeProblem).
-    return () => h(GinkoMarkdownTree, { value: tree!.value, components: { fact: GinkoFact, ...provided, ...props.components }, registry: components, idPrefix: props.idPrefix })
+    return () => h(GinkoMarkdownTree, { value: tree!.value, components: { fact: GinkoFact, ...provided, ...props.components }, registry: components, idPrefix: props.idPrefix, locale: locale.value, mainLocale })
   },
 })

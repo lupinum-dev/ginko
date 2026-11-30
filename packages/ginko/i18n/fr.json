@@ -89,7 +89,8 @@
     "oneParagraph": "Un seul paragraphe est autorisé ici.",
     "tooComplex": "Le texte est trop complexe ({max} éléments au maximum).",
     "componentNotClosed": "Le composant « {tag} » n’est pas refermé : il manque une ligne avec « {close} » après son contenu.",
-    "bracketText": "« [{text} » n’est ni un lien ni une image : il manque un « ] » ou l’adresse entre parenthèses. Crochets en tant que texte : \\[ et \\]."
+    "bracketText": "« [{text} » n’est ni un lien ni une image : il manque un « ] » ou l’adresse entre parenthèses. Crochets en tant que texte : \\[ et \\].",
+    "inNote": "Note {number} : {problem}"
   },
   "component": {
     "or": "{first} ou {second}",

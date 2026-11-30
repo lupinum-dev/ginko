@@ -161,3 +161,34 @@ describe('GinkoMarkdown (plain Vue)', () => {
     expect(html).toContain('<img src="/b.jpg" alt="B" style="aspect-ratio: 1 / 1; object-fit: contain;">')
   })
 })
+
+describe('GinkoMarkdown footnotes', () => {
+  const text = 'Eins[^1].\n\n[^1]: Siehe *dies*.\n'
+  const renderIn = async (value: MarkdownTree, locale?: string, mainLocale?: string) => {
+    const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(GinkoMarkdown, { value, locale, mainLocale }) }) }))
+    await flushPromises()
+    return wrapper.html()
+  }
+
+  // Wrong behaviour caught: every site shows the plugin's English heading "Footnotes" above its notes.
+  test.each([
+    ['de', 'de', 'Fußnoten'],
+    ['es', 'de', 'Notas'],
+    ['fr', 'en', 'Notes'],
+    ['it', 'fr', 'Notes'],
+    ['it', 'it', 'Footnotes'],
+  ])('the notes heading in %s (main language %s) is "%s"', async (locale, main, heading) => {
+    const { value } = await parseMarkdown(text)
+    expect(await renderIn(value, locale, main)).toContain(`<h2 id="footnotes">${heading}</h2>`)
+  })
+
+  // Wrong behaviour caught: a tree stored before notes were parsed (the note as one string) breaks or loses its note.
+  test('a tree stored with the note as one string shows it as text, as before; a parsed note shows its Markdown', async () => {
+    const { value } = await parseMarkdown(text)
+    const old = structuredClone(value)
+    const list = (old.nodes.at(-1) as unknown[]).find((n) => Array.isArray(n) && n[0] === 'ol') as unknown[]
+    ;(list[2] as unknown[]).splice(2, (list[2] as unknown[]).length - 4, 'Siehe *dies*.')
+    expect(await renderIn(old, 'de', 'de')).toContain('Siehe *dies*.')
+    expect(await renderIn(value, 'de', 'de')).toContain('Siehe <em>dies</em>.')
+  })
+})

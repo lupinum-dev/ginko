@@ -115,7 +115,7 @@ describe('MarkdownEditor', () => {
   })
 
   test('a text the editor cannot show without changing it opens as source, with the reason, and saves what is typed', async () => {
-    const wrapper = await mounted('Text[^1]\n\n[^1]: Fußnote\n')
+    const wrapper = await mounted('Siehe [A][g]\n\n[g]: https://example.com\n')
     expect(wrapper.find('[role="textbox"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('Dieser Text wird als Markdown bearbeitet.')
     const area = wrapper.get('textarea')

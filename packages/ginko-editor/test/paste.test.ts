@@ -198,6 +198,9 @@ describe('looksLikeMarkdown', () => {
     ['Ein ganz normaler Satz. Mit Komma, und Punkt.', false],
     ['Zwei Zeilen\nohne Syntax', false],
     ['snake_case_name und 2*3', false],
+    // A sentence with a footnote: the definition line makes it Markdown, a bare `[^1]` in a sentence does not.
+    ['Eins[^1] und zwei.\n\n[^1]: Eine Quelle', true],
+    ['Siehe [^1] im Buch', false],
   ])('%j', (text, expected) => {
     expect(looksLikeMarkdown(text)).toBe(expected)
   })

@@ -173,11 +173,11 @@ describe('Markdown source', () => {
     const wrapper = await mounted({ text: 'Eins\n', profile: 'basic' })
     await wrapper.get('button[aria-label="Markdown"]').trigger('click')
     await until(() => wrapper.find('textarea').exists())
-    await wrapper.get('textarea').setValue('Text[^1]\n\n[^1]: Fußnote\n')
+    await wrapper.get('textarea').setValue('Siehe [A][g]\n\n[g]: https://example.com\n')
     await wrapper.get('button[aria-label="Markdown"]').trigger('click')
     await until(() => wrapper.text().includes('Dieser Text wird als Markdown bearbeitet.'))
     expect(wrapper.find('textarea').exists()).toBe(true)
-    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('Text[^1]\n\n[^1]: Fußnote\n')
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('Siehe [A][g]\n\n[g]: https://example.com\n')
   })
 })
 
@@ -378,7 +378,7 @@ describe('the toolbar', () => {
       await wrapper.get('button[aria-label="Weitere Werkzeuge"]').trigger('click')
       await until(() => document.querySelectorAll('[role="menu"] [role^="menuitem"]').length > 0)
       const items = [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')]
-      expect(items.map((i) => i.textContent?.trim())).toEqual(['Durchgestrichen', 'Code', 'Suchen', 'Markdown'])
+      expect(items.map((i) => i.textContent?.trim())).toEqual(['Fußnote', 'Durchgestrichen', 'Code', 'Suchen', 'Markdown'])
       items.find((i) => i.textContent?.trim() === 'Suchen')!.click()
       await until(() => wrapper.find('[role="search"]').exists())
     } finally {
@@ -594,5 +594,53 @@ describe('table tools', () => {
     editor.commands.undo()
     expect(toast.dismiss).toHaveBeenCalled()
     expect(await saved()).toBe(text)
+  })
+})
+
+describe('footnotes', () => {
+  const field = () => document.querySelector<HTMLInputElement>('input[placeholder="Quelle oder Anmerkung"]')
+  const saved = (wrapper: Awaited<ReturnType<typeof mounted>>) => wrapper.emitted('update:modelValue')!.at(-1)![0]
+
+  // Wrong behaviour caught: an owner cannot see or change a footnote in the rich editor, or a new one stays without a note.
+  test('a footnote is a raised number; its note is changed and removed in a popover, and a new one asks for its note', async () => {
+    const wrapper = await mounted({ text: 'Eins[^1] und zwei.\n\n[^1]: Erste Quelle\n', profile: 'basic' })
+    const number = wrapper.get('button[aria-label="Fußnote 1"]')
+    expect(number.text()).toBe('1')
+    await number.trigger('click')
+    await until(() => field() !== null)
+    expect(field()!.value).toBe('Erste Quelle')
+    expect(document.getElementById(field()!.getAttribute('aria-describedby')!)!.textContent).toBe('Eine Webadresse (https://…) wird ein Link.')
+    field()!.value = 'Siehe https://example.org'
+    field()!.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    field()!.closest('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await wait(350)
+    await wait(350)
+    expect(saved(wrapper)).toBe('Eins[^1] und zwei.\n\n[^1]: Siehe https://example.org\n')
+
+    // The toolbar adds one at the cursor; its field opens empty, and the note typed there is saved.
+    editorOf(wrapper).commands.setTextSelection(15)
+    await wrapper.get('button[aria-label="Fußnote"]').trigger('click')
+    await until(() => field() !== null && field()!.value === '')
+    field()!.value = 'Zweite'
+    field()!.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    field()!.closest('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await wait(350)
+    expect(saved(wrapper)).toBe('Eins[^1] und zwei[^2].\n\n[^1]: Siehe https://example.org\n[^2]: Zweite\n')
+
+    await wrapper.get('button[aria-label="Fußnote 1"]').trigger('click')
+    await until(() => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Fußnote entfernen'))
+    ;[...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Fußnote entfernen')!.click()
+    await wait(350)
+    expect(saved(wrapper)).toBe('Eins und zwei[^2].\n\n[^2]: Zweite\n')
+  })
+
+  // Wrong behaviour caught: opening a text whose file has an empty note pops a field open and moves the focus there.
+  test('a text with an empty note opens without opening the note', async () => {
+    const wrapper = await mounted({ text: 'Eins[^1].\n\n[^1]:\n', profile: 'basic' })
+    expect(wrapper.get('button[aria-label="Fußnote 1"]').text()).toBe('1')
+    await wait(100)
+    expect(field()).toBeNull()
   })
 })
