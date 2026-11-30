@@ -24,11 +24,11 @@ const config = defineSite({
 const news = collection({ untranslated: 'fallback', listing: { title: 'title' }, label: 'News', max: 10, order: 'manual', fields: { title: f.text('Titel') } })
 
 /** A site folder: ginko.config.ts (a plain module, so the test needs no imports), content/ and public/. */
-function siteWith(markdown: string, site: object = config) {
+function siteWith(markdown: string, site: object = config, front = '') {
   const root = mkdtempSync(join(tmpdir(), 'ginko-check-'))
   const files: Record<string, string> = {
     'ginko.config.ts': `export default ${JSON.stringify(site)}\n`,
-    'content/docs/einstieg.md':`---\ntitle: Einstieg\n---\n\n${markdown}\n`,
+    'content/docs/einstieg.md':`---\ntitle: Einstieg\n${front}---\n\n${markdown}\n`,
   }
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true })
@@ -132,6 +132,18 @@ describe('ginko check and links in content files', () => {
     ])
     expect(result).toMatchObject({ ok: false, error: { code: 'INVALID' } })
     expect(code).toBe(1)
+  })
+
+  // Wrong behaviour caught: a button target in a file (a `format: 'link'` text) names a missing page, and only a visitor finds out.
+  it('reports a broken link text and an unknown path of a file and exits 1', async () => {
+    const withButton = { ...config, bricks: { docs: { ...config.bricks.docs, fields: { ...config.bricks.docs.fields, button: f.text('Knopf', { format: 'link', optional: true }) } } } }
+    const broken = await runCheck(siteWith('Text.', withButton, 'button: $page.nope\n'))
+    expect(broken.lines.filter((l) => l.startsWith('content/'))).toEqual([expect.stringContaining('$page.nope')])
+    expect(broken.code).toBe(1)
+    expect((await runCheck(siteWith('Text.', withButton, 'button: $page.home\n'))).code).toBe(0)
+    const unknown = await runCheck(siteWith('Text.', withButton, 'button: /nirgends\n'))
+    expect(unknown.lines.filter((l) => l.startsWith('content/'))).toEqual([expect.stringContaining('/nirgends')])
+    expect(unknown.code).toBe(1)
   })
 
   // Wrong behaviour caught: the external-link check ignored the CLI's fetch and sent real requests from tests.

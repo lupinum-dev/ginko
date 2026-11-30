@@ -242,7 +242,8 @@ export function fromEditorDoc(doc: GinkoDocNode): Json[] {
       open = open.slice(0, common)
       for (let i = common; i < marks.length; i++) {
         const m = marks[i]!
-        const props = m.type === 'link' ? join({ ...((m.attrs?.props as Props) ?? {}) }, { href: m.attrs?.href, title: m.attrs?.title }) : { ...((m.attrs?.props as Props) ?? {}) }
+        // A link's address and title come first, as the parser gives them: `{target="_blank"}` after them stays the same tree.
+        const props = m.type === 'link' ? { ...join(undefined, { href: m.attrs?.href, title: m.attrs?.title }), ...((m.attrs?.props as Props) ?? {}) } : { ...((m.attrs?.props as Props) ?? {}) }
         const node: Tuple = [TAG_OF_MARK[m.type]!, props]
         ;(open.length ? open[open.length - 1]!.node : root).push(node as Json)
         open.push({ key: keys[i]!, node })

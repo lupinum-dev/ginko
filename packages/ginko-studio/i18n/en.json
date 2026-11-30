@@ -901,7 +901,8 @@
       "noPage": "No page found.",
       "apply": "Apply",
       "remove": "Remove link",
-      "refused": "Choose a page from the list, or enter a web address (https://…), an email address (mailto:) or a phone number (tel:)."
+      "refused": "Choose a page from the list, or enter a web address (https://…), an email address (mailto:) or a phone number (tel:).",
+      "newTab": "Open in a new tab"
     },
     "footnote": {
       "label": "Footnote",

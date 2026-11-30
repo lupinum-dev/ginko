@@ -22,6 +22,9 @@ const FEATURES: Case[] = [
   { name: 'inline code', profile: 'inline', text: 'Das ist `code` gesetzt' },
   { name: 'link', profile: 'inline', text: 'Siehe [Lupinum](https://lupinum.com) dort' },
   { name: 'link with title', profile: 'inline', text: 'Siehe [Lupinum](https://lupinum.com "Titel") dort' },
+  // Wrong behaviour caught: a link that opens in a new tab came back with its attributes in another order, so the text opened as Markdown.
+  { name: 'link that opens in a new tab', profile: 'inline', text: 'Siehe [Lupinum](https://lupinum.com){target="_blank" rel="noopener"} dort' },
+  { name: 'link with title that opens in a new tab', profile: 'inline', text: 'Siehe [Lupinum](https://lupinum.com "Titel"){target="_blank" rel="noopener"} dort' },
   { name: 'line break', profile: 'inline', text: 'Zeile eins\\\nZeile zwei' },
   { name: 'emoji', profile: 'inline', text: 'Super 🎉' },
   { name: 'nested marks keep their order', profile: 'inline', text: '***a*** und [**c**](/x) und `**d**`' },

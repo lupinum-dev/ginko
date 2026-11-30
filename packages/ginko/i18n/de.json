@@ -13,6 +13,7 @@
     "tooLong": "„{label}“ ist zu lang (höchstens {max} Zeichen).",
     "controlChars": "„{label}“ enthält unsichtbare Steuerzeichen.",
     "badFormat": "„{label}“ hat kein gültiges Format.",
+    "badLink": "„{label}“ muss mit / beginnen (eine Seite dieser Website) oder eine Adresse wie https://… sein.",
     "badSlug": "„{label}“ ist keine gültige Adresse.",
     "notNumber": "„{label}“ muss eine Zahl sein.",
     "outOfRange": "„{label}“ muss zwischen {min} und {max} liegen.",

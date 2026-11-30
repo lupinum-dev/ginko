@@ -13,6 +13,7 @@
     "tooLong": "« {label} » est trop long (au maximum {max} caractères).",
     "controlChars": "« {label} » contient des caractères de contrôle invisibles.",
     "badFormat": "« {label} » n’a pas un format valide.",
+    "badLink": "« {label} » doit commencer par / (une page de ce site) ou être une adresse comme https://…",
     "badSlug": "« {label} » n’est pas une adresse valide.",
     "notNumber": "« {label} » doit être un nombre.",
     "outOfRange": "« {label} » doit être compris entre {min} et {max}.",

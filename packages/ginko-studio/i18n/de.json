@@ -901,7 +901,8 @@
       "noPage": "Keine Seite gefunden.",
       "apply": "Übernehmen",
       "remove": "Link entfernen",
-      "refused": "Wähle eine Seite aus der Liste oder gib eine Webadresse (https://…), E-Mail (mailto:) oder Telefon (tel:) ein."
+      "refused": "Wähle eine Seite aus der Liste oder gib eine Webadresse (https://…), E-Mail (mailto:) oder Telefon (tel:) ein.",
+      "newTab": "In neuem Tab öffnen"
     },
     "footnote": {
       "label": "Fußnote",

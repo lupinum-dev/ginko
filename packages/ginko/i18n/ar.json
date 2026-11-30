@@ -13,6 +13,7 @@
     "tooLong": "«{label}» طويل جدًّا (الحد الأقصى {max, plural, zero {# حرف} one {حرف واحد} two {حرفان} few {# أحرف} many {# حرفًا} other {# حرف}}).",
     "controlChars": "يحتوي «{label}» على أحرف تحكّم غير مرئية.",
     "badFormat": "تنسيق «{label}» غير صالح.",
+    "badLink": "يجب أن يبدأ «{label}» بـ / (صفحة من هذا الموقع) أو أن يكون عنوانًا مثل https://…",
     "badSlug": "«{label}» ليس عنوانًا صالحًا.",
     "notNumber": "يجب أن يكون «{label}» رقمًا.",
     "outOfRange": "يجب أن تكون قيمة «{label}» بين {min} و{max}.",

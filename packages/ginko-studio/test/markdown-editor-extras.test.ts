@@ -298,6 +298,58 @@ describe('the link field', () => {
   })
 })
 
+describe('open a link in a new tab', () => {
+  const provide = { [EDITOR_LINK_TARGETS as symbol]: () => ({ pages: { kontakt: { de: '/kontakt' } }, routed: [], host: 'linde.example' }) }
+  const SELECTOR = 'input[placeholder="Seite suchen oder https://…"]'
+  async function openDialog(text: string, from: number, to: number) {
+    const wrapper = await mounted({ text, provide })
+    editorOf(wrapper).commands.setTextSelection({ from, to })
+    await wrapper.get('button[aria-label="Link"]').trigger('click')
+    await until(() => !!document.querySelector(SELECTOR))
+    return wrapper
+  }
+  const box = () => document.querySelector<HTMLElement>('[role="checkbox"]')!
+  const type = async (value: string) => {
+    const input = document.querySelector<HTMLInputElement>(SELECTOR)!
+    input.value = value
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+  }
+
+  // Wrong behaviour caught: a link to another website replaced the site in the visitor's tab, or a page of the site opened a second tab.
+  test.each([
+    ['another host', 'https://example.org/hecken', 'true'],
+    ['the site itself', 'https://www.linde.example/kontakt', 'false'],
+    ['a page of the site', '/kontakt', 'false'],
+    ['a mail address', 'mailto:hallo@example.org', 'false'],
+  ])('the box is ticked by itself for %s: %s', async (_name, address, checked) => {
+    await openDialog('Mehr dazu\n', 1, 10)
+    await type(address)
+    expect(box().getAttribute('aria-checked')).toBe(checked)
+  })
+
+  // Wrong behaviour caught: the box was shown, but the link in the text had no target, so it opened in the same tab.
+  test('a ticked box writes target="_blank" rel="noopener"; unticked, the link has neither', async () => {
+    const wrapper = await openDialog('Mehr dazu\n', 1, 10)
+    await type('https://example.org/hecken')
+    document.querySelector<HTMLButtonElement>('form button[type="submit"]')!.click()
+    await wait(350)
+    expect(wrapper.emitted('update:modelValue')!.at(-1)![0]).toMatch(/^\[Mehr dazu\]\(https:\/\/example\.org\/hecken\)\{[^}]*target="_blank"[^}]*\}/)
+    expect(wrapper.emitted('update:modelValue')!.at(-1)![0]).toMatch(/rel="noopener"/)
+  })
+
+  // Wrong behaviour caught: opening a link that opens in a new tab showed an empty box, and applying it again dropped its target.
+  test('an existing link shows its state, and the person can change it', async () => {
+    const wrapper = await openDialog('[Mehr dazu](https://example.org){target="_blank" rel="noopener nofollow"}\n', 2, 5)
+    expect(box().getAttribute('aria-checked')).toBe('true')
+    box().click()
+    await flushPromises()
+    document.querySelector<HTMLButtonElement>('form button[type="submit"]')!.click()
+    await wait(350)
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['[Mehr dazu](https://example.org){rel="nofollow"}\n'])
+  })
+})
+
 describe('the toolbar', () => {
   // Wrong behaviour caught: a picture could only be added from the block type list labelled "Text" or the "/" menu, so
   // people found no way to add one.
