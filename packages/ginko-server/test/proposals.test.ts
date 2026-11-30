@@ -829,9 +829,9 @@ describe('a request on the list row (checkpoint 4, R1 to R4)', () => {
     await s.t.run((ctx) => ctx.db.patch(s.frittaten, { state: 'draft', stopped }))
     const rows = await menuRows(s.as.owner)
     const askedAt = (await s.proposalRow(asked.proposal))!.createdAt
-    expect(rows.find((r) => r._id === s.saibling)?.requests).toEqual([{ id: asked.proposal, op: 'save', by: people.cook, at: askedAt }])
+    expect(rows.find((r) => r._id === s.saibling)?.requests).toEqual([{ id: asked.proposal, op: 'save', by: people.cook, at: askedAt, decide: true }])
     const frittaten = rows.find((r) => r._id === s.frittaten)
-    expect(frittaten).toMatchObject({ state: 'draft', stopped, requests: [{ id: publish, op: 'publish', by: people.cook, at: NOW }] })
+    expect(frittaten).toMatchObject({ state: 'draft', stopped, requests: [{ id: publish, op: 'publish', by: people.cook, at: NOW, decide: true }] })
     expect(rows.filter((r) => r.requests).map((r) => r._id).sort()).toEqual([s.saibling, s.frittaten].sort())
   })
 
@@ -857,5 +857,23 @@ describe('a request on the list row (checkpoint 4, R1 to R4)', () => {
     const askedAt = (await s.proposalRow(asked.proposal))!.createdAt
     const mine = { id: asked.proposal, op: 'save', by: people.cook, at: askedAt, mine: true }
     expect([(await menuRows(s.as.cook)).find((r) => r._id === s.saibling)?.requests, (await s.as.cook.query(api.entries.get, { site: 'restaurant', entry: s.saibling }))?.requests]).toEqual([[mine], [mine]])
+  })
+
+  // Slice 5 review R2. Wrong behaviour caught: a request an agent made through the owner's own key is hers to decide on
+  // the server (isOwnProposal) but reads as only "mine" in the Studio, so Today offers the draft for publishing beside
+  // the review row; or her own press reads as one to decide.
+  it('a request carries decide for the person who says yes to it: an agent through the own key, not the own press', async () => {
+    const s = await approvalSetup()
+    const viaAgent = await insertRequest(s, { brick: 'menu', entry: s.frittaten, status: 'open' })
+    const ownPress = await insertRequest(s, { brick: 'menu', entry: s.saibling, status: 'open' })
+    await s.t.run(async (ctx) => {
+      await ctx.db.patch(viaAgent, { author: people.owner, via: 'agent' })
+      await ctx.db.patch(ownPress, { author: people.owner })
+    })
+    const rows = await menuRows(s.as.owner)
+    expect([rows.find((r) => r._id === s.frittaten)?.requests, rows.find((r) => r._id === s.saibling)?.requests]).toEqual([
+      [{ id: viaAgent, op: 'publish', by: people.owner, at: NOW, mine: true, decide: true }],
+      [{ id: ownPress, op: 'publish', by: people.owner, at: NOW, mine: true }],
+    ])
   })
 })
