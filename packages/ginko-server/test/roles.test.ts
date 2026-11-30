@@ -317,7 +317,7 @@ describe('combined rows', () => {
 describe('assistant keys', () => {
   let rpcId = 0
   /** A task call through the agent door; true when it made a request. */
-  async function asks(s: Setup, key: string, args: Record<string, unknown> = { publish: true, entry: saibling(s), price: 14.5 }): Promise<boolean> {
+  async function asks(s: Setup, key: string, args: Record<string, unknown> = { publish: true, entry: 'menu/gebeizter-saibling', price: 14.5 }): Promise<boolean> {
     const response = await s.t.fetch('/mcp', {
       method: 'POST',
       headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
@@ -351,7 +351,7 @@ describe('assistant keys', () => {
     const draft = (await s.as.owner.mutation(api.entries.create, { ...SITE, opId: opId(), brick: 'menu', data: dish })).entry as Id<'entries'>
     const key = await s.as.cook.mutation(api.agent.createKey, { ...SITE, label: 'Claude Code' })
     await s.t.run((ctx) => ctx.db.patch(key.id, { review }))
-    expect(await asks(s, key.key, { entry: draft, price: 14.5 })).toBe(false)
+    expect(await asks(s, key.key, { entry: 'menu/neu', price: 14.5 })).toBe(false)
     expect((await s.t.run((ctx) => ctx.db.get(draft)))!.data).toMatchObject({ price: { amount: 1450 } })
   })
 })

@@ -7,6 +7,7 @@
     "keyNoLongerValid": "Cette clé n’est plus valide.",
     "entryIdMissing": "L’identifiant de l’entrée est manquant (voir ginko_read).",
     "entryNotFound": "Cette entrée n’existe pas.",
+    "noEntryWithId": "Aucune entrée `{id}`. L’id d’un brouillon suit son titre jusqu’à sa première publication ; cherchez-le.",
     "fieldMissing": "« {what} » est manquant.",
     "brickNotFoundSeeOverview": "Le bloc « {only} » n’existe pas. Les clés sont listées dans ginko_overview.",
     "unknownState": "État « {wanted} » inconnu.",

@@ -125,7 +125,7 @@ function fieldSchema(field: Field, ctx: ToolSchemaContext): JsonSchema | undefin
       ...(field.max !== undefined ? { maxItems: field.max } : {}),
     }
     case 'ref': {
-      const d = `${description} (ID of an entry in “${field.to}”)`
+      const d = `${description} (id of an entry in “${field.to}”: ${field.to}/<name>)`
       return field.multiple
         ? { type: 'array', description: d, items: { type: 'string' }, uniqueItems: true, ...(field.max !== undefined ? { maxItems: field.max } : {}) }
         : { type: 'string', description: d }

@@ -39,8 +39,8 @@ export const doorTools = (actor: Actor): TaskTool[] => taskTools(actor).filter((
 /** The tool description of a task: the labels are the site's own words (main language), the rest is for the model. */
 export function describeTask(brick: Brick, task: Task, main: string): string {
   const what = task.kind === 'create' ? 'Creates a new entry.'
-    : task.kind === 'remove' ? 'Removes an entry; its ID is in ginko_read.'
-    : 'pick' in task && task.pick ? 'Changes an entry; its ID is in ginko_read. Fields you leave out stay as they are.'
+    : task.kind === 'remove' ? 'Removes an entry; its id has the form <brick>/<name> (e.g. events/summer-party) and is in ginko_read.'
+    : 'pick' in task && task.pick ? 'Changes an entry; its id has the form <brick>/<name> (e.g. events/summer-party) and is in ginko_read. Fields you leave out stay as they are.'
     : 'Changes the brick. Fields you leave out stay as they are.'
   return `${labelOf(task.label, main, main)} (${labelOf(brick.label, main, main)}). ${what}`
 }
@@ -89,6 +89,9 @@ export const PUBLISH = {
 export const PROPOSE = { type: 'boolean', description: 'true: do not change anything now; show the change to the person as a proposal they approve.' } as const
 
 /** `request_id` on every write tool: a retry key of the assistant's choice (agent.call). With `mcp-` in front it is an op id, so at most 60 characters. */
+/** How the door names an entry (checkpoint 5, D1): the same id as the bundle. */
+const ENTRY_ID = 'Id of the entry as <brick>/<name>, e.g. events/summer-party (from ginko_read or ginko_search). The id of a draft follows its title until it is first published.'
+
 export const REQUEST_ID = {
   type: 'string', pattern: '^[A-Za-z0-9_-]{1,60}$',
   description: 'Optional. Send the same value when you retry this call, so it runs only once. Letters, digits, _ and -, at most 60.',
@@ -115,7 +118,7 @@ export function fixedTools(actor: Actor): ToolDef[] {
   const schema = actor.site.schema as Schema
   const main = schema.locales[0]!
   const foreign = schema.locales.slice(1)
-  const entry = { type: 'string', description: 'ID of the entry (from ginko_read or ginko_search)' }
+  const entry = { type: 'string', description: ENTRY_ID }
   const change = { type: 'string', description: 'ID of the change (from ginko_history)' }
   const tools: ToolDef[] = [
     {
@@ -126,7 +129,7 @@ export function fixedTools(actor: Actor): ToolDef[] {
     },
     {
       name: 'ginko_read',
-      description: 'Reads the published content of a brick as the website shows it. Collections include the entry IDs. Drafts and entries that ended (their end date passed) are not in it; ginko_search finds them. '
+      description: 'Reads the published content of a brick as the website shows it. Each entry of a collection carries its id, <brick>/<name>. Drafts and entries that ended (their end date passed) are not in it; ginko_search finds them. '
         + 'For another language, "fallback" lists the texts shown in the main language because their translation is missing; "stale" lists outdated translations, which the website still shows until they are translated again or confirmed. '
         + 'By default, an entry with its own page is left out of a language until its required texts are translated there; read the main language to find it.',
       inputSchema: object({ brick: { type: 'string', description: 'Key of the brick (from ginko_overview)' }, locale: { type: 'string', description: `Language; default is the main language (${main})` } }, ['brick']),
@@ -134,7 +137,7 @@ export function fixedTools(actor: Actor): ToolDef[] {
     },
     {
       name: 'ginko_search',
-      description: 'Searches the texts of all entries (drafts too) for words. Case does not matter; write umlauts as "ae", "oe", "ue". Returns ID, brick, label and a snippet.',
+      description: 'Searches the texts of all entries (drafts too) for words. Case does not matter; write umlauts as "ae", "oe", "ue". Returns the entry id (<brick>/<name>), brick, label and a snippet.',
       inputSchema: object({
         query: { type: 'string', description: 'Search words', minLength: 1, maxLength: 200 },
         brick: { type: 'string', description: 'Search only in this brick' },
@@ -246,10 +249,10 @@ export function builderTools(actor: Actor): ToolDef[] {
   const schema = actor.site.schema as Schema
   const main = schema.locales[0]!
   const brick = { type: 'string', description: 'Key of the brick (from ginko_overview)' }
-  const entry = { type: 'string', description: 'ID of the entry (from ginko_read or ginko_search). Leave it out for a single brick.' }
+  const entry = { type: 'string', description: `${ENTRY_ID} Leave it out for a single brick.` }
   const fields = { type: 'object', description: 'Field name → value in the form ginko_schema describes' }
   const values = `Values as ginko_schema describes them: texts in ${main} as plain text or Markdown, money in whole currency units (19.90), `
-    + 'dates as YYYY-MM-DD, references and files by ID, lists as a list of objects (a list replaces the whole list).'
+    + 'dates as YYYY-MM-DD, references by entry id (<brick>/<name>), files by ID, lists as a list of objects (a list replaces the whole list).'
   return [
     {
       name: 'ginko_schema',
