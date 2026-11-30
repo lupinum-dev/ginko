@@ -42,6 +42,7 @@ import { groupFields, type FieldGroup } from '../utils/groups'
 import { refDebounced, useElementSize, useMediaQuery } from '@vueuse/core'
 import { useBottomBar } from '../composables/useBottomBar'
 import { siteOrigin } from '../utils/origin'
+import { provideSiteIcons } from '../composables/useSiteIcons'
 import { provideSiteRefs } from '../composables/useSiteRefs'
 import { provideFactUses } from '../composables/useFacts'
 import { useCrumbs, usePanelBar } from '../composables/usePageHeader'
@@ -85,6 +86,7 @@ const { t, format, locale: uiLocale } = useI18n()
 const main = computed(() => props.schema.locales[0]!)
 // Ref fields list the entries of their target brick by title.
 provideSiteRefs(() => props.site.slug, () => props.schema, () => main.value)
+provideSiteIcons(() => props.site.slug)
 // Fact fields say which texts quote them (EntryFields).
 provideFactUses(() => props.site.slug, () => props.schema, () => props.brickKey)
 // A field an exception covers today says what the website shows instead, as in the task sheet (EntryFields, L11). The

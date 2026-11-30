@@ -18,6 +18,13 @@ export const GINKO_COMPONENTS_KEY = 'ginko:components'
 /** Provide/inject key of the current tree's table of contents (`inline-toc` reads it). A string for the same reason. */
 export const GINKO_TOC_KEY = 'ginko:toc'
 
+/**
+ * Provide/inject key of the icon drawings the site's bundles carry (`Bundle.icons`): a function from an icon value as
+ * stored (`leaf`, `lucide:leaf`) to its drawing, or undefined (`bundleIcon`). The site's Nuxt plugin provides it;
+ * `<GinkoIcon>` and the docs layer's icons read it. A string key, so an installed copy of `<GinkoIcon>` carries it.
+ */
+export const GINKO_ICONS_KEY = 'ginko:icons'
+
 export interface ComponentSlot { label: Label; profile?: MarkdownProfile }
 
 export interface ComponentDef<P extends Fields = Fields> {

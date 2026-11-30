@@ -1115,6 +1115,14 @@
       "search": "Buscar {target}…",
       "nothing": "No se encontró nada."
     },
+    "icon": {
+      "choose": "Elegir un icono",
+      "search": "Una palabra en inglés, por ejemplo book",
+      "count": "{count} iconos",
+      "firstOf": "Los primeros {limit} de {count}. Sigue escribiendo para acotar la selección.",
+      "nothing": "No se encontró ningún icono. Los nombres están en inglés, por ejemplo «book» o «heart».",
+      "none": "Sin icono"
+    },
     "confirmBlocker": "Confirma: ¿sigue todo correcto en {label}?",
     "list": {
       "up": "Subir {title}",

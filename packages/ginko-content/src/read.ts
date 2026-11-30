@@ -44,6 +44,8 @@ export interface ReadOptions {
   /** `text` keeps each Markdown field as its source text, the form the platform stores and the Studio edits
    * (`pnpm local:files-export`). Default `tree`: the parsed tree the site's bundle carries. */
   markdown?: 'tree' | 'text'
+  /** Whether the icon set has a name (validate()'s `icons`): without it, an icon text is checked only for its form. */
+  icons?: (name: string) => boolean
 }
 
 export interface ReadResult {
@@ -577,7 +579,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       const data = merge(brick.fields, views, { main, locales: schema.locales, entryId: id, prefix: '', prints, rels, errors: mergeErrors, where: [] })
       if (mergeErrors.length > 0) { errors.push(...mergeErrors); continue }
 
-      const result = await validate(schema, key, data, { mode: 'create', refs })
+      const result = await validate(schema, key, data, { mode: 'create', refs, ...(options.icons ? { icons: options.icons } : {}) })
       if (result.errors.length > 0) {
         for (const issue of result.errors) {
           const last = issue.path.split('.').pop()

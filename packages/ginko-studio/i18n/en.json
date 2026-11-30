@@ -1115,6 +1115,14 @@
       "search": "Search {target} …",
       "nothing": "Nothing found."
     },
+    "icon": {
+      "choose": "Choose an icon",
+      "search": "A word, for example book",
+      "count": "{count} icons",
+      "firstOf": "The first {limit} of {count}. Type more to narrow the choice.",
+      "nothing": "No icon found. Try another word, for example “book” or “heart”.",
+      "none": "No icon"
+    },
     "confirmBlocker": "Please confirm: are the {label} still correct?",
     "list": {
       "up": "Move {title} up",

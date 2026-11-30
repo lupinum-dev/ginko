@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // A text with `format: 'link'` in the entry form: a typed address, or a page of the site picked by its title.
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { computed } from 'vue'
 import { EDITOR_LINK_TARGETS } from '../app/components/editor/context.ts'
 import type { Field } from '@lupinum/ginko'
@@ -43,6 +43,27 @@ describe('a link target field', () => {
     await flushPromises()
     expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['$referenzen.k57gs'])
     expect(wrapper.get('input').element.value).toBe('Gesäuse Nationalpark')
+  })
+
+  // Wrong behaviour caught: a picked entry looked like typed text; the owner could not tell it is a page of "Referenzen".
+  test('a picked entry shows its area in the box; a typed text shows none', async () => {
+    const wrapper = mounted('$referenzen.k57gs')
+    await flushPromises()
+    const area = () => wrapper.get('input').element.parentElement!.querySelector('span')?.textContent
+    expect(area()).toBe('Referenzen')
+    await wrapper.get('input').setValue('/kontakt')
+    expect(area()).toBeUndefined()
+  })
+
+  // Wrong behaviour caught: as the last field on the screen, the box opened its list below the visible part.
+  test('the list opens in view', async () => {
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
+    const wrapper = mounted('')
+    await wrapper.get('input').setValue('gesause')
+    await flushPromises()
+    expect(scrolled).toHaveBeenCalledWith({ block: 'nearest' })
+    expect(scrolled.mock.contexts.at(-1)).toBe(wrapper.find('[data-slot="command-list"]').element)
+    scrolled.mockRestore()
   })
 
   // Wrong behaviour caught: a search left in the form kept its list open under the box while the owner worked elsewhere.

@@ -14,6 +14,7 @@
     "controlChars": "„{label}“ enthält unsichtbare Steuerzeichen.",
     "badFormat": "„{label}“ hat kein gültiges Format.",
     "badLink": "„{label}“ muss mit / beginnen (eine Seite dieser Website) oder eine Adresse wie https://… sein.",
+    "iconUnknown": "„{name}“ ist kein Icon. Wähle eines aus der Liste.",
     "badSlug": "„{label}“ ist keine gültige Adresse.",
     "notNumber": "„{label}“ muss eine Zahl sein.",
     "outOfRange": "„{label}“ muss zwischen {min} und {max} liegen.",
