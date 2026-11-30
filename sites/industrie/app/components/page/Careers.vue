@@ -17,7 +17,7 @@ head(() => t('careers'), 'careers')
     <p class="page-intro">{{ t('careersIntro') }}</p>
     <div class="page-body">
       <div v-if="jobs.items.length" class="jobs">
-        <details v-for="j in jobs.items" :key="j.id" class="job" data-test="job">
+        <details v-for="j in jobs.items" :key="j.id" v-ginko="j" class="job" data-test="job">
           <summary>
             <span class="title" :lang="langOf(j, 'title')">{{ j.data.title }}</span>
             <span class="kind">{{ labels.kinds[j.data.kind] ?? j.data.kind }}</span>
@@ -35,7 +35,7 @@ head(() => t('careers'), 'careers')
           </div>
         </details>
       </div>
-      <p v-else class="empty">{{ t('noJobs') }} <a :href="`mailto:${company.data.email}`">{{ company.data.email }}</a>.</p>
+      <p v-else v-ginko="company" class="empty">{{ t('noJobs') }} <a :href="`mailto:${company.data.email}`">{{ company.data.email }}</a>.</p>
     </div>
   </div>
 </template>

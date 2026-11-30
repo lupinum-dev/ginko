@@ -10,7 +10,7 @@ defineProps<{ contact: Contact }>()
 </script>
 
 <template>
-  <article class="card" data-test="contact">
+  <article v-ginko="contact" class="card" data-test="contact">
     <img v-if="contact.data.photo && safeHref(contact.data.photo.url)" class="avatar" :src="safeHref(contact.data.photo.url)" :alt="contact.data.photo.alt" :lang="langOf(contact, 'photo.alt')" width="56" height="56" loading="lazy">
     <span v-else class="avatar initials" aria-hidden="true">{{ initials(contact.data.name) }}</span>
     <div class="text">

@@ -19,16 +19,16 @@ const state = computed(() => todayState(hours.value as unknown as HoursItem, tod
   <div class="board">
     <div class="today">
       <p class="date mono">{{ format.date(today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) }}</p>
-      <p v-if="state.kind === 'open'" class="status" data-test="status">
+      <p v-if="state.kind === 'open'" v-ginko="hours" class="status" data-test="status">
         <span class="label">{{ t('openToday') }}</span>
         <span class="times mono">{{ state.times }}</span>
       </p>
-      <p v-else class="status" data-test="status">
+      <p v-else v-ginko="hours" class="status" data-test="status">
         <span class="label">{{ state.kind === 'weekend' ? t('weekend') : t('closedToday') }}</span>
         <span v-if="state.kind === 'closed' && state.reason" class="reason" data-test="note" :lang="state.field ? langOf(hours, state.field) : mainLocale">{{ state.reason }}</span>
       </p>
     </div>
-    <address class="address">
+    <address v-ginko="company" class="address">
       <span>{{ company.data.street }}</span>
       <span>{{ company.data.city }}</span>
       <a :href="telHref(company.data.phone)" class="mono">{{ company.data.phone }}</a>

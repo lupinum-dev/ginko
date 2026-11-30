@@ -15,7 +15,7 @@ const sheet = computed(() => (data.value.datasheet && safeHref(data.value.datash
 </script>
 
 <template>
-  <article class="wrap product">
+  <article v-ginko="product" class="wrap product">
     <NuxtLink :to="path('products')" class="back">← {{ t('products') }}</NuxtLink>
     <h1 class="page-title" :lang="langOf(product, 'name')">{{ data.name }}</h1>
     <p class="lede summary" :lang="langOf(product, 'summary')">{{ data.summary }}</p>

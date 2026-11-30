@@ -15,7 +15,7 @@ const items = computed(() => (props.limit ? events.value.items.slice(0, props.li
       <tr><th scope="col">{{ t('period') }}</th><th scope="col">{{ t('fair') }}</th><th scope="col">{{ t('place') }}</th><th scope="col">{{ t('booth') }}</th></tr>
     </thead>
     <tbody>
-      <tr v-for="e in items" :key="e.id" data-test="event">
+      <tr v-for="e in items" :key="e.id" v-ginko="e" data-test="event">
         <td class="mono when">{{ format.range(e.data.when.from, e.data.when.to) }}</td>
         <th scope="row" class="fair" :lang="langOf(e, 'title')">{{ e.data.title }}</th>
         <td class="place">{{ e.data.location }}</td>

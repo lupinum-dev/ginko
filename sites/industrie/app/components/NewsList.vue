@@ -19,7 +19,7 @@ const { data: excerpts } = await useAsyncData(
 
 <template>
   <ol v-if="items.length" class="news">
-    <li v-for="n in items" :key="n.id" class="item" data-test="news">
+    <li v-for="n in items" :key="n.id" v-ginko="n" class="item" data-test="news">
       <p class="date mono">{{ format.date(n.data.date) }}</p>
       <div class="text">
         <h3 :lang="langOf(n, 'title')"><NuxtLink :to="n.url">{{ n.data.title }}</NuxtLink></h3>

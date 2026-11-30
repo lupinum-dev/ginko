@@ -14,7 +14,7 @@ head(() => t('certificates'), 'certificates')
     <h1 class="page-title">{{ t('certificates') }}</h1>
     <div class="page-body">
       <ul v-if="certificates.items.length" class="certs">
-        <li v-for="c in certificates.items" :key="c.id" class="cert" data-test="certificate">
+        <li v-for="c in certificates.items" :key="c.id" v-ginko="c" class="cert" data-test="certificate">
           <h2>{{ c.data.title }}</h2>
           <p class="until mono">{{ t('validUntil') }} {{ format.date(c.data.validUntil) }}</p>
           <p><span class="chip" :class="certStatus(c.data.validUntil, today)" data-test="status">{{ labels.certStatus[certStatus(c.data.validUntil, today)] }}</span></p>

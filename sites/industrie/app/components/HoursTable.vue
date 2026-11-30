@@ -14,7 +14,7 @@ const todayKey = computed(() => weekdayOf(today.value))
 </script>
 
 <template>
-  <div class="hours">
+  <div v-ginko="hours" class="hours">
     <table class="rules">
       <caption class="sr">{{ t('receptionHours') }}</caption>
       <tbody>

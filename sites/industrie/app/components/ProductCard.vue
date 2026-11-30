@@ -12,7 +12,7 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <article class="card">
+  <article v-ginko="product" class="card">
     <h3 :lang="langOf(product, 'name')"><NuxtLink :to="product.url">{{ product.data.name }}</NuxtLink></h3>
     <p class="summary" :lang="langOf(product, 'summary')">{{ product.data.summary }}</p>
     <dl v-if="product.data.specs.length" class="specs mono">
