@@ -195,6 +195,18 @@ describe('changes.recent (Today, "Seit gestern")', () => {
     expect([rows.some((r) => r.kind === kind), more]).toEqual([shown, false])
   })
 
+  // Review R6. Wrong behaviour caught: an online entry that was removed and then deleted for good reads as a draft, so
+  // its removal (which took it off the website) drops out of "Seit gestern" while its publish row still shows.
+  it('the removal of an online entry stays after the entry is deleted for good', async () => {
+    const s = await setup()
+    const since = Date.now() - 1
+    const entry = (await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'menu', data: { category: 'starters', name: { de: 'Neu' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' }, publish: {} })).entry
+    const { lifeRev } = (await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry, lifeRev: 1 })) as { lifeRev: number }
+    await s.as.owner.mutation(api.entries.purge, { site: 'restaurant', opId: opId(), entry, lifeRev })
+    const { rows } = await s.as.cook.query(api.changes.recent, { site: 'restaurant', since, limit: 5, notMine: true })
+    expect(rows.filter((r) => r.entry === entry).map((r) => r.kind)).toEqual(['remove', 'create'])
+  })
+
   // Review R3. Wrong behaviour caught: many saves of a long text today fill the page's byte budget before yesterday is
   // reached, and Today says "nothing happened since yesterday" though the page never looked there.
   it('a page cut by its byte budget before `since` says there is more', async () => {

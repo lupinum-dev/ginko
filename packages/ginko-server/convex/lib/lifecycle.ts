@@ -74,8 +74,11 @@ export async function softRemove(ctx: MutationCtx, c: Counters, entry: Doc<'entr
   c.trashBytes += entry.bytes
   c.treeBytes -= entry.treeBytes ?? 0
   if (entry.state !== 'draft') c.contentRev += 1
+  // The row says that the entry was online (`online` in its message, review R6): once the entry is deleted for good,
+  // its state can no longer tell "Seit gestern" that this removal took it off the website.
+  const online = entry.state !== 'draft' ? { msg: { ...history.msg, params: { ...history.msg.params, online: true } } } : {}
   await ctx.db.insert('changes', {
-    site: entry.site, entry: entry._id, brick: entry.brick, ...by, opId, kind: 'remove', ...history,
+    site: entry.site, entry: entry._id, brick: entry.brick, ...by, opId, kind: 'remove', ...history, ...online,
     entryRev: entry.rev + 1, contentRev: c.contentRev, at,
   })
   // One line for the planned changes and one for those that held (round M3: a running one is no planned one).

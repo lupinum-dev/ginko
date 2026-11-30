@@ -146,7 +146,12 @@ function shownBy(row: Doc<'changes'>, after: Life): { shown: boolean; before: Li
   switch (row.kind) {
     case 'publish': return { shown: true, before: { draft: true, removed: false } }
     case 'unpublish': return { shown: key === 'history.unpublished', before: { draft: key !== 'history.unpublished', removed: false } }
-    case 'remove': return { shown: !after.draft, before: { ...after, removed: false } }
+    // A removal written since review R6 says whether the entry was online; an older one is read from the entry.
+    case 'remove': {
+      const online = row.msg?.params?.online
+      const draft = typeof online === 'boolean' ? !online : after.draft
+      return { shown: !draft, before: { draft, removed: false } }
+    }
     // A restore that found the entry invalid or with a broken link made it a draft; it was online before its removal.
     case 'restore': return { shown: key === 'history.restored' && online, before: { draft: key === 'history.restored' ? after.draft : false, removed: true } }
     case 'save': case 'undo': case 'confirm': case 'place': case 'reorder': case 'create': return { shown: online, before: after }
