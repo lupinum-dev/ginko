@@ -15,7 +15,10 @@ export interface BrickState {
   line: TodayLine | null
   /** The section needs doing: its status is due, or its running period has no entry (`repeats`). */
   due: boolean
-  /** Only the running period's missing entry makes it due: the status line itself is not (`repeats`). */
+}
+
+/** A `BrickState` that also says whether only the running period's missing entry makes it due (`repeats`), not its status line. */
+export interface BrickStateWhy extends BrickState {
   onlyPeriodMissing: boolean
 }
 
@@ -25,6 +28,11 @@ export interface BrickState {
  * the requests of others.
  */
 export async function statesOf(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, keys: readonly string[], today: string, own?: string, decider?: string): Promise<BrickState[]> {
+  return (await statesWhy(ctx, site, keys, today, own, decider)).map(({ onlyPeriodMissing: _, ...state }) => state)
+}
+
+/** `statesOf` with the reason a `repeats` brick is due, for the reminder mail. */
+export async function statesWhy(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, keys: readonly string[], today: string, own?: string, decider?: string): Promise<BrickStateWhy[]> {
   const schema = site.schema as Schema
   const cache = new Map<string, Doc<'entries'>[]>()
   const rowsOf = async (key: string) => {
@@ -35,7 +43,7 @@ export async function statesOf(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, ke
     }
     return rows
   }
-  const out: BrickState[] = []
+  const out: BrickStateWhy[] = []
   for (const key of keys) {
     const brick = Object.hasOwn(schema.bricks, key) ? schema.bricks[key]! : undefined
     if (!brick || brick.retired) continue

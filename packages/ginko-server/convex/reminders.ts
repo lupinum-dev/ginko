@@ -11,7 +11,7 @@ import { internalMutation, type MutationCtx } from './_generated/server'
 import { localeOfUser, t } from './lib/i18n'
 import { periodStartOf, repeatsOf } from './lib/periods'
 import { isReminded, reminderBricks } from './lib/reminders'
-import { requestWaits, statesOf, statusText } from './lib/status'
+import { requestWaits, statesWhy, statusText } from './lib/status'
 import { mailAvailable, queueMail, siteOrigin } from './mail'
 
 const REMIND_HOUR = 17
@@ -88,7 +88,7 @@ async function remindSite(ctx: MutationCtx, site: Doc<'sites'>, schema: Schema, 
     return rowCache.get(key)!
   }
   // Status lines are asked for the coming week's first day.
-  const states = new Map((await statesOf(ctx, site, bricks.map((b) => b.key), coming)).map((s) => [s.brick, s]))
+  const states = new Map((await statesWhy(ctx, site, bricks.map((b) => b.key), coming)).map((s) => [s.brick, s]))
   // What is due now, per brick: the words of its mail line in a reader's language, and the week its `reminders` row names.
   const due: { key: string; refs: string[]; week: string; /** The period the item is about, when the missing period is why it is due (a request for it can then stop the mail). */ period?: string; line: (locale: string) => string }[] = []
   for (const { key, start } of when.periods) {
