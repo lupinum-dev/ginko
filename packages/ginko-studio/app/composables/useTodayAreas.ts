@@ -3,7 +3,7 @@
 // proposals, timed rows) as one `View`, "Wartet auf dich" and the verdict line.
 // The sheets and the writes stay on the page. Generic: nothing here knows the restaurant.
 import type { Brick, CollectionBrick, Json } from '@lupinum/ginko'
-import { dayStartIn, nextPeriod, runningPeriod, shownUntil, type TodayLine } from '@lupinum/ginko/internal'
+import { dayStartIn, nextPeriod, putsOnline, runningPeriod, shownUntil, type TodayLine } from '@lupinum/ginko/internal'
 import { api } from '#convex/api'
 import type { Entry } from './useSiteData'
 import { allAccess } from './useAll'
@@ -286,7 +286,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
       // This week: online, or entered as a draft (planned or not) that is not online yet (P-9); for an owner or admin, a
       // draft that someone else asked to publish waits for their yes (slice 5, F1: it is not due then).
       const now = entryOf(runningPeriod(repeats, schema.week, s.today.value))
-      const waitsForYou = s.isManager.value && !!now?.requests?.some((r) => !r.mine)
+      const waitsForYou = s.isManager.value && !!now?.requests?.some((r) => !r.mine && putsOnline(r.op))
       const parts = [t(!now ? 'period.thisMissing' : now.state !== 'draft' ? 'period.thisOnline' : waitsForYou ? 'period.thisWaitsYou' : 'period.thisNotOnline')]
       // Next week: entered when it is online or planned to go online by its first day; else a draft (P-9).
       const next = nextPeriod(repeats, schema.week, s.today.value)
