@@ -240,7 +240,10 @@ describe('restore from the trash (D109)', () => {
       })
     }
     const before = (await s.t.run((ctx) => ctx.db.get(s.site)))!.contentRev
-    await s.as.owner.mutation(api.entries.restore, { site: 'restaurant', opId: opId(), entry: a.entry, lifeRev: 2 })
+    const restored = await s.as.owner.mutation(api.entries.restore, { site: 'restaurant', opId: opId(), entry: a.entry, lifeRev: 2 })
+    // The answer says what the entry came back as, for the Studio's words ("Wiederhergestellt als Entwurf."). A removal
+    // takes the plan away, so nothing comes back planned.
+    expect(restored).toMatchObject({ state: state ?? 'live', publishAt: null })
     const row = (await s.t.run((ctx) => ctx.db.get(a.entry)))!
     const changes = await s.t.run((ctx) => ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', a.entry)).collect())
     const site = (await s.t.run((ctx) => ctx.db.get(s.site)))!
