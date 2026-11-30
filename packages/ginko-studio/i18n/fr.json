@@ -1107,6 +1107,14 @@
       "search": "Rechercher {target}…",
       "nothing": "Aucun résultat."
     },
+    "icon": {
+      "choose": "Choisir une icône",
+      "search": "Un mot anglais, par exemple book",
+      "count": "{count} icônes",
+      "firstOf": "Les {limit} premières sur {count}. Continuez à taper pour réduire le choix.",
+      "nothing": "Aucune icône trouvée. Les noms sont en anglais, par exemple « book » ou « heart ».",
+      "none": "Aucune icône"
+    },
     "confirmBlocker": "Confirmez : les informations « {label} » sont-elles toujours correctes ?",
     "list": {
       "up": "Monter {title}",

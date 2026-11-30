@@ -1107,6 +1107,14 @@
       "search": "{target} suchen …",
       "nothing": "Nichts gefunden."
     },
+    "icon": {
+      "choose": "Icon wählen",
+      "search": "Englisches Wort, zum Beispiel book",
+      "count": "{count} Icons",
+      "firstOf": "Die ersten {limit} von {count}. Tippe weiter, um die Auswahl kleiner zu machen.",
+      "nothing": "Kein Icon gefunden. Die Namen sind englisch, zum Beispiel „book“ oder „heart“.",
+      "none": "Kein Icon"
+    },
     "confirmBlocker": "Bitte bestätige: Sind die {label} noch richtig?",
     "list": {
       "up": "{title} nach oben",
