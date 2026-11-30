@@ -9,7 +9,7 @@ import type { Id } from '../convex/_generated/dataModel'
 import { bundleOf } from '../convex/bundle'
 import { splitParts } from '../convex/lib/trees'
 import { tick } from './clock'
-import { errorOf, kitchen, opId, setRoles, setup } from './setup'
+import { bundleId, errorOf, kitchen, opId, setRoles, setup } from './setup'
 
 type Setup = Awaited<ReturnType<typeof setup>>
 
@@ -44,7 +44,8 @@ describe('entries.changeSlug', () => {
     const change = (who: 'owner' | 'cook', id: string, slug: string) => s.as[who].mutation(api.entries.changeSlug, { site: 'restaurant', opId: opId(), entry: id, locale: 'de', slug })
     const item = async (id: string) => {
       const bundle = (await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json()) as { bricks: { blog: { items: { id: string; urls?: Record<string, string>; oldUrls?: Record<string, string[]> }[] } } }
-      return bundle.bricks.blog.items.find((i) => i.id === id)!
+      const bundled = await bundleId(s, id)
+      return bundle.bricks.blog.items.find((i) => i.id === bundled)!
     }
     const before = (await item(entry)).urls!.de!
     expect((await errorOf(change('cook', entry, 'anders'))).code).toBe('FORBIDDEN')
@@ -84,7 +85,8 @@ describe('GET /bundle/<site>', () => {
     expect(response.status).toBe(200)
     const bundle = (await response.json()) as Bundle
     expect(bundle.locale).toBe('en')
-    const item = bundle.bricks.menu!.items!.find((i) => i.id === entries['menu-schnitzel'])!
+    const schnitzel = await bundleId({ t }, entries['menu-schnitzel']!)
+    const item = bundle.bricks.menu!.items!.find((i) => i.id === schnitzel)!
     const name = (corpus.menu as { id: string; data: { name: { en: string } } }[]).find((r) => r.id === 'menu-schnitzel')!.data.name
     expect(item.data.name).toBe(name.en)
     expect(item.fallback).not.toContain('name')
@@ -154,7 +156,8 @@ describe('GET /bundle/<site>', () => {
     expect(docs.length).toBeGreaterThan(3)
     expect(Math.max(...docs.map((doc) => byteSize(doc)))).toBeLessThan(1_048_576)
     const bundle = await s.t.run(async (ctx) => bundleOf(ctx, (await ctx.db.get(s.site))!, 'de'))
-    expect(JSON.stringify(bundle.bricks.blog!.items!.find((item) => item.id === entry)!.data.body)).toContain('Schluss')
+    const id = await bundleId(s, entry)
+    expect(JSON.stringify(bundle.bricks.blog!.items!.find((item) => item.id === id)!.data.body)).toContain('Schluss')
   }, 60_000)
 
   // Wrong behaviour caught: a part boundary splits an emoji, and Convex refuses the lone surrogate.
@@ -210,7 +213,8 @@ describe('GET /bundle/<site>', () => {
     vi.setSystemTime(NOW + 366 * DAY)
     await s.t.run(async (ctx) => { for (const change of await ctx.db.query('changes').collect()) await ctx.db.delete(change._id) })
     const bundle = await s.t.run(async (ctx) => bundleOf(ctx, (await ctx.db.get(s.site))!, 'de'))
-    expect(bundle.bricks.menu!.items!.find((item) => item.id === entry)!.updatedAt).toBe('2026-10-08T11:00:00.000Z')
+    const id = await bundleId(s, entry)
+    expect(bundle.bricks.menu!.items!.find((item) => item.id === id)!.updatedAt).toBe('2026-10-08T11:00:00.000Z')
   })
 
   // Wrong behaviour caught: a bundle stamped with the clock makes every ISR revalidation of a site page a billed write.
@@ -250,8 +254,9 @@ describe('GET /bundle/<site>', () => {
     await t.run((ctx) => ctx.db.patch(entries.weinabend!, { deletedAt: Date.now() }))
     const bundle = (await (await t.fetch('/bundle/restaurant?format=3&locale=de')).json()) as Bundle
     const ids = bundle.bricks.events!.items!.map((i) => i.id)
-    expect(ids).not.toContain(entries.weinabend)
-    expect(ids).toContain(entries.martinigans)
+    // A deleted entry keeps its name (unique among all rows, the trash included).
+    expect(ids).not.toContain(await bundleId({ t }, entries.weinabend!))
+    expect(ids).toContain(await bundleId({ t }, entries.martinigans!))
   })
 
   it('a stranger who uses up the limit does not block the site, which sends its refresh token', async () => {

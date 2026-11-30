@@ -6,7 +6,7 @@ import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { ConvexError } from 'convex/values'
 import { writeStop } from '../convex/lib/stopped'
-import { errorOf, kitchen, opId, people, setRoles, setup, upload } from './setup'
+import { bundleId, errorOf, kitchen, opId, people, setRoles, setup, upload } from './setup'
 
 // Mail is the one thing mocked besides the clock: the outbox records it.
 const NOW = Date.parse('2026-10-08T10:00:00Z')
@@ -41,7 +41,8 @@ async function datedSetup(opts: { withYes?: boolean } = {}) {
   const contentRev = async () => (await s.t.run((ctx) => ctx.db.get(s.site)))!.contentRev
   const item = async (entry: Id<'entries'>): Promise<Item> => {
     const bundle = await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json() as { bricks: { menu: { items: Item[] } } }
-    return bundle.bricks.menu.items.find((i) => i.id === entry)!
+    const id = await bundleId(s, entry)
+    return bundle.bricks.menu.items.find((i) => i.id === id)!
   }
   const bundleText = async () => (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).text()
   /** The owner plans a price (cents) of the saibling from a day. */

@@ -321,6 +321,17 @@ Rules for a new migration:
   Remove the two page files and this entry together.
 - **Tracking issue:** none yet.
 
+## An entry without a name keeps its Convex id in the bundle and at the door (checkpoint 5, D1)
+
+- **Why:** a bundle and the assistant's door name an entry `<brick>/<name>` (D1). `entries.name` is optional until the
+  upgrade of checkpoint 6 writes one for every stored entry, so an entry without one is named by its Convex id.
+- **Introduced:** 30 November 2026 (checkpoint 5, D1).
+- **Compatibility code:** `convex/lib/content.ts` `bundleIdOf` (the Convex id when `name` is absent) and
+  `convex/lib/access.ts` `entryByBundleId` (takes a Convex id only for a collection entry without a name).
+- **Removal condition:** the upgrade of checkpoint 6 ran and `entries.name` is required. Remove both fallbacks and
+  this entry together.
+- **Tracking issue:** none yet.
+
 ## Nuxt 5 nightly: two extra packages in the pack check (`scripts/check-pack.ts` `useTarballs`)
 
 - **Why:** `pnpm check:pack --nuxt5` (CI job `nuxt5`) proves that the released packages build on a Nuxt 5 nightly. The

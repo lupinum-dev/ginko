@@ -4,7 +4,7 @@ import { api, internal } from '../convex/_generated/api'
 import type { Schema } from '@lupinum/ginko/internal'
 import type { Id } from '../convex/_generated/dataModel'
 import { suggest } from '../convex/lib/agentTools'
-import { errorOf, firstPage, opId, setRoles, setup, upload, withFacts } from './setup'
+import { bundleId, errorOf, firstPage, opId, setRoles, setup, upload, withFacts } from './setup'
 
 type Setup = Awaited<ReturnType<typeof setup>>
 type ToolAnswer = { content: { type: 'text'; text: string }[]; isError: boolean }
@@ -319,20 +319,21 @@ describe('agent door: tool catalog', () => {
     const s = await setup()
     const key = await keyOf(s, 'owner')
     const entry = s.entries['menu-schnitzel']!
+    const id = await bundleId(s, entry)
     await call(s, key, 'ginko_translate', { publish: true, entry, locale: 'en', fields: { name: 'Veal schnitzel' } })
-    expect((await call(s, key, 'ginko_read', { brick: 'menu', locale: 'en' })).data.stale?.[entry]).toBeUndefined()
+    expect((await call(s, key, 'ginko_read', { brick: 'menu', locale: 'en' })).data.stale?.[id]).toBeUndefined()
     await saveOwner(s, entry, { name: { de: 'Schnitzel Wiener Art', en: 'Veal schnitzel' } }, 2)
     const read = await call(s, key, 'ginko_read', { brick: 'menu', locale: 'en' })
-    expect(read.data.stale[entry]).toEqual(['name'])
-    const item = read.data.items.find((i: { id: string }) => i.id === entry)
+    expect(read.data.stale[id]).toEqual(['name'])
+    const item = read.data.items.find((i: { id: string }) => i.id === id)
     expect([item.data.name, item.fallback]).toEqual(['Veal schnitzel', []])
 
     // Taken back to a draft, it is off the website: neither its item nor its outdated text is reported.
     const lifeRev = (await s.t.run((ctx) => ctx.db.get(entry)))!.lifeRev
     await s.as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry, lifeRev })
     const drafted = await call(s, key, 'ginko_read', { brick: 'menu', locale: 'en' })
-    expect(drafted.data.items.map((i: { id: string }) => i.id)).not.toContain(entry)
-    expect(drafted.data.stale?.[entry]).toBeUndefined()
+    expect(drafted.data.items.map((i: { id: string }) => i.id)).not.toContain(id)
+    expect(drafted.data.stale?.[id]).toBeUndefined()
   })
 
   // Wrong behaviour caught: an answer limit below the entry limit, so the assistant cannot read an entry the Studio saved.
@@ -358,7 +359,7 @@ describe('agent door: tool catalog', () => {
     expect(done.isError).toBe(false)
     expect(await entryRow(s, done.data.entry)).toMatchObject({ state: 'draft', data: { title: { de: 'Erntedank' } } })
     const bundle = await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json() as { bricks: { events: { items: { id: string }[] } } }
-    expect(bundle.bricks.events.items.map((i) => i.id)).not.toContain(done.data.entry)
+    expect(bundle.bricks.events.items.map((i) => i.id)).not.toContain(await bundleId(s, done.data.entry))
   })
 
   // Wrong behaviour caught (D116): an assistant creates or changes a half-filled draft and tells the person it is done,
@@ -406,6 +407,24 @@ describe('agent door: tool catalog', () => {
       { entry: legal, brick: 'legal', field: 'privacy', link: 'javascript:void', severity: 'error' },
     ])
     expect((await call(s, key, 'ginko_check_links', { brick: 'menu' })).data).toEqual([])
+  })
+
+  // Wrong behaviour caught: an issue names the first entry of its brick instead of the one that holds the link (D1:
+  // the bundle names entries by `<brick>/<name>`, which is no Convex id).
+  it('ginko_check_links names the collection entry that holds the broken link, not the first of its brick', async () => {
+    const s = await setup()
+    const key = await keyOf(s, 'owner')
+    const second = s.entries.martinigans!
+    await s.t.run(async (ctx) => {
+      const site = (await ctx.db.get(s.site))!
+      const schema = site.schema as Schema
+      const story = schema.bricks.legal!.fields.imprint!
+      await ctx.db.patch(s.site, { schema: { ...schema, bricks: { ...schema.bricks, events: { ...schema.bricks.events!, fields: { ...schema.bricks.events!.fields, story } } } } })
+      const row = (await ctx.db.get(second))!
+      await ctx.db.patch(second, { data: { ...row.data, story: { de: 'Siehe [Anfahrt](/gibt-es-nicht).' } } })
+    })
+    const links = (await call(s, key, 'ginko_check_links', { brick: 'events' })).data
+    expect(links).toMatchObject([{ entry: second, brick: 'events', field: 'story', link: '/gibt-es-nicht', severity: 'error' }])
   })
 
   it('with review on, ginko_revert becomes a proposal and the overview says so', async () => {

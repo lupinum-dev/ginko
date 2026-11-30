@@ -7,7 +7,7 @@ import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { OPEN_BYTES, OPEN_MAX, proposalBytes } from '../convex/lib/policy'
 import { tick } from './clock'
-import { approveSeen, errorOf, firstPage, kitchen, opId, people, setRoles, setup } from './setup'
+import { bundleId, approveSeen, errorOf, firstPage, kitchen, opId, people, setRoles, setup } from './setup'
 
 const NOW = Date.parse('2026-10-08T10:00:00Z')
 const MINUTE = 60 * 1000
@@ -41,7 +41,8 @@ async function approvalSetup(opts: { withYes?: boolean; transactionLimits?: bool
   }
   const bundlePrice = async (entry: Id<'entries'>) => {
     const bundle = await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json() as { bricks: { menu: { items: { id: string; data: { price: { amount: number } } }[] } } }
-    return bundle.bricks.menu.items.find((i) => i.id === entry)?.data.price.amount
+    const id = await bundleId(s, entry)
+    return bundle.bricks.menu.items.find((i) => i.id === id)?.data.price.amount
   }
   return { ...s, saibling, frittaten, cookPrice, ownerPrice, row, proposalRow, rows, advanceTo, bundlePrice }
 }

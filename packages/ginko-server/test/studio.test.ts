@@ -6,7 +6,7 @@ import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { historyText } from '../convex/lib/history'
 import { tick } from './clock'
-import { errorOf, firstPage, kitchen, opId, people, setRoles, setup, upload } from './setup'
+import { bundleId, errorOf, firstPage, kitchen, opId, people, setRoles, setup, upload } from './setup'
 
 const NOW = Date.parse('2026-10-08T10:00:00Z')
 const DAY = 24 * 60 * 60 * 1000
@@ -392,7 +392,8 @@ describe('sites.translationStatus', () => {
       // An entry that ended is in the list but not in the bundle (D111); the site does not show it.
       const ended = new Set((await s.t.run((ctx) => ctx.db.query('entries').collect()))
         .filter((e) => e.brick === brick.brick && !shownOn(schema.bricks[brick.brick]!, e.data, '2026-10-08', schema.week)).map((e) => e._id as string))
-      const missing = new Map(rows.filter((row) => !ended.has(row._id as string)).map((row) => [row._id as string, row.gaps.reduce((sum, g) => sum + g.missing, 0)]))
+      // The bundle names an entry by its bundle id, the list by its Convex id.
+      const missing = new Map(await Promise.all(rows.filter((row) => !ended.has(row._id as string)).map(async (row) => [await bundleId(s, row._id), row.gaps.reduce((sum, g) => sum + g.missing, 0)] as const)))
       expect([...missing].filter(([, count]) => count).map(([id]) => id).sort(), brick.brick).toEqual(withFallback.map((i) => i.id).sort())
       for (const item of withFallback) expect(missing.get(item.id), `${brick.brick} ${item.id}`).toBe(item.fallback.length)
       // The status counts what the site shows, as the bundle does.

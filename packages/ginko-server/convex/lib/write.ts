@@ -8,7 +8,7 @@ import type { MutationCtx, QueryCtx } from '../_generated/server'
 import { bundleOf, type NewItem } from '../bundle'
 import { byOf, fail, type Actor } from './access'
 import { hasIcon } from './icons'
-import { fileIdsOf, refIdsIn, treesOf, usesOf, type Data, type IsUploadId, type Prints, type Use } from './content'
+import { bundleIdOf, fileIdsOf, refIdsIn, treesOf, usesOf, type Data, type IsUploadId, type Prints, type Use } from './content'
 import type { Recorded } from './history'
 import { putTrees } from './trees'
 
@@ -94,7 +94,7 @@ export async function checkNewFiles(ctx: QueryCtx, site: Id<'sites'>, fields: Fi
 /** One entry's content as it becomes live: `before` is what was live (nothing for a draft going online), `after` what goes live. */
 export interface LiveEdit {
   /** `isNew`: not stored yet (a create that is only proposed); its `_id` is a temporary one and the bundle gets it as an extra item. */
-  entry: Pick<Doc<'entries'>, '_id' | 'brick'>; fields: Fields; before: Data; after: Data; isNew?: true
+  entry: Pick<Doc<'entries'>, '_id' | 'brick' | 'kind' | 'name'>; fields: Fields; before: Data; after: Data; isNew?: true
 }
 
 /**
@@ -147,11 +147,12 @@ export async function brokenNewLinks(ctx: QueryCtx, site: Doc<'sites'>, edits: L
   if (!added.size) return undefined
   const schema = site.schema as Schema
   const overrides = new Map(edits.map((e) => [e.entry._id as string, e.after]))
-  const items: NewItem[] = edits.filter((e) => e.isNew).map((e) => ({ brick: e.entry.brick, id: e.entry._id, data: e.after }))
+  const items: NewItem[] = edits.filter((e) => e.isNew).map((e) => ({ brick: e.entry.brick, id: bundleIdOf(e.entry), data: e.after }))
   const bundles = await Promise.all(schema.locales.map((locale) => bundleOf(ctx, site, locale, { overrides, added: items, plannedBy, keepEnded: true })))
   for (const issue of checkLinks(bundles, schema)) {
     if (issue.severity !== 'error') continue
-    const edit = edits.find((e) => issue.brick === e.entry.brick && (issue.id === e.entry._id || issue.id === e.entry.brick))
+    // The issue names the entry by its bundle id (a single by its brick key).
+    const edit = edits.find((e) => issue.brick === e.entry.brick && issue.id === bundleIdOf(e.entry))
     if (edit && added.get(edit.entry._id)?.has(issue.href)) return issue
   }
   return undefined

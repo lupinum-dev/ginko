@@ -16,10 +16,10 @@ import { revertAs, undoAs, versionAtAs } from './lib/entries/versions'
 import { saveAs } from './lib/entries/save'
 import { usageAs } from './files'
 import { ownAs } from './proposals'
-import { actorFor, entryOf, fail, idempotent, memberOf, type Actor } from './lib/access'
+import { actorFor, entryByBundleId, entryOf, fail, idempotent, memberOf, type Actor } from './lib/access'
 import { searchEntries as searchAll, searchTexts } from './lib/search'
 import { builderTools, BUILDER_TOOLS, DRY_RUN, FROM, IMPORT_MAX, isBuilder, suggest, fixedTools, HISTORY_MAX, PROPOSE, PUBLISH, REQUEST_ID, SEARCH_MAX, linksIn, taskFor, taskHints, doorTools, describeTask, draftBricks, type TaskTool, type ToolDef } from './lib/agentTools'
-import type { Data } from './lib/content'
+import { bundleIdOf, type Data } from './lib/content'
 import { leafStatus } from './lib/translation'
 import { historyText, type HistoryMsg } from './lib/history'
 import { effectiveReview, oldReview } from './lib/policy'
@@ -288,9 +288,8 @@ async function checkSiteLinks(ctx: QueryCtx, actor: Actor, input: Record<string,
   const entryOfIssue = async (brick: string, id: string | undefined) => {
     const known = labels.get(`${brick}\n${id}`)
     if (known) return known
-    // A single brick has no entry ID in the bundle: its one entry is the first of the brick.
-    const key = id ? ctx.db.normalizeId('entries', id) : null
-    const row = key ? await ctx.db.get(key) : await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', actor.site._id).eq('brick', brick)).first()
+    // The issue names the entry by its bundle id; a single by its brick key.
+    const row = await entryByBundleId(ctx, actor.site, id ?? brick)
     const value = { entry: row?._id ?? null, label: row ? labelOf(schema, brick, row.data as Data) : brick }
     labels.set(`${brick}\n${id}`, value)
     return value
@@ -310,7 +309,7 @@ async function checkSiteLinks(ctx: QueryCtx, actor: Actor, input: Record<string,
       for (const [name, field] of Object.entries(def.fields)) {
         if (field.type !== 'markdown' || field.retired) continue
         for (const markdown of searchTexts(field, (row.data as Data)[name])) {
-          for (const href of linksIn(markdown)) if (!isSafeHref(href)) await add(key, row._id, name, href, `Unsafe link: ${href.split(':')[0]}: is not allowed.`, 'error', schema.locales[0]!)
+          for (const href of linksIn(markdown)) if (!isSafeHref(href)) await add(key, bundleIdOf(row), name, href, `Unsafe link: ${href.split(':')[0]}: is not allowed.`, 'error', schema.locales[0]!)
         }
       }
     }
@@ -380,7 +379,8 @@ export const stale = internalQuery({
     for (const row of rows) {
       if (row.state === 'draft') continue
       const status = leafStatus(schema, brick, row, locale)
-      if (status.page !== 'hidden' && status.outdated.length) out[row._id] = status.outdated
+      // Keyed like the items of the bundle it comes with (`ginko_read`).
+      if (status.page !== 'hidden' && status.outdated.length) out[bundleIdOf(row)] = status.outdated
     }
     return out
   },

@@ -6,7 +6,7 @@ import { ConvexError } from 'convex/values'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { errorOf, kitchen, opId, people, setRoles, setup, upload } from './setup'
+import { bundleId, errorOf, kitchen, opId, people, setRoles, setup, upload } from './setup'
 
 // Mail is the one thing mocked: `mail.throws` makes queueing throw it, as a broken mail setup would.
 const mail = vi.hoisted(() => ({ throws: undefined as unknown }))
@@ -43,7 +43,12 @@ async function draftSetup() {
     vi.advanceTimersByTime(time - Date.now())
     await s.t.finishInProgressScheduledFunctions()
   }
-  return { ...s, bundle, row, siteRow, createDraft, advanceTo }
+  /** The events item of a stored entry in the bundle of now, found by its bundle id. */
+  const shownItem = async (entry: string) => {
+    const id = await bundleId(s, entry)
+    return (await bundle()).bricks.events!.items!.find((i) => i.id === id)
+  }
+  return { ...s, bundle, shownItem, row, siteRow, createDraft, advanceTo }
 }
 
 const idsOf = (bundle: Bundle) => bundle.bricks.events!.items!.map((i) => i.id)
@@ -67,17 +72,16 @@ describe('drafts in the public bundle', () => {
     expect(draft).toMatchObject({ state: 'draft', rev: 1, contentRev: before!.contentRev })
 
     const hidden = await s.bundle()
-    expect(idsOf(hidden)).not.toContain(draft.entry)
+    expect(idsOf(hidden)).not.toContain(await bundleId(s, draft.entry))
     expect(JSON.stringify(hidden)).not.toContain('wildwoche')
 
     const published = await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: draft.entry, lifeRev: 1 })
     expect(published).toMatchObject({ state: 'live', lifeRev: 2, contentRev: before!.contentRev + 1 })
-    const shown = await s.bundle()
-    expect(shown.bricks.events!.items!.find((i) => i.id === draft.entry)!.urls).toEqual({ de: '/veranstaltungen/wildwoche' })
+    expect((await s.shownItem(draft.entry))!.urls).toEqual({ de: '/veranstaltungen/wildwoche' })
 
     const withdrawn = await s.as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry: draft.entry, lifeRev: 2 })
     expect(withdrawn).toMatchObject({ state: 'draft', lifeRev: 3, contentRev: before!.contentRev + 2 })
-    expect(idsOf(await s.bundle())).not.toContain(draft.entry)
+    expect(idsOf(await s.bundle())).not.toContain(await bundleId(s, draft.entry))
   })
 
   // Wrong behaviour caught: sitemap lastmod shows the time of an invisible draft edit instead of the time the page went online.
@@ -89,15 +93,17 @@ describe('drafts in the public bundle', () => {
     await s.advanceTo(NOW + 2 * HOUR)
     await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: draft.entry, lifeRev: 1 })
     await s.advanceTo(NOW + 3 * HOUR)
-    const published = (await s.bundle()).bricks.events!.items!.find((i) => i.id === draft.entry)!
+    const published = (await s.shownItem(draft.entry))!
     expect(published.updatedAt).toBe(new Date(NOW + 2 * HOUR).toISOString())
+    // Its name is fixed now. Read by id from here on: a lookup between the steps below would move the test clock.
+    const shown = async () => (await s.bundle()).bricks.events!.items!.find((i) => i.id === published.id)!
 
     // A save of the live entry waits unpublished; its publish is the new time.
     await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: draft.entry, baseRev: 3, fields: { title: { de: 'Wildwoche 3' } }, sentence: 'Titel' })
     await s.advanceTo(NOW + 4 * HOUR)
-    expect((await s.bundle()).bricks.events!.items!.find((i) => i.id === draft.entry)!.updatedAt).toBe(new Date(NOW + 2 * HOUR).toISOString())
+    expect((await shown()).updatedAt).toBe(new Date(NOW + 2 * HOUR).toISOString())
     await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: draft.entry, lifeRev: 2 })
-    const edited = (await s.bundle()).bricks.events!.items!.find((i) => i.id === draft.entry)!
+    const edited = await shown()
     expect(edited.updatedAt).toBe(new Date(NOW + 4 * HOUR).toISOString())
   })
 
@@ -106,7 +112,7 @@ describe('drafts in the public bundle', () => {
     const live = await s.createDraft('Sofort', {})
     expect(live).toMatchObject({ state: 'live' })
     expect(await s.row(live.entry)).not.toHaveProperty('state')
-    expect(idsOf(await s.bundle())).toContain(live.entry)
+    expect(idsOf(await s.bundle())).toContain(await bundleId(s, live.entry))
   })
 
 })
@@ -121,10 +127,10 @@ describe('scheduled publishing', () => {
     expect(await s.row(draft.entry)).toMatchObject({ state: 'draft', publishAt: at })
 
     await s.advanceTo(at - 1000)
-    expect(idsOf(await s.bundle())).not.toContain(draft.entry)
+    expect(idsOf(await s.bundle())).not.toContain(await bundleId(s, draft.entry))
 
     await s.advanceTo(at + 1000)
-    expect(idsOf(await s.bundle())).toContain(draft.entry)
+    expect(idsOf(await s.bundle())).toContain(await bundleId(s, draft.entry))
     const entry = await s.row(draft.entry)
     expect(entry).toMatchObject({ state: 'live', lifeRev: 2 })
     expect(entry!.publishAt).toBeUndefined()
@@ -167,13 +173,13 @@ describe('scheduled publishing', () => {
     expect(await s.t.run((ctx) => ctx.db.system.get(oldJob))).toMatchObject({ state: { kind: 'canceled' } })
 
     await s.advanceTo(first + 1000)
-    expect(idsOf(await s.bundle())).not.toContain(draft.entry)
+    expect(idsOf(await s.bundle())).not.toContain(await bundleId(s, draft.entry))
     // Even a run for the old time that slipped through does nothing.
     await s.t.mutation(internal.entries.publishDue, { entry: draft.entry as Id<'entries'>, at: first })
     expect(await s.row(draft.entry)).toMatchObject({ state: 'draft', publishAt: second })
 
     await s.advanceTo(second + 1000)
-    expect(idsOf(await s.bundle())).toContain(draft.entry)
+    expect(idsOf(await s.bundle())).toContain(await bundleId(s, draft.entry))
   })
 
   it('unpublish of a scheduled draft and removing one both cancel the job', async () => {
@@ -193,8 +199,8 @@ describe('scheduled publishing', () => {
     expect(await s.t.run((ctx) => ctx.db.system.get(jobB))).toMatchObject({ state: { kind: 'canceled' } })
 
     await s.advanceTo(at + 1000)
-    expect(idsOf(await s.bundle())).not.toContain(a.entry)
-    expect(idsOf(await s.bundle())).not.toContain(b.entry)
+    expect(idsOf(await s.bundle())).not.toContain(await bundleId(s, a.entry))
+    expect(idsOf(await s.bundle())).not.toContain(await bundleId(s, b.entry))
     expect(await s.row(a.entry)).toMatchObject({ state: 'draft' })
   })
 
@@ -239,7 +245,7 @@ describe('the full check where a draft goes online (D101)', () => {
     const row = (await s.row(draft.entry))!
     expect(row).toMatchObject({ state: 'draft' })
     expect(row.publishAt).toBeUndefined()
-    expect(idsOf(await s.bundle())).not.toContain(draft.entry)
+    expect(idsOf(await s.bundle())).not.toContain(await bundleId(s, draft.entry))
     const changes = await s.t.run((ctx) => ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', draft.entry as Id<'entries'>)).collect())
     expect(changes.at(-1)).toMatchObject({ kind: 'publishStopped', actor: 'system', msg: { key: 'history.publishStoppedInvalid', params: { count: 1, fields: { de: 'Beschreibung', en: 'Description' } } } })
     // Wrong behaviour caught (D103): the failed plan leaves no trace on the entry, so nobody sees it.
@@ -662,7 +668,7 @@ describe('revisions and slugs of a draft', () => {
     expect((await s.row(second.entry))!.data.slug).toEqual({ de: 'martinsfest-2', en: 'martinsfest-2' })
     // The draft keeps its address when it goes online.
     await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: draft.entry, lifeRev: 1 })
-    expect((await s.bundle()).bricks.events!.items!.find((i) => i.id === draft.entry)!.urls!.de).toBe('/veranstaltungen/martinsfest')
+    expect((await s.shownItem(draft.entry))!.urls!.de).toBe('/veranstaltungen/martinsfest')
   })
 
   it('a draft takes a place in the collection max', async () => {
@@ -960,7 +966,7 @@ describe('unpublished changes of a live entry (save without publishing)', () => 
     s.as[as].mutation(api.entries.save, { site: 'restaurant', opId: opId(), ...(task ? { task } : {}), entry, baseRev, fields })
   const publish = (s: Awaited<ReturnType<typeof draftSetup>>, entry: string, extra: { lifeRev?: number; rev?: number; at?: number; task?: string } = {}, as: 'owner' | 'cook' = 'owner') =>
     s.as[as].mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry, lifeRev: 1, ...extra })
-  const liveTitle = async (s: Awaited<ReturnType<typeof draftSetup>>, entry: string) => (await s.bundle()).bricks.events!.items!.find((i) => i.id === entry)!.data.title
+  const liveTitle = async (s: Awaited<ReturnType<typeof draftSetup>>, entry: string) => (await s.shownItem(entry))!.data.title
   /** A live event of its own (rev 1, lifeRev 1); the seeded ones point at fixture images that are no uploads. */
   const liveEvent = async (s: Awaited<ReturnType<typeof draftSetup>>) => (await s.createDraft('Weinabend', {})).entry as string
   const pendingRows = (s: Awaited<ReturnType<typeof draftSetup>>) => s.t.run((ctx) => ctx.db.query('pendingChanges').collect())
@@ -1185,7 +1191,7 @@ describe('unpublished changes of a live entry (save without publishing)', () => 
     expect(now).toMatchObject({ change: expect.any(String) })
     expect(now).not.toHaveProperty('pending')
     expect(await liveTitle(s, entry)).toBe('Sofort')
-    const item = (await s.bundle()).bricks.events!.items!.find((i) => i.id === entry)!
+    const item = (await s.shownItem(entry))!
     expect(JSON.stringify(item.data.description)).not.toContain('Wartet auch')
     expect(await pendingRows(s)).toMatchObject([{ fields: { description: { de: 'Wartet auch' } } }])
     expect(Object.keys((await pendingRows(s))[0]!.fields)).toEqual(['description'])

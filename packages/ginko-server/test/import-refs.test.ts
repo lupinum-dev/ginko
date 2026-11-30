@@ -9,7 +9,7 @@ import { checkImport, importSite } from '../../../packages/ginko/src/cli/import.
 import type { Runner } from '../../../packages/ginko/src/cli/local.ts'
 import type { Fields } from '@lupinum/ginko'
 import { printOf, type Schema } from '@lupinum/ginko/internal'
-import { remapEntryRefs } from '../convex/lib/content'
+import { remapEntryRefs } from '@lupinum/ginko/internal'
 import { readTreesJson } from '../convex/lib/trees'
 import { api, internal } from '../convex/_generated/api'
 import { errorOf, setup } from './setup'

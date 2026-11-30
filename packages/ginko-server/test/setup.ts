@@ -8,6 +8,7 @@ import restaurant from '../../../sites/restaurant/ginko.config.ts'
 import corpus from '../../../contracts/restaurant/data.json' with { type: 'json' }
 import { api, components, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
+import { bundleIdOf } from '../convex/lib/content'
 import schema from '../convex/schema'
 import betterAuthSchema from '../convex/betterAuth/schema'
 
@@ -163,6 +164,11 @@ export async function setup(opts: { transactionLimits?: boolean } = {}) {
 }
 
 type Backend = Awaited<ReturnType<typeof setup>>['t']
+
+/** What a bundle names a stored entry by (`bundleIdOf`, D1): `<brick>/<name>`, a single its brick key. */
+export async function bundleId(s: { t: Backend }, entry: string): Promise<string> {
+  return await s.t.run(async (ctx) => bundleIdOf((await ctx.db.get(entry as Id<'entries'>))!))
+}
 
 /**
  * A yes as the Studio gives it: with the token of the detail the person looked at (slice 4, A1). A request that puts a

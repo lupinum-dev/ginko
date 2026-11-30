@@ -1,7 +1,7 @@
 // Pure content rules of the write path (SPEC part 3 "Übersetzungs-Abdrücke", 4.2 save).
 // No Convex here, so every rule is testable with plain data.
 import type { CollectionBrick, Field, Fields, Json, Label, Locale } from '@lupinum/ginko'
-import { effectiveAlt, factNamesIn, fileImagesWithoutAlt, fileRefsIn, isTranslatable, leavesOf, markdownTrees, printOf, stableJson, type Prints, type Schema } from '@lupinum/ginko/internal'
+import { effectiveAlt, entryId, factNamesIn, fileImagesWithoutAlt, fileRefsIn, isTranslatable, leavesOf, markdownTrees, printOf, stableJson, type Prints, type Schema } from '@lupinum/ginko/internal'
 
 export type { Prints }
 
@@ -274,29 +274,13 @@ export function fieldLabelAt(schema: Schema, brick: string, path: string): Label
 }
 
 /**
- * The data with every entry ID of a `ref` field (a single ID, or a list with `multiple`, also in list rows)
- * found in `map` replaced by its new ID. Unknown IDs stay as they are. Entry references live only in `data`;
- * no index table repeats them.
+ * The id of a stored entry in a bundle and at the door (D1): `<brick>/<name>` (core `entryId`), a single its brick key.
+ * A collection entry without a name keeps its Convex id until the upgrade of checkpoint 6 writes one
+ * (internals/migrations.md).
  */
-export function remapEntryRefs(fields: Fields, data: Data, map: ReadonlyMap<string, string>): Data {
-  const swap = (id: Json): Json => (typeof id === 'string' ? (map.get(id) ?? id) : id)
-  const walk = (field: Field, value: Json | undefined): Json | undefined => {
-    if (value === undefined || value === null) return value
-    if (field.type === 'ref') return Array.isArray(value) ? value.map(swap) : swap(value)
-    if (field.type !== 'list' && field.type !== 'rows') return value
-    const swapRow = (row: Json): Json => {
-      if (!isRecord(row)) return row
-      const out: Record<string, Json> = { ...row }
-      for (const [key, inner] of Object.entries(field.of)) if (out[key] !== undefined) out[key] = walk(inner, out[key])!
-      return out
-    }
-    if (field.type === 'list' && Array.isArray(value)) return value.map(swapRow)
-    if (field.type === 'rows' && isRecord(value)) return Object.fromEntries(Object.entries(value).map(([key, row]) => [key, swapRow(row)]))
-    return value
-  }
-  const out: Data = { ...data }
-  for (const [name, field] of Object.entries(fields)) if (out[name] !== undefined) out[name] = walk(field, out[name])!
-  return out
+export function bundleIdOf(row: { _id: string; brick: string; kind: 'single' | 'item'; name?: string }): string {
+  if (row.kind === 'single') return row.brick
+  return row.name === undefined ? row._id : entryId(row.brick, row.name)
 }
 
 /**

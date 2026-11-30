@@ -41,16 +41,14 @@ function localOf(s: Setup) {
 /**
  * What must differ between the homes, and nothing else (the list of step 0, question 6): revisions and time, the file
  * a file entry comes from, old addresses (until pull and push carry them), and file URLs. A difference anywhere else is
- * a finding. `names` maps the platform's entry ids to `<brick>/<name>`: ids and refs are compared by the entry they name.
+ * a finding: ids and refs too, which both homes give as `<brick>/<name>`.
  */
-function normalized(bundle: Bundle, names: Map<string, string> = new Map()): unknown {
+function normalized(bundle: Bundle): unknown {
   const { schemaRev: _a, contentRev: _b, generatedAt: _c, ...rest } = bundle
   const bricks = Object.fromEntries(Object.entries(rest.bricks).map(([key, brick]) => [key, brick.kind !== 'collection' ? brick : {
     ...brick, items: brick.items.map(({ updatedAt: _u, source: _s, oldUrls: _o, ...item }) => item),
   }]))
-  let text = JSON.stringify({ ...rest, bricks }).replace(STORAGE_URL, '<file>')
-  for (const [id, name] of names) text = text.replaceAll(id, name)
-  return fileUrls(JSON.parse(text))
+  return fileUrls(JSON.parse(JSON.stringify({ ...rest, bricks }).replace(STORAGE_URL, '<file>')))
 }
 
 /**
@@ -72,13 +70,8 @@ async function platformSide(s: Setup, template: string) {
   dirs.push(dir)
   const exported = await filesExport({ config: join(TEMPLATES, template, 'ginko.config.ts'), dir, log: () => undefined })
   await importSite({ dir, ...localOf(s), log: () => undefined })
-  const rows = await s.t.run(async (ctx) => {
-    const site = (await ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', exported.site)).unique())!
-    return ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id)).collect()
-  })
-  const names = new Map(rows.flatMap((row) => (row.name === undefined ? [] : [[row._id as string, `${row.brick}/${row.name}`] as const])))
   const bundle = async (locale: string) => (await (await s.t.fetch(`/bundle/${exported.site}?format=3&locale=${locale}`)).json()) as Bundle
-  return { site: exported.site, names, bundle }
+  return { site: exported.site, bundle }
 }
 
 async function filesSide(template: string) {
@@ -103,7 +96,7 @@ describe('the same content in both homes gives the same bundle', () => {
     const files = await filesSide(template)
     const platform = await platformSide(await setup(), template)
     for (const locale of files.schema.locales) {
-      expect(normalized(await platform.bundle(locale), platform.names), locale).toEqual(normalized(files.bundles[locale]!))
+      expect(normalized(await platform.bundle(locale)), locale).toEqual(normalized(files.bundles[locale]!))
     }
   }, 60_000)
 })

@@ -5,7 +5,7 @@ import { api, internal } from '../convex/_generated/api'
 import { printOf, remapFileIds, type Schema } from '@lupinum/ginko/internal'
 import type { Id } from '../convex/_generated/dataModel'
 import { CORPUS_NOW } from './clock'
-import { errorOf, kitchen, opId, postUpload, setRoles, setup, upload } from './setup'
+import { bundleId, errorOf, kitchen, opId, postUpload, setRoles, setup, upload } from './setup'
 
 type Setup = Awaited<ReturnType<typeof setup>>
 
@@ -218,7 +218,10 @@ describe('views', () => {
     const info = await s.as.owner.query(api.files.info, { site, file })
     expect(info.alt).toEqual({ en: 'Library photo' })
 
-    const item = async (id: Id<'entries'>, locale: string) => (((await (await s.t.fetch(`/bundle/restaurant?format=3&locale=${locale}`)).json()) as Bundle).bricks.events!.items!.find((i) => i.id === id)!.data as { image: { alt: string } }).image.alt
+    const item = async (entry: Id<'entries'>, locale: string) => {
+      const id = await bundleId(s, entry)
+      return ((((await (await s.t.fetch(`/bundle/restaurant?format=3&locale=${locale}`)).json()) as Bundle).bricks.events!.items!.find((i) => i.id === id)!.data as { image: { alt: string } }).image.alt)
+    }
     expect(await item(entry, 'en')).toBe('Library photo')
     expect(await item(other, 'en')).toBe('Own photo')
 
@@ -371,7 +374,8 @@ describe('replace', () => {
     const entry = await useImage(s, file, { de: 'Foto' })
     const imageOf = async () => {
       const bundle = (await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json()) as { bricks: Record<string, { items: { id: string; data: { image?: object } }[] }> }
-      return bundle.bricks.events!.items.find((i) => i.id === entry)!.data.image
+      const id = await bundleId(s, entry)
+      return bundle.bricks.events!.items.find((i) => i.id === id)!.data.image
     }
     expect(await imageOf()).not.toHaveProperty('focus')
 
@@ -550,7 +554,8 @@ describe('image variants', () => {
     const { file, stored } = await imageWithVariants(s)
     const entry = await useImage(s, file, { de: 'Wein' })
     const bundle = (await (await s.t.fetch(`/bundle/${site}?format=3&locale=de`)).json()) as { bricks: Record<string, { items: { id: string; data: { image?: { variants?: { width: number; url: string }[] } } }[] }> }
-    const info = bundle.bricks.events!.items.find((i) => i.id === entry)!.data.image!
+    const id = await bundleId(s, entry)
+    const info = bundle.bricks.events!.items.find((i) => i.id === id)!.data.image!
     const urls = await s.t.run((ctx) => Promise.all(stored.map((id) => ctx.storage.getUrl(id))))
     expect(info.variants).toEqual([{ width: 480, url: urls[1] }, { width: 960, url: urls[0] }])
   })
