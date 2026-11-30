@@ -1449,6 +1449,7 @@
     "since": {
       "title": "Since yesterday",
       "empty": "Nothing has happened since yesterday.",
+      "more": "More is under “Changes”.",
       "all": "All changes"
     },
     "stopped": {
