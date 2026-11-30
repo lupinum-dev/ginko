@@ -64,6 +64,8 @@ let ownOpen: unknown[] = []
 const stopped = ref<unknown[]>([])
 /** changes.recent ("Seit gestern"): its rows, and the arguments the page sent. */
 let recentRows: unknown[] = []
+/** changes.recent's `more`: the read stopped before yesterday (review R3). */
+let recentMore = false
 let recentArgs: unknown
 /** planned.list ("Als Nächstes"): its rows. */
 let plannedRows: unknown[] = []
@@ -89,7 +91,7 @@ vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => {
   if (name === 'proposals.count') return { data: computed(() => (skipped() ? undefined : toReview)) }
   if (name === 'proposals.mine') return { data: ref({ open: ownOpen, rejected: [] }) }
   if (name === 'entries.stoppedPlans') return { data: stopped }
-  if (name === 'changes.recent') return { data: computed(() => { recentArgs = typeof args === 'function' ? args() : args; return recentRows }), error: ref(undefined) }
+  if (name === 'changes.recent') return { data: computed(() => { recentArgs = typeof args === 'function' ? args() : args; return { rows: recentRows, more: recentMore } }), error: ref(undefined) }
   if (name === 'planned.list') return { data: ref({ rows: plannedRows, capped: false, cap: 50 }), error: ref(undefined) }
   if (name === 'entries.ofBricks') {
     const weeks = lunchWeeks.map((w, i) => ({ _id: `w${i}`, brick: 'lunch', kind: 'item', order: i, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, state: w.state, ...(w.publishAt === undefined ? {} : { publishAt: w.publishAt }), ...(w.own ? { own: true, since: 1 } : {}), ...(w.pending ? { pending: w.pending } : {}), ...(w.requests ? { requests: w.requests } : {}), data: { week: w.week } }))
@@ -321,8 +323,15 @@ test('"Seit gestern": since the start of yesterday in the site\'s zone, not the 
     const empty = await page()
     expect(empty.get('section[aria-labelledby="today-since"]').text()).toContain('Seit gestern ist nichts passiert.')
     empty.unmount()
+    // Review R3: the read stopped before yesterday. Never "nothing happened"; one line points to Changes, under the rows.
+    recentMore = true
+    const cut = await page()
+    const cutSince = cut.get('section[aria-labelledby="today-since"]')
+    expect([cutSince.text().includes('Seit gestern ist nichts passiert.'), cutSince.get('[data-test="since-more"]').text()]).toEqual([false, 'Mehr steht unter „Änderungen“.'])
+    cut.unmount()
   } finally {
     recentRows = []
+    recentMore = false
   }
 })
 

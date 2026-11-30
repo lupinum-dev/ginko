@@ -1,7 +1,8 @@
 <!-- "Seit gestern" on Today (slice 5): what changed the website since the start of yesterday in the site's time zone and
      was not the person's own press (changes.recent, D161), newest first, at most five, in the row form of "Erledigt" on
      Changes (time, sentence, area, who, "Ja: {who}") under the day labels "Heute" and "Gestern". Information only:
-     the steps of a change are on Changes, which the link under the list opens. -->
+     the steps of a change are on Changes, which the link under the list opens. When the read stopped before yesterday
+     (`more`, a very busy day), the group never says that nothing happened: one line points to Changes. -->
 <script setup lang="ts">
 import { api } from '#convex/api'
 import { addDays, dayStartIn, labelOf, type Schema } from '@lupinum/ginko/internal'
@@ -24,12 +25,12 @@ const SHOWN = 5
 const zone = () => props.schema.timeZone
 const yesterday = computed(() => addDays(props.today, -1))
 const recent = useConvexQuery(api.changes.recent, () => ({ site: props.site, since: dayStartIn(yesterday.value, zone()), limit: SHOWN, notMine: true }))
-type Change = NonNullable<typeof recent.data.value>[number]
+type Change = NonNullable<typeof recent.data.value>['rows'][number]
 
 /** The rows by day, newest first: "Heute", then "Gestern". */
 const days = computed(() => {
   const groups: { key: string; label: string; rows: Change[] }[] = []
-  for (const change of recent.data.value ?? []) {
+  for (const change of recent.data.value?.rows ?? []) {
     const key = msToZoned(change.at, zone()).slice(0, 10)
     let group = groups.at(-1)
     if (group?.key !== key) {
@@ -58,7 +59,7 @@ const areaOf = (c: Change) => (Object.hasOwn(props.schema.bricks, c.brick) ? lab
     <div v-else-if="recent.data.value === undefined" class="divide-y rounded-xl border bg-card" aria-hidden="true">
       <div v-for="n in 2" :key="n" class="flex gap-4 px-4 py-3.5"><Skeleton class="h-4 w-10" /><Skeleton class="h-4 flex-1" /></div>
     </div>
-    <p v-else-if="!days.length" class="text-muted-foreground min-[900px]:text-sm">{{ t('today.since.empty') }}</p>
+    <p v-else-if="!days.length && !recent.data.value.more" class="text-muted-foreground min-[900px]:text-sm">{{ t('today.since.empty') }}</p>
     <div v-for="day in days" :key="day.key" class="grid gap-2">
       <h4 class="text-[13px] leading-5 font-medium text-muted-foreground">{{ day.label }}</h4>
       <!-- From 640px the rows share the card's columns (subgrid): the time, then what and who. -->
@@ -79,6 +80,7 @@ const areaOf = (c: Change) => (Object.hasOwn(props.schema.bricks, c.brick) ? lab
         </li>
       </ol>
     </div>
+    <p v-if="recent.data.value?.more" class="text-[13px] text-muted-foreground" data-test="since-more">{{ t('today.since.more') }}</p>
     <div>
       <Button as-child variant="outline" size="sm" class="max-[639px]:min-h-12"><NuxtLink :to="`/s/${site}/changes`">{{ t('today.since.all') }}</NuxtLink></Button>
     </div>

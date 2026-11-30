@@ -164,7 +164,8 @@ function shownBy(row: Doc<'changes'>, after: Life): { shown: boolean; before: Li
  * Today's "Seit gestern": the rows since `since` (ms) that changed the website, newest first, at most `limit`, in the
  * form of `list`. Every member reads them, as `list`. `notMine` leaves out the reader's own presses; a request of theirs
  * that someone else approved stays in (its actor is the reader, `approvedBy` the other person). Rows are filtered
- * before the limit; one read ends at the byte budget of a page of `list`, so a very busy day may show fewer.
+ * before the limit; one read ends at the byte budget of a page of `list`, so a very busy day may show fewer: `more` says
+ * the read ended before `since` with fewer than `limit` rows kept (review R3), and Today points to Changes then.
  *
  * What one run reads, against Convex's 16 MiB read limit (SITE_BUDGET in core budget.ts):
  * - the change rows: PAGE_BYTES (2 MiB), plus the row that crosses it (at most 1 MiB, the document limit): 3 MiB;
@@ -181,7 +182,7 @@ export const recent = query({
     const actor = await actorFor(ctx, args.site)
     const me = actor.user.id
     const limit = Math.max(1, Math.min(Math.floor(args.limit), RECENT_MAX))
-    const { page } = await ctx.db.query('changes').withIndex('by_site_at', (q) => q.eq('site', actor.site._id).gte('at', args.since)).order('desc')
+    const { page, isDone } = await ctx.db.query('changes').withIndex('by_site_at', (q) => q.eq('site', actor.site._id).gte('at', args.since)).order('desc')
       .paginate({ cursor: null, numItems: 500, maximumBytesRead: PAGE_BYTES })
     const readEntry = entryReader(ctx)
     const lives = new Map<Id<'entries'>, Life>()
@@ -204,7 +205,7 @@ export const recent = query({
       kept.push(row)
       if (kept.length === limit) break
     }
-    return await summaries(ctx, actor, kept, readEntry)
+    return { rows: await summaries(ctx, actor, kept, readEntry), more: !isDone && kept.length < limit }
   },
 })
 

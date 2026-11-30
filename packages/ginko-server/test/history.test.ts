@@ -161,7 +161,7 @@ describe('changes.recent (Today, "Seit gestern")', () => {
     const draft = await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'menu', data: { category: 'starters', name: { de: 'Entwurf' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } })
     for (const amount of [910, 920, 930]) await save(s, draft.entry, { price: { amount } })
     const recent = async (person: 'owner' | 'cook', limit: number) =>
-      ((await s.as[person].query(api.changes.recent, { site: 'restaurant', since, limit, notMine: true })) as { actor: string; entry?: string; approvedBy?: string }[])
+      ((await s.as[person].query(api.changes.recent, { site: 'restaurant', since, limit, notMine: true })).rows as { actor: string; entry?: string; approvedBy?: string }[])
         .map((c) => `${c.actor}:${c.entry === saibling ? 'saibling' : c.entry === frittaten ? 'frittaten' : c.entry}${c.approvedBy ? `:yes ${c.approvedBy}` : ''}`)
     expect(await recent('cook', 2)).toEqual(['u-koch:saibling:yes u-wirtin', 'u-wirtin:frittaten'])
     expect(await recent('owner', 5)).toEqual(['u-koch:frittaten', 'u-koch:saibling:yes u-wirtin'])
@@ -184,8 +184,22 @@ describe('changes.recent (Today, "Seit gestern")', () => {
       const site = (await ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'restaurant')).unique())!
       await ctx.db.insert('changes', { site: site._id, entry, brick: 'menu', actor: 'u-koch', opId: opId(), kind, sentence: kind, contentRev: site.contentRev, at: Date.now() })
     })
-    const rows = (await s.as.owner.query(api.changes.recent, { site: 'restaurant', since, limit: 5, notMine: true })) as { kind: string }[]
-    expect(rows.some((r) => r.kind === kind)).toBe(shown)
+    const { rows, more } = await s.as.owner.query(api.changes.recent, { site: 'restaurant', since, limit: 5, notMine: true })
+    expect([rows.some((r) => r.kind === kind), more]).toEqual([shown, false])
+  })
+
+  // Review R3. Wrong behaviour caught: many saves of a long text today fill the page's byte budget before yesterday is
+  // reached, and Today says "nothing happened since yesterday" though the page never looked there.
+  it('a page cut by its byte budget before `since` says there is more', async () => {
+    const s = await setup()
+    const since = Date.now() - 1
+    const draft = (await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'menu', data: { category: 'starters', name: { de: 'Entwurf' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } })).entry
+    await s.t.run(async (ctx) => {
+      const site = (await ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'restaurant')).unique())!
+      // Three saves into the draft of 900 kB each: 2.7 MB, over the page's 2 MiB.
+      for (let i = 0; i < 3; i++) await ctx.db.insert('changes', { site: site._id, entry: draft, brick: 'menu', actor: 'u-koch', opId: opId(), kind: 'save', sentence: 'save', after: { name: { de: 'x'.repeat(900_000) } }, contentRev: site.contentRev, at: Date.now() + i + 1 })
+    })
+    expect(await s.as.owner.query(api.changes.recent, { site: 'restaurant', since, limit: 5, notMine: true })).toEqual({ rows: [], more: true })
   })
 })
 
