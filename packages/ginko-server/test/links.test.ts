@@ -273,6 +273,8 @@ describe("a link target text (format: 'link')", () => {
     ['a missing page', '$page.unknown', 'errors.linkBroken'],
     ['a missing entry', '$events.nope', 'errors.linkBroken'],
     ['a page of the site', '$page.menu', undefined],
+    // The server knows neither the site's public files nor its own app pages: a typed /path is for `ginko check`.
+    ['a typed address no page has', '/nirgends', undefined],
     ['a web address', 'https://example.org/tickets', undefined],
   ])('a live entry whose link text names %s: %s', async (_name, ticket, key) => {
     const s = await ticketSetup()

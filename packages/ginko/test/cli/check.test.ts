@@ -135,12 +135,15 @@ describe('ginko check and links in content files', () => {
   })
 
   // Wrong behaviour caught: a button target in a file (a `format: 'link'` text) names a missing page, and only a visitor finds out.
-  it('reports a broken link text of a file and exits 1', async () => {
+  it('reports a broken link text and an unknown path of a file and exits 1', async () => {
     const withButton = { ...config, bricks: { docs: { ...config.bricks.docs, fields: { ...config.bricks.docs.fields, button: f.text('Knopf', { format: 'link', optional: true }) } } } }
     const broken = await runCheck(siteWith('Text.', withButton, 'button: $page.nope\n'))
     expect(broken.lines.filter((l) => l.startsWith('content/'))).toEqual([expect.stringContaining('$page.nope')])
     expect(broken.code).toBe(1)
     expect((await runCheck(siteWith('Text.', withButton, 'button: $page.home\n'))).code).toBe(0)
+    const unknown = await runCheck(siteWith('Text.', withButton, 'button: /nirgends\n'))
+    expect(unknown.lines.filter((l) => l.startsWith('content/'))).toEqual([expect.stringContaining('/nirgends')])
+    expect(unknown.code).toBe(1)
   })
 
   // Wrong behaviour caught: the external-link check ignored the CLI's fetch and sent real requests from tests.
