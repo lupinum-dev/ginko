@@ -358,6 +358,18 @@ function viewOf(path: string): Locale {
 }
 /** Each view marks only its own issues: a German error never sits on the English input, nor the other way round. */
 const shownIssues = computed(() => issues.value.filter((issue) => viewOf(issue.path) === lang.value))
+/**
+ * A refusal about a field this sheet does not show marks nothing here, so the generic line would send the person looking
+ * for a mark. Name up to three such fields and where to fix them; more, or one without a label, keeps the generic line.
+ */
+const outsideLine = computed(() => {
+  if (!problem.value) return ''
+  const outside = [...new Set(issues.value.map((issue) => issue.path.split('.')[0]!))].filter((key) => !Object.hasOwn(fields.value, key))
+  if (!outside.length) return ''
+  const named = outside.filter((key) => Object.hasOwn(props.brick.fields, key)).slice(0, 3)
+  const sentences = named.map((key) => t('entry.fieldOutside', { field: shown(props.brick.fields[key]!.label), all: t('nav.all') }))
+  return named.length < outside.length ? [...sentences, problem.value].join(' ') : sentences.join(' ')
+})
 watch(issues, (list) => {
   if (!list.length) return
   // The view of the errors; with errors in several, the main language first (fixing a text there clears its others).
@@ -624,7 +636,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <p class="font-semibold text-warning [overflow-wrap:anywhere]">{{ t('changes.rejectedBy', { who: mine.decidedBy ? whoText(mine.decidedBy, t) : t('who.member'), reason: mine.reason ?? '' }) }}</p>
               <Button v-if="!fromProposal && !dirty" type="button" variant="outline" size="sm" class="justify-self-start" @click="reopenOwn">{{ t('entry.reopenProposal') }}</Button>
             </div>
-            <p v-if="problem" :class="PROBLEM" role="alert">{{ problem }}</p>
+            <p v-if="problem" :class="PROBLEM" role="alert">{{ outsideLine || problem }}</p>
             <p v-if="twin" class="rounded-md bg-warning/10 px-3 py-2.5 font-semibold text-warning">{{ t('entry.twin', { title: twin }) }}</p>
             <div v-for="n in waitingNotices" :key="n.id" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md bg-warning/10 py-1 pr-1 pl-3">
               <p class="py-1.5 font-semibold text-warning [overflow-wrap:anywhere]" role="status" data-test="dated-waiting">{{ n.text }}</p>

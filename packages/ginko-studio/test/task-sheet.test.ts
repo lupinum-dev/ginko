@@ -2127,3 +2127,41 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     wrapper.unmount()
   })
 })
+
+// Slice 7, item 10. Wrong behaviour caught: the server refused a save because of a field that is not in this sheet; the
+// sheet marked nothing and said only "Bitte prüfe die markierten Felder.", with nothing marked to check.
+describe('a refusal about fields outside the sheet', () => {
+  const site = serializeSchema(defineSite({
+    site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR',
+    pages: { home: { de: '/' } },
+    bricks: { banner: single({
+      label: 'Banner',
+      fields: { text: f.text('Text', { translate: false }), note: f.text('Notiz', { translate: false }), intro: f.text('Einleitung', { translate: false }), outro: f.text('Schluss', { translate: false }), extra: f.text('Zusatz', { translate: false }) },
+      tasks: [{ id: 'say', label: 'Banner ändern', kind: 'edit', fields: ['text'] }],
+    }) },
+  }))
+  const generic = 'Bitte prüfe die markierten Felder.'
+  const outside = (name: string) => `„${name}“ muss zuerst korrigiert werden. Das geht unter „Inhalte“.`
+  test.each([
+    [['note'], outside('Notiz')],
+    [['note', 'intro', 'outro'], `${outside('Notiz')} ${outside('Einleitung')} ${outside('Schluss')}`],
+    [['note', 'intro', 'outro', 'extra'], `${outside('Notiz')} ${outside('Einleitung')} ${outside('Schluss')} ${generic}`],
+    [['text'], generic],
+  ])('the issues at %j are said as: %s', async (paths, said) => {
+    const brick = site.bricks.banner!
+    const entry = { _id: 'b1', brick: 'banner', kind: 'single', order: 0, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { text: 'Gespeichert', note: '', intro: '', outro: '', extra: '' } }
+    const wrapper = mount(TaskSheet, {
+      props: { site: 'restaurant', brickKey: 'banner', brick, task: brick.tasks![0]!, entry: entry as never, main: 'de', locales: ['de'], schema: site },
+      global: { stubs: { GinkoField: FieldStub } },
+      attachTo: document.body,
+    })
+    answer({ data: entry.data })
+    await flushPromises()
+    await wrapper.get('input[name="text"]').setValue('Neu')
+    ops.saveEntry.mockRejectedValueOnce({ code: 'INVALID', key: 'errors.pleaseCheckMarkedFields', message: generic, details: { errors: paths.map((path) => ({ path, code: 'FORMAT', message: 'Das passt so nicht.' })) } })
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe(said)
+    wrapper.unmount()
+  })
+})

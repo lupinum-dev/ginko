@@ -158,6 +158,7 @@
     "twin": "„{title}“ gibt es schon. Speichern legt einen zweiten Eintrag an.",
     "saveContinues": "Speichern läuft weiter. Ohne Verbindung wird es übernommen, sobald sie wieder da ist.",
     "notSaved": "Nicht gespeichert: {reason}",
+    "fieldOutside": "„{field}“ muss zuerst korrigiert werden. Das geht unter „{all}“.",
     "notSavedReopen": "Nicht gespeichert. Bitte die Aufgabe noch einmal öffnen.",
     "readOnly": "Diesen Eintrag kannst du nicht ändern. Deine Rechte in „{area}“: {tasks}. Muss hier etwas geändert werden, frag die Person, die dich eingeladen hat.",
     "readOnlyOthers": "Diesen Eintrag kannst du nicht ändern: Hier änderst du nur Einträge, die du selbst angelegt hast. Muss hier etwas geändert werden, frag die Person, die dich eingeladen hat.",
