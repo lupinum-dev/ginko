@@ -1,6 +1,7 @@
 import { ALT_INVISIBLE, ALT_MAX, effectiveAlt, effectiveMax, effectiveProfile, isShown, isTranslatable, MAX_CENTS, rowKeysOf } from './fields.ts'
 import { fileRefUses } from './file-refs.ts'
 import { isSafeHref } from './href.ts'
+import { iconName } from './icons.ts'
 import { parseMarkdown } from './markdown.ts'
 import { labelOf } from './labels.ts'
 import { bare, DEFAULT_LOCALE, msg, type CoreKey, type Described, type Msg } from './messages.ts'
@@ -59,6 +60,11 @@ export interface ValidateOptions {
    * `fileAlt`), the rule of image fields. Without it (file content) none of this is checked.
    */
   uploads?: (file: string) => 'image' | 'file' | undefined
+  /**
+   * Whether the icon set has the icon `name` (a bare name, `book-open`). With it, a `format: 'icon'` text must name one;
+   * without it (a file site without the set installed) only the form of the name is checked.
+   */
+  icons?: (name: string) => boolean
 }
 
 export interface ValidationResult {
@@ -79,7 +85,7 @@ export async function validate(schema: Schema, brickKey: string, data: unknown, 
   const brick = Object.hasOwn(schema.bricks, brickKey) ? schema.bricks[brickKey] : undefined
   if (!brick) return { errors: [issue('', 'UNKNOWN_BRICK', 'unknownBrick', { brick: brickKey })], warnings: [] }
   const texts: MarkdownLeaf[] = []
-  const issues = checkFields(brick.fields, data, '', { locales: schema.locales, main: schema.locales[0]!, week: schema.week, texts, refs: opts.refs, fileAlt: opts.fileAlt })
+  const issues = checkFields(brick.fields, data, '', { locales: schema.locales, main: schema.locales[0]!, week: schema.week, texts, refs: opts.refs, fileAlt: opts.fileAlt, icons: opts.icons })
   for (const { field, text, path, locale } of texts) {
     const { problemMessages: problems, value } = await parseMarkdown(text, { profile: effectiveProfile(field), components: schema.components })
     const label = shown(field, schema.locales[0]!)
@@ -175,7 +181,7 @@ function eachNode(nodes: readonly Json[], fn: (node: [string, Record<string, Jso
 
 interface MarkdownLeaf { field: MarkdownField; text: string; path: string; locale: Locale }
 /** `texts` collects Markdown values for the profile check, which needs the async parser. */
-interface Ctx { locales: Locale[]; main: Locale; week: SiteWeek; texts?: MarkdownLeaf[]; refs?: ValidateOptions['refs']; fileAlt?: ValidateOptions['fileAlt'] }
+interface Ctx { locales: Locale[]; main: Locale; week: SiteWeek; texts?: MarkdownLeaf[]; refs?: ValidateOptions['refs']; fileAlt?: ValidateOptions['fileAlt']; icons?: ValidateOptions['icons'] }
 
 /** `listRow`: the fields are the columns of a list row, which also holds its `_id`. */
 function checkFields(fields: Fields, data: unknown, path: string, ctx: Ctx, listRow = false): Issue[] {
@@ -241,6 +247,11 @@ function checkScalar(field: Field, value: unknown, path: string, locale: Locale 
       if (field.type === 'text' && field.format && value !== '') {
         // A link names what is wrong with it: "dokumentation/ueber-uns" (no leading /) is the usual slip.
         if (field.format === 'link') return isSafeHref(value) ? [] : fail('FORMAT', 'badLink')
+        // An icon: a name of the set (`lucide:book-open` names `book-open`); the stored value stays as stored.
+        if (field.format === 'icon') {
+          const name = iconName(value)
+          return name && (ctx?.icons?.(name) ?? true) ? [] : fail('FORMAT', 'iconUnknown', { name: value })
+        }
         const ok = field.format === 'url' ? /^https?:\/\/[^\s]+$/i.test(value)
           : field.format === 'email' ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
           : /^\+?[0-9 ()/-]{5,30}$/.test(value) && (value.match(/[0-9]/g)?.length ?? 0) >= 5

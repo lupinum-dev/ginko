@@ -14,6 +14,7 @@
     "controlChars": "“{label}” contains invisible control characters.",
     "badFormat": "“{label}” has no valid format.",
     "badLink": "“{label}” has to start with / (a page of this site) or be an address like https://…",
+    "iconUnknown": "“{name}” is not an icon. Choose one from the list.",
     "badSlug": "“{label}” is not a valid address.",
     "notNumber": "“{label}” must be a number.",
     "outOfRange": "“{label}” must be between {min} and {max}.",

@@ -16,6 +16,7 @@ const withContact = serializeSchema({
         phone: f.text('Telefon', { format: 'tel', optional: true }),
         website: f.text('Website', { format: 'url', optional: true }),
         button: f.text('Ziel', { format: 'link', optional: true }),
+        icon: f.text('Symbol', { format: 'icon', optional: true }),
       },
     }),
   },
@@ -216,6 +217,29 @@ describe('text formats (SPEC 2.2, 2.3)', () => {
   it('says how to write a link target', async () => {
     const [issue] = (await validate(withContact, 'contact', { button: 'dokumentation/ueber-uns' }, check('create'))).errors
     expect(issue?.message).toBe('„Ziel“ muss mit / beginnen (eine Seite dieser Website) oder eine Adresse wie https://… sein.')
+  })
+
+  // An icon (`format: 'icon'`): a name of the set. The set is a function the platform gives; a file site without the set
+  // installed checks only the form of the name.
+  const set = { icons: (name: string) => name === 'book-open' }
+  it.each([
+    // Wrong behaviour caught: the older `lucide:book-open` refused, or read as another icon than `book-open`.
+    ['book-open', set, []],
+    ['lucide:book-open', set, []],
+    // Wrong behaviour caught: a name the set does not have is saved, and the page draws nothing.
+    ['book-closed-tight', set, [['icon', 'FORMAT']]],
+    // Wrong behaviour caught: without the set, every name is refused (or none is checked at all).
+    ['book-closed-tight', {}, []],
+    ['Book Open', {}, [['icon', 'FORMAT']]],
+    ['cif:at', {}, [['icon', 'FORMAT']]],
+  ] as const)('icon %s', async (value, options, expected) => {
+    expect(pairs((await validate(withContact, 'contact', { icon: value }, { ...check('create'), ...options })).errors)).toEqual(expected)
+  })
+
+  // Wrong behaviour caught: the refusal does not say which name, nor what to do.
+  it('says that a name is no icon', async () => {
+    const [issue] = (await validate(withContact, 'contact', { icon: 'book-closed-tight' }, { ...check('create'), ...set })).errors
+    expect(issue?.message).toBe('„book-closed-tight“ ist kein Icon. Wähle eines aus der Liste.')
   })
 })
 

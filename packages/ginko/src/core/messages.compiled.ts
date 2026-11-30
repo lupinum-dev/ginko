@@ -120,6 +120,14 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "“ muss mit / beginnen (eine Seite dieser Website) oder eine Adresse wie https://… sein."
    ],
+   "iconUnknown": [
+    "„",
+    [
+     "a",
+     "name"
+    ],
+    "“ ist kein Icon. Wähle eines aus der Liste."
+   ],
    "badSlug": [
     "„",
     [
@@ -1735,6 +1743,14 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” has to start with / (a page of this site) or be an address like https://…"
    ],
+   "iconUnknown": [
+    "“",
+    [
+     "a",
+     "name"
+    ],
+    "” is not an icon. Choose one from the list."
+   ],
    "badSlug": [
     "“",
     [
@@ -3349,6 +3365,14 @@ export const compiled: Record<string, MessageTree> = {
      "label"
     ],
     "” tiene que empezar con / (una página de este sitio) o ser una dirección como https://…"
+   ],
+   "iconUnknown": [
+    "“",
+    [
+     "a",
+     "name"
+    ],
+    "” no es un icono. Elige uno de la lista."
    ],
    "badSlug": [
     "“",
@@ -4967,6 +4991,14 @@ export const compiled: Record<string, MessageTree> = {
     ],
     " » doit commencer par / (une page de ce site) ou être une adresse comme https://…"
    ],
+   "iconUnknown": [
+    "« ",
+    [
+     "a",
+     "name"
+    ],
+    " » n’est pas une icône. Choisissez-en une dans la liste."
+   ],
    "badSlug": [
     "« ",
     [
@@ -6582,6 +6614,14 @@ export const compiled: Record<string, MessageTree> = {
      "label"
     ],
     "” deve iniziare con / (una pagina di questo sito) o essere un indirizzo come https://…"
+   ],
+   "iconUnknown": [
+    "“",
+    [
+     "a",
+     "name"
+    ],
+    "” non è un’icona. Scegline una dalla lista."
    ],
    "badSlug": [
     "“",
@@ -8233,6 +8273,14 @@ export const compiled: Record<string, MessageTree> = {
      "label"
     ],
     "» بـ / (صفحة من هذا الموقع) أو أن يكون عنوانًا مثل https://…"
+   ],
+   "iconUnknown": [
+    "«",
+    [
+     "a",
+     "name"
+    ],
+    "» ليست أيقونة. اختر واحدة من القائمة."
    ],
    "badSlug": [
     "«",
