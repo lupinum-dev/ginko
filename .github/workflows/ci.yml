@@ -135,6 +135,9 @@ jobs:
         run: pnpm i18n:browser
       - if: always() && steps.changed.outputs.i18n == 'true'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        # An evidence upload never fails a job (here and below): on 30 Nov 2026 the tests passed and the job went red
+        # on "Failed to CreateArtifact: ETIMEDOUT".
+        continue-on-error: true
         with:
           name: i18n-browser-evidence
           path: packages/ginko-i18n/browser/.evidence
@@ -162,6 +165,7 @@ jobs:
       - run: pnpm e2e
       - if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        continue-on-error: true
         with:
           name: site-e2e-evidence
           path: test-results
@@ -192,6 +196,7 @@ jobs:
           GINKO_E2E_LOGS: ${{ runner.temp }}/e2e-logs
       - if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        continue-on-error: true
         with:
           name: platform-e2e-evidence
           path: |
@@ -224,6 +229,7 @@ jobs:
           GINKO_PLATFORM_INSTALL_LOGS: ${{ runner.temp }}/platform-install
       - if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        continue-on-error: true
         with:
           name: platform-install-evidence
           path: ${{ runner.temp }}/platform-install
@@ -270,6 +276,7 @@ jobs:
           GINKO_PLATFORM_LOGS: ${{ github.workspace }}/test-results/templates/platform
       - if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        continue-on-error: true
         with:
           name: template-gates-${{ matrix.template }}
           path: test-results/templates
