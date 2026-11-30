@@ -20,7 +20,7 @@ const site = (bare = false, out = false) => serializeSchema(defineSite({
       label: 'Speisekarte', max: 50, order: 'manual', listing: { title: 'name' },
       fields: { name: f.text('Name'), price: f.money('Preis'), ...(out ? { soldOut: f.boolean('Aus', { optional: true, default: false }) } : {}) },
       tasks: bare ? undefined : [
-        ...(out ? [{ id: 'soldOut', label: 'Gericht heute aus', kind: 'edit' as const, fields: [], set: { soldOut: true }, when: { from: '@today', until: '@today' } }] : []),
+        ...(out ? [{ id: 'soldOut', label: 'Gericht heute aus', kind: 'edit', fields: [], set: { soldOut: true }, when: { from: '@today', until: '@today' } } as const] : []),
         { id: 'add', label: 'Gericht hinzufügen', kind: 'create' },
         { id: 'remove', label: 'Gericht entfernen', kind: 'remove' },
         { id: 'edit', label: 'Gericht bearbeiten', kind: 'edit', fields: ['name', 'price'] },
