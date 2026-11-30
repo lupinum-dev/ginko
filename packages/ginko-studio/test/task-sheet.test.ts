@@ -1108,6 +1108,35 @@ describe('"Gilt ab" of a task that asks for the day (D131)', () => {
     localStorage.clear()
   })
 
+  // Slice 7, item 18. Wrong behaviour caught: the copy was typed into a draft; meanwhile the entry went online and
+  // someone changed the field. After the restore the conflict answer said nothing about the entry being online now.
+  test('after restoring a local copy typed into a draft, the answer says the entry is online now', async () => {
+    localStorage.clear()
+    const first = mount(TaskSheet, {
+      props: { site: 'cafe', brickKey: 'items', brick, task: brick.tasks![0]!, main: 'de', locales: ['de'], schema: menu, entry: { ...stored, state: 'draft' } as never },
+      global: { stubs: { GinkoField: FieldStub } },
+      attachTo: document.body,
+    })
+    await ready(first)
+    await first.get('input[name="title"]').setValue('Neu')
+    first.unmount()
+
+    const second = mount(TaskSheet, {
+      props: { site: 'cafe', brickKey: 'items', brick, task: brick.tasks![0]!, main: 'de', locales: ['de'], schema: menu, entry: { ...stored, rev: 5, fieldRevs: { title: 5 }, data: { title: 'Fremd' } } as never },
+      global: { stubs: { GinkoField: FieldStub } },
+      attachTo: document.body,
+    })
+    answer({ data: { title: 'Fremd' } })
+    await flushPromises()
+    await answerWith(second, 'Wiederherstellen')
+    await flushPromises()
+    await keepMine(second)
+    await flushPromises()
+    onlyMerged(second, 0, 'Der Eintrag ist inzwischen online.')
+    second.unmount()
+    localStorage.clear()
+  })
+
   // Wrong behaviour caught (I1 e): "Beides behalten" saved at once with the step of the first try, as the other answer did.
   test('"Beides behalten" saves nothing; the primary button then sends the day', async () => {
     const listed = serializeSchema(defineSite({

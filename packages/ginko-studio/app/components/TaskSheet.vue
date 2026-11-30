@@ -492,6 +492,12 @@ function beforeSend() {
   merged.value = false
   onlineAtSave = publishStep.value
 }
+/** A restored copy brings back the online state it was typed in, so a conflict answer after it can say what changed. */
+function restoreCopy() {
+  const online = localOffer.value?.online
+  if (online !== undefined) onlineAtSave = online
+  return form.restoreLocal()
+}
 function afterMerge(ok: boolean) {
   if (!ok) return
   merged.value = true
@@ -620,7 +626,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             </div>
             <p v-if="copiedLine" class="rounded-md bg-muted px-3 py-2.5 text-sm" data-test="period-copied">{{ copiedLine }}</p>
             <p v-if="takenLine" class="rounded-md bg-warning/10 px-3 py-2.5 font-semibold text-warning" role="status" data-test="period-taken">{{ takenLine }}</p>
-            <LocalDraftOffer v-if="localOffer" :saved-at="localOffer.savedAt" :busy="busy" @restore="form.restoreLocal()" @discard="form.dropLocal()" />
+            <LocalDraftOffer v-if="localOffer" :saved-at="localOffer.savedAt" :busy="busy" @restore="restoreCopy" @discard="form.dropLocal()" />
             <ConflictPanel
               v-if="conflict"
               :conflict="conflict" :draft="draft" :baseline="baseline" :fields="brick.fields" :locale="main" :main="main"
