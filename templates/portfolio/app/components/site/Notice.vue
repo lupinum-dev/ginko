@@ -12,7 +12,7 @@ const { t } = useI18n('site')
 <template>
   <section v-if="notices.items.length" data-notice :aria-label="t('notice')" class="bg-muted print:hidden">
     <ul class="mx-auto flex max-w-page flex-col gap-1 px-gutter py-2.5">
-      <li v-for="notice in notices.items" :key="notice.id" data-notice-item class="flex items-start gap-2.5 text-small">
+      <li v-for="notice in notices.items" :key="notice.id" v-ginko="notice" data-notice-item class="flex items-start gap-2.5 text-small">
         <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <p>{{ notice.data.text }}</p>
       </li>

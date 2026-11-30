@@ -25,7 +25,7 @@ usePageSeo(() => ({ title: t('title'), description: lead.value }))
     <BlockPageHeader :title="t('title')" :lead="lead" />
     <div class="mx-auto max-w-page px-gutter">
       <ul v-if="releases.length" class="flex flex-col border-b">
-        <li v-for="release in releases" :id="release.anchor" :key="release.id" class="grid scroll-mt-6 gap-4 border-t py-10 lg:grid-cols-12 lg:gap-16" data-release>
+        <li v-for="release in releases" :id="release.anchor" :key="release.id" v-ginko="release" class="grid scroll-mt-6 gap-4 border-t py-10 lg:grid-cols-12 lg:gap-16" data-release>
           <div class="flex flex-col gap-1 lg:col-span-4">
             <h2 class="text-h3 font-semibold tabular-nums">
               <a :href="`#${release.anchor}`" class="inline-flex min-h-11 items-center underline-offset-4 hover:underline">{{ t('version', { version: release.version }) }}</a>

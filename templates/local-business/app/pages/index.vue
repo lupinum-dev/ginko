@@ -11,7 +11,7 @@ const people = useGinko('people')
 const services = useGinko('services')
 const questions = useGinko('faq')
 const treatments = useServiceCards(() => 6)
-const { visit, address, maps } = useVisit()
+const { site, visit, address, maps } = useVisit()
 const { ctx, today } = useHours()
 const { name } = useGinkoSite()
 const { t } = useI18n()
@@ -35,13 +35,13 @@ usePageSeo(() => ({
 
 <template>
   <div>
-    <BlockHero :title="home.data.title" :lead="home.data.lead" :image="home.data.image ?? undefined">
+    <BlockHero v-ginko="home" :title="home.data.title" :lead="home.data.lead" :image="home.data.image ?? undefined">
       <template #status>
         <HoursToday />
       </template>
       <div class="mt-2 flex flex-col gap-4">
         <VisitBook />
-        <div v-if="address.length" class="flex flex-wrap items-center gap-x-4 text-small text-muted-foreground">
+        <div v-if="address.length" v-ginko="site" class="flex flex-wrap items-center gap-x-4 text-small text-muted-foreground">
           <span><bdi>{{ address.join(', ') }}</bdi></span>
           <a v-if="maps" :href="maps" rel="noopener" :class="link">
             <MapPin class="size-4 shrink-0" aria-hidden="true" />{{ t('visit.maps') }}
@@ -62,7 +62,7 @@ usePageSeo(() => ({
     <BlockSection v-if="people.items.length" :title="t('home.team')" :side="false">
       <div class="flex flex-col gap-6">
         <ul class="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
-          <li v-for="person in people.items" :key="person.id" class="flex items-center gap-4">
+          <li v-for="person in people.items" :key="person.id" v-ginko="person" class="flex items-center gap-4">
             <GinkoImage v-if="person.data.photo" :image="person.data.photo" sizes="48px" class="size-12 shrink-0 rounded-full bg-muted object-cover" />
             <InitialsAvatar v-else :name="person.data.name" />
             <div class="flex min-w-0 flex-col">
@@ -85,14 +85,14 @@ usePageSeo(() => ({
         </div>
         <div class="flex flex-col gap-4 max-md:order-first">
           <h3 class="text-body font-semibold">{{ t('home.address') }}</h3>
-          <address v-if="address.length" class="flex flex-col not-italic">
+          <address v-if="address.length" v-ginko="site" class="flex flex-col not-italic">
             <span><bdi>{{ name }}</bdi></span>
             <span v-for="line in address" :key="line"><bdi>{{ line }}</bdi></span>
           </address>
           <a v-if="maps" :href="maps" rel="noopener" :class="link">
             <MapPin class="size-4 shrink-0" aria-hidden="true" />{{ t('visit.maps') }}
           </a>
-          <p v-if="visit.data.access" class="flex gap-3 text-muted-foreground" :lang="langOf(visit, 'access')">
+          <p v-if="visit.data.access" v-ginko="visit" class="flex gap-3 text-muted-foreground" :lang="langOf(visit, 'access')">
             <Accessibility class="mt-1 size-4 shrink-0" aria-hidden="true" />{{ visit.data.access }}
           </p>
           <NuxtLink :to="path('contact')" :class="link">

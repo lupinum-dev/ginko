@@ -50,6 +50,7 @@ export function useServiceCards(limit?: () => number | undefined) {
   const { meta } = useServiceText()
   return computed<Card[]>(() => services.value.items.slice(0, limit?.()).map((service) => ({
     key: service.id,
+    id: service.id,
     title: service.data.title,
     to: service.url,
     text: service.data.summary,

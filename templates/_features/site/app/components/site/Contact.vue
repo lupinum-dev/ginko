@@ -18,7 +18,7 @@ const email = computed(() => {
 
 <template>
   <!-- Each line keeps the direction of its own text (bdi); email and phone are always left to right, as in the footer. -->
-  <address v-if="contact.email || contact.phone || (address && contact.city)" class="flex flex-col not-italic">
+  <address v-if="contact.email || contact.phone || (address && contact.city)" v-ginko="site" class="flex flex-col not-italic">
     <a v-if="contact.email" :href="`mailto:${contact.email}`" dir="ltr" class="inline-flex min-h-11 items-center gap-2 self-start text-primary underline underline-offset-4">
       <Mail class="size-4 shrink-0" aria-hidden="true" /><span>{{ email[0] }}<wbr>{{ email[1] }}</span>
     </a>

@@ -40,7 +40,7 @@ const diet = (veg: unknown) => (veg === 'vegan' ? t('diet.vegan') : veg === 'veg
     <section v-for="group in groups" :key="group.category" class="mt-8" :aria-labelledby="`print-${group.category}`">
       <h2 :id="`print-${group.category}`" class="text-h3">{{ t(`categories.${group.category}`) }}</h2>
       <ul class="mt-2 flex flex-col divide-y border-y">
-        <li v-for="dish in group.dishes" :key="dish.item.id" class="flex items-baseline justify-between gap-6 py-2.5 break-inside-avoid">
+        <li v-for="dish in group.dishes" :key="dish.item.id" v-ginko="dish.item" class="flex items-baseline justify-between gap-6 py-2.5 break-inside-avoid">
           <div class="flex flex-col">
             <p class="font-medium">
               <span :lang="langOf(dish.item, 'name')">{{ dish.item.data.name }}</span>
@@ -61,7 +61,7 @@ const diet = (veg: unknown) => (veg === 'vegan' ? t('diet.vegan') : veg === 'veg
     </section>
 
     <footer class="mt-10 flex flex-wrap justify-between gap-x-6 gap-y-1 border-t pt-3 text-small text-muted-foreground">
-      <p>{{ name }}<template v-if="contact.street">, {{ contact.street }}</template><template v-if="contact.city">, {{ contact.postalCode }} {{ contact.city }}</template><template v-if="contact.phone">, <span class="tabular-nums">{{ contact.phone }}</span></template></p>
+      <p v-ginko="site">{{ name }}<template v-if="contact.street">, {{ contact.street }}</template><template v-if="contact.city">, {{ contact.postalCode }} {{ contact.city }}</template><template v-if="contact.phone">, <span class="tabular-nums">{{ contact.phone }}</span></template></p>
       <p class="tabular-nums">{{ t('prices') }} {{ t('asOf', { date: format.date(today, { day: 'numeric', month: 'long', year: 'numeric' }) }) }}</p>
     </footer>
   </div>

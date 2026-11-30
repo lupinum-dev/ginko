@@ -11,7 +11,7 @@ import { ChevronDown } from '@lucide/vue'
  * the heading ("Opening hours"); `level` is the heading level of "Closures" inside it (default 3, under an h2).
  */
 const props = withDefaults(defineProps<{ level?: 3 | 4 }>(), { level: 3 })
-const { week, today, todayRule, comingWeeks, closures, ctx } = useHours()
+const { hours, week, today, todayRule, comingWeeks, closures, ctx } = useHours()
 const { t, format, locale } = useI18n('hours')
 // The name of a closure or a season is written once, in the site's main language.
 const { mainLocale } = useGinkoSite()
@@ -56,7 +56,7 @@ const reasonLang = (closure: (typeof closures.value)[number]) => ('holiday' in c
 </script>
 
 <template>
-  <div class="flex flex-col gap-10">
+  <div v-ginko="hours" class="flex flex-col gap-10">
     <div class="flex flex-col gap-3">
       <p v-if="season" class="text-small text-muted-foreground">
         {{ season }}

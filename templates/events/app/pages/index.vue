@@ -53,6 +53,7 @@ usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.
 <template>
   <div>
     <BlockHero
+      v-ginko="home"
       :title="home.data.title"
       :lead="onEventDay ? undefined : home.data.lead"
       :primary="tickets ?? programme"
@@ -60,7 +61,7 @@ usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.
       :image="onEventDay ? undefined : home.data.image ?? undefined"
     >
       <template v-if="event" #status>
-        <div class="flex flex-col gap-1" data-event-when>
+        <div v-ginko="event" class="flex flex-col gap-1" data-event-when>
           <p class="flex items-start gap-2 text-lead font-semibold tabular-nums">
             <CalendarDays class="mt-1 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span>{{ dates(event.data) }}</span>
@@ -74,8 +75,8 @@ usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.
           </div>
         </div>
       </template>
-      <p v-if="event?.data.soldOut" class="text-lead font-semibold">{{ t('events.soldOut') }}</p>
-      <p v-else-if="closed && !onEventDay" class="text-lead font-semibold">{{ t('events.bookingClosed') }}</p>
+      <p v-if="event?.data.soldOut" v-ginko="event" class="text-lead font-semibold">{{ t('events.soldOut') }}</p>
+      <p v-else-if="closed && !onEventDay" v-ginko="event" class="text-lead font-semibold">{{ t('events.bookingClosed') }}</p>
     </BlockHero>
 
     <SessionNowNext />
@@ -120,12 +121,13 @@ usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.
       </div>
     </BlockSection>
 
-    <BlockSection v-if="gallery.data.images.length" :title="t('home.lastYear')" :side="false">
+    <BlockSection v-if="gallery.data.images.length" v-ginko="gallery" :title="t('home.lastYear')" :side="false">
       <BlockGallery :images="gallery.data.images.map((entry) => entry.image)" />
     </BlockSection>
 
     <BlockCta
       v-if="tickets && event"
+      v-ginko="event"
       :title="t('home.ctaTitle')"
       :text="event.data.price?.amount === 0 ? t('home.ctaTextFree') : price(event.data) ? t('home.ctaText', { price: price(event.data)! }) : undefined"
       :action="tickets"

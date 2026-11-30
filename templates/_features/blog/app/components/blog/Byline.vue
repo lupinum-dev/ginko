@@ -9,7 +9,7 @@ const { t } = useI18n('blog')
 
 <template>
   <ul v-if="authors.length" class="flex flex-wrap gap-x-8 gap-y-4" :aria-label="t('authors')">
-    <li v-for="author in authors" :key="author.id" class="flex items-center gap-3">
+    <li v-for="author in authors" :key="author.id" v-ginko="author.id" class="flex items-center gap-3">
       <InitialsAvatar :name="author.name" />
       <span class="flex flex-col">
         <NuxtLink v-if="author.to" :to="author.to" class="font-medium underline-offset-4 hover:underline">{{ author.name }}</NuxtLink>
