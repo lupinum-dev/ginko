@@ -68,7 +68,7 @@ export const seoConfig: Record<string, unknown> = {}
 export const siteCountry = { value: '' }
 
 export function useRuntimeConfig() {
-  return { public: { ginko: { site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', seo: seoConfig, platform: 'https://platform.test', locales: ['de', 'en'], languages: { de: 'de-AT' }, mainLocale: 'de', timeZone: 'Europe/Vienna', country: siteCountry.value } } }
+  return { public: { ginko: { site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', seo: seoConfig, platform: 'https://platform.test', locales: ['de', 'en'], languages: { de: 'de-AT' } as Record<string, string>, mainLocale: 'de', timeZone: 'Europe/Vienna', country: siteCountry.value } } }
 }
 
 export function createError(options: { statusCode: number; statusMessage: string; fatal?: boolean }) {
