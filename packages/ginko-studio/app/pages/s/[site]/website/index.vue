@@ -75,7 +75,8 @@ function localeOf(p: string) {
 }
 
 const site = computed(() => s.site.value)
-const publicHref = computed(() => (site.value ? `${siteOrigin(site.value)}${path.value}` : undefined))
+const platformHost = useRequestURL().hostname
+const publicHref = computed(() => (site.value ? `${siteOrigin(site.value, platformHost)}${path.value}` : undefined))
 const onlineRead = useConvexQuery(api.bundle.online, () => (reading.value ? { site: s.slug.value, locale: locale.value } : 'skip'))
 /** What visitors see in this language; a bundle of the language before stays out of the frame while the new one loads. */
 const online = computed(() => {
