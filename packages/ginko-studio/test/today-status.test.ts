@@ -395,16 +395,18 @@ test.each<[string, boolean, string, number]>([
 // Slice 5, F1: the cook sent this week's lunch menu for a yes. Wrong behaviour caught: the owner, who can say yes, sees it
 // three times (the review row, a due row and the drafts line), or the card does not say that it waits for them; the
 // cook's view of the same state changes.
-test.each<[string, boolean, string, string | null]>([
-  ['the owner, who decides', true, 'Diese Woche wartet auf dein Ja. Nächste Woche ist ein Entwurf.', 'Noch nicht online: 1 Entwurf'],
-  ['the cook, who asked', false, 'Diese Woche ist eingetragen, aber noch nicht online. Nächste Woche ist ein Entwurf.', null],
-])('a week that waits for a yes is one row: %s', async (_name, isManager, status, drafts) => {
+// Review R2: the same for a request the owner's agent made through her own key (`mine`, and hers to decide).
+test.each<[string, boolean, Record<string, unknown>, string, string | null]>([
+  ['the owner, who decides', true, { decide: true }, 'Diese Woche wartet auf dein Ja. Nächste Woche ist ein Entwurf.', 'Noch nicht online: 1 Entwurf'],
+  ['the owner, whose agent asked', true, { by: 'owner', mine: true, decide: true }, 'Diese Woche wartet auf dein Ja. Nächste Woche ist ein Entwurf.', 'Noch nicht online: 1 Entwurf'],
+  ['the cook, who asked', false, { mine: true }, 'Diese Woche ist eingetragen, aber noch nicht online. Nächste Woche ist ein Entwurf.', null],
+])('a week that waits for a yes is one row: %s', async (_name, isManager, asker, status, drafts) => {
   manager = isManager
   toReview = isManager ? 1 : undefined
   // sites.today: due for neither (rule 4, F1).
   states = []
-  const request = { op: 'publish', id: 'p1', by: 'cook', at: 1, ...(isManager ? {} : { mine: true }) }
-  ownOpen = isManager ? [] : [{ _id: 'p1', op: 'publish', entry: 'w0', brick: 'lunch', via: 'ui', task: 'lunch.thisWeek', createdAt: 1, msg: null, sentence: 'Mittagsmenü' }]
+  const request = { op: 'publish', id: 'p1', by: 'cook', at: 1, ...asker }
+  ownOpen = asker.mine ? [{ _id: 'p1', op: 'publish', entry: 'w0', brick: 'lunch', via: isManager ? 'agent' : 'ui', task: 'lunch.thisWeek', createdAt: 1, msg: null, sentence: 'Mittagsmenü' }] : []
   lunchWeeks = [{ week: '2026-10-12', state: 'draft', own: !isManager, requests: [request] }, { week: '2026-10-19', state: 'draft' }]
   try {
     const wrapper = await page()

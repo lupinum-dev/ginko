@@ -91,19 +91,19 @@ export function waitingOf(i: {
 }
 
 /** An entry as Today's drafts read it (entries.ofBricks, slim). */
-type DraftEntry = { _id: string; state?: string; deleted?: boolean; own?: boolean; since?: number; pending?: { own?: boolean; since: number }; requests?: readonly { mine?: true; op: RequestOp }[] }
+type DraftEntry = { _id: string; state?: string; deleted?: boolean; own?: boolean; since?: number; pending?: { own?: boolean; since: number }; requests?: readonly { decide?: true; op: RequestOp }[] }
 
 /**
  * The drafts and unpublished changes Today offers one person, newest first: staff see the drafts they made and the
  * changes they saved last, owners and admins all of them (an owner publishes what others prepared). Removed entries,
- * entries the person already asked to publish (`asked`: the request line says so) and, for an owner or admin, entries
- * whose publish waits for their yes (the review row says so, slice 5 F1; a request to remove or unpublish puts nothing
- * online, so it hides nothing: review R1) are left out. TodayDrafts lists them; the
- * drafts line of "Wartet auf dich" (row 6) counts them.
+ * entries the person already asked to publish (`asked`: the request line says so) and entries whose publish waits for
+ * their yes (`decide`: the review row says so, slice 5 F1 and review R2; a request to remove or unpublish puts nothing
+ * online, so it hides nothing, review R1) are left out. TodayDrafts lists them; the drafts line of "Wartet auf dich"
+ * (row 6) counts them.
  */
 export function todayDrafts<E extends DraftEntry>(entries: readonly E[], asked: ReadonlySet<string>, manager: boolean): E[] {
   const since = (e: E) => e.since ?? e.pending?.since ?? 0
-  const toDecide = (e: E) => manager && !!e.requests?.some((r) => !r.mine && putsOnline(r.op))
+  const toDecide = (e: E) => !!e.requests?.some((r) => r.decide && putsOnline(r.op))
   return entries
     .filter((e) => !e.deleted && !asked.has(e._id) && !toDecide(e) && (e.state === 'draft' ? manager || !!e.own : !!e.pending && (manager || !!e.pending.own)))
     .toSorted((a, b) => since(b) - since(a))

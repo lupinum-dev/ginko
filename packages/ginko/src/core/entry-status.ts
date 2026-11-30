@@ -30,7 +30,7 @@ export type Waiting =
   | { kind: 'stopped'; at: Time; by?: string; reason: StopReason; change?: { from: Day; fields: string[] } }
   | { kind: 'unpublished'; by?: string; since: Time }
   | { kind: 'change'; from: Day; until?: Day; yearly?: true; name?: string; fields: string[]; by?: string }
-  | { kind: 'request'; id?: string; op: RequestOp; by?: string; at?: Time; from?: Day; mine?: true }
+  | { kind: 'request'; id?: string; op: RequestOp; by?: string; at?: Time; from?: Day; mine?: true; decide?: true }
   | { kind: 'ends'; on: Day }
 
 /**
@@ -55,9 +55,10 @@ export interface StatusInput {
   changes?: readonly { from: Day; until?: Day; yearly?: true; name?: string; fields: string[]; by?: string; stopped?: { at: Time; reason: StopReason } }[]
   /**
    * The entry's requests that wait (the open ones). `id`, `by`, `at` (when it was asked) and `from` only when the reader
-   * may know who asked; `mine` when the reader asked.
+   * may know who asked; `mine` when the reader asked; `decide` when the reader is the one who says yes to it (an approver,
+   * and not their own press: an agent's request through their key is theirs to decide).
    */
-  requests?: readonly { id?: string; op: RequestOp; by?: string; at?: Time; from?: Day; mine?: true }[]
+  requests?: readonly { id?: string; op: RequestOp; by?: string; at?: Time; from?: Day; mine?: true; decide?: true }[]
 }
 
 /**

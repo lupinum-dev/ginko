@@ -37,7 +37,8 @@ export type RowRequest = NonNullable<StatusInput['requests']>[number]
 
 /**
  * A request of the store as a row and an editor carry it (R3, F4): every member learns that it waits and what it asks
- * for; its id, who asked, when and for which day only an approver and the asker (`mine`).
+ * for; its id, who asked, when and for which day only an approver and the asker (`mine`). `decide`: this viewer says yes
+ * to it, as `isOwnProposal` rules (review R2): Today reads this one fact instead of guessing it from `mine`.
  */
 export function rowRequest(p: Doc<'proposals'>, viewer: Viewer): RowRequest {
   const op: RequestOp = p.op === 'create' ? 'add' : p.op
@@ -49,6 +50,7 @@ export function rowRequest(p: Doc<'proposals'>, viewer: Viewer): RowRequest {
     op,
     ...(known && typeof from === 'string' ? { from } : {}),
     ...(mine ? { mine: true as const } : {}),
+    ...(viewer.approver && !(mine && p.via !== 'agent') ? { decide: true as const } : {}),
   }
 }
 
