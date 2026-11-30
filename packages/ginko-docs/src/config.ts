@@ -3,7 +3,7 @@
 // (`entries: { docs: '/docs/[slug]' }`); the layer serves its page there. Where a brick lives is `studio.bricks`. The
 // start page, the blog and the changelog are optional. Each brick is made from a private builder of the stored form
 // and turned into the written form by `defOf`, so its stored model is exactly what it was.
-import { authorsBrick, changelogBrick, collection, defOf, f, labelsIn, OWN_BRICK, postsBrick, single } from '@lupinum/ginko/internal'
+import { authorsBrick, changelogBrick, collection, defOf, f, labelsIn, OWN_BRICK, postsBrick, single, type Label } from '@lupinum/ginko/internal'
 
 /** The registry of the Markdown components the layer renders, for `components` in `defineSite`. */
 export { components } from '@lupinum/ginko-components/registry'
@@ -18,11 +18,18 @@ const NAVIGATION = l('Navigation', 'Navigation', 'Navegación', 'Navigation')
  * and where the page sits (section, parent page, short title). The brick may have any key; a site can have several
  * (`handbook: docsCollection({ label: 'Handbook' })` with its own line in `entries`), each a documentation of its own.
  */
-export function docsCollection(opts: { label?: string; max?: number; navExtras?: boolean } = {}) {
+export function docsCollection(opts: DocsOptions = {}) {
   return defOf(storedDocs(opts), { item: l('Seite', 'a page', 'una página', 'une page') })
 }
 
-function storedDocs(opts: { label?: string; max?: number; navExtras?: boolean }) {
+interface DocsOptions {
+  /** The collection's name in the Studio, and with several collections in the header and the search. One text or one per language. */
+  label?: Label
+  max?: number
+  navExtras?: boolean
+}
+
+function storedDocs(opts: DocsOptions) {
   return collection({
     label: opts.label ?? 'Docs',
     listing: { title: 'title' },
