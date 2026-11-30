@@ -5,7 +5,7 @@ import { sha256, stableJson } from './sha256.ts'
 import { resolveRouteLinks } from './links.ts'
 import { resolveFileRefs } from './file-refs.ts'
 import { BUNDLE_FORMAT, withMarkdownTrees, type Bundle, type BundleBrick, type BundleItem, type MarkdownTrees, type Holding, type LeapDay, type Upcoming } from './bundle.ts'
-import { dataOn, holdingOn, isException, occurrence, waitingChanges, type Change } from './changes.ts'
+import { dataOn, holdingOn, isException, occurrence, valuesOn, waitingChanges, type Change } from './changes.ts'
 import type { MarkdownTree } from './markdown.ts'
 import type { Brick, CollectionBrick, Field, Fields, Json, Locale, Schema } from './types.ts'
 
@@ -257,14 +257,19 @@ export function shownOn(brick: Brick, data: Record<string, unknown>, today: stri
 }
 
 /**
- * The bundle without the entries that ended before `today` (`shownOn`): what a page or a server route reads on that
- * day. `buildBundle` already leaves out what ended before the day it ran, so this matters for a bundle from a cache,
- * read after midnight.
+ * The bundle brought up to `today`: what a page or a server route reads on that day. The entries that ended before
+ * `today` are gone (`shownOn`), and a brick with a `timeline` gets the values of `today` in `data` (`valuesOn`), with
+ * `holding` and `upcoming` kept. `buildBundle` already does both for the day it ran, so this matters for a bundle from
+ * a cache, read after midnight. Applying it twice for one day gives the same bundle.
  */
 export function shownBundle(bundle: Bundle, schema: Schema, today: string): Bundle {
   const bricks = Object.fromEntries(Object.entries(bundle.bricks).map(([key, value]) => {
     const def = schema.bricks[key]
-    return [key, value.kind === 'collection' && def ? { ...value, items: value.items.filter((item) => shownOn(def, item.data, today, schema.week)) } : value]
+    if (!def) return [key, value]
+    const dated = <T extends { data: Record<string, unknown>; upcoming?: Upcoming[]; holding?: Holding[] }>(item: T): T =>
+      def.timeline && (item.upcoming || item.holding) ? { ...item, data: valuesOn(item, today).data } : item
+    if (value.kind === 'single') return [key, dated(value)]
+    return [key, { ...value, items: value.items.map(dated).filter((item) => shownOn(def, item.data, today, schema.week)) }]
   }))
   return { ...bundle, bricks }
 }
