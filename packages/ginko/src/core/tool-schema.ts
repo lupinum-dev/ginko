@@ -95,6 +95,9 @@ function fieldSchema(field: Field, ctx: ToolSchemaContext): JsonSchema | undefin
   switch (field.type) {
     case 'text': {
       const format = field.format === 'url' ? 'uri' : field.format === 'email' ? 'email' : undefined
+      // A link and an icon say how their value is written: JSON Schema has no format for either.
+      if (field.format === 'link') return { type: 'string', description: `${description} (where it leads: a page of this site as /path or as $<brick>.<entry id>, an #anchor, or an address like https://…)`, maxLength: field.max ?? 200 }
+      if (field.format === 'icon') return { type: 'string', description: `${description} (the name of a Lucide icon, for example book-open)`, maxLength: field.max ?? 200, pattern: '^(lucide:)?[a-z0-9]+(-[a-z0-9]+)*$' }
       return { type: 'string', description, maxLength: field.max ?? 200, ...(format ? { format } : {}) }
     }
     case 'longtext': return { type: 'string', description, maxLength: field.max ?? 2000 }

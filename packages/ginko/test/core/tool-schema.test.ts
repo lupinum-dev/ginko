@@ -2,8 +2,8 @@
 // confirmation, or a prefill the assistant cannot read.
 import { describe, expect, it } from 'vitest'
 import restaurant from '../../../../sites/restaurant/ginko.config.ts'
-import type { Brick, Task } from '../../src/index.ts'
-import { fromToolInput, taskInputSchema } from '../../src/internal.ts'
+import { f, type Brick, type Task } from '../../src/index.ts'
+import { fieldsInputSchema, fromToolInput, taskInputSchema } from '../../src/internal.ts'
 
 const ctx = { mainLocale: 'de', currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] } } as const
 const bricks = restaurant.bricks as Record<string, Brick>
@@ -62,6 +62,16 @@ describe('taskInputSchema', () => {
   it('a create task with fields offers only those: a new dish offers sold out only when listed', () => {
     const schema = taskInputSchema(bricks.menu!, { id: 'add', label: 'Neu', kind: 'create', fields: ['name', 'price', 'soldOut'] }, ctx)
     expect(Object.keys(schema.properties)).toEqual(['name', 'price', 'soldOut'])
+  })
+})
+
+describe('fieldsInputSchema: link and icon texts', () => {
+  // Wrong behaviour caught: the assistant writes a relative `dokumentation/ueber-uns` into a link, or a German word or an
+  // <svg> into an icon, because the schema says only "string".
+  it('says how a link target and an icon name are written', () => {
+    const { properties } = fieldsInputSchema({ to: f.text('Ziel', { format: 'link' }), icon: f.text('Symbol', { format: 'icon' }) }, ctx)
+    expect(properties.to).toEqual({ type: 'string', description: 'Ziel (where it leads: a page of this site as /path or as $<brick>.<entry id>, an #anchor, or an address like https://…)', maxLength: 200 })
+    expect(properties.icon).toEqual({ type: 'string', description: 'Symbol (the name of a Lucide icon, for example book-open)', maxLength: 200, pattern: '^(lucide:)?[a-z0-9]+(-[a-z0-9]+)*$' })
   })
 })
 
