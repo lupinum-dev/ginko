@@ -639,6 +639,17 @@ describe('rule 8: the reminder', () => {
     expect(await s.t.mutation(internal.reminders.sweep, { now })).toEqual({ sent: 0 })
   })
 
+  // Wrong behaviour caught: the reminder mailed the asker whose own request for the coming week waits, and the owner who
+  // has that request to decide, as if nobody had acted (Today's line does not). A request for another week changes nothing.
+  it.each([
+    { name: 'for the coming week', period: NEXT, sent: 0 },
+    { name: 'for the running week', period: THIS, sent: 2 },
+  ])('a waiting request $name: $sent mails', async ({ period, sent }) => {
+    const s = await periodSetup({ withYes: true, grants: ['weekly.thisWeek', 'weekly.nextWeek'] })
+    expect(await s.press('cook', period === NEXT ? 'nextWeek' : 'thisWeek', { dish: 'Gulasch' })).toMatchObject({ proposal: expect.any(String) })
+    expect(await s.t.mutation(internal.reminders.sweep, { now: SUNDAY_17 })).toEqual({ sent })
+  })
+
   // Wrong behaviour caught: on the day the clock jumps from 02:00 to 03:00 (Sunday 29 March 2026 in Vienna) a reminder
   // set for 02:00 never went out, because no sweep ever saw the hour 2.
   it('a reminder for an hour the clock skips goes out one hour late, once', async () => {
