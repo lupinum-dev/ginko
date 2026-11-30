@@ -410,6 +410,23 @@ describe('agent door: tool catalog', () => {
     expect((await entryRow(s, s.entries['notice-ausgebucht']!))!.data.related).toBe(s.entries['menu-saibling'])
   })
 
+  // Wrong behaviour caught (R3): the door takes the Convex id of a named entry (an assistant never sees one) and stores
+  // it, or passes an unknown id on for the save to refuse in other words.
+  it.each([
+    ['the Convex id of a named entry', (s: Setup) => s.entries['menu-saibling']!],
+    ['an unknown id', () => 'menu/gibt-es-nicht'],
+    ['an entry of another brick', () => ID.weinabend],
+  ])('refuses %s in a ref field with the sentence for an unknown entry', async (_case, idOf) => {
+    const s = await setup()
+    await patchSchema(s, (schema) => {
+      ;(schema.bricks.notices!.fields as Record<string, unknown>).related = { type: 'ref', label: 'Gericht', to: 'menu', optional: true }
+    })
+    const id = idOf(s)
+    const done = await call(s, await keyOf(s, 'owner'), 'ginko_write', { brick: 'notices', entry: 'notices/heute-sind-wir-ausgebucht', fields: { related: id } })
+    expect(done).toMatchObject({ isError: true, text: `No entry \`${id}\`. The id of a draft follows its title until it is first published; search for it.` })
+    expect((await entryRow(s, s.entries['notice-ausgebucht']!))!.data.related).toBeUndefined()
+  })
+
   // Wrong behaviour caught (D116): an assistant creates or changes a half-filled draft and tells the person it is done,
   // because the answer does not say what the draft still lacks before it can go online.
   it('a draft created or written with a field missing: the answer names the field', async () => {

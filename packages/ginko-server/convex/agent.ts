@@ -282,13 +282,16 @@ async function withBundleIds(ctx: QueryCtx, actor: Actor, done: { text: string; 
 
 /**
  * Ref values between the door and storage: the door names entries by bundle id, storage by Convex id. `toStored` maps
- * the refs of door input (an unknown id stays, so the save refuses it as before); otherwise stored refs become bundle ids.
+ * the refs of door input through the resolver of an entry id and refuses one that names no entry of the field's brick;
+ * otherwise stored refs become bundle ids.
  */
 async function mappedRefs(ctx: QueryCtx, actor: Actor, fields: Fields, data: Record<string, Json>, toStored: boolean): Promise<Record<string, Json>> {
   const map = new Map<string, string>()
   for (const { to, id } of refIdsIn(fields, data as Data)) {
     if (map.has(id)) continue
     const row = toStored ? await entryByBundleId(ctx, actor.site, id) : await entryRow(ctx, actor, id)
+    // Door input names a ref as it names an entry (R3): an unknown id, or the Convex id of a named entry, is refused here.
+    if (toStored && row?.brick !== to) fail('NOT_FOUND', 'errors.noEntryWithId', { id })
     if (row && row.brick === to) map.set(id, toStored ? row._id : bundleIdOf(row))
   }
   return map.size ? remapEntryRefs(fields, data, map) : data
