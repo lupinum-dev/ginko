@@ -37,6 +37,11 @@ const phone = useMediaQuery('(max-width: 767px)')
 const wide = useMediaQuery('(min-width: 1024px)')
 const mounted = ref(false)
 onMounted(() => { mounted.value = true })
+/**
+ * The reads start in the browser: during server rendering `useMediaQuery` cannot tell a phone, which would get the whole
+ * bundle in the page's payload, and the frame and the panel mount in the browser only anyway.
+ */
+const reading = computed(() => mounted.value && !phone.value)
 
 // The address is the one source of the page, the language and the selected entry.
 const query = (key: string) => (typeof route.query[key] === 'string' ? route.query[key] as string : undefined)
@@ -64,7 +69,7 @@ function localeOf(p: string) {
 
 const site = computed(() => s.site.value)
 const publicHref = computed(() => (site.value ? `${siteOrigin(site.value)}${path.value}` : undefined))
-const onlineRead = useConvexQuery(api.bundle.online, () => (phone.value ? 'skip' : { site: s.slug.value, locale: locale.value }))
+const onlineRead = useConvexQuery(api.bundle.online, () => (reading.value ? { site: s.slug.value, locale: locale.value } : 'skip'))
 /** What visitors see in this language; a bundle of the language before stays out of the frame while the new one loads. */
 const online = computed(() => {
   const b = onlineRead.data.value
@@ -98,8 +103,8 @@ const line = computed(() => {
 
 // The selected entry, live: a collection's entry by its id, a single by its brick (null until it is filled).
 const singleKey = computed(() => (selected.value && s.schema.value?.bricks[selected.value]?.kind === 'single' ? selected.value : undefined))
-const getRead = useConvexQuery(api.entries.get, () => (selected.value && !singleKey.value && !phone.value ? { site: s.slug.value, entry: selected.value } : 'skip'))
-const singleRead = useConvexQuery(api.entries.single, () => (singleKey.value && !phone.value ? { site: s.slug.value, brick: singleKey.value } : 'skip'))
+const getRead = useConvexQuery(api.entries.get, () => (selected.value && !singleKey.value && reading.value ? { site: s.slug.value, entry: selected.value } : 'skip'))
+const singleRead = useConvexQuery(api.entries.single, () => (singleKey.value && reading.value ? { site: s.slug.value, brick: singleKey.value } : 'skip'))
 const live = computed<Entry | undefined>(() => {
   if (singleKey.value) return singleRead.data.value ?? undefined
   const e = getRead.data.value
