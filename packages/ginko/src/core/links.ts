@@ -27,8 +27,6 @@ export interface LinkIssue {
 export interface CheckLinksOptions {
   /** True when `path` (e.g. `/media/menu.pdf`) is a file in the site's public files. Without it, unknown paths are not checked. */
   files?: (path: string) => boolean
-  /** `files` for the values of `format: 'link'` texts alone, where a caller knows more than for Markdown; default `files`. */
-  linkValueFiles?: (path: string) => boolean
   /** Severities; default: broken `error`, anchors and redirected `warn`. Callers pass the site's `linkCheck`. */
   linkCheck?: LinkConfig
   /** The site's redirect rules (config); entry rules (`oldUrls`) are read from the bundles. */
@@ -209,7 +207,7 @@ export function checkLinks(bundles: Bundle[], schema: Pages, options: CheckLinks
       return { add, broken }
     }
     /** Judges one link target; `here` are the texts a bare `#anchor` points into. */
-    const judge = (href: string, isBroken: boolean, here: Tree[], { add, broken }: ReturnType<typeof report>, files = options.files) => {
+    const judge = (href: string, isBroken: boolean, here: Tree[], { add, broken }: ReturnType<typeof report>) => {
       if (isBroken) {
         // A link to a brick of the schema that this bundle does not carry (a platform brick in a file bundle) cannot be judged here.
         const head = href.slice(1).split('.')[0]!
@@ -226,7 +224,7 @@ export function checkLinks(bundles: Bundle[], schema: Pages, options: CheckLinks
         const moved = levels.redirected === 'off' ? undefined : matchRedirect(rules, clean)
         if (moved) { add(levels.redirected as 'error' | 'warn', href, 'linkRedirected', { href, to: moved.to }); return }
         if (!known.has(clean)) {
-          if (files && !files(clean)) broken(href, 'pathUnknown', { path: clean })
+          if (options.files && !options.files(clean)) broken(href, 'pathUnknown', { path: clean })
           return
         }
         target = trees.get(clean)
@@ -255,7 +253,7 @@ export function checkLinks(bundles: Bundle[], schema: Pages, options: CheckLinks
       const data = b.kind === 'single' ? b.data : b.items.find((i) => i.id === at.id)?.data ?? {}
       const own: Tree[] = []
       mapTrees({ ...bundle, bricks: { x: { kind: 'single', data, fallback: [] } } }, (t) => { own.push(t); return t })
-      judge(href, href.startsWith('$'), own, report(at), options.linkValueFiles ?? options.files)
+      judge(href, href.startsWith('$'), own, report(at))
       return href
     })
   }
