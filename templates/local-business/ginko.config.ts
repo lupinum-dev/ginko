@@ -3,12 +3,11 @@
 // how to book and find it, in English (main) and German. Every brick reads Markdown from content/, so the site runs
 // without an account. To let the practice change a brick in Ginko Studio later, name it in `studio.bricks`
 // (README, "Move to the Studio").
-import { defineSite, extend, f, single } from '@lupinum/ginko'
+import { defineSite, extend, f, single, siteUrl } from '@lupinum/ginko'
 import { faq, gallery, hours, legal, notices, people, site } from '@lupinum/ginko/patterns'
 import { pages } from './app/bricks/pages.ts'
 import { services } from './app/bricks/services.ts'
 import { locales, localized } from './app/routes.ts'
-import { siteUrl } from './site-url.ts'
 
 export default defineSite({
   name: 'Hofer Physio',

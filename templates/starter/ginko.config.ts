@@ -1,11 +1,10 @@
 // Starter template: a neutral site with free pages, notices, legal texts and contact details, in English and German.
 // Every brick reads Markdown from content/, so the site runs without an account.
 // To let editors change a brick in Ginko Studio later, name it in `studio.bricks` (README, "Move to the Studio").
-import { defineSite, f, single } from '@lupinum/ginko'
+import { defineSite, f, single, siteUrl } from '@lupinum/ginko'
 import { legal, notices, site } from '@lupinum/ginko/patterns'
 import { pages } from './app/bricks/pages.ts'
 import { locales } from './app/routes.ts'
-import { siteUrl } from './site-url.ts'
 
 export default defineSite({
   name: 'Klara Brenner',

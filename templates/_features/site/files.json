@@ -24,7 +24,6 @@
   "app/error.vue",
   "app/layouts/default.vue",
   "app/pages/legal/[slug].vue",
-  "app/utils/telHref.ts",
   "i18n/site/ar.json",
   "i18n/site/de.json",
   "i18n/site/en.json",
@@ -35,6 +34,5 @@
   "modules/feeds/routes.ts",
   "modules/page-paths/index.ts",
   "modules/page-paths/paths.ts",
-  "server/plugins/font-preload.ts",
-  "site-url.ts"
+  "server/plugins/font-preload.ts"
 ]

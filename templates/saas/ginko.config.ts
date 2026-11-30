@@ -3,14 +3,13 @@
 // customer logos and a quote, security and data facts, and legal texts, in English (main), German and French. Every
 // brick reads Markdown from content/, so the site runs without an account and can be built as static files. To let
 // the team change a brick in Ginko Studio later, name it in `studio.bricks` (README, "Move to the Studio").
-import { defineSite, extend, f, single } from '@lupinum/ginko'
+import { defineSite, extend, f, single, siteUrl } from '@lupinum/ginko'
 import { changelog, faq, legal, notices, people, posts, site } from '@lupinum/ginko/patterns'
 import { components, docsCollection } from '@lupinum/ginko-docs/config'
 import { logos, quotes } from './app/bricks/logos-quotes.ts'
 import { pages } from './app/bricks/pages.ts'
 import { pricing } from './app/bricks/pricing.ts'
 import { locales, localized } from './app/routes.ts'
-import { siteUrl } from './site-url.ts'
 
 /** A short title and one or two sentences, for the lists of the home page. */
 const point = {

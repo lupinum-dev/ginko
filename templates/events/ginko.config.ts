@@ -3,12 +3,11 @@
 // a few free pages, in English (main) and German. Every brick reads Markdown from content/, so the
 // site runs without an account. To let the team change a brick in Ginko Studio later, name it in `studio.bricks`
 // (README, "Move to the Studio").
-import { defineSite, extend, f, single } from '@lupinum/ginko'
+import { defineSite, extend, f, single, siteUrl } from '@lupinum/ginko'
 import { events, faq, gallery, legal, notices, people, sessions, site } from '@lupinum/ginko/patterns'
 import { logos } from './app/bricks/logos-quotes.ts'
 import { pages } from './app/bricks/pages.ts'
 import { locales, localized } from './app/routes.ts'
-import { siteUrl } from './site-url.ts'
 
 export default defineSite({
   name: 'Open Data Days',

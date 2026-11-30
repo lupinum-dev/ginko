@@ -2,10 +2,9 @@
 // and the authors' pages, in English (main) and German. Every brick reads Markdown from content/, so the site
 // runs without an account. To write in Ginko Studio later, name a brick in `studio.bricks` (README, "Move to the
 // Studio").
-import { defineSite, extend, f, single } from '@lupinum/ginko'
+import { defineSite, extend, f, single, siteUrl } from '@lupinum/ginko'
 import { legal, notices, people, posts, site } from '@lupinum/ginko/patterns'
 import { locales, localized } from './app/routes.ts'
-import { siteUrl } from './site-url.ts'
 
 export default defineSite({
   name: 'Field Notes',

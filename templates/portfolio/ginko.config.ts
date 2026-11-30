@@ -2,12 +2,11 @@
 // descriptions), the people of the studio, a journal and a page on how a project runs, in English (main) and German.
 // Every brick reads Markdown from content/, so the site runs without an account. To let the studio change a brick in
 // Ginko Studio later, name it in `studio.bricks` (README, "Move to the Studio").
-import { defineSite, extend, f, single } from '@lupinum/ginko'
+import { defineSite, extend, f, single, siteUrl } from '@lupinum/ginko'
 import { legal, notices, people, posts, site } from '@lupinum/ginko/patterns'
 import { pages } from './app/bricks/pages.ts'
 import { projects } from './app/bricks/projects.ts'
 import { locales, localized } from './app/routes.ts'
-import { siteUrl } from './site-url.ts'
 
 export default defineSite({
   name: 'Studio Maren Holt',

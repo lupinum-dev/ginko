@@ -1,9 +1,9 @@
-// Synced from templates/_features/docs/site-url.ts by `pnpm templates sync`. Edit the source, not this copy.
-// The site's public address (TEMPLATES T12), read once by ginko.config.ts: NUXT_PUBLIC_SITE_URL, else the production
-// address Vercel sets (VERCEL_PROJECT_PRODUCTION_URL), else `fallback` from ginko.config.ts. Canonical links, the
-// sitemap and share cards start with it, so a Vercel deploy with the example address must not happen.
+// The site's public address (TEMPLATES T12). The site file writes `url: siteUrl('https://…')`, so the override by the
+// environment stays visible there: NUXT_PUBLIC_SITE_URL, else the production address Vercel sets
+// (VERCEL_PROJECT_PRODUCTION_URL), else the address given. Canonical links, the sitemap and share cards start with it,
+// so a Vercel deploy with the example address must not happen: the Nuxt module runs `checkSiteUrl` before each build.
 
-/** The address to use, without a trailing slash. */
+/** The address to use, without a trailing slash: `url: siteUrl('https://www.my-site.com')` in ginko.config.ts. */
 export function siteUrl(fallback: string): string {
   const env = process.env.NUXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '')
   return (env || fallback).replace(/\/+$/, '')

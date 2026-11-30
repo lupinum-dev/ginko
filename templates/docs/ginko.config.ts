@@ -1,9 +1,8 @@
 // Docs template: the documentation of "Orbit SDK", a fictional TypeScript client for the fictional Orbit API, in
 // English and German. The bricks of the docs layer read Markdown from content/, so the site runs without an account.
 // Moving to Ginko Studio later is done together with Lupinum (README, "Move to the Studio").
-import { defineSite, extend } from '@lupinum/ginko'
+import { defineSite, extend, siteUrl } from '@lupinum/ginko'
 import { changelogCollection, components, docsCollection, docsHome } from '@lupinum/ginko-docs/config'
-import { siteUrl } from './site-url.ts'
 
 // The first language is the main one: its pages have no prefix (/docs/…), the others do (/de/docs/…).
 const locales = ['en', 'de'] as const

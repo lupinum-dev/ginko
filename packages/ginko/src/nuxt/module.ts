@@ -8,6 +8,7 @@ import { fileLinkIssues } from './external-links.ts'
 import { checkI18nOptions } from './i18n.ts'
 import { listsNuxtSeo, nuxtSeoDependencies, runsNuxtSeo } from './nuxt-seo.ts'
 import { unservedPaths } from './pages.ts'
+import { checkSiteUrl } from '../authoring/site-url.ts'
 import { platformBuildCheck } from './platform-check.ts'
 import { platformFileRoutes } from './platform-files.ts'
 import { prerenderRoutes } from './prerender.ts'
@@ -212,6 +213,8 @@ export default defineNuxtModule<SiteInput>({
     addServerHandler({ route: '/__ginko/search/:file', handler: resolve(`./runtime/server/search.${runtimeExt}`) })
     // ginko-i18n (installed above) localizes the pages first, so every locale's path is in the list here.
     nuxt.hook('pages:resolved', (pages) => { for (const warning of unservedPaths(schema, pages)) console.warn(`[ginko] ${warning}`) })
+    // A Vercel build with the example address stops; any other build warns (site-url.ts).
+    nuxt.hook('build:before', () => checkSiteUrl(schema.url))
     addPlugin(resolve(`./runtime/plugin.${runtimeExt}`))
     addPlugin({ src: resolve(`./runtime/today.client.${runtimeExt}`), mode: 'client' })
     // The preview shows drafts from the platform; a site whose bricks all come from files has nothing to preview.
@@ -245,6 +248,7 @@ export default defineNuxtModule<SiteInput>({
     addComponent({ name: 'GinkoImage', export: 'GinkoImage', filePath: resolve(`./runtime/GinkoImage.${runtimeExt}`) })
     addComponent({ name: 'GinkoFact', export: 'GinkoFact', filePath: resolve(`./runtime/GinkoFact.${runtimeExt}`) })
     for (const name of ['useGinkoMarkdown', 'fetchGinkoMarkdown']) addImports({ name, from: resolve(`./runtime/markdown.${runtimeExt}`) })
+    addImports({ name: 'telHref', from: '@lupinum/ginko' })
     // Server routes of the site (a feed, a calendar) read entries with the same visibility rule as the pages.
     addServerImports([{ name: 'getGinkoItems', from: resolve(`./runtime/server/items.${runtimeExt}`) }, { name: 'GinkoServerItem', from: resolve(`./runtime/server/items.${runtimeExt}`), type: true }])
   },

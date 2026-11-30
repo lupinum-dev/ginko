@@ -1,6 +1,5 @@
 import tailwindcss from '@tailwindcss/vite'
 import ginko from './ginko.config.ts'
-import { checkSiteUrl } from './site-url.ts'
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-10-01',
@@ -25,8 +24,5 @@ export default defineNuxtConfig({
     families: [{ name: 'Instrument Serif', weights: [400] }],
   },
   shadcn: { prefix: '', componentDir: './app/components/ui' },
-  hooks: {
-    'build:before': () => checkSiteUrl(ginko.url),
-  },
   vite: { plugins: [tailwindcss()] },
 })

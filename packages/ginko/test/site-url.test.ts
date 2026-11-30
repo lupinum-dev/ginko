@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { checkSiteUrl } from '../../templates/_features/site/site-url.ts'
+import { checkSiteUrl } from '../src/authoring/site-url.ts'
 
 // T12: only a Vercel build with the example address fails; CI and local builds of a fresh copy must still pass.
 describe('checkSiteUrl', () => {
