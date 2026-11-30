@@ -15,6 +15,8 @@ export interface BrickState {
   line: TodayLine | null
   /** The section needs doing: its status is due, or its running period has no entry (`repeats`). */
   due: boolean
+  /** Only the running period's missing entry makes it due: the status line itself is not (`repeats`). */
+  onlyPeriodMissing: boolean
 }
 
 /**
@@ -53,7 +55,7 @@ export async function statesOf(ctx: Pick<QueryCtx, 'db'>, site: Doc<'sites'>, ke
       const waits = await requestWaits(ctx, site, schema, key, repeats, rows, running, { own, decider })
       missing = !entered && !waits
     }
-    out.push({ brick: key, line: status.line, due: status.due || missing })
+    out.push({ brick: key, line: status.line, due: status.due || missing, onlyPeriodMissing: missing && !status.due })
   }
   return out
 }

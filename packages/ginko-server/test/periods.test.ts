@@ -18,7 +18,7 @@ type Person = 'owner' | 'cook'
 type Saved = { entry: Id<'entries'>; rev: number; change?: string; proposal?: Id<'proposals'> }
 type Seen = { entry: Id<'entries'>; rev: number; lifeRev: number } | null
 
-async function periodSetup(opts: { repeats?: Partial<Repeats>; withYes?: boolean; taskFields?: string[]; grants?: string[]; now?: number } = {}) {
+async function periodSetup(opts: { repeats?: Partial<Repeats>; withYes?: boolean; taskFields?: string[]; grants?: string[]; now?: number; status?: Record<string, unknown> } = {}) {
   vi.useFakeTimers()
   vi.setSystemTime(opts.now ?? NOW)
   vi.stubEnv('GINKO_MAIL', 'outbox')
@@ -35,7 +35,7 @@ async function periodSetup(opts: { repeats?: Partial<Repeats>; withYes?: boolean
       kind: 'collection', label: 'Mittagsmenü',
       // One language for the test values: `dish: 'Gulasch'` instead of `{ de: 'Gulasch' }`.
       fields: { weekOf: { type: 'date', label: 'Woche ab' }, dish: { type: 'text', label: 'Gericht', max: 80, translate: false }, note: { type: 'text', label: 'Hinweis', max: 200, optional: true, translate: false } },
-      listing: { title: 'weekOf' }, order: { field: 'weekOf', dir: 'desc' }, repeats,
+      listing: { title: 'weekOf' }, order: { field: 'weekOf', dir: 'desc' }, repeats, ...(opts.status ? { status: opts.status } : {}),
       tasks: [
         { id: 'thisWeek', label: 'Mittagsmenü dieser Woche', kind: 'period', period: 'current', ...(opts.taskFields ? { fields: opts.taskFields } : {}) },
         { id: 'nextWeek', label: 'Nächste Woche eintragen', kind: 'period', period: 'next' },
@@ -648,6 +648,17 @@ describe('rule 8: the reminder', () => {
     const s = await periodSetup({ withYes: true, grants: ['weekly.thisWeek', 'weekly.nextWeek'] })
     expect(await s.press('cook', period === NEXT ? 'nextWeek' : 'thisWeek', { dish: 'Gulasch' })).toMatchObject({ proposal: expect.any(String) })
     expect(await s.t.mutation(internal.reminders.sweep, { now: SUNDAY_17 })).toEqual({ sent })
+  })
+
+  // Wrong behaviour caught: a brick with `repeats` and a status line that is due for its own reason (a week without a
+  // note) was skipped for the asker and the owner too, as if only the missing period were due. They still get that line.
+  it('a waiting request for the missing period does not hide a line that is due for another reason', async () => {
+    const s = await periodSetup({ withYes: true, grants: ['weekly.thisWeek', 'weekly.nextWeek'], status: { missing: 'note' } })
+    await s.create(THIS)
+    expect(await s.press('cook', 'nextWeek', { dish: 'Gulasch' })).toMatchObject({ proposal: expect.any(String) })
+    expect(await s.t.mutation(internal.reminders.sweep, { now: SUNDAY_17 })).toEqual({ sent: 2 })
+    const lines = (await s.outbox()).map((m) => (m.text as string).split('\n').filter((l) => l.includes('Mittagsmenü')))
+    expect(lines.every((l) => l.length === 1 && !l[0]!.includes('Woche'))).toBe(true)
   })
 
   // Wrong behaviour caught: on the day the clock jumps from 02:00 to 03:00 (Sunday 29 March 2026 in Vienna) a reminder

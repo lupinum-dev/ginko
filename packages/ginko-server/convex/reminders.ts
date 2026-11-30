@@ -90,7 +90,7 @@ async function remindSite(ctx: MutationCtx, site: Doc<'sites'>, schema: Schema, 
   // Status lines are asked for the coming week's first day.
   const states = new Map((await statesOf(ctx, site, bricks.map((b) => b.key), coming)).map((s) => [s.brick, s]))
   // What is due now, per brick: the words of its mail line in a reader's language, and the week its `reminders` row names.
-  const due: { key: string; refs: string[]; week: string; /** The period the item is about, for brick with `repeats`. */ period?: string; line: (locale: string) => string }[] = []
+  const due: { key: string; refs: string[]; week: string; /** The period the item is about, when the missing period is why it is due (a request for it can then stop the mail). */ period?: string; line: (locale: string) => string }[] = []
   for (const { key, start } of when.periods) {
     const brick = schema.bricks[key]!
     const repeats = repeatsOf(brick)!
@@ -109,7 +109,7 @@ async function remindSite(ctx: MutationCtx, site: Doc<'sites'>, schema: Schema, 
     // The line is about the coming day, which the Today page's words call "today"; the mail names it tomorrow.
     const words = (locale: string) => line.kind === 'rule' && line.rule === 'opening-hours' && 'unknown' in line.today ? t(locale, 'mail.weekly.hoursUnknown') : statusText(locale, schema, brick, line)
     const repeats = repeatsOf(brick)
-    due.push({ key, refs, week, ...(repeats ? { period: runningPeriod(repeats, schema.week, coming).start } : {}), line: (locale) => t(locale, 'mail.weekly.item', { brick: label(locale), line: words(locale) }) })
+    due.push({ key, refs, week, ...(repeats && state?.onlyPeriodMissing ? { period: runningPeriod(repeats, schema.week, coming).start } : {}), line: (locale) => t(locale, 'mail.weekly.item', { brick: label(locale), line: words(locale) }) })
   }
   if (!due.length) return 0
   let sent = 0
