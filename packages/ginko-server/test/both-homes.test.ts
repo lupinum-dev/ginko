@@ -86,7 +86,7 @@ async function platformSide(s: Setup, site: string) {
   dirs.push(dir)
   const exported = await filesExport({ config: join(site, 'ginko.config.ts'), dir, log: () => undefined })
   await importSite({ dir, ...localOf(s), log: () => undefined })
-  const bundle = async (locale: string) => (await (await s.t.fetch(`/bundle/${exported.site}?format=3&locale=${locale}`)).json()) as Bundle
+  const bundle = async (locale: string) => (await (await s.t.fetch(`/bundle/${exported.site}?format=4&locale=${locale}`)).json()) as Bundle
   return { site: exported.site, bundle }
 }
 

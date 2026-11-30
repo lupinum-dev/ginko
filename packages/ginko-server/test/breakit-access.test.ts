@@ -866,7 +866,7 @@ describe('5. agent key with review on cannot change live content directly', () =
     const rev = (await s.t.run((ctx) => ctx.db.get(s.site)))!.contentRev
     const made = await call(s, s.key, 'ginko_draft', { brick: 'notices', fields: { text: 'Entwurf' } })
     expect(made.isError).toBe(false)
-    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json()) as { contentRev: number; bricks: { notices: { items: { data: { text: string } }[] } } }
+    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json()) as { contentRev: number; bricks: { notices: { items: { data: { text: string } }[] } } }
     expect(bundle.bricks.notices.items.map((i) => i.data.text)).not.toContain('Entwurf')
     expect(bundle.contentRev).toBe(rev)
   })
@@ -1178,7 +1178,7 @@ describe('7a. entries.save refuses wrong types, unknown fields and values over t
     const s = await setup()
     const code = await outcome(s.as.owner.mutation(api.entries.save, { publish: true, ...SITE, opId: opId(), entry: s.entries['legal']!, baseRev: 1, fields: { imprint: { de: markdown } } }))
     if (code !== 'ok') return expect(code).toMatch(REFUSAL)
-    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json()) as { bricks: { legal: { data: { imprint: unknown } } } }
+    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json()) as { bricks: { legal: { data: { imprint: unknown } } } }
     const served = JSON.stringify(bundle.bricks.legal.data.imprint)
     expect(served).not.toMatch(/"(href|src)":\s*"\s*(javascript|data|vbscript):/i)
     expect(served).not.toMatch(/\["(a|img)"/)

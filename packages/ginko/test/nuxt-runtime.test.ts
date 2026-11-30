@@ -21,8 +21,8 @@ const corpus = (name: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`
 
 const schema = corpus('schema.json') as Schema
 const bundles: Partial<Record<Locale, Bundle>> = {
-  de: corpus('bundle.format3.de.json') as Bundle,
-  en: corpus('bundle.format3.en.json') as Bundle,
+  de: corpus('bundle.format4.de.json') as Bundle,
+  en: corpus('bundle.format4.en.json') as Bundle,
 }
 
 // What the Ginko module passes to ginko-i18n (module.ts), so hreflang matches the page head.

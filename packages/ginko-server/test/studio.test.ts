@@ -384,7 +384,7 @@ describe('sites.translationStatus', () => {
 
     // The bundle's fallback lists of English give the same entries and numbers as the missing texts of the list rows and
     // the status. An outdated translation stays on the website (D6), so it is no fallback, but the Studio still counts it.
-    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=3&locale=en')).json()) as { bricks: Record<string, { items?: { id: string; data: Record<string, unknown>; fallback: string[] }[] }> }
+    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=4&locale=en')).json()) as { bricks: Record<string, { items?: { id: string; data: Record<string, unknown>; fallback: string[] }[] }> }
     const schema = (await s.t.run((ctx) => ctx.db.get(s.site)))!.schema as Schema
     for (const brick of status.bricks.filter((b) => b.kind === 'collection')) {
       const withFallback = (bundle.bricks[brick.brick]!.items ?? []).filter((item) => item.fallback.length)

@@ -40,11 +40,11 @@ async function datedSetup(opts: { withYes?: boolean } = {}) {
   const history = (entry: Id<'entries'>) => s.t.run((ctx) => ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', entry)).collect())
   const contentRev = async () => (await s.t.run((ctx) => ctx.db.get(s.site)))!.contentRev
   const item = async (entry: Id<'entries'>): Promise<Item> => {
-    const bundle = await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json() as { bricks: { menu: { items: Item[] } } }
+    const bundle = await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json() as { bricks: { menu: { items: Item[] } } }
     const id = await bundleId(s, entry)
     return bundle.bricks.menu.items.find((i) => i.id === id)!
   }
-  const bundleText = async () => (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).text()
+  const bundleText = async () => (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).text()
   /** The owner plans a price (cents) of the saibling from a day. */
   const plan = (amount: number, from = '2026-10-09', extra: Record<string, unknown> = {}) =>
     s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: saibling, baseRev: 1, fields: { price: { amount } }, from, ...extra })
@@ -781,7 +781,7 @@ describe('a price fact changed for a later day', () => {
     await setRoles(s, { kitchen: { alone: [...kitchen.alone, 'contact.price'], withYes: kitchen.withYes } })
     const rev = (await s.row(contact))!.rev
     const fact = async () => (await s.as.owner.query(api.facts.values, { site: 'restaurant' })).find((f) => f.name === 'contact.price')!
-    const page = async () => ((await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json()) as { bricks: { contact: { data: Record<string, unknown>; upcoming?: unknown[] } } }).bricks.contact
+    const page = async () => ((await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json()) as { bricks: { contact: { data: Record<string, unknown>; upcoming?: unknown[] } } }).bricks.contact
 
     await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'contact.price', entry: contact, baseRev: rev, fields: { price: { amount: 9500 } }, from: '2026-10-09' })
     expect((await fact()).text).toMatch(/90/)

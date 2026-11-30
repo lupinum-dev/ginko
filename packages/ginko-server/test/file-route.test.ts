@@ -63,7 +63,7 @@ describe('bundle files=stable', () => {
       await ctx.db.patch(entry._id, { data: { ...entry.data, image: { file: f.upload, alt: { de: 'Wein' } } } })
     })
     const image_of = async (query: string) => {
-      const bundle = (await (await s.t.fetch(`/bundle/restaurant?format=3&locale=de${query}`)).json()) as { bricks: Record<string, { items?: { id: string; data: { image?: { url: string; variants?: { url: string }[] } } }[] }> }
+      const bundle = (await (await s.t.fetch(`/bundle/restaurant?format=4&locale=de${query}`)).json()) as { bricks: Record<string, { items?: { id: string; data: { image?: { url: string; variants?: { url: string }[] } } }[] }> }
       const id = await bundleId(s, s.entries.weinabend!)
       return Object.values(bundle.bricks).flatMap((brick) => brick.items ?? []).find((item) => item.id === id)!.data.image!
     }

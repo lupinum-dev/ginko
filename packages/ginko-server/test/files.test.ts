@@ -220,7 +220,7 @@ describe('views', () => {
 
     const item = async (entry: Id<'entries'>, locale: string) => {
       const id = await bundleId(s, entry)
-      return ((((await (await s.t.fetch(`/bundle/restaurant?format=3&locale=${locale}`)).json()) as Bundle).bricks.events!.items!.find((i) => i.id === id)!.data as { image: { alt: string } }).image.alt)
+      return ((((await (await s.t.fetch(`/bundle/restaurant?format=4&locale=${locale}`)).json()) as Bundle).bricks.events!.items!.find((i) => i.id === id)!.data as { image: { alt: string } }).image.alt)
     }
     expect(await item(entry, 'en')).toBe('Library photo')
     expect(await item(other, 'en')).toBe('Own photo')
@@ -373,7 +373,7 @@ describe('replace', () => {
     const file = await readyImage(s)
     const entry = await useImage(s, file, { de: 'Foto' })
     const imageOf = async () => {
-      const bundle = (await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json()) as { bricks: Record<string, { items: { id: string; data: { image?: object } }[] }> }
+      const bundle = (await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json()) as { bricks: Record<string, { items: { id: string; data: { image?: object } }[] }> }
       const id = await bundleId(s, entry)
       return bundle.bricks.events!.items.find((i) => i.id === id)!.data.image
     }
@@ -553,7 +553,7 @@ describe('image variants', () => {
     const s = await setup()
     const { file, stored } = await imageWithVariants(s)
     const entry = await useImage(s, file, { de: 'Wein' })
-    const bundle = (await (await s.t.fetch(`/bundle/${site}?format=3&locale=de`)).json()) as { bricks: Record<string, { items: { id: string; data: { image?: { variants?: { width: number; url: string }[] } } }[] }> }
+    const bundle = (await (await s.t.fetch(`/bundle/${site}?format=4&locale=de`)).json()) as { bricks: Record<string, { items: { id: string; data: { image?: { variants?: { width: number; url: string }[] } } }[] }> }
     const id = await bundleId(s, entry)
     const info = bundle.bricks.events!.items.find((i) => i.id === id)!.data.image!
     const urls = await s.t.run((ctx) => Promise.all(stored.map((id) => ctx.storage.getUrl(id))))

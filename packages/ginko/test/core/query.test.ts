@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { f, neighbors, query, type Bundle, type BundleItem, type QuerySchema, type Schema } from '../../src/core/index.ts'
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(`../../../../contracts/restaurant/${path}`, import.meta.url), 'utf8'))
-const bundle = read('bundle.format3.de.json') as Bundle
+const bundle = read('bundle.format4.de.json') as Bundle
 const schema = read('schema.json') as Schema
 const ids = (items: BundleItem[]) => items.map((i) => i.id)
 

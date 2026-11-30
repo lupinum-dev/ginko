@@ -7,7 +7,7 @@ import { BUNDLE_STATE, TODAY_STATE, useGinko } from '../src/nuxt/runtime/composa
 import { resetStates, useState } from './shims/imports.ts'
 
 type Menu = { items: { id: string; data: { name: string; category: string; price: { amount: number; currency: string } } }[] }
-const contract = JSON.parse(readFileSync(new URL('../../../contracts/restaurant/bundle.format3.de.json', import.meta.url), 'utf8'))
+const contract = JSON.parse(readFileSync(new URL('../../../contracts/restaurant/bundle.format4.de.json', import.meta.url), 'utf8'))
 
 beforeEach(() => resetStates())
 

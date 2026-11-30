@@ -4,7 +4,7 @@ import { beforeEach, expect, test } from 'vitest'
 import { BUNDLE_STATE, TODAY_STATE, useGinko } from '../src/nuxt/runtime/composables.ts'
 import { resetStates, useState } from './shims/imports.ts'
 
-const bundle = JSON.parse(readFileSync(new URL('../../../contracts/restaurant/bundle.format3.de.json', import.meta.url), 'utf8'))
+const bundle = JSON.parse(readFileSync(new URL('../../../contracts/restaurant/bundle.format4.de.json', import.meta.url), 'utf8'))
 
 beforeEach(() => resetStates())
 

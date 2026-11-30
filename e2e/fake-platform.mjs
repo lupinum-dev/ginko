@@ -1,5 +1,5 @@
 // A stand-in for the platform's bundle endpoint (SPEC 6), for site end-to-end tests.
-// Serves contracts/<site>/bundle.format3.<locale>.json, its dates moved to today (e2e/corpus.mjs). Control: GET /__control?mode=ok|503|hang|huge|proto|nofiles|closedToday|closedTomorrow|availability (also clears
+// Serves contracts/<site>/bundle.format4.<locale>.json, its dates moved to today (e2e/corpus.mjs). Control: GET /__control?mode=ok|503|hang|huge|proto|nofiles|closedToday|closedTomorrow|availability (also clears
 // the recorded requests and messages), GET /__control/requests (the bundle requests seen, to check minRev
 // forwarding) and GET /__control/messages (the navigate messages the preview page sent to the parent;
 // ?type=ginko:mark, ginko:at or ginko:ready for those instead).
@@ -35,7 +35,7 @@ function withoutFiles(value) {
 const bundleOf = (file) => shiftDates(JSON.parse(readFileSync(file, 'utf8')), corpusShift())
 
 function previewBundle(locale) {
-  const bundle = bundleOf(`${root}restaurant/bundle.format3.${locale}.json`)
+  const bundle = bundleOf(`${root}restaurant/bundle.format4.${locale}.json`)
   // The first notice, kept visible also after today (it runs out on the corpus day).
   bundle.bricks.notices.items[0].data.text = 'VORSCHAU'
   delete bundle.bricks.notices.items[0].data.until
@@ -90,7 +90,7 @@ createServer((req, res) => {
     if (mode === '503') { res.statusCode = 503; return res.end('{"code":"INTERNAL"}') }
     if (mode === 'hang') return
     if (mode === 'huge') { res.setHeader('content-type', 'application/json'); return res.end(`{"pad":"${'x'.repeat(9 * 1024 * 1024)}"}`) }
-    const file = `${root}${match[1]}/bundle.format3.${url.searchParams.get('locale')}.json`
+    const file = `${root}${match[1]}/bundle.format4.${url.searchParams.get('locale')}.json`
     if (!existsSync(file)) { res.statusCode = 404; return res.end('{"code":"SITE_NOT_FOUND"}') }
     res.setHeader('content-type', 'application/json')
     // `nofiles`: every image and file left out, as when uploads are missing (the hosted demo data has none).

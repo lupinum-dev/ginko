@@ -3,8 +3,11 @@ import { isTable, rowsIn } from './fields.ts'
 import type { Brick, Currency, Fields, Json, Locale, Schema } from './types.ts'
 import type { IconDrawing } from './icons.ts'
 
-/** 3: text fields carry comark trees; collection items carry `updatedAt` and, for file entries, `source`. Other formats are refused. */
-export const BUNDLE_FORMAT = 3
+/**
+ * 4: every entry and every reference is named `<brick>/<name>` in both homes, a single by its brick key (D162).
+ * 3 added comark trees in text fields and `updatedAt` and, for file entries, `source` on collection items. Other formats are refused.
+ */
+export const BUNDLE_FORMAT = 4
 
 export interface BundleItem {
   id: string
@@ -59,7 +62,7 @@ export type BundleBrick =
   | { kind: 'single'; data: Record<string, unknown>; fallback: string[]; upcoming?: Upcoming[]; holding?: Holding[] }
   | { kind: 'collection'; items: BundleItem[] }
 
-/** GET <platform>/bundle/<site>?format=3&locale=<l> (SPEC part 6). */
+/** GET <platform>/bundle/<site>?format=4&locale=<l> (SPEC part 6). */
 export interface Bundle {
   format: typeof BUNDLE_FORMAT
   site: string

@@ -1,7 +1,7 @@
 {
-  "format": 3,
+  "format": 4,
   "site": "saas",
-  "locale": "fr",
+  "locale": "de",
   "locales": [
     "de",
     "en",
@@ -16,15 +16,12 @@
     "hero": {
       "kind": "single",
       "data": {
-        "headline": "Suivi du temps pour les artisans",
+        "headline": "Zeiterfassung für Handwerksbetriebe",
         "text": "Taktwerk erfasst Arbeitszeiten auf der Baustelle, auch ohne Netz.",
         "buttonText": "Kostenlos testen",
         "buttonUrl": "https://app.taktwerk.example/start"
       },
-      "fallback": [
-        "text",
-        "buttonText"
-      ]
+      "fallback": []
     },
     "features": {
       "kind": "single",
@@ -33,7 +30,7 @@
         "items": [
           {
             "_id": "ftStempel1",
-            "title": "Pointage sur mobile",
+            "title": "Stempeln per Handy",
             "text": "Mitarbeitende stempeln auf der Baustelle, auch ohne Netz."
           },
           {
@@ -53,16 +50,7 @@
           }
         ]
       },
-      "fallback": [
-        "headline",
-        "items.ftStempel1.text",
-        "items.ftPausen02.title",
-        "items.ftPausen02.text",
-        "items.ftExport03.title",
-        "items.ftExport03.text",
-        "items.ftPdfDok04.title",
-        "items.ftPdfDok04.text"
-      ]
+      "fallback": []
     },
     "pricing": {
       "kind": "collection",
@@ -91,18 +79,16 @@
             "features": [
               {
                 "_id": "pfStart001",
-                "text": "Jusqu'à 3 collaborateurs"
+                "text": "Bis 3 Mitarbeitende"
               },
               {
                 "_id": "pfStart002",
                 "text": "Stempeln per Handy"
               }
             ],
-            "note": "hors TVA"
+            "note": "zzgl. MwSt."
           },
-          "fallback": [
-            "features.pfStart002.text"
-          ]
+          "fallback": []
         },
         {
           "id": "plan-team",
@@ -139,13 +125,9 @@
                 "text": "Pausenregeln pro Betrieb"
               }
             ],
-            "note": "hors TVA"
+            "note": "zzgl. MwSt."
           },
-          "fallback": [
-            "features.pfTeam0001.text",
-            "features.pfTeam0002.text",
-            "features.pfTeam0003.text"
-          ]
+          "fallback": []
         },
         {
           "id": "plan-pro",
@@ -179,10 +161,7 @@
               }
             ]
           },
-          "fallback": [
-            "features.pfPro00001.text",
-            "features.pfPro00002.text"
-          ]
+          "fallback": []
         }
       ]
     },
@@ -214,9 +193,7 @@
               }
             }
           },
-          "fallback": [
-            "body"
-          ]
+          "fallback": []
         },
         {
           "id": "cl-2132",
@@ -242,9 +219,7 @@
               }
             }
           },
-          "fallback": [
-            "body"
-          ]
+          "fallback": []
         },
         {
           "id": "cl-2130",
@@ -268,9 +243,7 @@
               }
             }
           },
-          "fallback": [
-            "body"
-          ]
+          "fallback": []
         }
       ]
     },
@@ -280,11 +253,11 @@
         {
           "id": "bl-pausen",
           "data": {
-            "title": "Décompter les pauses correctement",
-            "slug": "pauses-decompte-correct",
+            "title": "So rechnen Sie Pausen richtig ab",
+            "slug": "pausen-richtig-abrechnen",
             "date": "2026-09-30",
             "author": "Lena Ruhland",
-            "description": "Comment noter les pauses sur la feuille d’heures pour que la paie soit juste.",
+            "description": "Wie Pausen im Stundenzettel stehen, damit die Abrechnung stimmt.",
             "image": {
               "url": "/media/pausen-dach.jpg",
               "alt": "Handwerker mit Tablet auf dem Dach",
@@ -296,18 +269,18 @@
                 [
                   "p",
                   {},
-                  "Les pauses ont leur place sur la feuille d’heures, sinon des minutes manquent à la paie."
+                  "Pausen gehören in den Stundenzettel, sonst fehlen Minuten in der Abrechnung."
                 ],
                 [
                   "p",
                   {},
-                  "Le tarif qui vous convient se trouve sous ",
+                  "Welcher Tarif passt, sehen Sie unter ",
                   [
                     "a",
                     {
-                      "href": "/fr/tarifs"
+                      "href": "/preise"
                     },
-                    "Tarifs"
+                    "Preise"
                   ],
                   "."
                 ]
@@ -320,13 +293,69 @@
               }
             }
           },
-          "fallback": [
-            "image.alt"
-          ],
+          "fallback": [],
           "urls": {
             "de": "/blog/pausen-richtig-abrechnen",
             "en": "/en/blog/billing-breaks-correctly",
             "fr": "/fr/blog/pauses-decompte-correct"
+          }
+        },
+        {
+          "id": "bl-papier",
+          "data": {
+            "title": "Stundenzettel ohne Papier",
+            "slug": "stundenzettel-ohne-papier",
+            "date": "2026-08-12",
+            "author": "Jonas Keller",
+            "description": "Warum digitale Stundenzettel schneller abgerechnet werden.",
+            "body": {
+              "nodes": [
+                [
+                  "p",
+                  {},
+                  "Papier geht verloren. Digitale Zettel kommen direkt in die Abrechnung."
+                ]
+              ],
+              "toc": {
+                "title": "",
+                "searchDepth": 3,
+                "depth": 2,
+                "links": []
+              }
+            }
+          },
+          "fallback": [],
+          "urls": {
+            "de": "/blog/stundenzettel-ohne-papier"
+          }
+        },
+        {
+          "id": "bl-mindestlohn",
+          "data": {
+            "title": "Die Mindestlohn-Doku in Taktwerk",
+            "slug": "mindestlohn-doku",
+            "date": "2026-07-01",
+            "author": "Lena Ruhland",
+            "description": "Wie Taktwerk Arbeitszeiten für die Dokumentation festhält.",
+            "body": {
+              "nodes": [
+                [
+                  "p",
+                  {},
+                  "Jede Stempelung ist mit Datum und Uhrzeit festgehalten."
+                ]
+              ],
+              "toc": {
+                "title": "",
+                "searchDepth": 3,
+                "depth": 2,
+                "links": []
+              }
+            }
+          },
+          "fallback": [],
+          "urls": {
+            "de": "/blog/mindestlohn-doku"
           }
         }
       ]
@@ -337,7 +366,7 @@
         {
           "id": "t-keller",
           "data": {
-            "quote": "Depuis Taktwerk, nos heures sont justes. La paie prend deux fois moins de temps.",
+            "quote": "Seit Taktwerk stimmen unsere Stunden. Die Lohnabrechnung dauert halb so lang.",
             "name": "Urs Keller",
             "company": "Keller Haustechnik AG, Zürich",
             "logo": {
@@ -347,9 +376,7 @@
               "height": 240
             }
           },
-          "fallback": [
-            "logo.alt"
-          ]
+          "fallback": []
         },
         {
           "id": "t-brandt",
@@ -358,9 +385,7 @@
             "name": "Anna Brandt",
             "company": "Brandt Dachbau GmbH, Berlin"
           },
-          "fallback": [
-            "quote"
-          ]
+          "fallback": []
         },
         {
           "id": "t-wirth",
@@ -369,9 +394,7 @@
             "name": "Stefan Wirth",
             "company": "Wirth Sanitär, Basel"
           },
-          "fallback": [
-            "quote"
-          ]
+          "fallback": []
         }
       ]
     },
@@ -398,10 +421,7 @@
               }
             }
           },
-          "fallback": [
-            "question",
-            "answer"
-          ]
+          "fallback": []
         },
         {
           "id": "faq-test",
@@ -431,10 +451,7 @@
               }
             }
           },
-          "fallback": [
-            "question",
-            "answer"
-          ]
+          "fallback": []
         },
         {
           "id": "faq-daten",
@@ -464,10 +481,7 @@
               }
             }
           },
-          "fallback": [
-            "question",
-            "answer"
-          ]
+          "fallback": []
         },
         {
           "id": "faq-kuendigung",
@@ -489,10 +503,7 @@
               }
             }
           },
-          "fallback": [
-            "question",
-            "answer"
-          ]
+          "fallback": []
         }
       ]
     },
@@ -505,9 +516,7 @@
             "text": "Wartung am 12. Oktober von 22 bis 23 Uhr.",
             "until": "2026-10-12"
           },
-          "fallback": [
-            "text"
-          ]
+          "fallback": []
         }
       ]
     },
@@ -585,12 +594,7 @@
           }
         }
       },
-      "fallback": [
-        "terms",
-        "avv",
-        "privacy",
-        "imprint"
-      ]
+      "fallback": []
     }
   }
 }

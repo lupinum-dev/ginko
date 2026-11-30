@@ -33,7 +33,7 @@ async function draftSetup() {
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
   const s = await setup()
-  const bundle = async (): Promise<Bundle> => (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json() as Promise<Bundle>
+  const bundle = async (): Promise<Bundle> => (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json() as Promise<Bundle>
   const row = (id: string) => s.t.run((ctx) => ctx.db.get(id as Id<'entries'>))
   const siteRow = () => s.t.run((ctx) => ctx.db.get(s.site))
   const createDraft = async (title: string, publish?: { at?: number }) =>

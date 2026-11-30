@@ -7,7 +7,7 @@ import { fetchBundle, PlatformError } from '../src/nuxt/runtime/fetch.ts'
 import { SITE_TOKEN_HEADER } from '../src/nuxt/runtime/platform-request.ts'
 import type { GinkoPublicConfig } from '../src/nuxt/runtime/shared.ts'
 
-const bundle = readFileSync(fileURLToPath(new URL('../../../contracts/restaurant/bundle.format3.de.json', import.meta.url)), 'utf8')
+const bundle = readFileSync(fileURLToPath(new URL('../../../contracts/restaurant/bundle.format4.de.json', import.meta.url)), 'utf8')
 const config = { site: 'restaurant', platform: 'https://platform.test' } as GinkoPublicConfig
 
 function stubFetch() {

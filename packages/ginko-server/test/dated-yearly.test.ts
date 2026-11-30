@@ -53,7 +53,7 @@ async function yearlySetup(opts: { withYes?: boolean } = {}) {
   const dated = (entry: Id<'entries'>) => s.t.run((ctx) => ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', entry)).collect())
   const history = (entry: Id<'entries'>) => s.t.run((ctx) => ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', entry)).collect())
   const contentRev = async () => (await s.t.run((ctx) => ctx.db.get(s.site)))!.contentRev
-  const bundleText = async () => (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).text()
+  const bundleText = async () => (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).text()
   const bundle = async () => JSON.parse(await bundleText()) as { bricks: { menu: { items: Item[] }; hours: { data: { week: unknown } } } }
   const item = async (entry: Id<'entries'>): Promise<Item | undefined> => {
     const id = await bundleId(s, entry)

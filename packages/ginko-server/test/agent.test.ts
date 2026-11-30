@@ -40,7 +40,7 @@ async function keyOf(s: Setup, person: 'owner' | 'cook', review = false) {
 }
 
 async function notices(s: Setup) {
-  const bundle = await (await s.t.fetch('/bundle/restaurant?format=3')).json() as { bricks: { notices: { items: { id: string; data: { text: string } }[] } } }
+  const bundle = await (await s.t.fetch('/bundle/restaurant?format=4')).json() as { bricks: { notices: { items: { id: string; data: { text: string } }[] } } }
   return bundle.bricks.notices.items.map((i) => i.data.text)
 }
 
@@ -368,7 +368,7 @@ describe('agent door: tool catalog', () => {
     expect(done.isError).toBe(false)
     expect(done.data.entry).toBe('events/erntedank')
     expect(await rowOf(s, done.data.entry)).toMatchObject({ state: 'draft', data: { title: { de: 'Erntedank' } } })
-    const bundle = await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json() as { bricks: { events: { items: { id: string }[] } } }
+    const bundle = await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json() as { bricks: { events: { items: { id: string }[] } } }
     expect(bundle.bricks.events.items.map((i) => i.id)).not.toContain(done.data.entry)
   })
 

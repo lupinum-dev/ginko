@@ -40,7 +40,7 @@ async function approvalSetup(opts: { withYes?: boolean; transactionLimits?: bool
     await s.t.finishInProgressScheduledFunctions()
   }
   const bundlePrice = async (entry: Id<'entries'>) => {
-    const bundle = await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json() as { bricks: { menu: { items: { id: string; data: { price: { amount: number } } }[] } } }
+    const bundle = await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json() as { bricks: { menu: { items: { id: string; data: { price: { amount: number } } }[] } } }
     const id = await bundleId(s, entry)
     return bundle.bricks.menu.items.find((i) => i.id === id)?.data.price.amount
   }

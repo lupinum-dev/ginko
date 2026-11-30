@@ -22,7 +22,7 @@ test('shows the bundle the platform sends, and fetches none', async ({ page, req
 
 test('ignores a message that does not come from the platform', async ({ page }) => {
   await page.goto(preview('/', 's-foreign'))
-  const bundle = JSON.parse(readFileSync(new URL('../contracts/restaurant/bundle.format3.de.json', import.meta.url), 'utf8'))
+  const bundle = JSON.parse(readFileSync(new URL('../contracts/restaurant/bundle.format4.de.json', import.meta.url), 'utf8'))
   // Posted from the page itself: the origin is the site, not the platform.
   await page.evaluate((data) => window.postMessage(data, '*'), { type: 'ginko:preview', session: 's-foreign', site: 'restaurant', locale: 'de', bundle })
   await expect(page.getByText('Vorschau lädt nicht')).toBeVisible({ timeout: 10_000 })
