@@ -41,5 +41,6 @@ describe('a site full to its budget', () => {
     expect((await as.query(api.search.studio, { site: 'restaurant', query: 'aviso' })).entries.length).toBeGreaterThan(0)
     await as.query(api.sites.today, { site: 'restaurant' })
     expect((await as.query(api.planned.list, { site: 'restaurant' })).rows.length).toBeGreaterThan(0)
-  })
+    // Filling a whole site budget takes about 4 s alone and more on a busy machine, past vitest's 5 s default.
+  }, 30_000)
 })
