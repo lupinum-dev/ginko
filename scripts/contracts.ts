@@ -1,5 +1,5 @@
 // Compatibility corpus (SPEC part 1 and 14, "Korpus"): per demo a schema, example data and the expected
-// bundle for every locale. The committed files protect bundle format 3.
+// bundle for every locale. The committed files protect the current bundle format (`BUNDLE_FORMAT`).
 //   node --experimental-strip-types scripts/contracts.ts          check, exit 1 on any difference
 //   node --experimental-strip-types scripts/contracts.ts --write  regenerate schema.json and bundles
 // Only --write touches the committed files. Invalid schema or data is never written.
@@ -9,7 +9,7 @@ import industrie from '../sites/industrie/ginko.config.ts'
 import saas from '../sites/saas/ginko.config.ts'
 import restaurant from '../sites/restaurant/ginko.config.ts'
 import {
-  changeIssues, checkSchema, servedBundle, serializeSchema, startValue, validate,
+  BUNDLE_FORMAT, bundleIdOf, changeIssues, checkSchema, namesOf, servedBundle, serializeSchema, startValue, validate,
   type FileInfo, type SiteInput, type StoredEntry,
 } from '../packages/ginko/src/core/index.ts'
 import { statusRules } from '../packages/ginko/src/patterns/rules.ts'
@@ -77,6 +77,15 @@ export async function render(name: DemoName): Promise<Rendered> {
     }
   }
 
+  // data.json holds the stored rows (the platform's view: rows keep their own ids). They are named as an import into a
+  // new site names them (convex/seed.ts, `namesOf` in the order of the file) and served by bundle id, like the platform.
+  const storedIds = new Map<string, string>()
+  for (const [key, brick] of Object.entries(schema.bricks)) {
+    const rows = data[key] ?? []
+    const names = brick.kind === 'collection' ? namesOf(key, brick, schema.locales[0]!, rows.map((row) => row.data)) : []
+    rows.forEach((row, i) => storedIds.set(row.id, bundleIdOf({ id: row.id, brick: key, single: brick.kind === 'single', name: names[i] })))
+  }
+
   const missingFiles = new Set<string>()
   const files: Record<string, string> = { 'schema.json': json(schema) }
   for (const locale of schema.locales) {
@@ -85,6 +94,7 @@ export async function render(name: DemoName): Promise<Rendered> {
       schema,
       requestedLocale: locale,
       entries: data,
+      storedIds,
       files: (id) => {
         const info = FILES[id]
         if (!info) missingFiles.add(id)
@@ -95,7 +105,7 @@ export async function render(name: DemoName): Promise<Rendered> {
       generatedAt: GENERATED_AT,
       today: TODAY,
     })
-    files[`bundle.format3.${locale}.json`] = json(bundle)
+    files[`bundle.format${BUNDLE_FORMAT}.${locale}.json`] = json(bundle)
   }
   for (const id of missingFiles) problems.push(`${name}: Datei „${id}“ fehlt in FILES`)
   return { files, problems }

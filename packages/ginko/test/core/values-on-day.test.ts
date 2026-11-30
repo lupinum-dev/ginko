@@ -82,7 +82,7 @@ describe('shownBundle: the values of the reader\'s day', () => {
     ['a held change and a later one for the same field', 'menu', { data: { price: 700 }, holding: [held], upcoming: [{ from: '2026-06-18', data: { price: 800 } }] }, '2026-06-19'],
   ]
   const bundleOf = (brick: 'menu' | 'hours' | 'plain', item: Raw): Bundle => ({
-    format: 3, site: 'shop', locale: 'de', mainLocale: 'de', generatedAt: `${D}T10:00:00Z`, schemaRev: 1, contentRev: 1,
+    format: 4, site: 'shop', locale: 'de', mainLocale: 'de', generatedAt: `${D}T10:00:00Z`, schemaRev: 1, contentRev: 1,
     bricks: { [brick]: brick === 'menu' ? { kind: 'collection', items: [{ id: 'd1', fallback: [], ...item }] } : { kind: 'single', fallback: [], ...item } },
   } as unknown as Bundle)
   const itemOf = (bundle: Bundle, brick: string): Raw => {

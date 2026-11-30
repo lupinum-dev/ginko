@@ -12,7 +12,7 @@ vi.mock('#ginko/schema', async () => {
   return { default: serializeSchema({ ...restaurant, bricks: { ...restaurant.bricks, practice } } as never) }
 })
 
-const contract = JSON.parse(readFileSync(new URL('../../../contracts/restaurant/bundle.format3.de.json', import.meta.url), 'utf8'))
+const contract = JSON.parse(readFileSync(new URL('../../../contracts/restaurant/bundle.format4.de.json', import.meta.url), 'utf8'))
 
 beforeEach(() => resetStates())
 

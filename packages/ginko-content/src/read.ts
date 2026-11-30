@@ -5,7 +5,7 @@ import type {
   Brick, Field, Fields, Json, Locale, MarkdownTree,
 } from '@lupinum/ginko'
 import {
-  changeIssues, coreMessage, dataOn, effectiveProfile, entryPeriod, runningPeriod, ENTRY_NAME_RULE, isException, keptChanges, type Change, imageInfo, imageSizeProps, isEntryName, isTranslatable, printOf, sha256, slugKeyOf, routeUrls, wallClockIn, urlClashes, validate, isDate, type FileInfo, type Schema, type StoredEntry,
+  changeIssues, coreMessage, dataOn, effectiveProfile, entryPeriod, runningPeriod, ENTRY_NAME_RULE, isException, keptChanges, type Change, imageInfo, imageSizeProps, isEntryName, isTranslatable, printOf, sha256, slugKeyOf, routeUrls, wallClockIn, urlClashes, validate, isDate, type FileInfo, type Schema, type StoredEntry, entryId,
 } from '@lupinum/ginko/internal'
 import { load as loadYaml } from 'js-yaml'
 import { cellValue, parseCsv, type CsvRow } from './csv.ts'
@@ -548,7 +548,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
         for (const src of Object.values(group.translations)) errors.push({ file: src.rel, message: `“${src.rel}” has no main-language file.`, ...(src.csv ? { line: src.csv.row.line } : {}) })
         continue
       }
-      const id = folder ? `${key}/${name}` : key
+      const id = folder ? entryId(key, name) : key
       const order = folder ? (group.number ?? ++next) : undefined
       const mainRel = group.main.rel
 

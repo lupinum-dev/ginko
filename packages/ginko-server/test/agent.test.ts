@@ -4,12 +4,19 @@ import { api, internal } from '../convex/_generated/api'
 import type { Schema } from '@lupinum/ginko/internal'
 import type { Id } from '../convex/_generated/dataModel'
 import { suggest } from '../convex/lib/agentTools'
-import { errorOf, firstPage, opId, setRoles, setup, upload, withFacts } from './setup'
+import { entryByBundleId } from '../convex/lib/access'
+import { bundleId, errorOf, firstPage, opId, setRoles, setup, upload, withFacts } from './setup'
 
 type Setup = Awaited<ReturnType<typeof setup>>
 type ToolAnswer = { content: { type: 'text'; text: string }[]; isError: boolean }
 
 let rpcId = 0
+// The door names an entry by its bundle id (checkpoint 5, D1); `s.entries` holds the stored Convex ids.
+const ID = {
+  'menu-schnitzel': 'menu/wiener-schnitzel-vom-kalb', 'menu-saibling': 'menu/gebeizter-saibling', 'week-2026-10-05': 'lunch/2026-10-05',
+  'week-2026-10-12': 'lunch/2026-10-12', weinabend: 'events/weinabend-ebner', martinigans: 'events/martini-gansl', legal: 'legal',
+} as const
+
 async function rpc(s: Setup, key: string, method: string, params?: Record<string, unknown>) {
   const response = await s.t.fetch('/mcp', {
     method: 'POST',
@@ -33,7 +40,7 @@ async function keyOf(s: Setup, person: 'owner' | 'cook', review = false) {
 }
 
 async function notices(s: Setup) {
-  const bundle = await (await s.t.fetch('/bundle/restaurant?format=3')).json() as { bricks: { notices: { items: { id: string; data: { text: string } }[] } } }
+  const bundle = await (await s.t.fetch('/bundle/restaurant?format=4')).json() as { bricks: { notices: { items: { id: string; data: { text: string } }[] } } }
   return bundle.bricks.notices.items.map((i) => i.data.text)
 }
 
@@ -90,7 +97,7 @@ describe('agent door', () => {
     const before = await notices(s)
     const made = await call(s, key, 'task_notices_soldOut')
     expect(made.text).toContain('Saved as a draft, not on the website yet.')
-    const price = await call(s, key, 'task_menu_price', { entry: s.entries['menu-schnitzel'], price: 25 })
+    const price = await call(s, key, 'task_menu_price', { entry: ID['menu-schnitzel'], price: 25 })
     expect(price.text).toContain('Not on the website yet')
     expect(await notices(s)).toEqual(before)
     expect((await s.t.run((ctx) => ctx.db.get(s.entries['menu-schnitzel']!)))!.data.price).toEqual({ amount: 2190 })
@@ -109,13 +116,13 @@ describe('agent door', () => {
     const tools = (await rpc(s, key, 'tools/list')).body.result.tools as { name: string; inputSchema: { properties: Record<string, unknown> } }[]
     expect(Object.keys(tools.find((t) => t.name === 'task_menu_price')!.inputSchema.properties)).toContain('from')
     expect(Object.keys(tools.find((t) => t.name === 'task_menu_edit')!.inputSchema.properties)).not.toContain('from')
-    const done = await call(s, key, 'task_menu_price', { entry: s.entries['menu-schnitzel'], price: 25, from: '2026-11-01' })
+    const done = await call(s, key, 'task_menu_price', { entry: ID['menu-schnitzel'], price: 25, from: '2026-11-01' })
     expect(done.text).toContain('On the website from 2026-11-01')
     expect((await s.t.run((ctx) => ctx.db.get(s.entries['menu-schnitzel']!)))!.data.price).toEqual({ amount: 2190 })
     const dated = await s.t.run((ctx) => ctx.db.query('datedChanges').collect())
     expect(dated).toMatchObject([{ from: '2026-11-01', fields: { price: { amount: 2500 } } }])
     // Wrong behaviour caught: the online price for that day takes the change away, but the answer said "Planned".
-    const removed = await call(s, key, 'task_menu_price', { entry: s.entries['menu-schnitzel'], price: 21.9, from: '2026-11-01' })
+    const removed = await call(s, key, 'task_menu_price', { entry: ID['menu-schnitzel'], price: 21.9, from: '2026-11-01' })
     expect(removed.text).toContain('Removed the planned change from 2026-11-01')
     expect(await s.t.run((ctx) => ctx.db.query('datedChanges').collect())).toEqual([])
   })
@@ -123,7 +130,7 @@ describe('agent door', () => {
   it('a price in euros is stored in cents and the change names the key', async () => {
     const s = await setup()
     const key = await keyOf(s, 'owner')
-    const done = await call(s, key, 'task_menu_price', { publish: true, entry: s.entries['menu-schnitzel'], price: 19.9 })
+    const done = await call(s, key, 'task_menu_price', { publish: true, entry: ID['menu-schnitzel'], price: 19.9 })
     expect(done.isError).toBe(false)
     const [entry, change] = await s.t.run(async (ctx) => [
       await ctx.db.get(s.entries['menu-schnitzel']!),
@@ -151,7 +158,7 @@ describe('agent door', () => {
     const s = await setup()
     const week = s.entries['week-2026-10-12']!
     const before = (await s.t.run((ctx) => ctx.db.get(week)))!
-    const refused = await call(s, await keyOf(s, 'owner'), 'ginko_write', { brick: 'lunch', entry: week, fields: { days: { mo: { dish: 'Kürbissuppe', allergens: [] } } } })
+    const refused = await call(s, await keyOf(s, 'owner'), 'ginko_write', { brick: 'lunch', entry: ID['week-2026-10-12'], fields: { days: { mo: { dish: 'Kürbissuppe', allergens: [] } } } })
     expect(refused.isError).toBe(true)
     expect(refused.text).toContain('days.tu: “Tage”: the row “tu” is missing.')
     const after = (await s.t.run((ctx) => ctx.db.get(week)))!
@@ -174,7 +181,7 @@ describe('agent door', () => {
   it('removing needs confirm: true, so an assistant cannot delete by guessing', async () => {
     const s = await setup()
     const key = await keyOf(s, 'owner')
-    const refused = await call(s, key, 'task_menu_remove', { entry: s.entries['menu-schnitzel'] })
+    const refused = await call(s, key, 'task_menu_remove', { entry: ID['menu-schnitzel'] })
     expect(refused).toMatchObject({ isError: true })
     const entry = await s.t.run(async (ctx) => ctx.db.get(s.entries['menu-schnitzel']!))
     expect(entry!.deletedAt).toBeUndefined()
@@ -209,6 +216,8 @@ const names = async (s: Setup, key: string) => ((await rpc(s, key, 'tools/list')
 const saveOwner = (s: Setup, entry: Id<'entries'>, fields: Record<string, unknown>, baseRev: number) =>
   s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry, baseRev, fields, sentence: 'Test' }) as Promise<{ change: string; rev: number }>
 const entryRow = (s: Setup, id: Id<'entries'>) => s.t.run((ctx) => ctx.db.get(id))
+/** The stored entry a door id names. */
+const rowOf = (s: Setup, id: string) => s.t.run(async (ctx) => entryByBundleId(ctx, (await ctx.db.get(s.site))!, id))
 /** The cook's role holds exactly these items alone (no yes needed). */
 const grantCook = (s: Setup, items: string[]) => setRoles(s, { kitchen: items })
 const patchSchema = (s: Setup, edit: (schema: Schema) => void) => s.t.run(async (ctx) => {
@@ -249,8 +258,8 @@ describe('agent door: tool catalog', () => {
     expect(made.isError).toBe(false)
     const own = await call(s, key, 'ginko_translate', { publish: true, entry: made.data.entry, locale: 'en', fields: { title: 'Wine evening' } })
     expect(own.isError).toBe(false)
-    expect((await entryRow(s, made.data.entry))!.data.title).toEqual({ de: 'Weinabend', en: 'Wine evening' })
-    const others = await call(s, key, 'ginko_translate', { publish: true, entry: s.entries.weinabend, locale: 'en', fields: { title: 'Wine evening' } })
+    expect((await rowOf(s, made.data.entry))!.data.title).toEqual({ de: 'Weinabend', en: 'Wine evening' })
+    const others = await call(s, key, 'ginko_translate', { publish: true, entry: ID.weinabend, locale: 'en', fields: { title: 'Wine evening' } })
     expect(others.isError).toBe(true)
   })
 
@@ -279,7 +288,7 @@ describe('agent door: tool catalog', () => {
     const found = await call(s, key, 'ginko_search', { query: 'KUERBISCREMESUPPE' })
     expect(found.isError).toBe(false)
     expect(found.data).toHaveLength(1)
-    expect(found.data[0]).toMatchObject({ brick: 'lunch', entry: s.entries['week-2026-10-05'] })
+    expect(found.data[0]).toMatchObject({ brick: 'lunch', entry: ID['week-2026-10-05'] })
     expect(found.data[0].snippet).toContain('Kürbiscremesuppe mit Kernöl')
     expect((await call(s, key, 'ginko_search', { query: 'Kuerbiscremesuppe', brick: 'events' })).data).toEqual([])
   })
@@ -290,7 +299,7 @@ describe('agent door: tool catalog', () => {
     const key = await keyOf(s, 'owner')
     const entry = s.entries['menu-schnitzel']!
     const changes = (await s.t.run((ctx) => ctx.db.query('changes').collect())).length
-    const done = await call(s, key, 'task_menu_price', { entry, price: 25, propose: true })
+    const done = await call(s, key, 'task_menu_price', { entry: ID['menu-schnitzel'], price: 25, propose: true })
     expect(done).toMatchObject({ isError: false, text: 'Proposed, waiting for approval.' })
     expect((await entryRow(s, entry))!.data.price).toEqual({ amount: 2190 })
     expect(await s.t.run((ctx) => ctx.db.query('changes').collect())).toHaveLength(changes)
@@ -302,12 +311,12 @@ describe('agent door: tool catalog', () => {
     const s = await setup()
     const key = await keyOf(s, 'owner')
     const entry = s.entries['menu-schnitzel']!
-    const refused = await call(s, key, 'ginko_translate', { publish: true, entry, locale: 'de', fields: { name: 'Schnitzel' } })
+    const refused = await call(s, key, 'ginko_translate', { publish: true, entry: ID['menu-schnitzel'], locale: 'de', fields: { name: 'Schnitzel' } })
     expect(refused.isError).toBe(true)
     expect(refused.text).toContain('main language')
-    expect((await call(s, key, 'ginko_translate', { publish: true, entry, locale: 'en', fields: { price: 3 } })).isError).toBe(true)
+    expect((await call(s, key, 'ginko_translate', { publish: true, entry: ID['menu-schnitzel'], locale: 'en', fields: { price: 3 } })).isError).toBe(true)
 
-    const done = await call(s, key, 'ginko_translate', { publish: true, entry, locale: 'en', fields: { name: 'Veal schnitzel' } })
+    const done = await call(s, key, 'ginko_translate', { publish: true, entry: ID['menu-schnitzel'], locale: 'en', fields: { name: 'Veal schnitzel' } })
     expect(done.isError).toBe(false)
     expect((await entryRow(s, entry))!.data.name).toEqual({ de: 'Wiener Schnitzel vom Kalb', en: 'Veal schnitzel' })
     expect((await s.t.run((ctx) => ctx.db.query('changes').order('desc').first()))).toMatchObject({ via: 'agent', fields: ['name'] })
@@ -319,20 +328,21 @@ describe('agent door: tool catalog', () => {
     const s = await setup()
     const key = await keyOf(s, 'owner')
     const entry = s.entries['menu-schnitzel']!
-    await call(s, key, 'ginko_translate', { publish: true, entry, locale: 'en', fields: { name: 'Veal schnitzel' } })
-    expect((await call(s, key, 'ginko_read', { brick: 'menu', locale: 'en' })).data.stale?.[entry]).toBeUndefined()
+    const id = ID['menu-schnitzel']
+    await call(s, key, 'ginko_translate', { publish: true, entry: id, locale: 'en', fields: { name: 'Veal schnitzel' } })
+    expect((await call(s, key, 'ginko_read', { brick: 'menu', locale: 'en' })).data.stale?.[id]).toBeUndefined()
     await saveOwner(s, entry, { name: { de: 'Schnitzel Wiener Art', en: 'Veal schnitzel' } }, 2)
     const read = await call(s, key, 'ginko_read', { brick: 'menu', locale: 'en' })
-    expect(read.data.stale[entry]).toEqual(['name'])
-    const item = read.data.items.find((i: { id: string }) => i.id === entry)
+    expect(read.data.stale[id]).toEqual(['name'])
+    const item = read.data.items.find((i: { id: string }) => i.id === id)
     expect([item.data.name, item.fallback]).toEqual(['Veal schnitzel', []])
 
     // Taken back to a draft, it is off the website: neither its item nor its outdated text is reported.
     const lifeRev = (await s.t.run((ctx) => ctx.db.get(entry)))!.lifeRev
     await s.as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry, lifeRev })
     const drafted = await call(s, key, 'ginko_read', { brick: 'menu', locale: 'en' })
-    expect(drafted.data.items.map((i: { id: string }) => i.id)).not.toContain(entry)
-    expect(drafted.data.stale?.[entry]).toBeUndefined()
+    expect(drafted.data.items.map((i: { id: string }) => i.id)).not.toContain(id)
+    expect(drafted.data.stale?.[id]).toBeUndefined()
   })
 
   // Wrong behaviour caught: an answer limit below the entry limit, so the assistant cannot read an entry the Studio saved.
@@ -356,9 +366,65 @@ describe('agent door: tool catalog', () => {
     const key = await keyOf(s, 'owner')
     const done = await call(s, key, 'ginko_draft', { brick: 'events', fields: { title: 'Erntedank', when: { from: '2026-11-20', to: '2026-11-20' }, description: 'Mit Musik.' } })
     expect(done.isError).toBe(false)
-    expect(await entryRow(s, done.data.entry)).toMatchObject({ state: 'draft', data: { title: { de: 'Erntedank' } } })
-    const bundle = await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json() as { bricks: { events: { items: { id: string }[] } } }
+    expect(done.data.entry).toBe('events/erntedank')
+    expect(await rowOf(s, done.data.entry)).toMatchObject({ state: 'draft', data: { title: { de: 'Erntedank' } } })
+    const bundle = await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json() as { bricks: { events: { items: { id: string }[] } } }
     expect(bundle.bricks.events.items.map((i) => i.id)).not.toContain(done.data.entry)
+  })
+
+  // Wrong behaviour caught (D1): the door names an entry by another id than ginko_read, so the assistant cannot write
+  // to what it just read.
+  it('writes to the entry by the id ginko_read gives it', async () => {
+    const s = await setup()
+    const key = await keyOf(s, 'owner')
+    const item = (await call(s, key, 'ginko_read', { brick: 'menu' })).data.items.find((i: { data: { name: string } }) => i.data.name === 'Wiener Schnitzel vom Kalb')
+    expect(item.id).toBe('menu/wiener-schnitzel-vom-kalb')
+    const done = await call(s, key, 'ginko_write', { brick: 'menu', entry: item.id, fields: { price: 23 }, publish: true })
+    expect([done.isError, done.data.entry]).toEqual([false, item.id])
+    expect((await entryRow(s, s.entries['menu-schnitzel']!))!.data.price).toEqual({ amount: 2300 })
+  })
+
+  // Wrong behaviour caught (D1): after a title change the assistant keeps writing to the old id of a draft and the door
+  // finds another entry or answers without the new id; or it is not told why the old id fails.
+  it('a draft\'s id follows its title: the answer carries the new id and the old one is refused with the reason', async () => {
+    const s = await setup()
+    const key = await keyOf(s, 'owner')
+    const made = await call(s, key, 'ginko_draft', { brick: 'events', fields: { title: 'Erntedank', when: { from: '2026-11-20', to: '2026-11-20' }, description: 'Mit Musik.' } })
+    expect([made.data.entry, made.text]).toEqual(['events/erntedank', expect.stringContaining('New entry events/erntedank.')])
+    const renamed = await call(s, key, 'ginko_write', { brick: 'events', entry: 'events/erntedank', fields: { title: 'Erntedankfest' } })
+    expect(renamed.data.entry).toBe('events/erntedankfest')
+    const old = await call(s, key, 'ginko_write', { brick: 'events', entry: 'events/erntedank', fields: { description: 'Mit Tanz.' } })
+    expect(old).toMatchObject({ isError: true, text: 'No entry `events/erntedank`. The id of a draft follows its title until it is first published; search for it.' })
+    expect((await call(s, key, 'ginko_search', { query: 'Erntedankfest', brick: 'events' })).data).toMatchObject([{ entry: 'events/erntedankfest', draft: true }])
+  })
+
+  // Wrong behaviour caught (D1): a ref written by the id ginko_read shows is stored as that text, so the save refuses
+  // it as unknown, or the reference points at nothing.
+  it('takes a ref by its bundle id and stores the entry it names', async () => {
+    const s = await setup()
+    await patchSchema(s, (schema) => {
+      ;(schema.bricks.notices!.fields as Record<string, unknown>).related = { type: 'ref', label: 'Gericht', to: 'menu', optional: true }
+    })
+    const done = await call(s, await keyOf(s, 'owner'), 'ginko_write', { brick: 'notices', entry: 'notices/heute-sind-wir-ausgebucht', fields: { related: ID['menu-saibling'] }, publish: true })
+    expect(done.isError).toBe(false)
+    expect((await entryRow(s, s.entries['notice-ausgebucht']!))!.data.related).toBe(s.entries['menu-saibling'])
+  })
+
+  // Wrong behaviour caught (R3): the door takes the Convex id of a named entry (an assistant never sees one) and stores
+  // it, or passes an unknown id on for the save to refuse in other words.
+  it.each([
+    ['the Convex id of a named entry', (s: Setup) => s.entries['menu-saibling']!],
+    ['an unknown id', () => 'menu/gibt-es-nicht'],
+    ['an entry of another brick', () => ID.weinabend],
+  ])('refuses %s in a ref field with the sentence for an unknown entry', async (_case, idOf) => {
+    const s = await setup()
+    await patchSchema(s, (schema) => {
+      ;(schema.bricks.notices!.fields as Record<string, unknown>).related = { type: 'ref', label: 'Gericht', to: 'menu', optional: true }
+    })
+    const id = idOf(s)
+    const done = await call(s, await keyOf(s, 'owner'), 'ginko_write', { brick: 'notices', entry: 'notices/heute-sind-wir-ausgebucht', fields: { related: id } })
+    expect(done).toMatchObject({ isError: true, text: `No entry \`${id}\`. The id of a draft follows its title until it is first published; search for it.` })
+    expect((await entryRow(s, s.entries['notice-ausgebucht']!))!.data.related).toBeUndefined()
   })
 
   // Wrong behaviour caught (D116): an assistant creates or changes a half-filled draft and tells the person it is done,
@@ -387,7 +453,7 @@ describe('agent door: tool catalog', () => {
     }) as { entry: Id<'entries'> }
     const usage = await call(s, await keyOf(s, 'owner'), 'ginko_file_usage', { file })
     expect(usage.isError).toBe(false)
-    expect(usage.data.usedIn).toEqual([{ entry: created.entry, brick: 'events', label: 'Weinabend', paths: ['image'], missingAlt: true }])
+    expect(usage.data.usedIn).toEqual([{ entry: await bundleId(s, created.entry), brick: 'events', label: 'Weinabend', paths: ['image'], missingAlt: true }])
   })
 
   it('ginko_check_links reports a broken internal link and an unsafe one, with entry and field', async () => {
@@ -402,10 +468,28 @@ describe('agent door: tool catalog', () => {
     })
     const links = (await call(s, key, 'ginko_check_links', { brick: 'legal' })).data
     expect(links).toMatchObject([
-      { entry: legal, brick: 'legal', field: 'imprint', link: '/gibt-es-nicht', severity: 'error' },
-      { entry: legal, brick: 'legal', field: 'privacy', link: 'javascript:void', severity: 'error' },
+      { entry: 'legal', brick: 'legal', field: 'imprint', link: '/gibt-es-nicht', severity: 'error' },
+      { entry: 'legal', brick: 'legal', field: 'privacy', link: 'javascript:void', severity: 'error' },
     ])
     expect((await call(s, key, 'ginko_check_links', { brick: 'menu' })).data).toEqual([])
+  })
+
+  // Wrong behaviour caught: an issue names the first entry of its brick instead of the one that holds the link (D1:
+  // the bundle names entries by `<brick>/<name>`, which is no Convex id).
+  it('ginko_check_links names the collection entry that holds the broken link, not the first of its brick', async () => {
+    const s = await setup()
+    const key = await keyOf(s, 'owner')
+    const second = s.entries.martinigans!
+    await s.t.run(async (ctx) => {
+      const site = (await ctx.db.get(s.site))!
+      const schema = site.schema as Schema
+      const story = schema.bricks.legal!.fields.imprint!
+      await ctx.db.patch(s.site, { schema: { ...schema, bricks: { ...schema.bricks, events: { ...schema.bricks.events!, fields: { ...schema.bricks.events!.fields, story } } } } })
+      const row = (await ctx.db.get(second))!
+      await ctx.db.patch(second, { data: { ...row.data, story: { de: 'Siehe [Anfahrt](/gibt-es-nicht).' } } })
+    })
+    const links = (await call(s, key, 'ginko_check_links', { brick: 'events' })).data
+    expect(links).toMatchObject([{ entry: ID.martinigans, brick: 'events', field: 'story', link: '/gibt-es-nicht', severity: 'error' }])
   })
 
   it('with review on, ginko_revert becomes a proposal and the overview says so', async () => {
@@ -417,9 +501,9 @@ describe('agent door: tool catalog', () => {
     expect((await call(s, key, 'ginko_overview')).data.hint).toBe('Changes made with this key wait for approval.')
 
     // Wrong behaviour caught: the agent saw the old values but not what ginko_revert would change, as the Studio does.
-    const version = await call(s, key, 'ginko_version_at', { entry, change: first.change })
+    const version = await call(s, key, 'ginko_version_at', { entry: ID['menu-schnitzel'], change: first.change })
     expect(version.data).toMatchObject({ fields: ['price'], data: { price: { amount: 2300 } }, diff: [{ field: 'price', before: { amount: 2500 }, after: { amount: 2300 } }] })
-    const done = await call(s, key, 'ginko_revert', { entry, change: first.change })
+    const done = await call(s, key, 'ginko_revert', { entry: ID['menu-schnitzel'], change: first.change })
     expect(done).toMatchObject({ isError: false, text: 'Proposed, waiting for approval.' })
     expect((await entryRow(s, entry))!.data.price).toEqual({ amount: 2500 })
   })
@@ -434,9 +518,9 @@ describe('agent door: tool catalog', () => {
     vi.setSystemTime(new Date('2026-10-17T06:00:00Z'))
     await s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: dish, baseRev: first.rev, fields: { description: { de: 'Neu' }, price: { amount: 1500 } } })
     const cook = await keyOf(s, 'cook')
-    const diff = (await call(s, cook, 'ginko_version_at', { entry: dish, change: first.change })).data.diff as { field: string }[]
+    const diff = (await call(s, cook, 'ginko_version_at', { entry: ID['menu-saibling'], change: first.change })).data.diff as { field: string }[]
     expect(diff.map((d) => d.field).sort()).toEqual(['description', 'price'])
-    expect((await call(s, cook, 'ginko_revert', { entry: dish, change: first.change })).isError).toBe(false)
+    expect((await call(s, cook, 'ginko_revert', { entry: ID['menu-saibling'], change: first.change })).isError).toBe(false)
     const data = (await entryRow(s, dish))!.data
     expect([(data.description as { de: string }).de, data.price]).toEqual(['Alt', { amount: 1400 }])
   })
@@ -457,22 +541,22 @@ describe('agent door: tool catalog', () => {
     const key = await keyOf(s, 'owner', true)
     const entry = s.entries['menu-saibling']!
     const statuses = async () => (await s.t.run((ctx) => ctx.db.query('proposals').collect())).map((p) => p.status)
-    await call(s, key, 'task_menu_edit', { publish: true, entry, price: 25 })
-    await call(s, key, 'task_menu_edit', { publish: true, entry, description: 'Mit Erdäpfeln' })
+    await call(s, key, 'task_menu_edit', { publish: true, entry: ID['menu-saibling'], price: 25 })
+    await call(s, key, 'task_menu_edit', { publish: true, entry: ID['menu-saibling'], description: 'Mit Erdäpfeln' })
     expect(await statuses()).toEqual(['open', 'open'])
-    await call(s, key, 'task_menu_edit', { publish: true, entry, description: 'Mit Petersilerdäpfeln' })
+    await call(s, key, 'task_menu_edit', { publish: true, entry: ID['menu-saibling'], description: 'Mit Petersilerdäpfeln' })
     expect(await statuses()).toEqual(['open', 'withdrawn', 'open'])
   })
 
   it('ginko_proposals lists only the caller\'s own proposals, even for an owner who could see all', async () => {
     const s = await setup()
     const [owner, cook] = [await keyOf(s, 'owner'), await keyOf(s, 'cook')]
-    await call(s, owner, 'task_menu_price', { publish: true, entry: s.entries['menu-schnitzel'], price: 25, propose: true })
-    await call(s, cook, 'task_menu_price', { publish: true, entry: s.entries['menu-saibling'], price: 30, propose: true })
+    await call(s, owner, 'task_menu_price', { publish: true, entry: ID['menu-schnitzel'], price: 25, propose: true })
+    await call(s, cook, 'task_menu_price', { publish: true, entry: ID['menu-saibling'], price: 30, propose: true })
     const mine = await call(s, owner, 'ginko_proposals')
-    expect(mine.data).toMatchObject([{ status: 'open', brick: 'menu', entry: s.entries['menu-schnitzel'], via: 'agent' }])
+    expect(mine.data).toMatchObject([{ status: 'open', brick: 'menu', entry: ID['menu-schnitzel'], via: 'agent' }])
     expect(mine.text).toBe('1 proposals wait for approval.')
-    expect((await call(s, cook, 'ginko_proposals', { status: 'open' })).data).toMatchObject([{ entry: s.entries['menu-saibling'] }])
+    expect((await call(s, cook, 'ginko_proposals', { status: 'open' })).data).toMatchObject([{ entry: ID['menu-saibling'] }])
     expect((await call(s, owner, 'ginko_proposals', { status: 'applied' })).data).toEqual([])
   })
 })
@@ -487,7 +571,7 @@ describe('agent door: builder tools (owners and admins)', () => {
     expect(await names(s, await keyOf(s, 'owner'))).toEqual(expect.arrayContaining(builder))
     const cook = await keyOf(s, 'cook')
     expect((await names(s, cook)).filter((n) => builder.includes(n))).toEqual([])
-    const refused = await call(s, cook, 'ginko_write', { publish: true, brick: 'menu', entry: s.entries['menu-schnitzel'], fields: { description: 'x' } })
+    const refused = await call(s, cook, 'ginko_write', { publish: true, brick: 'menu', entry: ID['menu-schnitzel'], fields: { description: 'x' } })
     expect(refused).toMatchObject({ isError: true, text: 'The tool “ginko_write” does not exist or is not one of your tasks.' })
     expect((await call(s, cook, 'ginko_schema')).isError).toBe(true)
   })
@@ -504,7 +588,7 @@ describe('agent door: builder tools (owners and admins)', () => {
   // Wrong behaviour caught: an owner's assistant could only change the fields some task happens to cover.
   it('ginko_write changes any field in euros and names the entry in the Studio', async () => {
     const s = await setup()
-    const done = await call(s, await keyOf(s, 'owner'), 'ginko_write', { brick: 'menu', entry: s.entries['menu-schnitzel'], fields: { price: 21.5, description: 'Mit Preiselbeeren' }, publish: true })
+    const done = await call(s, await keyOf(s, 'owner'), 'ginko_write', { brick: 'menu', entry: ID['menu-schnitzel'], fields: { price: 21.5, description: 'Mit Preiselbeeren' }, publish: true })
     expect(done.isError).toBe(false)
     expect((await schnitzel(s))!.data).toMatchObject({ price: { amount: 2150 }, description: { de: 'Mit Preiselbeeren' } })
     expect(done.text).toContain('To undo: ginko_undo with change')
@@ -541,7 +625,7 @@ describe('agent door: builder tools (owners and admins)', () => {
     const key = await keyOf(s, 'owner')
     const before = { notices: await notices(s), schnitzel: (await schnitzel(s))!.data }
     const items = [
-      { brick: 'menu', entry: s.entries['menu-schnitzel'], fields: { description: 'Neu' }, publish: true },
+      { brick: 'menu', entry: ID['menu-schnitzel'], fields: { description: 'Neu' }, publish: true },
       { brick: 'notices', fields: { text: 'Ruhetag am Montag', until: '2099-01-01' }, publish: true },
     ]
     const dry = await call(s, key, 'ginko_import', { items, dry_run: true })
@@ -564,7 +648,7 @@ describe('agent door: builder tools (owners and admins)', () => {
   it('ginko_import with review on says the items wait for approval, in the dry run too', async () => {
     const s = await setup()
     const key = await keyOf(s, 'owner', true)
-    const items = [{ brick: 'menu', entry: s.entries['menu-schnitzel'], fields: { description: 'Neu' }, publish: true }, { brick: 'notices', fields: { text: 'Ruhetag', until: '2099-01-01' }, publish: true }]
+    const items = [{ brick: 'menu', entry: ID['menu-schnitzel'], fields: { description: 'Neu' }, publish: true }, { brick: 'notices', fields: { text: 'Ruhetag', until: '2099-01-01' }, publish: true }]
     expect((await call(s, key, 'ginko_import', { items, dry_run: true })).text).toBe('Dry run: all 2 items would become proposals that wait for approval. Nothing was saved.')
     const done = await call(s, key, 'ginko_import', { items })
     expect(done.text).toBe('2 items became proposals that wait for approval; nothing of them is on the website yet (ginko_proposals lists them).')
@@ -729,8 +813,8 @@ describe('agent door: English for the model', () => {
   it('ginko_history words a row with msg in English and keeps the German sentence of a row from before msg', async () => {
     const s = await setup()
     const key = await keyOf(s, 'owner')
-    await call(s, key, 'task_menu_price', { publish: true, entry: s.entries['menu-schnitzel'], price: 19.9 })
-    await call(s, key, 'task_menu_price', { publish: true, entry: s.entries['menu-schnitzel'], price: 20.5 })
+    await call(s, key, 'task_menu_price', { publish: true, entry: ID['menu-schnitzel'], price: 19.9 })
+    await call(s, key, 'task_menu_price', { publish: true, entry: ID['menu-schnitzel'], price: 20.5 })
     const [newest, older] = (await call(s, key, 'ginko_history', { limit: 2 })).data as { change: string; sentence: string }[]
     expect(newest!.sentence).toBe('Price changed in “Wiener Schnitzel vom Kalb”')
     // A legacy row has the German sentence only; the model gets it as it is.
@@ -744,7 +828,7 @@ describe('agent door: English for the model', () => {
     vi.stubEnv('SITE_URL', 'https://ginko.test')
     const s = await setup()
     await s.t.run((ctx) => ctx.db.insert('userSettings', { user: 'u-wirtin', remindByMail: false, locale: 'en' }))
-    await call(s, await keyOf(s, 'owner'), 'task_menu_price', { entry: s.entries['menu-schnitzel'], price: 25, propose: true, publish: true })
+    await call(s, await keyOf(s, 'owner'), 'task_menu_price', { entry: ID['menu-schnitzel'], price: 25, propose: true, publish: true })
     await s.t.mutation(internal.proposals.sendDigest, { site: s.site })
     const [mail] = await s.t.run((ctx) => ctx.db.query('outbox').collect())
     expect(mail!.text).toContain('Price changed in “Wiener Schnitzel vom Kalb”')
@@ -801,7 +885,7 @@ describe('a task with an end through the door', () => {
     const s = await withTaskWithEnd()
     const entry = s.entries['menu-saibling']!
     const before = (await entryRow(s, entry))!.data
-    const answer = await call(s, await keyOf(s, 'owner'), 'task_menu_offer', { entry, price: 9.9, publish: true })
+    const answer = await call(s, await keyOf(s, 'owner'), 'task_menu_offer', { entry: ID['menu-saibling'], price: 9.9, publish: true })
     expect(answer.isError).toBe(true)
     expect((await entryRow(s, entry))!.data).toEqual(before)
   })

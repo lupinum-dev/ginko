@@ -77,14 +77,23 @@ export function resetContent(many?: { brick: string; count: number; from?: strin
   script('seed-local.ts', '--content', ...(many ? ['--many', `${many.brick}=${many.count}${many.from ? `@${many.from}` : ''}`] : []))
 }
 
-/** The stored id of a dish in the local backend, by its German name. */
-export function dishId(dish: string): string {
+/** The stored row of a dish in the local backend, by its German name. */
+function dishRow(dish: string): { _id: string; name?: string } {
   assertLocal()
   const rows = execFileSync('npx', ['convex', 'data', 'entries', '--limit', '500', '--format', 'jsonLines'], { cwd: serverDir, encoding: 'utf8' })
-  const found = rows.trim().split('\n').map((l) => JSON.parse(l) as { _id: string; brick: string; deletedAt?: number; data: { name?: { de?: string } } })
+  const found = rows.trim().split('\n').map((l) => JSON.parse(l) as { _id: string; brick: string; name?: string; deletedAt?: number; data: { name?: { de?: string } } })
     .find((e) => e.brick === 'menu' && !e.deletedAt && e.data.name?.de === dish)
   if (!found) throw new Error(`No dish "${dish}" in the local backend`)
-  return found._id
+  return found
+}
+
+/** The stored id of a dish (Studio addresses use it). */
+export const dishId = (dish: string): string => dishRow(dish)._id
+
+/** The id of a dish at the assistant door and in a bundle (D163): `menu/<name>`, the stored id while it has no name. */
+export function dishBundleId(dish: string): string {
+  const row = dishRow(dish)
+  return row.name === undefined ? row._id : `menu/${row.name}`
 }
 
 /** An agent key of a member of the restaurant (local backend only); the token is what an assistant sends. */

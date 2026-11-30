@@ -89,7 +89,7 @@ describe('delete site', () => {
     const open = async () => ({
       studio: await s.as.owner.query(api.sites.meta, { site: 'restaurant' }).then(() => 'open', () => 'closed'),
       cook: await s.as.cook.query(api.entries.trash, { site: 'restaurant', paginationOpts: firstPage }).then(() => 'open', () => 'closed'),
-      bundle: (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).status,
+      bundle: (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).status,
       push: !!(await s.t.query(internal.release.pushKey, { hash: sha256(pushKey) })),
       agent: (await s.t.mutation(internal.agent.admit, { hash: sha256(agentKey.key) })).ok,
     })
@@ -102,7 +102,7 @@ describe('delete site', () => {
     const now = tick()
     const { at } = await s.as.owner.mutation(api.sites.startDeletion, { site: 'restaurant', confirm: 'restaurant' })
     expect(at).toBe(now + 7 * DAY)
-    const unknown = (await s.t.fetch('/bundle/nope?format=3&locale=de')).status
+    const unknown = (await s.t.fetch('/bundle/nope?format=4&locale=de')).status
     expect(await open()).toEqual({ studio: 'closed', cook: 'closed', bundle: unknown, push: false, agent: false })
     // Only the owner can see the deletion and cancel it.
     expect(await s.as.owner.query(api.sites.deletion, { site: 'restaurant' })).toEqual({ name: 'Gasthaus zur Linde', at })
@@ -169,7 +169,7 @@ describe('delete site', () => {
     await s.t.run((ctx) => ctx.db.insert('connectRequests', { deviceHash: 'h', userCode: 'RSTAURNT', label: 'linde-website', expiresAt: Date.now() + 60_000, state: 'approved', site: s.site, approvedBy: 'u-wirtin', approvedAt: Date.now() }))
     await s.as.owner.mutation(api.views.save, { site: 'restaurant', brick: 'menu', name: 'V', query: {} })
     await s.as.owner.mutation(api.uploads.prepare, { site: 'restaurant' })
-    await s.t.fetch('/bundle/restaurant?format=3&locale=de')
+    await s.t.fetch('/bundle/restaurant?format=4&locale=de')
     // The other site keeps everything.
     await s.as.stranger.mutation(api.files.createFolder, { site: 'andere', name: 'Bleibt' })
 

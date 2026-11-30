@@ -2,7 +2,7 @@
 // A key acts as its person with their role and held tasks at call time. Every write runs through the
 // same operations as the platform (`saveAs`, `createAs`, ...), so rights, checks and history are one.
 import type { Fields, Json } from '@lupinum/ginko'
-import { labelOf as labelIn, checkLinks, fieldsInputSchema, fromToolInput, isSafeHref, isTranslatable, sha256, taskInputSchema, taskShape, type JsonSchemaObject, type Schema } from '@lupinum/ginko/internal'
+import { labelOf as labelIn, checkLinks, remapEntryRefs, fieldsInputSchema, fromToolInput, isSafeHref, isTranslatable, sha256, taskInputSchema, taskShape, type JsonSchemaObject, type Schema } from '@lupinum/ginko/internal'
 import { ConvexError, v } from 'convex/values'
 import { components } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
@@ -16,10 +16,10 @@ import { revertAs, undoAs, versionAtAs } from './lib/entries/versions'
 import { saveAs } from './lib/entries/save'
 import { usageAs } from './files'
 import { ownAs } from './proposals'
-import { actorFor, entryOf, fail, idempotent, memberOf, type Actor } from './lib/access'
+import { actorFor, entryByBundleId, entryOf, fail, idempotent, memberOf, type Actor } from './lib/access'
 import { searchEntries as searchAll, searchTexts } from './lib/search'
 import { builderTools, BUILDER_TOOLS, DRY_RUN, FROM, IMPORT_MAX, isBuilder, suggest, fixedTools, HISTORY_MAX, PROPOSE, PUBLISH, REQUEST_ID, SEARCH_MAX, linksIn, taskFor, taskHints, doorTools, describeTask, draftBricks, type TaskTool, type ToolDef } from './lib/agentTools'
-import type { Data } from './lib/content'
+import { bundleIdOf, refIdsIn, type Data } from './lib/content'
 import { leafStatus } from './lib/translation'
 import { historyText, type HistoryMsg } from './lib/history'
 import { effectiveReview, oldReview } from './lib/policy'
@@ -146,7 +146,7 @@ async function inputSchemaOf(ctx: QueryCtx, actor: Actor, tool: TaskTool): Promi
   const schema = actor.site.schema as Schema
   // An edit of a single offers what it would write there now; a picked entry is known only at the call.
   const single = tool.task.kind === 'edit' ? await singleOf(ctx, actor, tool.brick) : undefined
-  const prefill = await prefillOf(ctx, actor, tool, single?._id)
+  const prefill = await mappedRefs(ctx, actor, schema.bricks[tool.brick]!.fields, await prefillOf(ctx, actor, tool, single?._id), false)
   return taskInputSchema(schema.bricks[tool.brick]!, tool.task, { mainLocale: schema.locales[0]!, currency: schema.currency, week: schema.week, prefill })
 }
 
@@ -233,13 +233,74 @@ export const history = internalQuery({
 async function targetOf(ctx: MutationCtx, actor: Actor, brick: string, picked: Json | undefined): Promise<Doc<'entries'>> {
   if (picked !== undefined) {
     if (typeof picked !== 'string') fail('INVALID', 'errors.entryIdMissing')
-    const entry = await entryOf(ctx, actor, picked)
+    const entry = await doorEntryOf(ctx, actor, picked)
     if (entry.brick !== brick) fail('NOT_FOUND', 'errors.entryNotFound')
     return entry
   }
   const entry = await singleOf(ctx, actor, brick)
   if (!entry) fail('INVALID', 'errors.entryIdMissing')
   return entry
+}
+
+/**
+ * The door speaks bundle ids only (checkpoint 5, D1): `<brick>/<name>`, a single by its brick key, a Convex id only for
+ * an entry without a name. A draft's name follows its title, so an id read before a title change no longer resolves.
+ */
+async function doorEntryOf(ctx: QueryCtx, actor: Actor, id: string): Promise<Doc<'entries'>> {
+  const entry = await entryByBundleId(ctx, actor.site, id)
+  if (!entry) fail('NOT_FOUND', 'errors.noEntryWithId', { id })
+  return entry
+}
+
+/**
+ * An answer of the door with every stored entry id replaced by the entry's bundle id of now: each `entry` value in the
+ * result, and the same ids in the sentence. Studio links keep the Convex id: they are platform addresses (R4).
+ */
+async function withBundleIds(ctx: QueryCtx, actor: Actor, done: { text: string; result: Json }): Promise<{ text: string; result: Json }> {
+  const ids = new Map<string, string>()
+  const collect = async (value: Json): Promise<void> => {
+    if (Array.isArray(value)) { for (const v of value) await collect(v); return }
+    if (typeof value !== 'object' || value === null) return
+    for (const [key, v] of Object.entries(value)) {
+      if (key === 'entry' && typeof v === 'string' && !ids.has(v)) {
+        const row = await entryRow(ctx, actor, v)
+        if (row) ids.set(v, bundleIdOf(row))
+      } else await collect(v)
+    }
+  }
+  await collect(done.result)
+  if (!ids.size) return done
+  const swap = (value: Json): Json => {
+    if (Array.isArray(value)) return value.map(swap)
+    if (typeof value !== 'object' || value === null) return value
+    return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, key === 'entry' && typeof v === 'string' ? ids.get(v) ?? v : swap(v)]))
+  }
+  let text = done.text
+  for (const [stored, id] of ids) text = text.split(stored).join(id)
+  return { text, result: swap(done.result) }
+}
+
+/**
+ * Ref values between the door and storage: the door names entries by bundle id, storage by Convex id. `toStored` maps
+ * the refs of door input through the resolver of an entry id and refuses one that names no entry of the field's brick;
+ * otherwise stored refs become bundle ids.
+ */
+async function mappedRefs(ctx: QueryCtx, actor: Actor, fields: Fields, data: Record<string, Json>, toStored: boolean): Promise<Record<string, Json>> {
+  const map = new Map<string, string>()
+  for (const { to, id } of refIdsIn(fields, data as Data)) {
+    if (map.has(id)) continue
+    const row = toStored ? await entryByBundleId(ctx, actor.site, id) : await entryRow(ctx, actor, id)
+    // Door input names a ref as it names an entry (R3): an unknown id, or the Convex id of a named entry, is refused here.
+    if (toStored && row?.brick !== to) fail('NOT_FOUND', 'errors.noEntryWithId', { id })
+    if (row && row.brick === to) map.set(id, toStored ? row._id : bundleIdOf(row))
+  }
+  return map.size ? remapEntryRefs(fields, data, map) : data
+}
+
+async function entryRow(ctx: QueryCtx, actor: Actor, stored: string): Promise<Doc<'entries'> | null> {
+  const id = ctx.db.normalizeId('entries', stored)
+  const row = id ? await ctx.db.get(id) : null
+  return row && row.site === actor.site._id ? row : null
 }
 
 /** The entry of a single brick; undefined for a collection. */
@@ -288,9 +349,8 @@ async function checkSiteLinks(ctx: QueryCtx, actor: Actor, input: Record<string,
   const entryOfIssue = async (brick: string, id: string | undefined) => {
     const known = labels.get(`${brick}\n${id}`)
     if (known) return known
-    // A single brick has no entry ID in the bundle: its one entry is the first of the brick.
-    const key = id ? ctx.db.normalizeId('entries', id) : null
-    const row = key ? await ctx.db.get(key) : await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', actor.site._id).eq('brick', brick)).first()
+    // The issue names the entry by its bundle id; a single by its brick key.
+    const row = await entryByBundleId(ctx, actor.site, id ?? brick)
     const value = { entry: row?._id ?? null, label: row ? labelOf(schema, brick, row.data as Data) : brick }
     labels.set(`${brick}\n${id}`, value)
     return value
@@ -310,7 +370,7 @@ async function checkSiteLinks(ctx: QueryCtx, actor: Actor, input: Record<string,
       for (const [name, field] of Object.entries(def.fields)) {
         if (field.type !== 'markdown' || field.retired) continue
         for (const markdown of searchTexts(field, (row.data as Data)[name])) {
-          for (const href of linksIn(markdown)) if (!isSafeHref(href)) await add(key, row._id, name, href, `Unsafe link: ${href.split(':')[0]}: is not allowed.`, 'error', schema.locales[0]!)
+          for (const href of linksIn(markdown)) if (!isSafeHref(href)) await add(key, bundleIdOf(row), name, href, `Unsafe link: ${href.split(':')[0]}: is not allowed.`, 'error', schema.locales[0]!)
         }
       }
     }
@@ -323,47 +383,50 @@ export const lookup = internalQuery({
   args: { key: v.id('agentKeys'), name: v.string(), args: v.record(v.string(), v.any()) },
   handler: async (ctx, { key, name, args }): Promise<{ text: string; result: Json }> => {
     const actor = await actorOrFail(ctx, key)
-    const input = args as Record<string, Json>
-    switch (name) {
-      case 'ginko_search': {
-        const hits = await searchEntries(ctx, actor, input)
-        return { text: hits.length ? `${hits.length} hits.` : 'Nothing found.', result: hits }
-      }
-      case 'ginko_version_at': {
-        const { task } = await revertTaskFor(ctx, actor, text(input.entry, 'entry'), text(input.change, 'change'))
-        const version = await versionAtAs(ctx, actor, { entry: text(input.entry, 'entry'), change: text(input.change, 'change'), task })
-        return { text: 'This is how the entry looked after that change.', result: { ...version, diff: version.diff as unknown as Json } }
-      }
-      case 'ginko_file_usage': {
-        const usage = await usageAs(ctx, actor, text(input.file, 'file'))
-        const used = usage.usedIn.map((u) => ({ entry: u.entry, brick: u.brick, label: u.title, paths: u.paths, missingAlt: u.missingAlt, ...(u.deleted ? { deleted: true } : {}) }))
-        return { text: used.length ? `The file “${usage.name}” is used in ${used.length} entries.` : `The file “${usage.name}” is not used anywhere.`, result: { file: usage.file, name: usage.name, usedIn: used } }
-      }
-      case 'ginko_check_links': {
-        const links = await checkSiteLinks(ctx, actor, input)
-        return { text: links.length ? `${links.length} link problems.` : 'No broken or unsafe links found.', result: links }
-      }
-      case 'ginko_schema': {
-        if (!isBuilder(actor)) break
-        const bricks = schemaOf(actor, input.brick)
-        return { text: `The fields of ${bricks.length === 1 ? `“${bricks[0]!.brick}”` : `${bricks.length} bricks`}, in the form ginko_write takes them.`, result: bricks as unknown as Json }
-      }
-      case 'ginko_proposals': {
-        const wanted = typeof input.status === 'string' ? input.status : undefined
-        if (wanted !== undefined && !PROPOSAL_STATUS.includes(wanted)) fail('INVALID', 'errors.unknownState', { wanted })
-        const rows = await ownAs(ctx, actor, wanted as Doc<'proposals'>['status'] | undefined)
-        const schema = actor.site.schema as Schema
-        const mine = rows.map((p) => ({
-          proposal: p.proposal, status: p.status, sentence: lineFor(p, schema), op: p.op, brick: p.brick, entry: p.entry, via: p.via,
-          createdAt: new Date(p.createdAt).toISOString(), reason: p.reason, change: p.change,
-        }))
-        const waiting = mine.filter((p) => p.status === 'open').length
-        return { text: waiting ? `${waiting} proposals wait for approval.` : 'Nothing waits for approval.', result: mine }
-      }
-    }
-    fail('FORBIDDEN', 'errors.toolNotFoundOrNotYours', { name })
+    return withBundleIds(ctx, actor, await lookupAs(ctx, actor, name, args as Record<string, Json>))
   },
 })
+
+async function lookupAs(ctx: QueryCtx, actor: Actor, name: string, input: Record<string, Json>): Promise<{ text: string; result: Json }> {
+  switch (name) {
+    case 'ginko_search': {
+      const hits = await searchEntries(ctx, actor, input)
+      return { text: hits.length ? `${hits.length} hits.` : 'Nothing found.', result: hits }
+    }
+    case 'ginko_version_at': {
+      const { entry, task } = await revertTaskFor(ctx, actor, text(input.entry, 'entry'), text(input.change, 'change'))
+      const version = await versionAtAs(ctx, actor, { entry: entry._id, change: text(input.change, 'change'), task })
+      return { text: 'This is how the entry looked after that change.', result: { ...version, diff: version.diff as unknown as Json } }
+    }
+    case 'ginko_file_usage': {
+      const usage = await usageAs(ctx, actor, text(input.file, 'file'))
+      const used = usage.usedIn.map((u) => ({ entry: u.entry, brick: u.brick, label: u.title, paths: u.paths, missingAlt: u.missingAlt, ...(u.deleted ? { deleted: true } : {}) }))
+      return { text: used.length ? `The file “${usage.name}” is used in ${used.length} entries.` : `The file “${usage.name}” is not used anywhere.`, result: { file: usage.file, name: usage.name, usedIn: used } }
+    }
+    case 'ginko_check_links': {
+      const links = await checkSiteLinks(ctx, actor, input)
+      return { text: links.length ? `${links.length} link problems.` : 'No broken or unsafe links found.', result: links }
+    }
+    case 'ginko_schema': {
+      if (!isBuilder(actor)) break
+      const bricks = schemaOf(actor, input.brick)
+      return { text: `The fields of ${bricks.length === 1 ? `“${bricks[0]!.brick}”` : `${bricks.length} bricks`}, in the form ginko_write takes them.`, result: bricks as unknown as Json }
+    }
+    case 'ginko_proposals': {
+      const wanted = typeof input.status === 'string' ? input.status : undefined
+      if (wanted !== undefined && !PROPOSAL_STATUS.includes(wanted)) fail('INVALID', 'errors.unknownState', { wanted })
+      const rows = await ownAs(ctx, actor, wanted as Doc<'proposals'>['status'] | undefined)
+      const schema = actor.site.schema as Schema
+      const mine = rows.map((p) => ({
+        proposal: p.proposal, status: p.status, sentence: lineFor(p, schema), op: p.op, brick: p.brick, entry: p.entry, via: p.via,
+        createdAt: new Date(p.createdAt).toISOString(), reason: p.reason, change: p.change,
+      }))
+      const waiting = mine.filter((p) => p.status === 'open').length
+      return { text: waiting ? `${waiting} proposals wait for approval.` : 'Nothing waits for approval.', result: mine }
+    }
+  }
+  fail('FORBIDDEN', 'errors.toolNotFoundOrNotYours', { name })
+}
 
 /**
  * ginko_read in another language: the outdated translations per entry, which the bundle delivers as they are (D6).
@@ -380,7 +443,8 @@ export const stale = internalQuery({
     for (const row of rows) {
       if (row.state === 'draft') continue
       const status = leafStatus(schema, brick, row, locale)
-      if (status.page !== 'hidden' && status.outdated.length) out[row._id] = status.outdated
+      // Keyed like the items of the bundle it comes with (`ginko_read`).
+      if (status.page !== 'hidden' && status.outdated.length) out[bundleIdOf(row)] = status.outdated
     }
     return out
   },
@@ -453,11 +517,12 @@ export const call = internalMutation({
   handler: async (ctx, { key, name, args }): Promise<{ text: string; result: Json }> => {
     const person = await actorOrFail(ctx, key)
     const { request_id: requestId, ...rest } = args as Record<string, Json>
-    if (requestId === undefined) return callOnce(ctx, person, name, rest)
+    if (requestId === undefined) return withBundleIds(ctx, person, await callOnce(ctx, person, name, rest))
     if (typeof requestId !== 'string') fail('INVALID', 'errors.actionIdInvalid')
     // The op hash covers the tool and its arguments, so a retry with other input is OP_REUSED.
     const op = { opId: `mcp-${requestId}`, name, args: rest }
-    return idempotent(ctx, person, op, () => callOnce(ctx, person, name, rest))
+    // Mapped after the replay too, so a retry names the entry by its id of now.
+    return withBundleIds(ctx, person, await idempotent(ctx, person, op, () => callOnce(ctx, person, name, rest)))
   },
 })
 
@@ -500,7 +565,7 @@ async function taskThroughDoor(ctx: MutationCtx, actor: Actor, name: string, inp
   const main = schema.locales[0]!
   // Prefilled values count when the assistant leaves a field out: the tool offers them as defaults.
   if (tool.task.kind === 'create') {
-    const data = { ...await prefillOf(ctx, actor, tool), ...fromToolInput(brick.fields, values, { mainLocale: main, currency: schema.currency, newRowId }) }
+    const data = { ...await prefillOf(ctx, actor, tool), ...await mappedRefs(ctx, actor, brick.fields, fromToolInput(brick.fields, values, { mainLocale: main, currency: schema.currency, newRowId }), true) }
     const result = await createAs(ctx, actor, { site, opId, task: tool.ref, brick: tool.brick, data, ...(publish ? { publish: {} } : {}) })
     if (proposed(result)) return { text: PROPOSED, result }
     const { entry: id, state } = result as { entry: Id<'entries'>; state: 'draft' | 'live' }
@@ -529,7 +594,7 @@ async function taskThroughDoor(ctx: MutationCtx, actor: Actor, name: string, inp
   const prefill = await prefillOf(ctx, actor, tool, entry._id)
   const fields = {
     ...Object.fromEntries(Object.entries(prefill).filter(([k]) => taskFields.includes(k))),
-    ...fromToolInput(Object.fromEntries(taskFields.map((f) => [f, brick.fields[f]!])), values, { mainLocale: main, currency: schema.currency, stored, newRowId }),
+    ...await mappedRefs(ctx, actor, brick.fields, fromToolInput(Object.fromEntries(taskFields.map((f) => [f, brick.fields[f]!])), values, { mainLocale: main, currency: schema.currency, stored, newRowId }), true),
   }
   if (!Object.keys(fields).length) fail('INVALID', 'errors.nothingToChange')
   // The assistant acts on the state it just read, so the current revision is its base.
@@ -571,7 +636,7 @@ async function translateThroughDoor(ctx: MutationCtx, actor: Actor, input: Recor
   const unknown = Object.keys(input).filter((k) => !['entry', 'locale', 'fields', 'confirm', 'publish'].includes(k))
   if (unknown.length) fail('INVALID', 'errors.unknownOption', { unknown: unknown.join(', ') })
   if (typeof input.entry !== 'string') fail('INVALID', 'errors.entryIdMissing')
-  const entry = await entryOf(ctx, actor, input.entry)
+  const entry = await doorEntryOf(ctx, actor, input.entry)
   const brick = schema.bricks[entry.brick]
   if (!brick) fail('INVALID', 'errors.brickNoLongerEditable')
   const values = input.fields === undefined ? {} : objectArg(input.fields, 'fields')
@@ -603,7 +668,7 @@ async function draftThroughDoor(ctx: MutationCtx, actor: Actor, input: Record<st
   const values = objectArg(input.fields, 'fields')
   const unknown = Object.keys(values).filter((k) => !Object.hasOwn(brick.fields, k) || brick.fields[k]!.retired || brick.fields[k]!.type === 'slug')
   if (unknown.length) fail('INVALID', 'errors.unknownOption', { unknown: unknown.join(', ') })
-  const data = fromToolInput(brick.fields, values, { mainLocale: schema.locales[0]!, currency: schema.currency, newRowId })
+  const data = await mappedRefs(ctx, actor, brick.fields, fromToolInput(brick.fields, values, { mainLocale: schema.locales[0]!, currency: schema.currency, newRowId }), true)
   const result = await createAs(ctx, actor, { site: actor.site.slug, opId, task: taskFor(actor, brickKey, 'create'), brick: brickKey, data })
   const { entry: id } = result as { entry: Id<'entries'> }
   const change = await lastChangeOf(ctx, id)
@@ -617,11 +682,11 @@ async function draftThroughDoor(ctx: MutationCtx, actor: Actor, input: Record<st
  * The task a revert of this change goes through: none for owners and admins (a full revert), else the staff task. The fields a later change touched are the ones a revert can write: a
  * staff task must cover them. `ginko_version_at` and `ginko_revert` both ask here, so the preview shows what the save writes.
  */
-async function revertTaskFor(ctx: QueryCtx, actor: Actor, entryId: string, changeId: string) {
-  const entry = await entryOf(ctx, actor, entryId)
+async function revertTaskFor(ctx: QueryCtx, actor: Actor, id: string, changeId: string) {
+  const entry = await doorEntryOf(ctx, actor, id)
   // Owners and admins revert in full, with no task, as the Studio does for managers (ChangeRows.vue).
   if (actor.role !== 'staff') return { entry, task: undefined }
-  const { fields } = await versionAtAs(ctx, actor, { entry: entryId, change: changeId })
+  const { fields } = await versionAtAs(ctx, actor, { entry: entry._id, change: changeId })
   return { entry, task: taskFor(actor, entry.brick, 'edit', fields, entry) }
 }
 
@@ -727,7 +792,7 @@ async function writeThroughDoor(ctx: MutationCtx, actor: Actor, input: Record<st
   const values = objectArg(input.fields, 'fields')
   checkFields(actor, key, def, values)
   const entry = await targetOf(ctx, actor, key, input.entry)
-  const fields = fromToolInput(def.fields, values, { mainLocale: main, currency: schema.currency, stored: entry.data as Record<string, Json>, newRowId })
+  const fields = await mappedRefs(ctx, actor, def.fields, fromToolInput(def.fields, values, { mainLocale: main, currency: schema.currency, stored: entry.data as Record<string, Json>, newRowId }), true)
   if (!Object.keys(fields).length) fail('INVALID', 'errors.nothingToChange')
   const result = await saveAs(ctx, actor, { site: actor.site.slug, opId, entry: entry._id, baseRev: entry.rev, fields, locale: main, ...(publishArg(input.publish) ? { publish: true as const } : {}), ...(from !== undefined ? { from } : {}) })
   const studio = studioLink(actor, key, def.kind === 'single' ? undefined : entry._id)
@@ -743,7 +808,7 @@ async function createThroughDoor(ctx: MutationCtx, actor: Actor, input: Record<s
   if (def.kind !== 'collection') fail('INVALID', 'errors.createNeedsCollection', { brick: key })
   const values = objectArg(input.fields, 'fields')
   checkFields(actor, key, def, values)
-  const data = fromToolInput(def.fields, values, { mainLocale: schema.locales[0]!, currency: schema.currency, newRowId })
+  const data = await mappedRefs(ctx, actor, def.fields, fromToolInput(def.fields, values, { mainLocale: schema.locales[0]!, currency: schema.currency, newRowId }), true)
   const result = await createAs(ctx, actor, { site: actor.site.slug, opId, brick: key, data, ...(publishArg(input.publish) ? { publish: {} } : {}) })
   if (proposed(result)) return notingCopies(ctx, actor, def.fields, values, { text: PROPOSED, result }, batch)
   const { entry: id, state } = result as { entry: Id<'entries'>; state: 'draft' | 'live' }

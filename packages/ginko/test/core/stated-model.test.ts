@@ -44,7 +44,7 @@ describe('listing: how an entry appears in lists', () => {
   // Wrong (guess 4): the navigation tree names a page by a field called `title`, else by its last path segment.
   it('names a page in the navigation tree by the field of listing.title', () => {
     const bundle = {
-      format: 3, site: 'x', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '2026-10-11T00:00:00.000Z',
+      format: 4, site: 'x', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '2026-10-11T00:00:00.000Z',
       bricks: { pages: { kind: 'collection', items: [{ id: 'about', data: { title: 'Seite 1', name: 'Über uns' }, fallback: [], urls: { de: '/ueber-uns' } }] } },
     } as unknown as Bundle
     const pages = (title: string) => ({ bricks: { pages: { kind: 'collection', label: 'Seiten', listing: { title }, fields: { title: { type: 'text', label: 'Kicker' }, name: { type: 'text', label: 'Name' } } } as unknown as Brick } })
@@ -68,7 +68,7 @@ describe('listing: how an entry appears in lists', () => {
 
 describe('tree: a collection states its navigation tree', () => {
   const bundle = {
-    format: 3, site: 'x', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '2026-10-11T00:00:00.000Z',
+    format: 4, site: 'x', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '2026-10-11T00:00:00.000Z',
     bricks: { docs: { kind: 'collection', items: [
       { id: 'a', data: { title: 'Start' }, fallback: [], urls: { de: '/start' } },
       { id: 'b', data: { title: 'Schlüssel', oben: 'a', parent: 'a' }, fallback: [], urls: { de: '/schluessel' } },

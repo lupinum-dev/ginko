@@ -4,6 +4,7 @@ import { entryEnd } from './periods.ts'
 import { sha256, stableJson } from './sha256.ts'
 import { resolveRouteLinks } from './links.ts'
 import { resolveFileRefs } from './file-refs.ts'
+import { withBundleIds, withBundleRefProps } from './entry-ids.ts'
 import { BUNDLE_FORMAT, withMarkdownTrees, type Bundle, type BundleBrick, type BundleItem, type MarkdownTrees, type Holding, type LeapDay, type Upcoming } from './bundle.ts'
 import { dataOn, holdingOn, isException, occurrence, ruleDays, valuesOn, waitingChanges, type Change } from './changes.ts'
 import type { MarkdownTree } from './markdown.ts'
@@ -381,6 +382,12 @@ export interface BuildBundleInput {
    * link checks only, which read the links inside every live entry: an end date moved forward puts them online (D111).
    */
   keepEnded?: boolean
+  /**
+   * The bundle id of each stored id that is not one (`entryId`): the platform stores entries, refs and links by Convex
+   * id. `servedBundle` maps the entries, their refs, their component props of type `ref` and the targets of their links
+   * before anything is served. Files store by bundle id and pass none.
+   */
+  storedIds?: ReadonlyMap<string, string>
 }
 
 /**
@@ -390,10 +397,13 @@ export interface BuildBundleInput {
  * it go to their main-language page (`resolveRouteLinks`).
  */
 export async function servedBundle(input: BuildBundleInput): Promise<Bundle> {
-  const bundle = buildBundle(input)
-  const main = bundle.locale === bundle.mainLocale ? undefined : buildBundle({ ...input, requestedLocale: bundle.mainLocale })
+  const ids = input.storedIds?.size ? input.storedIds : undefined
+  const mapped = ids ? { ...input, entries: withBundleIds(input.schema, input.entries, ids) } : input
+  const bundle = buildBundle(mapped)
+  const main = bundle.locale === bundle.mainLocale ? undefined : buildBundle({ ...mapped, requestedLocale: bundle.mainLocale })
   const trees = await withMarkdownTrees(bundle, input.schema)
-  return resolveRouteLinks(resolveFileRefs(trees, input.schema, input.files), input.schema, main)
+  const refs = ids ? withBundleRefProps(trees, input.schema.components, ids) : trees
+  return resolveRouteLinks(resolveFileRefs(refs, input.schema, input.files), input.schema, main, ids)
 }
 
 export function buildBundle(input: BuildBundleInput): Bundle {

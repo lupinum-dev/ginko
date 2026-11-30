@@ -6,7 +6,7 @@ import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, internalQuery, query, type QueryCtx } from './_generated/server'
 import { actorFor } from './lib/access'
-import { newOrder } from './lib/content'
+import { bundleIdOf } from './lib/content'
 import { datedByBrick, isHolding, shownChanges } from './lib/dated'
 import { iconDrawing } from './lib/icons'
 import { readTrees } from './lib/trees'
@@ -105,9 +105,6 @@ export function stableFileUrl(upload: Id<'uploads'>, storageId: Id<'_storage'>):
   return `/__ginko/file/${upload}/${storageId}`
 }
 
-/** An entry that is not stored yet, with a temporary id, as the link check sees it. */
-export interface NewItem { brick: string; id: string; data: Record<string, Json> }
-
 /** The stored trees of a row: its `entryTrees`, else the legacy `trees` on the row (until `entries:migrateStorage` ran). */
 async function storedTrees(ctx: QueryCtx, row: Doc<'entries'>): Promise<MarkdownTrees | undefined> {
   return (await readTrees(ctx, row._id)) ?? (row.trees === undefined ? undefined : (JSON.parse(row.trees) as MarkdownTrees))
@@ -124,8 +121,6 @@ function latestChange(entries: Record<string, StoredEntry[]>, fallback: number):
 export interface BundleOptions {
   /** Data that is about to be written, by entry id; it also lets a draft through (the link check reads the state after the write). */
   overrides?: ReadonlyMap<string, Record<string, Json>>
-  /** Entries that do not exist yet (a create that is only proposed). */
-  added?: readonly NewItem[]
   /** File URLs on the site's own address (`/__ginko/file/…`) instead of live storage URLs. */
   stableFiles?: boolean
   /** For the link check of a plan (D106), in ms: a draft planned for that time or earlier counts as online. */
@@ -136,15 +131,19 @@ export interface BundleOptions {
 
 /** The bundle of a site that is known to exist; the link checks build one per language with it. */
 export async function bundleOf(ctx: QueryCtx, site: Doc<'sites'>, locale: string, options: BundleOptions = {}): Promise<Bundle> {
-  const { overrides, added = [], stableFiles = false, plannedBy, keepEnded } = options
+  const { overrides, stableFiles = false, plannedBy, keepEnded } = options
   const schema = site.schema as Schema
   // A missing locale parameter (empty string) means the main language, not an unknown locale.
   const requestedLocale = locale === '' ? schema.locales[0]! : locale
   const today = todayIn(schema.timeZone)
   const entries: Record<string, StoredEntry[]> = {}
+  // Entries, refs and links are stored by Convex id; the bundle names every entry by `bundleIdOf` (D1). Drafts are in
+  // the map too, so a ref to one has the same form as any other (it finds no item either way).
+  const storedIds = new Map<string, string>()
   for (const key of Object.keys(schema.bricks)) {
     // Live rows only, through the index: the trash is never read (servedBundle sorts the items itself).
     const rows = await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', site._id).eq('brick', key).eq('deletedAt', undefined)).collect()
+    for (const row of rows) storedIds.set(row._id, bundleIdOf(row))
     // Drafts never leave the platform (SPEC 15); their slugs stay reserved in the slugs table.
     // An override (a save that is about to happen) replaces the stored data and also lets a draft through: the link check reads the state after the write.
     const live = rows.filter((row) => row.state !== 'draft' || overrides?.has(row._id) || (plannedBy !== undefined && row.publishAt !== undefined && row.publishAt <= plannedBy))
@@ -164,11 +163,6 @@ export async function bundleOf(ctx: QueryCtx, site: Doc<'sites'>, locale: string
       const changes = shownChanges(timeline ? own : own.filter(isHolding), today)
       return { id: row._id, order: row.order, data: override ?? row.data, prints: row.prints, ...(trees ? { trees } : {}), updatedAt, ...(changes.length ? { changes } : {}) }
     }))
-    // An entry that does not exist yet (a create that is only proposed) joins its collection where entries.create puts it.
-    const brick = schema.bricks[key]!
-    for (const item of added) {
-      if (item.brick === key && brick.kind === 'collection') list.push({ id: item.id, order: newOrder(brick, list.map((e) => e.order ?? 0)), data: item.data, prints: {}, updatedAt: new Date().toISOString() })
-    }
     entries[key] = list
   }
 
@@ -209,13 +203,15 @@ export async function bundleOf(ctx: QueryCtx, site: Doc<'sites'>, locale: string
     generatedAt: latestChange(entries, site._creationTime),
     today,
     ...(keepEnded ? { keepEnded } : {}),
+    storedIds,
   })
   // Addresses an entry had before entries.changeSlug: the site forwards them to its page there (301).
   for (const row of await ctx.db.query('slugs').withIndex('by_site_old', (q) => q.eq('site', site._id).eq('old', true)).collect()) {
     const brick = schema.bricks[row.brick]
     const route = brick?.kind === 'collection' ? brick.route?.[row.locale] : undefined
     const served = bundle.bricks[row.brick]
-    const item = route && served?.kind === 'collection' ? served.items.find((i) => i.id === row.entry) : undefined
+    const id = storedIds.get(row.entry) ?? row.entry
+    const item = route && served?.kind === 'collection' ? served.items.find((i) => i.id === id) : undefined
     if (!route || !item?.urls?.[row.locale]) continue
     const urls = (item.oldUrls ??= {})
     ;(urls[row.locale] ??= []).push(route.replace('[slug]', row.slug))

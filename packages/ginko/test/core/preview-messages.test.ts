@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 import { readPreviewMessage } from '../../src/core/preview-messages.ts'
 
 const session = 's1'
-const bundle = { format: 3 }
+const bundle = { format: 4 }
 
 test.each<[string, unknown, boolean]>([
   ['ready as today', { type: 'ginko:ready', session }, true],

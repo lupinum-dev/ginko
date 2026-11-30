@@ -89,7 +89,16 @@ const mode = ref<'change' | 'view'>('change')
 const markBricks = computed(() => s.bricks.value
   .filter(([key, brick]) => s.isManager.value || (brick.tasks ?? []).some((task) => task.kind !== 'create' && s.may(key, task)))
   .map(([key]) => key))
-const marks = computed(() => ({ on: mode.value === 'change', bricks: markBricks.value, ...(selected.value ? { selected: selected.value } : {}) }))
+// The frame names entries by their bundle id (D162); the address keeps the Convex id.
+const selectedInFrame = computed(() => singleKey.value ?? (entry.value?._id === selected.value ? entry.value?.bundleId : undefined))
+const marks = computed(() => ({ on: mode.value === 'change', bricks: markBricks.value, ...(selectedInFrame.value ? { selected: selectedInFrame.value } : {}) }))
+const convex = useConvex()
+/** A clicked mark: a single by its brick key, an entry by the Convex id its bundle id names (a mark of an entry gone since does nothing). */
+async function pick(id: string) {
+  if (s.schema.value?.bricks[id]?.kind === 'single') return keep({ entry: id })
+  const entry = await convex.query(api.entries.byBundleId, { site: s.slug.value, id })
+  if (entry) keep({ entry })
+}
 /** The marks on the frame's page, as the site reports them; a site that cannot draw marks has none. */
 const marksHere = ref<number>()
 function onReady(can: readonly string[]) {
@@ -252,7 +261,7 @@ const close = () => keep({ entry: null })
       class="min-w-0 flex-1"
       :site="site" :schema="s.schema.value" :entries="undefined" :online="online" :follow="true" :marks="marks"
       :locale="locale" :path="path" docked
-      @ready="onReady" @mark="(id: string) => keep({ entry: id })" @at="onAt" @navigate="onNavigate"
+      @ready="onReady" @mark="pick" @at="onAt" @navigate="onNavigate"
     >
       <template #header>
         <div class="flex flex-none gap-0.5 rounded-[9px] bg-muted p-[3px]" role="group" :aria-label="t('website.mode')">

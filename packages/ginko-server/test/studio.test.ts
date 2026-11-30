@@ -6,7 +6,7 @@ import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { historyText } from '../convex/lib/history'
 import { tick } from './clock'
-import { errorOf, firstPage, kitchen, opId, people, setRoles, setup, upload } from './setup'
+import { bundleId, errorOf, firstPage, kitchen, opId, people, setRoles, setup, upload } from './setup'
 
 const NOW = Date.parse('2026-10-08T10:00:00Z')
 const DAY = 24 * 60 * 60 * 1000
@@ -384,7 +384,7 @@ describe('sites.translationStatus', () => {
 
     // The bundle's fallback lists of English give the same entries and numbers as the missing texts of the list rows and
     // the status. An outdated translation stays on the website (D6), so it is no fallback, but the Studio still counts it.
-    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=3&locale=en')).json()) as { bricks: Record<string, { items?: { id: string; data: Record<string, unknown>; fallback: string[] }[] }> }
+    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=4&locale=en')).json()) as { bricks: Record<string, { items?: { id: string; data: Record<string, unknown>; fallback: string[] }[] }> }
     const schema = (await s.t.run((ctx) => ctx.db.get(s.site)))!.schema as Schema
     for (const brick of status.bricks.filter((b) => b.kind === 'collection')) {
       const withFallback = (bundle.bricks[brick.brick]!.items ?? []).filter((item) => item.fallback.length)
@@ -392,7 +392,8 @@ describe('sites.translationStatus', () => {
       // An entry that ended is in the list but not in the bundle (D111); the site does not show it.
       const ended = new Set((await s.t.run((ctx) => ctx.db.query('entries').collect()))
         .filter((e) => e.brick === brick.brick && !shownOn(schema.bricks[brick.brick]!, e.data, '2026-10-08', schema.week)).map((e) => e._id as string))
-      const missing = new Map(rows.filter((row) => !ended.has(row._id as string)).map((row) => [row._id as string, row.gaps.reduce((sum, g) => sum + g.missing, 0)]))
+      // The bundle names an entry by its bundle id, the list by its Convex id.
+      const missing = new Map(await Promise.all(rows.filter((row) => !ended.has(row._id as string)).map(async (row) => [await bundleId(s, row._id), row.gaps.reduce((sum, g) => sum + g.missing, 0)] as const)))
       expect([...missing].filter(([, count]) => count).map(([id]) => id).sort(), brick.brick).toEqual(withFallback.map((i) => i.id).sort())
       for (const item of withFallback) expect(missing.get(item.id), `${brick.brick} ${item.id}`).toBe(item.fallback.length)
       // The status counts what the site shows, as the bundle does.
@@ -721,5 +722,18 @@ describe('Studio reads at volume', () => {
     await manyNotices(s, 201)
     const list = await s.as.owner.query(api.entries.list, { site, brick: 'notices', search: 'hinweis 200' })
     expect(list.rows[0]!.gaps).toEqual([{ locale: 'en', missing: 1, outdated: 0 }])
+  })
+})
+
+describe('entries.byBundleId', () => {
+  // Wrong behaviour caught (D162): a click on a mark in the website view opens no entry or another one, because the
+  // frame names entries `<brick>/<name>` and the Studio's address holds the Convex id.
+  it('gives the Convex id of the entry a bundle id names, and null for a removed one', async () => {
+    const s = await setup()
+    const ask = (id: string) => s.as.owner.query(api.entries.byBundleId, { site: 'restaurant', id })
+    expect([await ask('menu/gebeizter-saibling'), await ask('contact'), await ask('menu/gibt-es-nicht')]).toEqual([s.entries['menu-saibling'], s.entries.contact, null])
+    expect((await s.as.owner.query(api.entries.get, { site: 'restaurant', entry: s.entries['menu-saibling']! }))!.bundleId).toBe('menu/gebeizter-saibling')
+    await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: s.entries['menu-saibling']!, lifeRev: 1 })
+    expect(await ask('menu/gebeizter-saibling')).toBeNull()
   })
 })

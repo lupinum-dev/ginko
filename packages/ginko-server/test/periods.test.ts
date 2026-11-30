@@ -687,7 +687,7 @@ describe('number 5: the platform reads current and next like a file site', () =>
     const seen: [string, string | null, string | null][] = []
     for (const [day] of bothHomes.days) {
       await s.advanceTo(at(day) + 1000)
-      const bundle = JSON.parse(await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).text()) as { bricks: { weekly: { items: { data: { weekOf: string } }[] } } }
+      const bundle = JSON.parse(await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).text()) as { bricks: { weekly: { items: { data: { weekOf: string } }[] } } }
       const got = periodEntries(bothHomes.repeats, { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, day, bundle.bricks.weekly.items)
       const name = (item: { data: { weekOf: string } } | undefined) => bothHomes.entries.find((e) => e.weekOf === item?.data.weekOf)?.id ?? null
       seen.push([day, name(got.current), name(got.next)])

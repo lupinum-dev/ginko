@@ -94,6 +94,7 @@ const publicCalls: Call[] = [
   { fn: 'entries.whyNotPublic', kind: 'query', args: (s) => ({ ...SITE, entry: s.entries['menu-saibling'] }) },
   { fn: 'entries.list', kind: 'query', args: () => ({ ...SITE, brick: 'menu' }) },
   { fn: 'entries.get', kind: 'query', args: (s) => ({ ...SITE, entry: s.entries['menu-saibling'] }) },
+  { fn: 'entries.byBundleId', kind: 'query', args: () => ({ ...SITE, id: SAIBLING }) },
   { fn: 'entries.single', kind: 'query', args: () => ({ ...SITE, brick: 'hours' }) },
   { fn: 'entries.titles', kind: 'query', args: () => ({ ...SITE, brick: 'menu' }) },
   { fn: 'entries.ofBricks', kind: 'query', args: () => ({ ...SITE, bricks: ['menu'] }) },
@@ -258,6 +259,8 @@ async function needApproval(s: S) {
   await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
 }
 const saibling = (s: S) => s.entries['menu-saibling']!
+/** The same dish as the door names it (checkpoint 5, D1). */
+const SAIBLING = 'menu/gebeizter-saibling'
 const saveMenu = (s: S, who: keyof S['as'], over: Record<string, unknown>) =>
   s.as[who].mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: saibling(s), baseRev: 1, fields: { price: { amount: 1450 } }, ...over } as never)
 
@@ -401,7 +404,7 @@ describe('2. staff (the cook) outside the rights', () => {
     await needApproval(s)
     // The owner's agent proposes a price change: the author is the owner.
     const key = await keyOf(s, 'owner')
-    const proposed = await call(s, key, 'task_menu_price', { publish: true, entry: s.entries['menu-schnitzel'], price: 20, propose: true })
+    const proposed = await call(s, key, 'task_menu_price', { publish: true, entry: 'menu/wiener-schnitzel-vom-kalb', price: 20, propose: true })
     expect(proposed.isError).toBe(false)
     const id = (await rows(s, 'proposals'))[0]!._id
     expect(await outcome(s.as.cook.query(api.proposals.get, { ...SITE, proposal: id }))).toBe('NOT_FOUND')
@@ -428,7 +431,7 @@ describe('2. staff (the cook) outside the rights', () => {
     expect(names.filter((n) => n.startsWith('task_') && !/^task_(menu_(edit|price|add|remove)|lunch_(thisWeek|nextWeek))$/.test(n))).toEqual([])
     const forbidden = await call(s, key, 'task_notices_add', { publish: true, text: 'Hallo' })
     expect(forbidden.isError).toBe(true)
-    const notOffered = await call(s, key, 'task_menu_priceFrom', { publish: true, entry: saibling(s), price: 5 })
+    const notOffered = await call(s, key, 'task_menu_priceFrom', { publish: true, entry: SAIBLING, price: 5 })
     expect(notOffered.isError).toBe(true)
     // An owner-only change of a brick the cook has no task for cannot be undone with the cook's key.
     await s.as.owner.mutation(api.entries.save, { publish: true, ...SITE, opId: opId(), entry: s.entries['contact']!, baseRev: 1, fields: { city: 'Wien' } })
@@ -485,6 +488,7 @@ const cross: CrossCall[] = [
   { fn: 'sites.meta', kind: 'query', args: (site) => ({ site }) },
   { fn: 'entries.list', kind: 'query', args: (site) => ({ site, brick: 'menu', search: 'Saibling' }) },
   { fn: 'entries.get', kind: 'query', args: (site, f) => ({ site, entry: f.entry }) },
+  { fn: 'entries.byBundleId', kind: 'query', args: (site) => ({ site, id: SAIBLING }) },
   { fn: 'entries.single', kind: 'query', args: (site) => ({ site, brick: 'hours' }) },
   { fn: 'entries.titles', kind: 'query', args: (site) => ({ site, brick: 'menu' }) },
   { fn: 'entries.ofBricks', kind: 'query', args: (site) => ({ site, bricks: ['menu', 'hours'] }) },
@@ -826,10 +830,10 @@ describe('5. agent key with review on cannot change live content directly', () =
     const saved = (await s.as.owner.mutation(api.entries.save, { publish: true, ...SITE, opId: opId(), entry: saibling(s), baseRev: 1, fields: { price: { amount: 1450 } } })) as { change: string }
     const before = await s.changes()
     const answers = [
-      await call(s, s.key, 'ginko_revert', { entry: saibling(s), change: saved.change }),
-      await call(s, s.key, 'ginko_translate', { publish: true, entry: saibling(s), locale: 'en', fields: { name: 'Char' } }),
-      await call(s, s.key, 'task_menu_price', { publish: true, entry: saibling(s), price: 99, propose: false }),
-      await call(s, s.key, 'task_menu_remove', { entry: saibling(s), confirm: true, propose: false }),
+      await call(s, s.key, 'ginko_revert', { entry: SAIBLING, change: saved.change }),
+      await call(s, s.key, 'ginko_translate', { publish: true, entry: SAIBLING, locale: 'en', fields: { name: 'Char' } }),
+      await call(s, s.key, 'task_menu_price', { publish: true, entry: SAIBLING, price: 99, propose: false }),
+      await call(s, s.key, 'task_menu_remove', { entry: SAIBLING, confirm: true, propose: false }),
       await call(s, s.key, 'task_notices_add', { publish: true, text: 'Neu', propose: false }),
     ]
     expect(answers.map((a) => a.isError)).toEqual([false, false, false, false, false])
@@ -844,7 +848,7 @@ describe('5. agent key with review on cannot change live content directly', () =
   it('smuggled arguments (review, task, opId, approvedBy) are refused', async () => {
     const s = await reviewSetup()
     for (const extra of [{ review: false }, { task: 'menu.price' }, { opId: 'x' }, { approvedBy: 'u-wirtin' }, { forceProposal: false }, { site: 'andere' }]) {
-      expect((await call(s, s.key, 'task_menu_price', { publish: true, entry: saibling(s), price: 7, ...extra })).isError).toBe(true)
+      expect((await call(s, s.key, 'task_menu_price', { publish: true, entry: SAIBLING, price: 7, ...extra })).isError).toBe(true)
     }
     expect(await s.price()).toEqual({ amount: 1350 })
   })
@@ -853,7 +857,7 @@ describe('5. agent key with review on cannot change live content directly', () =
     const s = await reviewSetup()
     const names = ((await rpc(s, s.key, 'tools/list')).body.result.tools as { name: string }[]).map((t) => t.name)
     expect(names.filter((n) => /publish|schedule|release|restore|reorder|member|invite|key|approve/i.test(n))).toEqual([])
-    expect((await call(s, s.key, 'ginko_publish', { entry: saibling(s) })).isError).toBe(true)
+    expect((await call(s, s.key, 'ginko_publish', { entry: SAIBLING })).isError).toBe(true)
     expect((await call(s, s.key, 'ginko_approve', { proposal: 'x' })).isError).toBe(true)
   })
 
@@ -862,7 +866,7 @@ describe('5. agent key with review on cannot change live content directly', () =
     const rev = (await s.t.run((ctx) => ctx.db.get(s.site)))!.contentRev
     const made = await call(s, s.key, 'ginko_draft', { brick: 'notices', fields: { text: 'Entwurf' } })
     expect(made.isError).toBe(false)
-    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json()) as { contentRev: number; bricks: { notices: { items: { data: { text: string } }[] } } }
+    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json()) as { contentRev: number; bricks: { notices: { items: { data: { text: string } }[] } } }
     expect(bundle.bricks.notices.items.map((i) => i.data.text)).not.toContain('Entwurf')
     expect(bundle.contentRev).toBe(rev)
   })
@@ -1174,7 +1178,7 @@ describe('7a. entries.save refuses wrong types, unknown fields and values over t
     const s = await setup()
     const code = await outcome(s.as.owner.mutation(api.entries.save, { publish: true, ...SITE, opId: opId(), entry: s.entries['legal']!, baseRev: 1, fields: { imprint: { de: markdown } } }))
     if (code !== 'ok') return expect(code).toMatch(REFUSAL)
-    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json()) as { bricks: { legal: { data: { imprint: unknown } } } }
+    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json()) as { bricks: { legal: { data: { imprint: unknown } } } }
     const served = JSON.stringify(bundle.bricks.legal.data.imprint)
     expect(served).not.toMatch(/"(href|src)":\s*"\s*(javascript|data|vbscript):/i)
     expect(served).not.toMatch(/\["(a|img)"/)

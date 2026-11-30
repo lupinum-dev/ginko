@@ -1,5 +1,5 @@
 {
-  "format": 3,
+  "format": 4,
   "site": "industrie",
   "locale": "de",
   "locales": [
@@ -76,7 +76,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "notice-messe",
+          "id": "notices/wir-sind-auf-der-hallenmesse-steyr-stand-b12",
           "data": {
             "text": "Wir sind auf der Hallenmesse Steyr, Stand B12.",
             "until": "2026-10-16"
@@ -84,7 +84,7 @@
           "fallback": []
         },
         {
-          "id": "notice-wartung",
+          "id": "notices/wartung-am-server-am-9-oktober-e-mails-koennen-verzoegert-ankommen",
           "data": {
             "text": "Wartung am Server am 9. Oktober, E-Mails können verzögert ankommen.",
             "until": "2026-10-09"
@@ -97,7 +97,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "news-cnc",
+          "id": "news/investition-cnc-fraesen",
           "data": {
             "title": "Brunner investiert in fünf neue CNC-Fräsen",
             "slug": "investition-cnc-fraesen",
@@ -149,7 +149,7 @@
           }
         },
         {
-          "id": "news-zulieferertag",
+          "id": "news/zulieferertag-2026",
           "data": {
             "title": "Brunner beim Zulieferertag Oberösterreich",
             "slug": "zulieferertag-2026",
@@ -183,7 +183,7 @@
           }
         },
         {
-          "id": "news-logistik",
+          "id": "news/neuer-standort-logistik",
           "data": {
             "title": "Neuer Standort für die Logistik",
             "slug": "neuer-standort-logistik",
@@ -215,7 +215,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "job-cnc",
+          "id": "jobs/cnc-zerspanungsmechaniker-in",
           "data": {
             "title": "CNC-Zerspanungsmechaniker/in",
             "kind": "fulltime",
@@ -247,7 +247,7 @@
           "fallback": []
         },
         {
-          "id": "job-einkauf",
+          "id": "jobs/mitarbeiter-in-einkauf-teilzeit",
           "data": {
             "title": "Mitarbeiter/in Einkauf (Teilzeit)",
             "kind": "parttime",
@@ -283,7 +283,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "msg-steyr",
+          "id": "events/hallenmesse-steyr",
           "data": {
             "title": "Hallenmesse Steyr",
             "when": {
@@ -296,7 +296,7 @@
           "fallback": []
         },
         {
-          "id": "msg-stuttgart",
+          "id": "events/qualitaetsmesse-stuttgart",
           "data": {
             "title": "Qualitätsmesse Stuttgart",
             "when": {
@@ -314,7 +314,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "prod-serie-600",
+          "id": "products/drehteile-serie-600",
           "data": {
             "name": "Präzisionsdrehteile Serie 600",
             "slug": "drehteile-serie-600",
@@ -356,7 +356,7 @@
           }
         },
         {
-          "id": "prod-baugruppen",
+          "id": "products/baugruppen",
           "data": {
             "name": "Kundenspezifische Baugruppen",
             "slug": "baugruppen",
@@ -376,7 +376,7 @@
           }
         },
         {
-          "id": "prod-spannsysteme",
+          "id": "products/spannsysteme",
           "data": {
             "name": "Spannsysteme",
             "slug": "spannsysteme",
@@ -403,7 +403,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "ctc-hofer",
+          "id": "contacts/sabine-hofer",
           "data": {
             "name": "Sabine Hofer",
             "role": "Leitung Marketing",
@@ -419,7 +419,7 @@
           "fallback": []
         },
         {
-          "id": "ctc-leitner",
+          "id": "contacts/markus-leitner",
           "data": {
             "name": "Markus Leitner",
             "role": "Personalleitung",
@@ -429,7 +429,7 @@
           "fallback": []
         },
         {
-          "id": "ctc-brunner",
+          "id": "contacts/dr-eva-brunner",
           "data": {
             "name": "Dr. Eva Brunner",
             "role": "Geschäftsführung",
@@ -444,7 +444,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "cert-en1090",
+          "id": "certificates/en-1090-stahlbau",
           "data": {
             "title": "EN 1090 (Stahlbau)",
             "validUntil": "2026-06-30",
@@ -457,7 +457,7 @@
           "fallback": []
         },
         {
-          "id": "cert-iso",
+          "id": "certificates/iso-9001-2015",
           "data": {
             "title": "ISO 9001:2015",
             "validUntil": "2027-03-14",

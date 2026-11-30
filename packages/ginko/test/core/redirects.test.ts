@@ -73,7 +73,7 @@ describe('compiled rules are reused', () => {
 
 describe('entryRedirects', () => {
   const bundle: Bundle = {
-    format: 3,
+    format: 4,
     site: 'test',
     locale: 'de',
     locales: ['de', 'en'],

@@ -11,6 +11,8 @@ import type { StoredMsg } from '../utils/textOf'
 /** An entry as an editor reads it (server lib/list.ts editorEntry). */
 export interface Entry {
   _id: string
+  /** The id a bundle names it by (D162): `<brick>/<name>`, a single's brick key, the Convex id while it has no name. */
+  bundleId: string
   brick: string
   kind: 'single' | 'item'
   order: number

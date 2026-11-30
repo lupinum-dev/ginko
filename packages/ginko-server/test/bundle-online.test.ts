@@ -9,7 +9,7 @@ it('is what the public endpoint returns for the same site and language, drafts l
   const s = await setup()
   await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'notices', data: { text: { de: 'Nur ein Entwurf' } } })
   for (const locale of ['de', 'en']) {
-    const served = await (await s.t.fetch(`/bundle/restaurant?format=3&locale=${locale}&files=stable`)).json()
+    const served = await (await s.t.fetch(`/bundle/restaurant?format=4&locale=${locale}&files=stable`)).json()
     const online = await s.as.cook.query(api.bundle.online, { site: 'restaurant', locale })
     expect(online).toEqual(served)
     expect(JSON.stringify(online)).not.toContain('Nur ein Entwurf')

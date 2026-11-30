@@ -8,7 +8,7 @@ import { checkExternalLinks, externalCacheFile, type Fetch } from '../src/nuxt/e
 
 const link = (href: string) => ['p', {}, ['a', { href }, 'x']]
 const bundles = (...hrefs: string[]): Bundle[] => [{
-  format: 3, site: 's', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '',
+  format: 4, site: 's', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '',
   bricks: { blog: { kind: 'collection', items: [{ id: 'blog/a', data: { slug: 'a', body: { nodes: hrefs.map(link) } }, fallback: [] }] } },
 } as unknown as Bundle]
 

@@ -13,7 +13,7 @@ import { savePeriodArgs, savePeriodAs } from './lib/entries/period'
 import { goLiveDueArgs, goLiveDueHandler, publishAs, publishDueArgs, publishDueHandler, unpublishArgs, unpublishAs } from './lib/entries/publishing'
 import { createArgs, createAs, duplicateArgs, duplicateAs, moveArgs, moveHandler, purgeArgs, purgeHandler, removeArgs, removeAs, restoreArgs, restoreHandler } from './lib/entries/structure'
 import { revertArgs, revertAs, undoArgs, undoAs, versionAtAs } from './lib/entries/versions'
-import { getArgs, getHandler, listArgs, listHandler, ofBricksArgs, ofBricksHandler, removedArgs, removedHandler, singleArgs, singleHandler, stoppedPlansArgs, stoppedPlansHandler, titlesArgs, titlesHandler, trashArgs, trashHandler, trashOverflowArgs, trashOverflowHandler, usedByArgs, usedByHandler, whyNotPublicArgs, whyNotPublicHandler } from './lib/entries/reads'
+import { byBundleIdArgs, byBundleIdHandler, getArgs, getHandler, listArgs, listHandler, ofBricksArgs, ofBricksHandler, removedArgs, removedHandler, singleArgs, singleHandler, stoppedPlansArgs, stoppedPlansHandler, titlesArgs, titlesHandler, trashArgs, trashHandler, trashOverflowArgs, trashOverflowHandler, usedByArgs, usedByHandler, whyNotPublicArgs, whyNotPublicHandler } from './lib/entries/reads'
 import { migrateStorageHandler, recountStorageHandler, storageStatusArgs, storageStatusHandler } from './lib/entries/storage'
 
 export const save = mutation({ args: saveArgs, handler: async (ctx, args) => saveAs(ctx, await actorFor(ctx, args.site), args) })
@@ -99,6 +99,9 @@ export const list = query({ args: listArgs, handler: listHandler })
  * comes back with `deleted: true`, so a form open on it keeps the person's input.
  */
 export const get = query({ args: getArgs, handler: getHandler })
+
+/** The Convex id of the entry a bundle id names, for the website view's mark click (D162); null when it is gone. */
+export const byBundleId = query({ args: byBundleIdArgs, handler: byBundleIdHandler })
 
 /** The one entry of a single brick for its editor, with its translation gaps; `null` before it exists (and for a collection). */
 export const single = query({ args: singleArgs, handler: singleHandler })

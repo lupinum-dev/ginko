@@ -2,7 +2,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { STATE } from './global-setup'
 import { addDays, todayIn } from '@lupinum/ginko/internal'
-import { agentCall, agentKeyFor, dishId, openQuick, resetContent, todayTask } from './local'
+import { agentCall, agentKeyFor, dishBundleId, dishId, openQuick, resetContent, todayTask } from './local'
 
 test.beforeEach(() => resetContent())
 
@@ -50,7 +50,7 @@ async function ownerOnChanges(browser: Browser, baseURL: string | undefined, que
 /** The cook asks for a price through the agent door, as "show me first" (a request that waits for a yes). Returns the dish. */
 async function cookAgentAsksPrice(dish = 'Frittatensuppe') {
   const token = agentKeyFor('koch@example.test')
-  const done = await agentCall(token, 'task_menu_price', { entry: dishId(dish), price: 7.5, propose: true })
+  const done = await agentCall(token, 'task_menu_price', { entry: dishBundleId(dish), price: 7.5, propose: true })
   expect(done, done.text.join(' ')).toMatchObject({ isError: false })
   return dish
 }

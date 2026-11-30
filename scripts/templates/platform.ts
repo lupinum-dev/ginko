@@ -44,7 +44,7 @@ export function studioSpecDirs(root: string, name: string, features: string[]): 
  * follow, as an owner would do before moving in. An SVG no content names (a logo or favicon of the layout) stays.
  * sharp comes from the site's own dependencies.
  */
-async function rasterizeSvgImages(site: string, siteDir: string) {
+export async function rasterizeSvgImages(site: string, siteDir: string) {
   const files = (dir: string): string[] => existsSync(dir) ? readdirSync(dir, { recursive: true, encoding: 'utf8' }).map((file) => join(dir, file)) : []
   const content = files(join(site, 'content')).filter((file) => /\.(md|ya?ml|json|csv)$/i.test(file)).map((file) => ({ file, text: readFileSync(file, 'utf8') }))
   const pathOf = (svg: string) => `/${relative(join(site, 'public'), svg)}`

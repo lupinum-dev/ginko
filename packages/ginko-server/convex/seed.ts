@@ -4,7 +4,7 @@
 // reaches it; every function is refused on any deployment without GINKO_LOCAL, except the import steps, which a hosted
 // deployment also allows into one empty site that an operator opened with `importOpen` (see importAllowed).
 import type { Fields } from '@lupinum/ginko'
-import { carryPrints, changeIssues, dataOn, entryPeriod, isException, keptChanges, MAX_DATED, sizeDays, todayIn, type Change, defaultsFor, entryBytes, fitsBudget, isEntryName, namesOf, mapMarkdownTexts, remapFileIds, rewriteEntryLinks, routeUrls, stableJson, urlClashes, validate, withoutUnknownRows, type Msg, type Schema } from '@lupinum/ginko/internal'
+import { carryPrints, changeIssues, dataOn, entryPeriod, isException, keptChanges, MAX_DATED, sizeDays, todayIn, type Change, defaultsFor, entryBytes, fitsBudget, isEntryName, namesOf, mapMarkdownTexts, remapEntryRefs, remapFileIds, rewriteEntryLinks, routeUrls, stableJson, urlClashes, validate, withoutUnknownRows, type Msg, type Schema } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import type { Doc, Id, TableNames } from './_generated/dataModel'
 import { components, internal } from './_generated/api'
@@ -15,7 +15,7 @@ import { DEFAULT_LOCALE, t, type MessageKey } from './lib/i18n'
 import { badKey } from './lib/input'
 import { normalizeEmail } from './members'
 import { insertSingle, newSingle } from './release'
-import { remapEntryRefs, treesOf, usesOf, type Data, type Prints } from './lib/content'
+import { treesOf, usesOf, type Data, type Prints } from './lib/content'
 import { insertCorpus, invitePeople, type Corpus } from './lib/corpus'
 import { cleanName, kindOf, WRONG_TYPE } from './lib/files'
 import { deleteStorage } from './lib/library'

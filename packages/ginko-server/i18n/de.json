@@ -7,6 +7,7 @@
     "keyNoLongerValid": "Dieser Schlüssel gilt nicht mehr.",
     "entryIdMissing": "Die Eintrags-ID fehlt (siehe ginko_read).",
     "entryNotFound": "Diesen Eintrag gibt es nicht.",
+    "noEntryWithId": "Keinen Eintrag `{id}` gefunden. Die ID eines Entwurfs folgt seinem Titel, bis er zum ersten Mal veröffentlicht wird; such nach ihm.",
     "fieldMissing": "„{what}“ fehlt.",
     "brickNotFoundSeeOverview": "Den Baustein „{only}“ gibt es nicht. Die Schlüssel stehen in ginko_overview.",
     "unknownState": "Unbekannter Stand „{wanted}“.",

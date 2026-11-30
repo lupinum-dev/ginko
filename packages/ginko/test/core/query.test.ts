@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { f, neighbors, query, type Bundle, type BundleItem, type QuerySchema, type Schema } from '../../src/core/index.ts'
 
 const read = (path: string) => JSON.parse(readFileSync(new URL(`../../../../contracts/restaurant/${path}`, import.meta.url), 'utf8'))
-const bundle = read('bundle.format3.de.json') as Bundle
+const bundle = read('bundle.format4.de.json') as Bundle
 const schema = read('schema.json') as Schema
 const ids = (items: BundleItem[]) => items.map((i) => i.id)
 
@@ -13,21 +13,21 @@ const mini = (bricks: Bundle['bricks']): Bundle => ({ ...bundle, bricks })
 describe('query where', () => {
   // Wrong behaviour caught: an operator comparing wrongly (money amount, ISO date, case, array membership).
   it.each([
-    ['plain equality', { category: 'mains' }, ['menu-schnitzel', 'menu-risotto', 'menu-dal', 'menu-spargel']],
-    ['eq / ne', { veg: { ne: 'none' }, category: { eq: 'mains' } }, ['menu-risotto', 'menu-dal', 'menu-spargel']],
-    ['array equality means contains', { allergens: 'G' }, ['menu-saibling', 'menu-schnitzel', 'menu-risotto', 'menu-marillen', 'menu-topfen', 'menu-spargel']],
-    ['in', { category: { in: ['soups', 'drinks'] } }, ['menu-frittaten', 'menu-veltliner']],
-    ['gte / lt on money', { price: { gte: 1490, lt: 1700 } }, ['menu-risotto', 'menu-dal']],
-    ['gt / lte on money', { price: { gt: 1490, lte: 1690 } }, ['menu-risotto']],
-    ['contains is case-insensitive', { name: { contains: 'SCHNITZEL' } }, ['menu-schnitzel']],
+    ['plain equality', { category: 'mains' }, ['menu/wiener-schnitzel-vom-kalb', 'menu/kuerbisrisotto', 'menu/linsen-dal-mit-reis', 'menu/spargel-mit-sauce-hollandaise']],
+    ['eq / ne', { veg: { ne: 'none' }, category: { eq: 'mains' } }, ['menu/kuerbisrisotto', 'menu/linsen-dal-mit-reis', 'menu/spargel-mit-sauce-hollandaise']],
+    ['array equality means contains', { allergens: 'G' }, ['menu/gebeizter-saibling', 'menu/wiener-schnitzel-vom-kalb', 'menu/kuerbisrisotto', 'menu/marillenknoedel', 'menu/topfenstrudel', 'menu/spargel-mit-sauce-hollandaise']],
+    ['in', { category: { in: ['soups', 'drinks'] } }, ['menu/frittatensuppe', 'menu/gruener-veltliner-0-125-l']],
+    ['gte / lt on money', { price: { gte: 1490, lt: 1700 } }, ['menu/kuerbisrisotto', 'menu/linsen-dal-mit-reis']],
+    ['gt / lte on money', { price: { gt: 1490, lte: 1690 } }, ['menu/kuerbisrisotto']],
+    ['contains is case-insensitive', { name: { contains: 'SCHNITZEL' } }, ['menu/wiener-schnitzel-vom-kalb']],
     ['array value no item has', { allergens: 'Z' }, []],
   ])('%s', (_name, where, expected) => {
     expect(ids(query(bundle, 'menu', { where }, schema).items)).toEqual(expected)
   })
 
   it('compares dates as ISO strings and skips items without the value', () => {
-    expect(ids(query(bundle, 'events', { where: { when: { gte: '2026-10-01' } } }, schema).items)).toEqual(['weinabend', 'martinigans'])
-    expect(ids(query(bundle, 'events', { where: { price: { gt: 0 } } }, schema).items)).toEqual(['weinabend', 'martinigans'])
+    expect(ids(query(bundle, 'events', { where: { when: { gte: '2026-10-01' } } }, schema).items)).toEqual(['events/weinabend-ebner', 'events/martini-gansl'])
+    expect(ids(query(bundle, 'events', { where: { price: { gt: 0 } } }, schema).items)).toEqual(['events/weinabend-ebner', 'events/martini-gansl'])
   })
 
   it('throws on a field the brick does not have, in where, order, fields, facets', () => {
@@ -51,19 +51,19 @@ describe('query order', () => {
     const events = (bundle.bricks.events as { items: BundleItem[] }).items
     const { price: _, ...free } = events[0]!.data
     const withFree = mini({ ...bundle.bricks, events: { kind: 'collection', items: [{ ...events[0]!, id: 'gratis', data: free }, ...events] } })
-    expect(ids(query(withFree, 'events', { order: 'price desc' }, schema).items)).toEqual(['martinigans', 'weinabend', 'gratis'])
-    expect(ids(query(withFree, 'events', { order: 'price asc' }, schema).items)).toEqual(['weinabend', 'martinigans', 'gratis'])
+    expect(ids(query(withFree, 'events', { order: 'price desc' }, schema).items)).toEqual(['events/martini-gansl', 'events/weinabend-ebner', 'gratis'])
+    expect(ids(query(withFree, 'events', { order: 'price asc' }, schema).items)).toEqual(['events/weinabend-ebner', 'events/martini-gansl', 'gratis'])
   })
 
   it('uses several keys and is stable for equal keys', () => {
-    expect(ids(query(bundle, 'menu', { order: 'veg desc, price asc' }, schema).items).slice(0, 3)).toEqual(['menu-frittaten', 'menu-topfen', 'menu-marillen'])
+    expect(ids(query(bundle, 'menu', { order: 'veg desc, price asc' }, schema).items).slice(0, 3)).toEqual(['menu/frittatensuppe', 'menu/topfenstrudel', 'menu/marillenknoedel'])
     // equal category keeps the bundle order of the mains
-    expect(ids(query(bundle, 'menu', { where: { category: 'mains' }, order: 'category' }, schema).items)).toEqual(['menu-schnitzel', 'menu-risotto', 'menu-dal', 'menu-spargel'])
+    expect(ids(query(bundle, 'menu', { where: { category: 'mains' }, order: 'category' }, schema).items)).toEqual(['menu/wiener-schnitzel-vom-kalb', 'menu/kuerbisrisotto', 'menu/linsen-dal-mit-reis', 'menu/spargel-mit-sauce-hollandaise'])
   })
 
   it('takes the { field, dir } form of a brick order, same result as the string', () => {
-    expect(ids(query(bundle, 'events', { order: { field: 'price', dir: 'desc' } }, schema).items)).toEqual(['martinigans', 'weinabend'])
-    expect(ids(query(bundle, 'events', { order: { field: 'price' } }, schema).items)).toEqual(['weinabend', 'martinigans'])
+    expect(ids(query(bundle, 'events', { order: { field: 'price', dir: 'desc' } }, schema).items)).toEqual(['events/martini-gansl', 'events/weinabend-ebner'])
+    expect(ids(query(bundle, 'events', { order: { field: 'price' } }, schema).items)).toEqual(['events/weinabend-ebner', 'events/martini-gansl'])
   })
 
   it('rejects an invalid order', () => {
@@ -94,7 +94,7 @@ describe('query paging', () => {
 describe('query projection and facets', () => {
   it('fields keeps only those data keys, id/urls/fallback stay', () => {
     const r = query(bundle, 'events', { fields: ['title'], where: { slug: 'martini-gansl' } }, schema)
-    expect(r.items[0]).toMatchObject({ id: 'martinigans', data: { title: 'Martini-Gansl' }, fallback: [], urls: { de: '/veranstaltungen/martini-gansl' } })
+    expect(r.items[0]).toMatchObject({ id: 'events/martini-gansl', data: { title: 'Martini-Gansl' }, fallback: [], urls: { de: '/veranstaltungen/martini-gansl' } })
     expect(Object.keys(r.items[0]!.data)).toEqual(['title'])
   })
 
@@ -135,16 +135,16 @@ describe('query include', () => {
 
 describe('neighbors', () => {
   it('returns prev and next in bundle order, one side only at the ends', () => {
-    const mid = neighbors(bundle, 'menu', 'menu-frittaten')
-    expect([mid.prev?.id, mid.next?.id]).toEqual(['menu-saibling', 'menu-schnitzel'])
-    expect(neighbors(bundle, 'menu', 'menu-saibling').prev).toBeUndefined()
-    expect(neighbors(bundle, 'menu', 'menu-saibling').next?.id).toBe('menu-frittaten')
-    expect(neighbors(bundle, 'menu', 'menu-spargel').next).toBeUndefined()
+    const mid = neighbors(bundle, 'menu', 'menu/frittatensuppe')
+    expect([mid.prev?.id, mid.next?.id]).toEqual(['menu/gebeizter-saibling', 'menu/wiener-schnitzel-vom-kalb'])
+    expect(neighbors(bundle, 'menu', 'menu/gebeizter-saibling').prev).toBeUndefined()
+    expect(neighbors(bundle, 'menu', 'menu/gebeizter-saibling').next?.id).toBe('menu/frittatensuppe')
+    expect(neighbors(bundle, 'menu', 'menu/spargel-mit-sauce-hollandaise').next).toBeUndefined()
     expect(neighbors(bundle, 'menu', 'nope')).toEqual({})
   })
 
   it('uses the given order', () => {
-    const n = neighbors(bundle, 'events', 'weinabend', 'price asc')
-    expect([n.prev?.id, n.next?.id]).toEqual([undefined, 'martinigans'])
+    const n = neighbors(bundle, 'events', 'events/weinabend-ebner', 'price asc')
+    expect([n.prev?.id, n.next?.id]).toEqual([undefined, 'events/martini-gansl'])
   })
 })

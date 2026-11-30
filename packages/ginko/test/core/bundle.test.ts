@@ -313,7 +313,7 @@ describe('collections: updatedAt and source of an entry reach its item (bundle f
 describe('applyDefaults (SPEC 8): the site fills what its config knows and the bundle lacks', () => {
   const schema = serializeSchema(restaurant)
   const bundle = (bricks: Bundle['bricks']): Bundle => ({
-    format: 3, site: 'restaurant', locale: 'en', locales: ['de', 'en'], mainLocale: 'de', currency: 'EUR',
+    format: 4, site: 'restaurant', locale: 'en', locales: ['de', 'en'], mainLocale: 'de', currency: 'EUR',
     schemaRev: 1, contentRev: 1, generatedAt: '2026-10-08T00:00:00Z', bricks,
   })
 
@@ -343,7 +343,7 @@ describe('applyDefaults (SPEC 8): the site fills what its config knows and the b
 
 describe('isBundle and bundleFits: a malformed bundle is a platform failure, not data', () => {
   const schema = serializeSchema(restaurant)
-  const good = JSON.parse(readFileSync(new URL('../../../../contracts/restaurant/bundle.format3.de.json', import.meta.url), 'utf8')) as Bundle
+  const good = JSON.parse(readFileSync(new URL('../../../../contracts/restaurant/bundle.format4.de.json', import.meta.url), 'utf8')) as Bundle
 
   it('accepts the corpus bundle', () => {
     expect(isBundle(good) && bundleFits(good, schema)).toBe(true)
@@ -359,6 +359,7 @@ describe('isBundle and bundleFits: a malformed bundle is a platform failure, not
     // Format 1 carried AST v1 text values, which the renderer cannot show.
     { name: 'format 1', mutate: (b: Record<string, any>) => { b.format = 1 } },
     { name: 'format 2 (no longer read)', mutate: (b: Record<string, any>) => { b.format = 2 } },
+    { name: 'format 3 (entries by Convex id, no longer read)', mutate: (b: Record<string, any>) => { b.format = 3 } },
   ])('rejects $name', ({ mutate }) => {
     const bad = structuredClone(good) as unknown as Record<string, any>
     mutate(bad)
@@ -383,7 +384,7 @@ it('knownBricks keeps only the bricks of the site schema', () => {
 // Reading time (romi-13): the ref keeps the tree's word count, else a list page that only has refs shows "1 Min." for
 // every post, and the Studio preview (full trees) disagrees with the site.
 it('withMarkdownRefs: a platform text becomes only its ref and word count in page state, and the tree is kept for the route', async () => {
-  const bundle = JSON.parse(readFileSync(new URL('../../../../contracts/restaurant/bundle.format3.de.json', import.meta.url), 'utf8')) as Bundle
+  const bundle = JSON.parse(readFileSync(new URL('../../../../contracts/restaurant/bundle.format4.de.json', import.meta.url), 'utf8')) as Bundle
   const trees = new Map<string, MarkdownTree>()
   const out = withMarkdownRefs(bundle, serializeSchema(restaurant), trees, (brick, id, field) => platformMarkdownRef('de', '1.1', brick, id, field))
   const legal = out.bricks.legal

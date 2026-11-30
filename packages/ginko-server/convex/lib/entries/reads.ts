@@ -6,7 +6,7 @@ import { paginationOptsValidator } from 'convex/server'
 import { v, type ObjectType } from 'convex/values'
 import type { Doc, Id } from '../../_generated/dataModel'
 import type { QueryCtx } from '../../_generated/server'
-import { actorFor, createdBy, entryOf, fail, removeWith, type Actor } from '../access'
+import { actorFor, createdBy, entryByBundleId, entryOf, fail, removeWith, type Actor } from '../access'
 import { fieldLabelAt, refIdsIn, type Data } from '../content'
 import { historyText } from '../history'
 import { labeler } from '../names'
@@ -166,6 +166,15 @@ export async function listHandler(ctx: QueryCtx, args: ObjectType<typeof listArg
 async function holdingOf(ctx: QueryCtx, actor: Actor, schema: Schema, row: Doc<'entries'>, dated: readonly Doc<'datedChanges'>[], today: string) {
   const holding = await heldToday(ctx, actor, schema, row, dated, today)
   return holding.length ? { holding } : {}
+}
+
+export const byBundleIdArgs = { site: v.string(), id: v.string() }
+
+/** The entry a bundle id names (D162), for the website view's mark click: its Convex id, or null when it is gone. */
+export async function byBundleIdHandler(ctx: QueryCtx, args: ObjectType<typeof byBundleIdArgs>): Promise<Id<'entries'> | null> {
+  const actor = await actorFor(ctx, args.site)
+  const row = await entryByBundleId(ctx, actor.site, args.id)
+  return row && !row.deletedAt ? row._id : null
 }
 
 export const getArgs = { site: v.string(), entry: v.string() }

@@ -44,7 +44,7 @@ const full = serializeSchema(site)
 const app = appSchema(full)
 
 const bundle: Bundle = {
-  format: 3, site: 'cafe', locale: 'en', mainLocale: 'de', schemaRev: 1, contentRev: 1, generatedAt: '2026-10-15T10:00:00Z',
+  format: 4, site: 'cafe', locale: 'en', mainLocale: 'de', schemaRev: 1, contentRev: 1, generatedAt: '2026-10-15T10:00:00Z',
   bricks: {
     about: { kind: 'single', data: { title: 'Hello' }, fallback: [] },
     dishes: { kind: 'collection', items: [

@@ -208,4 +208,26 @@ export async function entryOf(ctx: QueryCtx, actor: Actor, id: string): Promise<
   return entry
 }
 
+/**
+ * The stored entry a bundle id names on the site (D1), or null: `<brick>/<name>` by its name, a single by its brick
+ * key, and a Convex id only for a collection entry without a name (until the upgrade of checkpoint 6). Removed entries
+ * are found too; the caller decides what they mean.
+ */
+export async function entryByBundleId(ctx: QueryCtx, site: Doc<'sites'>, id: string): Promise<Doc<'entries'> | null> {
+  const schema = site.schema as Schema
+  const slash = id.indexOf('/')
+  if (slash > 0) {
+    const brick = id.slice(0, slash)
+    const name = id.slice(slash + 1)
+    return await ctx.db.query('entries').withIndex('by_site_brick_name', (q) => q.eq('site', site._id).eq('brick', brick).eq('name', name)).first()
+  }
+  if (Object.hasOwn(schema.bricks, id)) {
+    if (schema.bricks[id]!.kind !== 'single') return null
+    return await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id).eq('brick', id)).first()
+  }
+  const key = ctx.db.normalizeId('entries', id)
+  const row = key ? await ctx.db.get(key) : null
+  return row && row.site === site._id && row.kind === 'item' && row.name === undefined ? row : null
+}
+
 export type SiteId = Id<'sites'>
