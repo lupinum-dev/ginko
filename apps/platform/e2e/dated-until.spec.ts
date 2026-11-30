@@ -5,7 +5,7 @@
 import { addDays, todayIn } from '@lupinum/ginko/internal'
 import { expect, test, type Page } from '@playwright/test'
 import { STATE } from './global-setup'
-import { onlinePrice, openQuick, resetContent, shownDish, storedDish } from './local'
+import { onlinePrice, openQuick, resetContent, shownDish, storedDish, todayTask } from './local'
 
 const DISH = 'Kürbisrisotto'
 const SITE = 'http://localhost:3000'
@@ -26,7 +26,7 @@ const toast = (page: Page) => page.locator('[data-sonner-toast]').filter({ hasTe
 /** Opens a quick task for the dish and returns the sheet. */
 async function openTask(page: Page, task: string) {
   await openQuick(page)
-  await page.getByRole('button', { name: task }).click()
+  await todayTask(page, task).click()
   await page.getByRole('searchbox').fill('risotto')
   await page.getByRole('button', { name: DISH }).click()
   return page.getByRole('dialog')
@@ -119,7 +119,7 @@ test.describe('Service', () => {
     // Rule 3: the same press is not offered again for this dish today; rule 4: the one who made it may lift it. The
     // keyboard path: Tab from the search reaches "Aufheben", Enter presses it once.
     await openQuick(page)
-    await page.getByRole('button', { name: 'Gericht heute aus' }).click()
+    await todayTask(page, 'Gericht heute aus').click()
     await page.getByRole('searchbox').fill('risotto')
     // The dish's pick button (its name with the price); "<dish>: aufheben" is not one.
     const offered = page.locator('button[data-entry]', { hasText: DISH })

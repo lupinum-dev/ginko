@@ -84,7 +84,7 @@ async function shownOnSite(browser: Browser, text: string) {
 /** The owner enters next week from Today ("Nächste Woche eintragen") with `dish` on Monday, online at once. */
 async function enterNextWeek(page: Page, dish: string) {
   await openQuick(page)
-  await page.getByRole('button', { name: 'Nächste Woche eintragen' }).click()
+  await todayTask(page, 'Nächste Woche eintragen').click()
   const sheet = sheetOf(page)
   await expect(sheet.locator('[data-test="period-line"]')).toHaveText(PERIOD_LINE)
   await setDish(page, 'Montag', dish)
