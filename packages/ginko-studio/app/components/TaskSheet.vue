@@ -152,8 +152,11 @@ const mine = computed(() => (own.value && own.value.task === ref_.value ? own.va
 /** The proposal's values of this task's fields. */
 const proposedValues = (o: NonNullable<typeof mine.value>): Data =>
   Object.fromEntries(Object.entries(o.fields as Data).filter(([k]) => Object.hasOwn(fields.value, k)))
+let beforeRequest = { startsOn: '', untilOn: '', yearly: false, changeName: '' }
 /** Starts the form from an own proposal's values over `start`. */
 function loadProposal(start: Data, o: NonNullable<typeof mine.value>) {
+  // What the day fields held before the request, for when it goes away (a reopen starts from a clean form too).
+  if (!fromProposal.value) beforeRequest = { startsOn: startsOn.value, untilOn: untilOn.value, yearly: yearly.value, changeName: changeName.value }
   // A dated request keeps its day: sending it again replaces it with a request for that day, not for now. Set
   // before the load, so the form counts them as where it started, not as input.
   if (o.from) startsOn.value = o.from
@@ -290,6 +293,8 @@ const shrunk = computed(() => (dirty.value ? shrunkTexts(fields.value, baseline.
 const startable = (o: typeof mine.value) => o?.status === 'open' && o.fits
 watch(mine, (now, before) => {
   if (!(fromProposal.value || waiting.value) || !startable(before) || startable(now) || dirty.value || !seed.value) return
+  // The day fields first, as in loadProposal: the form counts them as where it started, not as input.
+  ;({ startsOn: startsOn.value, untilOn: untilOn.value, yearly: yearly.value, changeName: changeName.value } = beforeRequest)
   form.load(startValues())
   fromProposal.value = false
 })

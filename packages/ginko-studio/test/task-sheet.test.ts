@@ -1726,6 +1726,25 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     offer.unmount()
   })
 
+  // Wrong behaviour caught: after "Zurückziehen" the stored values came back but the days, the switch and the name of the
+  // withdrawn request stayed, so the next Speichern made a dated change nobody asked for.
+  test('after the open request goes away the days, the switch and the name go back to what they were', async () => {
+    const [from, until] = [inDays(10), inDays(60)]
+    ownProposal.value = { task: 'items.season', status: 'open', fits: true, proposal: 'p1', fields: { price: { amount: 990 } }, from, until, yearly: true, name: 'Sommer', createdAt: 0 }
+    const wrapper = mount(TaskSheet, {
+      props: { site: 'cafe', brickKey: 'items', brick, task: brick.tasks![0]!, main: 'de', locales: ['de'], schema: seasons, entry: stored as never },
+      global: { stubs: { GinkoField: FieldStub, ProposalWithdraw: true } },
+      attachTo: document.body,
+    })
+    answer({ data: {} })
+    await flushPromises()
+    expect([value(wrapper, '#sheet-starts-on'), value(wrapper, '#sheet-until'), checked(wrapper), value(wrapper, '#sheet-name')]).toEqual([from, until, 'true', 'Sommer'])
+    ownProposal.value = null
+    await flushPromises()
+    expect([value(wrapper, '#sheet-starts-on'), value(wrapper, '#sheet-until'), checked(wrapper), value(wrapper, '#sheet-name')]).toEqual(['', '', 'false', ''])
+    wrapper.unmount()
+  })
+
   // Row "save, yearly on, days ahead" and "the primary button says what is sent". Wrong behaviour caught: the button names
   // a year (a season holds every year), or claims a one-off change; the save drops yearly or sends the name untrimmed.
   test.each([
