@@ -95,6 +95,9 @@ export async function markdownBlocks(text: string, options: ParseOptions = {}): 
   if (!section) return (await cutBlocks(body, nodes, options, '')) ?? whole()
 
   const definitions = [...body.matchAll(DEFINITION)].map((m) => ({ line: m[0], at: m.index }))
+  // DEFINITION is the plugin's regex, but the plugin runs on the text other plugins' `pre` hooks hand it, not on
+  // `body`; if that ever differs and no line is found here, the text is one block rather than an error on open.
+  if (!definitions.length) return whole()
   const end = body.trimEnd().length
   const first = definitions[0]!.at
   // Usually the definitions are the last lines of the text, together; otherwise they are taken out where they stand.
