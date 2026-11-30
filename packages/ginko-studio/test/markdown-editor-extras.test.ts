@@ -173,11 +173,11 @@ describe('Markdown source', () => {
     const wrapper = await mounted({ text: 'Eins\n', profile: 'basic' })
     await wrapper.get('button[aria-label="Markdown"]').trigger('click')
     await until(() => wrapper.find('textarea').exists())
-    await wrapper.get('textarea').setValue('Text[^1]\n\n[^1]: Fußnote\n')
+    await wrapper.get('textarea').setValue('Siehe [A][g]\n\n[g]: https://example.com\n')
     await wrapper.get('button[aria-label="Markdown"]').trigger('click')
     await until(() => wrapper.text().includes('Dieser Text wird als Markdown bearbeitet.'))
     expect(wrapper.find('textarea').exists()).toBe(true)
-    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('Text[^1]\n\n[^1]: Fußnote\n')
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('Siehe [A][g]\n\n[g]: https://example.com\n')
   })
 })
 

@@ -19,3 +19,5 @@ export { offerPrice, postalAddress, type PostalAddressInput } from './patterns/o
 export type { HoursToday, TodayLine } from './patterns/rules.ts'
 // The one zone-offset reading: core writes event times with it, the Studio reads drafts' times with it.
 export { dayStartIn, zoneOffset } from './core/time.ts'
+// Footnotes in the editor: the notes' source in a text, and notes written as text parsed as the parser does.
+export { footnoteSources, footnotesSection, parseFootnoteNotes } from './core/markdown.ts'

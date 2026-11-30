@@ -8,7 +8,10 @@
 //   node has `bare: true` for these and writes its children back without the `p`.
 // - Marks nest in a fixed order in the tree (`***x***` is em > strong, `**_x_**` is strong > em), but a
 //   ProseMirror text node only has a set of marks. Each mark remembers its depth in `order`.
-// - What the editor cannot show (the footnote `section`) is a `raw` node that holds the comark node.
+// - What the editor cannot show is a `raw` node that holds the comark node.
+// - Footnotes: a reference is a `footnote` atom that holds its label and the note's Markdown source. The notes
+//   section is not shown; fromEditorDoc builds it again from the atoms (numbers by first use, as the plugin does),
+//   with each note as its source text: parseFootnoteNotes (core) parses it as the parser would.
 import type { ComponentRegistry } from '@lupinum/ginko/internal'
 import type { Json } from '@lupinum/ginko'
 
@@ -30,6 +33,8 @@ export interface ToDocOptions {
   components?: ComponentRegistry
   /** The Markdown text of a node the editor cannot show (a `raw` node), for display. */
   sourceOf?: (node: Json) => string | undefined
+  /** The Markdown source of each footnote by label (`footnoteSources` of the text). A note missing here is taken from the tree when it is plain text. */
+  footnotes?: Record<string, string>
 }
 
 // Tags that are inline in a text. `math` is inline or block by its class, `input` is the task checkbox.
@@ -45,6 +50,12 @@ const tagOf = (n: Json): string | null | undefined => (isTuple(n) ? (n[0] as str
 const propsOf = (n: Tuple): Props => (n[1] ?? {}) as Props
 const childrenOf = (n: Tuple): Json[] => n.slice(2) as Json[]
 const classes = (props: Props) => String(props.class ?? '').split(/\s+/)
+const isFootnoteRef = (n: Json): n is Tuple => isTuple(n) && n[0] === 'sup' && propsOf(n).class === 'footnote-ref'
+const isFootnotes = (n: Json | undefined): n is Tuple => n !== undefined && isTuple(n) && n[0] === 'section' && propsOf(n).class === 'footnotes'
+/** `fnref-<label>` / `fn-<label>`: the ids of the footnotes plugin. */
+const labelOf = (n: Json, prefix: string) => String((isTuple(n) ? propsOf(n).id : '') ?? '').slice(prefix.length)
+/** The heading the plugin writes into the section; the site shows its own in the reader's language. */
+const FOOTNOTES_HEADING = 'Footnotes'
 
 /** `props` without the given keys, and the given keys on their own. */
 function split(props: Props, keys: string[]): [Props, Record<string, Json | undefined>] {
@@ -64,13 +75,14 @@ function join(props: Props | undefined, own: Record<string, unknown>): Props {
 // ---------------------------------------------------------------- tree -> ProseMirror
 
 export function toEditorDoc(nodes: readonly Json[], options: ToDocOptions = {}): GinkoDoc {
+  const notes = noteSources(nodes, options.footnotes)
   const kindOf = (tag: string) => options.components && Object.hasOwn(options.components, tag) ? options.components[tag]!.kind : undefined
   const isInline = (n: Json, inInline: boolean): boolean => {
     if (typeof n === 'string') return true
     if (!isTuple(n)) return false
     const tag = n[0]
     if (tag === null) return true
-    if (INLINE_TAGS.has(tag)) return true
+    if (INLINE_TAGS.has(tag) || isFootnoteRef(n)) return true
     if (tag === 'math') return classes(propsOf(n)).includes('inline')
     const kind = kindOf(tag)
     if (kind) return kind === 'inline'
@@ -94,7 +106,10 @@ export function toEditorDoc(nodes: readonly Json[], options: ToDocOptions = {}):
       const tag = child[0] as string
       const props = propsOf(child)
       const kids = childrenOf(child)
-      if (tag === 'br') put({ type: 'hardBreak', attrs: { props } })
+      if (isFootnoteRef(child)) {
+        const label = labelOf(kids[0]!, 'fnref-')
+        put({ type: 'footnote', attrs: { label, note: notes[label] ?? '' } })
+      } else if (tag === 'br') put({ type: 'hardBreak', attrs: { props } })
       else if (tag === 'img') {
         const [rest, own] = split(props, ['src', 'alt', 'title'])
         put({ type: 'image', attrs: { src: own.src ?? '', alt: own.alt ?? null, title: own.title ?? null, props: rest } })
@@ -195,14 +210,35 @@ export function toEditorDoc(nodes: readonly Json[], options: ToDocOptions = {}):
     return withContent('component', { tag, props }, blocks(kids))
   }
 
-  // Top level: the same rule as in a container.
-  return { type: 'doc', content: blocks(nodes as Json[]) }
+  // Top level: the same rule as in a container. The notes section is not shown (see the top of this file).
+  const last = nodes.at(-1)
+  return { type: 'doc', content: blocks((isFootnotes(last) ? nodes.slice(0, -1) : nodes) as Json[]) }
+}
+
+/** The notes of the section by label: the given sources, else the note when the tree holds it as plain text. */
+function noteSources(nodes: readonly Json[], given: Record<string, string> = {}): Record<string, string> {
+  const section = nodes.at(-1)
+  const notes: Record<string, string> = { ...given }
+  if (!isFootnotes(section)) return notes
+  const list = childrenOf(section).find((n): n is Tuple => tagOf(n) === 'ol')
+  for (const item of list ? childrenOf(list) : []) {
+    const label = labelOf(item, 'fn-')
+    const note = isTuple(item) ? childrenOf(item).slice(0, -2) : []
+    if (!(label in notes) && note.every((c) => typeof c === 'string')) notes[label] = note.join('')
+  }
+  return notes
 }
 
 // ---------------------------------------------------------------- ProseMirror -> tree
 
 export function fromEditorDoc(doc: GinkoDocNode): Json[] {
   const propsAttr = (n: GinkoDocNode): Props => ({ ...((n.attrs?.props as Props | undefined) ?? {}) })
+  // Footnotes by label in the order of first use: the reference's number and the order of the notes.
+  const notes = new Map<string, string>()
+  const footnote = (label: string, note: string): Json => {
+    if (!notes.has(label)) notes.set(label, note)
+    return ['sup', { class: 'footnote-ref' }, ['a', { href: `#fn-${label}`, id: `fnref-${label}` }, `[${[...notes.keys()].indexOf(label) + 1}]`]]
+  }
 
   const inlines = (content: GinkoDocNode[] = []): Json[] => {
     const root: Tuple = [null, {}]
@@ -238,6 +274,7 @@ export function fromEditorDoc(doc: GinkoDocNode): Json[] {
       case 'taskCheckbox': return ['input', { ...propsAttr(n), ...(a.checked ? { ':checked': 'true' } : {}) }]
       case 'mathInline': return ['math', { ...propsAttr(n), ...('content' in propsAttr(n) ? { content: a.text } : {}) }, a.text ?? '']
       case 'inlineComponent': return [a.tag, propsAttr(n), ...inlines(n.content)]
+      case 'footnote': return footnote(String(a.label), String(a.note ?? ''))
       default: return ['span', {}, n.text ?? '']
     }
   }
@@ -295,6 +332,10 @@ export function fromEditorDoc(doc: GinkoDocNode): Json[] {
     }
   }
 
-  return blocks(doc.content, false)
+  const out = blocks(doc.content, false)
+  if (!notes.size) return out
+  // The section as the plugin writes it, each note as its source text (the old shape of a stored tree, too).
+  const items = [...notes].map(([label, note]): Json => ['li', { id: `fn-${label}` }, note, ' ', ['a', { href: `#fnref-${label}`, class: 'footnote-backref' }, '↩']])
+  return [...out, ['section', { class: 'footnotes' }, ['hr', {}], ['h2', { id: 'footnotes' }, FOOTNOTES_HEADING], ['ol', { class: 'footnotes-list' }, ...items]]]
 }
 

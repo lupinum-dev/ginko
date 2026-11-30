@@ -278,6 +278,19 @@ export function footnotesSection(nodes: readonly Json[]): Json[] | undefined {
 }
 
 /**
+ * The Markdown source of each note of a text, by the label of its ids (`fn-<label>`): what the editor's note field
+ * shows. Read from the definition lines by the plugin's own rules (comark/plugins/footnotes: one line each, the last
+ * one of a label wins, a label's characters outside `[a-zA-Z0-9_-]` become `-<hex>-`).
+ */
+export function footnoteSources(text: string): Record<string, string> {
+  const sources: Record<string, string> = {}
+  for (const [, label, note] of text.matchAll(/^\[\^([^\s\]]+)\]:[ \t]?(.*)$/gm)) {
+    sources[label!.replace(/[^a-zA-Z0-9_-]/g, (c) => `-${c.charCodeAt(0).toString(16)}-`)] = note!.trim()
+  }
+  return sources
+}
+
+/**
  * The footnotes plugin keeps a note as the raw text of its definition line (`[^1]: See *this*`): never parsed, so
  * the page would show the asterisks and an address would be no link. Each such note is parsed here as inline
  * Markdown, by the rules of the text it belongs to (linkify, link safety, attributes) but with the `inline`

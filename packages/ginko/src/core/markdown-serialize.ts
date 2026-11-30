@@ -172,6 +172,19 @@ const idOf = (node: Json, prefix: string) => String((Array.isArray(node) ? (node
  * string; Ginko parses notes (parseFootnoteNotes), so the note's inline nodes are rendered here, by the same renderer
  * as any paragraph. The heading of the section is not written: it is no part of the text.
  */
+/**
+ * A link that linkify made of a bare address (its text is the address, or the address without `http://` or `mailto:`)
+ * is written as that bare address, as the owner typed it, not as `<https://…>` or `[www.…](http://www.…)`. Only when
+ * the address has no character the renderer would escape; linkify makes the same link of it again.
+ */
+const bareAddress = (node: Json): Json => {
+  if (!Array.isArray(node) || node[0] !== 'a' || node.length !== 3 || typeof node[2] !== 'string') return node
+  const props = node[1] as Record<string, Json>
+  const text = node[2]
+  const same = props.href === text || props.href === `http://${text}` || props.href === `mailto:${text}`
+  return Object.keys(props).length === 1 && same && /^[\w\-.:/?#@!$&'()+,;=%]+$/.test(text) ? text : node
+}
+
 const footnoteWriter = {
   match: (node: Node) => isFootnoteRef(node as Json) || footnotesSection([node as Json]) !== undefined,
   handler: async (node: Node): Promise<string> => {
@@ -179,7 +192,7 @@ const footnoteWriter = {
     const list = (node as Json[]).find((n): n is Json[] => Array.isArray(n) && n[0] === 'ol') ?? []
     const lines: string[] = []
     // Each item is `['li', { id: 'fn-<label>' }, ...note, ' ', backLink]`.
-    for (const item of list.slice(2)) lines.push(`[^${idOf(item, 'fn-')}]: ${await render([['p', {}, ...(item as Json[]).slice(2, -2)]], {})}`)
+    for (const item of list.slice(2)) lines.push(`[^${idOf(item, 'fn-')}]: ${await render([['p', {}, ...(item as Json[]).slice(2, -2).map(bareAddress)]], {})}`)
     return lines.join('\n')
   },
 }
