@@ -90,6 +90,7 @@ describe('what a link `$docs.weinabend` names', () => {
   const ids = new Map([['k5named', 'docs/weinabend'], ['weinabend', 'docs/herbst'], ['k6slug', 'docs/fest'], ['k9link', 'docs/links']])
   it.each<[string, StoredEntry[], string]>([
     ['the entry named weinabend', [named, stored, slugged, linker], '/doku/sommer'],
+    ['the entry named weinabend, also when the entry with that slug comes first', [{ ...slugged, order: 0 }, named, linker], '/doku/sommer'],
     ['else the entry stored as weinabend', [stored, slugged, linker], '/doku/herbst'],
     ['else the entry with the slug weinabend', [slugged, linker], '/doku/weinabend'],
   ])('%s', async (_case, docs, href) => {

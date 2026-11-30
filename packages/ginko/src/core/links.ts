@@ -74,7 +74,11 @@ function find(bundle: Bundle, schema: Pages, brick: string, ref: string, ids?: R
   const def = Object.hasOwn(schema.bricks, brick) ? schema.bricks[brick] : undefined
   const slugKey = def ? slugKeyOf(def) : undefined
   const stored = ids?.get(ref)
-  return b.items.find((i) => i.id === `${brick}/${ref}` || i.id === ref || i.id === stored || (slugKey !== undefined && i.data[slugKey] === ref))
+  // In this order, whatever the order of the items: an entry's name wins over another entry's address.
+  return b.items.find((i) => i.id === `${brick}/${ref}`)
+    ?? b.items.find((i) => i.id === ref)
+    ?? (stored === undefined ? undefined : b.items.find((i) => i.id === stored))
+    ?? (slugKey === undefined ? undefined : b.items.find((i) => i.data[slugKey] === ref))
 }
 
 /** The path a `$…` link points to in the bundle's locale, or undefined. `ref` has no `$` and no `#anchor`. */
