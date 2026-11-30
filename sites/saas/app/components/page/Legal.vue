@@ -15,7 +15,7 @@ const legal = useGinko('legal')
 <template>
   <div class="wrap page-body">
     <h1 class="page-title">{{ labels.pages[page].title }}</h1>
-    <GinkoMarkdown :value="legal.data[field]" class="prose body" :lang="langOf(legal, field)" />
+    <GinkoMarkdown v-ginko="legal" :value="legal.data[field]" class="prose body" :lang="langOf(legal, field)" />
   </div>
 </template>
 

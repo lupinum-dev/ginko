@@ -14,7 +14,7 @@ const entries = computed(() => changelog.value.items.slice(0, props.limit))
 <template>
   <p v-if="!entries.length" class="empty">{{ t('noChangelog') }}</p>
   <ol v-else class="list" :class="{ short: limit }">
-    <li v-for="entry in entries" :key="entry.id" class="entry">
+    <li v-for="entry in entries" :key="entry.id" v-ginko="entry" class="entry">
       <div class="meta">
         <component :is="level" class="version mono">{{ entry.data.version }}</component>
         <time class="date mono" :datetime="entry.data.date">{{ formatShortDate(entry.data.date, lang) }}</time>

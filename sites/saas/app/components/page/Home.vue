@@ -18,7 +18,7 @@ const quotes = computed(() => testimonials.value.items.slice(0, 3))
 
 <template>
   <div>
-    <section class="wrap hero" aria-labelledby="hero-title">
+    <section v-ginko="hero" class="wrap hero" aria-labelledby="hero-title">
       <div class="intro">
         <h1 id="hero-title" :lang="langOf(hero, 'headline')">{{ hero.data.headline }}</h1>
         <p class="text" :lang="langOf(hero, 'text')">{{ hero.data.text }}</p>
@@ -30,7 +30,7 @@ const quotes = computed(() => testimonials.value.items.slice(0, 3))
       <Stempeluhr class="clock" />
     </section>
 
-    <section id="funktionen" class="wrap section" aria-labelledby="features-title">
+    <section id="funktionen" v-ginko="features" class="wrap section" aria-labelledby="features-title">
       <div class="section-head">
         <h2 id="features-title" :lang="langOf(features, 'headline')">{{ features.data.headline || labels.nav.features }}</h2>
       </div>
@@ -48,7 +48,7 @@ const quotes = computed(() => testimonials.value.items.slice(0, 3))
         <NuxtLink :to="path('pricing')">{{ t('allPrices') }}</NuxtLink>
       </div>
       <ul class="plans">
-        <li v-for="plan in pricing.items" :key="plan.id" class="plan">
+        <li v-for="plan in pricing.items" :key="plan.id" v-ginko="plan" class="plan">
           <span class="plan-name">{{ plan.data.name }}</span>
           <span class="plan-price mono">{{ priceText(plan.data.priceEur, language) }}</span>
           <span class="plan-period">{{ t('perMonth') }}</span>
@@ -59,7 +59,7 @@ const quotes = computed(() => testimonials.value.items.slice(0, 3))
     <section v-if="quotes.length" class="wrap section" aria-labelledby="voices-title">
       <div class="section-head"><h2 id="voices-title">{{ t('testimonials') }}</h2></div>
       <ul class="quotes">
-        <li v-for="item in quotes" :key="item.id">
+        <li v-for="item in quotes" :key="item.id" v-ginko="item">
           <figure class="quote">
             <blockquote :lang="langOf(item, 'quote')">{{ item.data.quote }}</blockquote>
             <figcaption>
