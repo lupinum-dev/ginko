@@ -1270,7 +1270,9 @@
     "loadMore": "Show more",
     "retry": "Try again",
     "loadFailed": "This could not be loaded. Please reload the page.",
-    "notLoaded": "This could not be loaded."
+    "notLoaded": "This could not be loaded.",
+    "contentFailed": "The content could not be loaded.",
+    "reloadPage": "Reload the page"
   },
   "files": {
     "title": "Files",

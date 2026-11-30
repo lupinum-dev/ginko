@@ -22,8 +22,8 @@ const props = defineProps<{
   /** The area's label; undefined when the entry is gone before it was seen (its area is unknown). */
   area?: string
   title?: string
-  /** `gone`: removed (or never there); `empty`: a single not filled yet; `loading`: its read has not answered. */
-  state: 'ready' | 'gone' | 'empty' | 'loading'
+  /** `gone`: removed (or never there); `empty`: a single not filled yet; `loading`: its read has not answered; `failed`: it failed. */
+  state: 'ready' | 'gone' | 'empty' | 'loading' | 'failed'
   badges: RowBadge[]
   action?: RowAction
   /** Where the action's link goes (an `open` or `review` action). */
@@ -45,6 +45,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ press: [task: Task]; lift: [change: NonNullable<PanelItem['lift']>]; go: [path: string]; close: [] }>()
 const { t } = useI18n()
+const reload = () => reloadNuxtApp({ force: true })
 const titleShown = computed(() => props.title ?? props.area)
 /** The page's one filled button: the first task that can be pressed (a lift is never it). */
 const first = computed(() => props.items.find((item) => !item.lift))
@@ -62,6 +63,10 @@ const first = computed(() => props.items.find((item) => !item.lift))
       </Button>
     </div>
     <p v-if="state === 'gone'" class="text-sm" role="status">{{ t('website.gone') }}</p>
+    <p v-else-if="state === 'failed'" class="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground" role="status" data-test="content-failed">
+      {{ t('basics.contentFailed') }}
+      <Button type="button" variant="ghost" size="sm" @click="reload">{{ t('basics.reloadPage') }}</Button>
+    </p>
     <template v-else-if="state !== 'loading'">
       <p v-if="state === 'empty'" class="text-sm text-muted-foreground">{{ t('website.notFilled') }}</p>
       <div v-if="badges.length || action" class="flex flex-wrap items-center gap-1.5">

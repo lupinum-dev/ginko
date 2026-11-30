@@ -122,8 +122,9 @@ const loaded = computed(() => (singleKey.value ? singleRead.data.value !== undef
 const entry = computed(() => (singleKey.value ? live.value : kept.value))
 const brickKey = computed(() => singleKey.value ?? entry.value?.brick)
 const brick = computed<Brick | undefined>(() => (brickKey.value ? s.schema.value?.bricks[brickKey.value] : undefined))
+const readFailed = computed(() => !!(singleKey.value ? singleRead : getRead).error.value)
 const panelState = computed(() => {
-  if (!loaded.value) return 'loading' as const
+  if (!loaded.value) return readFailed.value ? 'failed' as const : 'loading' as const
   if (singleKey.value) return live.value ? 'ready' as const : 'empty' as const
   return live.value ? 'ready' as const : 'gone' as const
 })
@@ -133,7 +134,7 @@ const tasks = computed<Task[]>(() => {
   const key = brickKey.value
   const b = brick.value
   const schema = s.schema.value
-  if (!key || !b || !schema || panelState.value === 'gone' || panelState.value === 'loading') return []
+  if (!key || !b || !schema || panelState.value === 'gone' || panelState.value === 'loading' || panelState.value === 'failed') return []
   const mine = (b.tasks ?? []).filter((task) => s.may(key, task))
   const e = entry.value
   const repeats = repeatsOf(b)

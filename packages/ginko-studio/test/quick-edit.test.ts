@@ -59,14 +59,16 @@ vi.stubGlobal('useConvexAuth', () => ({ user: ref({ id: 'u1' }) }))
 let own: unknown = { open: [], rejected: [] }
 vi.stubGlobal('useKeptEntry', (_id: unknown, live: () => unknown) => ({ entry: computed(live), removed: ref(false) }))
 /** Reads that answer with nothing waiting, so "Wartet auf dich" has every source (it waits for all of them). */
+/** The entries of Today do not load: `entries.ofBricks` answers with an error and no data. */
+let readFails = false
 const settled: Record<string, unknown> = { 'sites.today': [], 'entries.stoppedPlans': [], 'proposals.count': 0 }
 // The page's live reads: the listed entries, and the one entry a sheet opens on.
 vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => ({
-  data: String(fn) === 'entries.ofBricks' ? ref(listed) : String(fn) === 'proposals.mine' ? ref(own) : String(fn) in settled ? ref(settled[String(fn)]) : computed(() => {
+  data: String(fn) === 'entries.ofBricks' ? ref(readFails ? undefined : listed) : String(fn) === 'proposals.mine' ? ref(own) : String(fn) in settled ? ref(settled[String(fn)]) : computed(() => {
     const a = typeof args === 'function' ? args() : args
     return String(fn) === 'entries.get' && a !== 'skip' ? listed.find((e) => (e as { _id: string })._id === (a as { entry: string }).entry) : undefined
   }),
-  error: ref(undefined),
+  error: ref(String(fn) === 'entries.ofBricks' && readFails ? new Error('offline') : undefined),
 }))
 // No entry points at these: "Entfernen" removes at once.
 vi.stubGlobal('useConvex', () => ({ query: async () => [] }))
@@ -75,6 +77,27 @@ const finish = new Map<string, () => void>()
 /** The task each removal went through (useOps.removeEntry's third argument). */
 const removedWith: (string | undefined)[] = []
 vi.stubGlobal('useOps', () => ({ removeEntry: (entry: string, _lifeRev: number, task?: string) => { removedWith.push(task); return new Promise<boolean>((resolve) => finish.set(entry, () => resolve(true))) } }))
+
+// Wrong behaviour caught: a read that failed leaves the task buttons disabled and says nothing, so the person waits for
+// buttons that never come.
+test('entries that fail to load: the buttons wait and the card says why, with a reload', async () => {
+  readFails = true
+  const hours = notices.bricks.hours!
+  schema = { ...notices, bricks: { ...notices.bricks, hours: { ...hours, tasks: [{ id: 'closedToday', label: 'Heute geschlossen', kind: 'edit', fields: [], set: { note: 'zu' }, when: { from: '@today', until: '@today' } }] as never } } }
+  const reload = vi.fn()
+  vi.stubGlobal('reloadNuxtApp', reload)
+  const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(QuickPage) }) }), {
+    global: { stubs: { TaskSheet: true, PickSheet: true, I18nT: true, NuxtLink: true } },
+  })
+  await flushPromises()
+  const card = wrapper.get('section[aria-labelledby="b-hours"]')
+  expect([card.findAll('button').find((b) => b.text() === 'Heute geschlossen')!.attributes('disabled'), card.text().includes('Die Inhalte konnten nicht geladen werden.')]).toEqual(['', true])
+  await card.findAll('button').find((b) => b.text() === 'Seite neu laden')!.trigger('click')
+  expect(reload).toHaveBeenCalledOnce()
+  wrapper.unmount()
+  readFails = false
+  schema = notices
+})
 
 // Wrong behaviour caught: removing one notice, then another, re-enabled the second's button when the first finished,
 // so a second click sent its removal twice.

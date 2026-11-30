@@ -1270,7 +1270,9 @@
     "loadMore": "Afficher plus",
     "retry": "Réessayer",
     "loadFailed": "Le chargement a échoué. Rechargez la page.",
-    "notLoaded": "Le chargement a échoué."
+    "notLoaded": "Le chargement a échoué.",
+    "contentFailed": "Le contenu n’a pas pu être chargé.",
+    "reloadPage": "Recharger la page"
   },
   "files": {
     "title": "Fichiers",
