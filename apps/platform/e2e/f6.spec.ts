@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { addDays, todayIn } from '@lupinum/ginko/internal'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { STATE } from './global-setup'
-import { pdfBytes, pngBytes, publishNow, resetContent, serverDir } from './local'
+import { pdfBytes, pngBytes, publishNow, resetContent, serverDir, todayTask } from './local'
 
 const today = () => todayIn('Europe/Vienna')
 const stamp = () => Date.now().toString(36)
@@ -118,7 +118,7 @@ test.describe('Dateien', () => {
     await uploadPhoto(page, photo)
 
     await open(page, '/s/restaurant')
-    await page.getByRole('button', { name: 'Veranstaltung hinzufügen' }).click()
+    await todayTask(page, 'Veranstaltung hinzufügen').click()
     const sheet = page.locator('dialog[open]')
     await sheet.getByLabel('Titel').fill(`Heute ${stamp()}`)
     await sheet.getByRole('button', { name: 'Aus der Bibliothek wählen' }).click()
@@ -291,7 +291,7 @@ async function contextOf(browser: Browser, who: 'owner' | 'cook', lang: Lang, vi
 async function cookProposes(page: Page, w: (typeof WORDS)[Lang], dish: string) {
   await open(page, '/s/restaurant')
   await page.getByRole('heading', { level: 2 }).first().waitFor()
-  await page.getByRole('button', { name: w.lunchTask }).click()
+  await todayTask(page, w.lunchTask).click()
   const sheet = page.getByRole('dialog')
   const tuesday = sheet.locator('li', { has: page.getByRole('heading', { name: w.tuesday }) })
   await tuesday.getByLabel(w.dish).fill(dish)
@@ -375,7 +375,7 @@ for (const lang of ['de', 'en'] as const) {
       // work week, `early: 'afterWorkdays'`), so the dish is read back through the same task.
       await open(ownerPage, '/s/restaurant')
       await ownerPage.getByRole('heading', { level: 2 }).first().waitFor()
-      await ownerPage.getByRole('button', { name: w.lunchTask }).click()
+      await todayTask(ownerPage, w.lunchTask).click()
       await expect(ownerPage.getByRole('dialog').locator('li', { has: ownerPage.getByRole('heading', { name: w.tuesday }) }).getByLabel(w.dish)).toHaveValue(dish)
       // The owner's "Erledigt" names who made the change (an owner sees the cook's address) and the owner as the approver.
       await open(ownerPage, '/s/restaurant/changes')

@@ -56,7 +56,7 @@ test.describe('Wirtin', () => {
   test('1. "Heute ausgebucht" takes two taps, shows in the list, and Rückgängig takes it back', async ({ page }) => {
     await openQuick(page)
     const before = await notice(page, 'Heute sind wir ausgebucht.').count()
-    await page.getByRole('button', { name: 'Heute ausgebucht' }).click()
+    await todayTask(page, 'Heute ausgebucht').click()
     await page.getByRole('button', { name: 'Veröffentlichen', exact: true }).click()
     await expect(toast(page)).toContainText('Veröffentlicht. Auf der Website in etwa einer Minute.')
     await expect(notice(page, 'Heute sind wir ausgebucht.')).toHaveCount(before + 1)
@@ -86,7 +86,7 @@ test.describe('Wirtin', () => {
     const hoursToday = await site.locator('.hours tr.today td').textContent()
 
     await openQuick(page)
-    await page.getByRole('button', { name: 'Heute geschlossen' }).click()
+    await todayTask(page, 'Heute geschlossen').click()
     const sheet = page.getByRole('dialog')
     await expect(sheet.locator('[data-test="today-only"]')).toBeVisible()
     await expect(sheet.locator('#sheet-starts-on')).toHaveCount(0)
@@ -101,7 +101,7 @@ test.describe('Wirtin', () => {
 
     await line.getByRole('button', { name: 'Aufheben' }).click()
     await expect(line).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Heute geschlossen' })).toBeVisible()
+    await expect(todayTask(page, 'Heute geschlossen')).toBeVisible()
     await onSite(site, async () => {
       await expect(site.getByText(REASON)).toHaveCount(0)
       await expect(site.locator('.hours tr.today td')).toHaveText(hoursToday!)
@@ -118,7 +118,7 @@ test.describe('Wirtin', () => {
     const hoursToday = await site.locator('.hours tr.today td').textContent()
 
     await openQuick(page)
-    await page.getByRole('button', { name: 'Saisonzeiten eintragen' }).click()
+    await todayTask(page, 'Saisonzeiten eintragen').click()
     const sheet = page.getByRole('dialog')
     await sheet.locator('#sheet-starts-on').fill(from)
     await sheet.locator('#sheet-until').fill(until)
@@ -147,7 +147,7 @@ test.describe('Wirtin', () => {
     const hoursToday = await site.locator('.hours tr.today td').textContent()
 
     await openQuick(page)
-    await page.getByRole('button', { name: 'Urlaub oder Ruhetag eintragen' }).click()
+    await todayTask(page, 'Urlaub oder Ruhetag eintragen').click()
     const sheet = page.getByRole('dialog')
     await sheet.locator('#sheet-starts-on').fill(from)
     await sheet.locator('#sheet-until').fill(until)
@@ -183,7 +183,7 @@ test.describe('Wirtin', () => {
 
   test('6. a new dish needs its allergens; "Keine" is a valid answer', async ({ page }) => {
     await openQuick(page)
-    await page.getByRole('button', { name: 'Gericht hinzufügen' }).click()
+    await todayTask(page, 'Gericht hinzufügen').click()
     const sheet = page.getByRole('dialog')
     await pick(sheet, 'radio', 'Hauptspeisen')
     await sheet.getByLabel('Name').fill('Ofengemüse')
@@ -199,7 +199,7 @@ test.describe('Wirtin', () => {
   test('7. a double tap on Veröffentlichen creates one notice', async ({ page }) => {
     await openQuick(page)
     const before = await notice(page, 'Heute sind wir ausgebucht.').count()
-    await page.getByRole('button', { name: 'Heute ausgebucht' }).click()
+    await todayTask(page, 'Heute ausgebucht').click()
     await page.getByRole('button', { name: 'Veröffentlichen', exact: true }).dblclick()
     await expect(toast(page)).toContainText('Veröffentlicht')
     await page.waitForTimeout(1000)
@@ -256,7 +256,7 @@ test.describe('Wirtin', () => {
   // address replaced the selected words. And (romi-2, J5): Escape that closed a list also asked "Änderungen verwerfen?".
   test('26. "Veranstaltung hinzufügen": the text style list and the link box open inside the sheet, and Escape closes them first', async ({ page }) => {
     await openQuick(page)
-    await page.getByRole('button', { name: 'Veranstaltung hinzufügen' }).click()
+    await todayTask(page, 'Veranstaltung hinzufügen').click()
     const sheet = page.locator('dialog[open]')
     await sheet.getByLabel('Titel').fill('Kürbisabend')
     const text = sheet.getByRole('textbox', { name: 'Beschreibung', exact: true })
@@ -348,7 +348,7 @@ test.describe('Unterwegs (break-it 9)', () => {
     await page.goto('/s/restaurant/changes', { waitUntil: 'networkidle' })
     // The views are in the rail (wide) or the tab bar (phone); only one of them is visible.
     await page.getByRole('navigation', { name: 'Ansichten' }).getByRole('link', { name: 'Heute' }).click()
-    await page.getByRole('button', { name: 'Hinweis hinzufügen' }).click()
+    await todayTask(page, 'Hinweis hinzufügen').click()
     await page.getByRole('dialog').getByLabel('Text').fill('Küche ab 18 Uhr')
     const asked = page.waitForEvent('dialog').then(async (d) => { await d.dismiss(); return d.message() })
     // The guard cancels the navigation, so goBack never settles on a load: do not wait for it.
@@ -361,7 +361,7 @@ test.describe('Unterwegs (break-it 9)', () => {
   // closes, and setOffline keeps it open) with no word that the input is kept.
   test('15. without network the sheet says the save waits and the input is kept; closing it says the save goes on', async ({ page, context }) => {
     await openQuick(page)
-    await page.getByRole('button', { name: 'Hinweis hinzufügen' }).click()
+    await todayTask(page, 'Hinweis hinzufügen').click()
     const sheet = page.getByRole('dialog')
     await sheet.getByLabel('Text').fill('Offline gespeichert')
     await context.setOffline(true)
@@ -477,7 +477,7 @@ test.describe('Koch', () => {
   // Slice 3: Team is for every member; for him it is his role and what it may do.
   test('5. sees only his tasks: no "Heute geschlossen"; Team shows his role', async ({ page }) => {
     await openQuick(page)
-    await expect(page.getByRole('button', { name: 'Preis ändern' })).toBeVisible()
+    await expect(todayTask(page, 'Preis ändern')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Heute geschlossen' })).toHaveCount(0)
     await openNav(page, 'Team')
     await expect(page.getByRole('heading', { name: 'Deine Rolle: Küche' })).toBeVisible()
@@ -486,7 +486,7 @@ test.describe('Koch', () => {
   // Wrong behaviour caught (I1): "Meine Eingaben behalten" saved at once, or closed the sheet with his price unsaved.
   test('4. changes a price found by search; a parallel change by the Wirtin shows as a conflict, and his kept input waits for his press', async ({ page, browser }) => {
     await openQuick(page)
-    await page.getByRole('button', { name: 'Preis ändern' }).click()
+    await todayTask(page, 'Preis ändern').click()
     await page.getByRole('searchbox').fill('schnitz')
     await page.getByRole('button', { name: 'Wiener Schnitzel vom Kalb' }).click()
     const price = page.getByRole('dialog').getByRole('textbox', { name: 'Preis', exact: true })
@@ -499,7 +499,7 @@ test.describe('Koch', () => {
     // Meanwhile the Wirtin changes the same price on her phone.
     const owner = await browser.newPage({ storageState: STATE.owner, viewport: { width: 390, height: 844 } })
     await openQuick(owner)
-    await owner.getByRole('button', { name: 'Preis ändern' }).click()
+    await todayTask(owner, 'Preis ändern').click()
     await owner.getByRole('searchbox').fill('schnitz')
     await owner.getByRole('button', { name: 'Wiener Schnitzel vom Kalb' }).click()
     await owner.getByRole('dialog').getByRole('textbox', { name: 'Preis', exact: true }).fill('23')
@@ -543,7 +543,7 @@ test.describe('Gleichzeitig (Astra phase 8)', () => {
 
     const cook = await browser.newPage({ storageState: STATE.cook, viewport: { width: 390, height: 844 } })
     await openQuick(cook)
-    await cook.getByRole('button', { name: 'Preis ändern' }).click()
+    await todayTask(cook, 'Preis ändern').click()
     await cook.getByRole('searchbox').fill('schnitz')
     await cook.getByRole('button', { name: 'Wiener Schnitzel vom Kalb' }).click()
     await cook.getByRole('dialog').getByRole('textbox', { name: 'Preis', exact: true }).fill('24')
@@ -735,7 +735,7 @@ test.describe('Anmelden und Einladung', () => {
       await page.getByRole('button', { name: 'Einladung annehmen' }).click()
       await page.waitForURL(/\/s\/restaurant$/)
       // The kitchen's tasks and only those: the price and the lunch week, no "Heute geschlossen" (hours).
-      await expect(page.getByRole('button', { name: 'Preis ändern' })).toBeVisible()
+      await expect(todayTask(page, 'Preis ändern')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Heute geschlossen' })).toHaveCount(0)
       // The lunch week waits for a yes: the press sends it to the owners instead of putting it online.
       await todayTask(page, 'Mittagsmenü dieser Woche').click()

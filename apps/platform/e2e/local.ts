@@ -138,10 +138,11 @@ export async function openQuick(page: Page) {
 }
 
 /**
- * A task button of a card on Today, in the group "Schnell ändern": a due row of "Wartet auf dich" repeats the card's first
- * task with the same label, so a page-wide match would find two.
+ * A task button of a card on Today (the cards of "Schnell ändern"): a due row of "Wartet auf dich" repeats the card's
+ * first task with the same label, so a page-wide match would find two. By the cards, not the group's name, so it works
+ * in every language of the Studio.
  */
-export const todayTask = (page: Page, name: string) => page.getByRole('region', { name: 'Schnell ändern', exact: true }).getByRole('button', { name, exact: true })
+export const todayTask = (page: Page, name: string) => page.locator('section[data-card]').getByRole('button', { name, exact: true })
 
 /** A small valid PNG; `shade` makes its bytes (and so its hash) differ from other photos. */
 /**

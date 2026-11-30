@@ -3,7 +3,7 @@
 import { addDays, todayIn } from '@lupinum/ginko/internal'
 import { expect, test, type Page } from '@playwright/test'
 import { STATE } from './global-setup'
-import { onlinePrice, openQuick, resetContent } from './local'
+import { onlinePrice, openQuick, resetContent, todayTask } from './local'
 
 const DISH = 'Kürbisrisotto'
 const today = () => todayIn('Europe/Vienna')
@@ -19,7 +19,7 @@ const toast = (page: Page) => page.locator('[data-sonner-toast]').filter({ hasTe
 /** Opens "Preis ändern" for the dish and returns the sheet. */
 async function openPrice(page: Page) {
   await openQuick(page)
-  await page.getByRole('button', { name: 'Preis ändern' }).click()
+  await todayTask(page, 'Preis ändern').click()
   await page.getByRole('searchbox').fill('risotto')
   await page.getByRole('button', { name: DISH }).click()
   return page.getByRole('dialog')
