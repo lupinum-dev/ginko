@@ -5,14 +5,14 @@
 // (b) open + markdown() without an edit returns the text byte for byte (the renderer must not touch it);
 // (c) one real edit changes only the block it is in.
 import { components } from '@lupinum/ginko-components/registry'
-import { markdownBlocks, parseMarkdown, type ComponentRegistry, type MarkdownProfile } from '@lupinum/ginko/internal'
+import { footnoteSources, markdownBlocks, parseMarkdown, type ComponentRegistry, type MarkdownProfile } from '@lupinum/ginko/internal'
 import type { Editor } from '@tiptap/core'
 import { describe, expect, test } from 'vitest'
 import { computed, nextTick, reactive } from 'vue'
 import { useFileImages, type GinkoAssets, type UploadDetails } from '../src/assets.ts'
 import { createGinkoEditor, fromEditorDoc, toEditorDoc } from '../src/core/index.ts'
 
-interface Case { name: string; profile: MarkdownProfile; text: string; registry?: ComponentRegistry; unstable?: boolean }
+interface Case { name: string; profile: MarkdownProfile; text: string; registry?: ComponentRegistry; unstable?: boolean; frame?: (text: string) => string }
 
 // Copy of the corpus of the core test (not exported there), plus shapes found while reading comark's trees.
 const FEATURES: Case[] = [
@@ -42,7 +42,8 @@ const FEATURES: Case[] = [
   { name: 'alert with two paragraphs', profile: 'basic', text: '> [!WARNING]\n> a\n>\n> b' },
   { name: 'divider', profile: 'basic', text: 'Davor\n\n---\n\nDanach' },
   { name: 'more marker', profile: 'basic', text: 'Anriss\n\n<!-- more -->\n\nRest' },
-  { name: 'footnote', profile: 'basic', text: 'Text[^1]\n\n[^1]: Fußnote', unstable: true },
+  // The notes are written at the end of the text, so the frame keeps them there.
+  { name: 'footnote', profile: 'basic', text: 'Text[^1] und mehr[^2]\n\n[^1]: Fußnote\n[^2]: Zweite', frame: (text) => `Vorher\n\n${text.replace('\n\n[^1]', '\n\nNachher\n\n[^1]')}\n` },
   { name: 'table', profile: 'rich', text: '| a   | b   |\n| --- | --- |\n| 1   | 2   |' },
   { name: 'table with alignment and an empty cell', profile: 'rich', text: '| a   | b   |\n| :-- | --: |\n| 1   |     |' },
   { name: 'table with a header only', profile: 'rich', text: '| a   | b   |\n| --- | --- |' },
@@ -93,12 +94,12 @@ const appendX = (editor: Editor, which: number) => {
 }
 
 describe('editor core corpus', () => {
-  test.each(CASES)('$name', async ({ profile, text, registry, unstable }) => {
+  test.each(CASES)('$name', async ({ profile, text, registry, unstable, frame }) => {
     const options = { profile, components: registry }
     const { value } = await parseMarkdown(text, options)
 
     // (a) tree -> ProseMirror -> tree, also after the JSON copy the editor makes
-    expect(fromEditorDoc(toEditorDoc(value.nodes, { components: registry }))).toEqual(value.nodes)
+    expect(fromEditorDoc(toEditorDoc(value.nodes, { components: registry, footnotes: footnoteSources(text) }))).toEqual(value.nodes)
 
     const handle = await createGinkoEditor({ text, ...options })
     if (unstable) {
@@ -123,7 +124,7 @@ describe('editor core corpus', () => {
     // (c) one edit changes one block. `Vorher` and `Nachher` frame the case, so a block next to it is checked too.
     // The inline profile is one paragraph: no frame, the edit is in the paragraph itself.
     const inline = profile === 'inline'
-    const framed = inline ? text : `Vorher\n\n${text}\n\nNachher\n`
+    const framed = inline ? text : frame?.(text) ?? `Vorher\n\n${text}\n\nNachher\n`
     const before = await markdownBlocks(framed, options)
     const edits = inline ? [{ which: -1, label: 'the paragraph' }] : [{ which: 0, label: 'Vorher' }, { which: -1, label: 'Nachher' }, { which: -2, label: 'the case' }]
     for (const { which, label } of edits) {
@@ -146,8 +147,65 @@ describe('editor core corpus', () => {
 })
 
 describe('createGinkoEditor', () => {
-  test('a text that comark cannot render back (footnotes) opens as source, unchanged', async () => {
-    const text = 'Text[^1]\n\n[^1]: Fußnote\n'
+  const footnotes = (editor: Editor) => {
+    const list: Array<{ pos: number; label: string; note: string }> = []
+    editor.state.doc.descendants((node, pos) => { if (node.type.name === 'footnote') list.push({ pos, label: node.attrs.label, note: node.attrs.note }) })
+    return list
+  }
+
+  // Wrong behaviour caught: a text with a footnote opens as Markdown source, one block, no rich editor.
+  test('a text with footnotes opens rich; a note keeps its Markdown and an edited note is one changed line', async () => {
+    const text = 'Eins[^1] und *zwei*[^2], wieder[^1].\n\n[^1]: Siehe *dies* und [die Seite](https://example.org).\n[^2]: Zweite\n'
+    const handle = await createGinkoEditor({ text, profile: 'basic' })
+    expect(handle.mode).toBe('rich')
+    if (handle.mode !== 'rich') return
+    expect(footnotes(handle.editor).map((f) => [f.label, f.note])).toEqual([
+      ['1', 'Siehe *dies* und [die Seite](https://example.org).'], ['2', 'Zweite'], ['1', 'Siehe *dies* und [die Seite](https://example.org).'],
+    ])
+    expect(await handle.markdown()).toBe(text)
+    handle.editor.commands.updateFootnote(footnotes(handle.editor)[1]!.pos, 'Neu mit https://example.com')
+    expect(await handle.markdown()).toBe(text.replace('[^2]: Zweite', '[^2]: Neu mit https://example.com'))
+    handle.destroy()
+  })
+
+  // Wrong behaviour caught: the save parses a note twice, so its escapes turn into Markdown in the saved text.
+  test.each(['5 \\* 3 \\* 2', 'a \\[b\\]', '\\_nicht kursiv\\_', 'a \\< b'])('a note with escapes keeps its source when another block changes: %s', async (note) => {
+    const text = `Eins[^1]\n\nZwei\n\n[^1]: ${note}\n`
+    const handle = await createGinkoEditor({ text, profile: 'basic' })
+    if (handle.mode !== 'rich') throw new Error('not rich')
+    expect(footnotes(handle.editor)[0]!.note).toBe(note)
+    handle.editor.commands.insertContentAt(handle.editor.state.doc.child(0).nodeSize + 1, 'X')
+    const saved = await handle.markdown()
+    expect(saved).toBe(text.replace('Zwei', 'XZwei'))
+    expect((await parseMarkdown(saved, { profile: 'basic' })).value.nodes.at(-1)).toEqual((await parseMarkdown(text, { profile: 'basic' })).value.nodes.at(-1))
+    handle.destroy()
+  })
+
+  // Wrong behaviour caught: the footnotes plugin takes a definition line inside a code fence as a note, so a save from
+  // the rich editor moves that line out of the fence: stored text the owner did not change.
+  test('a text with a definition line inside a code fence opens as source, as before footnotes opened rich', async () => {
+    const text = 'Eins[^1]\n\nZwei\n\n```md\n[^9]: x\n```\n\n[^1]: A\n'
+    const handle = await createGinkoEditor({ text, profile: 'rich' })
+    expect(handle.mode).toBe('source')
+    handle.destroy()
+    // The same fence with a line that is no definition opens rich.
+    expect((await createGinkoEditor({ text: text.replace('[^9]: x', 'x'), profile: 'rich' })).mode).toBe('rich')
+  })
+
+  // Wrong behaviour caught: a new footnote gets a label in use, or a removed one leaves its note behind.
+  test('a footnote is added with the next free label and removed with its note', async () => {
+    const handle = await createGinkoEditor({ text: 'Text[^1]\n\n[^1]: Eins\n', profile: 'basic' })
+    if (handle.mode !== 'rich') throw new Error('not rich')
+    handle.editor.commands.setTextSelection(6)
+    handle.editor.commands.insertFootnote('Neu')
+    expect(await handle.markdown()).toBe('Text[^1][^2]\n\n[^1]: Eins\n[^2]: Neu\n')
+    handle.editor.commands.removeFootnote(footnotes(handle.editor)[0]!.pos)
+    expect(await handle.markdown()).toBe('Text[^2]\n\n[^2]: Neu\n')
+    handle.destroy()
+  })
+
+  test('a text that is unstable for another reason (a reference link) opens as source, unchanged', async () => {
+    const text = 'Siehe [A][g]\n\n[g]: https://example.com\n'
     const handle = await createGinkoEditor({ text, profile: 'basic' })
     expect(handle.mode).toBe('source')
     expect(handle.editor).toBeUndefined()

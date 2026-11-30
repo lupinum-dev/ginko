@@ -235,8 +235,12 @@ export interface ParsedMarkdown {
   hidden?: true
 }
 
-/** A problem of a text; `line` (1-based, in the parsed text, frontmatter included) when it belongs to one line. */
-export type MarkdownProblem = Described & { line?: number }
+/**
+ * A problem of a text; `line` (1-based, in the parsed text, frontmatter included) when it belongs to one line; `note`
+ * (the number a reader sees) when it is in a footnote. A note's problem is the message `markdown.inNote` around the
+ * inline rule's own one, so every place that translates problems leads it with "Fußnote 2: ".
+ */
+export type MarkdownProblem = Described & { line?: number; note?: number }
 
 /** Parses Markdown with comark, checks it against the profile, adds heading anchors and the toc (h2, h3). */
 export async function parseMarkdown(text: string, options: ParseOptions = {}): Promise<ParsedMarkdown> {
@@ -263,9 +267,65 @@ export async function parseMarkdown(text: string, options: ParseOptions = {}): P
   ]
   // autoClose is for streaming: it appends `*` or `::` to text that looks unfinished, which would change stored text.
   const tree = await parseComark(text, { registerDefaultPlugins: false, autoClose: false, headingIds: false, plugins })
+  const notes = await parseFootnoteNotes(tree.nodes as Json[], options)
+  tree.nodes = notes.nodes as Node[]
+  problems.push(...notes.problems)
   // JSON round-trip: the value goes into a JSON bundle, so drop anything that is not plain data.
   const value: MarkdownTree = JSON.parse(JSON.stringify({ nodes: tree.nodes, toc: (tree.meta as { toc?: MarkdownToc }).toc, summary }))
   return { frontmatter: tree.frontmatter as Record<string, unknown>, value, body, problems: problems.map((p) => p.message), problemMessages: problems, ...(hidden ? { hidden: true } : {}) }
+}
+
+/** The notes section of the footnotes plugin, the last node of a text that has notes. */
+export function footnotesSection(nodes: readonly Json[]): Json[] | undefined {
+  const last = nodes.at(-1)
+  return Array.isArray(last) && last[0] === 'section' && (last[1] as Record<string, Json> | undefined)?.class === 'footnotes' ? last : undefined
+}
+
+/**
+ * The Markdown source of each note of a text, by the label of its ids (`fn-<label>`): what the editor's note field
+ * shows. Read from the definition lines by the plugin's own rules (comark/plugins/footnotes: one line each, the last
+ * one of a label wins, a label's characters outside `[a-zA-Z0-9_-]` become `-<hex>-`).
+ */
+export function footnoteSources(text: string): Record<string, string> {
+  const sources: Record<string, string> = {}
+  for (const [, label, note] of text.matchAll(/^\[\^([^\s\]]+)\]:[ \t]?(.*)$/gm)) {
+    sources[label!.replace(/[^a-zA-Z0-9_-]/g, (c) => `-${c.charCodeAt(0).toString(16)}-`)] = note!.trim()
+  }
+  return sources
+}
+
+/**
+ * The footnotes plugin keeps a note as the raw text of its definition line (`[^1]: See *this*`): never parsed, so
+ * the page would show the asterisks and an address would be no link. Each such note is parsed here as inline
+ * Markdown, by the rules of the text it belongs to (linkify, link safety, attributes) but with the `inline`
+ * profile: no blocks, no components, no footnote inside a note. What that parse refuses is a problem of the text.
+ * The editor builds its notes as their Markdown source and runs them through this, too.
+ *
+ * The input is never a parsed tree, and must not be: a parsed note of plain text is one string, like a raw one, and a
+ * second parse would turn its escaped `\*` into emphasis. The two callers give raw notes only: parseMarkdown the
+ * plugin's fresh tree, the editor (`fromEditorDoc`) the sources it got from `footnoteSources`, never from a tree.
+ * A note with more than one child (not the plugin's shape) is left as it is.
+ */
+export async function parseFootnoteNotes(nodes: readonly Json[], options: ParseOptions = {}): Promise<{ nodes: Json[]; problems: MarkdownProblem[] }> {
+  const section = footnotesSection(nodes)
+  const list = section?.find((n): n is Json[] => Array.isArray(n) && n[0] === 'ol')
+  if (!section || !list) return { nodes: [...nodes], problems: [] }
+  const problems: MarkdownProblem[] = []
+  const items: Json[] = []
+  for (const [index, item] of list.slice(2).entries()) {
+    // `['li', props, note, ' ', backLink]`, the plugin's shape; a parsed note has several children before the two.
+    const [tag, props, ...rest] = item as Json[]
+    if (rest.length !== 3 || typeof rest[0] !== 'string') { items.push(item); continue }
+    const note = await parseMarkdown(rest[0], { ...options, profile: 'inline', frontmatter: false })
+    // The plugin lists the notes in the order of first use, the order of their numbers on the page.
+    const number = index + 1
+    for (const problem of note.problemMessages) problems.push({ ...msg('markdown.inNote', { number, problem: bare(problem) }), note: number })
+    const paragraph = note.value.nodes[0]
+    const inline = Array.isArray(paragraph) && paragraph[0] === 'p' ? paragraph.slice(2) : []
+    items.push([tag, props, ...inline, ...rest.slice(1)] as Json)
+  }
+  const parsedList = [...list.slice(0, 2), ...items] as Json
+  return { nodes: [...nodes.slice(0, -1), section.map((n) => (n === list ? parsedList : n)) as Json], problems }
 }
 
 /** One top-level block of a text: its text, and for an h2 or h3 also its level and anchor. Code blocks (`pre`) are not blocks. */

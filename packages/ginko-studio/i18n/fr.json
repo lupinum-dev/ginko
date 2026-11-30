@@ -904,6 +904,14 @@
       "refused": "Choisissez une page dans la liste, ou saisissez une adresse web (https://…), une adresse e-mail (mailto:) ou un numéro de téléphone (tel:).",
       "newTab": "Ouvrir dans un nouvel onglet"
     },
+    "footnote": {
+      "label": "Note de bas de page",
+      "remove": "Supprimer la note",
+      "apply": "Appliquer",
+      "placeholder": "Source ou remarque",
+      "help": "Une adresse web (https://…) devient un lien.",
+      "name": "Note {number}"
+    },
     "image": {
       "insertTitle": "Insérer une image",
       "describeTitle": "Décrire l’image",

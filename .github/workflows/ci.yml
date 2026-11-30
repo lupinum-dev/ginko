@@ -237,8 +237,8 @@ jobs:
 
   # Each template's own gates (scripts/templates.ts): `test <name>` is gates 1 to 6, the site installed from packed
   # tarballs outside the workspace; `test <name> --platform` is gate 7, the template's Studio jobs on a local platform.
-  # Until 29 Nov 2026 they ran only by hand, and three templates were red for weeks without anyone seeing it. Not in
-  # the needs of `ci` yet: add it there after two green runs in a row on a pull request.
+  # Until 29 Nov 2026 they ran only by hand, and three templates were red for weeks without anyone seeing it. In the
+  # needs of `ci` since 30 Nov 2026, after two green runs in a row on a pull request: a red template blocks a merge.
   template-gates:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -283,12 +283,12 @@ jobs:
           if-no-files-found: ignore
 
   # The one required status check for the main branch ruleset, and the check release.yml waits for
-  # before it publishes. i18n-browser, platform-e2e and platform-install are skipped outside pull requests, so `skipped`
-  # counts as passing.
+  # before it publishes. i18n-browser, platform-e2e, platform-install and template-gates are skipped outside pull
+  # requests, so `skipped` counts as passing.
   ci:
     name: ci
     if: always()
-    needs: [check, server-codegen, audit, nuxt5, i18n-browser, site-e2e, platform-e2e, platform-install]
+    needs: [check, server-codegen, audit, nuxt5, i18n-browser, site-e2e, platform-e2e, platform-install, template-gates]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

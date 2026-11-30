@@ -9,7 +9,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import { useI18n } from '#imports'
-import { Bold, Code, Ellipsis, FileCode, ImagePlus, Italic, Link, List, ListOrdered, Search, Strikethrough } from '@lucide/vue'
+import { Bold, Code, Ellipsis, FileCode, ImagePlus, Italic, Link, List, ListOrdered, Search, Strikethrough, Superscript } from '@lucide/vue'
 import { profileCovers, type MarkdownProfile } from '@lupinum/ginko/internal'
 import type { Editor } from '@tiptap/core'
 import { tableAt, type SlashItem } from '@lupinum/ginko-editor'
@@ -59,6 +59,8 @@ const optional = computed(() => [
   ...(has('image') ? [{ ...tool('image', t('editor.image.insertTitle'), ImagePlus, () => { imageOpen.value = true }, () => false), opens: true }] : []),
   ...(has('bulletList') ? [tool('bulletList', t('editor.blocks.bulletList'), List, () => chain().toggleBulletList().run())] : []),
   ...(has('orderedList') ? [tool('orderedList', t('editor.blocks.orderedList'), ListOrdered, () => chain().toggleOrderedList().run())] : []),
+  // At the cursor; the new footnote opens its note itself (FootnoteView).
+  ...(has('footnote') ? [{ ...tool('footnote', t('editor.footnote.label'), Superscript, () => chain().insertFootnote().run(), () => false), opens: true }] : []),
   ...(has('strike') && rich.value ? [tool('strike', t('editor.marks.strike'), Strikethrough, () => chain().toggleStrike().run())] : []),
   ...(has('code') && rich.value ? [tool('code', t('editor.marks.code'), Code, () => chain().toggleCode().run())] : []),
   { ...tool('find', t('editor.find.search'), Search, () => { findOpen.value = !findOpen.value }, () => findOpen.value, `${mod()}F`), opens: !findOpen.value },
