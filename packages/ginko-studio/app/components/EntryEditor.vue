@@ -40,7 +40,6 @@ import { rowView } from '../utils/rowView'
 import EntryFields from './EntryFields.vue'
 import { groupFields, type FieldGroup } from '../utils/groups'
 import { refDebounced, useElementSize, useMediaQuery } from '@vueuse/core'
-import { useId } from 'vue'
 import { useBottomBar } from '../composables/useBottomBar'
 import { siteOrigin } from '../utils/origin'
 import { provideSiteRefs } from '../composables/useSiteRefs'
@@ -294,7 +293,8 @@ const title = computed(() => {
 })
 const savedOnce = ref(false)
 const formEl = ref<HTMLFormElement | null>(null)
-const formId = useId()
+// A fixed id: Vue's useId differs between server and client behind Nuxt's async layout (hydration warning). One editor per page.
+const formId = 'entry-editor-form'
 
 // Wide screens remember whether the preview was open (per browser; storage can be missing or refused). Phones start
 // closed: there the preview sits under the long form.
