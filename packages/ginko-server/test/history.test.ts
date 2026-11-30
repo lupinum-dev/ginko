@@ -147,6 +147,9 @@ describe('changes.recent (Today, "Seit gestern")', () => {
   // Wrong behaviour caught: the group shows the reader's own presses or saves into a draft (nothing changed on the
   // website), or it takes the newest rows first and filters after, so a few draft saves hide yesterday's changes; or a
   // request of the reader that got a yes counts as their own press and goes missing.
+  // Review R5: a row is the reader's own when the last press of a person on it was theirs: the yes when there is one,
+  // else the change itself, unless their agent key made it. So the owner's yes to the cook's change is her press (left
+  // out for her), and a change her agent key made without a yes is not (shown to her).
   it('keeps the website changes of others and own requests with a yes, filtered before the limit', async () => {
     const s = await setup()
     const saibling = s.entries['menu-saibling']!
@@ -160,11 +163,15 @@ describe('changes.recent (Today, "Seit gestern")', () => {
     await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry: frittaten, baseRev: 2, fields: { price: { amount: 990 } } })
     const draft = await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'menu', data: { category: 'starters', name: { de: 'Entwurf' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } })
     for (const amount of [910, 920, 930]) await save(s, draft.entry, { price: { amount } })
+    await s.t.run(async (ctx) => {
+      const site = (await ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'restaurant')).unique())!
+      await ctx.db.insert('changes', { site: site._id, entry: saibling, brick: 'menu', actor: 'u-wirtin', via: 'agent', opId: opId(), kind: 'save', sentence: 'save', contentRev: site.contentRev, at: Date.now() + 1 })
+    })
     const recent = async (person: 'owner' | 'cook', limit: number) =>
       ((await s.as[person].query(api.changes.recent, { site: 'restaurant', since, limit, notMine: true })).rows as { actor: string; entry?: string; approvedBy?: string }[])
         .map((c) => `${c.actor}:${c.entry === saibling ? 'saibling' : c.entry === frittaten ? 'frittaten' : c.entry}${c.approvedBy ? `:yes ${c.approvedBy}` : ''}`)
-    expect(await recent('cook', 2)).toEqual(['u-koch:saibling:yes u-wirtin', 'u-wirtin:frittaten'])
-    expect(await recent('owner', 5)).toEqual(['u-koch:frittaten', 'u-koch:saibling:yes u-wirtin'])
+    expect(await recent('cook', 3)).toEqual(['u-wirtin:saibling', 'u-koch:saibling:yes u-wirtin', 'u-wirtin:frittaten'])
+    expect(await recent('owner', 5)).toEqual(['u-wirtin:saibling', 'u-koch:frittaten'])
   })
 
   // Lead ruling on D161: a new order (`reorder`) and a navigation write (`place`) change what the website shows. Wrong

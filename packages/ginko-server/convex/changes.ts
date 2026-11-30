@@ -162,10 +162,12 @@ function shownBy(row: Doc<'changes'>, after: Life): { shown: boolean; before: Li
 
 /**
  * Today's "Seit gestern": the rows since `since` (ms) that changed the website, newest first, at most `limit`, in the
- * form of `list`. Every member reads them, as `list`. `notMine` leaves out the reader's own presses; a request of theirs
- * that someone else approved stays in (its actor is the reader, `approvedBy` the other person). Rows are filtered
- * before the limit; one read ends at the byte budget of a page of `list`, so a very busy day may show fewer: `more` says
- * the read ended before `since` with fewer than `limit` rows kept (review R3), and Today points to Changes then.
+ * form of `list`. Every member reads them, as `list`. `notMine` leaves out the reader's own presses: a row is theirs when
+ * the last press of a person on it was theirs (their yes, or their change without a yes and not through their agent key).
+ * So a request of theirs that someone else approved stays in, and their yes to another person's change goes.
+ * Rows are filtered before the limit; one read ends at the byte budget of a page of `list`, so a very busy day may show
+ * fewer: `more` says the read ended before `since` with fewer than `limit` rows kept (review R3), and Today points to
+ * Changes then.
  *
  * What one run reads, against Convex's 16 MiB read limit (SITE_BUDGET in core budget.ts):
  * - the change rows: PAGE_BYTES (2 MiB), plus the row that crosses it (at most 1 MiB, the document limit): 3 MiB;
@@ -200,7 +202,9 @@ export const recent = query({
         lives.set(row.entry, step.before)
         shown = step.shown
       }
-      const mine = row.actor === me && (!row.approvedBy || row.approvedBy === me)
+      // The last press of a person on the row (review R5): the yes when there is one, else the change, unless the
+      // person's agent key made it (`via: 'agent'`): that is not a press of theirs.
+      const mine = row.approvedBy ? row.approvedBy === me : row.actor === me && row.via !== 'agent'
       if (!shown || (args.notMine && mine)) continue
       kept.push(row)
       if (kept.length === limit) break
