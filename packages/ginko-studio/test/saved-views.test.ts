@@ -19,7 +19,7 @@ const components = { NativeSelect: tag('NativeSelect', 'select'), NativeSelectOp
 const schema = serializeSchema(defineSite({
   site: 'cafe', name: 'Café', url: 'https://cafe.test', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   pages: { home: { de: '/' } },
-  bricks: { items: collection({ label: 'Karte', max: 50, order: 'manual', listing: { title: 'name' }, fields: { name: f.text('Name', { translate: false }), price: f.money('Preis'), seats: f.number('Plätze'), day: f.date('Tag'), season: f.daterange('Saison') } }) },
+  bricks: { items: collection({ label: 'Karte', max: 50, order: 'manual', listing: { title: 'name' }, fields: { name: f.text('Name', { translate: false }), price: f.money('Preis'), seats: f.number('Plätze', { min: 0, max: 99, step: 0.5 }), day: f.date('Tag'), season: f.daterange('Saison') } }) },
 }))
 
 // Wrong behaviour caught: "Preis, A bis Z" for a money or date field (the words of a text sort on every field).

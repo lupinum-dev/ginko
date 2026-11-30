@@ -11,7 +11,7 @@ const words = (language: 'en' | 'de') => {
   const messages = compileCatalogs({ de, en })[language]
   return { t: createTranslator({ messages, language }).t, format: createFormatters(language), currency: 'EUR' as const }
 }
-const fields = { name: f.text('Name'), price: f.money('Preis'), seats: f.number('Plätze'), day: f.date('Tag') }
+const fields = { name: f.text('Name'), price: f.money('Preis'), seats: f.number('Plätze', { min: 0, max: 99, step: 0.5 }), day: f.date('Tag') }
 const values = { name: { de: 'Suppe' }, price: { amount: 1290 }, seats: 12.5, day: '2026-12-07' }
 
 describe('changesText', () => {
