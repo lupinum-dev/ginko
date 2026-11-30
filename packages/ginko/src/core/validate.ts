@@ -1,7 +1,7 @@
 import { ALT_INVISIBLE, ALT_MAX, effectiveAlt, effectiveMax, effectiveProfile, isShown, isTranslatable, MAX_CENTS, rowKeysOf } from './fields.ts'
 import { fileRefUses } from './file-refs.ts'
 import { isSafeHref } from './href.ts'
-import { iconName } from './icons.ts'
+import { iconName, isIconValue } from './icons.ts'
 import { parseMarkdown } from './markdown.ts'
 import { labelOf } from './labels.ts'
 import { bare, DEFAULT_LOCALE, msg, type CoreKey, type Described, type Msg } from './messages.ts'
@@ -61,8 +61,9 @@ export interface ValidateOptions {
    */
   uploads?: (file: string) => 'image' | 'file' | undefined
   /**
-   * Whether the icon set has the icon `name` (a bare name, `book-open`). With it, a `format: 'icon'` text must name one;
-   * without it (a file site without the set installed) only the form of the name is checked.
+   * Whether the icon set has the icon `name` (a bare name, `book-open`). With it, a `format: 'icon'` text without another
+   * prefix must name one; without it (a file site without the set installed) only the form of the name is checked. A
+   * name with another prefix (`docs:github`) is never checked.
    */
   icons?: (name: string) => boolean
 }
@@ -247,10 +248,12 @@ function checkScalar(field: Field, value: unknown, path: string, locale: Locale 
       if (field.type === 'text' && field.format && value !== '') {
         // A link names what is wrong with it: "dokumentation/ueber-uns" (no leading /) is the usual slip.
         if (field.format === 'link') return isSafeHref(value) ? [] : fail('FORMAT', 'badLink')
-        // An icon: a name of the set (`lucide:book-open` names `book-open`); the stored value stays as stored.
+        // An icon: a name of the set (`lucide:book-open` names `book-open`), checked when the set is given; a name with
+        // another prefix is an icon the site draws itself and is not checked. The stored value stays as stored.
         if (field.format === 'icon') {
           const name = iconName(value)
-          return name && (ctx?.icons?.(name) ?? true) ? [] : fail('FORMAT', 'iconUnknown', { name: value })
+          const known = isIconValue(value) && (name === undefined || (ctx?.icons?.(name) ?? true))
+          return known ? [] : fail('FORMAT', 'iconUnknown', { name: value })
         }
         const ok = field.format === 'url' ? /^https?:\/\/[^\s]+$/i.test(value)
           : field.format === 'email' ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)

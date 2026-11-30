@@ -219,8 +219,8 @@ describe('text formats (SPEC 2.2, 2.3)', () => {
     expect(issue?.message).toBe('„Ziel“ muss mit / beginnen (eine Seite dieser Website) oder eine Adresse wie https://… sein.')
   })
 
-  // An icon (`format: 'icon'`): a name of the set. The set is a function the platform gives; a file site without the set
-  // installed checks only the form of the name.
+  // An icon (`format: 'icon'`): a name of the set, or with another prefix an icon the site draws itself. The set is a
+  // function the platform gives; a file site without the set installed checks only the form of the name.
   const set = { icons: (name: string) => name === 'book-open' }
   it.each([
     // Wrong behaviour caught: the older `lucide:book-open` refused, or read as another icon than `book-open`.
@@ -231,7 +231,15 @@ describe('text formats (SPEC 2.2, 2.3)', () => {
     // Wrong behaviour caught: without the set, every name is refused (or none is checked at all).
     ['book-closed-tight', {}, []],
     ['Book Open', {}, [['icon', 'FORMAT']]],
-    ['cif:at', {}, [['icon', 'FORMAT']]],
+    // Wrong behaviour caught: an icon the site draws itself (another prefix) is refused, or checked against the set.
+    ['docs:github', {}, []],
+    ['docs:github', set, []],
+    ['material-symbols:search', set, []],
+    // Wrong behaviour caught: the `lucide:` prefix lets an unknown name past the set.
+    ['lucide:nope', set, [['icon', 'FORMAT']]],
+    ['nope', set, [['icon', 'FORMAT']]],
+    ['Docs:github', {}, [['icon', 'FORMAT']]],
+    ['docs:', {}, [['icon', 'FORMAT']]],
   ] as const)('icon %s', async (value, options, expected) => {
     expect(pairs((await validate(withContact, 'contact', { icon: value }, { ...check('create'), ...options })).errors)).toEqual(expected)
   })

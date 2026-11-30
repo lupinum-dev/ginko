@@ -71,7 +71,7 @@ describe('fieldsInputSchema: link and icon texts', () => {
   it('says how a link target and an icon name are written', () => {
     const { properties } = fieldsInputSchema({ to: f.text('Ziel', { format: 'link' }), icon: f.text('Symbol', { format: 'icon' }) }, ctx)
     expect(properties.to).toEqual({ type: 'string', description: 'Ziel (where it leads: a page of this site as /path or as $<brick>.<entry id>, an #anchor, or an address like https://…)', maxLength: 200 })
-    expect(properties.icon).toEqual({ type: 'string', description: 'Symbol (the name of a Lucide icon, for example book-open)', maxLength: 200, pattern: '^(lucide:)?[a-z0-9]+(-[a-z0-9]+)*$' })
+    expect(properties.icon).toEqual({ type: 'string', description: 'Symbol (the name of a Lucide icon, for example book-open)', maxLength: 200, pattern: '^([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9]+(-[a-z0-9]+)*$' })
   })
 })
 

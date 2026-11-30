@@ -17,7 +17,8 @@ const drawing = (name: string) => ({ body: `<path d="${name}"/>`, viewBox: '0 0 
 
 describe('withIcons', () => {
   // Wrong behaviour caught: a drawing missing for a name in a list cell or a value ahead, one drawing per use instead of
-  // per name, `lucide:book-open` drawn as a second icon, or an unknown name in the map.
+  // per name, `lucide:book-open` drawn as a second icon, an unknown name in the map, or an icon the site draws itself
+  // (`docs:github`) looked up in the set.
   it('carries the drawing of each used name once, by its bare name', () => {
     const asked: string[] = []
     const bundle = bundleOf({
@@ -25,6 +26,7 @@ describe('withIcons', () => {
         { id: 'a', data: { title: 'Beratung', icon: 'book-open' }, upcoming: [{ from: '2026-12-01', data: { title: 'Beratung', icon: 'sprout' } }] },
         { id: 'b', data: { title: 'Planung', icon: 'lucide:book-open' } },
         { id: 'c', data: { title: 'Pflege', icon: 'gibt-es-nicht' } },
+        { id: 'd', data: { title: 'Quellcode', icon: 'docs:github' } },
       ] },
       head: { kind: 'single', data: { note: 'leaf', features: [{ icon: 'leaf' }, { icon: '' }] }, fallback: [] },
     })
@@ -41,6 +43,13 @@ describe('withIcons', () => {
     const out = withIcons(bundle, schema, drawing)
     expect(Object.hasOwn(out, 'icons')).toBe(false)
     expect(out).toEqual(bundle)
+  })
+
+  // Wrong behaviour caught: an icon the site draws itself gets an empty map, or a drawing of the set with the same name.
+  it('leaves a bundle whose only icon has another prefix without the key', () => {
+    const bundle = bundleOf({ services: { kind: 'collection', items: [{ id: 'a', data: { title: 'Quellcode', icon: 'docs:github' } }] } })
+    const out = withIcons(bundle, schema, drawing)
+    expect(Object.hasOwn(out, 'icons')).toBe(false)
   })
 })
 

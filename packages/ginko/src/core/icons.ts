@@ -1,5 +1,7 @@
-// Icons named by a text with `format: 'icon'`: a name of the Lucide set. The bundle carries the drawing of each name its
-// entries use (`Bundle.icons`), so a page draws it without an icon set in the browser and without a rebuild.
+// Icons named by a text with `format: 'icon'`. A bare name or a `lucide:` name is an icon of the Lucide set: the platform
+// checks it, and the bundle carries the drawing of each such name its entries use (`Bundle.icons`), so a page draws it
+// without an icon set in the browser and without a rebuild. A name with another prefix (`docs:github`) is an icon the site
+// draws itself: accepted as written, never checked, no drawing.
 import type { Bundle } from './bundle.ts'
 import { mapTextValues } from './text-values.ts'
 import type { Schema } from './types.ts'
@@ -7,14 +9,22 @@ import type { Schema } from './types.ts'
 /** The drawing of one icon: the inside of its `<svg>` and its `viewBox` (`0 0 24 24`). */
 export interface IconDrawing { body: string; viewBox: string }
 
-const NAME = /^(?:lucide:)?([a-z0-9]+(?:-[a-z0-9]+)*)$/
+/** The form of an icon value: a name, with or without a prefix. Also the tool schema's `pattern`. */
+export const ICON_FORM = '^([a-z0-9]+(-[a-z0-9]+)*:)?[a-z0-9]+(-[a-z0-9]+)*$'
+const FORM = new RegExp(ICON_FORM)
+
+/** Whether `value` has the form of an icon value (`book-open`, `lucide:book-open`, `docs:github`). */
+export const isIconValue = (value: string): boolean => FORM.test(value)
 
 /**
- * The bare name an icon value names: `book-open`, also for the older `lucide:book-open` (stored values keep their form);
- * undefined for a value that is no name (capitals, spaces, another set's prefix).
+ * The bare name of the set an icon value names: `book-open`, also for the older `lucide:book-open` (stored values keep
+ * their form). Undefined for a value with another prefix (an icon the site draws itself) or one that is no name.
  */
 export function iconName(value: string): string | undefined {
-  return NAME.exec(value)?.[1]
+  if (!FORM.test(value)) return undefined
+  const colon = value.indexOf(':')
+  if (colon === -1) return value
+  return value.slice(0, colon) === 'lucide' ? value.slice(colon + 1) : undefined
 }
 
 /** The parts of an Iconify JSON set (`@iconify-json/lucide/icons.json`) the lookup reads. */

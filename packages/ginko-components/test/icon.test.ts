@@ -19,8 +19,9 @@ describe('GinkoIcon', () => {
     expect(await render(name)).toBe('<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewbox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" class="ginko-icon"><path d="M2 22"/></svg>')
   })
 
-  // Wrong behaviour caught: an unknown or empty name renders an empty box or an error on the page.
-  test.each(['sprout', '', undefined, 'Leaf', 'constructor'])('draws nothing for %s', async (name) => {
+  // Wrong behaviour caught: an unknown or empty name renders an empty box or an error on the page, or an icon the site
+  // draws itself (`docs:leaf`) is drawn as the Lucide icon of the same name.
+  test.each(['sprout', '', undefined, 'Leaf', 'constructor', 'docs:leaf'])('draws nothing for %s', async (name) => {
     expect(await render(name)).toBe('<!---->')
   })
 })
