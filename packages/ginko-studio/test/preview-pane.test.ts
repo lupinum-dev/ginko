@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { Schema } from '@lupinum/ginko/internal'
+import type { Bundle, Schema } from '@lupinum/ginko/internal'
 import PreviewPane from '../app/components/PreviewPane.vue'
 import { focusText, previewPageOf } from '../app/utils/previewPage'
 
@@ -55,4 +55,47 @@ test.each([
   ['number', 12, ''],
 ])('a focused %s field is outlined by %j', (type, value, text) => {
   expect(focusText(type, value, 'de')).toBe(text)
+})
+
+// The frame fed by a ready bundle (the website view). Wrong behaviour caught: the frame gets a bundle built from entries
+// instead of the one given (a draft would show), the site is not told to follow links or which marks to draw, a click on
+// a mark or a page the frame went to never reaches the page that holds the pane, or the frame reloads when it only
+// followed a link.
+test('a pane fed by a ready bundle sends it with follow and the marks, and reports marks and pages', async () => {
+  vi.useFakeTimers()
+  const site = { slug: 'restaurant', url: 'https://restaurant.test', previewOrigins: [], schemaRev: 1, contentRev: 1 }
+  const online = (rev: number) => ({ format: 3, schemaRev: 1, contentRev: rev, locale: 'de', bricks: {} }) as unknown as Bundle
+  const schema = { locales: ['de'], timeZone: 'Europe/Vienna', bricks: {} } as unknown as Schema
+  const wrapper = mount(PreviewPane, { props: { site, schema, entries: undefined, locale: 'de', path: '/', online: online(1), follow: true, marks: { on: true, bricks: ['menu'] } } })
+  const frame = wrapper.get('iframe').element
+  const source = new MessageChannel().port1
+  const post = vi.spyOn(source, 'postMessage').mockImplementation(() => {})
+  Object.defineProperty(frame, 'contentWindow', { value: source })
+  const src = frame.getAttribute('src')!
+  const session = new URL(src).searchParams.get('session')
+  const from = (data: object) => window.dispatchEvent(new MessageEvent('message', { source, origin: 'https://restaurant.test', data: { session, ...data } }))
+  const sent = () => post.mock.calls.map(([m]) => m as Record<string, unknown>)
+
+  from({ type: 'ginko:ready', can: ['marks'] })
+  await flushPromises()
+  expect(sent()).toEqual([
+    { type: 'ginko:preview', session, site: 'restaurant', locale: 'de', bundle: online(1), follow: true },
+    { type: 'ginko:marks', session, site: 'restaurant', on: true, bricks: ['menu'] },
+  ])
+  expect(wrapper.emitted('ready')).toEqual([[['marks']]])
+
+  // What is online changed (a save went live): the new bundle goes to the same frame.
+  await wrapper.setProps({ online: online(2) })
+  await vi.advanceTimersByTimeAsync(300)
+  expect(sent().at(-1)).toMatchObject({ type: 'ginko:preview', bundle: online(2) })
+  await wrapper.setProps({ marks: { on: true, bricks: ['menu'], selected: 'menu-1' } })
+  expect(sent().at(-1)).toEqual({ type: 'ginko:marks', session, site: 'restaurant', on: true, bricks: ['menu'], selected: 'menu-1' })
+
+  from({ type: 'ginko:mark', id: 'menu-1' })
+  from({ type: 'ginko:at', path: '/speisekarte', marks: 2 })
+  await flushPromises()
+  expect([wrapper.emitted('mark'), wrapper.emitted('at')]).toEqual([[['menu-1']], [['/speisekarte', 2]]])
+  // The header names the page the frame went to; the frame is the same one (no reload, no new session).
+  await wrapper.setProps({ path: '/speisekarte' })
+  expect([wrapper.get('header').text().includes('/speisekarte'), wrapper.get('iframe').attributes('src')]).toEqual([true, src])
 })
