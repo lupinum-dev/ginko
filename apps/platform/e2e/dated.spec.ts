@@ -14,7 +14,7 @@ const longDay = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString
 test.use({ storageState: STATE.owner })
 test.beforeEach(() => resetContent())
 
-const toast = (page: Page) => page.locator('[data-sonner-toast]').filter({ hasText: /Gespeichert|Veröffentlicht|aufgehoben/ })
+const toast = (page: Page) => page.locator('[data-sonner-toast]').filter({ hasText: /Gespeichert|Veröffentlicht|[Aa]ufgehoben/ })
 
 /** Opens "Preis ändern" for the dish and returns the sheet. */
 async function openPrice(page: Page) {
