@@ -127,8 +127,8 @@ test('a built bundle carries the drawings of the icons its entries and the form 
     bricks: { services: { kind: 'collection', label: 'Leistungen', order: { field: 'manual', direction: 'asc' }, fields: { icon: { type: 'text', label: 'Symbol', format: 'icon', optional: true } } } },
   } as unknown as Schema
   const entries = [
-    { _id: 'beratung', brick: 'services', order: 1, data: { icon: 'lucide:sprout' }, prints: {} },
-    { _id: 'pflege', brick: 'services', order: 2, data: { icon: 'docs:github' }, prints: {} },
+    { _id: 'beratung', bundleId: 'services/beratung', brick: 'services', order: 1, data: { icon: 'lucide:sprout' }, prints: {} },
+    { _id: 'pflege', bundleId: 'services/pflege', brick: 'services', order: 2, data: { icon: 'docs:github' }, prints: {} },
   ]
   const asked: string[][] = []
   const known = ref<Record<string, { body: string; viewBox: string }> | undefined>(undefined)
@@ -152,4 +152,31 @@ test('a built bundle carries the drawings of the icons its entries and the form 
   await vi.advanceTimersByTimeAsync(300)
   const last = post.mock.calls.at(-1)![0] as { bundle: Bundle }
   expect(last.bundle.icons).toEqual({ leaf, sprout })
+})
+
+// Wrong behaviour caught (D162): the preview names entries by their Convex id while the website's own bundle names them
+// `<brick>/<name>`, so a page that finds an entry or a ref by id shows nothing in the preview.
+test('a built bundle names the entries by their bundle id, the form\'s new entry as new', async () => {
+  vi.useFakeTimers()
+  const site = { slug: 'gaertnerei', url: 'https://gaertnerei.test', previewOrigins: [], schemaRev: 1, contentRev: 1 }
+  const schema = {
+    locales: ['de'], timeZone: 'Europe/Vienna', week: { firstDay: 'mo', workdays: ['mo'] },
+    bricks: { services: { kind: 'collection', label: 'Leistungen', order: { field: 'manual', direction: 'asc' }, fields: { title: { type: 'text', label: 'Titel', translate: false } } } },
+  } as unknown as Schema
+  const entries = [
+    { _id: 'k7beratung', bundleId: 'services/beratung', brick: 'services', order: 1, data: { title: 'Beratung' }, prints: {} },
+    { _id: 'k7pflege', bundleId: 'services/pflege', brick: 'services', order: 2, data: { title: 'Pflege' }, prints: {} },
+  ]
+  const wrapper = mount(PreviewPane, { props: { site, schema, entries: entries as never, editing: { brick: 'services', data: { title: 'Neu' } }, locale: 'de', path: '/' } })
+  const frame = wrapper.get('iframe').element
+  const source = new MessageChannel().port1
+  const post = vi.spyOn(source, 'postMessage').mockImplementation(() => {})
+  Object.defineProperty(frame, 'contentWindow', { value: source })
+  const session = new URL(frame.getAttribute('src')!).searchParams.get('session')
+  window.dispatchEvent(new MessageEvent('message', { source, origin: 'https://gaertnerei.test', data: { session, type: 'ginko:ready', can: [] } }))
+  await flushPromises()
+  await vi.advanceTimersByTimeAsync(300)
+  const last = post.mock.calls.at(-1)![0] as { bundle: Bundle }
+  const services = last.bundle.bricks.services as { items: { id: string }[] }
+  expect(services.items.map((i) => i.id).sort()).toEqual(['new', 'services/beratung', 'services/pflege'])
 })

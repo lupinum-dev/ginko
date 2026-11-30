@@ -724,3 +724,16 @@ describe('Studio reads at volume', () => {
     expect(list.rows[0]!.gaps).toEqual([{ locale: 'en', missing: 1, outdated: 0 }])
   })
 })
+
+describe('entries.byBundleId', () => {
+  // Wrong behaviour caught (D162): a click on a mark in the website view opens no entry or another one, because the
+  // frame names entries `<brick>/<name>` and the Studio's address holds the Convex id.
+  it('gives the Convex id of the entry a bundle id names, and null for a removed one', async () => {
+    const s = await setup()
+    const ask = (id: string) => s.as.owner.query(api.entries.byBundleId, { site: 'restaurant', id })
+    expect([await ask('menu/gebeizter-saibling'), await ask('contact'), await ask('menu/gibt-es-nicht')]).toEqual([s.entries['menu-saibling'], s.entries.contact, null])
+    expect((await s.as.owner.query(api.entries.get, { site: 'restaurant', entry: s.entries['menu-saibling']! }))!.bundleId).toBe('menu/gebeizter-saibling')
+    await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: s.entries['menu-saibling']!, lifeRev: 1 })
+    expect(await ask('menu/gebeizter-saibling')).toBeNull()
+  })
+})

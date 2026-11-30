@@ -34,8 +34,8 @@ const site = (bare = false, out = false) => serializeSchema(defineSite({
 }))
 /** The site the page shows; `site(true)`: a model without any task; `site(false, true)`: the menu has „Gericht heute aus“. */
 let schema = site()
-const contact = { _id: 'c1', brick: 'contact', kind: 'single', order: 0, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { phone: '+43 1 000' } }
-const dish = { _id: 'd1', brick: 'menu', kind: 'item', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { name: { de: 'Gericht A' }, price: 1450 } }
+const contact = { _id: 'c1', bundleId: 'contact', brick: 'contact', kind: 'single', order: 0, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { phone: '+43 1 000' } }
+const dish = { _id: 'd1', bundleId: 'menu/gericht-a', brick: 'menu', kind: 'item', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { name: { de: 'Gericht A' }, price: 1450 } }
 const bundle = { format: 3, site: 'restaurant', locale: 'de', bricks: {} }
 
 let manager = true
@@ -73,7 +73,10 @@ vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => ({
   }),
   error: ref(getFails && String(fn) === 'entries.get' ? new Error('offline') : undefined),
 }))
-vi.stubGlobal('useConvex', () => ({ query: async () => [] }))
+/** `entries.byBundleId`: the frame names an entry by its bundle id, the address by its Convex id (D162). */
+vi.stubGlobal('useConvex', () => ({
+  query: async (fn: unknown, args: { id?: string }) => (String(fn) === 'entries.byBundleId' ? (Object.values(entries) as { _id: string; bundleId: string }[]).find((e) => e.bundleId === args.id)?._id ?? null : []),
+}))
 const cancelled: unknown[][] = []
 vi.stubGlobal('useOps', () => ({ removeEntry: async () => true, cancelChange: async (...a: unknown[]) => { cancelled.push(a) } }))
 
@@ -144,9 +147,9 @@ test.each([
 // a shared link opens nothing).
 test('a click on a dish opens its panel; a task opens its sheet on that dish', async () => {
   await open()
-  await report('mark', 'd1')
+  await report('mark', 'menu/gericht-a')
   expect(replaced.at(-1)).toEqual({ entry: 'd1' })
-  expect(frame().props('marks')).toEqual({ on: true, bricks: ['menu', 'hours', 'events', 'contact'], selected: 'd1' })
+  expect(frame().props('marks')).toEqual({ on: true, bricks: ['menu', 'hours', 'events', 'contact'], selected: 'menu/gericht-a' })
   expect(panel().text()).toContain('Speisekarte')
   expect(panel().get('h2').text()).toBe('Gericht A')
   expect(panel().text()).toContain('Online')
@@ -163,7 +166,7 @@ test('an entry that fails to load: the panel says so and offers a reload', async
   const reload = vi.fn()
   vi.stubGlobal('reloadNuxtApp', reload)
   await open()
-  await report('mark', 'd1')
+  await report('mark', 'menu/gericht-a')
   expect(panel().text()).toContain('Die Inhalte konnten nicht geladen werden.')
   await panel().findAll('button').find((b) => b.text() === 'Seite neu laden')!.trigger('click')
   expect(reload).toHaveBeenCalledOnce()
@@ -234,7 +237,7 @@ describe('the panel beside the frame', () => {
     await report('ready', ['marks'])
     await report('at', '/', 3)
     expect(wrapper!.get('aside').text()).toBe('Klick auf einen umrandeten Bereich, um ihn zu ändern.')
-    await report('mark', 'd1')
+    await report('mark', 'menu/gericht-a')
     expect(wrapper!.get('aside').find('[data-test="website-panel"]').exists()).toBe(true)
     await panel().get('button[aria-label="Schließen"]').trigger('click')
     await flushPromises()
