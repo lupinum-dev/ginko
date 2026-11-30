@@ -23,7 +23,8 @@
 //                            `site` in <dir>/ginko.config.ts, the dates move only when its package.json has a sampleAnchor
 //   demo-reset … --dry-run   exports only and prints the counts: no key needed, the platform is not touched
 //
-// GINKO_KEEP_WORK=1 keeps the work folder of `test` for a look; it is deleted otherwise.
+// GINKO_KEEP_WORK=1 keeps the work folder of `test` for a look and prints where; otherwise it goes at the end, also when the
+// run fails or is stopped (lib/runs.ts workFolder).
 import { execFile as execFileCallback, spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -36,7 +37,7 @@ import { promisify } from 'node:util'
 import { lockfiles, manifestOf, notCopied, sampleDates } from '../packages/create-ginko/template-files.mjs'
 import { loadConfig } from '../packages/ginko/src/cli/config.ts'
 import { backendAt, connectProd } from '../packages/ginko/src/cli/local.ts'
-import { heavyLock, waitForCalm, type Session } from './lib/runs.ts'
+import { heavyLock, waitForCalm, workFolder, type Session } from './lib/runs.ts'
 import { platformGate, siteExport, type Step } from './templates/platform.ts'
 
 const execFile = promisify(execFileCallback)
@@ -467,9 +468,7 @@ async function runGates(name: string, gates: number[], modes: Mode[], results: R
     }
   }
 
-  const work = mkdtempSync(join(tmpdir(), `ginko-templates-${name}-`))
-  const cleanup = () => { if (!process.env.GINKO_KEEP_WORK) rmSync(work, { recursive: true, force: true }) }
-  process.once('SIGINT', () => { cleanup(); process.exit(130) })
+  const { path: work, remove: cleanup } = workFolder(`ginko-templates-${name}-`)
   console.log(`templates test ${name}: work folder ${work}, GINKO_TEST_NOW=${now}, modes ${modes.join(', ')}, gates ${gates.join(', ')}`)
   try {
     // Gate 1: create-ginko build + pack, then one site per mode, installed with npm from the tarballs.

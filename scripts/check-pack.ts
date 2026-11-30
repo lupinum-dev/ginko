@@ -6,18 +6,19 @@
 // `pnpm check:pack --nuxt5` does the same on the Nuxt 5 nightly that the ginko-i18n browser suite pins.
 import { exec as execCallback, execSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
+import { workFolder } from './lib/runs.ts'
 
 const root = join(import.meta.dirname, '..')
 // The share cards' signing secret, set as a host sets it (create-ginko writes one into .env, which the server does not read).
 process.env.NUXT_APP_SECRET ??= randomBytes(32).toString('hex')
-// Its own folder and free ports, so several checkouts can run the gate at the same time.
-const work = mkdtempSync(join(tmpdir(), 'ginko-check-pack-'))
+// Its own folder and free ports, so several checkouts can run the gate at the same time. The folder goes at the end, also
+// when the run fails or is stopped; GINKO_KEEP_WORK=1 keeps it for a look at the sites.
+const { path: work } = workFolder('ginko-check-pack-')
 const tgz = join(work, 'tgz')
 mkdirSync(tgz, { recursive: true })
 const run = (cmd: string, cwd: string) => execSync(cmd, { cwd, stdio: 'pipe', encoding: 'utf8' })
@@ -321,7 +322,5 @@ const results = await pool(4, [
   ], { ginkoCheck: false }),
 ])
 failures.push(...results.flat())
-console.log(failures.length ? `FAIL check:pack${nuxt5 ? ` (${nuxt5})` : ''}\n${failures.join('\n')}` : `OK check:pack${nuxt5 ? ` (${nuxt5})` : ''}: the create-ginko starters (plain, gastro, gastro --locales de, docs, docs --locales de), its templates (${Object.keys(created).filter((n) => n.startsWith('template-')).join(', ')}) and sites/docs (also with @nuxtjs/seo) build, serve, render share cards and type-check from the tarballs`)
-// A failed run keeps its folder for a look at the sites; a passed one cleans up.
-if (!failures.length) rmSync(work, { recursive: true, force: true })
+console.log(failures.length ? `FAIL check:pack${nuxt5 ? ` (${nuxt5})` : ''}\n${failures.join('\n')}${process.env.GINKO_KEEP_WORK ? '' : '\nGINKO_KEEP_WORK=1 keeps the sites for a look.'}` : `OK check:pack${nuxt5 ? ` (${nuxt5})` : ''}: the create-ginko starters (plain, gastro, gastro --locales de, docs, docs --locales de), its templates (${Object.keys(created).filter((n) => n.startsWith('template-')).join(', ')}) and sites/docs (also with @nuxtjs/seo) build, serve, render share cards and type-check from the tarballs`)
 process.exit(failures.length ? 1 : 0)

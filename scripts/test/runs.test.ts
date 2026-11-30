@@ -114,3 +114,30 @@ describe('platform run state', () => {
     expect(await recoverCrashedRun(file)).toContain(`(process ${process.pid}) is active`)
   })
 })
+
+describe('work folder', () => {
+  // Wrong behaviour caught: `templates test` and `check:pack` left their work folder (installed sites, gigabytes) behind
+  // when a run threw or was stopped, and a few such runs filled the disk; or GINKO_KEEP_WORK=1 no longer keeps it.
+  it.each([
+    ['a run that throws', 'throw', {}, false],
+    ['a run stopped with SIGTERM', 'wait', {}, false],
+    ['a run that throws with GINKO_KEEP_WORK=1', 'throw', { GINKO_KEEP_WORK: '1' }, true],
+  ] as const)('%s', async (_name, end, env, kept) => {
+    const script = join(work, `work-folder-${n++}.ts`)
+    writeFileSync(script, [
+      `import { workFolder } from ${JSON.stringify(join(import.meta.dirname, '../lib/runs.ts'))}`,
+      `const { path } = workFolder('runs-work-folder-')`,
+      `console.log(path)`,
+      end === 'throw' ? `throw new Error('the run failed')` : `setInterval(() => {}, 1000)`,
+    ].join('\n'))
+    const child = spawn(process.execPath, ['--experimental-strip-types', '--no-warnings', script], { env: { ...process.env, GINKO_KEEP_WORK: '', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+    let out = ''
+    child.stdout.on('data', (chunk) => { out += chunk })
+    const path = await new Promise<string>((resolve) => child.stdout.once('data', (chunk) => resolve(String(chunk).split('\n')[0]!)))
+    if (end === 'wait') child.kill('SIGTERM')
+    const code = await new Promise<number | null>((resolve) => child.on('close', resolve))
+    expect([existsSync(path), code]).toEqual([kept, end === 'wait' ? 143 : 1])
+    if (kept) expect(out).toContain(`Kept the work folder (GINKO_KEEP_WORK): ${path}`)
+    rmSync(path, { recursive: true, force: true })
+  })
+})

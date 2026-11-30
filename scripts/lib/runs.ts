@@ -8,6 +8,7 @@
 //   child as the leader of its own process group, so one signal stops a child and everything it started. A state file
 //   names the groups and the copy, so the next run cleans up after a run that was killed (`recoverCrashedRun`). The end
 //   of the run, a signal and the time limit stop everything the same way and put the state back.
+// - A work folder (`workFolder`) that goes at the end of the run, also when it fails or is stopped.
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
@@ -138,6 +139,32 @@ export async function waitForCalm({ maxWaitMs = 15 * 60_000, pollMs = 15_000, lo
     told = true
     await sleep(pollMs)
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Work folders
+
+/**
+ * A temporary work folder (`pnpm templates test`, `pnpm check:pack`) that goes when the run ends, however it ends: done,
+ * failed, an uncaught error, or SIGINT/SIGTERM/SIGHUP. A folder left behind holds installed sites (gigabytes), and a few
+ * stopped runs filled the disk. GINKO_KEEP_WORK=1 keeps it for a look and prints where. `remove` ends it early, for a
+ * run that goes on in the same process. A signal exits with its usual code, unless another handler of that signal (a
+ * `startSession`) still has a cleanup of its own to finish and exits itself.
+ */
+export function workFolder(prefix: string, { env = process.env, log = console.log }: { env?: NodeJS.ProcessEnv; log?: (line: string) => void } = {}) {
+  const path = mkdtempSync(join(tmpdir(), prefix))
+  let ended = false
+  const remove = () => {
+    if (ended) return
+    ended = true
+    if (env.GINKO_KEEP_WORK) log(`Kept the work folder (GINKO_KEEP_WORK): ${path}`)
+    else rmSync(path, { recursive: true, force: true })
+  }
+  process.on('exit', remove)
+  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]] as const) {
+    process.once(signal, () => { remove(); if (!process.listenerCount(signal)) process.exit(code) })
+  }
+  return { path, remove }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
