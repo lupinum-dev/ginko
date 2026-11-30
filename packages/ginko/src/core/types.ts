@@ -49,7 +49,12 @@ interface FieldBase {
   group?: Label
 }
 
-export interface TextField extends FieldBase { type: 'text'; max?: number; format?: 'url' | 'email' | 'tel' }
+/**
+ * A short text. `format` checks its form: `url` a web address (http or https), `email`, `tel`, and `link` where a button or
+ * a navigation line leads: a page of the site (`/path`, or the route link `$<brick>.<id>` the Studio stores for a picked
+ * page, which the bundle turns into the page's path), an `#anchor`, a web address, or a `mailto:`/`tel:` link (`isSafeHref`).
+ */
+export interface TextField extends FieldBase { type: 'text'; max?: number; format?: 'url' | 'email' | 'tel' | 'link' }
 export interface LongTextField extends FieldBase { type: 'longtext'; max?: number }
 /**
  * Markdown text (V1.md rule 1), stored as a string; the bundle carries the parsed tree. `profile`

@@ -1141,7 +1141,7 @@ function checkField(path: string, field: Field, siblings: Fields, topLevel: bool
   switch (field.type) {
     case 'text': {
       // Addresses run longer than prose (a Google Maps embed URL is often 600+ characters).
-      const limit = field.format === 'url' ? 2000 : 500
+      const limit = field.format === 'url' || field.format === 'link' ? 2000 : 500
       if (field.max !== undefined && field.max > limit) problems.push(`${path}: max at most ${limit}.`)
       break
     }

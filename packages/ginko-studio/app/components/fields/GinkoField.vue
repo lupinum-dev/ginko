@@ -92,7 +92,7 @@ const slugAddress = computed(() => {
 })
 const max = computed(() => ('max' in props.field && typeof props.field.max === 'number' ? props.field.max : undefined))
 const showCount = computed(() => (props.field.type === 'text' || props.field.type === 'longtext') && max.value !== undefined && text.value.length >= max.value * 0.8)
-const inputType = computed(() => (props.field.type === 'text' && props.field.format ? ({ url: 'url', email: 'email', tel: 'tel' } as const)[props.field.format] : 'text'))
+const inputType = computed(() => (props.field.type === 'text' && props.field.format ? ({ url: 'url', email: 'email', tel: 'tel', link: 'text' } as const)[props.field.format] : 'text'))
 // A choice with up to five options shows radio buttons (GinkoFieldChoice), more a select.
 const radios = computed(() => props.field.type === 'choice' && props.field.options.length <= 5)
 const isGroup = computed(() => ['list', 'rows', 'choices', 'daterange', 'image', 'file'].includes(props.field.type))

@@ -15,6 +15,7 @@ const withContact = serializeSchema({
         email: f.text('E-Mail', { format: 'email', optional: true }),
         phone: f.text('Telefon', { format: 'tel', optional: true }),
         website: f.text('Website', { format: 'url', optional: true }),
+        button: f.text('Ziel', { format: 'link', optional: true }),
       },
     }),
   },
@@ -196,8 +197,25 @@ describe('text formats (SPEC 2.2, 2.3)', () => {
     ['phone', 'anrufen', [['phone', 'FORMAT']]],
     ['phone', '+43 662 123456', []],
     ['phone', '0662/123456', []],
+    // A link target (`format: 'link'`): a relative address leaves the page it is on, so it is refused.
+    ['button', 'dokumentation/ueber-romi', [['button', 'FORMAT']]],
+    ['button', 'javascript:alert(1)', [['button', 'FORMAT']]],
+    ['button', '//example.org', [['button', 'FORMAT']]],
+    ['button', '/', []],
+    ['button', '/#termin', []],
+    ['button', '#termin', []],
+    ['button', '$page.menu', []],
+    ['button', 'https://example.org/termine', []],
+    ['button', 'mailto:hallo@example.org', []],
+    ['button', 'tel:+43662123456', []],
   ] as const)('%s = %s', async (field, value, expected) => {
     expect(pairs((await validate(withContact, 'contact', { [field]: value }, check('create'))).errors)).toEqual(expected)
+  })
+
+  // Wrong behaviour caught: the refusal of a relative link says only "no valid format", and the owner does not learn how to write it.
+  it('says how to write a link target', async () => {
+    const [issue] = (await validate(withContact, 'contact', { button: 'dokumentation/ueber-romi' }, check('create'))).errors
+    expect(issue?.message).toBe('„Ziel“ muss mit / beginnen (eine Seite dieser Website) oder eine Adresse wie https://… sein.')
   })
 })
 
