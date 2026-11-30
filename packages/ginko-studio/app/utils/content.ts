@@ -7,6 +7,7 @@ import type { api } from '#convex/api'
 import type { FunctionReturnType } from 'convex/server'
 import { shownLabel } from './labels'
 import type { Words } from './when'
+import { periodTitle } from './periods'
 
 /** The Studio's words (`useI18n()`: t, format) and the site's currency (`useStudioSite().currency()`), for values shown as text. */
 export type ValueWords = Words & { currency: Currency }
@@ -40,8 +41,8 @@ export function titleOf(brick: Brick, data: Data, locale: Locale): string {
   return typedTitle(brick, data, locale) ?? shownLabel(brick.label, locale)
 }
 
-/** The name the entry's own input gives it (core `entryTitle`, labels for the person); undefined while nothing is typed. */
-export const typedTitle = (brick: Brick, data: Data, locale: Locale): string | undefined => entryTitle(brick, data, locale, (label) => shownLabel(label, locale))
+/** The name the entry's own input gives it (core `entryTitle`, labels for the person; a period by its days); undefined while nothing is typed. */
+export const typedTitle = (brick: Brick, data: Data, locale: Locale): string | undefined => periodTitle(brick, data) ?? entryTitle(brick, data, locale, (label) => shownLabel(label, locale))
 
 /** The publish panel's question about what was typed, new entry or edited: "Wann soll „Herbstfest“ online gehen?". */
 export function publishQuestion(brick: Brick, data: Data, locale: Locale, t: Words['t']): string {

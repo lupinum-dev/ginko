@@ -2,8 +2,8 @@
 <script setup lang="ts">
 import { ChevronDownIcon, ChevronUpIcon, PlusIcon } from '@lucide/vue'
 import { api } from '#convex/api'
-import { entryPeriod, shownUntil, statusOf, treeOf, type EntryStatus } from '@lupinum/ginko/internal'
-import { periodDays, repeatsOf } from '../../../../../utils/periods'
+import { shownUntil, statusOf, treeOf, type EntryStatus } from '@lupinum/ginko/internal'
+import { periodTitle, repeatsOf } from '../../../../../utils/periods'
 import { useFreePeriods } from '../../../../../composables/useFreePeriods'
 import { languageName, listingDetail } from '../../../../../utils/content'
 import { rowView } from '../../../../../utils/rowView'
@@ -67,11 +67,7 @@ const canCreate = computed(() => !!access.value && (access.value.all || !!access
 
 // A repeating collection names each entry by its period ("Woche vom 23. bis 29. Nov."), never by its first day.
 const repeats = computed(() => repeatsOf(brick.value))
-const rowTitle = (row: Row) => {
-  const period = repeats.value && s.schema.value ? entryPeriod(repeats.value, s.schema.value.week, row.dates as Record<string, unknown>) : undefined
-  if (period) return t('period.week', { days: periodDays(period, uiLocale.value, s.today.value) })
-  return row.title ?? (brick.value ? shown(brick.value.label) : '')
-}
+const rowTitle = (row: Row) => (brick.value && periodTitle(brick.value, row.dates as Record<string, unknown>)) || row.title || (brick.value ? shown(brick.value.label) : '')
 // "Neu" offers a free period (the running or the coming one without an entry); with none it says why instead.
 const free = useFreePeriods({ site: () => s.slug.value, schema: () => s.schema.value, key: () => key.value, today: () => s.today.value })
 const noneFree = computed(() => !!free.value && !free.value.length)
