@@ -50,6 +50,18 @@ export function iconLookup(set: IconSetData): (name: string) => IconDrawing | un
 }
 
 /**
+ * The drawing of an icon value as stored (`leaf`, `lucide:leaf`) from the loaded bundles' `icons`, or undefined: a name
+ * with another prefix (`docs:github`) or one no bundle carries has none. A drawing is the same in every language, so any
+ * bundle that has it serves. The site's Nuxt plugin provides this under GINKO_ICONS_KEY.
+ */
+export function bundleIcon(bundles: Iterable<Pick<Bundle, 'icons'> | undefined>, value: string): IconDrawing | undefined {
+  const name = iconName(value)
+  if (name === undefined) return undefined
+  for (const bundle of bundles) if (bundle?.icons && Object.hasOwn(bundle.icons, name)) return bundle.icons[name]
+  return undefined
+}
+
+/**
  * The bundle with the drawings of the icon names its entries use (`format: 'icon'` texts, also in list and rows cells and
  * in the values ahead and holding), each once, under its bare name. A name `drawingOf` does not know is left out (the
  * page draws nothing for it). A bundle that uses none comes back as it is, without an `icons` key.

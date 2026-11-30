@@ -2,13 +2,13 @@
 import { createSSRApp, h } from 'vue'
 import { renderToString } from '@vue/server-renderer'
 import { describe, expect, test } from 'vitest'
-import { GINKO_ICONS_KEY } from '@lupinum/ginko/internal'
+import { bundleIcon, GINKO_ICONS_KEY } from '@lupinum/ginko/internal'
 import GinkoIcon from '../src/runtime/components/GinkoIcon.vue'
 
 const icons: Record<string, { body: string; viewBox: string }> = { leaf: { body: '<path d="M2 22"/>', viewBox: '0 0 24 24' } }
 const render = (name: string | undefined) => {
   const app = createSSRApp({ render: () => h(GinkoIcon, { name }) })
-  app.provide(GINKO_ICONS_KEY, (n: string) => (Object.hasOwn(icons, n) ? icons[n] : undefined))
+  app.provide(GINKO_ICONS_KEY, (value: string) => bundleIcon([{ icons }], value))
   return renderToString(app)
 }
 

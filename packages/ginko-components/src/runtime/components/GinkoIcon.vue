@@ -3,14 +3,12 @@
 // (`Bundle.icons`): inline SVG in the text's colour, hidden from screen readers. An unknown name draws nothing. The body
 // comes from the platform's icon set (or the file site's), never from what an editor typed.
 import { computed, inject } from 'vue'
-import { GINKO_ICONS_KEY, iconName, type IconDrawing } from '@lupinum/ginko/internal'
+// Only the key comes from /internal: the registry copy carries it as a constant, and the site's plugin resolves the value.
+import { GINKO_ICONS_KEY } from '@lupinum/ginko/internal'
 
 const props = defineProps<{ name?: string | null }>()
-const drawingOf = inject<(name: string) => IconDrawing | undefined>(GINKO_ICONS_KEY, () => undefined)
-const drawing = computed(() => {
-  const name = props.name ? iconName(props.name) : undefined
-  return name ? drawingOf(name) : undefined
-})
+const drawingOf = inject<(value: string) => { body: string; viewBox: string } | undefined>(GINKO_ICONS_KEY, () => undefined)
+const drawing = computed(() => (props.name ? drawingOf(props.name) : undefined))
 </script>
 
 <template>

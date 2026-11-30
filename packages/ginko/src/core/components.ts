@@ -19,8 +19,9 @@ export const GINKO_COMPONENTS_KEY = 'ginko:components'
 export const GINKO_TOC_KEY = 'ginko:toc'
 
 /**
- * Provide/inject key of the icon drawings the site's bundles carry (`Bundle.icons`): a function from a bare icon name to
- * its drawing, or undefined. The site's Nuxt plugin provides it; `<GinkoIcon>` and the docs layer's icons read it.
+ * Provide/inject key of the icon drawings the site's bundles carry (`Bundle.icons`): a function from an icon value as
+ * stored (`leaf`, `lucide:leaf`) to its drawing, or undefined (`bundleIcon`). The site's Nuxt plugin provides it;
+ * `<GinkoIcon>` and the docs layer's icons read it. A string key, so an installed copy of `<GinkoIcon>` carries it.
  */
 export const GINKO_ICONS_KEY = 'ginko:icons'
 
