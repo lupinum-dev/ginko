@@ -1402,6 +1402,7 @@
     "thisMissing": "Cette semaine manque encore.",
     "thisOnline": "Cette semaine est en ligne.",
     "thisNotOnline": "Cette semaine est saisie, mais pas encore en ligne.",
+    "thisWaitsYou": "Cette semaine attend votre oui.",
     "nextEntered": "La semaine prochaine est saisie.",
     "nextDraft": "La semaine prochaine est un brouillon.",
     "republishThis": "Republier pour cette semaine",
@@ -1420,17 +1421,13 @@
     "noneFree": "Cette semaine et la semaine prochaine sont déjà saisies. Ouvrez la semaine dans la liste pour la modifier."
   },
   "today": {
-    "verdict": {
-      "none": "Rien ne vous attend aujourd’hui.",
-      "some": "{count, plural, one {Une chose vous attend aujourd’hui.} other {# choses vous attendent aujourd’hui.}}",
-      "due": "À faire :"
-    },
     "loadFailed": "L’état des rubriques n’a pas pu être chargé. Les tâches fonctionnent quand même.",
     "waiting": {
       "label": "Vous attend",
       "more": "{count} de plus",
       "inHistory": "Voir dans Modifications",
-      "open": "Ouvrir"
+      "open": "Ouvrir",
+      "empty": "Rien ne vous attend aujourd’hui."
     },
     "due": {
       "badge": "À faire"
@@ -1440,7 +1437,34 @@
       "label": "Sur le site"
     },
     "nothingOnline": "Rien sur le site pour le moment.",
-    "rejectedNote": "{line} · La réponse a été non, voir plus haut."
+    "rejectedNote": "{line} · La réponse a été non, voir plus haut.",
+    "groups": {
+      "quick": "Modifications rapides",
+      "auto": "Se fait tout seul"
+    },
+    "next": {
+      "title": "À venir",
+      "all": "Tout ce qui est prévu, dans Modifications"
+    },
+    "since": {
+      "title": "Depuis hier",
+      "empty": "Rien ne s’est passé depuis hier.",
+      "all": "Toutes les modifications"
+    },
+    "stopped": {
+      "by": "Planifié par {who}. Le site est comme avant.",
+      "byYou": "Planifié par vous. Le site est comme avant."
+    },
+    "rejectedBy": "{who} a dit non : « {reason} »",
+    "dueRow": "{area} : {status}",
+    "drafts": {
+      "line": "De vous, pas encore en ligne : {parts}",
+      "lineAll": "Pas encore en ligne : {parts}",
+      "drafts": "{count, plural, one {# brouillon} other {# brouillons}}",
+      "changes": "{count, plural, one {# modification non publiée} other {# modifications non publiées}}",
+      "show": "Afficher",
+      "hide": "Masquer"
+    }
   },
   "connect": {
     "title": "Connecter un site web",

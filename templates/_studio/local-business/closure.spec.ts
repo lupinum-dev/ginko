@@ -3,7 +3,7 @@
 // lists it among the closures ahead. The closure is cancelled at the end, so the other specs of the run see the usual
 // hours. Run by `pnpm templates test local-business --platform`.
 import { expect, test } from '@playwright/test'
-import { job, studio } from '../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask } from '../../../scripts/templates/e2e/studio.ts'
 
 // The practice's names for this job come from "closure": { task, path } in jobs.json: the label of the hours brick's
 // closure task and a page that lists the closures ahead (HoursTable).
@@ -16,7 +16,7 @@ test('the owner enters a closure with a reason, and the contact page lists it', 
   // Next week: inside the 90 days the site announces, and never today, so the today line of the other specs stays.
   const [from, until] = [day(8), day(10)]
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: CLOSURE.task, exact: true }).click()
+  await todayTask(page, CLOSURE.task).click()
   const sheet = page.getByRole('dialog')
   await sheet.locator('#sheet-starts-on').fill(from)
   await sheet.locator('#sheet-until').fill(until)

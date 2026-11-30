@@ -137,6 +137,12 @@ export async function openQuick(page: Page) {
   await page.getByRole('heading', { level: 2 }).first().waitFor()
 }
 
+/**
+ * A task button of a card on Today, in the group "Schnell ändern": a due row of "Wartet auf dich" repeats the card's first
+ * task with the same label, so a page-wide match would find two.
+ */
+export const todayTask = (page: Page, name: string) => page.getByRole('region', { name: 'Schnell ändern', exact: true }).getByRole('button', { name, exact: true })
+
 /** A small valid PNG; `shade` makes its bytes (and so its hash) differ from other photos. */
 /**
  * "Veröffentlichen …" then "Jetzt" in Alles bearbeiten (SPEC 15): typed input is saved on the way and goes online with

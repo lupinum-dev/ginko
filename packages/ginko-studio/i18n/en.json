@@ -1402,6 +1402,7 @@
     "thisMissing": "This week is still missing.",
     "thisOnline": "This week is online.",
     "thisNotOnline": "This week is entered, but not online yet.",
+    "thisWaitsYou": "This week waits for your yes.",
     "nextEntered": "Next week is entered.",
     "nextDraft": "Next week is a draft.",
     "republishThis": "Publish for this week again",
@@ -1420,17 +1421,13 @@
     "noneFree": "This week and next week are already entered. Open the week in the list to change it."
   },
   "today": {
-    "verdict": {
-      "none": "Nothing needs you today.",
-      "some": "{count, plural, one {One thing needs you today.} other {# things need you today.}}",
-      "due": "Due:"
-    },
     "loadFailed": "The state of the areas could not be loaded. The tasks still work.",
     "waiting": {
       "label": "Waiting for you",
       "more": "{count} more",
       "inHistory": "See in Changes",
-      "open": "Open"
+      "open": "Open",
+      "empty": "Nothing needs you today."
     },
     "due": {
       "badge": "Due"
@@ -1440,7 +1437,34 @@
       "label": "On the website"
     },
     "nothingOnline": "Nothing on the website right now.",
-    "rejectedNote": "{line} · The answer was no, see above."
+    "rejectedNote": "{line} · The answer was no, see above.",
+    "groups": {
+      "quick": "Quick changes",
+      "auto": "Happens by itself"
+    },
+    "next": {
+      "title": "Next",
+      "all": "Everything planned, under Changes"
+    },
+    "since": {
+      "title": "Since yesterday",
+      "empty": "Nothing has happened since yesterday.",
+      "all": "All changes"
+    },
+    "stopped": {
+      "by": "Planned by {who}. The website is as before.",
+      "byYou": "Planned by you. The website is as before."
+    },
+    "rejectedBy": "{who} said no: “{reason}”",
+    "dueRow": "{area}: {status}",
+    "drafts": {
+      "line": "Yours, not online yet: {parts}",
+      "lineAll": "Not online yet: {parts}",
+      "drafts": "{count, plural, one {# draft} other {# drafts}}",
+      "changes": "{count, plural, one {# unpublished change} other {# unpublished changes}}",
+      "show": "Show",
+      "hide": "Hide"
+    }
   },
   "connect": {
     "title": "Connect a website",

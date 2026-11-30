@@ -2,7 +2,7 @@
 // a price", sets the price per month and per year, and the pricing page shows both on that plan, also in its
 // Product JSON-LD. Not synced into a template; run by `pnpm templates test <name> --platform`.
 import { expect, test } from '@playwright/test'
-import { job, studio } from '../../../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask } from '../../../../../scripts/templates/e2e/studio.ts'
 
 // The template's names for this job come from "planPrice": { task, plan, monthly, yearly, shownMonthly, shownYearly,
 // path } in templates/_studio/<template>/jobs.json: the label of the pricing brick's price task, the plan's name in the
@@ -18,7 +18,7 @@ test('the owner changes the prices of a plan, and the pricing page shows both', 
   await expect(card(page).locator('[data-monthly]')).not.toHaveText(PRICE.shownMonthly)
 
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: PRICE.task, exact: true }).click()
+  await todayTask(page, PRICE.task).click()
   // The task first asks which plan.
   await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${PRICE.plan}`) }).click()
   const sheet = page.getByRole('dialog')

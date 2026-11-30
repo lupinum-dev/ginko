@@ -4,7 +4,9 @@
      Steps only where the server allows them: a dated start offers the editor's own steps (DatedNotices, one change), a
      planned publish "Tag ändern" (the publish panel's date field) and "Plan aufheben"; an end or a leave none (ruling 8).
      Every row the person may open (`open`, the entry page's own check) has the quiet link "Eintrag öffnen ↗"; without it
-     the row is information only (F4). The query has no clock: a row whose day has passed is left out here. -->
+     the row is information only (F4). The query has no clock: a row whose day has passed is left out here.
+     On Today ("Als Nächstes", slice 5) it has its own heading (`title`, an h3 without the lede) and shows the first
+     `limit` rows; the page links to Changes for the rest. -->
 <script setup lang="ts">
 import { api } from '#convex/api'
 import { labelOf, todayIn, type Schema } from '@lupinum/ginko/internal'
@@ -25,6 +27,9 @@ const props = defineProps<{
   mine?: boolean
   brick?: string
   entry?: string
+  /** Today: the heading (an h3 under "Passiert von selbst", no lede) and the number of rows; no "Alle {n} zeigen". */
+  title?: string
+  limit?: number
 }>()
 const { t, format, locale } = useI18n()
 const ops = useOps(computed(() => props.site))
@@ -41,7 +46,7 @@ const all = ref(false)
 const emit = defineEmits<{ empty: [empty: boolean | undefined] }>()
 /** For the page (F9): true when the group has no rows, undefined while the read loads. */
 watch(() => (planned.error.value ? false : planned.data.value === undefined ? undefined : rows.value.length === 0), (v) => emit('empty', v), { immediate: true })
-const shown = computed(() => (all.value ? rows.value : rows.value.slice(0, SHOWN)))
+const shown = computed(() => (all.value ? rows.value : rows.value.slice(0, props.limit ?? SHOWN)))
 
 const main = () => props.schema.locales[0]!
 const brickOf = (key: string): Brick | undefined => (Object.hasOwn(props.schema.bricks, key) ? props.schema.bricks[key] as Brick : undefined)
@@ -97,8 +102,9 @@ const cancelPlan = (r: Row) => run(r.key, () => ops.unpublishEntry(r.entry, r.li
 </script>
 
 <template>
-  <section class="grid gap-3" aria-labelledby="changes-planned">
-    <div class="grid gap-0.5">
+  <section class="grid gap-3" :aria-labelledby="title ? 'today-next' : 'changes-planned'">
+    <h3 v-if="title" id="today-next" class="text-sm font-semibold">{{ title }}</h3>
+    <div v-else class="grid gap-0.5">
       <h2 id="changes-planned" class="text-base font-semibold">{{ t('changes.planned.title') }}</h2>
       <p class="text-[13px] text-muted-foreground">{{ rows.length ? t('changes.count', { count: rows.length, text: t('changes.planned.lede') }) : t('changes.planned.lede') }}</p>
     </div>
@@ -143,7 +149,7 @@ const cancelPlan = (r: Row) => run(r.key, () => ops.unpublishEntry(r.entry, r.li
         </div>
       </li>
     </ol>
-    <div v-if="rows.length > SHOWN && !all"><Button type="button" variant="outline" size="sm" @click="all = true">{{ t('changes.planned.showAll', { n: rows.length }) }}</Button></div>
-    <p v-if="planned.data.value?.capped" class="text-[13px] text-muted-foreground">{{ t('changes.planned.capped', { n: planned.data.value.cap }) }}</p>
+    <div v-if="limit === undefined && rows.length > SHOWN && !all"><Button type="button" variant="outline" size="sm" @click="all = true">{{ t('changes.planned.showAll', { n: rows.length }) }}</Button></div>
+    <p v-if="limit === undefined && planned.data.value?.capped" class="text-[13px] text-muted-foreground">{{ t('changes.planned.capped', { n: planned.data.value.cap }) }}</p>
   </section>
 </template>

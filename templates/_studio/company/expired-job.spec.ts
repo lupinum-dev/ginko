@@ -4,7 +4,7 @@
 // job too, so its absence means something. Both jobs are removed at the end. Not synced into a template; run by
 // `pnpm templates test <name> --platform`.
 import { expect, test, type Page } from '@playwright/test'
-import { job, studio } from '../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask } from '../../../scripts/templates/e2e/studio.ts'
 
 // The template's names for this job come from "job": { task, path } in templates/_studio/<template>/jobs.json:
 // the label of the jobs brick's create task and the jobs list's address.
@@ -14,7 +14,7 @@ const DAY = 86_400_000
 /** Posts a job in the Studio and returns the text of the confirmation the Studio shows after the save. */
 async function postJob(page: Page, title: string, lastDay: string) {
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: JOB.task, exact: true }).click()
+  await todayTask(page, JOB.task).click()
   const sheet = page.getByRole('dialog')
   await sheet.getByLabel('Titel', { exact: true }).fill(title)
   await sheet.getByLabel(/^Kurzbeschreibung/).fill('Install and service pumps on site.')

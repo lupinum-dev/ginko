@@ -1402,6 +1402,7 @@
     "thisMissing": "Aún falta esta semana.",
     "thisOnline": "Esta semana está en la web.",
     "thisNotOnline": "Esta semana está registrada, pero aún no está en la web.",
+    "thisWaitsYou": "Esta semana espera tu sí.",
     "nextEntered": "La próxima semana ya está registrada.",
     "nextDraft": "La próxima semana es un borrador.",
     "republishThis": "Volver a publicar para esta semana",
@@ -1420,17 +1421,13 @@
     "noneFree": "Esta semana y la próxima ya están registradas. Abre la semana en la lista para cambiarla."
   },
   "today": {
-    "verdict": {
-      "none": "Hoy nada te necesita.",
-      "some": "{count, plural, one {Hoy te espera una cosa.} other {Hoy te esperan # cosas.}}",
-      "due": "Pendiente:"
-    },
     "loadFailed": "No se pudo cargar el estado de las áreas. Las tareas siguen funcionando.",
     "waiting": {
       "label": "Te espera",
       "more": "{count} más",
       "inHistory": "Ver en Cambios",
-      "open": "Abrir"
+      "open": "Abrir",
+      "empty": "Hoy nada te necesita."
     },
     "due": {
       "badge": "Pendiente"
@@ -1440,7 +1437,34 @@
       "label": "En el sitio web"
     },
     "nothingOnline": "Ahora no hay nada en el sitio web.",
-    "rejectedNote": "{line} · La respuesta fue no, ver arriba."
+    "rejectedNote": "{line} · La respuesta fue no, ver arriba.",
+    "groups": {
+      "quick": "Cambios rápidos",
+      "auto": "Pasa por sí solo"
+    },
+    "next": {
+      "title": "A continuación",
+      "all": "Todo lo planificado, en Cambios"
+    },
+    "since": {
+      "title": "Desde ayer",
+      "empty": "No ha pasado nada desde ayer.",
+      "all": "Todos los cambios"
+    },
+    "stopped": {
+      "by": "Planificado por {who}. El sitio web sigue como antes.",
+      "byYou": "Planificado por ti. El sitio web sigue como antes."
+    },
+    "rejectedBy": "{who} dijo que no: “{reason}”",
+    "dueRow": "{area}: {status}",
+    "drafts": {
+      "line": "Tuyo, aún no en línea: {parts}",
+      "lineAll": "Aún no en línea: {parts}",
+      "drafts": "{count, plural, one {# borrador} other {# borradores}}",
+      "changes": "{count, plural, one {# cambio sin publicar} other {# cambios sin publicar}}",
+      "show": "Mostrar",
+      "hide": "Ocultar"
+    }
   },
   "connect": {
     "title": "Conectar una web",

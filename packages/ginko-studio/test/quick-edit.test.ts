@@ -58,12 +58,15 @@ vi.stubGlobal('useConvexAuth', () => ({ user: ref({ id: 'u1' }) }))
 /** The person's own proposals (proposals.mine). */
 let own: unknown = { open: [], rejected: [] }
 vi.stubGlobal('useKeptEntry', (_id: unknown, live: () => unknown) => ({ entry: computed(live), removed: ref(false) }))
+/** Reads that answer with nothing waiting, so "Wartet auf dich" has every source (it waits for all of them). */
+const settled: Record<string, unknown> = { 'sites.today': [], 'entries.stoppedPlans': [], 'proposals.count': 0 }
 // The page's live reads: the listed entries, and the one entry a sheet opens on.
 vi.stubGlobal('useConvexQuery', (fn: unknown, args: unknown) => ({
-  data: String(fn) === 'entries.ofBricks' ? ref(listed) : String(fn) === 'proposals.mine' ? ref(own) : computed(() => {
+  data: String(fn) === 'entries.ofBricks' ? ref(listed) : String(fn) === 'proposals.mine' ? ref(own) : String(fn) in settled ? ref(settled[String(fn)]) : computed(() => {
     const a = typeof args === 'function' ? args() : args
     return String(fn) === 'entries.get' && a !== 'skip' ? listed.find((e) => (e as { _id: string })._id === (a as { entry: string }).entry) : undefined
   }),
+  error: ref(undefined),
 }))
 // No entry points at these: "Entfernen" removes at once.
 vi.stubGlobal('useConvex', () => ({ query: async () => [] }))
@@ -354,8 +357,9 @@ describe('own proposals on Schnell ändern', () => {
 })
 
 // Wrong behaviour caught: on a drafts collection that also expires its entries, a draft sat in the list of what is
-// on the website, and nothing on Heute offered to publish it (or, for staff, showed someone else's draft).
-test('a drafts collection lists its drafts apart from what is on the website, staff only their own', async () => {
+// on the website, and nothing on Heute offered to publish it (or, for staff, showed someone else's draft); or an owner
+// lost the drafts others prepared.
+test('a drafts collection keeps its drafts out of the card; the drafts line lists them, staff only their own', async () => {
   const withDrafts = serializeSchema(defineSite({
     site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
     pages: { home: { de: '/' } },
@@ -380,15 +384,22 @@ test('a drafts collection lists its drafts apart from what is on the website, st
     const page = () => mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(QuickPage) }) }), {
       global: { stubs: { TaskSheet: true, PickSheet: true, I18nT: true, NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
     })
+    /** The card's rows, the drafts line, and the rows under it once opened. */
+    const seen = async (wrapper: ReturnType<typeof page>) => {
+      const card = wrapper.get('section[aria-labelledby="b-notices"]').findAll('li').map((li) => li.text())
+      const line = wrapper.get('[data-test="own-drafts"]')
+      await line.get('button').trigger('click')
+      return [card, line.get('p').text(), wrapper.findAll('[data-test="today-drafts"] li').map((li) => li.text())]
+    }
     const staff = page()
     await flushPromises()
-    expect(staff.get('section[aria-labelledby="b-notices"]').findAll('li').map((li) => li.text())).toEqual(['Onlinebis 20.10.2026', 'Mein EntwurfEntwurf seit Mi., 14. Okt., 09:00Veröffentlichen'])
+    expect(await seen(staff)).toEqual([['Onlinebis 20.10.2026'], 'Von dir, noch nicht online: 1 Entwurf', ['Mein EntwurfEntwurf seit Mi., 14. Okt., 09:00Veröffentlichen']])
     staff.unmount()
 
     manager = true
     const owner = page()
     await flushPromises()
-    expect(owner.findAll('[data-test="today-drafts"] li span.font-medium').map((el) => el.text())).toEqual(['Mein Entwurf', 'Fremder Entwurf'])
+    expect(await seen(owner)).toEqual([['Onlinebis 20.10.2026'], 'Noch nicht online: 2 Entwürfe', ['Mein EntwurfEntwurf seit Mi., 14. Okt., 09:00Veröffentlichen', 'Fremder EntwurfEntwurf seit Mi., 14. Okt., 09:00Veröffentlichen']])
     owner.unmount()
   } finally {
     manager = false

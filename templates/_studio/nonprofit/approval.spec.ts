@@ -5,7 +5,7 @@
 // (scripts/templates/e2e/studio-setup.ts, TEMPLATE_AUTH_STAFF); the admin's is the manager. Not synced into a template;
 // run by `pnpm templates test nonprofit --platform`.
 import { expect, test } from '@playwright/test'
-import { job, studio } from '../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask } from '../../../scripts/templates/e2e/studio.ts'
 
 // The template's names come from "approval": { task, path } in templates/_studio/nonprofit/jobs.json: the label of the
 // posts brick's create task (the right the volunteer got) and the news list's address.
@@ -21,7 +21,7 @@ test('a volunteer sends a news post for review, and it is online only after a ma
   }
 
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: APPROVAL.task, exact: true }).click()
+  await todayTask(page, APPROVAL.task).click()
   const sheet = page.getByRole('dialog')
   await sheet.getByLabel('Titel', { exact: true }).fill(title)
   const date = sheet.getByLabel(/^Datum/)

@@ -11,10 +11,10 @@ import { useLocalDraftRows } from './useLocalDraftRows'
 import { useTextOf } from './useTextOf'
 import { displayValue, formatDay, taskRef, titleOf, type Task } from '../utils/content'
 import { shownLabel } from '../utils/labels'
-import { pressable, rowFlags, taskSplit, valuesToday, verdictCount, waitingOf, type OwnRow, type Split } from '../utils/today'
+import { pressable, rowFlags, taskSplit, todayDrafts, valuesToday, waitingOf, type OwnRow, type Split } from '../utils/today'
 import { liftOf, todayLine } from '../utils/datedLines'
 import { whenFull } from '../utils/when'
-import { entryIn, repeatsOf } from '../utils/periods'
+import { entryIn, periodOfTask, repeatsOf } from '../utils/periods'
 
 export interface Section {
   key: string
@@ -137,6 +137,11 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     get main() { return s.main.value },
     get bricks() { return openable.value },
     taskOf: createTaskOf,
+    periodTaskOf: (key, start) => {
+      const sec = sections.value.find((x) => x.key === key)
+      const repeats = sec && repeatsOf(sec.brick)
+      return repeats ? sec.tasks.find((t) => t.kind === 'period' && periodOfTask(s.schema.value!, repeats, t, s.today.value).start === start) : undefined
+    },
   })
 
   /**
@@ -278,9 +283,11 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
       // sites.today leaves out a brick that has no line and is not due: once it has answered, no row means not due.
       if (!schema || statusRead.data.value === undefined || shownRead.data.value === undefined) return undefined
       const entryOf = (period: { start: string; end: string }) => entryIn(schema, repeats, entriesOf(sec.key), period)
-      // This week: online, or entered as a draft (planned or not) that is not online yet (P-9).
+      // This week: online, or entered as a draft (planned or not) that is not online yet (P-9); for an owner or admin, a
+      // draft that someone else asked to publish waits for their yes (slice 5, F1: it is not due then).
       const now = entryOf(runningPeriod(repeats, schema.week, s.today.value))
-      const parts = [t(!now ? 'period.thisMissing' : now.state === 'draft' ? 'period.thisNotOnline' : 'period.thisOnline')]
+      const waitsForYou = s.isManager.value && !!now?.requests?.some((r) => !r.mine)
+      const parts = [t(!now ? 'period.thisMissing' : now.state !== 'draft' ? 'period.thisOnline' : waitsForYou ? 'period.thisWaitsYou' : 'period.thisNotOnline')]
       // Next week: entered when it is online or planned to go online by its first day; else a draft (P-9).
       const next = nextPeriod(repeats, schema.week, s.today.value)
       const coming = entryOf(next)
@@ -324,7 +331,7 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
   /** The task a rejected proposal was made with, when the person still holds it. */
   const fixTask = (key: string, p: OwnRow) => (p.entry ? sections.value.find((x) => x.key === key)?.tasks.find((t) => taskRef(key, t) === p.task) : undefined)
 
-  // The verdict waits for every source: it never says "nothing" before all have loaded. Unsaved input needs the
+  // "Wartet auf dich" waits for every source: it never says "nothing" before all have loaded. Unsaved input needs the
   // browser and the signed-in person.
   const auth = useConvexAuth()
   const mounted = ref(false)
@@ -357,9 +364,9 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     }]
   })))
 
-  /** The areas that need doing, schema order: "Fällig:" links in the verdict. */
+  /** The areas that need doing, schema order: rows of "Wartet auf dich". */
   const dueKeys = computed(() => sections.value.filter((sec) => views.value[sec.key]!.due).map((sec) => sec.key))
-  // Planned changes that did not go live stay a week; Convex does not re-run the query as time passes, so the cut is here.
+  // A plan that did not go online stays until someone acts on it (publishes, plans again, removes the entry): no age cut.
   const waiting = computed(() => {
     const keyed = (list: readonly OwnRow[] | undefined) => (list ?? []).flatMap((p) => {
       const sec = sections.value.find((x) => ofSection(x.key)(p))
@@ -371,11 +378,14 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
       rejected: keyed(ownRead.data.value?.rejected).map((r) => ({ ...r, fix: fixTask(r.key, r.p) })),
       unsaved: localRows.value,
       stopped: stoppedRead.data.value,
+      due: dueKeys.value,
     })
   })
-
-  /** The verdict line once every source is in: how many things wait, and the due areas. */
-  const verdict = computed(() => (ready.value && !loadError.value ? { count: verdictCount(waiting.value, dueKeys.value), due: dueKeys.value } : undefined))
+  /** The drafts line (row 6): per area on Today, in its order, the drafts and unpublished changes TodayDrafts lists. */
+  const drafts = computed(() => sections.value.flatMap((sec) => {
+    const rows = todayDrafts(entriesOf(sec.key), askedToPublish.value, s.isManager.value)
+    return rows.length ? [{ key: sec.key, rows }] : []
+  }))
 
   return {
     isTimed, withTasks, shownBricks, shownRead, entriesOf, singleOf,
@@ -383,6 +393,6 @@ export function useTodayAreas(s: Awaited<ReturnType<typeof useSiteData>>) {
     statusRead, stateOf, isDue, sectionStatus, reviewRead,
     ownRead, ownOf, ownLine, ownWhen, fixTask, askedToPublish,
     openable, createTaskOf, localRows,
-    waiting, dueKeys, ready, loadError, verdict,
+    waiting, dueKeys, drafts, ready, loadError,
   }
 }

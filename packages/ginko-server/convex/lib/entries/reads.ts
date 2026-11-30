@@ -9,6 +9,7 @@ import type { QueryCtx } from '../../_generated/server'
 import { actorFor, createdBy, entryOf, fail, removeWith, type Actor } from '../access'
 import { fieldLabelAt, refIdsIn, type Data } from '../content'
 import { historyText } from '../history'
+import { labeler } from '../names'
 import { DEFAULT_LOCALE } from '../i18n'
 import { pendingBySite, pendingOf } from '../pending'
 import { DELETED_KEPT, overflowingTrash } from '../lifecycle'
@@ -220,9 +221,11 @@ export async function ofBricksHandler(ctx: QueryCtx, args: ObjectType<typeof ofB
       const holding = await heldToday(ctx, actor, schema, row, dated.get(row._id) ?? [], today)
       const entry = holding.length ? { ...base, holding } : base
       // A draft says since when it exists and whether the person made it: Heute lists a person's own drafts (staff see no others).
-      // Its waiting requests too: a draft whose publish waits for this person's yes leads to the request (F2).
-      const asks = row.state === 'draft' ? requests.get(row._id)?.map((p) => rowRequest(p, viewerOf(actor))) : undefined
-      out.push(row.state === 'draft' ? { ...entry, since: row._creationTime, ...(createdBy(actor, row) ? { own: true } : {}), ...(asks?.length ? { requests: asks } : {}) } : entry)
+      // Its waiting requests too, and those of unpublished changes: a draft or a change whose publish waits for this
+      // person's yes leads to the request (F2), and Today leaves it out of the drafts line (slice 5, F1).
+      const asks = row.state === 'draft' || pending ? requests.get(row._id)?.map((p) => rowRequest(p, viewerOf(actor))) : undefined
+      const asked = asks?.length ? { requests: asks } : {}
+      out.push(row.state === 'draft' ? { ...entry, since: row._creationTime, ...(createdBy(actor, row) ? { own: true } : {}), ...asked } : { ...entry, ...asked })
     }
   }
   return out
@@ -249,12 +252,15 @@ export async function stoppedPlansHandler(ctx: QueryCtx, args: ObjectType<typeof
     ? ctx.db.query('entries').withIndex('by_site_stopped_by', (q) => q.eq('site', actor.site._id).eq('stopped.by', actor.user.id).gt('stopped.at', 0))
     : ctx.db.query('entries').withIndex('by_site_stopped', (q) => q.eq('site', actor.site._id).gt('stopped.at', 0))
   const rows = await query.filter((q) => q.eq(q.field('deletedAt'), undefined)).order('desc').take(50)
-  const plans = rows.flatMap((row) => {
+  // Who planned it (Today's third line), as the reader may see the person.
+  const names = await labeler(ctx, actor)
+  const plans = []
+  for (const row of rows) {
     const stopped = row.stopped
-    if (!stopped) return []
+    if (!stopped) continue
     const { title, cause } = stoppedLines(schema, { brick: row.brick, stopped, title: labelOf(schema, row.brick, row.data as Data) })
-    return [{ entry: row._id, brick: row.brick, at: stopped.at, mine: stopped.by === actor.user.id, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) }]
-  })
+    plans.push({ entry: row._id, brick: row.brick, at: stopped.at, mine: stopped.by === actor.user.id, by: stopped.by ? await names.who(stopped.by) : null, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) })
+  }
   const dated = await (actor.role === 'staff'
     ? ctx.db.query('datedChanges').withIndex('by_site_by_stopped', (q) => q.eq('site', actor.site._id).eq('by', actor.user.id).gt('stopped.at', 0))
     : ctx.db.query('datedChanges').withIndex('by_site_stopped', (q) => q.eq('site', actor.site._id).gt('stopped.at', 0))).order('desc').take(50)
@@ -263,7 +269,7 @@ export async function stoppedPlansHandler(ctx: QueryCtx, args: ObjectType<typeof
     const entry = await ctx.db.get(row.entry)
     if (!entry || !row.stopped) continue
     const { title, cause } = stoppedChangeLines(schema, { brick: row.brick, title: labelOf(schema, row.brick, entry.data as Data), day: row.stopped.at, fields: Object.keys(row.fields), reason: row.stopped.reason })
-    changes.push({ entry: entry._id, brick: row.brick, at: row.stopped.at, mine: row.by === actor.user.id, change: { id: row._id, from: row.from }, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) })
+    changes.push({ entry: entry._id, brick: row.brick, at: row.stopped.at, mine: row.by === actor.user.id, by: row.by ? await names.who(row.by) : null, change: { id: row._id, from: row.from }, title, titleText: historyText(title, DEFAULT_LOCALE, schema), cause, causeText: historyText(cause, DEFAULT_LOCALE, schema) })
   }
   return [...plans, ...changes].sort((a, b) => b.at - a.at).slice(0, 50)
 }

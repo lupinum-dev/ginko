@@ -53,6 +53,7 @@ const calls: Call[] = [
   { fn: 'changes.list', kind: 'query', args: (site, f) => ({ site, paginationOpts: firstPage, entry: f.entry }) },
   { fn: 'changes.list#nofilter', kind: 'query', args: (site) => ({ site, paginationOpts: firstPage }) },
   { fn: 'changes.get', kind: 'query', args: (site, f) => ({ site, change: f.change }) },
+  { fn: 'changes.recent', kind: 'query', args: (site) => ({ site, since: 0, limit: 5 }) },
   { fn: 'agent.createKey', kind: 'mutation', args: (site) => ({ site, label: 'x' }) },
   { fn: 'agent.keys', kind: 'query', args: (site) => ({ site }) },
   { fn: 'agent.revokeKey', kind: 'mutation', args: (site, f) => ({ site, key: f.agentKey.id }) },

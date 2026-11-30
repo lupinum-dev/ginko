@@ -2,7 +2,7 @@
 import { addDays, todayIn } from '@lupinum/ginko/internal'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { STATE } from './global-setup'
-import { codeFor, onlinePrice, openQuick, resetContent, serverDir } from './local'
+import { codeFor, onlinePrice, openQuick, resetContent, serverDir, todayTask } from './local'
 
 const today = () => todayIn('Europe/Vienna')
 const asOwner = { storageState: STATE.owner }
@@ -165,7 +165,7 @@ test.describe('Wirtin', () => {
 
   test('3. this week\'s lunch starts from last week, and a changed dish asks for its allergens', async ({ page }) => {
     await openQuick(page)
-    await page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
+    await todayTask(page, 'Mittagsmenü dieser Woche').click()
     const sheet = page.getByRole('dialog')
     // The period task names its week by its days and never asks for it.
     await expect(sheet.locator('[data-test="period-line"]')).toHaveText(/^Woche vom /)
@@ -311,6 +311,32 @@ test.describe('Wirtin', () => {
     const [sheetBox, removeBox] = await Promise.all([sheet.boundingBox(), remove.boundingBox()])
     expect(removeBox!.x + removeBox!.width).toBeLessThanOrEqual(sheetBox!.x + sheetBox!.width)
     expect(await row.locator('h3').evaluate((title) => title.scrollWidth > title.clientWidth)).toBe(true)
+  })
+
+  // Slice 5, judged by 3. Wrong behaviour caught: a plan can only be cancelled in Changes or in the entry, so Today shows
+  // "Als Nächstes" without a way to stop it; or "Plan aufheben" puts the notice online instead of keeping it a draft.
+  test('31. a plan is cancelled from Today in two steps: open Today, "Plan aufheben"; it stays a draft', async ({ page }) => {
+    const text = 'Neue Mittagskarte ab Montag'
+    await openQuick(page)
+    await todayTask(page, 'Hinweis hinzufügen').click()
+    const sheet = page.getByRole('dialog')
+    await sheet.getByLabel('Text').fill(text)
+    await sheet.getByRole('button', { name: 'Später veröffentlichen', exact: true }).click()
+    await sheet.getByLabel('Datum und Uhrzeit', { exact: true }).fill(`${addDays(today(), 2)}T12:00`)
+    await sheet.getByRole('button', { name: 'Planen', exact: true }).click()
+    await expect(sheet).toHaveCount(0)
+
+    // Step 1: Today. Step 2: "Plan aufheben" in the plan's row of "Als Nächstes".
+    await openQuick(page)
+    const next = page.getByRole('region', { name: 'Als Nächstes', exact: true })
+    const row = next.locator('li[data-planned]').filter({ hasText: text })
+    await expect(row).toContainText('geht online')
+    await row.getByRole('button', { name: 'Plan aufheben', exact: true }).click()
+    await expect(row).toHaveCount(0)
+    // Still a draft: the drafts line counts it, and the site never showed it.
+    await expect(page.locator('[data-test=own-drafts] p')).toHaveText('Noch nicht online: 1 Entwurf')
+    await page.goto(SITE)
+    await expect(page.getByText(text, { exact: true })).toHaveCount(0)
   })
 })
 
@@ -712,7 +738,7 @@ test.describe('Anmelden und Einladung', () => {
       await expect(page.getByRole('button', { name: 'Preis ändern' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Heute geschlossen' })).toHaveCount(0)
       // The lunch week waits for a yes: the press sends it to the owners instead of putting it online.
-      await page.getByRole('button', { name: 'Mittagsmenü dieser Woche' }).click()
+      await todayTask(page, 'Mittagsmenü dieser Woche').click()
       const sheet = page.getByRole('dialog')
       const tuesday = sheet.locator('li', { has: page.getByRole('heading', { name: 'Dienstag' }) })
       await tuesday.getByLabel('Gericht').fill('Rindsgulasch mit Semmelknödel')

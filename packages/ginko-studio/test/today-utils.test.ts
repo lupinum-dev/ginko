@@ -1,10 +1,10 @@
 // Today's pure rules (utils/today.ts) on the restaurant: each task of a card as a button or in "⋯", and
-// what "Wartet auf dich" lists and the verdict counts.
+// what "Wartet auf dich" lists, in its order.
 import { expect, test } from 'vitest'
 import { ordered, serializeSchema } from '@lupinum/ginko/internal'
 import restaurant from '../../../sites/restaurant/ginko.config.ts'
 import type { CollectionBrick } from '@lupinum/ginko'
-import { pressable, rowFlags, taskSplit, valuesToday, verdictCount, waitingOf, type LocalDraftRow, type OwnRow, type StoppedRow } from '../app/utils/today'
+import { pressable, rowFlags, taskSplit, valuesToday, waitingOf, type LocalDraftRow, type OwnRow, type StoppedRow } from '../app/utils/today'
 
 const schema = serializeSchema(restaurant)
 const de = (label: unknown) => (typeof label === 'string' ? label : (label as { de: string }).de)
@@ -52,23 +52,21 @@ const draft = (key: string) => ({ key, text: key, label: key, name: key, area: '
 const NOW = Date.UTC(2026, 9, 20, 12)
 const DAY = 86_400_000
 
-// Wrong behaviour caught: a rejected proposal ranks under a draft, staff see "Prüfen", or the verdict counts a stopped
-// plan (information) or each waiting review instead of one tile.
-test.each<[string, Parameters<typeof waitingOf>[0], string[], string[], number]>([
-  // A stopped plan (D104) stays however old it is and is not counted.
-  ['rank: rejected (newest first), review, unsaved, stopped (newest first)', {
+// Wrong behaviour caught: the rows of "Wartet auf dich" come in another order than slice 5 fixes (a stopped plan, then
+// the requests to decide, a no, unsaved input, the due areas), staff see "Prüfen", or an old stopped plan drops out.
+test.each<[string, Parameters<typeof waitingOf>[0], string[]]>([
+  // A stopped plan (D104) stays however old it is.
+  ['rank: stopped (newest first), review, rejected (newest first), unsaved, due', {
     manager: true, review: 4,
     rejected: [{ key: 'lunch', p: own('r-old', { decidedAt: NOW - 2 * DAY }) }, { key: 'lunch', p: own('r-new', { decidedAt: NOW - DAY }) }],
     unsaved: [draft('e1'), draft('e2')],
     stopped: [stopped('s-old', NOW - 30 * DAY), stopped('s-new', NOW - DAY)],
-  }, [], ['rejected r-new', 'rejected r-old', 'review 4', 'unsaved e1', 'unsaved e2', 'stopped s-new', 'stopped s-old'], 5],
-  ['staff with a count get no review tile', { manager: false, review: 3, rejected: [], unsaved: [] }, [], [], 0],
-  ['a manager with nothing to review gets none', { manager: true, review: 0, rejected: [], unsaved: [] }, [], [], 0],
-  ['due areas count once each', { manager: true, review: 2, rejected: [], unsaved: [] }, ['hours', 'lunch'], ['review 2'], 3],
-])('%s', (_name, input, due, items, count) => {
-  const waiting = waitingOf(input)
-  expect(waiting.map((x) => `${x.kind} ${x.kind === 'review' ? x.count : x.kind === 'unsaved' ? x.row.key : x.kind === 'stopped' ? x.row.entry : x.p.proposal}`)).toEqual(items)
-  expect(verdictCount(waiting, due)).toBe(count)
+    due: ['hours', 'lunch'],
+  }, ['stopped s-new', 'stopped s-old', 'review 4', 'rejected r-new', 'rejected r-old', 'unsaved e1', 'unsaved e2', 'due hours', 'due lunch']],
+  ['staff with a count get no review row', { manager: false, review: 3, rejected: [], unsaved: [], due: [] }, []],
+  ['a manager with nothing to review gets none', { manager: true, review: 0, rejected: [], unsaved: [], due: [] }, []],
+])('%s', (_name, input, items) => {
+  expect(waitingOf(input).map((x) => `${x.kind} ${x.kind === 'review' ? x.count : x.kind === 'unsaved' ? x.row.key : x.kind === 'stopped' ? x.row.entry : x.kind === 'due' ? x.key : x.p.proposal}`)).toEqual(items)
 })
 
 // Slice 6 Part B: Today reads the values of today. The entry keeps its normal values; a change with an end that holds

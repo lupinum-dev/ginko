@@ -28,15 +28,20 @@ type ReadEntry = (id: Id<'entries'>) => Promise<Doc<'entries'> | null>
  * save of an entry the reader created: staff undo and revert it with their create task (lib/access.ts `authorize`),
  * as entries.get says.
  */
-async function summaries(ctx: QueryCtx, actor: Actor, rows: Doc<'changes'>[]) {
-  const names = await labeler(ctx, actor)
-  // Each entry is read once; the entries of a site fit in its storage budget, so this stays well under the read
-  // limit, and the list follows later saves, restores and removals live.
+/** Reads each entry once per query run, however many rows name it. */
+function entryReader(ctx: QueryCtx): ReadEntry {
   const read = new Map<Id<'entries'>, Promise<Doc<'entries'> | null>>()
-  const readEntry: ReadEntry = (id) => {
+  return (id) => {
     if (!read.has(id)) read.set(id, ctx.db.get(id))
     return read.get(id)!
   }
+}
+
+async function summaries(ctx: QueryCtx, actor: Actor, rows: Doc<'changes'>[], readEntry = entryReader(ctx)) {
+  const names = await labeler(ctx, actor)
+  // Each entry is read once; the entries of a site fit in its storage budget, so this stays well under the read
+  // limit, and the list follows later saves, restores and removals live. A caller that read entries already passes
+  // its reader, so they are not read again.
   const { blocks, own } = await saveFacts(ctx, actor, rows, readEntry)
   const out = []
   for (const { before: _before, after: _after, printsBefore: _printsBefore, printsAfter: _printsAfter, ...change } of rows) {
@@ -117,6 +122,89 @@ export const list = query({
       fail('INVALID', 'errors.pageMarkerInvalid')
     }
     return { ...result, page: await summaries(ctx, actor, result.page) }
+  },
+})
+
+/** At most this many rows of "Seit gestern"; the link to Changes shows the rest. */
+const RECENT_MAX = 20
+const DAY = 24 * 60 * 60 * 1000
+
+/** An entry's life after a row, read backwards from the entry as it is now: its `state` field and whether it is removed. */
+type Life = { draft: boolean; removed: boolean }
+
+/**
+ * Whether a row changed what the website shows (Today's "Seit gestern"), and the entry's life before it. A row does not
+ * store this, and `contentRev` is no sign of it (a dated change of a later day raises it: pages read ahead), so it
+ * follows from the row's kind and message and from the entry's life after it: a publish; an unpublish of an online
+ * entry; a removal or restore of an online entry; a save, undo, creation, new order or navigation write (`place`) of an
+ * online entry; a dated change that started, ended or was ended early, or that was saved for a time that holds at once
+ * ("heute aus"). A schema release is a developer's deploy, not content: it is left out (D161).
+ */
+function shownBy(row: Doc<'changes'>, after: Life): { shown: boolean; before: Life } {
+  const key = row.msg?.key
+  const online = !after.draft && !after.removed
+  switch (row.kind) {
+    case 'publish': return { shown: true, before: { draft: true, removed: false } }
+    case 'unpublish': return { shown: key === 'history.unpublished', before: { draft: key !== 'history.unpublished', removed: false } }
+    case 'remove': return { shown: !after.draft, before: { ...after, removed: false } }
+    // A restore that found the entry invalid or with a broken link made it a draft; it was online before its removal.
+    case 'restore': return { shown: key === 'history.restored' && online, before: { draft: key === 'history.restored' ? after.draft : false, removed: true } }
+    case 'save': case 'undo': case 'confirm': case 'place': case 'reorder': case 'create': return { shown: online, before: after }
+    case 'datedStarted': case 'datedEnded': return { shown: true, before: after }
+    case 'datedCancelled': return { shown: key === 'history.datedEndedNow' || key === 'history.datedEndedYearlyNow', before: after }
+    case 'dated': {
+      const { day, until } = (row.msg?.params ?? {}) as { day?: unknown; until?: unknown }
+      return { shown: typeof day === 'number' && typeof until === 'number' && day <= row.at && row.at < until + DAY, before: after }
+    }
+    default: return { shown: false, before: after }
+  }
+}
+
+/**
+ * Today's "Seit gestern": the rows since `since` (ms) that changed the website, newest first, at most `limit`, in the
+ * form of `list`. Every member reads them, as `list`. `notMine` leaves out the reader's own presses; a request of theirs
+ * that someone else approved stays in (its actor is the reader, `approvedBy` the other person). Rows are filtered
+ * before the limit; one read ends at the byte budget of a page of `list`, so a very busy day may show fewer.
+ *
+ * What one run reads, against Convex's 16 MiB read limit (SITE_BUDGET in core budget.ts):
+ * - the change rows: PAGE_BYTES (2 MiB), plus the row that crosses it (at most 1 MiB, the document limit): 3 MiB;
+ * - each entry the rows name, once (one reader for the walk and the summaries): live entries and drafts at most
+ *   `siteBytes` (4 MiB) together, removed ones in the trash at most `trashBytes` (4 MiB); an entry deleted for good
+ *   reads as null;
+ * - the summaries' other reads (names of members and keys, the applied migrations): far below 1 MiB.
+ * Together at most 3 + 4 + 4 + 1 = 12 MiB, whatever the number of rows or entries, so no count limit is needed.
+ * Raising `siteBytes` or `trashBytes` needs this sum checked again.
+ */
+export const recent = query({
+  args: { site: v.string(), since: v.number(), limit: v.number(), notMine: v.optional(v.boolean()) },
+  handler: async (ctx, args) => {
+    const actor = await actorFor(ctx, args.site)
+    const me = actor.user.id
+    const limit = Math.max(1, Math.min(Math.floor(args.limit), RECENT_MAX))
+    const { page } = await ctx.db.query('changes').withIndex('by_site_at', (q) => q.eq('site', actor.site._id).gte('at', args.since)).order('desc')
+      .paginate({ cursor: null, numItems: 500, maximumBytesRead: PAGE_BYTES })
+    const readEntry = entryReader(ctx)
+    const lives = new Map<Id<'entries'>, Life>()
+    const kept: Doc<'changes'>[] = []
+    for (const row of page) {
+      let shown = false
+      if (row.entry) {
+        let after = lives.get(row.entry)
+        if (!after) {
+          const entry = await readEntry(row.entry)
+          // An entry deleted for good reads as removed: none of its rows shows.
+          after = entry ? { draft: entry.state === 'draft', removed: entry.deletedAt !== undefined } : { draft: true, removed: true }
+        }
+        const step = shownBy(row, after)
+        lives.set(row.entry, step.before)
+        shown = step.shown
+      }
+      const mine = row.actor === me && (!row.approvedBy || row.approvedBy === me)
+      if (!shown || (args.notMine && mine)) continue
+      kept.push(row)
+      if (kept.length === limit) break
+    }
+    return await summaries(ctx, actor, kept, readEntry)
   },
 })
 

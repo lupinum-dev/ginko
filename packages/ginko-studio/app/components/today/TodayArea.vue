@@ -1,7 +1,8 @@
 <!-- The section of a Today card (UI.md 3): its state (status line, one line per change with an end that holds today
      with "Aufheben" or "Jetzt beenden" when the person may lift it, the week, the person's own proposals), its task
      row (the daily task first, the rare ones behind "⋯") and what it has on the website. Buttons come before the
-     rows, so the frequent button keeps its place whatever the number of rows. -->
+     rows, so the frequent button keeps its place whatever the number of rows. Its drafts are under the drafts line of
+     "Wartet auf dich" (slice 5). -->
 <script setup lang="ts">
 import { computed, inject, nextTick, ref } from 'vue'
 import { CircleAlertIcon, CircleXIcon, ClockIcon, EllipsisIcon } from '@lucide/vue'
@@ -11,14 +12,14 @@ import { Skeleton } from '@studio/components/ui/skeleton'
 import type { HeldView, Section, View } from '../../composables/useTodayAreas'
 import type { Task } from '../../utils/content'
 import { shownLabel } from '../../utils/labels'
-import TodayDrafts from '../TodayDrafts.vue'
+import { GROW_DEFAULT, GROW_SM } from '../../utils/todayButton'
 import TodayRows from './TodayRows.vue'
 import { TODAY } from './context'
 
 const props = defineProps<{
   sec: Section
   view: View
-  /** The tinted hours card of an open day: the times stand large, and its buttons are quiet. */
+  /** The tinted hours card of an open day: the times stand large. */
   tinted?: boolean
   ownLine: (p: View['waiting'][number]) => string
   ownWhen: (at: number) => string
@@ -30,16 +31,6 @@ const label = (task: Task) => shownLabel(task.label, ctx.main)
 const area = computed(() => shownLabel(props.sec.brick.label, ctx.main))
 const main = computed(() => props.view.split.buttons[0])
 const others = computed(() => props.view.split.buttons.slice(1))
-// A Today button grows with its label: a label of two or three lines (a narrow column, a long word, a touch screen's
-// larger text) wraps inside it, never out of it (round Q-20). The button's own height becomes its least height.
-const GROW = 'h-auto pointer-coarse:h-auto whitespace-normal py-1.5 leading-[18px]'
-const GROW_DEFAULT = `${GROW} min-h-9 pointer-coarse:min-h-11`
-const GROW_SM = `${GROW} min-h-8 pointer-coarse:min-h-11`
-// A card's first task is its filled button.
-const mainVariant = computed(() => (props.tinted ? 'outline' : 'default'))
-// On a phone the buttons are full width and the cards stand in one column: a filled bar in every card would hide the
-// one that is due. So there only a due section keeps the fill; the others look like outline buttons.
-const calmOnPhone = computed(() => !props.view.due && mainVariant.value === 'default' && '@max-[680px]:border @max-[680px]:border-input @max-[680px]:bg-background @max-[680px]:text-foreground @max-[680px]:hover:bg-muted')
 const hasState = computed(() => {
   const v = props.view
   return !!(v.status || v.statusPending || v.held.length || v.waiting.length || v.rejected.length)
@@ -121,7 +112,8 @@ function menuClosed(event: Event) {
 
   <!-- Phone: the card's main task full width, the others in two columns; with two card columns they wrap in one row. -->
   <div v-if="main || view.split.more.length" class="grid gap-2 @[680px]:flex @[680px]:flex-wrap @[680px]:items-center">
-    <Button v-if="main" type="button" :variant="mainVariant" class="w-full @[680px]:w-auto @max-[680px]:min-h-12" :class="[GROW_DEFAULT, calmOnPhone]" :disabled="ctx.waits(main)" @click="ctx.start(sec.key, main)">{{ label(main) }}</Button>
+    <!-- Outline like every card button: the page's one filled button is the first row of "Wartet auf dich" (slice 5). -->
+    <Button v-if="main" type="button" variant="outline" class="w-full @[680px]:w-auto @max-[680px]:min-h-12" :class="GROW_DEFAULT" :disabled="ctx.waits(main)" @click="ctx.start(sec.key, main)">{{ label(main) }}</Button>
     <div v-if="others.length || view.split.more.length" class="grid grid-cols-2 gap-2 @[680px]:contents [&>:last-child:nth-child(odd):not([aria-haspopup])]:col-span-2">
       <Button v-for="task in others" :key="task.id" type="button" variant="outline" :class="GROW_DEFAULT" class="@max-[680px]:min-h-12 @max-[680px]:w-full" :disabled="ctx.waits(task)" @click="ctx.start(sec.key, task)">{{ label(task) }}</Button>
       <DropdownMenu v-if="view.split.more.length">
@@ -139,10 +131,4 @@ function menuClosed(event: Event) {
 
   <!-- Rows that failed to load are unknown: no list and no "nothing listed" (the page shows the load error). -->
   <TodayRows v-if="ctx.isTimed(sec.brick) && view.rows !== 'unknown'" :sec="sec" :listing="view.listing" :pending="view.rows === 'loading'" />
-
-  <TodayDrafts
-    :slug="ctx.slug" :brick-key="sec.key" :brick="sec.brick" :entries="ctx.entriesOf(sec.key)" :tasks="sec.tasks"
-    :with-yes="ctx.withYes" :asked="ctx.asked"
-    :is-manager="ctx.isManager" :main="ctx.main" :time-zone="ctx.timeZone"
-  />
 </template>
