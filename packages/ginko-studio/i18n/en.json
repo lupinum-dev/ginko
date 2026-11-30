@@ -546,6 +546,7 @@
     "tree": {
       "label": "Navigation",
       "hint": "Drag to sort; drop onto a page to put it inside.",
+      "startHint": "Start a section or a tab from a page’s “…” menu.",
       "keys": "Alt + ↑ ↓ move · Alt + → into the page above · Alt + ← out",
       "live": "Changes are live at once.",
       "beforeFirst": "Pages before the first section",

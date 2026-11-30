@@ -61,7 +61,8 @@ const single = useConvexQuery(api.entries.single, () => (brick.value?.kind === '
 const manual = computed(() => brick.value?.kind === 'collection' && brick.value.order === 'manual')
 // A docs-like collection shows its navigation as the website does; a search or sort shows the plain list.
 const tree = computed(() => !!brick.value && !!treeOf(brick.value) && !narrowed.value)
-// The tree's titles and headings follow the Studio's language when the site has it (headings are renamed in it).
+// The tree's language: the Studio's when the site has it, else the main one. Titles are the entry's one name in the main
+// language (D12); headings, labels and badges follow this language (headings are renamed in it).
 const treeLanguage = computed(() => s.schema.value?.locales.find((l) => l === uiLocale.value) ?? s.main.value)
 const canCreate = computed(() => !!access.value && (access.value.all || !!access.value.create))
 
