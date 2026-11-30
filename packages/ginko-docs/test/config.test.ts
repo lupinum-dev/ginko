@@ -20,3 +20,14 @@ it('leaves out Tab, Badge and Icon with navExtras: false, and keeps them by defa
   expect(fields()).toEqual(expect.arrayContaining(['tab', 'badge', 'icon', 'navTitle', 'section', 'parent']))
   expect(fields(false).filter((k) => ['tab', 'badge', 'icon'].includes(k))).toEqual([])
 })
+
+// Wrong behaviour caught: a second documentation (`handbook: docsCollection()`) has a "Parent page" field that offers
+// the pages of `docs`, or the site must repeat the key in the pattern's options.
+it('points the parent page of each docs collection at its own brick', () => {
+  const site = defineSite({
+    name: 'Docs', url: 'https://docs.example', timeZone: 'Europe/Vienna', currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo'] }, locales: ['en'],
+    entries: { docs: '/docs/[slug]', handbook: '/handbook/[slug]' },
+    bricks: { docs: docsCollection(), handbook: docsCollection({ label: 'Handbook' }) },
+  })
+  expect([site.bricks.docs.fields.parent.to, site.bricks.handbook.fields.parent.to]).toEqual(['docs', 'handbook'])
+})

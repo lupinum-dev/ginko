@@ -12,6 +12,8 @@ export { eventsBrick } from './patterns/events.ts'
 export { posts as postsBrick, authors as authorsBrick, changelog as changelogBrick } from './patterns/posts.ts'
 // A stored brick turned into the written form, so a preset's bricks work with `extend` (the gastro preset).
 export { defOf } from './authoring/from-stored.ts'
+// A ref field's `to` that `defineSite` replaces with the brick's own key (the parent page of the docs layer's tree).
+export { OWN_BRICK } from './authoring/site.ts'
 export { offerPrice, postalAddress, type PostalAddressInput } from './patterns/offer.ts'
 // The line of the opening-hours status rule, as the Studio and the weekly mail render it.
 export type { HoursToday, TodayLine } from './patterns/rules.ts'

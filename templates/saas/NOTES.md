@@ -21,3 +21,5 @@
   (EHPAD for care homes); a native check is due before public launch, like the other translations.
 - The Studio jobs of this template (gate 7: add a changelog entry, post a notice, change a price) come later in
   `templates/_studio/saas/`.
+- Script budget 165 kB (gate 6): a second docs collection adds about 1.1 kB to every page (the developer docs at
+  `/developers`: their brick in the browser schema and the payload).

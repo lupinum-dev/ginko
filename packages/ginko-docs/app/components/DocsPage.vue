@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { docView } from '../../shared/docsCollections'
 import { docsIssueUrl, docsPageEditUrl } from '../lib/docsPage'
 import { markdownComponents } from '../lib/markdownComponents'
 // One doc: breadcrumbs, title, lead and page actions, the text with the layer's Markdown components, the edit
@@ -10,35 +11,41 @@ import type { docsCollection } from '@lupinum/ginko-docs/config'
 // `source` (the page's repository path) is in the bundle because this layer asks for it (hook `ginko:files`, nuxt.config.ts).
 const props = defineProps<{ doc: ItemOf<ReturnType<typeof docsCollection>['fields']> & { source?: string } }>()
 const { t, format, language } = useI18n()
-const { crumbs } = useDocs()
+const { crumbs, key: brick, names } = useDocs()
+// The entry read through the names of its collection's model, so a tree collection made by hand shows the same way.
+const view = computed(() => docView(names, props.doc.data))
+const body = computed(() => props.doc.data[names.body as 'body'])
 const langOf = useGinkoLang()
-const brick = useDocsBrick()
 const neighbors = useGinkoNeighbors(brick, () => props.doc.id)
+const short = (item: { data: Readonly<Record<string, unknown>> }) => {
+  const v = docView(names, item.data)
+  return v.navTitle || v.title
+}
 const site = useGinkoSite()
 // The Studio link needs the platform address and the site name: internal keys of the Ginko module, read by its own layer.
 const { platform, site: siteName } = useRuntimeConfig().public.ginko as { site: string, platform: string }
 const route = useRoute()
 useGinkoSeo(() => ({
-  title: props.doc.data.title,
-  description: props.doc.data.description,
-  section: props.doc.data.section,
+  title: view.value.title,
+  description: view.value.description,
+  section: view.value.section,
   type: 'article',
   jsonLd: [
     // articleLd fixes the type to Article; docs are TechArticle.
-    { ...articleLd({ title: props.doc.data.title, url: new URL(route.path, site.url).href, description: props.doc.data.description, modified: props.doc.updatedAt, lang: language.value }), '@type': 'TechArticle' },
+    { ...articleLd({ title: view.value.title, url: new URL(route.path, site.url).href, description: view.value.description, modified: props.doc.updatedAt, lang: language.value }), '@type': 'TechArticle' },
     ...(crumbs.value.length > 1 ? [breadcrumbJsonLd(crumbs.value, site.url)] : []),
   ],
 }))
 
 const { repository, studioEditLink } = useAppConfig().docs ?? {}
 const editUrl = computed(() => docsPageEditUrl(props.doc, { repository, studioEditLink, platform, site: siteName, brick }))
-const issueUrl = computed(() => docsIssueUrl(repository, props.doc.data.title, new URL(route.path, site.url).href))
+const issueUrl = computed(() => docsIssueUrl(repository, view.value.title, new URL(route.path, site.url).href))
 const updated = computed(() => props.doc.updatedAt && {
   iso: props.doc.updatedAt,
   text: format.date(new Date(props.doc.updatedAt), 'long'),
 })
 // The toc comes with the text (page state holds only its ref); the same request as <GinkoMarkdown> below.
-const tree = await useGinkoMarkdown(() => props.doc.data.body)
+const tree = await useGinkoMarkdown(() => body.value)
 const toc = computed(() => tree.value?.toc?.links ?? [])
 const top = () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 </script>
@@ -56,11 +63,11 @@ const top = () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduc
         </ol>
       </nav>
       <header class="docs-page-head">
-        <h1>{{ doc.data.title }}</h1>
-        <p v-if="doc.data.description" class="docs-lead" :lang="langOf(doc, 'description')">{{ doc.data.description }}</p>
+        <h1>{{ view.title }}</h1>
+        <p v-if="view.description" class="docs-lead" :lang="langOf(doc, 'description')">{{ view.description }}</p>
         <DocsPageActions :path="route.path" :origin="site.url" />
       </header>
-      <GinkoMarkdown :value="doc.data.body" :components="markdownComponents" class="docs-prose" />
+      <GinkoMarkdown :value="body" :components="markdownComponents" class="docs-prose" />
       <DocsPageEnd :doc="doc" />
       <footer>
         <div v-if="editUrl || updated" class="docs-page-foot">
@@ -69,10 +76,10 @@ const top = () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduc
         </div>
         <nav v-if="neighbors.prev || neighbors.next" class="docs-pager" :aria-label="t('docs.pager')">
           <NuxtLink v-if="neighbors.prev" :to="neighbors.prev.url" rel="prev">
-            <small><DocsIcon name="lucide:arrow-left" class="docs-icon" />{{ t('docs.previous') }}</small>{{ neighbors.prev.data.navTitle || neighbors.prev.data.title }}
+            <small><DocsIcon name="lucide:arrow-left" class="docs-icon" />{{ t('docs.previous') }}</small>{{ short(neighbors.prev) }}
           </NuxtLink>
           <NuxtLink v-if="neighbors.next" :to="neighbors.next.url" rel="next" class="is-next">
-            <small>{{ t('docs.next') }}<DocsIcon name="lucide:arrow-right" class="docs-icon" /></small>{{ neighbors.next.data.navTitle || neighbors.next.data.title }}
+            <small>{{ t('docs.next') }}<DocsIcon name="lucide:arrow-right" class="docs-icon" /></small>{{ short(neighbors.next) }}
           </NuxtLink>
         </nav>
       </footer>

@@ -7,21 +7,23 @@ const { t, localePath } = useI18n()
 const cfg = useAppConfig().docs ?? {}
 const title = cfg.title ?? useGinkoSite().name
 const { text, href } = useDocsSite()
-const docs = useDocs()
+// One link per docs collection, in the order of the site file (one collection: the layer's word "Docs", as before).
+const collections = useDocsCollections().map((c) => useDocs(c.key))
 const blog = useDocsBlog()
 const route = useRoute()
 
 const within = (base: string | undefined) => !!base && (route.path === base || route.path.startsWith(`${base}/`))
 const links = computed(() => [
-  ...(docs.first.value ? [{ key: 'docs', label: t('docs.docs'), to: docs.first.value, active: within(docs.base.value) }] : []),
+  ...collections.flatMap((docs) => (docs.first.value ? [{ key: docs.key, label: docs.label.value, to: docs.first.value, active: within(docs.base.value) }] : [])),
   ...(blog.hasPosts ? [{ key: 'blog', label: t('docs.blog'), to: blog.blogPath.value, active: within(blog.blogPath.value) }] : []),
   ...(blog.hasChangelog ? [{ key: 'changelog', label: t('docs.changelog'), to: blog.changelogPath.value, active: within(blog.changelogPath.value) }] : []),
   ...(cfg.nav ?? []).map((l) => ({ key: l.id, label: text(`docs.nav.${l.id}`), to: href(l.href), active: within(href(l.href)) })),
 ])
 
-// The phone menu. Where the docs navigation shows: on the docs pages only (not the blog or the start page).
+// The phone menu. Where the docs navigation shows: on the docs pages only (not the blog or the start page); it is the
+// navigation of the current page's collection (DocsSidebar).
 const menu = ref(false)
-const inDocs = computed(() => within(docs.base.value))
+const inDocs = computed(() => collections.some((docs) => within(docs.base.value)))
 const button = useTemplateRef<HTMLButtonElement>('button')
 const panel = useTemplateRef<HTMLElement>('panel')
 
