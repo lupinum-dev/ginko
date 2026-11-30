@@ -7,10 +7,11 @@
      draws the marks it is told, and reports a click on a mark and the page it went to. -->
 <script setup lang="ts">
 import type { Json, Locale } from '@lupinum/ginko'
-import { readPreviewMessage, servedBundle, todayIn, type Bundle, type FileInfo, type FocusMessage, type MarksMessage, type PreviewMessage, type Schema, type StoredEntry } from '@lupinum/ginko/internal'
+import { readPreviewMessage, servedBundle, todayIn, withIcons, type Bundle, type FileInfo, type FocusMessage, type MarksMessage, type PreviewMessage, type Schema, type StoredEntry } from '@lupinum/ginko/internal'
 import type { Entry } from '../composables/useSiteData'
 import type { Data } from '../utils/content'
 import { siteOrigin } from '../utils/origin'
+import { useIcons } from './fields/icons'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from '#imports'
 import { useElementSize } from '@vueuse/core'
@@ -151,11 +152,25 @@ function bundle() {
   })
 }
 
+/**
+ * The icons of the set a built bundle uses and their drawings from the platform: the bundle built here carries them like
+ * the platform's own (`withIcons`), so the page draws an icon just picked, or a draft's, before it is online.
+ */
+const iconNames = ref<string[]>([])
+const drawings = useIcons().drawings(() => iconNames.value)
+function withDrawings(built: Bundle): Bundle {
+  const used = new Set<string>()
+  const out = withIcons(built, props.schema, (name) => { used.add(name); return drawings.value?.[name] })
+  const names = [...used].sort()
+  if (names.join() !== iconNames.value.join()) iconNames.value = names
+  return out
+}
+
 let sends = 0
 async function send() {
   if (!ready.value || (!props.online && !props.entries) || !frame.value?.contentWindow) return
   const run = ++sends
-  const built = props.online ?? await bundle()
+  const built = props.online ?? withDrawings(await bundle())
   const message: PreviewMessage = props.online
     ? { type: 'ginko:preview', session: session.value, site: props.site.slug, locale: props.locale, bundle: JSON.parse(JSON.stringify(built)), ...(props.follow && { follow: true as const }) }
     : { type: 'ginko:preview', session: session.value, site: props.site.slug, locale: props.locale, bundle: JSON.parse(JSON.stringify(built)), focus: focusNow() }
@@ -190,7 +205,7 @@ function sendSoon() {
 }
 // The form's values change inside one object; the entries come as a new list with every update, so they need no deep watch.
 watch(() => props.editing, sendSoon, { deep: true })
-watch(() => [props.entries, props.locale, props.revision, props.online], sendSoon)
+watch(() => [props.entries, props.locale, props.revision, props.online, drawings.value], sendSoon)
 watch(() => props.locale, () => { session.value = crypto.randomUUID() })
 watch(src, () => { ready.value = false; if (path.value) waitForReady(); else clearTimeout(readyTimer) })
 

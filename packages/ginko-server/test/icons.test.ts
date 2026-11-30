@@ -76,3 +76,15 @@ describe('the picker search', () => {
     expect(await errorOf(s.as.stranger.query(api.icons.find, { site: 'restaurant', text: 'leaf', limit: 48 }))).toMatchObject({ code: 'FORBIDDEN' })
   })
 })
+
+describe('the preview drawings', () => {
+  // Wrong behaviour caught: the Studio's preview gets no drawing for a picked icon (or one for a name the set does not
+  // have), or anyone without access reads the drawings through it.
+  it('gives a member the drawings of the known names, and nobody else', async () => {
+    const s = await setup()
+    const out = await s.as.cook.query(api.icons.drawings, { site: 'restaurant', names: ['leaf', 'gibt-es-nicht'] })
+    expect(Object.keys(out)).toEqual(['leaf'])
+    expect(out.leaf?.viewBox).toBe('0 0 24 24')
+    expect(await errorOf(s.as.stranger.query(api.icons.drawings, { site: 'restaurant', names: ['leaf'] }))).toMatchObject({ code: 'FORBIDDEN' })
+  })
+})
