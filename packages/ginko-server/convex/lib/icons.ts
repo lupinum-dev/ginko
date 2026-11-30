@@ -23,3 +23,22 @@ export function iconDrawing(name: string): IconDrawing | undefined {
 
 /** Whether the set has the icon `name`: validate()'s `icons`. */
 export const hasIcon = (name: string): boolean => ownName(name) !== undefined
+
+/** The names the picker lists: the icons the set does not hide (an old name stays valid for stored values, unlisted). */
+const listed = Object.keys(lucide.icons).filter((name) => !lucide.icons[name]!.hidden).sort()
+const aliases = Object.entries(lucide.aliases ?? {}).map(([alias, { parent }]) => [alias, parent] as const).filter(([, parent]) => listed.includes(parent))
+
+/**
+ * The picker's search: a name matches when it holds every typed word; an alias matches and gives its icon's own name.
+ * Names that start with the text come first, then the rest, each by alphabet. An empty text lists the first names by
+ * alphabet, so the owner sees what the list is. At most `limit` drawings; `total` counts every match.
+ */
+export function findIcons(text: string, limit: number): { total: number; items: Array<{ name: string } & IconDrawing> } {
+  const words = text.toLowerCase().trim().split(/[\s-]+/).filter(Boolean)
+  const holds = (name: string) => words.every((word) => name.includes(word))
+  const found = new Set(listed.filter(holds))
+  for (const [alias, parent] of aliases) if (holds(alias)) found.add(parent)
+  const start = words.join('-')
+  const sorted = [...found].sort((a, b) => Number(b.startsWith(start)) - Number(a.startsWith(start)) || (a < b ? -1 : a > b ? 1 : 0))
+  return { total: sorted.length, items: sorted.slice(0, limit).map((name) => ({ name, ...iconDrawing(name)! })) }
+}

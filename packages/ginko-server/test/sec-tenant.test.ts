@@ -55,6 +55,7 @@ const calls: Call[] = [
   { fn: 'changes.get', kind: 'query', args: (site, f) => ({ site, change: f.change }) },
   { fn: 'changes.recent', kind: 'query', args: (site) => ({ site, since: 0, limit: 5 }) },
   { fn: 'bundle.online', kind: 'query', args: (site) => ({ site, locale: 'de' }) },
+  { fn: 'icons.find', kind: 'query', args: (site) => ({ site, text: 'leaf', limit: 48 }) },
   { fn: 'agent.createKey', kind: 'mutation', args: (site) => ({ site, label: 'x' }) },
   { fn: 'agent.keys', kind: 'query', args: (site) => ({ site }) },
   { fn: 'agent.revokeKey', kind: 'mutation', args: (site, f) => ({ site, key: f.agentKey.id }) },
