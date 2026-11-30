@@ -32,6 +32,7 @@
   "dependencies": {
     "@better-auth/core": "catalog:",
     "@better-auth/oauth-provider": "catalog:",
+    "@iconify-json/lucide": "^1.2.150",
     "@lupinum/better-convex-nuxt": "catalog:",
     "@lupinum/ginko": "workspace:^",
     "@lupinum/ginko-i18n": "workspace:^",

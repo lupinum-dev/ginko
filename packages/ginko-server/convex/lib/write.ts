@@ -7,6 +7,7 @@ import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import { bundleOf, type NewItem } from '../bundle'
 import { byOf, fail, type Actor } from './access'
+import { hasIcon } from './icons'
 import { fileIdsOf, refIdsIn, treesOf, usesOf, type Data, type IsUploadId, type Prints, type Use } from './content'
 import type { Recorded } from './history'
 import { putTrees } from './trees'
@@ -199,10 +200,10 @@ async function liveUploadsFor(ctx: QueryCtx, site: Id<'sites'>, fields: Fields, 
 
 /**
  * The options validate() takes from the database: the entries a ref field points to, the library descriptions of the
- * images, and the live uploads the Markdown texts may reference.
+ * images, the live uploads the Markdown texts may reference, and the icon set an icon name must be in.
  */
-export async function lookupsFor(ctx: QueryCtx, site: Id<'sites'>, fields: Fields, data: Data): Promise<Pick<ValidateOptions, 'refs' | 'fileAlt' | 'uploads'>> {
-  return { refs: await refsFor(ctx, site, fields, data), fileAlt: await altsFor(ctx, fields, data), uploads: await liveUploadsFor(ctx, site, fields, data) }
+export async function lookupsFor(ctx: QueryCtx, site: Id<'sites'>, fields: Fields, data: Data): Promise<Pick<ValidateOptions, 'refs' | 'fileAlt' | 'uploads' | 'icons'>> {
+  return { refs: await refsFor(ctx, site, fields, data), fileAlt: await altsFor(ctx, fields, data), uploads: await liveUploadsFor(ctx, site, fields, data), icons: hasIcon }
 }
 
 /** A file upload in a file field: the field's path in the entry (`doc`, `files.0.doc`), the upload ID and the field's rules. */
