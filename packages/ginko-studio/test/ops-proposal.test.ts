@@ -42,7 +42,7 @@ const paths: [string, string, unknown, () => Promise<unknown>, number][] = [
   ['saveEntry', 'entries.save', { entry: 'e', rev: 2, change: 'c1' }, () => ops.saveEntry({ entry: 'e', baseRev: 1, fields: {}, op: 'o', main: 'de' }), 1],
   ['createEntry', 'entries.create', { entry: 'e', state: 'live' }, () => ops.createEntry({ brick: 'b', data: {}, op: 'o', main: 'de' }), 1],
   ['removeEntry', 'entries.remove', { entry: 'e', lifeRev: 2 }, () => ops.removeEntry('e', 1), 1],
-  ['restoreEntry', 'entries.restore', { entry: 'e', lifeRev: 3, state: 'live' }, () => ops.restoreEntry('e', 2), 1],
+  ['restoreEntry', 'entries.restore', { entry: 'e', lifeRev: 3, state: 'online' }, () => ops.restoreEntry('e', 2), 1],
   ['publishEntry', 'entries.publish', { entry: 'e', lifeRev: 2 }, () => ops.publishEntry('e', 1, { timeZone: 'Europe/Vienna', main: 'de' }), 1],
   ['unpublishEntry', 'entries.unpublish', { entry: 'e', lifeRev: 2, contentRev: 4 }, () => ops.unpublishEntry('e', 1, { timeZone: 'Europe/Vienna', wasLive: true, main: 'de' }), 1],
   ['undoChange', 'entries.undo', { change: 'c2' }, () => ops.undoChange('c1'), 1],
@@ -276,7 +276,8 @@ test.each([
 // minute", also for an entry that came back as a draft, so the person believed it was online.
 test.each([
   ['a draft', { state: 'draft' }, 'Restored as a draft.'],
-  ['online', { state: 'live' }, 'Restored and online.'],
+  ['online', { state: 'online' }, 'Restored and online.'],
+  ['ended', { state: 'ended' }, 'Restored. The website does not show it: its time is over.'],
 ] as const)('a restore says what the entry came back as: %s', async (_case, answer, text) => {
   mocks.toasts.length = 0
   mocks.results.set('entries.restore', { entry: 'e', contentRev: 3, lifeRev: 3, ...answer })

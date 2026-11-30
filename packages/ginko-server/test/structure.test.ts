@@ -142,6 +142,18 @@ describe('entries.remove and restore', () => {
     expect(after.change).toMatchObject({ kind: 'purge', sentence: '„Heute sind wir ausgebucht.“ endgültig gelöscht' })
   })
 
+  // Wrong behaviour caught: the result said the entry came back online though its time is over (notice-ausgebucht ended
+  // on 2026-10-08), so the Studio promised a website line the website does not show.
+  it.each([
+    { name: 'an entry that is shown', today: '2026-10-05', entry: 'notice-ausgebucht', state: 'online' },
+    { name: 'a notice whose showUntil passed', today: '2026-10-12', entry: 'notice-ausgebucht', state: 'ended' },
+  ] as const)('a restore of $name says $state', async ({ today, entry, state }) => {
+    vi.setSystemTime(new Date(`${today}T10:00:00Z`))
+    const { as, entries } = await setup()
+    await as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: entries[entry]!, lifeRev: 1 })
+    expect(await as.owner.mutation(api.entries.restore, { site: 'restaurant', opId: opId(), entry: entries[entry]!, lifeRev: 2 })).toMatchObject({ state })
+  })
+
   it('a restore with a stale lifeRev is CHANGED_SINCE; the current lifeRev restores', async () => {
     const { as, entries } = await setup()
     const entry = entries['menu-saibling']!

@@ -14,7 +14,7 @@ import { needsProposal, propose, refuseDirectWrite } from '../policy'
 import { translationNotes } from '../translation'
 import { BUDGET, checkFiles, brokenNewLinks, checkNewLinks, entryUses, lookupsFor, overBudget, sizeText, syncEntryRefs, syncFileRefs, uploadIdsOf } from '../write'
 import { putTrees } from '../trees'
-import { entryLabel as labelOf } from '../list'
+import { entryLabel as labelOf, statusOfRow } from '../list'
 import { current, failedFields, lifeStateOf, liveField, onlineErrors, refuseSecondEntry, rowsOf, structuralBrick } from './checks'
 import { nameFixedFor, namedFor, plainObject } from './names'
 import { checkFuture, lapsed, publishAs } from './publishing'
@@ -305,8 +305,10 @@ export async function restoreHandler(ctx: MutationCtx, args: ObjectType<typeof r
     })
     await writeCounters(ctx, actor.site._id, c)
     // The new lifeRev lets the UI undo this at once (restore after remove, remove after restore). `state` is what it came
-    // back as (a removal takes the plan away, so it never comes back planned).
-    return { entry: entry._id, contentRev: c.contentRev, lifeRev: entry.lifeRev + 1, state: online ? 'live' as const : 'draft' as const }
+    // back as, by the one status rule of the list badge on the site's day: 'ended' is live with its time over (a removal
+    // takes the plan away, so it never comes back planned).
+    const status = statusOfRow(brick, { ...entry, state: online ? 'live' : 'draft' }, undefined, todayIn(schema.timeZone), schema.week)
+    return { entry: entry._id, contentRev: c.contentRev, lifeRev: entry.lifeRev + 1, state: status.now }
   })
 }
 

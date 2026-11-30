@@ -1154,6 +1154,7 @@
     "restored": "Restauré.",
     "restoredDraft": "Restauré comme brouillon.",
     "restoredLive": "Restauré et en ligne.",
+    "restoredEnded": "Restauré. Le site web ne l’affiche pas : sa période est terminée.",
     "entryGone": "Cette entrée a été supprimée entre-temps.",
     "leaveConfirm": "Vos modifications ne sont pas encore enregistrées. Quitter quand même ?",
     "value": {

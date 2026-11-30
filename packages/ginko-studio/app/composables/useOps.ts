@@ -180,13 +180,13 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
 
   /**
    * True when the entry is back; false when the restore went to approval or failed (the message says which). The message
-   * says what it came back as (the server's `state`); `draft` (a caller's own `label`) says only that label.
+   * says what it came back as (the server's `state`: draft, online, or ended); `draft` (a caller's own `label`) says only that label.
    */
   async function restoreEntry(entry: string, lifeRev: number, task?: string, label = t('ops.restored'), draft = false) {
     try {
       const result = await restore.mutate({ site: site.value, opId: opId(), task, entry, lifeRev })
       if (isProposal(result)) { sentForApproval(); return false }
-      const text = result.state === 'draft' ? t('ops.restoredDraft') : t('ops.restoredLive')
+      const text = result.state === 'draft' ? t('ops.restoredDraft') : result.state === 'ended' ? t('ops.restoredEnded') : t('ops.restoredLive')
       show(draft ? label : text, { action: { label: t('ops.undo'), run: async () => { await removeEntry(entry, result.lifeRev, task, t('ops.removed'), draft) } } })
       return true
     } catch (error) {

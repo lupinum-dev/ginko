@@ -1154,6 +1154,7 @@
     "restored": "Wiederhergestellt.",
     "restoredDraft": "Wiederhergestellt als Entwurf.",
     "restoredLive": "Wiederhergestellt und online.",
+    "restoredEnded": "Wiederhergestellt. Die Website zeigt es nicht: Sein Zeitraum ist vorbei.",
     "entryGone": "Dieser Eintrag wurde inzwischen entfernt.",
     "leaveConfirm": "Deine Änderungen sind noch nicht gespeichert. Trotzdem weggehen?",
     "value": {
