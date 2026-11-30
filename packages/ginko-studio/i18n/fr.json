@@ -546,6 +546,7 @@
     "tree": {
       "label": "Navigation",
       "hint": "Glissez pour trier ; déposez sur une page pour la placer dedans.",
+      "startHint": "Commencez une section ou un onglet depuis le menu « … » d’une page.",
       "keys": "Alt + ↑ ↓ déplacer · Alt + → dans la page au-dessus · Alt + ← sortir",
       "live": "Les changements sont en ligne tout de suite.",
       "beforeFirst": "Pages avant la première section",

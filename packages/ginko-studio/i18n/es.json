@@ -546,6 +546,7 @@
     "tree": {
       "label": "Navegación",
       "hint": "Arrastra para ordenar; suelta sobre una página para meterla dentro.",
+      "startHint": "Empieza una sección o una pestaña desde el menú «…» de una página.",
       "keys": "Alt + ↑ ↓ mover · Alt + → dentro de la página de arriba · Alt + ← fuera",
       "live": "Los cambios se publican al instante.",
       "beforeFirst": "Páginas antes de la primera sección",

@@ -546,6 +546,7 @@
     "tree": {
       "label": "Navigation",
       "hint": "Ziehen zum Sortieren; auf eine Seite ziehen, um sie hineinzulegen.",
+      "startHint": "Abschnitte und Reiter beginnst du im Menü „…“ einer Seite.",
       "keys": "Alt + ↑ ↓ verschieben · Alt + → in die Seite darüber · Alt + ← heraus",
       "live": "Änderungen sind sofort online.",
       "beforeFirst": "Seiten vor dem ersten Abschnitt",
