@@ -158,6 +158,16 @@ export async function listHandler(ctx: QueryCtx, args: ObjectType<typeof listArg
   return { total: rows.length, rows: shown.slice(0, limit).map(({ row, waits }) => listRow(schema, args.brick, row, args.language, waits)) }
 }
 
+/**
+ * The changes with an end that hold today, with their values (`holding`, none when nothing holds): Today's lines and row
+ * badges, and the website panel's "today only" tasks. `data` stays the normal values; nothing that waits is sent. The
+ * one source of the field for entries.ofBricks, entries.get and entries.single.
+ */
+async function holdingOf(ctx: QueryCtx, actor: Actor, schema: Schema, row: Doc<'entries'>, dated: readonly Doc<'datedChanges'>[], today: string) {
+  const holding = await heldToday(ctx, actor, schema, row, dated, today)
+  return holding.length ? { holding } : {}
+}
+
 export const getArgs = { site: v.string(), entry: v.string() }
 
 export async function getHandler(ctx: QueryCtx, args: ObjectType<typeof getArgs>) {
@@ -168,8 +178,14 @@ export async function getHandler(ctx: QueryCtx, args: ObjectType<typeof getArgs>
   // `own`: the person created it, so staff may change it with their create task (lib/access.ts `authorize`).
   const requests = await entryRequests(ctx, row, viewerOf(actor))
   // `removeWith`: the create task through which this person may remove it (lib/access.ts `removeWith`).
-  const remover = removeWith(actor, actor.site.schema as Schema, row)
-  return { ...editorEntryWithTranslation(actor.site.schema as Schema, row, await pendingOf(ctx, row._id), actor.user.id, await datedOf(ctx, row._id), requests), ...(createdBy(actor, row) ? { own: true } : {}), ...(remover ? { removeWith: remover } : {}) }
+  const schema = actor.site.schema as Schema
+  const remover = removeWith(actor, schema, row)
+  const dated = await datedOf(ctx, row._id)
+  return {
+    ...editorEntryWithTranslation(schema, row, await pendingOf(ctx, row._id), actor.user.id, dated, requests),
+    ...await holdingOf(ctx, actor, schema, row, dated, todayIn(schema.timeZone)),
+    ...(createdBy(actor, row) ? { own: true } : {}), ...(remover ? { removeWith: remover } : {}),
+  }
 }
 
 export const singleArgs = { site: v.string(), brick: v.string() }
@@ -179,7 +195,12 @@ export async function singleHandler(ctx: QueryCtx, args: ObjectType<typeof singl
   const schema = actor.site.schema as Schema
   if (liveBrick(schema, args.brick).kind !== 'single') return null
   const row = await liveRowsQuery(ctx, actor.site._id, args.brick).first()
-  return row ? editorEntryWithTranslation(schema, row, await pendingOf(ctx, row._id), actor.user.id, await datedOf(ctx, row._id), await entryRequests(ctx, row, viewerOf(actor))) : null
+  if (!row) return null
+  const dated = await datedOf(ctx, row._id)
+  return {
+    ...editorEntryWithTranslation(schema, row, await pendingOf(ctx, row._id), actor.user.id, dated, await entryRequests(ctx, row, viewerOf(actor))),
+    ...await holdingOf(ctx, actor, schema, row, dated, todayIn(schema.timeZone)),
+  }
 }
 
 export const titlesArgs = { site: v.string(), brick: v.string(), language: v.optional(v.string()) }
@@ -216,10 +237,7 @@ export async function ofBricksHandler(ctx: QueryCtx, args: ObjectType<typeof ofB
     for (const row of await liveRowsOf(ctx, actor.site._id, key, brick)) {
       const pending = held.get(row._id)
       const base = args.slim && brick.kind === 'collection' ? slimEntry(brick, row, pending, actor.user.id, dated.get(row._id)) : editorEntry(row, pending, actor.user.id, dated.get(row._id))
-      // The changes with an end that hold today, with their values: Today's lines and row badges. `data`
-      // stays the normal values; nothing that waits is sent.
-      const holding = await heldToday(ctx, actor, schema, row, dated.get(row._id) ?? [], today)
-      const entry = holding.length ? { ...base, holding } : base
+      const entry = { ...base, ...await holdingOf(ctx, actor, schema, row, dated.get(row._id) ?? [], today) }
       // A draft says since when it exists and whether the person made it: Heute lists a person's own drafts (staff see no others).
       // Its waiting requests too, and those of unpublished changes: a draft or a change whose publish waits for this
       // person's yes leads to the request (F2), and Today leaves it out of the drafts line (slice 5, F1).

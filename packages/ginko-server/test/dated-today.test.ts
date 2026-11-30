@@ -232,3 +232,24 @@ describe('the row badge of a collection (Today, rows of a collection)', () => {
     expect((await s.entryOf('owner', 'menu', s.saibling, true))?.holding).toMatchObject([{ from: TODAY, until: TODAY, values: { soldOut: true } }])
   })
 })
+
+// V2 of the slice 6 review: the website panel reads one entry (`entries.get`, `entries.single`) and needs the same
+// `holding` as Today's `entries.ofBricks` to leave out a "today only" task that is done and offer "Aufheben". Wrong
+// behaviour caught: the two reads send no `holding` (the panel offers "Gericht heute aus" on a dish that is out and the
+// server refuses the save), or another shape, or a `lift` for a person who may not lift the change.
+describe('entries.get and entries.single send the holding of entries.ofBricks', () => {
+  it.each<['owner' | 'cook', { task?: string } | undefined]>([['owner', {}], ['cook', undefined]])('entries.get, a dish out today, for the %s', async (who, lift) => {
+    const s = await todaySetup({ grants: [] })
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.soldOut', entry: s.saibling, baseRev: 1, fields: {}, from: TODAY, until: TODAY })
+    const listed = (await s.entryOf(who, 'menu', s.saibling))?.holding
+    const got = (await s.as[who].query(api.entries.get, { site: 'restaurant', entry: s.saibling }) as { holding?: Held[] } | null)?.holding
+    expect([got, got?.[0]?.values, got?.[0]?.lift]).toEqual([listed, { soldOut: true }, lift])
+  })
+
+  it.each<['owner' | 'cook', { task?: string } | undefined]>([['owner', {}], ['cook', undefined]])('entries.single, the hours closed today, for the %s', async (who, lift) => {
+    const s = await todaySetup({ grants: [] })
+    await s.press('owner')
+    const got = (await s.as[who].query(api.entries.single, { site: 'restaurant', brick: 'hours' }) as { holding?: Held[] } | null)?.holding
+    expect([got, got?.[0]?.values, got?.[0]?.lift]).toEqual([await s.holding(who), { closed: true }, lift])
+  })
+})
