@@ -7,7 +7,7 @@ import { appSchema, componentsForMarkdown } from './app-schema.ts'
 import { fileLinkIssues } from './external-links.ts'
 import { checkI18nOptions } from './i18n.ts'
 import { listsNuxtSeo, nuxtSeoDependencies, runsNuxtSeo } from './nuxt-seo.ts'
-import { unservedPaths } from './pages.ts'
+import { pagePaths, toConfigPath, toNuxtPath, unservedPaths } from './pages.ts'
 import { checkSiteUrl } from '../authoring/site-url.ts'
 import { platformBuildCheck } from './platform-check.ts'
 import { platformFileRoutes } from './platform-files.ts'
@@ -211,6 +211,20 @@ export default defineNuxtModule<SiteInput>({
     }
     // The search index: the build-time one of the file bricks, or one built at runtime when the site has platform bricks.
     addServerHandler({ route: '/__ginko/search/:file', handler: resolve(`./runtime/server/search.${runtimeExt}`) })
+    // Each Vue page's address per language from ginko.config.ts (pages.ts), set as `definePageMeta({ i18n: { paths } })`
+    // would. Before ginko-i18n localizes the pages (`pages:resolved`).
+    nuxt.hook('pages:extend', (pages) => {
+      for (const page of pages) {
+        if (page.meta?.i18n !== undefined) continue
+        const file = toConfigPath(page.path)
+        const paths = pagePaths(schema, file)
+        if (!paths || Object.values(paths).every((path) => path === file)) continue
+        page.meta = { ...page.meta, i18n: { paths: Object.fromEntries(Object.entries(paths).map(([locale, path]) => [locale, toNuxtPath(path)])) } }
+      }
+    })
+    // Sites made from a template before this module did the above have their own copy, whose words this module ignores.
+    if (nuxt.options.dev && existsSync(join(nuxt.options.rootDir, 'modules/page-paths')))
+      console.warn('[ginko] modules/page-paths/ is no longer needed: @lupinum/ginko gives each page its address per language. Fix: delete the folder, and give a nested page with its own word per language a line in `pages` of ginko.config.ts.')
     // ginko-i18n (installed above) localizes the pages first, so every locale's path is in the list here.
     nuxt.hook('pages:resolved', (pages) => { for (const warning of unservedPaths(schema, pages)) console.warn(`[ginko] ${warning}`) })
     // A Vercel build with the example address stops; any other build warns (site-url.ts).
