@@ -5,7 +5,7 @@
      actual size it is not scaled and the pane scrolls instead. -->
 <script setup lang="ts">
 import type { Json, Locale } from '@lupinum/ginko'
-import { servedBundle, todayIn, type FileInfo, type Schema, type StoredEntry } from '@lupinum/ginko/internal'
+import { readPreviewMessage, servedBundle, todayIn, type FileInfo, type FocusMessage, type PreviewMessage, type Schema, type StoredEntry } from '@lupinum/ginko/internal'
 import type { Entry } from '../composables/useSiteData'
 import type { Data } from '../utils/content'
 import { siteOrigin } from '../utils/origin'
@@ -128,7 +128,7 @@ let sends = 0
 async function send() {
   if (!ready.value || !props.entries || !frame.value?.contentWindow) return
   const run = ++sends
-  const message = { type: 'ginko:preview', session: session.value, site: props.site.slug, locale: props.locale, bundle: JSON.parse(JSON.stringify(await bundle())), focus: focusNow() }
+  const message: PreviewMessage = { type: 'ginko:preview', session: session.value, site: props.site.slug, locale: props.locale, bundle: JSON.parse(JSON.stringify(await bundle())), focus: focusNow() }
   // A newer edit was sent while this one was parsed.
   if (run === sends) frame.value?.contentWindow?.postMessage(message, origin.value)
 }
@@ -141,7 +141,7 @@ const focusNow = () => ({ text: props.focus?.text ?? '', label: props.focus?.lab
  */
 function sendFocus() {
   if (!ready.value || !frame.value?.contentWindow) return
-  frame.value.contentWindow.postMessage({ type: 'ginko:focus', session: session.value, site: props.site.slug, ...focusNow() }, origin.value)
+  frame.value.contentWindow.postMessage({ type: 'ginko:focus', session: session.value, site: props.site.slug, ...focusNow() } satisfies FocusMessage, origin.value)
 }
 watch(() => [props.focus?.path, scale.value], sendFocus)
 
@@ -158,14 +158,14 @@ watch(src, () => { ready.value = false; if (path.value) waitForReady(); else cle
 
 function onMessage(event: MessageEvent) {
   if (event.source !== frame.value?.contentWindow || event.origin !== origin.value) return
-  const data = event.data as { type?: string; session?: string; path?: string }
+  const data = readPreviewMessage(event.data)
   if (data?.session !== session.value) return
   if (data.type === 'ginko:ready') {
     ready.value = true
     stuck.value = false
     clearTimeout(readyTimer)
     send()
-  } else if (data.type === 'ginko:navigate' && typeof data.path === 'string' && data.path.startsWith('/') && !data.path.startsWith('//')) {
+  } else if (data.type === 'ginko:navigate') {
     path.value = data.path
     session.value = crypto.randomUUID()
   }

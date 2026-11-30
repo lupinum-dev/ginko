@@ -120,6 +120,6 @@ export interface PeriodEntriesOf<I> {
 }
 
 export type BrickValue<B> =
-  B extends SingleBrick<infer F> ? { data: DataOf<F>; fallback: string[]; upcoming?: UpcomingOf<F>[]; holding?: HoldingOf<F>[] }
+  B extends SingleBrick<infer F> ? { id: string; data: DataOf<F>; fallback: string[]; upcoming?: UpcomingOf<F>[]; holding?: HoldingOf<F>[] }
   : B extends CollectionBrick<infer F, infer R> ? { items: ItemOf<F, undefined extends R ? false : true>[] } & (B extends { repeats: object } ? PeriodEntriesOf<ItemOf<F, undefined extends R ? false : true>> : unknown)
   : never

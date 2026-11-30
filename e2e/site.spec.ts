@@ -200,3 +200,19 @@ test('a page in another case redirects to its own spelling', async ({ request })
   expect([german.status(), english.status()]).toEqual([301, 301])
   expect([german.headers().location, english.headers().location]).toEqual(['/veranstaltungen', '/en/events'])
 })
+
+// Slice 6, "Judged by" 2. Wrong behaviour caught: the mark `v-ginko` writes `data-ginko` into the HTML a visitor gets
+// (the server or the browser outside the Studio's frame), or the code that draws marks and reports clicks ships in the
+// scripts every visitor loads instead of the preview page's own chunk.
+test('a visitor gets no marks: no data-ginko in the page, no mark code in its scripts', async ({ page, request }) => {
+  const scripts: Promise<string>[] = []
+  page.on('response', (response) => { if (response.request().resourceType() === 'script') scripts.push(response.text()) })
+  for (const path of ['/', '/speisekarte', '/veranstaltungen/weinabend-ebner', '/en/menu']) {
+    expect(await (await request.get(path)).text()).not.toContain('data-ginko')
+    await page.goto(path, { waitUntil: 'networkidle' })
+    await expect(page.locator('[data-ginko]')).toHaveCount(0)
+  }
+  const bodies = await Promise.all(scripts)
+  expect(bodies.length).toBeGreaterThan(0)
+  expect(bodies.filter((body) => body.includes('ginko:mark'))).toEqual([])
+})
