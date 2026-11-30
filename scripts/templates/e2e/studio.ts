@@ -1,6 +1,6 @@
 // Shared by the gate 7 specs (templates/_features/<feature>/e2e/studio/*.spec.ts, templates/_studio/<template>/*.spec.ts):
 // where the Studio and the site are, and the template's own names for a job.
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 export const studio = {
   /** The site's slug on the platform; the Studio opens it at /s/<slug>. */
   site: process.env.TEMPLATE_SITE ?? '',
@@ -37,4 +37,27 @@ export async function publishNow(page: Page) {
   await page.getByRole('button', { name: 'Veröffentlichen …' }).first().click()
   await page.getByRole('button', { name: 'Jetzt veröffentlichen' }).first().click()
   await expect(page.locator('[data-sonner-toast]').filter({ hasText: /veröffentlicht/i }).first()).toBeVisible()
+}
+
+/**
+ * Types `sentence` as a new last paragraph of a Markdown field (the Studio's text editor). The cursor goes to the end of
+ * the field's content in the page, not with a key: Control+End and Meta+End do not move it on every system (on a Mac
+ * Meta+End does nothing), and then the sentence lands where the click put the cursor. A sentence that is not the
+ * field's last paragraph fails here at once, before anything is published.
+ */
+export async function appendParagraph(field: Locator, sentence: string) {
+  await field.click()
+  await field.evaluate((editor) => {
+    let end: Node = editor
+    while (end.lastChild) end = end.lastChild
+    const range = document.createRange()
+    if (end.nodeType === Node.TEXT_NODE) range.setStart(end, end.textContent?.length ?? 0)
+    else range.setStartBefore(end)
+    range.collapse(true)
+    const selection = getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+  })
+  await field.page().keyboard.type(`\n\n${sentence}`)
+  await expect(field.locator(':scope > *').last(), 'the typed sentence is the last paragraph of the field').toHaveText(sentence)
 }
