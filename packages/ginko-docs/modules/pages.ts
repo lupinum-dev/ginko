@@ -5,27 +5,19 @@ import type { NuxtModule } from 'nuxt/schema'
 import { layerRoutes, type SiteOptions } from '../shared/layerRoutes.ts'
 import { BLOG_PATH, CHANGELOG_PATH } from '../shared/paths.ts'
 
-export interface DocsModuleOptions {
-  /** The key of the docs brick in ginko.config.ts (`bricks: { wissen: docsCollection(...) }`). Default `docs`. */
-  brick: string
-}
-
 // Typed here so the build can write its declaration without naming @nuxt/schema's internal path.
-const docsPages: NuxtModule<DocsModuleOptions> = defineNuxtModule<DocsModuleOptions>({
-  meta: { name: '@lupinum/ginko-docs/pages', configKey: 'ginkoDocs' },
-  defaults: { brick: 'docs' },
-  setup(options, nuxt) {
+const docsPages: NuxtModule = defineNuxtModule({
+  meta: { name: '@lupinum/ginko-docs/pages' },
+  setup(_options, nuxt) {
     const { resolve } = createResolver(import.meta.url)
     const logger = useLogger('ginko-docs')
     // The site's ginko.config.ts, passed to the Ginko module as `ginko` in nuxt.config.ts.
     const site = (nuxt.options as { ginko?: SiteOptions }).ginko
     // The addresses follow from the site config alone, so they are set here, before Nuxt writes the runtime config.
     // The app links to them, whoever serves the page (the layer or the site's own page).
-    const { brick } = options
-    const { addresses } = layerRoutes(site, [], brick)
-    nuxt.options.runtimeConfig.public.ginkoDocs = { brick, blog: addresses.blog ?? '', changelog: addresses.changelog ?? '' }
-    const docs = site?.bricks?.[brick]
-    if (site?.bricks && !docs) logger.warn(`ginko.config.ts has no brick \`${brick}\`, so the docs are empty. Fix: name the docs brick \`${brick}\`, or set \`ginkoDocs: { brick: '<key>' }\` in nuxt.config.ts.`)
+    const { addresses, docs } = layerRoutes(site, [])
+    nuxt.options.runtimeConfig.public.ginkoDocs = { blog: addresses.blog ?? '', changelog: addresses.changelog ?? '' }
+    if (site?.bricks && !docs.length) logger.warn('ginko.config.ts has no docs collection, so the layer adds no docs pages. Fix: add `docs: docsCollection()` to `bricks` and `docs: \'/docs/[slug]\'` to `entries`.')
     // The blog feeds are registered here, in setup: Nitro copies the server handlers when it starts, and a handler added
     // later is missing from the build. Nuxt resolves the pages before that only for a site without an `app/pages` folder.
     const feeds = addresses.blog
@@ -48,7 +40,7 @@ const docsPages: NuxtModule<DocsModuleOptions> = defineNuxtModule<DocsModuleOpti
     // given each page its address by then), so "the site has a page there" is decided on the final list. Dev runs it on
     // every page change; the pages are added each time, the feed decision and warnings once.
     nuxt.hook('pages:resolved', (pages) => {
-      const r = layerRoutes(site, pages, brick)
+      const r = layerRoutes(site, pages)
       for (const page of r.pages) pages.push({ ...page, file: resolve(`../app/docs-pages/${page.file}`) })
       if (announced) return
       announced = true
