@@ -1301,6 +1301,20 @@ describe('"Gilt ab" and "Gilt bis" of a task with an end (slice 3)', () => {
     wrapper.unmount()
   })
 
+  // Wrong behaviour caught: after a pick the browser focused "Schließen", so the keyboard user had to Tab to the first
+  // field (or to the button of a press that has no field).
+  test.each([
+    ['a task with a field: the first field', 0, 'INPUT'],
+    ['a pure press task: the primary button', 1, 'sheet-primary'],
+  ] as const)('a sheet opened by a pick focuses %s', async (_name, task, expected) => {
+    const wrapper = mountTask(task)
+    answer({ data: {} })
+    await flushPromises()
+    const active = document.activeElement as HTMLElement
+    expect(expected === 'INPUT' ? active.tagName : active.id).toBe(expected)
+    wrapper.unmount()
+  })
+
   // Row "the person needs a yes". Wrong behaviour caught: under approval the button claims to publish.
   test('under approval the button sends both days for review', async () => {
     const wrapper = mountTask(0, { approval: true })

@@ -326,7 +326,23 @@ const dialog = ref<HTMLDialogElement | null>(null)
 // too, through EditorContent) and the slash menu render into the <dialog> instead, next to the <form>, never inside it.
 // A nested ConfigProvider replaces the whole context: pass on what app.vue sets (today only useId).
 const reka = injectConfigProviderContext({})
-onMounted(() => dialog.value?.showModal())
+/**
+ * After a pick the keyboard person is at the sheet's first field (or its button, for a press with no field), not at
+ * "Schließen". Only while the focus is still where the browser put it, so nothing the person focused is taken away.
+ */
+function focusStart() {
+  const d = dialog.value
+  const active = document.activeElement
+  if (!d || (active && active !== document.body && active !== d && !active.closest('header'))) return
+  const first = d.querySelector<HTMLElement>('[data-test="sheet-fields"] :is(input, textarea, select, [contenteditable="true"], [role="switch"]):not([type="hidden"]):not([disabled])')
+  ;(first ?? document.getElementById('sheet-primary'))?.focus()
+}
+const fromPick = computed(() => props.task.kind === 'edit' && !!props.task.pick)
+onMounted(() => {
+  dialog.value?.showModal()
+  if (fromPick.value && ready.value) focusStart()
+})
+watch(ready, (now) => { if (now && fromPick.value && dialog.value) nextTick(focusStart) })
 /**
  * The view that shows an issue: a text in another language there (`name.en`, `days.<rowId>.dish.en`, `image.alt.en`),
  * anything else in the main language, which shows every field (`name.de`, a list column such as `exceptions.<rowId>.when`).
