@@ -40,23 +40,17 @@ export async function publishNow(page: Page) {
 }
 
 /**
- * Types `sentence` as a new last paragraph of a Markdown field (the Studio's text editor). The cursor goes to the end of
- * the field's content in the page, not with a key: Control+End and Meta+End do not move it on every system (on a Mac
- * Meta+End does nothing), and then the sentence lands where the click put the cursor. A sentence that is not the
- * field's last paragraph fails here at once, before anything is published.
+ * Types `sentence` as a new last paragraph of a Markdown field (the Studio's text editor). The cursor goes to the end
+ * through the editor TipTap puts on its element, not with a key: Control+End and Meta+End do not move it on every system
+ * (on a Mac Meta+End does nothing). A cursor set through the page's selection was not always read by the editor before
+ * the first key (the German sentence of the docs gate landed at the start once). A sentence that is not the field's last
+ * paragraph fails here at once, before anything is published.
  */
 export async function appendParagraph(field: Locator, sentence: string) {
   await field.click()
-  await field.evaluate((editor) => {
-    let end: Node = editor
-    while (end.lastChild) end = end.lastChild
-    const range = document.createRange()
-    if (end.nodeType === Node.TEXT_NODE) range.setStart(end, end.textContent?.length ?? 0)
-    else range.setStartBefore(end)
-    range.collapse(true)
-    const selection = getSelection()
-    selection?.removeAllRanges()
-    selection?.addRange(range)
+  await field.evaluate((element: HTMLElement & { editor?: { commands: { focus(at: 'end'): boolean } } }) => {
+    if (!element.editor) throw new Error('appendParagraph: the field is not a TipTap editor')
+    element.editor.commands.focus('end')
   })
   await field.page().keyboard.type(`\n\n${sentence}`)
   await expect(field.locator(':scope > *').last(), 'the typed sentence is the last paragraph of the field').toHaveText(sentence)
