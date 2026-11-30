@@ -10,7 +10,7 @@ import type { Ref } from 'vue'
 import schema from '#ginko/schema'
 import { bundleFits, isBundle, knownBricks, withFileBricks, type Bundle, type Locale } from '../../internal.ts'
 // Directly, not through the plugin or the directive: those reach every visitor.
-import { readPreviewMessage, type MarksMessage } from '../../core/preview-messages.ts'
+import { readPreviewMessage, type MarksMessage } from '../../internal.ts'
 import { localeOfPath } from './locale.ts'
 import type { GinkoPublicConfig } from './shared.ts'
 

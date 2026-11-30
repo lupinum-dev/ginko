@@ -5,7 +5,7 @@
 import { definePageMeta, navigateTo, onBeforeUnmount, onMounted, ref, useNuxtApp, useRequestHeaders, useRoute, useRouter, useRuntimeConfig, useState, watch } from '#imports'
 import { coreMessage, type Bundle, type Locale } from '../../internal.ts'
 import { BUNDLE_STATE, PREVIEW_STATE } from './composables.ts'
-import type { ReadyMessage } from '../../core/preview-messages.ts'
+import type { ReadyMessage } from '../../internal.ts'
 import { listenToPlatform } from './preview-listener.ts'
 import type { GinkoPublicConfig } from './shared.ts'
 
