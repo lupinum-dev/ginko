@@ -36,7 +36,7 @@ const site = (bare = false, out = false) => serializeSchema(defineSite({
 let schema = site()
 const contact = { _id: 'c1', bundleId: 'contact', brick: 'contact', kind: 'single', order: 0, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { phone: '+43 1 000' } }
 const dish = { _id: 'd1', bundleId: 'menu/gericht-a', brick: 'menu', kind: 'item', order: 1, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: { name: { de: 'Gericht A' }, price: 1450 } }
-const bundle = { format: 3, site: 'restaurant', locale: 'de', bricks: {} }
+const bundle = { format: 4, site: 'restaurant', locale: 'de', bricks: {} }
 
 let manager = true
 /** The tasks a person with a role holds (`brick.task`). */

@@ -34,7 +34,7 @@ const tree = (...nodes: unknown[]) => ({ nodes })
 const link = (href: string) => ['p', {}, ['a', { href }, 'x']]
 const item = (id: string, data: Record<string, unknown>, url?: string): BundleItem => ({ id, data, fallback: [], ...(url ? { urls: { de: url } } : {}) })
 const bundle = (blog: BundleItem[], snippets: BundleItem[] = []): Bundle => ({
-  format: 3, site: 's', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '',
+  format: 4, site: 's', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '',
   bricks: { blog: { kind: 'collection', items: blog }, snippets: { kind: 'collection', items: snippets } },
 } as unknown as Bundle)
 const post = item('blog/hallo', { slug: 'hallo', title: 'Hallo', body: tree(['h2', { id: 'start' }, 'Start']) }, '/blog/hallo')

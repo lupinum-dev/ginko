@@ -313,7 +313,7 @@ describe('collections: updatedAt and source of an entry reach its item (bundle f
 describe('applyDefaults (SPEC 8): the site fills what its config knows and the bundle lacks', () => {
   const schema = serializeSchema(restaurant)
   const bundle = (bricks: Bundle['bricks']): Bundle => ({
-    format: 3, site: 'restaurant', locale: 'en', locales: ['de', 'en'], mainLocale: 'de', currency: 'EUR',
+    format: 4, site: 'restaurant', locale: 'en', locales: ['de', 'en'], mainLocale: 'de', currency: 'EUR',
     schemaRev: 1, contentRev: 1, generatedAt: '2026-10-08T00:00:00Z', bricks,
   })
 
@@ -359,6 +359,7 @@ describe('isBundle and bundleFits: a malformed bundle is a platform failure, not
     // Format 1 carried AST v1 text values, which the renderer cannot show.
     { name: 'format 1', mutate: (b: Record<string, any>) => { b.format = 1 } },
     { name: 'format 2 (no longer read)', mutate: (b: Record<string, any>) => { b.format = 2 } },
+    { name: 'format 3 (entries by Convex id, no longer read)', mutate: (b: Record<string, any>) => { b.format = 3 } },
   ])('rejects $name', ({ mutate }) => {
     const bad = structuredClone(good) as unknown as Record<string, any>
     mutate(bad)

@@ -66,7 +66,7 @@ test.each([
 test('a pane fed by a ready bundle sends it with follow and the marks, and reports marks and pages', async () => {
   vi.useFakeTimers()
   const site = { slug: 'restaurant', url: 'https://restaurant.test', previewOrigins: [], schemaRev: 1, contentRev: 1 }
-  const online = (rev: number) => ({ format: 3, schemaRev: 1, contentRev: rev, locale: 'de', bricks: {} }) as unknown as Bundle
+  const online = (rev: number) => ({ format: 4, schemaRev: 1, contentRev: rev, locale: 'de', bricks: {} }) as unknown as Bundle
   const schema = { locales: ['de'], timeZone: 'Europe/Vienna', bricks: {} } as unknown as Schema
   const wrapper = mount(PreviewPane, { props: { site, schema, entries: undefined, locale: 'de', path: '/', online: online(1), follow: true, marks: { on: true, bricks: ['menu'] } } })
   const frame = wrapper.get('iframe').element

@@ -3,7 +3,7 @@ import { breadcrumbs, collection, f, navTree, type Bundle, type BundleItem, type
 
 const doc = (id: string, de: string | undefined, data: Record<string, unknown> = {}): BundleItem => ({ id, data, fallback: [], ...(de ? { urls: { de, en: `/en${de}` } } : {}) })
 const bundle = (bricks: Record<string, BundleItem[]>): Bundle => ({
-  format: 3, site: 's', locale: 'de', locales: ['de', 'en'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '',
+  format: 4, site: 's', locale: 'de', locales: ['de', 'en'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '',
   bricks: Object.fromEntries(Object.entries(bricks).map(([k, items]) => [k, { kind: 'collection' as const, items }])),
 })
 // Both collections name an entry by its `title` field (`listing.title`).

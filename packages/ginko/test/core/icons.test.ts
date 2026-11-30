@@ -11,7 +11,7 @@ const schema = {
   },
 } as unknown as Pick<Schema, 'bricks'>
 
-const base = { format: 3, site: 'beispiel', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '2026-11-30T10:00:00.000Z' }
+const base = { format: 4, site: 'beispiel', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '2026-11-30T10:00:00.000Z' }
 const bundleOf = (bricks: Record<string, unknown>) => ({ ...base, bricks }) as unknown as Bundle
 const drawing = (name: string) => ({ body: `<path d="${name}"/>`, viewBox: '0 0 24 24' })
 

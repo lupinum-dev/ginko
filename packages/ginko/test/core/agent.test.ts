@@ -58,7 +58,7 @@ describe('entryMarkdown', () => {
 describe('llmsTxt', () => {
   test('lists the collection entries that have a URL, linked to their Markdown', () => {
     const bundle = {
-      format: 3,
+      format: 4,
       site: 'lupi',
       locale: 'de',
       locales: ['de'],
@@ -90,7 +90,7 @@ describe('entries without a title', () => {
   test('are named by the field of listing.title', async () => {
     const lena = item('people/lena-hofer', { name: 'Lena Hofer', slug: 'lena-hofer' }, { de: '/vortragende/lena-hofer' })
     const bundle = {
-      format: 3, site: 'lupi', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1,
+      format: 4, site: 'lupi', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1,
       generatedAt: '2026-10-11T00:00:00.000Z', bricks: { people: { kind: 'collection', items: [lena] } },
     } as unknown as Bundle
     expect(llmsTxt(bundle, { schema, siteName: 'Lupinum', origin: 'https://lupinum.com' })).toContain('- [Lena Hofer](https://lupinum.com/vortragende/lena-hofer.md)')
@@ -108,7 +108,7 @@ describe('entries without a title', () => {
 describe('llmsFullTxt', () => {
   test('two pages in llmsTxt order, each with its Source line and Markdown', async () => {
     const bundle = {
-      format: 3,
+      format: 4,
       site: 'lupi',
       locale: 'de',
       locales: ['de'],
@@ -130,7 +130,7 @@ describe('llmsFullTxt', () => {
 
 describe('markdownNotFound', () => {
   const bundle = {
-    format: 3,
+    format: 4,
     site: 'lupi',
     locale: 'de',
     locales: ['de'],

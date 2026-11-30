@@ -47,7 +47,7 @@ describe('the Studio outline and the website', () => {
         if (rnd(3) === 0) r.parent = rows[rnd(rows.length)]!.id
       }
       const items: BundleItem[] = rows.map((r) => ({ id: r.id, data: { title: r.id, ...r }, fallback: [], urls: { en: `/docs/${r.id}` } }))
-      const bundle = { format: 3, site: 's', locale: 'en', locales: ['en'], mainLocale: 'en', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '', bricks: { docs: { kind: 'collection', items } } } as Bundle
+      const bundle = { format: 4, site: 's', locale: 'en', locales: ['en'], mainLocale: 'en', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '', bricks: { docs: { kind: 'collection', items } } } as Bundle
       const site = enrichNav(navTree(bundle, ['docs'], 'en', { bricks: { docs } }), (id) => rows.find((r) => r.id === id))
       const fromSite = (n: DocNode): unknown => [n.id, n.tab, n.section, n.children.map(fromSite)]
       const fromOutline = (n: OutlineNode, tab?: string): unknown => [n.row.id, n.tab ?? tab, n.section, n.children.map((c) => fromOutline(c, n.tab ?? tab))]
