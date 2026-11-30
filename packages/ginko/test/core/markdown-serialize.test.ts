@@ -134,6 +134,18 @@ describe('markdownBlocks', () => {
     expect(await serializeMarkdown(nodes, { original: await markdownBlocks(text, { profile: 'basic' }) })).toBe(text.replace('Eins', 'Neu'))
   })
 
+  // Wrong behaviour caught: a note is parsed twice, so its escapes become Markdown (`5 \* 3` → emphasis, `\[b\]` → a
+  // link attempt) and the saved source or the page changes.
+  test.each(['5 \\* 3 \\* 2', 'a \\[b\\]', '\\_nicht kursiv\\_', 'a \\< b'])('a note with escapes survives parse, write, parse: %s', async (note) => {
+    const text = `Eins[^1]\n\n[^1]: ${note}`
+    const first = await parseMarkdown(text, { profile: 'basic' })
+    // Without the original the writer may drop an escape that is not needed (`\<` before a space): the tree counts.
+    const written = await serializeMarkdown(first.value.nodes)
+    expect((await parseMarkdown(written, { profile: 'basic' })).value.nodes).toEqual(first.value.nodes)
+    // With it, an untouched note keeps its bytes.
+    expect(await serializeMarkdown(first.value.nodes, { original: await markdownBlocks(text, { profile: 'basic' }) })).toBe(text)
+  })
+
   test('frontmatter is not part of the blocks', async () => {
     const { blocks } = await markdownBlocks('---\ntitle: Hallo\n---\n\nText\n\nNoch mehr', { frontmatter: true })
     expect(blocks.map((b) => b.source)).toEqual(['Text', 'Noch mehr'])

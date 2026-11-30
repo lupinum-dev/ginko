@@ -5,7 +5,7 @@
 // (b) open + markdown() without an edit returns the text byte for byte (the renderer must not touch it);
 // (c) one real edit changes only the block it is in.
 import { components } from '@lupinum/ginko-components/registry'
-import { markdownBlocks, parseMarkdown, type ComponentRegistry, type MarkdownProfile } from '@lupinum/ginko/internal'
+import { footnoteSources, markdownBlocks, parseMarkdown, type ComponentRegistry, type MarkdownProfile } from '@lupinum/ginko/internal'
 import type { Editor } from '@tiptap/core'
 import { describe, expect, test } from 'vitest'
 import { computed, nextTick, reactive } from 'vue'
@@ -96,7 +96,7 @@ describe('editor core corpus', () => {
     const { value } = await parseMarkdown(text, options)
 
     // (a) tree -> ProseMirror -> tree, also after the JSON copy the editor makes
-    expect(fromEditorDoc(toEditorDoc(value.nodes, { components: registry }))).toEqual(value.nodes)
+    expect(fromEditorDoc(toEditorDoc(value.nodes, { components: registry, footnotes: footnoteSources(text) }))).toEqual(value.nodes)
 
     const handle = await createGinkoEditor({ text, ...options })
     if (unstable) {
@@ -162,6 +162,19 @@ describe('createGinkoEditor', () => {
     expect(await handle.markdown()).toBe(text)
     handle.editor.commands.updateFootnote(footnotes(handle.editor)[1]!.pos, 'Neu mit https://example.com')
     expect(await handle.markdown()).toBe(text.replace('[^2]: Zweite', '[^2]: Neu mit https://example.com'))
+    handle.destroy()
+  })
+
+  // Wrong behaviour caught: the save parses a note twice, so its escapes turn into Markdown in the saved text.
+  test.each(['5 \\* 3 \\* 2', 'a \\[b\\]', '\\_nicht kursiv\\_', 'a \\< b'])('a note with escapes keeps its source when another block changes: %s', async (note) => {
+    const text = `Eins[^1]\n\nZwei\n\n[^1]: ${note}\n`
+    const handle = await createGinkoEditor({ text, profile: 'basic' })
+    if (handle.mode !== 'rich') throw new Error('not rich')
+    expect(footnotes(handle.editor)[0]!.note).toBe(note)
+    handle.editor.commands.insertContentAt(handle.editor.state.doc.child(0).nodeSize + 1, 'X')
+    const saved = await handle.markdown()
+    expect(saved).toBe(text.replace('Zwei', 'XZwei'))
+    expect((await parseMarkdown(saved, { profile: 'basic' })).value.nodes.at(-1)).toEqual((await parseMarkdown(text, { profile: 'basic' })).value.nodes.at(-1))
     handle.destroy()
   })
 

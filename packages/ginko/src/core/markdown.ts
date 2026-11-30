@@ -299,7 +299,12 @@ export function footnoteSources(text: string): Record<string, string> {
  * the page would show the asterisks and an address would be no link. Each such note is parsed here as inline
  * Markdown, by the rules of the text it belongs to (linkify, link safety, attributes) but with the `inline`
  * profile: no blocks, no components, no footnote inside a note. What that parse refuses is a problem of the text.
- * A note that is already parsed stays. The editor builds its notes as text and runs them through this, too.
+ * The editor builds its notes as their Markdown source and runs them through this, too.
+ *
+ * The input is never a parsed tree, and must not be: a parsed note of plain text is one string, like a raw one, and a
+ * second parse would turn its escaped `\*` into emphasis. The two callers give raw notes only: parseMarkdown the
+ * plugin's fresh tree, the editor (`fromEditorDoc`) the sources it got from `footnoteSources`, never from a tree.
+ * A note with more than one child (not the plugin's shape) is left as it is.
  */
 export async function parseFootnoteNotes(nodes: readonly Json[], options: ParseOptions = {}): Promise<{ nodes: Json[]; problems: MarkdownProblem[] }> {
   const section = footnotesSection(nodes)

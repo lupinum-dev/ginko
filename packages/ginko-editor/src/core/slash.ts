@@ -2,7 +2,7 @@
 // changes the document. Headless, the Studio only draws them.
 import type { Label } from '@lupinum/ginko'
 import type { ComponentRegistry, MarkdownProfile } from '@lupinum/ginko/internal'
-import { labelOf, parseMarkdown, profileCovers, URL_PROPS } from '@lupinum/ginko/internal'
+import { footnoteSources, labelOf, parseMarkdown, profileCovers, URL_PROPS } from '@lupinum/ginko/internal'
 import type { Editor, Range } from '@tiptap/core'
 import type { Node as PmNode } from '@tiptap/pm/model'
 import { NodeSelection, TextSelection, type EditorState, type SelectionBookmark } from '@tiptap/pm/state'
@@ -211,7 +211,7 @@ async function componentSkeleton(tag: string, components: ComponentRegistry, pro
   const def = Object.hasOwn(components, tag) ? components[tag] : undefined
   const example = def?.editor?.example ?? `::${tag}\n::`
   const parsed = await parseMarkdown(example, { profile, components })
-  const nodes = toEditorDoc(parsed.value.nodes, { components }).content ?? []
+  const nodes = toEditorDoc(parsed.value.nodes, { components, footnotes: footnoteSources(example) }).content ?? []
   const own = child ? [findComponent(nodes, tag) ?? { type: 'component', attrs: { tag, props: {} }, content: [] }] : nodes
   return own.map((node) => blankSample(node, components, false)).filter((node): node is GinkoDocNode => node !== undefined)
 }

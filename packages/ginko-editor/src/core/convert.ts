@@ -33,7 +33,10 @@ export interface ToDocOptions {
   components?: ComponentRegistry
   /** The Markdown text of a node the editor cannot show (a `raw` node), for display. */
   sourceOf?: (node: Json) => string | undefined
-  /** The Markdown source of each footnote by label (`footnoteSources` of the text). A note missing here is taken from the tree when it is plain text. */
+  /**
+   * The Markdown source of each footnote by label (`footnoteSources` of the text). The tree holds a note parsed, and
+   * parsed text is no source (`5 \* 3` is the text `5 * 3`), so a note is never taken from the tree: missing here, empty.
+   */
   footnotes?: Record<string, string>
 }
 
@@ -75,7 +78,7 @@ function join(props: Props | undefined, own: Record<string, unknown>): Props {
 // ---------------------------------------------------------------- tree -> ProseMirror
 
 export function toEditorDoc(nodes: readonly Json[], options: ToDocOptions = {}): GinkoDoc {
-  const notes = noteSources(nodes, options.footnotes)
+  const notes = options.footnotes ?? {}
   const kindOf = (tag: string) => options.components && Object.hasOwn(options.components, tag) ? options.components[tag]!.kind : undefined
   const isInline = (n: Json, inInline: boolean): boolean => {
     if (typeof n === 'string') return true
@@ -213,20 +216,6 @@ export function toEditorDoc(nodes: readonly Json[], options: ToDocOptions = {}):
   // Top level: the same rule as in a container. The notes section is not shown (see the top of this file).
   const last = nodes.at(-1)
   return { type: 'doc', content: blocks((isFootnotes(last) ? nodes.slice(0, -1) : nodes) as Json[]) }
-}
-
-/** The notes of the section by label: the given sources, else the note when the tree holds it as plain text. */
-function noteSources(nodes: readonly Json[], given: Record<string, string> = {}): Record<string, string> {
-  const section = nodes.at(-1)
-  const notes: Record<string, string> = { ...given }
-  if (!isFootnotes(section)) return notes
-  const list = childrenOf(section).find((n): n is Tuple => tagOf(n) === 'ol')
-  for (const item of list ? childrenOf(list) : []) {
-    const label = labelOf(item, 'fn-')
-    const note = isTuple(item) ? childrenOf(item).slice(0, -2) : []
-    if (!(label in notes) && note.every((c) => typeof c === 'string')) notes[label] = note.join('')
-  }
-  return notes
 }
 
 // ---------------------------------------------------------------- ProseMirror -> tree
