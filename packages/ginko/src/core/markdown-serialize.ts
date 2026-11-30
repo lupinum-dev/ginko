@@ -56,6 +56,23 @@ function canon(node: Json, ignoreIds: boolean): string {
 const DEFINITION = /^\[\^[^\s\]]+\]:[ \t]?.*$/gm
 
 /**
+ * True when a line inside a fenced code block looks like a footnote definition. The plugin cuts such a line out of the
+ * raw text before the code block is parsed, so the tree has it as a note, and a text written from the tree moves it
+ * out of the fence. Such a text stays source (isStableMarkdown), as it did before footnotes opened rich.
+ */
+function definitionInFence(body: string): boolean {
+  let fence: { char: string; size: number } | undefined
+  for (const line of body.split('\n')) {
+    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1]
+    if (fence) {
+      if (mark && mark[0] === fence.char && mark.length >= fence.size && !line.trim().slice(mark.length).trim()) fence = undefined
+      else if (/^\[\^[^\s\]]+\]:/.test(line)) return true
+    } else if (mark) fence = { char: mark[0]!, size: mark.length }
+  }
+  return false
+}
+
+/**
  * Cuts a text into top-level blocks. Frontmatter is not part of the blocks: with `frontmatter: true`
  * the blocks cover `parseMarkdown(text).body` only, and the caller writes the frontmatter back itself.
  *
@@ -318,11 +335,12 @@ export async function serializeMarkdown(nodes: readonly Json[], options: Seriali
  * again gives the same nodes. The editor opens a text in source mode when this is false. The
  * `<!-- more -->` line is not part of the nodes, so it does not count here (serializeMarkdown with
  * `original` keeps it). A text with parts the tree does not show (`hidden`) is never stable: written
- * from the tree, it would lose them. Frontmatter is read and ignored.
+ * from the tree, it would lose them. Frontmatter is read and ignored. A definition line inside a code fence is never
+ * stable either (definitionInFence).
  */
 export async function isStableMarkdown(text: string, options: ParseOptions = {}): Promise<boolean> {
   const first = await parseMarkdown(text, options)
-  if (first.hidden) return false
+  if (first.hidden || definitionInFence(first.body)) return false
   const again = await parseMarkdown(await render(first.value.nodes, {}), { ...options, frontmatter: false })
   return JSON.stringify(first.value.nodes) === JSON.stringify(again.value.nodes)
 }

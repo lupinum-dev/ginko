@@ -178,6 +178,17 @@ describe('createGinkoEditor', () => {
     handle.destroy()
   })
 
+  // Wrong behaviour caught: the footnotes plugin takes a definition line inside a code fence as a note, so a save from
+  // the rich editor moves that line out of the fence: stored text the owner did not change.
+  test('a text with a definition line inside a code fence opens as source, as before footnotes opened rich', async () => {
+    const text = 'Eins[^1]\n\nZwei\n\n```md\n[^9]: x\n```\n\n[^1]: A\n'
+    const handle = await createGinkoEditor({ text, profile: 'rich' })
+    expect(handle.mode).toBe('source')
+    handle.destroy()
+    // The same fence with a line that is no definition opens rich.
+    expect((await createGinkoEditor({ text: text.replace('[^9]: x', 'x'), profile: 'rich' })).mode).toBe('rich')
+  })
+
   // Wrong behaviour caught: a new footnote gets a label in use, or a removed one leaves its note behind.
   test('a footnote is added with the next free label and removed with its note', async () => {
     const handle = await createGinkoEditor({ text: 'Text[^1]\n\n[^1]: Eins\n', profile: 'basic' })
