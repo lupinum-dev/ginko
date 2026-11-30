@@ -102,10 +102,10 @@ test('"Änderung aufheben" on a holding season: the question names next year; th
 
   const box = await notices(page)
   await expect(box.getByRole('button', { name: 'Jetzt beenden' })).toHaveCount(0)
-  await box.getByRole('button', { name: 'Änderung aufheben' }).click()
+  await box.getByRole('button', { name: 'Aufheben', exact: true }).click()
   await expect(box.getByRole('alert')).toContainText('Diese Änderung aufheben? Sie kommt dann auch nächstes Jahr nicht wieder.')
   expect(shownOnMenu()).toBe(true)
-  await box.getByRole('button', { name: 'Änderung aufheben' }).click()
+  await box.getByRole('button', { name: 'Aufheben', exact: true }).click()
   await expect(box).toHaveCount(0)
   await expect.poll(shownOnMenu).toBe(false)
   expect(storedDish(DISH)?.onMenu).toBe(false)

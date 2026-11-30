@@ -38,8 +38,8 @@ test('the owner enters a closure with a reason, and the contact page lists it', 
     // Undo: the waiting closure is cancelled in the entry's notices.
     await page.goto(`/s/${studio.site}/all/hours`, { waitUntil: 'networkidle' })
     const notice = page.locator('[data-test="dated-notices"] > *').filter({ hasText: reason })
-    await notice.getByRole('button', { name: 'Änderung aufheben' }).click()
-    await notice.getByRole('button', { name: 'Änderung aufheben' }).click()
+    await notice.getByRole('button', { name: 'Aufheben', exact: true }).click()
+    await notice.getByRole('button', { name: 'Aufheben', exact: true }).click()
     await expect(notice).toHaveCount(0)
   }
 })
