@@ -139,7 +139,7 @@ Each docs page's frontmatter can set, besides `title` and `description`:
 
 `docsCollection({ navExtras: false })` leaves out `tab`, `badge` and `icon` for sites that use none of them, so
 editors in the Studio see only the text and where the page sits. Set it when the site starts: on a site with released
-pages it removes fields, which the platform refuses; retire the three fields instead (`retired`).
+pages it removes fields, which the platform refuses without a migration file that removes them (`remove: ['docs.tab', 'docs.badge', 'docs.icon']`).
 
 ### Icons
 
