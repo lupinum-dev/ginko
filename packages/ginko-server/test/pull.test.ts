@@ -484,19 +484,17 @@ describe('ginko push', () => {
 })
 
 describe('a rename between pull and push (D4)', () => {
-  // Wrong behaviour caught: after a rename the files and the Studio speak of different fields, so the next pull refuses
-  // the migrated file as changed, diff lists the renamed field, or a push of the new name is refused.
-  it('pull, migrate, release: diff finds nothing, a pull writes nothing, and a push of the renamed field arrives', async () => {
-    const s = await setup()
+  /** The pulled contact in a folder of its own whose site file renames contact.phone to telephone, with a migration
+   *  file that says so; `edit` changes the pulled file first, as a local change not pushed yet. (A folder of its own:
+   *  the config loader keeps a module it loaded once per path.) */
+  async function renamed(s: Awaited<ReturnType<typeof setup>>, edit?: (text: string) => string) {
     const first = await siteFolder()
     expect((await pull(s, first, 'contact')).code).toBe(0)
     expect(await text(first, 'content/contact.md')).toMatch(/^phone: /m)
-
-    // The site file renames contact.phone to telephone, and a migration file says so. (A folder of its own: the config
-    // loader keeps a module it loaded once per path.)
     const root = await mkdtemp(join(tmpdir(), 'ginko-pull-'))
     dirs.push(root)
     for (const folder of ['content', '.ginko']) await cp(join(first, folder), join(root, folder), { recursive: true })
+    if (edit) await writeFile(join(root, 'content/contact.md'), edit(await text(root, 'content/contact.md')))
     const url = JSON.stringify(pathToFileURL(RESTAURANT).href)
     await writeFile(join(root, 'ginko.config.ts'), `import site from ${url}\nconst { phone, ...fields } = site.bricks.contact.fields\nexport default { ...site, bricks: { ...site.bricks, contact: { ...site.bricks.contact, fields: { ...fields, telephone: phone } } } }\n`)
     await mkdir(join(root, 'migrations'))
@@ -504,17 +502,33 @@ describe('a rename between pull and push (D4)', () => {
     const migrated = await cli(s, root, ['migrate'])
     expect([migrated.code, migrated.result.files], migrated.logs.join('\n')).toEqual([0, 1])
     expect(await text(root, 'content/contact.md')).toMatch(/^telephone: /m)
-
     const configPath = join(root, 'ginko.config.ts')
     const { key } = await s.as.owner.mutation(api.release.createPushKey, { site: 'restaurant', label: 'CI', scopes: ['release'] })
     const platform = createPlatform({ url: PLATFORM, key, fetch: fetchOf(s) })
     await release({ config: await loadConfig(configPath), migrations: await loadMigrations(configPath), commit: COMMIT, platform, branchHead: async () => COMMIT, sleep: async () => undefined, log: () => undefined })
+    return root
+  }
 
+  // Wrong behaviour caught: after a rename the files and the Studio speak of different fields, so the next pull refuses
+  // the migrated file as changed, diff lists the renamed field, or a push of the new name is refused.
+  it('pull, migrate, release: diff finds nothing, a pull writes nothing, and a push of the renamed field arrives', async () => {
+    const s = await setup()
+    const root = await renamed(s)
     expect((await cli(s, root, ['diff', 'contact'])).logs).toEqual(['No differences.'])
     expect((await pull(s, root, 'contact')).result).toMatchObject({ files: 0, removed: 0 })
     await writeFile(join(root, 'content/contact.md'), (await text(root, 'content/contact.md')).replace(/^telephone: .*$/m, 'telephone: "+43 662 111 111"'))
     expect((await push(s, root, 'contact', '--yes')).code).toBe(0)
     const contact = (await s.t.run((ctx) => ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'contact')).first()))!
     expect([(contact.data as Record<string, unknown>).telephone, 'phone' in (contact.data as object)]).toEqual(['+43 662 111 111', false])
+  }, 60_000)
+
+  // Wrong behaviour caught: migrate gives a file with a local change the sha of its rewrite, so the next pull takes
+  // the Studio's version over the change without a word.
+  it('a file changed since the pull stays changed after migrate: the next pull refuses it and keeps the change', async () => {
+    const s = await setup()
+    const root = await renamed(s, (t) => t.replace(/^phone: .*$/m, 'phone: "+43 662 222 222"'))
+    const pulled = await pull(s, root, 'contact')
+    expect([pulled.code, pulled.result.refused]).toEqual([1, ['contact.md: changed since your last pull. Commit or discard the change, or pull --force.']])
+    expect(await text(root, 'content/contact.md')).toMatch(/^telephone: "?\+43 662 222 222"?$/m)
   }, 60_000)
 })
