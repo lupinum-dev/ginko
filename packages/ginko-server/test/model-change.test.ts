@@ -3,7 +3,7 @@
 // ledger keep what they said. A removed brick goes for good, by the trash's purge path.
 import type { Json } from '@lupinum/ginko'
 import type { MigrationDescriptor, Schema } from '@lupinum/ginko/internal'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { approveSeen, errorOf, opId, people, setup, upload } from './setup'
@@ -161,5 +161,54 @@ describe('a release that removes a brick', () => {
     })
     expect(await errorOf(release(s, withoutNotices(before.schema as Schema)))).toMatchObject({ code: 'RELEASE_TOO_LARGE', key: 'errors.releaseRemovesTooMany' })
     expect((await site(s)).schemaRev).toBe(before.schemaRev)
+  })
+})
+
+describe('an old name after a rename (keepOld)', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  /** The restaurant after `contact.phone` became `telephone`, in a file with keepOld 30. */
+  function telephone(stored: Schema): Schema {
+    const schema = copy(stored)
+    const contact = schema.bricks.contact!
+    contact.fields.telephone = contact.fields.phone!
+    delete contact.fields.phone
+    schema.migrations.push(migration('2026-12-01-telephone', { rename: [{ from: 'contact.phone', to: 'telephone' }] }))
+    return schema
+  }
+  /** The same with a new field that takes the old name. */
+  function phoneAgain(stored: Schema): Schema {
+    const schema = copy(stored)
+    schema.bricks.contact!.fields.phone = { type: 'text', label: 'Telefon 2', pos: 99, optional: true } as never
+    return schema
+  }
+  const at = (iso: string) => vi.setSystemTime(new Date(iso))
+  const contact = async (s: Setup) => {
+    const bundle = await s.t.query(internal.bundle.build, { slug: 'restaurant', locale: 'de' })
+    if (typeof bundle === 'string' || bundle.bricks.contact?.kind !== 'single') throw new Error('no contact')
+    return bundle.bricks.contact.data
+  }
+
+  // Wrong behaviour caught: a website built before the rename loses the value the day of the release, keeps it a day
+  // too long or too short, or a new field takes the name while that website still reads it (two values under one name).
+  it('answers the old name until the day keepOld names, refuses a new field with that name until then, and lets it through on that day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 1 Dec 2026, 10:00 in Vienna: the name is free again on 31 Dec.
+    at('2026-12-01T09:00:00Z')
+    const s = await setup()
+    await release(s, telephone((await site(s)).schema as Schema))
+    const now = await contact(s)
+    expect([now.telephone, now.phone]).toEqual([expect.any(String), now.telephone])
+
+    // 30 Dec, 23:30 in Vienna: still answered, and a new `phone` is refused with the day it is free.
+    at('2026-12-30T22:30:00Z')
+    expect((await contact(s)).phone).toBe(now.telephone)
+    expect(await errorOf(release(s, phoneAgain((await site(s)).schema as Schema)))).toMatchObject({ key: 'errors.oldNameStillAnswered', params: { field: 'contact.phone', to: 'telephone', until: '2026-12-31' } })
+
+    // 31 Dec, 00:30 in Vienna: nothing answers the old name, and the new field may take it.
+    at('2026-12-30T23:30:00Z')
+    expect('phone' in await contact(s)).toBe(false)
+    await release(s, phoneAgain((await site(s)).schema as Schema))
+    expect(((await site(s)).schema as Schema).bricks.contact!.fields.phone).toBeDefined()
   })
 })

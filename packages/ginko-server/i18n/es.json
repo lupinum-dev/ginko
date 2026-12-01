@@ -133,6 +133,7 @@
     "schemaChangedMeanwhileRetry": "El esquema ha cambiado mientras tanto. Inténtalo de nuevo.",
     "releaseTooLarge": "Esta actualización es demasiado grande.",
     "releaseRemovesTooMany": "Eliminar “{brick}” borra {count} entradas, más de las que puede borrar un release. Vacía primero el bloque en el Studio y vuelve a hacer el release.",
+    "oldNameStillAnswered": "“{field}” aún responde con el valor de “{to}” para los sitios construidos antes del cambio de nombre. El nombre vuelve a estar libre el {until}: da otro nombre al campo nuevo o añádelo ese día o después.",
     "releaseEntryTooLarge": "Después de la actualización, “{title}” sería demasiado grande ({used} de un máximo de {limit}).",
     "schemaInvalid": "El esquema no es válido.",
     "knownMigrationChanged": "Una migración conocida ha cambiado. Una reparación necesita un ID nuevo.",

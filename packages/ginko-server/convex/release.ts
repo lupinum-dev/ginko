@@ -2,7 +2,7 @@
 // the HTTP routes in routes/release.ts, which resolve the push key to its site first; the
 // internal functions here trust that site id. Owners and admins use the public mutations.
 import type { Fields, Json, Locale } from '@lupinum/ginko'
-import { byteSize, checkSchema, defaultsFor, entryBytes, fitsBudget, diffSchema, labelOf as brickLabelOf, migrationSteps, recheckAll, releaseData, planDay, sha256, stableJson, stepPrints, stepRoots, stepValues, validate, withPublishedOn, type MigrationDescriptor, type Schema, type SiteWeek } from '@lupinum/ginko/internal'
+import { byteSize, checkSchema, defaultsFor, entryBytes, fitsBudget, diffSchema, labelOf as brickLabelOf, migrationSteps, recheckAll, releaseData, planDay, sha256, stableJson, stepPrints, stepRoots, stepValues, takenOldName, todayIn, validate, withPublishedOn, type MigrationDescriptor, type Schema, type SiteWeek } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import type { MutationCtx, QueryCtx } from './_generated/server'
@@ -10,7 +10,7 @@ import { internalMutation, internalQuery, mutation } from './_generated/server'
 import { actorFor, checkRev, fail } from './lib/access'
 import { nextPrints, treesOf, type Data, type Prints } from './lib/content'
 import { msg, recorded } from './lib/history'
-import { ledgerDescriptor } from './lib/ledger'
+import { datedLedger, ledgerDescriptor } from './lib/ledger'
 import { purgeBrick, stepRows } from './lib/modelChange'
 import { isFetchableSiteUrl } from './lib/siteUrl'
 import { storageSums } from './lib/lifecycle'
@@ -245,6 +245,9 @@ export const release = internalMutation({
     for (const f of fills) {
       if (next.bricks[f.brick]!.fields[f.field]?.type === 'slug') fail('INVALID', 'errors.migrationCannotSetSlug', { id: f.id })
     }
+    // An old name a website built before its rename still reads is no name for a new field until its day (D4, keepOld).
+    const taken = takenOldName([...await datedLedger(ctx, args.site), ...fresh.map((m) => ({ ...m, at: Date.now() }))], next, todayIn(next.timeZone))
+    if (taken) fail('INVALID', 'errors.oldNameStillAnswered', { field: `${taken.brick}.${taken.from}`, to: taken.to, until: taken.until })
 
     // 5. New migrations or writes need the content the CLI planned against.
     if ((fresh.length > 0 || args.writes.length > 0) && args.expectedContentRev !== site.contentRev) {
