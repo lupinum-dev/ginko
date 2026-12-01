@@ -42,6 +42,20 @@ const renameBooking = (s: Schema, to: Record<string, unknown> = { ...field(s, 'e
   s.migrations.push(migration('2026-12-01-booking', { rename: { 'events.booking': 'reservation' } }))
 }
 
+// The release's site file with `events.title` renamed to `name` (same definition; the listing follows).
+const renameTitle = (s: Schema) => {
+  fieldsOf(s, 'events').name = field(s, 'events.title')
+  delete fieldsOf(s, 'events').title
+  const events = s.bricks.events!
+  if (events.kind === 'collection' && events.listing) events.listing = { ...events.listing, title: 'name' }
+  s.migrations.push(migration('2026-12-01-name', { rename: { 'events.title': 'name' } }))
+}
+// Two optional time fields of `events`, the second after the first.
+const withDoors = (s: Schema) => {
+  fieldsOf(s, 'events').doors = { type: 'time', label: 'Einlass', optional: true }
+  fieldsOf(s, 'events').ends = { type: 'time', label: 'Ende', optional: true, after: 'doors' }
+}
+
 interface Row {
   name: string
   /** Edits the production schema before the change (default: none). */
@@ -56,6 +70,13 @@ const allowed: Row[] = [
   { name: 'an unchanged schema', mutate: () => {} },
   // A column goes like a field: the site file drops it and a migration file names it (`brick.field.column`).
   { name: 'a column of a list removed with a migration', mutate: (s) => { delete node(s, 'bricks.hours.fields.exceptions.of').to2; s.migrations.push(migration('2026-12-01-x', { remove: ['hours.exceptions.to2'] })) } },
+  // A slug's `from` and a time's `after` follow a rename of the field they name (title is the field renamed most).
+  { name: 'a rename of the field a slug is made from', mutate: (s) => { renameTitle(s); field(s, 'events.slug').from = 'name' } },
+  {
+    name: 'a rename of the time field another one comes after',
+    prod: withDoors,
+    mutate: (s) => { fieldsOf(s, 'events').opens = field(s, 'events.doors'); delete fieldsOf(s, 'events').doors; field(s, 'events.ends').after = 'opens'; s.migrations.push(migration('2026-12-01-opens', { rename: { 'events.doors': 'opens' } })) },
+  },
   { name: 'a required column of a rows field removed with a migration', mutate: (s) => { delete node(s, 'bricks.lunch.fields.days.of').allergens; s.migrations.push(migration('2026-12-01-x', { remove: ['lunch.days.allergens'] })) } },
   {
     name: 'a new single brick with only optional fields',
@@ -226,6 +247,7 @@ const rejected: RejectedRow[] = [
   { name: 'a rename whose new definition lowers max', mutate: (s) => renameBooking(s, { ...field(s, 'events.booking'), max: 10 }), kind: 'maxLowered' },
   { name: 'a removal of a field the site file still has', mutate: (s) => { s.migrations.push(migration('2026-12-01-x', { remove: ['menu.soldOut'] })) }, kind: 'removeKept' },
   // Wrong: the column stays in the model while the release deletes its values in every row.
+  { name: 'a slug made from another field in the same release as a rename', mutate: (s) => { renameTitle(s); field(s, 'events.slug').from = 'description' }, kind: 'fromChanged' },
   { name: 'a removal of a column the site file still has', mutate: (s) => { s.migrations.push(migration('2026-12-01-x', { remove: ['hours.exceptions.to2'] })) }, kind: 'removeKept' },
   { name: 'a column dropped without a migration', mutate: (s) => { delete node(s, 'bricks.hours.fields.exceptions.of').to2 }, kind: 'fieldRemoved' },
   { name: 'a removal of a name that is a row and a column', prod: (s) => { node(s, 'bricks.lunch.fields.days.of').mo = { type: 'text', label: 'Montag', max: 40, optional: true } }, mutate: (s) => { s.migrations.push(migration('2026-12-01-x', { remove: ['lunch.days.mo'] })) }, kind: 'removeRowOrColumn' },

@@ -367,7 +367,11 @@ function diffField(at: string, old: Field, next: Field, ok: Report, no: Report, 
     else no(at, 'minOffGrid', msg('diff.minOffGrid', { at, step }), fx('minOnGrid'))
   }
   for (const k of ['step', 'format', 'currency', 'from', 'accept', 'to', 'multiple', 'after'] as const) {
-    if (stableJson(o[k] ?? null) !== stableJson(n[k] ?? null)) no(at, `${k}Changed`, msg('diff.propChanged', { at, prop: k }))
+    if (stableJson(o[k] ?? null) === stableJson(n[k] ?? null)) continue
+    // A slug's `from` and a time's `after` name a field of the brick: they may follow that field's rename in this
+    // release, and only that (stored slugs stay as they are).
+    if ((k === 'from' || k === 'after') && followsRename(at, o[k], n[k], sides.model)) continue
+    no(at, `${k}Changed`, msg('diff.propChanged', { at, prop: k }))
   }
   if ((old.type === 'choice' || old.type === 'choices') && (next.type === 'choice' || next.type === 'choices')) {
     for (const option of old.options) {
@@ -408,6 +412,12 @@ function diffField(at: string, old: Field, next: Field, ok: Report, no: Report, 
     if (stableJson(old.rows as Json) !== stableJson(next.rows as Json) && before.every((row) => after.includes(row)) && after.every((row) => before.includes(row))) ok(at, 'text', msg('diff.textChanged'))
     diffFields(at, old.of, next.of, ok, no, sides)
   }
+}
+
+/** `before` names a root field that a new migration renames to `after`; `at` is a root field of the same brick. */
+function followsRename(at: string, before: unknown, after: unknown, model: Model): boolean {
+  const [brick, , deeper] = at.split('.')
+  return deeper === undefined && typeof before === 'string' && model.renamed.get(`${brick}.${before}`)?.to === after
 }
 
 // Rejections whose fix is to keep the definition, not to move to a new field.
