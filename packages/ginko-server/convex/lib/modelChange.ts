@@ -10,6 +10,7 @@ import { dropDated, syncDatedRefs } from './dated'
 import { historyText, msg } from './history'
 import { purgeEntry, type Counters } from './lifecycle'
 import { dropPending, syncPendingRefs } from './pending'
+import { countWaiting, waitingBytes } from './waiting'
 
 const isRecord = (value: unknown): value is Record<string, Json> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -22,20 +23,25 @@ function staleOf(by: string) {
 /**
  * The steps of one brick on its unpublished changes, dated changes, open proposals and views. A row left with no field
  * goes: unpublished changes are dropped, a dated change is cancelled with its run, an open proposal goes stale with a
- * reason. `by` decides the stale proposals (the release's actor).
+ * reason. A row that shrinks or grows changes the site's waiting bytes by as much (lib/waiting.ts). `by` decides the
+ * stale proposals (the release's actor).
  */
 export async function stepRows(ctx: MutationCtx, site: Id<'sites'>, next: Schema, brick: string, steps: readonly MigrationStep[], by: string) {
   for (const p of await ctx.db.query('pendingChanges').withIndex('by_site', (q) => q.eq('site', site)).collect()) {
     if (p.brick !== brick) continue
     const fields = stepValues(steps, p.fields, 'replace')
     if (!Object.keys(fields).length) { await dropPending(ctx, p); continue }
-    await ctx.db.patch(p._id, { fields, prints: stepPrints(steps, p.prints), revs: stepRoots(steps, p.revs) })
+    const prints = stepPrints(steps, p.prints)
+    await ctx.db.patch(p._id, { fields, prints, revs: stepRoots(steps, p.revs) })
+    await countWaiting(ctx, site, waitingBytes({ fields, prints }) - waitingBytes(p))
     await syncPendingRefs(ctx, next, { ...p, fields })
   }
   for (const d of await ctx.db.query('datedChanges').withIndex('by_site_brick', (q) => q.eq('site', site).eq('brick', brick)).collect()) {
     const fields = stepValues(steps, d.fields, 'replace')
     if (!Object.keys(fields).length) { await dropDated(ctx, d); continue }
-    await ctx.db.patch(d._id, { fields, prints: stepPrints(steps, d.prints), revs: stepRoots(steps, d.revs) })
+    const prints = stepPrints(steps, d.prints)
+    await ctx.db.patch(d._id, { fields, prints, revs: stepRoots(steps, d.revs) })
+    await countWaiting(ctx, site, waitingBytes({ fields, prints }) - waitingBytes(d))
     await syncDatedRefs(ctx, next, { ...d, fields })
   }
   for (const p of await ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', site).eq('status', 'open').eq('brick', brick)).collect()) {

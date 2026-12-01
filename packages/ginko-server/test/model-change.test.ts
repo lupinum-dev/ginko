@@ -6,6 +6,7 @@ import type { MigrationDescriptor, Schema } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
+import { waitingSum } from '../convex/lib/waiting'
 import { approveSeen, errorOf, opId, people, setup, upload } from './setup'
 
 type Setup = Awaited<ReturnType<typeof setup>>
@@ -36,7 +37,8 @@ function photoSchema(stored: Schema): Schema {
 describe('a release that renames and removes a field', () => {
   // Wrong behaviour caught: a row beside the entry keeps the old name (a publish writes a field the schema lacks, a dated
   // change fails on its day, a view filters on nothing, a file looks unused and is swept), a renamed field counts as
-  // changed so every waiting row of it is a conflict, a row left empty stays, or an undo of an older save goes through.
+  // changed so every waiting row of it is a conflict, a row left empty stays, an undo of an older save goes through, or
+  // the waiting counter keeps the bytes of a removed value.
   it('moves the field and drops the removed one in the entry and every row that holds its values', async () => {
     const s = await setup()
     const [wine, goose] = [s.entries.weinabend!, s.entries.martinigans!]
@@ -65,6 +67,8 @@ describe('a release that renames and removes a field', () => {
       const kept = await ctx.db.insert('proposals', { ...proposal, entry: wine, args: { site: 'restaurant', opId: 'a', entry: wine, baseRev: 2, fields: { image } }, base: { rev: 2, fieldRevs: { image: 2 } }, before: { image: null }, after: { image } })
       const stale = await ctx.db.insert('proposals', { ...proposal, entry: goose, args: { site: 'restaurant', opId: 'b', entry: goose, baseRev: 1, fields: { booking: 'https://neu.example' } }, base: { rev: 1, fieldRevs: { booking: 1 } } })
       const view = await ctx.db.insert('views', { site: s.site, user: people.owner, brick: 'events', name: 'Mit Bild', query: { text: 'wein', filters: { image: true, booking: 'x' }, sort: { field: 'image', dir: 'asc' } } })
+      // The rows above went in directly: the waiting counter starts from their sum, as the recount sets it.
+      await ctx.db.patch(s.site, { waitingBytes: await waitingSum(ctx, s.site) })
       return { job, kept, stale, view }
     })
 
@@ -79,6 +83,7 @@ describe('a release that renames and removes a field', () => {
       stale: (await ctx.db.get(ids.stale))!,
       view: (await ctx.db.get(ids.view))!,
       refs: await ctx.db.query('fileRefs').withIndex('by_file', (q) => q.eq('file', file)).collect(),
+      waiting: [(await ctx.db.get(s.site))!.waitingBytes, await waitingSum(ctx, s.site)],
     }))
     const data = after.wine.data as Record<string, Json>
     expect([data.photo, 'image' in data, 'booking' in data]).toEqual([image, false, false])
@@ -91,6 +96,8 @@ describe('a release that renames and removes a field', () => {
     expect([after.stale.status, after.stale.reasonMsg?.key]).toEqual(['stale', 'history.staleModelChanged'])
     expect(after.view.query).toEqual({ text: 'wein', filters: { photo: true }, sort: { field: 'photo', dir: 'asc' } })
     expect(after.refs.map((r) => [r.holder, r.uses?.map((u) => u.path.split('.')[0])])).toEqual(expect.arrayContaining([['entry', ['photo']], ['pending', undefined]]))
+    // The waiting counter follows the rows the release shrank, not only the ones it dropped.
+    expect(after.waiting[0]).toBe(after.waiting[1])
 
     // History keeps the old keys: the change still opens, the removed field under its stored name.
     const diff = (await s.as.owner.query(api.changes.get, { site: 'restaurant', change: bookingSave.change })) as unknown as { diff: { field: string; label: string; kind: string; after: Json }[] }
