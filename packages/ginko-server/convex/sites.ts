@@ -15,6 +15,7 @@ import { leafStatus } from './lib/translation'
 import { statusOfRow, titleOf } from './lib/list'
 import { pendingBySite } from './lib/pending'
 import { advance, stepArgs } from './lib/migrations'
+import { recountWaitingHandler } from './lib/waiting'
 import type { Data } from './lib/content'
 
 /**
@@ -218,6 +219,7 @@ async function insertSite(ctx: MutationCtx, args: { slug: string; name: string; 
     bytes: 0,
     trashBytes: 0,
     treeBytes: 0,
+    waitingBytes: 0,
     release: null,
   })
 }
@@ -400,3 +402,6 @@ export const dropOrderRevs = internalMutation({
     return advance(ctx, args.run, null)
   },
 })
+
+/** A migration step (`2026-12-01-recount-waiting`): sets each site's `waitingBytes` from its rows (lib/waiting.ts). */
+export const recountWaiting = internalMutation({ args: stepArgs, handler: recountWaitingHandler })

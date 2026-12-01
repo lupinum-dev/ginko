@@ -253,6 +253,7 @@
     "taskNeedsDays": "Cette tâche vaut seulement pour certains jours. Indiquez le premier et le dernier jour.",
     "fieldsCannotDate": "Ces champs ne peuvent pas commencer à un jour : {fields}. Publiez les modifications maintenant ou abandonnez ces champs.",
     "tooManyDated": "Une entrée peut avoir au plus {max} changements prévus.",
+    "tooManyWaiting": "Trop de modifications sont en attente sur ce site. Publiez-en ou abandonnez-en d’abord quelques-unes.",
     "untilBeforeFrom": "« Jusqu’au » doit être le même jour que « À partir du » ou après.",
     "dayBeforeToday": "Le jour ne peut pas être avant aujourd’hui.",
     "datedSameStart": "Une modification temporaire pour ce champ commence déjà le même jour ; elle dure jusqu’au {until, date, ::MMMMd}. Modifiez-la ou choisissez un autre premier jour.",

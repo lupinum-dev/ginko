@@ -6,6 +6,7 @@ import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import { fileIdsOf, type Data, type Prints } from './content'
 import { syncFileRefs, uploadIdsOf } from './write'
+import { countWaiting, waitingBytes } from './waiting'
 
 export type Pending = Doc<'pendingChanges'>
 
@@ -72,11 +73,22 @@ export async function dropPendingRoots(ctx: MutationCtx, schema: Schema, held: P
   const revs = Object.fromEntries(Object.entries(held.revs).filter(([r]) => !roots.includes(r)))
   const prints = Object.fromEntries(Object.entries(held.prints).filter(([leaf]) => !roots.some((r) => underRoot(leaf, r))))
   await ctx.db.patch(held._id, { fields, revs, prints })
+  await countWaiting(ctx, held.site, waitingBytes({ fields, prints }) - waitingBytes(held))
   await syncPendingRefs(ctx, schema, { ...held, fields })
+}
+
+/** Replaces the values of unpublished changes that only move a slug (lib/entries/names.ts): files and roots stay. */
+export async function patchPendingFields(ctx: MutationCtx, held: Pending, fields: Pending['fields']) {
+  await ctx.db.patch(held._id, { fields })
+  await countWaiting(ctx, held.site, waitingBytes({ fields, prints: held.prints }) - waitingBytes(held))
 }
 
 /** Deletes unpublished changes with their file references. */
 export async function dropPending(ctx: MutationCtx, held: Pending) {
   await syncFileRefs(ctx, held.site, 'pending', held.entry, new Set())
+  // The stored row: a caller may hold a copy from before a patch in the same mutation.
+  const stored = await ctx.db.get(held._id)
+  if (!stored) return
+  await countWaiting(ctx, held.site, -waitingBytes(stored))
   await ctx.db.delete(held._id)
 }

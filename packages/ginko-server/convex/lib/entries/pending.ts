@@ -18,6 +18,7 @@ import { brickOf, current, fieldOrder, lifeStateOf, refuseSecondEntry, refuseUnd
 import { freeSlug, moveSlugRows, plainObject, textOf } from './names'
 import type { publishArgs } from './args'
 import { datedWords } from './lines'
+import { checkWaiting, countWaiting, waitingBytes } from '../waiting'
 
 export const printsOf = (p: Prints, root: string) => Object.fromEntries(Object.entries(p).filter(([leaf]) => underRoot(leaf, root)))
 
@@ -58,8 +59,11 @@ export async function savePending(ctx: MutationCtx, actor: Actor, w: { entry: Do
   if (!pending) {
     if (held) await dropPending(ctx, held)
   } else {
+    // What waits on the site grows by this entry's unpublished changes (lib/waiting.ts).
+    await checkWaiting(ctx, site._id, waitingBytes(held), waitingBytes({ fields, prints }))
     if (held) await ctx.db.patch(held._id, { fields, prints, revs, by: actor.user.id, at: now })
     else await ctx.db.insert('pendingChanges', { site: site._id, entry: entry._id, brick: entry.brick, fields, prints, revs, by: actor.user.id, since: now, at: now })
+    await countWaiting(ctx, site._id, waitingBytes({ fields, prints }) - waitingBytes(held))
     await syncPendingRefs(ctx, site.schema as Schema, { site: site._id, entry: entry._id, brick: entry.brick, fields })
   }
   return { entry: entry._id, rev, contentRev: site.contentRev, warnings: w.warnings, translation: [], pending }

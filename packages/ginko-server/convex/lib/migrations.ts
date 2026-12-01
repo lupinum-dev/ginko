@@ -40,6 +40,9 @@ export const MIGRATIONS: readonly Migration[] = [
   { name: '2026-11-29-key-review', step: internal.agent.migrateKeyReview },
   // Groups of requests go (D155): a member with a yes for the group's time is open again; `release` is cleared.
   { name: '2026-11-29-no-groups', step: internal.proposals.migrateNoGroups },
+  // What waits beside the entries gets its own counter (S3 f): each site's `waitingBytes` from its dated and
+  // unpublished changes.
+  { name: '2026-12-01-recount-waiting', step: internal.sites.recountWaiting },
 ]
 
 const known = new Set(MIGRATIONS.map((m) => m.name))
