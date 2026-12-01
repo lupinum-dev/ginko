@@ -220,7 +220,7 @@ function valueOf(field: Field, value: unknown, cx: ViewCx, isSlug = false): unkn
 /** The `$` keys of one file: the state and the dated changes in the main file, `$outdated` in a translation. */
 function metaOf(brick: Brick, entry: FileEntry, data: Record<string, unknown>, cx: ViewCx): View {
   if (!cx.isMain) {
-    const outdated = outdatedPaths(brick.fields, data, entry.prints ?? {}, cx)
+    const outdated = outdatedLeaves(brick.fields, data, entry.prints ?? {}, cx.schema.locales[0]!, cx.locale).map((l) => l.file)
     return outdated.length ? { $outdated: outdated } : {}
   }
   const out: View = {}
@@ -246,18 +246,18 @@ function changeView(fields: Fields, change: Change, cx: ViewCx): View {
 const changesShape = (fields: Fields): Shape => ({ keys: (k) => (k === 'set' ? { keys: (f) => shapeOf(fields[f]) } : {}) })
 
 /**
- * The leaves of this translation whose print is not the main value's (the Studio shows them as outdated), as file
- * paths: a list row by its place (`items.2.text`), not its id.
+ * The leaves of a translation whose print is not the main value's (the Studio shows them as outdated; a file's
+ * `$outdated` gives them a print no main value has): the print path (`items.r1a2b3c4d5.text`) and the same leaf as a
+ * file writes it, a list row by its place (`items.2.text`). `ginko push` compares the Studio's with a file's this way.
  */
-function outdatedPaths(fields: Fields, data: Record<string, unknown>, prints: Record<string, Partial<Record<Locale, string>>>, cx: ViewCx): string[] {
-  const main = cx.schema.locales[0]!
-  const out: string[] = []
+export function outdatedLeaves(fields: Fields, data: Record<string, unknown>, prints: Record<string, Partial<Record<Locale, string>>>, main: Locale, locale: Locale): { print: string; file: string }[] {
+  const out: { print: string; file: string }[] = []
   for (const [path, byLocale] of Object.entries(prints)) {
-    const print = byLocale[cx.locale]
+    const print = byLocale[locale]
     if (print === undefined) continue
     const at = leafAt(fields, data, path.split('.'))
     if (!at) continue
-    if (print !== printOf(isRecord(at.value) ? at.value[main] : undefined)) out.push(at.file)
+    if (print !== printOf(isRecord(at.value) ? at.value[main] : undefined)) out.push({ print: path, file: at.file })
   }
   return out
 }

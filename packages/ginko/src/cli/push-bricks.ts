@@ -67,6 +67,8 @@ interface Planned {
   kind: 'change' | 'new' | 'remove'
   /** The roots that changed in the files (for the list). */
   roots: string[]
+  /** Per language the outdated translations a removed `$outdated` mark says are still right (print paths). */
+  confirm?: { locale: string; leaves: string[] }[]
   /** Manual order: the entry this one follows now (null: first); only when it moved or is new. */
   after?: string | null
   read?: FileEntry
@@ -228,8 +230,20 @@ export async function pushBricks(input: PushInput) {
       }
       plan.noted = before
       plan.studio = studioById.get(before.id)
-      // `$outdated` is the Studio's to keep: the platform marks a translation outdated when the main text changes.
       plan.roots = Object.keys(roots).filter((r) => r !== '$outdated' && roots[r] !== before.roots[r])
+      // `$outdated`: the platform marks a translation outdated when the main text changes, so an added mark is not
+      // sent. A removed one says "checked, still right": a leaf the Studio has as outdated and the file no longer marks
+      // (and whose field is not sent anyway) is confirmed.
+      if (roots.$outdated !== before.roots.$outdated && plan.studio) {
+        const studio = plan.studio
+        const confirm = schema.locales.slice(1).map((locale) => {
+          const marked = new Set(content.outdatedLeaves(fields, entry.data, entry.prints ?? {}, schema.locales[0]!, locale).map((l) => l.file))
+          const leaves = content.outdatedLeaves(fields, studio.data, studio.prints ?? {}, schema.locales[0]!, locale)
+            .filter((l) => !marked.has(l.file) && !plan.roots.includes(l.print.split('.')[0]!)).map((l) => l.print)
+          return { locale, leaves }
+        }).filter((c) => c.leaves.length)
+        if (confirm.length) plan.confirm = confirm
+      }
       // A translation file the pull wrote and that is gone now.
       const lost = Object.entries(before.files).filter(([locale]) => locale !== schema.locales[0] && !entry.sources?.[locale]).map(([, f]) => f.path)
       const problems: string[] = []
@@ -265,7 +279,7 @@ export async function pushBricks(input: PushInput) {
 
     for (const plan of brickPlans) {
       if (held.has(plan.key)) continue
-      if (plan.kind === 'change' && !plan.roots.length && plan.after === undefined) { unchanged++; continue }
+      if (plan.kind === 'change' && !plan.roots.length && plan.after === undefined && !plan.confirm) { unchanged++; continue }
       planned.push(plan)
     }
   }
@@ -363,8 +377,8 @@ export async function pushBricks(input: PushInput) {
   // The list.
   const lines: string[] = []
   for (const plan of sending) {
-    const where = plan.kind === 'remove' ? 'remove' : plan.kind === 'new' ? 'new' : plan.roots.length ? 'change' : 'move'
-    const what = plan.kind === 'change' ? [...plan.roots, ...(plan.after !== undefined ? ['order'] : [])].join(', ') : ''
+    const where = plan.kind === 'remove' ? 'remove' : plan.kind === 'new' ? 'new' : plan.roots.length || plan.confirm ? 'change' : 'move'
+    const what = plan.kind === 'change' ? [...plan.roots, ...(plan.after !== undefined ? ['order'] : []), ...(plan.confirm ?? []).map((c) => `still right in ${c.locale}: ${c.leaves.join(', ')}`)].join(', ') : ''
     lines.push(`${where} ${plan.key}${what ? `: ${what}` : ''}`)
   }
   for (const f of focusPlan) lines.push(f.focus ? `focus public${f.path}: { x: ${f.focus.x}, y: ${f.focus.y} }` : `focus public${f.path}: none`)
@@ -450,6 +464,7 @@ export async function pushBricks(input: PushInput) {
         if (plan.kind === 'change' || entry.redirectFrom?.length) item.redirectFrom = [...(entry.redirectFrom ?? [])].sort()
       }
       if (plan.after !== undefined) item.after = plan.after
+      if (plan.confirm) item.confirm = plan.confirm
       if (plan.kind === 'change') item.rev = plan.noted!.rev
       else {
         const [date, time] = entry.publishAt?.split('T') ?? []

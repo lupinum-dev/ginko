@@ -56,6 +56,8 @@ export interface PushItem {
   after?: string | null
   redirectFrom?: string[]
   changes?: Change[]
+  /** Per language the leaves (print paths) whose outdated translation a file's removed `$outdated` mark confirms. */
+  confirm?: { locale: string; leaves: string[] }[]
   remove?: true
 }
 

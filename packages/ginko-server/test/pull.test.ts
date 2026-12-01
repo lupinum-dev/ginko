@@ -399,4 +399,25 @@ describe('ginko push', () => {
     const refused = await push(s, root, 'events', '--yes')
     expect([refused.code, refused.result.refused]).toEqual([1, [`events/${name}: logo.svg is an SVG. The Studio takes JPEG, PNG and WebP: convert the file, or keep this brick in the repository.`]])
   })
+  // Wrong behaviour caught: a translation checked in the files ("still right": the mark removed) stays outdated in the
+  // Studio, so the next pull writes the mark back and the files can never clear it.
+  it('confirms an outdated translation whose mark the file removed, and the next pull writes no mark', async () => {
+    const s = await setup()
+    const root = await siteFolder()
+    const schnitzel = s.entries['menu-schnitzel']!
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: schnitzel, baseRev: 1, locale: 'de', fields: { name: { de: 'Schnitzel vom Kalb' } }, publish: true })
+    await pull(s, root, 'menu')
+    const name = await nameOf(s, 'menu-schnitzel')
+    const english = (await ls(root, 'content/menu')).find((f) => f.includes(`.${name}.en.`))!
+    const marked = await text(root, `content/menu/${english}`)
+    expect(marked).toMatch(/\$outdated:/)
+    await writeFile(join(root, 'content/menu', english), marked.replace(/\$outdated:.*\n(?:\s+- .*\n)*/, ''))
+    const plan = await push(s, root, 'menu')
+    expect(plan.logs).toEqual([`change menu/${name}: still right in en: name`, 'Nothing sent. push --yes sends it.'])
+    expect((await push(s, root, 'menu', '--yes')).code).toBe(0)
+    const after = await row(s, schnitzel)
+    expect((after.prints as Record<string, Record<string, string>>).name!.en).toBe(createHash('sha256').update(JSON.stringify('Schnitzel vom Kalb')).digest('hex'))
+    expect((await pull(s, root, 'menu')).result).toMatchObject({ files: 0 })
+    expect(await text(root, `content/menu/${english}`)).not.toMatch(/\$outdated/)
+  })
 })

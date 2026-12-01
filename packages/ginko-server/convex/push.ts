@@ -38,8 +38,9 @@ const change = v.object({
  * One entry of a push. `rev` present: an entry the pull saw at that rev; absent: a new entry. Every other key is sent
  * only when the files changed it since the pull: `fields` (root → value in storage form, refs as `<brick>/<name>`,
  * files as upload ids), `after` (manual order: the entry it follows, null for first), `redirectFrom` (the whole list of
- * old paths), `changes` (the whole list of coming dated changes). `state` is for a new entry only: an existing entry's
- * life state stays with the Studio (the CLI refuses a changed `$draft`/`$publishAt`).
+ * old paths), `changes` (the whole list of coming dated changes), `confirm` (per language the leaves whose outdated
+ * translation a file's removed `$outdated` mark says is still right, by their print paths). `state` is for a new entry
+ * only: an existing entry's life state stays with the Studio (the CLI refuses a changed `$draft`/`$publishAt`).
  */
 export const pushItem = v.object({
   brick: v.string(),
@@ -50,6 +51,7 @@ export const pushItem = v.object({
   after: v.optional(v.union(v.string(), v.null())),
   redirectFrom: v.optional(v.array(v.string())),
   changes: v.optional(v.array(change)),
+  confirm: v.optional(v.array(v.object({ locale: v.string(), leaves: v.array(v.string()) }))),
   remove: v.optional(v.literal(true)),
 })
 export type PushItem = Infer<typeof pushItem>
@@ -293,6 +295,12 @@ export const entry = internalMutation({
             if (typeof slug === 'string' && slug !== '') await changeSlugAs(ctx, await fresh(ctx, actor), { site, opId: op(id, 'slug', locale), entry: target, locale, slug })
           }
         }
+      }
+      // "Still right" for outdated translations, as the Studio's confirm does: a save of no values with `confirm`.
+      for (const { locale, leaves } of item.confirm ?? []) {
+        if (!leaves.length) continue
+        const now = (await ctx.db.get(target))!
+        written(await saveAs(ctx, await fresh(ctx, actor), { site, opId: op(id, 'confirm', locale), entry: target, baseRev: now.rev, fields: {}, locale, confirm: leaves, ...((now.state ?? 'live') === 'live' ? { publish: true as const } : {}) }))
       }
     }
     if (brick.kind === 'collection') {
