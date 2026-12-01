@@ -90,8 +90,12 @@ function rewriteImage(props: Record<string, Json>, cx: ImageCx, prop: string, mo
   const clean = src.split(/[?#]/)[0]!
   if (src.startsWith('/')) {
     const root = resolve(cx.publicDir)
-    const abs = resolve(root, clean.replace(/^\/+/, ''))
-    const info = abs.startsWith(root + sep) && isFile(abs) ? imageInfo(head(abs, 64 * 1024)) : undefined
+    let path: string
+    try { path = decodeURI(clean) } catch { return cx.fail('content.imagePathInvalid', `Image “${src}” is not a valid path: write % as %25.`) }
+    const abs = resolve(root, path.replace(/^\/+/, ''))
+    // An address is a file in public/, as for links (`links.pathUnknown`): a missing one would show a broken image.
+    if (!abs.startsWith(root + sep) || !isFile(abs)) return cx.fail('content.imageMissing', `Image “${src}” is missing (looked for public${path}).`)
+    const info = imageInfo(head(abs, 64 * 1024))
     if (info) setSize(props, prop, info, mode)
     return
   }

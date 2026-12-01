@@ -230,6 +230,8 @@ describe('ginko check records', () => {
   }
   const platformFetch: CliDeps['fetch'] = async (url) => String(url).endsWith(DISCOVERY_PATH) ? Response.json({ backend: URL }) : Response.json(production())
   const docsWith = (markdown: string, front = '') => siteWith(markdown, config, front)
+  /** The docs body as a page text, where components (the fact component too) are allowed. */
+  const pageDocs = { ...config, bricks: { docs: { ...config.bricks.docs, fields: { ...config.bricks.docs.fields, body: f.markdown('Text', { profile: 'page' }) } } } }
   const cases: [string, () => string, Record<string, unknown>[], { env?: Record<string, string>; fetch?: CliDeps['fetch'] }?][] = [
     ['model: a config checkSite refuses', () => siteWith('Text.', { ...config, seo: { noindex: ['nope'] } }), [{ code: 'model.unknownName', severity: 'error', file: 'ginko.config.ts', path: 'seo.noindex' }]],
     ['model: a config defineSite refuses while it loads', () => {
@@ -253,6 +255,18 @@ describe('ginko check records', () => {
       { code: 'markdown.componentNotClosed', severity: 'error', file: 'content/docs/einstieg.md', line: 7, path: 'body.de' },
       { code: 'markdown.tagNotInProfile', severity: 'error', file: 'content/docs/einstieg.md', path: 'body.de' },
     ]],
+    ['entry validation: a choice value the field does not allow', () => siteWith('Text.', { ...config, bricks: { docs: { ...config.bricks.docs, fields: { ...config.bricks.docs.fields, kind: f.choice('Art', { options: [{ value: 'guide', label: 'Anleitung' }, { value: 'note', label: 'Notiz' }] }) } } } }, 'kind: rezept\n'), [
+      { code: 'issues.badChoice', severity: 'error', file: 'content/docs/einstieg.md', line: 3, path: 'kind', message: '“kind” has the value “rezept”, which is not allowed (allowed: guide, note).' },
+    ]],
+    ['texts: a fact the site does not have', () => {
+      const path = siteWith('Ruf an: :fact{name="info.fax"}', { ...pageDocs, facts: ['info.phone'], bricks: { ...pageDocs.bricks, info: single({ label: 'Info', source: 'files', fields: { phone: f.text('Telefon') } }) } })
+      writeFileSync(join(dirname(path), 'content/info.yml'), 'phone: 01 234 56\n')
+      return path
+    }, [{ code: 'markdown.factUnknown', severity: 'error', file: 'content/docs/einstieg.md', path: 'body.de', message: '“body”: The fact “info.fax” does not exist. Facts of this site: info.phone (`facts` in ginko.config.ts).' }]],
+    ['texts: a fact in a site without facts', () => siteWith('Ruf an: :fact{name="info.phone"}', pageDocs), [
+      { code: 'markdown.noFacts', severity: 'error', file: 'content/docs/einstieg.md', path: 'body.de', message: '“body”: The fact “info.phone” does not exist: this site has no facts. Add it to `facts` in ginko.config.ts to quote it.' },
+    ]],
+    ['content reader: a Markdown image missing in public/', () => docsWith('![Küche](/bilder/kueche.jpg)'), [{ code: 'content.imageMissing', severity: 'error', file: 'content/docs/einstieg.md', message: 'Image “/bilder/kueche.jpg” is missing (looked for public/bilder/kueche.jpg).' }]],
     ['local extra: seo.image missing in public/', () => siteWith('Text.', { ...config, seo: { image: '/og.png' } }), [{ code: 'check.seoImageMissing', severity: 'error', file: 'ginko.config.ts', path: 'seo.image' }]],
     ['diff against production: a removed field', () => siteWith('Text.', { ...config, bricks: { ...config.bricks, news } }), [{ code: 'diff.fieldRemoved', severity: 'error', path: 'news.teaser' }], { env: { GINKO_PLATFORM: URL, GINKO_KEY: KEY }, fetch: platformFetch }],
   ]
@@ -260,9 +274,9 @@ describe('ginko check records', () => {
     const lines: string[] = []
     const stdout: string[] = []
     const code = await main(['check', '--config', setup()], { env: platform?.env ?? {}, git: async () => '', stdout: (t) => stdout.push(t), log: (l) => lines.push(l), fetch: platform?.fetch ?? (async () => { throw new Error('no platform call expected') }) })
-    const result = JSON.parse(stdout.join('')) as { ok: boolean; problems: { code: string; severity: string; file?: string; line?: number; path?: string }[] }
-    // Only the keys a record has: a left-out file or line must stay left out.
-    const errors = result.problems.filter((p) => p.severity === 'error').map(({ code, severity, file, line, path }) => JSON.parse(JSON.stringify({ code, severity, file, line, path })))
+    const result = JSON.parse(stdout.join('')) as { ok: boolean; problems: { code: string; severity: string; file?: string; line?: number; path?: string; message: string }[] }
+    // Only the keys a record has: a left-out file or line must stay left out. The message where a row names it.
+    const errors = result.problems.filter((p) => p.severity === 'error').map(({ code, severity, file, line, path, message }, i) => JSON.parse(JSON.stringify({ code, severity, file, line, path, message: 'message' in (expected[i] ?? {}) ? message : undefined })))
     expect([code, result.ok, errors]).toEqual([1, false, expected])
     // Every record's code, warnings and notes too, is one the code list names.
     expect(result.problems.filter((p) => !CHECK_CODES.includes(p.code))).toEqual([])

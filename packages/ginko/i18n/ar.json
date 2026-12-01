@@ -30,8 +30,8 @@
     "dateRangeToMissing": "«{label}»: تاريخ «إلى» مفقود.",
     "timeOrder": "يجب أن يكون «{end}» بعد «{start}».",
     "notWeekStart": "يجب أن يكون «{label}» اليوم الأول من أسبوع.",
-    "badChoice": "قيمة «{label}» غير صالحة.",
-    "badChoices": "قيم «{label}» غير صالحة.",
+    "badChoice": "قيمة «{label}» هي «{value}»، وهي غير مسموح بها (المسموح: {allowed}).",
+    "badChoices": "قيم «{label}» غير مسموح بها: {values} (المسموح: {allowed}).",
     "duplicateValues": "يحتوي «{label}» على قيم مكرّرة.",
     "tooManyChosen": "«{label}»: الحد الأقصى {max}.",
     "notIdList": "يجب أن يكون «{label}» قائمة بمعرّفات الإدخالات.",
@@ -91,7 +91,9 @@
     "tooComplex": "النص معقّد جدًّا (الحد الأقصى {max, plural, zero {# عنصر} one {عنصر واحد} two {عنصران} few {# عناصر} many {# عنصرًا} other {# عنصر}}).",
     "componentNotClosed": "المكوّن «{tag}» غير مغلق: ينقص بعد محتواه سطر يحتوي على «{close}».",
     "bracketText": "«[{text}» ليس رابطًا ولا صورة: ينقص «]» أو العنوان بين قوسين دائريين. لكتابة الأقواس المربعة كنص: \\[ و\\].",
-    "inNote": "الحاشية {number}: {problem}"
+    "inNote": "الحاشية {number}: {problem}",
+    "factUnknown": "المعلومة «{fact}» غير موجودة. معلومات هذا الموقع: {facts} (`facts` في ginko.config.ts).",
+    "noFacts": "المعلومة «{fact}» غير موجودة: لا يحتوي هذا الموقع على معلومات. أضفها إلى `facts` في ginko.config.ts لتذكرها."
   },
   "component": {
     "or": "{first} أو {second}",

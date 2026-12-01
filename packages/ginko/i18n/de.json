@@ -30,8 +30,8 @@
     "dateRangeToMissing": "„{label}“: Der Tag „bis“ fehlt.",
     "timeOrder": "„{end}“ muss nach „{start}“ liegen.",
     "notWeekStart": "„{label}“ muss der erste Tag einer Woche sein.",
-    "badChoice": "„{label}“ hat einen ungültigen Wert.",
-    "badChoices": "„{label}“ hat ungültige Werte.",
+    "badChoice": "„{label}“ hat den Wert „{value}“, der nicht erlaubt ist (erlaubt: {allowed}).",
+    "badChoices": "„{label}“ hat Werte, die nicht erlaubt sind: {values} (erlaubt: {allowed}).",
     "duplicateValues": "„{label}“ enthält Werte doppelt.",
     "tooManyChosen": "„{label}“: höchstens {max}.",
     "notIdList": "„{label}“ muss eine Liste von Eintrags-IDs sein.",
@@ -91,7 +91,9 @@
     "tooComplex": "Text ist zu komplex (höchstens {max} Elemente).",
     "componentNotClosed": "Die Komponente „{tag}“ ist nicht geschlossen: Nach ihrem Inhalt fehlt eine Zeile mit „{close}“.",
     "bracketText": "„[{text}“ ist weder Link noch Bild: Es fehlt „]“ oder die Adresse in runden Klammern. Eckige Klammern als Text: \\[ und \\].",
-    "inNote": "Fußnote {number}: {problem}"
+    "inNote": "Fußnote {number}: {problem}",
+    "factUnknown": "Die Angabe „{fact}“ gibt es nicht. Angaben dieser Website: {facts} (`facts` in ginko.config.ts).",
+    "noFacts": "Die Angabe „{fact}“ gibt es nicht: Diese Website hat keine Angaben. Trag sie in `facts` in ginko.config.ts ein, um sie zu zitieren."
   },
   "component": {
     "or": "{first} oder {second}",

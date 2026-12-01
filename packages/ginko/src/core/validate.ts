@@ -228,6 +228,11 @@ function checkField(field: Field, value: unknown, path: string, ctx: Ctx): Issue
   return checkScalar(field, value, path, undefined, ctx)
 }
 
+/** A value as a choice message names it: a text as it is, anything else as JSON (a number, a list). */
+const shownValue = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value) ?? String(value))
+/** The values a choice field allows, as files write them (not their labels). */
+const allowedValues = (field: { options: readonly { value: string | number }[] }) => field.options.map((o) => String(o.value)).join(', ')
+
 /** Control characters other than tab and line breaks: pasted junk that breaks XML, mail and search. */
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/
 
@@ -292,10 +297,13 @@ function checkScalar(field: Field, value: unknown, path: string, locale: Locale 
       if (value.to === undefined) return fail('REQUIRED', 'dateRangeToMissing')
       return (value.from as string) <= (value.to as string) ? [] : fail('DATE_ORDER', 'dateRangeOrder')
     }
-    case 'choice':
-      return typeof value === 'string' && field.options.some((o) => o.value === value) ? [] : fail('CHOICE', 'badChoice')
+    case 'choice': {
+      if (typeof value === 'string' && field.options.some((o) => o.value === value)) return []
+      return fail('CHOICE', 'badChoice', { value: shownValue(value), allowed: allowedValues(field) })
+    }
     case 'choices': {
-      if (!Array.isArray(value) || value.some((v) => typeof v !== 'string' || !field.options.some((o) => o.value === v))) return fail('CHOICE', 'badChoices')
+      const wrong = Array.isArray(value) ? value.filter((v) => typeof v !== 'string' || !field.options.some((o) => o.value === v)) : [value]
+      if (!Array.isArray(value) || wrong.length) return fail('CHOICE', 'badChoices', { values: wrong.map(shownValue).join(', '), allowed: allowedValues(field) })
       if (new Set(value).size !== value.length) return fail('DUPLICATE', 'duplicateValues')
       if (field.max !== undefined && value.length > field.max) return fail('TOO_MANY', 'tooManyChosen', { max: field.max })
       return []

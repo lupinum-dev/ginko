@@ -17,6 +17,7 @@ import toc from 'comark/plugins/toc'
 import { bare, coreMessage, msg, type Described } from './messages.ts'
 import { checkComponentTree, componentSlotNodes, isBlockedTag, isOpenRegistry, type ComponentRegistry } from './components.ts'
 import { isSafeHref } from './href.ts'
+import { FACT_TAG } from './facts.ts'
 import { withoutCode } from './file-refs.ts'
 import type { Json } from './types.ts'
 import { aspectRatio, FRAME_FILLS } from './frames.ts'
@@ -495,6 +496,8 @@ function profileCheck(profile: MarkdownProfile, problems: Described[], registry?
           // `:name` is comark's bound form of the same prop.
           const key = name.replace(/^:/, '')
           if (problem === 'unsafe') fail(msg('markdown.unsafeLink'))
+          // `:fact{name}` in a site without facts: there is no fact component, so its name is an unknown attribute.
+          else if (problem && !component && tag === FACT_TAG && key === 'name') fail(msg('markdown.noFacts', { fact: String(raw) }))
           else if (problem && component && !Object.hasOwn(component.props, key)) fail(msg('component.propUnknown', { tag, prop: key }))
           else if (problem) fail(msg('markdown.propBlocked', { prop: key }))
         }

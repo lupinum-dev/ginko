@@ -30,8 +30,8 @@
     "dateRangeToMissing": "“{label}”: falta el día “hasta”.",
     "timeOrder": "“{end}” debe ser posterior a “{start}”.",
     "notWeekStart": "“{label}” debe ser el primer día de una semana.",
-    "badChoice": "“{label}” tiene un valor no válido.",
-    "badChoices": "“{label}” tiene valores no válidos.",
+    "badChoice": "“{label}” tiene el valor “{value}”, que no está permitido (permitidos: {allowed}).",
+    "badChoices": "“{label}” tiene valores que no están permitidos: {values} (permitidos: {allowed}).",
     "duplicateValues": "“{label}” contiene valores repetidos.",
     "tooManyChosen": "“{label}”: máximo {max}.",
     "notIdList": "“{label}” debe ser una lista de ID de entradas.",
@@ -91,7 +91,9 @@
     "tooComplex": "El texto es demasiado complejo (máximo {max} elementos).",
     "componentNotClosed": "El componente “{tag}” no está cerrado: falta una línea con “{close}” después de su contenido.",
     "bracketText": "“[{text}” no es ni un enlace ni una imagen: falta “]” o la dirección entre paréntesis. Corchetes como texto: \\[ y \\].",
-    "inNote": "Nota {number}: {problem}"
+    "inNote": "Nota {number}: {problem}",
+    "factUnknown": "El dato «{fact}» no existe. Datos de este sitio: {facts} (`facts` en ginko.config.ts).",
+    "noFacts": "El dato «{fact}» no existe: este sitio no tiene datos. Añádelo a `facts` en ginko.config.ts para citarlo."
   },
   "component": {
     "or": "{first} o {second}",

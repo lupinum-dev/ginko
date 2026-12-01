@@ -3,6 +3,7 @@
 // registry; `parseMarkdown` checks a `page` text against it. Pure data and checks, no Vue.
 import type { Node } from 'comark'
 import { effectiveMax } from './fields.ts'
+import { FACT_TAG } from './facts.ts'
 import { isSafeHref } from './href.ts'
 import { labelProblem } from './labels.ts'
 import { bare, msg, commaList, orList, type Described } from './messages.ts'
@@ -197,8 +198,11 @@ function checkComponent(tag: string, def: ComponentDef, props: Record<string, un
     // `:name` is comark's bound form of the same attribute. An undeclared one is the profile check's (attributeProblem).
     const key = name.replace(/^:/, '')
     seen.add(key)
-    const problem = Object.hasOwn(def.props, key) ? componentPropMessage(def.props[key]!, raw) : undefined
-    if (problem) fail(msg('component.propInvalid', { tag, prop: key, problem: bare(problem) }))
+    const field = Object.hasOwn(def.props, key) ? def.props[key]! : undefined
+    const problem = field ? componentPropMessage(field, raw) : undefined
+    // The fact component's `name` lists the site's facts: say which fact is unknown, not which property is invalid.
+    if (problem && tag === FACT_TAG && key === 'name' && field?.type === 'choice') fail(msg('markdown.factUnknown', { fact: String(raw), facts: field.options.map((o) => String(o.value)).join(', ') }))
+    else if (problem) fail(msg('component.propInvalid', { tag, prop: key, problem: bare(problem) }))
   }
   for (const [key, field] of Object.entries(def.props)) {
     if (!field.optional && !seen.has(key)) fail(msg('component.propMissing', { tag, prop: key }))
