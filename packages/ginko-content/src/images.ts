@@ -89,11 +89,14 @@ function rewriteImage(props: Record<string, Json>, cx: ImageCx, prop: string, mo
   if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(src)) return
   const clean = src.split(/[?#]/)[0]!
   if (src.startsWith('/')) {
+    // A content image Ginko already serves (its hash URL): not a file of public/.
+    if (src.startsWith(IMAGE_URL_PREFIX)) return
     const root = resolve(cx.publicDir)
     let path: string
     try { path = decodeURI(clean) } catch { return cx.fail('content.imagePathInvalid', `Image “${src}” is not a valid path: write % as %25.`) }
     const abs = resolve(root, path.replace(/^\/+/, ''))
-    // An address is a file in public/, as for links (`links.pathUnknown`): a missing one would show a broken image.
+    // Any other address is a file of public/ (Nuxt serves it at /), as for links (`links.pathUnknown`): a missing one
+    // would show a broken image.
     if (!abs.startsWith(root + sep) || !isFile(abs)) return cx.fail('content.imageMissing', `Image “${src}” is missing (looked for public${path}).`)
     const info = imageInfo(head(abs, 64 * 1024))
     if (info) setSize(props, prop, info, mode)

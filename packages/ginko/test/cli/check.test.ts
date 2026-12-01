@@ -256,15 +256,19 @@ describe('ginko check records', () => {
       { code: 'markdown.tagNotInProfile', severity: 'error', file: 'content/docs/einstieg.md', path: 'body.de' },
     ]],
     ['entry validation: a choice value the field does not allow', () => siteWith('Text.', { ...config, bricks: { docs: { ...config.bricks.docs, fields: { ...config.bricks.docs.fields, kind: f.choice('Art', { options: [{ value: 'guide', label: 'Anleitung' }, { value: 'note', label: 'Notiz' }] }) } } } }, 'kind: rezept\n'), [
-      { code: 'issues.badChoice', severity: 'error', file: 'content/docs/einstieg.md', line: 3, path: 'kind', message: '“kind” has the value “rezept”, which is not allowed (allowed: guide, note).' },
+      { code: 'issues.badChoice', severity: 'error', file: 'content/docs/einstieg.md', line: 3, path: 'kind', message: '“kind” cannot be “rezept”. Allowed: guide, note.' },
+    ]],
+    // 22 tags: the message names the wrong values in quotes and the first 20 allowed ones.
+    ['entry validation: choices the field does not allow', () => siteWith('Text.', { ...config, bricks: { docs: { ...config.bricks.docs, fields: { ...config.bricks.docs.fields, tags: f.choices('Tags', { options: Array.from({ length: 22 }, (_, i) => ({ value: `t${i + 1}`, label: `T${i + 1}` })) }) } } } }, 'tags: [t1, x, y]\n'), [
+      { code: 'issues.badChoices', severity: 'error', file: 'content/docs/einstieg.md', line: 3, path: 'tags', message: '“tags” cannot hold “x”, “y”. Allowed: t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, ….' },
     ]],
     ['texts: a fact the site does not have', () => {
       const path = siteWith('Ruf an: :fact{name="info.fax"}', { ...pageDocs, facts: ['info.phone'], bricks: { ...pageDocs.bricks, info: single({ label: 'Info', source: 'files', fields: { phone: f.text('Telefon') } }) } })
       writeFileSync(join(dirname(path), 'content/info.yml'), 'phone: 01 234 56\n')
       return path
-    }, [{ code: 'markdown.factUnknown', severity: 'error', file: 'content/docs/einstieg.md', path: 'body.de', message: '“body”: The fact “info.fax” does not exist. Facts of this site: info.phone (`facts` in ginko.config.ts).' }]],
+    }, [{ code: 'markdown.factUnknown', severity: 'error', file: 'content/docs/einstieg.md', path: 'body.de', message: '“body”: There is no fact “info.fax”. This site has: info.phone. They are set under facts in ginko.config.ts.' }]],
     ['texts: a fact in a site without facts', () => siteWith('Ruf an: :fact{name="info.phone"}', pageDocs), [
-      { code: 'markdown.noFacts', severity: 'error', file: 'content/docs/einstieg.md', path: 'body.de', message: '“body”: The fact “info.phone” does not exist: this site has no facts. Add it to `facts` in ginko.config.ts to quote it.' },
+      { code: 'markdown.noFacts', severity: 'error', file: 'content/docs/einstieg.md', path: 'body.de', message: '“body”: There is no fact “info.phone”: this site has no facts. Add it under facts in ginko.config.ts.' },
     ]],
     ['content reader: a Markdown image missing in public/', () => docsWith('![Küche](/bilder/kueche.jpg)'), [{ code: 'content.imageMissing', severity: 'error', file: 'content/docs/einstieg.md', message: 'Image “/bilder/kueche.jpg” is missing (looked for public/bilder/kueche.jpg).' }]],
     ['local extra: seo.image missing in public/', () => siteWith('Text.', { ...config, seo: { image: '/og.png' } }), [{ code: 'check.seoImageMissing', severity: 'error', file: 'ginko.config.ts', path: 'seo.image' }]],

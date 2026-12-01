@@ -274,17 +274,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "“ hat den Wert „",
+    "“ kann nicht „",
     [
      "a",
      "value"
     ],
-    "“, der nicht erlaubt ist (erlaubt: ",
+    "“ sein. Erlaubt: ",
     [
      "a",
      "allowed"
     ],
-    ")."
+    "."
    ],
    "badChoices": [
     "„",
@@ -292,17 +292,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "“ hat Werte, die nicht erlaubt sind: ",
+    "“ kann ",
     [
      "a",
      "values"
     ],
-    " (erlaubt: ",
+    " nicht enthalten. Erlaubt: ",
     [
      "a",
      "allowed"
     ],
-    ")."
+    "."
    ],
    "duplicateValues": [
     "„",
@@ -718,12 +718,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "fact"
     ],
-    "“ gibt es nicht. Angaben dieser Website: ",
+    "“ gibt es nicht. Diese Website hat: ",
     [
      "a",
      "facts"
     ],
-    " (`facts` in ginko.config.ts)."
+    ". Sie stehen unter facts in ginko.config.ts."
    ],
    "noFacts": [
     "Die Angabe „",
@@ -731,7 +731,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "fact"
     ],
-    "“ gibt es nicht: Diese Website hat keine Angaben. Trag sie in `facts` in ginko.config.ts ein, um sie zu zitieren."
+    "“ gibt es nicht: Diese Website hat keine Angaben. Trage sie unter facts in ginko.config.ts ein."
    ]
   },
   "component": {
@@ -1950,17 +1950,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "” has the value “",
+    "” cannot be “",
     [
      "a",
      "value"
     ],
-    "”, which is not allowed (allowed: ",
+    "”. Allowed: ",
     [
      "a",
      "allowed"
     ],
-    ")."
+    "."
    ],
    "badChoices": [
     "“",
@@ -1968,17 +1968,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "” has values that are not allowed: ",
+    "” cannot hold ",
     [
      "a",
      "values"
     ],
-    " (allowed: ",
+    ". Allowed: ",
     [
      "a",
      "allowed"
     ],
-    ")."
+    "."
    ],
    "duplicateValues": [
     "“",
@@ -2389,25 +2389,25 @@ export const compiled: Record<string, MessageTree> = {
     ]
    ],
    "factUnknown": [
-    "The fact “",
+    "There is no fact “",
     [
      "a",
      "fact"
     ],
-    "” does not exist. Facts of this site: ",
+    "”. This site has: ",
     [
      "a",
      "facts"
     ],
-    " (`facts` in ginko.config.ts)."
+    ". They are set under facts in ginko.config.ts."
    ],
    "noFacts": [
-    "The fact “",
+    "There is no fact “",
     [
      "a",
      "fact"
     ],
-    "” does not exist: this site has no facts. Add it to `facts` in ginko.config.ts to quote it."
+    "”: this site has no facts. Add it under facts in ginko.config.ts."
    ]
   },
   "component": {
@@ -3626,17 +3626,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "” tiene el valor “",
+    "” no puede ser “",
     [
      "a",
      "value"
     ],
-    "”, que no está permitido (permitidos: ",
+    "”. Permitidos: ",
     [
      "a",
      "allowed"
     ],
-    ")."
+    "."
    ],
    "badChoices": [
     "“",
@@ -3644,17 +3644,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "” tiene valores que no están permitidos: ",
+    "” no puede contener ",
     [
      "a",
      "values"
     ],
-    " (permitidos: ",
+    ". Permitidos: ",
     [
      "a",
      "allowed"
     ],
-    ")."
+    "."
    ],
    "duplicateValues": [
     "“",
@@ -4065,25 +4065,25 @@ export const compiled: Record<string, MessageTree> = {
     ]
    ],
    "factUnknown": [
-    "El dato «",
+    "No existe el dato «",
     [
      "a",
      "fact"
     ],
-    "» no existe. Datos de este sitio: ",
+    "». Este sitio tiene: ",
     [
      "a",
      "facts"
     ],
-    " (`facts` en ginko.config.ts)."
+    ". Se definen en facts en ginko.config.ts."
    ],
    "noFacts": [
-    "El dato «",
+    "No existe el dato «",
     [
      "a",
      "fact"
     ],
-    "» no existe: este sitio no tiene datos. Añádelo a `facts` en ginko.config.ts para citarlo."
+    "»: este sitio no tiene datos. Añádelo en facts en ginko.config.ts."
    ]
   },
   "component": {
@@ -5304,17 +5304,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    " » a la valeur « ",
+    " » ne peut pas être « ",
     [
      "a",
      "value"
     ],
-    " », qui n’est pas autorisée (autorisées : ",
+    " ». Valeurs autorisées : ",
     [
      "a",
      "allowed"
     ],
-    ")."
+    "."
    ],
    "badChoices": [
     "« ",
@@ -5322,17 +5322,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    " » a des valeurs qui ne sont pas autorisées : ",
+    " » ne peut pas contenir ",
     [
      "a",
      "values"
     ],
-    " (autorisées : ",
+    ". Valeurs autorisées : ",
     [
      "a",
      "allowed"
     ],
-    ")."
+    "."
    ],
    "duplicateValues": [
     "« ",
@@ -5748,12 +5748,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "fact"
     ],
-    " » n’existe pas. Données de ce site : ",
+    " » n’existe pas. Ce site a : ",
     [
      "a",
      "facts"
     ],
-    " (`facts` dans ginko.config.ts)."
+    ". Elles sont définies sous facts dans ginko.config.ts."
    ],
    "noFacts": [
     "La donnée « ",
@@ -5761,7 +5761,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "fact"
     ],
-    " » n’existe pas : ce site n’a aucune donnée. Ajoutez-la à `facts` dans ginko.config.ts pour la citer."
+    " » n’existe pas : ce site n’a aucune donnée. Ajoutez-la sous facts dans ginko.config.ts."
    ]
   },
   "component": {
@@ -6981,17 +6981,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "” ha il valore “",
+    "” non può essere “",
     [
      "a",
      "value"
     ],
-    "”, che non è consentito (consentiti: ",
+    "”. Consentiti: ",
     [
      "a",
      "allowed"
     ],
-    ")."
+    "."
    ],
    "badChoices": [
     "“",
@@ -6999,17 +6999,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "” ha valori che non sono consentiti: ",
+    "” non può contenere ",
     [
      "a",
      "values"
     ],
-    " (consentiti: ",
+    ". Consentiti: ",
     [
      "a",
      "allowed"
     ],
-    ")."
+    "."
    ],
    "duplicateValues": [
     "“",
@@ -7425,12 +7425,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "fact"
     ],
-    "» non esiste. Dati di questo sito: ",
+    "» non esiste. Questo sito ha: ",
     [
      "a",
      "facts"
     ],
-    " (`facts` in ginko.config.ts)."
+    ". Sono definiti in facts in ginko.config.ts."
    ],
    "noFacts": [
     "Il dato «",
@@ -7438,7 +7438,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "fact"
     ],
-    "» non esiste: questo sito non ha dati. Aggiungilo a `facts` in ginko.config.ts per citarlo."
+    "» non esiste: questo sito non ha dati. Aggiungilo in facts in ginko.config.ts."
    ]
   },
   "component": {
@@ -8688,40 +8688,40 @@ export const compiled: Record<string, MessageTree> = {
     "» اليوم الأول من أسبوع."
    ],
    "badChoice": [
-    "قيمة «",
+    "لا يمكن أن تكون قيمة «",
     [
      "a",
      "label"
     ],
-    "» هي «",
+    "» «",
     [
      "a",
      "value"
     ],
-    "»، وهي غير مسموح بها (المسموح: ",
+    "». المسموح: ",
     [
      "a",
      "allowed"
     ],
-    ")."
+    "."
    ],
    "badChoices": [
-    "قيم «",
+    "لا يمكن أن يحتوي «",
     [
      "a",
      "label"
     ],
-    "» غير مسموح بها: ",
+    "» على ",
     [
      "a",
      "values"
     ],
-    " (المسموح: ",
+    ". المسموح: ",
     [
      "a",
      "allowed"
     ],
-    ")."
+    "."
    ],
    "duplicateValues": [
     "يحتوي «",
@@ -9205,12 +9205,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "fact"
     ],
-    "» غير موجودة. معلومات هذا الموقع: ",
+    "» غير موجودة. لدى هذا الموقع: ",
     [
      "a",
      "facts"
     ],
-    " (`facts` في ginko.config.ts)."
+    ". تُحدَّد في facts في ginko.config.ts."
    ],
    "noFacts": [
     "المعلومة «",
@@ -9218,7 +9218,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "fact"
     ],
-    "» غير موجودة: لا يحتوي هذا الموقع على معلومات. أضفها إلى `facts` في ginko.config.ts لتذكرها."
+    "» غير موجودة: لا يحتوي هذا الموقع على معلومات. أضفها في facts في ginko.config.ts."
    ]
   },
   "component": {

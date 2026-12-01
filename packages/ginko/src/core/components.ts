@@ -6,7 +6,7 @@ import { effectiveMax } from './fields.ts'
 import { FACT_TAG } from './facts.ts'
 import { isSafeHref } from './href.ts'
 import { labelProblem } from './labels.ts'
-import { bare, msg, commaList, orList, type Described } from './messages.ts'
+import { bare, msg, commaList, orList, shortList, type Described } from './messages.ts'
 import type { MarkdownProfile } from './markdown.ts'
 import type { Field, Fields, Label } from './types.ts'
 import { messagesOf, mp, type ModelProblem } from './model-problems.ts'
@@ -201,7 +201,7 @@ function checkComponent(tag: string, def: ComponentDef, props: Record<string, un
     const field = Object.hasOwn(def.props, key) ? def.props[key]! : undefined
     const problem = field ? componentPropMessage(field, raw) : undefined
     // The fact component's `name` lists the site's facts: say which fact is unknown, not which property is invalid.
-    if (problem && tag === FACT_TAG && key === 'name' && field?.type === 'choice') fail(msg('markdown.factUnknown', { fact: String(raw), facts: field.options.map((o) => String(o.value)).join(', ') }))
+    if (problem && tag === FACT_TAG && key === 'name' && field?.type === 'choice') fail(msg('markdown.factUnknown', { fact: String(raw), facts: shortList(field.options.map((o) => String(o.value))) }))
     else if (problem) fail(msg('component.propInvalid', { tag, prop: key, problem: bare(problem) }))
   }
   for (const [key, field] of Object.entries(def.props)) {

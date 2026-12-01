@@ -4,7 +4,7 @@ import { isSafeHref } from './href.ts'
 import { iconName, isIconValue } from './icons.ts'
 import { parseMarkdown } from './markdown.ts'
 import { labelOf } from './labels.ts'
-import { bare, DEFAULT_LOCALE, msg, type CoreKey, type Described, type Msg } from './messages.ts'
+import { bare, commaList, DEFAULT_LOCALE, msg, shortList, type CoreKey, type Described, type Msg } from './messages.ts'
 import { roundedMb, type UploadType } from './uploads.ts'
 import { SLUG_PATTERN } from './slug.ts'
 import { isPeriodStart } from './periods.ts'
@@ -231,7 +231,7 @@ function checkField(field: Field, value: unknown, path: string, ctx: Ctx): Issue
 /** A value as a choice message names it: a text as it is, anything else as JSON (a number, a list). */
 const shownValue = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value) ?? String(value))
 /** The values a choice field allows, as files write them (not their labels). */
-const allowedValues = (field: { options: readonly { value: string | number }[] }) => field.options.map((o) => String(o.value)).join(', ')
+const allowedValues = (field: { options: readonly { value: string | number }[] }) => shortList(field.options.map((o) => String(o.value)))
 
 /** Control characters other than tab and line breaks: pasted junk that breaks XML, mail and search. */
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/
@@ -303,7 +303,7 @@ function checkScalar(field: Field, value: unknown, path: string, locale: Locale 
     }
     case 'choices': {
       const wrong = Array.isArray(value) ? value.filter((v) => typeof v !== 'string' || !field.options.some((o) => o.value === v)) : [value]
-      if (!Array.isArray(value) || wrong.length) return fail('CHOICE', 'badChoices', { values: wrong.map(shownValue).join(', '), allowed: allowedValues(field) })
+      if (!Array.isArray(value) || wrong.length) return fail('CHOICE', 'badChoices', { values: commaList(wrong.map(shownValue)), allowed: allowedValues(field) })
       if (new Set(value).size !== value.length) return fail('DUPLICATE', 'duplicateValues')
       if (field.max !== undefined && value.length > field.max) return fail('TOO_MANY', 'tooManyChosen', { max: field.max })
       return []

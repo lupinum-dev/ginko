@@ -30,8 +30,8 @@
     "dateRangeToMissing": "“{label}”: manca il giorno “al”.",
     "timeOrder": "“{end}” deve essere dopo “{start}”.",
     "notWeekStart": "“{label}” deve essere il primo giorno di una settimana.",
-    "badChoice": "“{label}” ha il valore “{value}”, che non è consentito (consentiti: {allowed}).",
-    "badChoices": "“{label}” ha valori che non sono consentiti: {values} (consentiti: {allowed}).",
+    "badChoice": "“{label}” non può essere “{value}”. Consentiti: {allowed}.",
+    "badChoices": "“{label}” non può contenere {values}. Consentiti: {allowed}.",
     "duplicateValues": "“{label}” contiene valori duplicati.",
     "tooManyChosen": "“{label}”: al massimo {max}.",
     "notIdList": "“{label}” deve essere un elenco di ID di voci.",
@@ -92,8 +92,8 @@
     "componentNotClosed": "Il componente “{tag}” non è chiuso: dopo il suo contenuto manca una riga con “{close}”.",
     "bracketText": "“[{text}” non è né un link né un’immagine: manca una “]” o l’indirizzo tra parentesi tonde. Parentesi quadre come testo: \\[ e \\].",
     "inNote": "Nota {number}: {problem}",
-    "factUnknown": "Il dato «{fact}» non esiste. Dati di questo sito: {facts} (`facts` in ginko.config.ts).",
-    "noFacts": "Il dato «{fact}» non esiste: questo sito non ha dati. Aggiungilo a `facts` in ginko.config.ts per citarlo."
+    "factUnknown": "Il dato «{fact}» non esiste. Questo sito ha: {facts}. Sono definiti in facts in ginko.config.ts.",
+    "noFacts": "Il dato «{fact}» non esiste: questo sito non ha dati. Aggiungilo in facts in ginko.config.ts."
   },
   "component": {
     "or": "{first} o {second}",
