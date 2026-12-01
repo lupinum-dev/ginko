@@ -24,7 +24,7 @@ import { bundleIdOf, refIdsIn, type Data } from './lib/content'
 import { statusesOf } from './lib/doorStatus'
 import { leafStatus } from './lib/translation'
 import { historyText, type HistoryMsg } from './lib/history'
-import { effectiveReview, oldReview } from './lib/policy'
+import { effectiveReview, isApprover, oldReview } from './lib/policy'
 import { advance, stepArgs } from './lib/migrations'
 import { secret } from './release'
 import { normalizeEmail } from './members'
@@ -198,9 +198,30 @@ export const overview = internalQuery({
         tasks: allowed.filter((t) => t.brick === brick).map((t) => ({ tool: t.name, label: labelIn(t.task.label, schema.locales[0]!, schema.locales[0]!) })),
       })),
       ...(facts.length ? { facts } : {}),
+      waiting: await waitingOf(ctx, actor),
     }
   },
 })
+
+/** At most this many of each kind are counted for the overview; beyond it the count says "more". */
+const WAITING_PAGE = 50
+
+/**
+ * What waits, as counts for ginko_overview (S3): `requests`, changes that wait for a yes: the person's own open ones, and
+ * for an approver also the ones they decide (together: every open one, since an approver decides all but their own);
+ * `unpublished`, the site's entries with saved changes that are not on the website yet. Each is read up to one more
+ * than `WAITING_PAGE`; `more` names a count that stopped there.
+ */
+async function waitingOf(ctx: QueryCtx, actor: Actor) {
+  const site = actor.site._id
+  const open = isApprover(actor)
+    ? ctx.db.query('proposals').withIndex('by_site_status', (q) => q.eq('site', site).eq('status', 'open'))
+    : ctx.db.query('proposals').withIndex('by_site_author_status_decided', (q) => q.eq('site', site).eq('author', actor.user.id).eq('status', 'open'))
+  const requests = (await open.take(WAITING_PAGE + 1)).length
+  const unpublished = (await ctx.db.query('pendingChanges').withIndex('by_site', (q) => q.eq('site', site)).take(WAITING_PAGE + 1)).length
+  const more = [...(requests > WAITING_PAGE ? ['requests'] : []), ...(unpublished > WAITING_PAGE ? ['unpublished'] : [])]
+  return { requests: Math.min(requests, WAITING_PAGE), unpublished: Math.min(unpublished, WAITING_PAGE), ...(more.length ? { more } : {}) }
+}
 
 /** What the assistant is told when its call became a proposal (SPEC 17): nothing is live yet, and there is nothing to undo. */
 const PROPOSED = 'Proposed, waiting for approval.'

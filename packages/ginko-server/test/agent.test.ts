@@ -603,6 +603,25 @@ describe('agent door: tool catalog', () => {
     expect((await call(s, owner, 'ginko_proposals', { status: 'applied' })).data).toEqual([])
   })
 
+  // Wrong behaviour caught (S3, item 16): the overview says nothing of what waits, so an assistant tells the person all
+  // is done while requests wait for a yes; staff are counted others' requests they cannot see; or a site with many
+  // requests reads them all.
+  it('ginko_overview counts what waits: own requests for staff, every open one for an owner, unpublished changes, and stops at 50', async () => {
+    const s = await setup()
+    const [owner, cook] = [await keyOf(s, 'owner'), await keyOf(s, 'cook')]
+    await call(s, owner, 'task_menu_price', { publish: true, entry: ID['menu-schnitzel'], price: 25, propose: true })
+    await call(s, cook, 'task_menu_price', { publish: true, entry: ID['menu-saibling'], price: 30, propose: true })
+    await call(s, owner, 'task_menu_price', { entry: ID['menu-saibling'], price: 31 })
+    expect((await call(s, cook, 'ginko_overview')).data.waiting).toEqual({ requests: 1, unpublished: 1 })
+    expect((await call(s, owner, 'ginko_overview')).data.waiting).toEqual({ requests: 2, unpublished: 1 })
+
+    await s.t.run(async (ctx) => {
+      const p = (await ctx.db.query('proposals').first())!
+      for (let i = 0; i < 50; i++) { const { _id, _creationTime, ...row } = p; await ctx.db.insert('proposals', row) }
+    })
+    expect((await call(s, owner, 'ginko_overview')).data.waiting).toEqual({ requests: 50, unpublished: 1, more: ['requests'] })
+  })
+
   // Wrong behaviour caught (S3, item e): the tool text names a state ("scheduled") that its input and its check refuse,
   // so an assistant that follows the text gets an error.
   it('ginko_proposals takes every state its text names, and its input offers the same list', async () => {

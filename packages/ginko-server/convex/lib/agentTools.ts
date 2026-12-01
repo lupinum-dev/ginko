@@ -129,7 +129,8 @@ export function fixedTools(actor: Actor): ToolDef[] {
   const tools: ToolDef[] = [
     {
       name: 'ginko_overview',
-      description: 'Overview: the website, its languages, its bricks (content areas) and the tasks you may run. Also says whether your changes wait for approval before they go live.',
+      description: 'Overview: the website, its languages, its bricks (content areas) and the tasks you may run. Also says whether your changes wait for approval before they go live. '
+        + '"waiting" counts what waits: requests (changes that wait for approval: your own, and for an owner or admin also the ones they decide; ginko_proposals lists your own) and unpublished (entries with saved changes the website does not show yet). "more" names a count that stopped at 50.',
       inputSchema: object({}),
       annotations: READS,
     },
