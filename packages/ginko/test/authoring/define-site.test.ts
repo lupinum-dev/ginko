@@ -1,5 +1,7 @@
 // The form a site is written in ('@lupinum/ginko': defineSite, single, collection, extend, f) and the stored form it
 // produces. Wrong behaviour these tests catch is named on each test.
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { statusRules } from '@lupinum/ginko/patterns'
 import { checkSite } from '../../src/core/index.ts'
@@ -400,5 +402,25 @@ describe('feeds', () => {
   it('refuses a feed of a collection without `feed`, as a type error and at build', () => {
     // @ts-expect-error `services` has no `feed`
     expect(() => defineSite({ ...blog, feeds: { services: '/services/rss.xml' } })).toThrow('feeds.services: the brick has no `feed`.')
+  })
+
+  // Wrong behaviour caught: `feed` or `feeds` stored, so a release diff, the platform or a contract would carry them.
+  it('stores neither `feeds` nor `feed`, here or in a published contract', () => {
+    const site = defineSite({ ...blog, pages: { home: '/' }, feeds: { posts: '/news/rss.xml', changelog: '/changelog/rss.xml' } })
+    const keysOf = (value: unknown): string[] => (value && typeof value === 'object' ? Object.entries(value).flatMap(([k, v]) => [k, ...keysOf(v)]) : [])
+    expect(keysOf(stored.serializeSchema(site)).filter((k) => k === 'feed' || k === 'feeds')).toEqual([])
+    const contracts = join(import.meta.dirname, '../../../../contracts')
+    for (const name of readdirSync(contracts)) {
+      const schema = JSON.parse(readFileSync(join(contracts, name, 'schema.json'), 'utf8')) as unknown
+      expect(keysOf(schema).filter((k) => k === 'feed' || k === 'feeds'), name).toEqual([])
+    }
+  })
+
+  // Wrong behaviour caught: a site config written without defineSite that says `feeds` or `feed` loses them silently.
+  it('refuses `feeds` and `feed` in a config written without defineSite', () => {
+    const site = defineSite({ ...blog, pages: { home: '/' } })
+    expect(checkSite({ ...site, feeds: { posts: '/news/rss.xml' } } as never, statusRules)).toContain('feeds.posts: write `feeds` in defineSite of @lupinum/ginko, which resolves it; a site config without defineSite has no feeds.')
+    const posts = { ...site.bricks.posts, feed: { title: 'title', date: 'date' } }
+    expect(checkSite({ ...site, bricks: { ...site.bricks, posts } } as never, statusRules)).toContain('posts: unknown property “feed”.')
   })
 })

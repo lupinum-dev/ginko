@@ -396,6 +396,11 @@ export function checkSite(site: SiteInput, rules: StatusRules, given?: Schema): 
   // The share cards' brand colour; any other format would draw them grey without a word.
   const color = site.seo?.color
   if (color !== undefined && !/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(color)) problems.push(`seo.color: invalid colour “${String(color)}” (expected “#rrggbb” or “#rgb”).`)
+  // `feeds` is never stored: only `defineSite` resolves it (addresses with the prefix, the brick's `feed`). A site config
+  // written without it would otherwise lose its feeds, silently.
+  for (const [key, feed] of Object.entries(site.feeds ?? {})) {
+    if (typeof feed?.paths !== 'object' || typeof feed.title !== 'string' || typeof feed.date !== 'string') problems.push(`feeds.${key}: write \`feeds\` in defineSite of @lupinum/ginko, which resolves it; a site config without defineSite has no feeds.`)
+  }
   // A key that names no page would keep nothing out of search, silently.
   for (const key of site.seo?.noindex ?? []) if (!Object.hasOwn(site.pages, key)) problems.push(`seo.noindex: “${key}” is not a key of pages.`)
   if (site.facts !== undefined) {
