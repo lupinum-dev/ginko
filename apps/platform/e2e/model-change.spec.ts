@@ -1,11 +1,13 @@
 // A site built before a rename keeps working after the release (D4, keepOld): the restaurant site running on port 3000
 // (nuxt dev: it reads the bundle on every request) shows `contact.phone` in the footer of every page; a release renames
-// it to `telephone`, and the bundle still answers `phone` with its value. With `keepOld: 0` the footer link is empty and
-// this test fails. Runs last (its own Playwright project): the platform schema stays renamed until the next reset.
+// it to `telephone`, and the bundle still answers `phone` with its value. The phone is first set to a value other than
+// the site file's default: a page fills a field the bundle does not answer with that default, so with the seeded value
+// a missing old name would look the same. With `keepOld: 0` the footer shows the default and this test fails. Runs last
+// (its own Playwright project): the platform schema stays renamed until the next reset.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { assertLocal, serverDir } from './local'
+import { agentCall, agentKeyFor, assertLocal, serverDir } from './local'
 
 const SITE = 'http://localhost:3000'
 const convex = (...args: string[]) => execFileSync('npx', ['convex', ...args], { cwd: serverDir, encoding: 'utf8', env: { ...process.env, CONVEX_AGENT_MODE: 'anonymous' } })
@@ -20,8 +22,11 @@ function bundlePhone(): string {
 test('a site built before a rename shows the old field on every page after the release', async ({ page, request }) => {
   test.setTimeout(180_000)
   assertLocal()
+  // The site file's default for contact.phone is +43 662 000 000; this value is not it.
+  const written = await agentCall(agentKeyFor('wirtin@example.test'), 'ginko_write', { brick: 'contact', fields: { phone: '+43 662 000 111' }, publish: true })
+  expect(written.isError, written.text.join(' ')).toBe(false)
   const phone = bundlePhone()
-  expect(phone).toMatch(/\d/)
+  expect(phone).toBe('+43 662 000 111')
   const site = convex('data', 'sites', '--limit', '50', '--format', 'jsonLines').trim().split('\n').map((l) => JSON.parse(l) as Site).find((s) => s.slug === 'restaurant')!
   const schema = structuredClone(site.schema)
   const contact = schema.bricks.contact!
