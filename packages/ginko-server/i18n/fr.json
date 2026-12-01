@@ -312,7 +312,7 @@
     "unscheduled": "« {title} » : plan annulé",
     "reordered": "Ordre modifié dans « {label} »",
     "release": "Mise à jour {commit}",
-    "releaseRemoved": "Release {commit} : {bricks} supprimé avec ses {count, plural, one {# entrée} other {# entrées}}",
+    "releaseRemoved": "Release {commit} : {bricks} supprimé, avec {count, plural, one {# entrée} other {# entrées}}",
     "stateDraft": "Brouillon",
     "stateLive": "En ligne",
     "stateScheduled": "{state}, prévu pour le {at, date, ::MMMd}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}",

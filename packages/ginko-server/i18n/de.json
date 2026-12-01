@@ -312,7 +312,7 @@
     "unscheduled": "„{title}“: Plan aufgehoben",
     "reordered": "Reihenfolge in „{label}“ geändert",
     "release": "Release {commit}",
-    "releaseRemoved": "Release {commit}: {bricks} mit {count, plural, one {# Eintrag} other {# Einträgen}} entfernt",
+    "releaseRemoved": "Release {commit}: {bricks} entfernt, mit {count, plural, one {# Eintrag} other {# Einträgen}}",
     "stateDraft": "Entwurf",
     "stateLive": "Online",
     "stateScheduled": "{state}, geplant für {at, date, ::MMMd}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}",
