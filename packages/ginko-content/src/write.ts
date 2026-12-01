@@ -33,6 +33,11 @@ export interface WriteFileInput {
   images?: Map<string, string>
   /** Upload id → path under `public/`, for image and file values that hold an upload id (a platform entry). */
   filePaths?: Record<string, string>
+  /**
+   * The focus point of a file, by what an image value holds (an upload id, or a path under `public/` as the reader
+   * gives it): written into every image value that shows that file. A file without one gets no `focus`.
+   */
+  fileFocus?: Record<string, { x: number; y: number }>
 }
 
 type View = Record<string, unknown>
@@ -40,10 +45,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const extOf = (file: string) => file.slice(file.lastIndexOf('.') + 1)
 
 /** What the writer needs to know about the place of a value: its field, or the keys of the map it is. */
-interface Shape { field?: Field; keys?: (key: string) => Shape }
+/** How a value is written: by its field, and for an image's `focus` (`point`) in flow form `{ x: 0.5, y: 0.4 }`. */
+interface Shape { field?: Field; keys?: (key: string) => Shape; point?: true }
 const shapeOf = (field: Field | undefined): Shape => {
   if (field?.type === 'list') return { field, keys: (k) => shapeOf(field.of[k]) }
   if (field?.type === 'rows') return { field, keys: () => ({ keys: (k) => shapeOf(field.of[k]) }) }
+  if (field?.type === 'image') return { field, keys: (k) => (k === 'focus' ? { point: true } : {}) }
   return { field }
 }
 
@@ -60,7 +67,7 @@ export async function writeEntryFile(input: WriteFileInput): Promise<string | un
   const main = schema.locales[0]!
   const isMain = locale === main
   const data = await withTexts(brick, entry.data)
-  const cx: ViewCx = { schema, locale, isMain, filePaths: input.filePaths ?? {}, name: entry.id.includes('/') ? entry.id.slice(entry.id.indexOf('/') + 1) : entry.id, slugKey: slugKeyOf(brick), fields: brick.fields }
+  const cx: ViewCx = { schema, locale, isMain, filePaths: input.filePaths ?? {}, fileFocus: input.fileFocus ?? {}, name: entry.id.includes('/') ? entry.id.slice(entry.id.indexOf('/') + 1) : entry.id, slugKey: slugKeyOf(brick), fields: brick.fields }
   const view = viewOf(brick.fields, data, cx, brick.body)
   // Prints are of the stored values (a tree, when the read kept trees), so outdated leaves are found on those.
   Object.assign(view, metaOf(brick, entry, entry.data, cx))
@@ -123,6 +130,7 @@ interface ViewCx {
   locale: Locale
   isMain: boolean
   filePaths: Record<string, string>
+  fileFocus: Record<string, { x: number; y: number }>
   /** The entry's name: a main slug equal to it is the default and is not written (W6). */
   name: string
   slugKey: string | undefined
@@ -147,7 +155,7 @@ const pathOf = (value: unknown, cx: ViewCx) => (typeof value === 'string' ? (cx.
 
 /**
  * Stored data → the keys of one locale's file, each in its file form: a translatable leaf holds this locale's text,
- * money is units, an image `{ src, alt }` (`alt` alone in a translation), a list's rows lose their `_id`, a list of
+ * money is units, an image `{ src, alt, focus }` (`alt` alone in a translation), a list's rows lose their `_id`, a list of
  * one subfield is written as plain values. A translation holds only what it translates.
  */
 function viewOf(fields: Fields, data: Record<string, unknown>, cx: ViewCx, bodyKey?: string): View {
@@ -195,7 +203,8 @@ function valueOf(field: Field, value: unknown, cx: ViewCx, isSlug = false): unkn
       if (!isRecord(value)) return undefined
       const alt = isRecord(value.alt) ? value.alt[cx.locale] : undefined
       if (!cx.isMain) return alt === undefined || alt === '' ? undefined : { alt }
-      return { src: pathOf(value.file, cx), ...(alt !== undefined ? { alt } : {}) }
+      const focus = typeof value.file === 'string' ? cx.fileFocus[value.file] : undefined
+      return { src: pathOf(value.file, cx), ...(alt !== undefined ? { alt } : {}), ...(focus ? { focus: { x: focus.x, y: focus.y } } : {}) }
     }
     default:
       // Everything else is stated once, in the main-language file.
@@ -357,6 +366,7 @@ function emit(key: string, value: unknown, shape: Shape, pad: string): string[] 
   if (isRecord(value)) {
     const entries = Object.entries(value)
     if (entries.length === 0) return [`${pad}${key}: {}`]
+    if (shape.point) return [`${pad}${key}: { ${entries.map(([k, v]) => `${k}: ${scalarOf(v)}`).join(', ')} }`]
     const inner = field?.type === 'list' ? undefined : shape.keys
     return [`${pad}${key}:`, ...entries.flatMap(([k, v]) => emit(k, v, inner?.(k) ?? {}, `${pad}  `))]
   }
@@ -459,7 +469,7 @@ function patch(existing: string, ext: string, view: View, body: string | undefin
 
 /**
  * Whether a key's old value means what the writer would write now, at the level of the file's values: money as
- * units, an image's `focus` (the reader drops it), a list's plain values against its rows, `none` against `[]`, a slug
+ * units, a list's plain values against its rows, `none` against `[]`, a slug
  * left out against the entry's name.
  */
 function sameValue(key: string, old: unknown, now: unknown, cx: ViewCx): boolean {
@@ -495,6 +505,7 @@ function norm(value: unknown, shape: Shape, cx: ViewCx): unknown {
     const out: Record<string, unknown> = {}
     if (value.src !== undefined) out.src = value.src
     if (value.alt !== undefined && value.alt !== null && !(value.alt === '' && !cx.isMain)) out.alt = value.alt
+    if (isRecord(value.focus)) out.focus = { x: value.focus.x, y: value.focus.y }
     return Object.keys(out).length ? out : undefined
   }
   if (field?.type === 'money' && isRecord(value) && typeof value.amount === 'number') return value.amount / 100

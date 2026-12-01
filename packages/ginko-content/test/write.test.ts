@@ -118,6 +118,40 @@ describe('the one form of a new file', () => {
   })
 })
 
+describe('the focus point of an image', () => {
+  const photo = entry({ hero: { file: 'up1', alt: { de: 'Bild', en: 'Picture' } } })
+  const out = (locale: string, fileFocus?: Record<string, { x: number; y: number }>, existing?: string) => writeEntryFile({
+    schema, brick: 'items', entry: photo, locale, file: locale === 'de' ? 'items/1.ding.md' : `items/1.ding.${locale}.md`,
+    filePaths: { up1: '/img/a.jpg' }, ...(fileFocus ? { fileFocus } : {}), ...(existing ? { existing } : {}),
+  })
+
+  // Wrong behaviour caught: a pull drops the owner's crop point, writes it into a translation, or rewrites a file whose
+  // point did not change.
+  it('is written into the value in the main file only, and a changed point is a change', async () => {
+    const main = (await out('de', { up1: { x: 0.5, y: 0.4 } }))!
+    expect(main).toContain('hero:\n  src: /img/a.jpg\n  alt: Bild\n  focus: { x: 0.5, y: 0.4 }\n')
+    expect(await out('en', { up1: { x: 0.5, y: 0.4 } })).toBe('---\nhero:\n  alt: Picture\n---\n')
+    expect(await out('de', { up1: { x: 0.5, y: 0.4 } }, main)).toBe(main)
+    expect(await out('de', { up1: { x: 0.2, y: 0.4 } }, main)).toBe(main.replace('x: 0.5', 'x: 0.2'))
+    expect(await out('de', undefined, main)).toBe(main.replace('\n  focus: { x: 0.5, y: 0.4 }', ''))
+  })
+
+  // Wrong behaviour caught: the reader drops the point (a file brick crops around the centre), takes one outside the
+  // photo, or quietly keeps one of two different points of one file.
+  it.each<[string, Record<string, string>, string[], { x: number; y: number } | undefined]>([
+    ['kept on the file', { 'content/items/1.ding.md': '---\ntitle: Ding\ndiet: [vegan]\nhero: { src: /img/a.jpg, alt: Bild, focus: { x: 0.5, y: 0.4 } }\n---\n' }, [], { x: 0.5, y: 0.4 }],
+    ['outside the photo', { 'content/items/1.ding.md': '---\ntitle: Ding\ndiet: [vegan]\nhero: { src: /img/a.jpg, alt: Bild, focus: { x: 1.5, y: 0.4 } }\n---\n' }, ['“hero”: focus is { x, y }, each from 0 (left, top) to 1 (right, bottom), like { x: 0.5, y: 0.4 }.'], undefined],
+    ['two points for one file', {
+      'content/items/1.ding.md': '---\ntitle: Ding\ndiet: [vegan]\nhero: { src: /img/a.jpg, alt: Bild, focus: { x: 0.5, y: 0.4 } }\n---\n',
+      'content/items/2.zwei.md': '---\ntitle: Zwei\ndiet: [vegan]\nhero: { src: /img/a.jpg, alt: Bild, focus: { x: 0.1, y: 0.4 } }\n---\n',
+    }, ['“hero”: /img/a.jpg has the focus { x: 0.5, y: 0.4 } in items/1.ding.md. A file has one focus point: give every value that shows it the same one.'], { x: 0.5, y: 0.4 }],
+  ])('%s', async (_, files, errors, focus) => {
+    const r = await read({ ...files, 'public/img/a.jpg': 'jpeg' })
+    expect(r.errors.map((e) => e.message)).toEqual(errors)
+    expect(r.files['/img/a.jpg']?.focus).toEqual(focus)
+  })
+})
+
 describe('the patcher', () => {
   const existing = '---\n# The name on the sign\ntitle: Ding\n# Short, for the list\nteaser:   "Kurz"\nprice: 12.50\ndiet:\n  - vegan\n---\nText.\n'
   const data = { teaser: { de: 'Kurz' }, price: { amount: 1250 }, body: { de: 'Text.\n' } }
