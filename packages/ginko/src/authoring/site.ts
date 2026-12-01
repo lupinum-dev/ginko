@@ -38,9 +38,11 @@ type CompiledBricks<B, E> = { [K in keyof B]: Compiled<B[K], K extends keyof E ?
  * What `defineSite` returns: the site in its stored form, with the types of this config. A page of `pages` is a path
  * per language (with the prefix), so `site.pages.news.de` reads as in 0.18.
  */
-type Site<B, L extends string, E, P> = Omit<SiteInput, 'bricks' | 'locales' | 'pages'> & {
+type Site<B, L extends string, E, P, FD = {}> = Omit<SiteInput, 'bricks' | 'locales' | 'pages' | 'feeds'> & {
   locales: readonly [L, ...L[]]
   pages: { [K in keyof P]: Partial<Record<L, string>> }
+  /** By collection: each language's feed address and the fields an item reads (`useGinkoFeedPath` is typed to its keys). */
+  feeds?: { [K in keyof FD]: NonNullable<SiteInput['feeds']>[string] }
   bricks: CompiledBricks<B, E>
 }
 
@@ -96,7 +98,7 @@ export function defineSite<
   studio?: StudioInput<keyof B & string>
   /** The texts of other editor languages: the content of `i18n/studio/<locale>.json`, by language. */
   texts?: Partial<Record<Locale, StudioTexts>>
-}): Site<B, L, E, P> {
+}): Site<B, L, E, P, FD> {
   const old = ['site', 'platform'].filter((key) => Object.hasOwn(site, key))
   if (old.length) {
     throw new Error([
@@ -160,7 +162,7 @@ export function defineSite<
     bricks: compiled,
   }
   // The compiled bricks are built by key at runtime; their types are computed from `B` and `E` above.
-  return out as Site<B, L, E, P>
+  return out as Site<B, L, E, P, FD>
 }
 
 /** The item fields of the brick that `feeds.<key>` names, checked against its fields; undefined with a problem. */

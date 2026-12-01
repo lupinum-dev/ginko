@@ -8,7 +8,8 @@ import type { BlogPost } from '~/composables/useBlog'
 // per language comes from `pages.news` in ginko.config.ts.
 const posts = useBlogPosts()
 const tags = useBlogTags()
-const feed = useFeedPath()
+const feedPath = useGinkoFeedPath()
+const feed = computed(() => feedPath('posts'))
 const route = useRoute()
 const { name, url } = useGinkoSite()
 const { t, language } = useI18n('blog')

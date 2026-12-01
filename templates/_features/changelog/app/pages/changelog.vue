@@ -10,7 +10,8 @@ import { Rss } from '@lucide/vue'
 // `app/components/site/PageCta.vue`, its closing band: it shows at the end of the page.
 const cta = Object.values(import.meta.glob<Component>('../components/site/PageCta.vue', { eager: true, import: 'default' }))[0]
 const releases = useReleases()
-const feed = useChangelogFeedPath()
+const feedPath = useGinkoFeedPath()
+const feed = computed(() => feedPath('changelog'))
 const { t, format } = useI18n('changelog')
 // The lead may name the product: `{name}` is the site name from ginko.config.ts.
 const { name } = useGinkoSite()

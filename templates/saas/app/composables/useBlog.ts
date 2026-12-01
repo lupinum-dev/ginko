@@ -95,9 +95,3 @@ export function useBlogTags() {
     return [...tags.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, undefined, { numeric: true }))
   })
 }
-
-/** The path of the news feed of the current language: `<news page>/rss.xml`. */
-export function useFeedPath() {
-  const path = useGinkoPath()
-  return computed(() => `${path('news')}/rss.xml`)
-}

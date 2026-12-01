@@ -45,9 +45,3 @@ export async function useLatestReleases(count: number) {
   })))
   return computed<ReleaseSummary[]>(() => data.value ?? [])
 }
-
-/** The path of the changelog feed of the current language: `<changelog page>/rss.xml`. */
-export function useChangelogFeedPath() {
-  const path = useGinkoPath()
-  return computed(() => `${path('changelog')}/rss.xml`)
-}

@@ -30,6 +30,8 @@ export const PREVIEW_STATE = 'ginko:preview'
 
 /** The keys of the site's `pages` in ginko.config.ts. Auto-imported. */
 export type GinkoPageKey = keyof Site['pages'] & string
+/** The collections with a feed in `feeds` of ginko.config.ts. */
+export type GinkoFeedKey = keyof NonNullable<Site['feeds']> & string
 /** The site's `locales` (a subset of the core `Locale`). Auto-imported. */
 export type GinkoLocale = Site['locales'][number]
 
@@ -72,6 +74,17 @@ export function useGinkoPath(): (key: GinkoPageKey, locale?: GinkoLocale) => str
     if (path === undefined) throw new Error(`[ginko] Page “${key}” is missing from pages in ginko.config.ts.`)
     return path
   }
+}
+
+/**
+ * The address of a collection's RSS feed (`feeds` in ginko.config.ts) for the current locale, or `locale`:
+ * `const feed = useGinkoFeedPath(); feed('posts')`. A feed without an address in that locale gives its main-locale
+ * address, as `useGinkoPath` does; undefined when the site has no feed for the collection.
+ */
+export function useGinkoFeedPath(): (brick: GinkoFeedKey, locale?: GinkoLocale) => string | undefined {
+  const current = useGinkoLocale()
+  const { mainLocale, feeds } = useRuntimeConfig().public.ginko as GinkoPublicConfig
+  return (brick, locale = current.value) => feeds[brick]?.[locale] ?? feeds[brick]?.[mainLocale]
 }
 
 function useGinkoBundle(): ComputedRef<Bundle> {
