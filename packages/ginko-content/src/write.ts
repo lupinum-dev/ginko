@@ -41,6 +41,8 @@ export interface WriteFileInput {
 }
 
 type View = Record<string, unknown>
+/** What the body's image paths depend on. */
+type BodyInput = Pick<WriteFileInput, 'file' | 'contentDir' | 'images'>
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const extOf = (file: string) => file.slice(file.lastIndexOf('.') + 1)
 
@@ -82,6 +84,46 @@ export async function writeEntryFile(input: WriteFileInput): Promise<string | un
   const lines = order.filter((k) => view[k] !== undefined).flatMap((k) => emit(k, view[k], shape.keys!(k), ''))
   if (ext !== 'md') return lines.length ? `${lines.join('\n')}\n` : ''
   return lines.length ? `---\n${lines.join('\n')}\n---\n${body ? `\n${body}` : ''}` : (body ?? '')
+}
+
+export interface RewriteFileInput {
+  schema: Schema
+  brick: string
+  locale: Locale
+  /** The file under `content/`, `.md`, `.yml` or `.yaml`. */
+  file: string
+  existing: string
+  /** Gets the file's keys as YAML gives them (a copy) and returns them changed; it may throw to refuse the file. */
+  edit: (keys: Record<string, unknown>) => Record<string, unknown>
+}
+
+/**
+ * A file with its keys changed in place (`ginko migrate`): the keys of the front matter (or of the `.yml`) go through
+ * `edit`. Keys whose value did not change keep their lines and comments, a key that is gone loses its lines, a new or
+ * changed key is written in the one form, and the body stays as it is. Returns the text unchanged when `edit` changed
+ * nothing or the keys do not parse (the reader reports that), and `undefined` for a translation left with nothing.
+ */
+export function rewriteFile(input: RewriteFileInput): string | undefined {
+  const { schema, existing, locale, file } = input
+  const brick = schema.bricks[input.brick]
+  if (!brick) throw new Error(`No brick “${input.brick}”.`)
+  const ext = extOf(file)
+  if (ext !== 'md' && ext !== 'yml' && ext !== 'yaml') throw new Error(`The writer writes .md and .yml files, not .${ext} (${file}).`)
+  const split = ext === 'md' ? splitFrontMatter(existing) : undefined
+  if (ext === 'md' && !split) return existing
+  let old: unknown
+  try {
+    old = ext === 'md' ? loadAll(split!.front, null, { schema: JSON_SCHEMA })[0] : load(existing)
+  } catch {
+    return existing
+  }
+  if (!isRecord(old)) return existing
+  const view = input.edit(structuredClone(old))
+  if (JSON.stringify(view) === JSON.stringify(old)) return existing
+  const cx: ViewCx = { schema, locale, isMain: locale === schema.locales[0], filePaths: {}, fileFocus: {}, name: fileParts(file.slice(file.lastIndexOf('/') + 1)).name, slugKey: slugKeyOf(brick), fields: brick.fields }
+  const shape: Shape = { keys: (k) => (k === '$changes' ? changesShape(brick.fields) : shapeOf(brick.fields[k])) }
+  const body = split ? bodyOfAfter(split.after) : undefined
+  return patch(existing, ext, view, body, keyOrder(brick, Object.keys(view)), shape, cx, { file })
 }
 
 /**
@@ -427,7 +469,7 @@ function blocksOf(lines: string[]): { blocks: Block[]; tail: string[] } {
   return { blocks, tail: pending }
 }
 
-function patch(existing: string, ext: string, view: View, body: string | undefined, order: string[], shape: Shape, cx: ViewCx, input: WriteFileInput): string | undefined {
+function patch(existing: string, ext: string, view: View, body: string | undefined, order: string[], shape: Shape, cx: ViewCx, input: BodyInput): string | undefined {
   const isMd = ext === 'md'
   const split = isMd ? splitFrontMatter(existing) : undefined
   const front = isMd ? (split?.front ?? '') : existing
@@ -533,11 +575,11 @@ function canon(value: unknown): string {
 // ---- body images: the served URL in the stored text ↔ the path beside the file -------------------------------------
 
 /** The stored text with each content image the read registered (`/_ginko/img/…`) written as its path relative to the file. */
-function bodyPaths(text: string, input: WriteFileInput): string {
+function bodyPaths(text: string, input: BodyInput): string {
   return unrenamed(text, input)
 }
 
-function unrenamed(text: string, input: WriteFileInput): string {
+function unrenamed(text: string, input: BodyInput): string {
   if (!input.images?.size || input.contentDir === undefined) return text
   const dir = dirname(join(input.contentDir, input.file))
   const back = new Map<string, string>()
@@ -549,7 +591,7 @@ function unrenamed(text: string, input: WriteFileInput): string {
  * The old body as the read stored it (its relative image paths renamed to the served URLs), then turned back as the
  * writer would: two bodies that differ only in how a path is spelled (`./a.jpg`, `a.jpg`) compare equal.
  */
-function renamedBody(text: string, input: WriteFileInput): string {
+function renamedBody(text: string, input: BodyInput): string {
   if (!input.images?.size || input.contentDir === undefined) return text
   const root = resolve(input.contentDir)
   const dir = dirname(join(root, input.file))

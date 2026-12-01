@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The `ginko` command: `ginko check | release | export | pull | diff | push | connect`. Output and exit
+// The `ginko` command: `ginko check | release | export | pull | migrate | diff | push | connect`. Output and exit
 // codes: run.ts.
 // Reads GINKO_PLATFORM (or NUXT_PUBLIC_GINKO_PLATFORM), GINKO_KEY, GINKO_COMMIT (or GITHUB_SHA), GINKO_BRANCH and
 // GINKO_REMOTE from the environment; it does not read .env files.
@@ -11,6 +11,7 @@ import { connect, realConnectIO, type ConnectIO } from './connect.ts'
 import { exportSite, siteOfKey } from './export.ts'
 import { defaultDir } from './model.ts'
 import { CliError } from './model.ts'
+import { migrateFiles } from './migrate.ts'
 import { pullBricks } from './pull-bricks.ts'
 import { pushBricks } from './push-bricks.ts'
 import { release } from './release.ts'
@@ -46,6 +47,12 @@ Commands:
                      and language); an entry that also changes its slug, its place, its old paths, its dated changes or
                      a focus point is refused. Exit 1 when something was refused. Needs GINKO_PLATFORM and GINKO_KEY
                      with the purpose “Publish, back up and write content” (scope push) and @lupinum/ginko-content.
+  migrate [--dry-run]
+                     Change the files under content/ as the files of migrations/ say: rename and remove keys (in every
+                     language's file, in $changes and $outdated) and remove the files of a removed brick. Only what
+                     ginko.config.ts still needs is changed, so a second run changes nothing. A CSV or JSON file that
+                     needs a change is listed to change by hand (exit 1). Writes nothing unless the changed files read
+                     without errors. --dry-run lists what it would change. Needs @lupinum/ginko-content.
   connect <address>  Get a publishing key for this website folder from the Studio at <address>: confirm the code it
                      shows on the page of the Studio, then it stores the key as the GitHub secret GINKO_KEY (with gh, after
                      a yes) or shows it once. Writes no file.
@@ -196,6 +203,20 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
             config, root: dirname(configPath), site, pull: () => platform.pull(site), bricks: all ? 'all' : args.names,
             force: args.flags.has('--force'), dryRun: args.flags.has('--dry-run'), fetch: deps.fetch, log: deps.log, content,
           })
+        },
+      },
+      migrate: {
+        flags: ['--dry-run'],
+        async run(args) {
+          const configPath = configPathOf(args)
+          const config = await loadConfig(configPath)
+          let content: typeof import('@lupinum/ginko-content')
+          try {
+            content = await import('@lupinum/ginko-content')
+          } catch {
+            throw new CliError('ginko migrate writes files with @lupinum/ginko-content: install it (npm install -D @lupinum/ginko-content).', 'USAGE')
+          }
+          return migrateFiles({ config, migrations: await loadMigrations(configPath), root: dirname(configPath), dryRun: args.flags.has('--dry-run'), log: deps.log, content })
         },
       },
       diff: { names: true, flags: ['--all'], run: (args) => pushCommand(args, 'diff') },
