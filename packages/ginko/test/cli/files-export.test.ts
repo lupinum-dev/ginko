@@ -78,9 +78,10 @@ describe('local:files-export', () => {
     // The name is the file name, fixed: an import keeps it (D96).
     expect(hallo).toMatchObject({ id: 'blog/hallo', brick: 'blog', kind: 'item', order: 0, rev: 1, name: 'hallo', nameFixed: true })
     expect(hallo!.data.title).toEqual({ de: 'Hallo Welt', en: 'Hello world' })
-    expect(hallo!.data.slug).toEqual({ de: 'hallo', en: 'hallo' })
+    // A translation without its own slug takes the main one (D170).
+    expect(hallo!.data.slug).toEqual({ de: 'hallo' })
     // The platform stores and the Studio edits Markdown as text, not as the site's parsed tree.
-    expect(hallo!.data.body).toEqual({ de: '\nErster Absatz.\n', en: '\nFirst paragraph.\n' })
+    expect(hallo!.data.body).toEqual({ de: 'Erster Absatz.\n', en: 'First paragraph.\n' })
     // A translation is fresh: it has a print for the main-language value.
     expect(Object.keys(hallo!.prints.title!)).toEqual(['en'])
     expect(zweiter!.data.title).toEqual({ de: 'Zweiter' })
@@ -141,8 +142,8 @@ describe('local:files-export', () => {
     expect(readFileSync(join(s.out, `files/${H}.png`))).toEqual(png)
     const author = exported.entries.find((e) => e.id === 'authors/anna')!
     expect(author.data.avatar).toEqual({ file: H, alt: { de: 'Ein Bild' } })
-    expect(author.data.bio).toEqual({ de: `\n![Anna im Garten]($file.${H})\n`, en: `\n![Anna in the garden]($file.${H})\n` })
-    expect(author.prints.bio).toEqual({ en: printOf(`\n![Anna im Garten]($file.${H})\n`) })
+    expect(author.data.bio).toEqual({ de: `![Anna im Garten]($file.${H})\n`, en: `![Anna in the garden]($file.${H})\n` })
+    expect(author.prints.bio).toEqual({ en: printOf(`![Anna im Garten]($file.${H})\n`) })
 
     const avif = site({ 'public/images/b.avif': Buffer.from('AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAANZtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAACJpbG9jAAAAAERAAAEAAQAAAAAA+gABAAAAAAAAACMAAAAjaWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABhdjAxAAAAAA5waXRtAAAAAAABAAAAVmlwcnAAAAA4aXBjbwAAAAxhdjFDgSACAAAAABRpc3BlAAAAAAAAAAMAAAACAAAAEHBpeGkAAAAAAwgICAAAABZpcG1hAAAAAAAAAAEAAQOBAgMAAAArbWRhdBIACgg4BCtICGg0gDIVGUJjBMAANAAAkEDJHGFSyVivY+eA', 'base64'), 'content/authors/1.anna.md': '---\nname: Anna\navatar:\n  src: /images/b.avif\n  alt: Ein Bild\n---\n' })
     const refused = await run(['files-export', '--config', avif.config, avif.out])

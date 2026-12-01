@@ -5,13 +5,14 @@ import type {
   Brick, Field, Fields, Json, Locale, MarkdownTree,
 } from '@lupinum/ginko'
 import {
-  changeIssues, coreMessage, dataOn, effectiveProfile, entryPeriod, runningPeriod, ENTRY_NAME_RULE, isException, keptChanges, type Change, imageInfo, imageSizeProps, isEntryName, isTranslatable, printOf, sha256, slugKeyOf, routeUrls, wallClockIn, urlClashes, validate, isDate, type FileInfo, type Schema, type StoredEntry, entryId,
+  changeIssues, coreMessage, dataOn, effectiveProfile, entryPeriod, runningPeriod, ENTRY_NAME_RULE, isException, keptChanges, type Change, imageInfo, imageSizeProps, isEntryName, isTranslatable, printOf, sha256, slugKeyOf, routeUrls, wallClockIn, urlClashes, validate, isDate, type FileInfo, type Schema, entryId,
 } from '@lupinum/ginko/internal'
 import { load as loadYaml } from 'js-yaml'
 import { cellValue, parseCsv, type CsvRow } from './csv.ts'
 import { head, renameInText, rewriteImages } from './images.ts'
 import { fileTimes } from './git.ts'
 import { parseFile } from './markdown.ts'
+import { OUTDATED_PRINT, type FileEntry } from './write.ts'
 
 export interface ContentError {
   /** Path relative to the content directory, e.g. `docs/1.einstieg.en.md`. */
@@ -49,8 +50,8 @@ export interface ReadOptions {
 }
 
 export interface ReadResult {
-  /** Stored-format entries per file brick, ready for buildBundle. */
-  entries: Record<string, StoredEntry[]>
+  /** Stored-format entries per file brick, ready for buildBundle, with the state their main file states. */
+  entries: Record<string, FileEntry[]>
   /** Images and files referenced from frontmatter, by their path under `public/` (the stored `file` id). */
   files: Record<string, FileInfo>
   /** Images placed next to Markdown files: served URL (`/_ginko/img/<hash>.<ext>`) to absolute path. */
@@ -95,6 +96,8 @@ interface FileCx {
   line?: number
   /** Where a list row sits in the file, for the owner: `['steps', 'row 2']`. */
   where: string[]
+  /** The markdown field the text of the file fills (`brick.body`): it is no front-matter key. */
+  bodyKey?: string
 }
 
 /** The place of `path` for the owner: the row parents from `where`, then the rest of the path. */
@@ -109,7 +112,7 @@ function fail(cx: FileCx, path: string, message: string) {
  * The keys of a content file that are no fields: they start with `$`, and a field name never does (V2 5.6). A key
  * that starts with `$` and is not one of these is a problem.
  */
-const DOLLAR_KEYS = ['$draft', '$publishAt', '$redirectFrom', '$changes'] as const
+const DOLLAR_KEYS = ['$draft', '$publishAt', '$redirectFrom', '$changes', '$outdated'] as const
 /** Keys that were reserved before the `$` keys, with the key that replaced each. */
 const RENAMED: Record<string, string> = {
   draft: '`$draft: true`',
@@ -127,8 +130,9 @@ function splitKeys(cx: FileCx, fields: Fields, data: Record<string, unknown>): {
   for (const [key, value] of Object.entries(data)) {
     if (key.startsWith('$')) {
       const known = DOLLAR_KEYS.find((k) => k === key)
-      // They hold one state for all languages, so only the main-language file states them.
-      if (known && !cx.isMain) fail(cx, key, `“${key}” belongs in the main-language file.`)
+      // They hold one state for all languages, so only the main-language file states them; `$outdated` is a translation's own.
+      if (known === '$outdated' && cx.isMain) fail(cx, key, '“$outdated” belongs in a translation file: it names the texts of that language that are older than the main text.')
+      else if (known && known !== '$outdated' && !cx.isMain) fail(cx, key, `“${key}” belongs in the main-language file.`)
       else if (known) dollar[known] = value
       else fail(cx, key, `“${key}” is not a key Ginko knows. Keys that start with $ are ${DOLLAR_KEYS.join(', ')}; every other key is a field of the brick.`)
     } else if (Object.hasOwn(RENAMED, key) && !Object.hasOwn(fields, key)) {
@@ -256,7 +260,8 @@ function convertFields(fields: Fields, data: Record<string, unknown>, cx: FileCx
     const field = Object.hasOwn(fields, key) ? fields[key] : undefined
     const path = cx.prefix + key
     if (!field || field.retired) { fail(cx, path, `Unknown field “${key}”.`); continue }
-    if (field.type === 'markdown') { fail(cx, path, `“${key}” is the text of the file, not a frontmatter key.`); continue }
+    // The body's field is the text of the file; any other Markdown field is a block text in the front matter (`key: |`).
+    if (field.type === 'markdown' && key === cx.bodyKey) { fail(cx, path, `“${key}” is the text of the file, not a frontmatter key.`); continue }
     if (!cx.isMain && !isTranslatable(field) && field.type !== 'list' && field.type !== 'rows' && field.type !== 'image') {
       fail(cx, path, `“${key}” is set in the main-language file only.`)
       continue
@@ -432,7 +437,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
   const errors: ContentError[] = []
   const warnings: ContentError[] = []
   const notes: ContentError[] = []
-  const entries: Record<string, StoredEntry[]> = {}
+  const entries: Record<string, FileEntry[]> = {}
   // The build's day: the values the bundle holds are those of this day (D120); pages read the day they are shown on through valuesOn.
   const today = now.slice(0, 10)
   let notedAhead = false
@@ -470,13 +475,6 @@ export async function readContent(contentDir: string, publicDir: string, schema:
     const relOf = (name: string) => (folder ? `${key}/${name}` : name)
     const candidates = names.filter((name) => folder || parseFileName(name).name === key)
     if (candidates.length === 0) continue
-
-    // Brick-wide problems are reported for every file of the brick; the brick then gives no entries.
-    const brickProblems = brickProblemsOf(brick)
-    if (brickProblems.length > 0) {
-      for (const name of candidates) for (const problem of brickProblems) errors.push({ file: relOf(name), ...problem })
-      continue
-    }
 
     // Group the sources by name: one main source and one per translation.
     const groups = new Map<string, { number?: number; rank: string; main?: Src; translations: Record<Locale, Src> }>()
@@ -562,6 +560,8 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       const lines: Partial<Record<Locale, number>> = { [main]: group.main.csv?.row.line }
       // The file line where each locale's body text starts, so a problem at a line of the text points into the file.
       const bodyLines: Partial<Record<Locale, number>> = { [main]: mainView.bodyLine }
+      // `$outdated` of each translation file: the leaves whose text there is older than the main text.
+      const outdated: Partial<Record<Locale, string[]>> = {}
       for (const locale of schema.locales) {
         const src = group.translations[locale]
         if (src === undefined) continue
@@ -572,11 +572,21 @@ export async function readContent(contentDir: string, publicDir: string, schema:
         rels[locale] = src.rel
         lines[locale] = src.csv?.row.line
         bodyLines[locale] = doc.bodyLine
+        if (doc.outdated) outdated[locale] = doc.outdated
       }
 
       const prints: Prints = {}
       const mergeErrors: ContentError[] = []
       const data = merge(brick.fields, views, { main, locales: schema.locales, entryId: id, prefix: '', prints, rels, errors: mergeErrors, where: [] })
+      // Each `$outdated` path must name a text this translation has; its print is then one no main value has.
+      const marks: { path: string; locale: Locale }[] = []
+      for (const [locale, paths] of Object.entries(outdated) as [Locale, string[]][]) {
+        for (const written of paths) {
+          const path = printPathOf(brick.fields, data, written)
+          if (path !== undefined && prints[path]?.[locale] !== undefined) marks.push({ path, locale })
+          else mergeErrors.push({ file: rels[locale] ?? mainRel, path: '$outdated', message: `“$outdated” names “${written}”, which is no translated text of this file.` })
+        }
+      }
       if (mergeErrors.length > 0) { errors.push(...mergeErrors); continue }
 
       const result = await validate(schema, key, data, { mode: 'create', refs, ...(options.icons ? { icons: options.icons } : {}) })
@@ -653,7 +663,9 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       // build's day (D120): a change without an end whose day has come is in the values, the others wait (only
       // `timeline.public` fields of them reach a page, as `upcoming`). An exception is never written into the values:
       // the bundle lays it over them while it holds, and one that ended is left out.
-      const entry: StoredEntry = { id, data: dataOn(data as Record<string, Json>, changes?.filter((c) => !isException(c)), today) }
+      const entry: FileEntry = { id, data: dataOn(data as Record<string, Json>, changes?.filter((c) => !isException(c)), today) }
+      if (mainView.draft) entry.draft = true
+      if (mainView.publishAt !== undefined) entry.publishAt = mainView.publishAt
       if (changes) {
         const ahead = keptChanges(changes, today)
         if (ahead.length) entry.changes = ahead
@@ -679,6 +691,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       if (order !== undefined) entry.order = order
       entry.updatedAt = times.updatedAt(Object.values(rels))
       entry.sources = Object.fromEntries(Object.entries(rels).map(([locale, rel]) => [locale, times.source(rel!)]))
+      for (const { path, locale } of marks) prints[path]![locale] = OUTDATED_PRINT
       if (Object.keys(prints).length > 0) entry.prints = prints
       entries[key]!.push(entry)
     }
@@ -755,12 +768,12 @@ export async function readContent(contentDir: string, publicDir: string, schema:
      * the parsed body; YAML, JSON and CSV: the whole file or row is data and there is no body).
      * `'draft'` when the entry is marked `$draft: true` and drafts are off.
      */
-    async function readDoc(src: Src, isMain: boolean): Promise<{ view: View; tree?: MarkdownTree; bodyLine?: number; redirectFrom?: string[]; planned?: true; changes?: unknown } | 'draft' | undefined> {
+    async function readDoc(src: Src, isMain: boolean): Promise<{ view: View; tree?: MarkdownTree; bodyLine?: number; redirectFrom?: string[]; planned?: true; changes?: unknown; draft?: true; publishAt?: string; outdated?: string[] } | 'draft' | undefined> {
       const { rel } = src
       const ext = extOf(rel)
       const markdownKey = markdownKeyOf(brick)
       const fileErrors: ContentError[] = []
-      const cx: FileCx = { file: rel, isMain, prefix: '', publicDir, files, errors: fileErrors, line: src.csv?.row.line, where: [] }
+      const cx: FileCx = { file: rel, isMain, prefix: '', publicDir, files, errors: fileErrors, line: src.csv?.row.line, where: [], bodyKey: markdownKey }
       let data: Record<string, unknown>
       let parsed: Awaited<ReturnType<typeof parseFile>> | undefined
       let bodyLine: number | undefined
@@ -793,6 +806,9 @@ export async function readContent(contentDir: string, publicDir: string, schema:
           const imageCx = { contentDir, publicDir, file: rel, images, renames: new Map<string, string>(), imageProps, sized, fail: (message: string) => fileErrors.push({ file: rel, message }) }
           rewriteImages(parsed.value.nodes, imageCx)
           rewriteImages(parsed.value.summary, imageCx)
+          // The blank line between the front matter and the text belongs to the file, not to the text: the stored text
+          // starts with its first line, and the writer puts the blank line back (D172).
+          if (text.startsWith('---') && parsed.body !== text) parsed.body = parsed.body.replace(/^\r?\n/, '')
           parsed.body = renameInText(parsed.body, imageCx.renames)
           // The body is the end of the file (after the frontmatter); renames keep its lines.
           bodyLine = text.split('\n').length - parsed.body.split('\n').length + 1
@@ -802,12 +818,19 @@ export async function readContent(contentDir: string, publicDir: string, schema:
           data = raw
         }
       }
+      // A Markdown field beside the body is no part of the file's text, so an image path relative to the file finds nothing.
+      for (const [name, field] of Object.entries(brick.fields)) {
+        if (field.type !== 'markdown' || name === markdownKey || typeof data[name] !== 'string') continue
+        for (const path of relativeImages(data[name])) fail(cx, name, `“${name}” names the image “${path}” by a path relative to the file. An image beside the file works in the text of the file; in this field, write its path from / under public/, like /images/${path.split('/').pop()}.`)
+      }
       const { fields, dollar } = splitKeys(cx, brick.fields, data)
       // A CSV cell holds one value; a list of changes needs a file of its own.
       if (src.csv && dollar.$changes !== undefined) fail(cx, '$changes', '“$changes” is a list of changes, which a CSV cell cannot hold. Write the entry as a YAML, JSON or Markdown file.')
       const redirects = dollar.$redirectFrom === undefined ? undefined : redirectPaths(cx, dollar.$redirectFrom)
       if (dollar.$draft !== undefined && dollar.$draft !== true) fail(cx, '$draft', '“$draft” takes only true. Leave it out for an entry that is online.')
       const draft = dollar.$draft === true
+      const outdated = dollar.$outdated === undefined ? undefined : Array.isArray(dollar.$outdated) ? dollar.$outdated : [dollar.$outdated]
+      if (outdated && !outdated.every((path): path is string => typeof path === 'string')) fail(cx, '$outdated', '“$outdated” must be a list of the fields whose text here is older than the main text, like [title, items.2.text].')
       const publishAt = dollar.$publishAt === undefined ? undefined : publishTime(cx, dollar.$publishAt)
       if (draft && dollar.$publishAt !== undefined) fail(cx, '$publishAt', '“$draft” and “$publishAt” together: a draft with a time is `$publishAt` alone. Remove `$draft: true`.')
       if (draft && !drafts && fileErrors.length === 0) return 'draft'
@@ -822,14 +845,15 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       if (parsed !== undefined && markdownKey !== undefined && hasBody) view[markdownKey] = parsed.body
       if (markdownKey === undefined && hasBody) fail(cx, 'body', `The text fits no field of “${key}”: the brick states no \`body\` (the markdown field the text of a file fills).`)
       // The slug defaults to the entry's name: the file name without its number (CONTENT.md "Slug"), for CSV the `slug` cell.
-      if (slugKey !== undefined && view[slugKey] === undefined) view[slugKey] = src.name
+      // A translation without its own slug takes the main one, as on the platform (`routeUrls`).
+      if (isMain && slugKey !== undefined && view[slugKey] === undefined) view[slugKey] = src.name
       errors.push(...fileErrors)
       if (isMain && fileErrors.length === 0) notePublishedOn(src, fields, publishAt, draft)
       // File content changes only with a build: a time still to come needs a build on that day (spec 5.5, rule 10).
       if (isMain && fileErrors.length === 0 && publishAt !== undefined && publishAt > now) {
         notes.push({ file: src.rel, path: '$publishAt', message: `“$publishAt” is ${publishAt}, still to come: the entry goes online at the first build after that time. Build the site on that day, for example with a daily build.`, ...(src.csv ? { line: src.csv.row.line } : {}) })
       }
-      return fileErrors.length > 0 ? undefined : { view, tree: markdownKey !== undefined && hasBody ? parsed!.value : undefined, bodyLine, redirectFrom: redirects, planned: planned ? true : undefined, ...(dollar.$changes !== undefined ? { changes: dollar.$changes } : {}) }
+      return fileErrors.length > 0 ? undefined : { view, tree: markdownKey !== undefined && hasBody ? parsed!.value : undefined, bodyLine, redirectFrom: redirects, planned: planned ? true : undefined, ...(dollar.$changes !== undefined ? { changes: dollar.$changes } : {}), ...(draft ? { draft: true as const } : {}), ...(publishAt !== undefined ? { publishAt } : {}), ...(outdated ? { outdated: outdated as string[] } : {}) }
     }
   }
 
@@ -949,6 +973,12 @@ function filesMessage(
 }
 
 /** The field a file's body fills: the brick's `body`. */
+/** The image paths of a Markdown text that are relative to its file: not from `/`, no URL, in the forms `renameInText` knows. */
+function relativeImages(text: string): string[] {
+  const paths = [...text.matchAll(/!\[[^\]]*\]\(<?([^)\s>]+)/g), ...text.matchAll(/[\w-]+="([^"]+\.(?:avif|gif|jpe?g|png|svg|webp))"/gi)].map((match) => match[1]!)
+  return [...new Set(paths.filter((path) => !/^(?:\/|#|[a-z][a-z\d+.-]*:)/i.test(path)))]
+}
+
 function markdownKeyOf(brick: Brick): string | undefined {
   return brick.body
 }
@@ -981,13 +1011,39 @@ async function dataNames(dir: string): Promise<string[]> {
   return dirents.filter((d) => d.isFile() && extensions.some((e) => d.name.endsWith(`.${e}`))).map((d) => d.name).sort()
 }
 
-/** Problems that make every file of a brick unreadable: more than one markdown field. */
-function brickProblemsOf(brick: Brick): { path?: string; message: string }[] {
-  const problems: { path?: string; message: string }[] = []
-  if (Object.values(brick.fields).filter((f) => f.type === 'markdown' && !f.retired).length > 1) {
-    problems.push({ message: 'The file brick has more than one markdown field.' })
+/**
+ * A `$outdated` path as a file writes it (`items.2.text`, a list row by its place) → the print path of the stored data
+ * (`items.<row id>.text`); undefined when it names no text that has a print (a translatable leaf or an image's `alt`).
+ */
+function printPathOf(fields: Fields, data: unknown, written: string): string | undefined {
+  const out: string[] = []
+  let set: Fields = fields
+  let value = data
+  const segments = written.split('.')
+  for (let i = 0; i < segments.length; i++) {
+    const field = Object.hasOwn(set, segments[i]!) ? set[segments[i]!] : undefined
+    if (!field || field.retired) return undefined
+    out.push(segments[i]!)
+    value = isRecord(value) ? value[segments[i]!] : undefined
+    const last = i === segments.length - 1
+    if (isTranslatable(field)) return last ? out.join('.') : undefined
+    if (field.type === 'image') return i === segments.length - 2 && segments[i + 1] === 'alt' ? [...out, 'alt'].join('.') : undefined
+    if (last) return undefined
+    const row = segments[++i]!
+    if (field.type === 'list') {
+      const rows = Array.isArray(value) ? value : []
+      const index = /^\d+$/.test(row) ? Number(row) : -1
+      const id = isRecord(rows[index]) ? rows[index]._id : undefined
+      if (typeof id !== 'string') return undefined
+      out.push(id)
+      value = rows[index]
+    } else if (field.type === 'rows') {
+      out.push(row)
+      value = isRecord(value) ? value[row] : undefined
+    } else return undefined
+    set = field.of
   }
-  return problems
+  return undefined
 }
 
 /** Whether a field is a Markdown text or holds one in its rows. */

@@ -504,12 +504,6 @@ function schemaProblems(schema: Schema, rules: StatusRules): string[] {
       if (brick.kind === 'collection' && brick.route) problems.push(`${key}.preview: the entries of “${key}” have pages of their own (route), so the preview opens them. Leave preview out.`)
       else if (typeof brick.preview !== 'string' || !Object.hasOwn(schema.pages ?? {}, brick.preview)) problems.push(`${key}.preview: “${String(brick.preview)}” is not a key of pages. Write one of ${pageKeys.length ? pageKeys.join(', ') : '(no pages yet)'}.`)
     }
-    // Markdown in the front matter is not read yet: a file brick's markdown field is the text of its file, stated by `body`.
-    if (brick.source === 'files') {
-      for (const [name, field] of Object.entries(brick.fields)) {
-        if (field.type === 'markdown' && !field.retired && name !== brick.body) problems.push(`${key}.${name}: in a file brick, a markdown field is the text of the file. Write \`body: '${name}'\` (one markdown field per file brick).`)
-      }
-    }
     // The platform holds only platform bricks: a reference from one to a file brick finds no entry there ever.
     if (brick.source !== 'files') {
       for (const [path, ref] of refsOf(brick.fields, key)) {

@@ -41,8 +41,8 @@ export function useMenu() {
   const groups = computed(() => menuCategories
     .map((category) => ({ category, dishes: dishes.value.filter((dish) => String(dish.item.data.category) === category) }))
     .filter((group) => group.dishes.length))
-  /** The allergen letters of the dishes shown, for the key. */
-  const allergens = computed(() => allergenList(dishes.value.flatMap((dish) => dish.item.data.allergens.map(String))))
+  /** The allergen letters of the dishes shown, for the key (a new dish in the Studio preview has none yet). */
+  const allergens = computed(() => allergenList(dishes.value.flatMap((dish) => (dish.item.data.allergens ?? []).map(String))))
   return { menu, dishes, groups, allergens }
 }
 
