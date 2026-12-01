@@ -1,9 +1,8 @@
 <script setup lang="ts">
-const langOf = useGinkoLang()
 // Questions in the brick's manual order, as native <details>. The first one is open. `limit` shows only the first ones.
 const props = defineProps<{ limit?: number }>()
 const { t } = useI18n()
-const faq = useGinko('faq')
+const faq = await useGinko('faq')
 const items = computed(() => faq.value.items.slice(0, props.limit))
 </script>
 
@@ -11,8 +10,8 @@ const items = computed(() => faq.value.items.slice(0, props.limit))
   <p v-if="!items.length" class="empty">{{ t('noFaq') }}</p>
   <div v-else class="faq">
     <details v-for="(item, i) in items" :key="item.id" v-ginko="item" class="item" :open="i === 0">
-      <summary :lang="langOf(item, 'question')">{{ item.data.question }}</summary>
-      <GinkoMarkdown :value="item.data.answer" class="prose answer" :lang="langOf(item, 'answer')" />
+      <summary :lang="item.lang.question">{{ item.data.question }}</summary>
+      <GinkoMarkdown :value="item.data.answer" class="prose answer" :lang="item.lang.answer" />
     </details>
   </div>
 </template>

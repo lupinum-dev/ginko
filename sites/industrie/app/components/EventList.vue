@@ -1,11 +1,10 @@
 <!-- Upcoming trade fairs: a table on desktop, stacked rows on phones. `limit` shortens it on the home page. -->
 <script setup lang="ts">
-const langOf = useGinkoLang()
 const { t, format } = useI18n()
 
 const props = defineProps<{ limit?: number }>()
 const { lang } = useSite()
-const events = useGinko('events')
+const events = await useGinko('events')
 const items = computed(() => (props.limit ? events.value.items.slice(0, props.limit) : events.value.items))
 </script>
 
@@ -17,7 +16,7 @@ const items = computed(() => (props.limit ? events.value.items.slice(0, props.li
     <tbody>
       <tr v-for="e in items" :key="e.id" v-ginko="e" data-test="event">
         <td class="mono when">{{ format.range(e.data.when.from, e.data.when.to) }}</td>
-        <th scope="row" class="fair" :lang="langOf(e, 'title')">{{ e.data.title }}</th>
+        <th scope="row" class="fair" :lang="e.lang.title">{{ e.data.title }}</th>
         <td class="place">{{ e.data.location }}</td>
         <td class="mono booth" :data-label="t('booth')">{{ e.data.booth }}</td>
       </tr>

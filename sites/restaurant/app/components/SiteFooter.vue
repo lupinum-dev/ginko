@@ -3,7 +3,7 @@ import { siteName, telHref } from '../utils/site'
 
 const path = useGinkoPath()
 const { t } = useI18n()
-const contact = useGinko('contact')
+const contact = await useGinko('contact')
 </script>
 
 <template>

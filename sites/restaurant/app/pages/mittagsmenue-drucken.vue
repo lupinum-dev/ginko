@@ -4,15 +4,14 @@
 import { formatMoney } from '@lupinum/ginko'
 import { siteName, telHref } from '../utils/site'
 
-const langOf = useGinkoLang()
 
 definePageMeta({ layout: 'print', path: '/mittagsmenue/drucken', i18n: { paths: { en: '/lunch/print' } } })
 
 const { lang, labels } = useSite()
 const { t, format, language } = useI18n()
 const path = useGinkoPath()
-const { week, days } = useLunchWeek()
-const contact = useGinko('contact')
+const { week, days } = await useLunchWeek()
+const contact = await useGinko('contact')
 const print = () => window.print()
 
 useSeoMeta({ title: () => `${t('printTitle')} | ${siteName}`, robots: 'noindex, nofollow' })
@@ -51,14 +50,14 @@ const range = computed(() => {
         <ol class="days">
           <li v-for="d in days" :key="d.day" data-test="print-day">
             <span class="day">{{ labels.weekdays[d.day] }}</span>
-            <span class="dish" :lang="langOf(week, `days.${d.day}.dish`)">{{ d.dish }}</span>
+            <span class="dish" :lang="week.lang[`days.${d.day}.dish`]">{{ d.dish }}</span>
             <span class="meta">
               <span v-if="d.allergens.length" class="letters">{{ [...d.allergens].sort().join(' ') }}</span>
               <span v-if="d.price" class="price">{{ formatMoney(d.price, language) }}</span>
             </span>
           </li>
         </ol>
-        <p v-if="week.data.note" class="note" :lang="langOf(week, 'note')">{{ week.data.note }}</p>
+        <p v-if="week.data.note" class="note" :lang="week.lang.note">{{ week.data.note }}</p>
         <AllergenKey class="key" :codes="days.flatMap((d) => d.allergens)" />
       </template>
       <p v-else class="pending">{{ t('lunchPending') }}</p>
