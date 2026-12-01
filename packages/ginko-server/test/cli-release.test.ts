@@ -171,9 +171,12 @@ describe('ginko release and check against the platform (SPEC 5.1, 5.3)', () => {
     expect((await menuRows(s)).every((e) => e.data.title === undefined)).toBe(true)
   })
 
-  // Wrong behaviour caught: a release that deletes entries for good says so only after it ran, or not at all.
-  it('check names the entries a removed brick deletes before anything else', async () => {
+  // Wrong behaviour caught: a release that deletes entries for good says so only after it ran, or not at all; or it does
+  // not say which texts link to the removed entries (their links turn into plain text).
+  it('check names the entries a removed brick deletes before anything else, and the texts that link to them', async () => {
     const s = await setup()
+    const legal = s.entries.legal!
+    await s.t.run((ctx) => ctx.db.patch(legal, { data: { imprint: { de: 'Siehe [Hinweis]($notices.hinweis).' } } }))
     const { platform } = await platformFor(s)
     const { notices: _, ...bricks } = restaurant.bricks
     const config: SiteInput = { ...restaurant, bricks }
@@ -183,6 +186,7 @@ describe('ginko release and check against the platform (SPEC 5.1, 5.3)', () => {
     const noFetch = async () => { throw new Error('no external link check expected') }
     await check({ config, migrations: { '2026-12-01-no-notices': { remove: ['notices'] } }, connect: () => platform, root, configFile: 'ginko.config.ts', fetch: noFetch, log: (line) => lines.push(line), problems: [] })
     expect(lines[1]).toMatch(new RegExp(`^Removing the brick “notices” deletes its ${count} entries for good`))
+    expect(lines[2]).toBe(`1 text links to entries of “notices”. After the release these links show as plain text: ${legal}.`)
   })
 })
 
