@@ -433,6 +433,15 @@ export function checkSite(site: SiteInput, rules: StatusRules, given?: Schema): 
       if (site.facts.length > 50) problems.push('facts: at most 50.')
     }
   }
+  // A rename or fill names a brick of the site file: with a typo it would otherwise do nothing, silently. A removal may
+  // name a brick that is gone. Here and not in checkSchema: the platform's schema has no bricks in files.
+  for (const m of Array.isArray(schema.migrations) ? schema.migrations : []) {
+    const paths = [...(m.rename ?? []).map((r) => ['rename', r.from] as const), ...(m.fill ?? []).map((f) => ['fill', `${f.brick}.${f.field}`] as const)]
+    for (const [key, path] of paths) {
+      const brick = String(path).split('.')[0]!
+      if (!Object.hasOwn(schema.bricks, brick)) problems.push(`migrations/${m.id}.ts: ${key} “${path}” names the brick “${brick}”, which the site file does not have. Check the name, or delete the file if a release applied it before the brick went.`)
+    }
+  }
   return [...problems, ...checkSchema(schema, rules)]
 }
 

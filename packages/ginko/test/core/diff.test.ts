@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { statusRules } from '@lupinum/ginko/patterns'
 import restaurant from '../../../../sites/restaurant/ginko.config.ts'
 import {
-  checkSchema, coreMessage, diffSchema, migrationDescriptors, migrationFingerprint, ordered, RETIRED_GONE, serializeSchema,
+  checkSchema, checkSite, coreMessage, diffSchema, migrationDescriptors, migrationFingerprint, ordered, RETIRED_GONE, serializeSchema,
   type MigrationDescriptor, type ChoiceOption, type Schema,
 } from '../../src/core/index.ts'
 
@@ -444,6 +444,16 @@ describe('checkSchema: migration files and retired', () => {
     const s = base()
     mutate(s)
     expect(checkSchema(s, statusRules)).toEqual(problems)
+  })
+
+  // Wrong behaviour caught: a rename or fill with a mistyped brick does nothing and the release goes through, or a
+  // removal of a brick the site file no longer has (which it must not have) is refused.
+  it('refuses a rename or fill whose brick the site file does not have, and lets a removal of a gone brick through', () => {
+    const schema = serializeSchema(restaurant, { '2026-12-01-x': { rename: { 'menus.name': 'title' }, fill: { 'evnts.tag': () => 'x' }, remove: ['promos'] } })
+    expect(checkSite(restaurant, statusRules, schema)).toEqual([
+      'migrations/2026-12-01-x.ts: rename “menus.name” names the brick “menus”, which the site file does not have. Check the name, or delete the file if a release applied it before the brick went.',
+      'migrations/2026-12-01-x.ts: fill “evnts.tag” names the brick “evnts”, which the site file does not have. Check the name, or delete the file if a release applied it before the brick went.',
+    ])
   })
 })
 
