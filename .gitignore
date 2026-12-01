@@ -15,5 +15,7 @@ playwright-report
 /release
 # create-ginko's copy of templates/ (packages/create-ginko/build.mjs)
 /packages/create-ginko/templates
+# @lupinum/ginko's copy of templates/_features (packages/ginko/scripts/build-features.ts)
+/packages/ginko/features
 # local agent key, written by `pnpm local:dev` (sites/*/.mcp.json)
 .mcp.json

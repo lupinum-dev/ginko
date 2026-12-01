@@ -2,7 +2,8 @@
 // described by `feature.json`. In the monorepo they live in templates/_features/<name>/ and `pnpm templates sync` copies
 // them into the templates; the published package carries the same folders in `features/` (built at prepack).
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 /** An address: the same in every language, or one per language. */
 export type Address = string | Record<string, string>
@@ -48,6 +49,25 @@ export function readManifest(dir: string, name: string): FeatureManifest {
   if (!isRecord(m.bricks) || !Object.values(m.bricks).every((v) => typeof v === 'string')) throw wrong('bricks')
   for (const field of ['pages', 'entries', 'feeds']) if (!isRecord(m[field]) || !Object.values(m[field]).every(isAddress)) throw wrong(field)
   return m as unknown as FeatureManifest
+}
+
+/**
+ * The features folder of this copy of @lupinum/ginko: in the monorepo the sources (templates/_features), so a change
+ * needs no build; in an installed package `features/` beside `dist/`. Found from the package root, because the bundler
+ * may put this code into a shared chunk anywhere under `dist/`.
+ */
+export function featuresDir(from: string = fileURLToPath(import.meta.url)): string {
+  let dir = dirname(from)
+  while (!isPackageRoot(dir)) {
+    if (dirname(dir) === dir) throw new Error(`No package.json of @lupinum/ginko above ${from}`)
+    dir = dirname(dir)
+  }
+  const sources = join(dir, '../../templates/_features')
+  return existsSync(sources) ? sources : join(dir, 'features')
+}
+
+function isPackageRoot(dir: string): boolean {
+  try { return (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name?: string }).name === '@lupinum/ginko' } catch { return false }
 }
 
 /** Every feature of a features folder by name, sorted. */
