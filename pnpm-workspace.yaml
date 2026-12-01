@@ -24,6 +24,9 @@ overrides:
   '@lupinum/ginko-docs': 'workspace:*'
   '@lupinum/ginko-preset-gastro': 'workspace:*'
   create-ginko: 'workspace:*'
+  # GHSA-ghv9-86vm-4v8m (cross-spawn < 7.1.0, command injection on Windows): execa and eslint ask for ^7.0.6, and
+  # `pnpm update` keeps the locked 7.0.6. Remove this line when the lockfile holds >= 7.1.0 without it.
+  cross-spawn: '^7.1.2'
 
 # Dependency quarantine: never install versions younger than 24 hours. Our own scope skips it,
 # because only our protected release workflows publish it.
