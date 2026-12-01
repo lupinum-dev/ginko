@@ -700,7 +700,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <!-- The name in the site's other languages, outside the language tabs: empty shows the main name there. -->
               <template v-if="showsOtherNames">
                 <FieldFrame
-                  v-for="(locale, i) in otherLocales" :id="`sheet-name-${locale}`" :key="locale" :label="t('dated.nameIn', { language: languageName(locale, uiLocale) })" optional
+                  v-for="(locale, i) in otherLocales" :id="`sheet-name-${locale}`" :key="locale" :label="t(todayOnly || onlyFixes ? 'dated.reasonIn' : 'dated.nameIn', { language: languageName(locale, uiLocale) })" optional
                   :hint="i === otherLocales.length - 1 ? t('dated.nameInHint', { name: changeName.trim() }) : undefined" :errors="otherNameError[locale] ? [otherNameError[locale]!] : []"
                 >
                   <template #default="{ describedBy, invalid }">

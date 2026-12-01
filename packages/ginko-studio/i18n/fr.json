@@ -393,6 +393,7 @@
     "name": "Nom",
     "nameHint": "Par exemple : Été",
     "nameIn": "Nom en {language}",
+    "reasonIn": "Motif en {language}",
     "nameInHint": "Vide : le site affiche « {name} » à cet endroit.",
     "reason": "Motif",
     "nameTooLong": "Le nom peut compter au plus {max} caractères.",

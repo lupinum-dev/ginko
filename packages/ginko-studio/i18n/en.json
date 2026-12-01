@@ -393,6 +393,7 @@
     "name": "Name",
     "nameHint": "For example: Summer",
     "nameIn": "Name in {language}",
+    "reasonIn": "Reason in {language}",
     "nameInHint": "Empty: the website shows “{name}” there.",
     "reason": "Reason",
     "nameTooLong": "The name can have at most {max} characters.",
