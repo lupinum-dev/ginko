@@ -27,8 +27,8 @@ Commands:
                      production. Writes nothing. Platform bricks need GINKO_PLATFORM and GINKO_KEY, unless --offline
                      skips the comparison with production.
   model [--json]     Show what the site is made of: the bricks with their home, address, fields, time rules and
-                     tasks, the files that read each brick, and the address of each page. The JSON line holds it
-                     all as data; --json leaves out the text. Writes nothing.
+                     tasks, the files that read each brick, and the address of each page. --json prints no text
+                     and puts all of it as data in the JSON line. Writes nothing.
   release            Deploy the schema and content to production (CI). Needs GINKO_PLATFORM, GINKO_KEY and
                      GINKO_COMMIT (or GITHUB_SHA). Deploy the site only when it prints "deploy":true.
   export [folder]    Save the schema, entries and files from production to a new or empty folder
@@ -143,13 +143,14 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
           return { compared, ...(warnings.length ? { warnings } : {}), problems }
         },
       },
-      // Text for a person on stderr, the model as data in the JSON line; --json leaves the text out.
+      // The text for a person on stderr and a short summary line; --json: no text, the whole model in the JSON line.
       model: {
         async run(args) {
           const configPath = configPathOf(args)
           const { model, text } = await siteModel(dirname(configPath), await loadConfig(configPath))
-          if (!args.flags.has('--json')) deps.log(text.trimEnd())
-          return { ...model }
+          if (args.flags.has('--json')) return { ...model }
+          deps.log(text.trimEnd())
+          return { site: model.site, bricks: Object.keys(model.bricks).length, pages: model.pages.length }
         },
       },
       release: {

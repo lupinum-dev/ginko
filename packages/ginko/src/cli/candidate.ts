@@ -79,12 +79,12 @@ export async function buildCandidate(state: ReleaseState, site: SiteInput, schem
   for (const entry of checked) {
     const data = entry.planned === undefined ? entry.data : withPublishedOn(schema, entry.brick, entry.data, planDay(schema, entry.planned))
     for (const issue of (await validate(schema, entry.brick, data, { mode: entry.draft ? 'draft' : 'release' })).errors) {
-      problems.push({ code: issue.key, message: `Entry ${entry.id} (${entry.brick}), ${issue.path || 'entry'}: ${english(issue)}` })
+      problems.push({ code: issue.detail ?? issue.key, message: `Entry ${entry.id} (${entry.brick}), ${issue.path || 'entry'}: ${english(issue)}` })
     }
   }
   for (const single of created) {
     for (const issue of (await validate(schema, single.brick, single.data, { mode: 'release' })).errors) {
-      problems.push({ code: issue.key, message: `The new single brick “${single.brick}”, ${issue.path || 'entry'}: ${english(issue)}` })
+      problems.push({ code: issue.detail ?? issue.key, message: `The new single brick “${single.brick}”, ${issue.path || 'entry'}: ${english(issue)}` })
     }
   }
 

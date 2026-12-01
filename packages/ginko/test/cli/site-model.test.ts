@@ -15,8 +15,8 @@ async function runModel(configPath: string, argv: string[] = []) {
 
 describe('ginko model', () => {
   it('shows the restaurant template', async () => {
-    const { code, text } = await runModel(resolve(import.meta.dirname, '../../../../templates/restaurant/ginko.config.ts'))
-    expect(code).toBe(0)
+    const { code, text, result } = await runModel(resolve(import.meta.dirname, '../../../../templates/restaurant/ginko.config.ts'))
+    expect([code, result]).toEqual([0, { ok: true, site: 'restaurant', bricks: 11, pages: 10 }])
     expect(text).toBe(RESTAURANT)
   })
 
