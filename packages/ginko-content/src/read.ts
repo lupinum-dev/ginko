@@ -818,6 +818,11 @@ export async function readContent(contentDir: string, publicDir: string, schema:
           data = raw
         }
       }
+      // A Markdown field beside the body is no part of the file's text, so an image path relative to the file finds nothing.
+      for (const [name, field] of Object.entries(brick.fields)) {
+        if (field.type !== 'markdown' || name === markdownKey || typeof data[name] !== 'string') continue
+        for (const path of relativeImages(data[name])) fail(cx, name, `“${name}” names the image “${path}” by a path relative to the file. An image beside the file works in the text of the file; in this field, write its path from / under public/, like /images/${path.split('/').pop()}.`)
+      }
       const { fields, dollar } = splitKeys(cx, brick.fields, data)
       // A CSV cell holds one value; a list of changes needs a file of its own.
       if (src.csv && dollar.$changes !== undefined) fail(cx, '$changes', '“$changes” is a list of changes, which a CSV cell cannot hold. Write the entry as a YAML, JSON or Markdown file.')
@@ -968,6 +973,12 @@ function filesMessage(
 }
 
 /** The field a file's body fills: the brick's `body`. */
+/** The image paths of a Markdown text that are relative to its file: not from `/`, no URL, in the forms `renameInText` knows. */
+function relativeImages(text: string): string[] {
+  const paths = [...text.matchAll(/!\[[^\]]*\]\(<?([^)\s>]+)/g), ...text.matchAll(/[\w-]+="([^"]+\.(?:avif|gif|jpe?g|png|svg|webp))"/gi)].map((match) => match[1]!)
+  return [...new Set(paths.filter((path) => !/^(?:\/|#|[a-z][a-z\d+.-]*:)/i.test(path)))]
+}
+
 function markdownKeyOf(brick: Brick): string | undefined {
   return brick.body
 }

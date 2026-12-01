@@ -134,6 +134,16 @@ describe('the patcher', () => {
   ])('%s', async (_, changed, expected) => {
     expect(await write(entry(changed), 'de', existing)).toBe(expected)
   })
+
+  // Wrong behaviour caught: a file with Windows line ends gets a second front matter, or loses a value or its text.
+  it('writes a file with CRLF line ends again in the one form, with the stored text', async () => {
+    const crlf = '---\r\n# The name on the sign\r\ntitle: Ding\r\nteaser: "Kurz"\r\ndiet:\r\n  - vegan\r\n---\r\n\r\nText.\r\nZwei.\r\n'
+    const r = await read({ 'content/items/1.ding.md': crlf })
+    expect(r.errors).toEqual([])
+    const out = await writeEntryFile({ schema, brick: 'items', entry: r.entries.items![0]!, locale: 'de', file: 'items/1.ding.md', existing: crlf })
+    expect(out).toBe('---\ntitle: Ding\nteaser: Kurz\ndiet: [vegan]\n---\n\nText.\r\nZwei.\r\n')
+    expect((await read({ 'content/items/1.ding.md': out! })).entries.items![0]!.data).toEqual(r.entries.items![0]!.data)
+  })
 })
 
 /** A site folder with `content/` and `public/` from a map of relative paths to file contents. */
@@ -179,5 +189,12 @@ describe('what the reader takes back', () => {
     ['naming no text of the translation', { 'content/items/1.ding.md': '---\ntitle: Ding\ndiet: [vegan]\n---\n', 'content/items/1.ding.en.md': '---\ntitle: Thing\n$outdated: [teaser]\n---\n' }, '“$outdated” names “teaser”, which is no translated text of this file.'],
   ])('refuses $outdated %s', async (_, files, message) => {
     expect((await read(files)).errors.map((e) => e.message)).toContain(message)
+  })
+
+  // Wrong behaviour caught: an image beside the file in a front-matter Markdown field reads fine and shows as a broken
+  // image on the site (only the text of the file has its images resolved).
+  it('refuses an image path relative to the file in a Markdown field beside the body', async () => {
+    const r = await read({ 'content/about.md': '---\ntitle: Über uns\nstory: |\n  ![Küche](./kueche.jpg) ![Saal](/images/saal.jpg)\n---\n' })
+    expect(r.errors.map((e) => e.message)).toEqual(['“story” names the image “./kueche.jpg” by a path relative to the file. An image beside the file works in the text of the file; in this field, write its path from / under public/, like /images/kueche.jpg.'])
   })
 })
