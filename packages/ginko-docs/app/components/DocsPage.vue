@@ -4,12 +4,12 @@ import { docsIssueUrl, docsPageEditUrl } from '../lib/docsPage'
 import { markdownComponents } from '../lib/markdownComponents'
 // One doc: breadcrumbs, title, lead and page actions, the text with the layer's Markdown components, the edit
 // link and date, previous/next; the table of contents beside it (or in the docs bar, see doc.vue).
-import { breadcrumbJsonLd, type ItemOf } from '@lupinum/ginko'
+import { breadcrumbJsonLd } from '@lupinum/ginko'
 import { articleLd } from '@lupinum/ginko/internal'
-import type { docsCollection } from '@lupinum/ginko-docs/config'
+import type { DocEntry } from '../lib/blogTypes'
 
 // `source` (the page's repository path) is on the entry because this layer asks for it (hook `ginko:files`, nuxt.config.ts).
-const props = defineProps<{ doc: ItemOf<ReturnType<typeof docsCollection>['fields']> }>()
+const props = defineProps<{ doc: DocEntry }>()
 const { t, format, language } = useI18n()
 const { crumbs, key: brick, names } = await useDocs()
 // The entry read through the names of its collection's model, so a tree collection made by hand shows the same way.
