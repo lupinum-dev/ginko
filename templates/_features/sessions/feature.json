@@ -50,6 +50,6 @@
   ],
   "dependencies": [],
   "leftForYou": [
-    "Speaker pages need `people({ pages: true })`: change the `people` line in ginko.config.ts."
+    "speaker pages need `people({ pages: true })`. Change the `people` line in ginko.config.ts to that."
   ]
 }

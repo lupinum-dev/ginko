@@ -35,6 +35,6 @@
   ],
   "dependencies": [],
   "leftForYou": [
-    "Set `vat` in app/app.config.ts (`site: { vat: 'included' }` or `'excluded'`) for the VAT note on prices."
+    "set `vat` in app/app.config.ts (`site: { vat: 'included' }` or `'excluded'`), so that prices show the VAT note."
   ]
 }

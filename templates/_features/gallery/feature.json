@@ -25,6 +25,6 @@
   "keys": [],
   "dependencies": [],
   "leftForYou": [
-    "The feature brings BlockGallery and the lightbox, no page: a gallery page is your design (app/pages/gallery.vue)."
+    "it brings BlockGallery and the lightbox and no page. A gallery page is yours to design, for example app/pages/gallery.vue."
   ]
 }

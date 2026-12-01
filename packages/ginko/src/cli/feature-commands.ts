@@ -77,14 +77,13 @@ export function templateNote(features: Map<string, FeatureManifest>, featuresDir
   return Object.fromEntries(names.map((name) => {
     const manifest = features.get(name)
     if (!manifest) throw new Error(`The template names the feature “${name}”, which has no feature.json.`)
-    const { lines } = linesFor(manifest, locales)
-    const config = [...Object.entries(lines.imports).map(([module, list]) => importLine(module, list)), ...BLOCK_NAMES.flatMap((block) => lines.blocks[block] ?? [])]
+    const config = allLines(linesFor(manifest, locales).lines)
     return [name, { version, files: Object.fromEntries(filesFor(manifest, locales).map((file) => [file, sha256(readFileSync(join(featuresDir, name, file)))])), config }]
   }))
 }
 
 /** The command a site installs with, from its lockfile. */
-function installCommand(root: string): string {
+export function installCommand(root: string): string {
   if (existsSync(join(root, 'pnpm-lock.yaml'))) return 'pnpm install'
   if (existsSync(join(root, 'yarn.lock'))) return 'yarn install'
   if (existsSync(join(root, 'bun.lock')) || existsSync(join(root, 'bun.lockb'))) return 'bun install'
@@ -92,6 +91,17 @@ function installCommand(root: string): string {
 }
 
 const BLOCK_NAMES: Block[] = ['pages', 'entries', 'feeds', 'bricks']
+const PRINT_ORDER = ['at the top', 'in bricks', 'in pages', 'in entries', 'in feeds']
+
+/** Config lines as add and remove print them: each with its place (`events:` alone is three lines), imports first, then bricks, pages, entries, feeds. */
+function placed(lines: readonly string[], blocks: ConfigLines['blocks']): string[] {
+  const placeOf = (line: string) => (line.startsWith('import ') ? 'at the top' : `in ${BLOCK_NAMES.find((block) => blocks[block]?.includes(line)) ?? 'the config'}`)
+  const rank = (place: string) => { const i = PRINT_ORDER.indexOf(place); return i < 0 ? PRINT_ORDER.length : i }
+  return lines.map((line) => ({ line, place: placeOf(line) })).sort((a, b) => rank(a.place) - rank(b.place)).map(({ line, place }) => `${place}: ${line}`)
+}
+
+/** Every line a feature writes, imports first (the note keeps them in this order). */
+const allLines = (lines: ConfigLines) => [...Object.entries(lines.imports).map(([module, names]) => importLine(module, names)), ...BLOCK_NAMES.flatMap((block) => lines.blocks[block] ?? [])]
 
 function manifestOf(input: SiteInput, name: string): FeatureManifest {
   const manifest = input.features.get(name)
@@ -141,7 +151,7 @@ export function addFeatures(input: SiteInput & { names: string[]; dryRun: boolea
   const note = readNote(root)
   // Every feature needs the design base, which only a template brings (cut 1 of S4b).
   for (const base of ['ui', 'site']) {
-    if (!note[base]) throw new CliError(`This site has no “ui” and “site” features, which every feature needs: start from a template, npm create ginko <name> -- --template starter.`, 'USAGE')
+    if (!note[base]) throw new CliError('ginko add needs the features “ui” and “site”, and this site has neither. Start from a template that has them: npm create ginko <name> -- --template starter.', 'USAGE')
   }
   for (const name of input.names) {
     manifestOf(input, name)
@@ -190,28 +200,26 @@ export function addFeatures(input: SiteInput & { names: string[]; dryRun: boolea
       written++
     }
     const { lines, untranslated } = linesFor(manifest, input.locales)
-    const placed = unplaced ? undefined : placeLines(text, lines)
+    const result = unplaced ? undefined : placeLines(text, lines)
     let config: string[]
-    if (placed && !placed.unplaced) {
-      text = placed.text
-      config = placed.written
+    if (result && !result.unplaced) {
+      text = result.text
+      config = result.written
       if (config.length) log(`  ${input.dryRun ? 'would write in' : 'wrote in'} ${input.configPath === join(root, 'ginko.config.ts') ? 'ginko.config.ts' : input.configPath}:`)
-      // Each line with its place, as the lines of a config add could not write: `events:` alone is three lines.
-      const placeOf = (line: string) => (line.startsWith('import ') ? 'at the top' : `in ${BLOCK_NAMES.find((block) => lines.blocks[block]?.includes(line))}`)
-      for (const line of config) log(`    ${placeOf(line)}: ${line}`)
-      for (const line of placed.present) log(`  kept ginko.config.ts: “${/^([\w$]+)/.exec(line)?.[1]}” is there already, add left its line as it is`)
+      for (const line of placed(config, lines.blocks)) log(`    ${line}`)
+      for (const line of result.present) log(`  kept ginko.config.ts: “${/^([\w$]+)/.exec(line)?.[1]}” is there already, add left its line as it is`)
     } else {
       // Not in the form: the lines go into the note anyway, so remove finds them once the owner pasted them.
-      unplaced ??= placed?.unplaced
-      config = [...Object.entries(lines.imports).map(([module, names]) => importLine(module, names)), ...BLOCK_NAMES.flatMap((block) => lines.blocks[block] ?? [])]
-      left.push(`${name}: add these lines to ginko.config.ts (it was not changed: ${unplaced}):`, ...Object.entries(lines.imports).map(([module, names]) => `    at the top: ${importLine(module, names)}`), ...BLOCK_NAMES.flatMap((block) => (lines.blocks[block] ?? []).map((line) => `    in ${block}: ${line}`)))
+      unplaced ??= result?.unplaced
+      config = allLines(lines)
+      left.push(`${name}: ginko.config.ts was not changed, because ${unplaced}. Add these lines by hand:`, ...placed(config, lines.blocks).map((line) => `    ${line}`))
     }
-    for (const key of manifest.keys) if (!presentKeys.has(key)) left.push(`Set \`${key}\` in ginko.config.ts (${name} needs it).`)
-    if (untranslated.length) left.push(`${name} has no address in every language for ${untranslated.join(', ')}: it uses the English one there. Translate them as in the guide's page “Translate addresses”.`)
+    for (const key of manifest.keys) if (!presentKeys.has(key)) left.push(`${name}: set \`${key}\` in ginko.config.ts.`)
+    if (untranslated.length) left.push(`${name}: it has no address in every language for ${untranslated.join(', ')}, so it uses the English one there. Translate them as the guide's page “Translate addresses” shows.`)
     const texts = manifest.files.filter((file) => file.startsWith(`i18n/`))
     const missingTexts = input.locales.filter((locale) => texts.length && !texts.some((file) => contentLocale(file) === locale))
-    if (missingTexts.length) left.push(`${name} has no texts in ${missingTexts.join(', ')}: translate ${texts.find((file) => contentLocale(file) === 'en') ?? texts[0]} into those languages.`)
-    left.push(...manifest.leftForYou.map((sentence) => `${sentence}`))
+    if (missingTexts.length) left.push(`${name}: it has no texts in ${missingTexts.join(', ')}. Translate ${texts.find((file) => contentLocale(file) === 'en') ?? texts[0]} into those languages.`)
+    left.push(...manifest.leftForYou.map((sentence) => `${name}: ${sentence}`))
     for (const dep of manifest.dependencies) {
       if (pkg.dependencies?.[dep] || pkg.devDependencies?.[dep] || deps.includes(dep)) continue
       ;(pkg.dependencies ??= {})[dep] = `^${input.version}`
@@ -221,7 +229,7 @@ export function addFeatures(input: SiteInput & { names: string[]; dryRun: boolea
   }
   if (deps.length) {
     log(`${input.dryRun ? 'would add to' : 'added to'} package.json: ${deps.map((dep) => `${dep} ^${input.version}`).join(', ')}`)
-    log(`Run ${installCommand(root)}.`)
+    log(`Run ${installCommand(root)} now: until then ginko.config.ts does not load.`)
   }
   if (left.length) {
     log('Left for you:')
@@ -242,7 +250,7 @@ export function removeFeature(input: SiteInput & { name: string; dryRun: boolean
   const noted = note[name]
   if (!noted) throw new CliError(`The feature “${name}” is not in ${NOTE}, so remove has nothing to take out.`, 'USAGE')
   const dependents = Object.keys(note).filter((other) => other !== name && input.features.get(other)?.needs.includes(name))
-  if (dependents.length) throw new CliError(`${dependents.join(', ')} ${dependents.length === 1 ? 'needs' : 'need'} ${name}: remove ${dependents.length === 1 ? 'it' : 'them'} first.`, 'USAGE')
+  if (dependents.length) throw new CliError(`${name} is needed by ${dependents.join(' and ')}. Remove ${dependents.length === 1 ? dependents[0] : 'them'} first: ${dependents.map((other) => `ginko remove ${other}`).join(', then ')}.`, 'USAGE')
   const left: string[] = []
   const verb = input.dryRun ? 'would delete' : 'deleted'
   log(`${name} ${noted.version}`)
@@ -250,7 +258,7 @@ export function removeFeature(input: SiteInput & { name: string; dryRun: boolean
   for (const [file, hash] of Object.entries(noted.files)) {
     const path = join(root, file)
     if (!existsSync(path)) continue
-    if (sha256(readFileSync(path)) !== hash) { left.push(`Kept ${file}: it changed since add. Delete it, or keep it as your own file.`); continue }
+    if (sha256(readFileSync(path)) !== hash) { left.push(`${name}: kept ${file}, because it changed since add. It is your file now: delete it or keep it.`); continue }
     log(`  ${verb} ${file}`)
     if (!input.dryRun) rmSync(path)
     deleted++
@@ -260,8 +268,7 @@ export function removeFeature(input: SiteInput & { name: string; dryRun: boolean
   if (removed.length) log(`  ${input.dryRun ? 'would remove from' : 'removed from'} ginko.config.ts:`)
   const manifest = input.features.get(name)
   const blocks = manifest ? linesFor(manifest, input.locales).lines.blocks : {}
-  const placeOf = (line: string) => (line.startsWith('import ') ? 'at the top' : `in ${BLOCK_NAMES.find((block) => blocks[block]?.includes(line)) ?? 'the config'}`)
-  for (const line of removed) log(`    ${placeOf(line)}: ${line}`)
+  for (const line of placed(removed, blocks)) log(`    ${line}`)
   const lineKey = (line: string) => /^([\w$]+)\s*[:,]/.exec(line)?.[1]
   const configLines = text.split('\n').map((line) => line.trim())
   let stays = 0
@@ -270,7 +277,7 @@ export function removeFeature(input: SiteInput & { name: string; dryRun: boolean
     // Gone already: nothing to report. Changed: the owner takes it out (ruling 5 of S4b).
     if (!key || !configLines.some((l) => l.startsWith(`${key}:`) || l === `${key},`)) continue
     stays++
-    left.push(manifest && Object.hasOwn(manifest.bricks, key) ? `ginko.config.ts still has the brick “${key}”: remove its lines by hand.` : `ginko.config.ts still has a line for “${key}” that add did not write as it is now: remove it by hand.`)
+    left.push(manifest && Object.hasOwn(manifest.bricks, key) ? `${name}: ginko.config.ts still has the brick “${key}”: remove its lines by hand.` : `${name}: ginko.config.ts still has a line for “${key}” that add did not write as it is now: remove it by hand.`)
   }
   // A dependency goes when no other noted feature needs it and the config no longer imports from it.
   const pkgPath = join(root, 'package.json')
@@ -294,7 +301,8 @@ export function removeFeature(input: SiteInput & { name: string; dryRun: boolean
     writeFileSync(join(root, NOTE), noteText(note))
   }
   const kept = left.length - stays
-  return { feature: name, deleted, config: removed.length, ...(kept ? { kept } : {}), ...(stays ? { configLeft: stays } : {}), ...(left.length ? { ok: false } : {}) }
+  // Exit 1 only when the config still holds lines of the feature: a kept file is the owner's now (S4b copy pass, ruling 2).
+  return { feature: name, deleted, config: removed.length, ...(kept ? { kept } : {}), ...(stays ? { configLeft: stays, ok: false } : {}) }
 }
 
 /** A plain line diff (`-` the site's line, `+` the feature's), with up to two lines of context around each change. */
@@ -335,7 +343,7 @@ export function updateFeature(input: SiteInput & { name: string; merged: boolean
     const files = Object.fromEntries([...installed].filter(([file]) => existsSync(join(root, file))).map(([file, bytes]) => [file, sha256(bytes)]))
     note[name] = { ...noted, version: input.version, files }
     writeFileSync(join(root, NOTE), noteText(note))
-    log(`${name} ${noted.version} → ${input.version}: noted as merged. ginko update ${name} compares with this version from now on.`)
+    log(`${name} ${noted.version} → ${input.version}: noted as merged. From now on, ginko update ${name} compares with ${input.version}.`)
     return { feature: name, version: input.version, merged: true }
   }
   log(`${name} ${noted.version === input.version ? input.version : `${noted.version} → ${input.version}`}`)
@@ -352,18 +360,22 @@ export function updateFeature(input: SiteInput & { name: string; merged: boolean
     changed++
     if (site === undefined) { log(`  ${file}: the feature changed it; the site has no such file any more.`); continue }
     if (site === old) log(`  ${file}: the feature changed it, you did not. The change (- your file, + the feature's):`)
-    else { both++; log(`  ${file}: the feature changed it, and so did you. Without the old version only your file against the new one can be shown (- yours, + the feature's):`) }
+    else { both++; log(`  ${file}: the feature changed it, and so did you. This shows your file against the feature's new file (- yours, + the feature's). It cannot tell the feature's change from yours:`) }
     for (const line of lineDiff(readFileSync(join(root, file), 'utf8'), bytes.toString('utf8'))) log(`    ${line}`)
   }
   for (const file of added) log(`  ${file}: new in the feature${existsSync(join(root, file)) ? ' (the site has a file there)' : ''}.`)
   const dropped = Object.keys(noted.files).filter((file) => !installed.has(file))
   for (const file of dropped) log(`  ${file}: the feature no longer has it${existsSync(join(root, file)) ? '; the site still does' : ''}.`)
   const { lines } = linesFor(manifest, input.locales)
-  const now = [...Object.entries(lines.imports).map(([module, names]) => importLine(module, names)), ...BLOCK_NAMES.flatMap((block) => lines.blocks[block] ?? [])]
+  const now = allLines(lines)
   const notedLines = new Set(noted.config.map(canonicalLine))
   const configNew = now.filter((line) => !notedLines.has(canonicalLine(line)) && !line.startsWith('import '))
   for (const line of configNew) log(`  ginko.config.ts: the feature now writes ${line}`)
   const nothing = !changed && !added.length && !dropped.length && !configNew.length
-  log(nothing ? '  Nothing to do: the feature did not change since it was added.' : `  When you have merged it: ginko update ${name} --merged.`)
+  if (nothing) log('  Nothing to do: the feature has not changed since you added or merged it.')
+  else {
+    log(`  The feature's files are in node_modules/@lupinum/ginko/features/${name}/.`)
+    log(`  When you have merged the changes, run ginko update ${name} --merged.`)
+  }
   return { feature: name, version: { noted: noted.version, installed: input.version }, changed, ...(both ? { changedByBoth: both } : {}), new: added.length, dropped: dropped.length, config: configNew.length, nothingToDo: nothing }
 }

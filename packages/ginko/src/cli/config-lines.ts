@@ -57,10 +57,10 @@ function findBlock(lines: string[], block: Block): { open: number; close: number
   return close < 0 ? undefined : { open, close }
 }
 
-/** Why the config is not in the form, or undefined when it is. */
+/** Why the config is not in the form (the end of "ginko.config.ts was not changed, because …"), or undefined when it is. */
 function formProblem(lines: string[]): string | undefined {
   if (!lines.some((line) => /^export default defineSite\(\{\s*$/.test(line))) return 'it has no line `export default defineSite({`'
-  if (!findBlock(lines, 'bricks')) return 'it has no block `  bricks: {` … `  },` at two spaces'
+  if (!findBlock(lines, 'bricks')) return 'it has no `bricks: {` block in the form ginko add can write'
   return undefined
 }
 
@@ -86,7 +86,7 @@ export function placeLines(text: string, add: ConfigLines): { text: string; writ
       if (!fresh.length) continue
       // The last line with a value must end with a comma (or be the opening line), or the new line would break the object.
       const last = lines.slice(found.open, found.close).filter((line) => line.trim() && !isComment(line)).at(-1)!
-      if (!/[,{]\s*$/.test(last)) return { text, written: [], present: [], unplaced: `the last line of \`${block}\` does not end with a comma` }
+      if (!/[,{]\s*$/.test(last)) return { text, written: [], present: [], unplaced: `the last line of its \`${block}: {\` block does not end with a comma` }
       lines.splice(found.close, 0, ...fresh.map((line) => `    ${line}`))
       written.push(...fresh)
     } else {

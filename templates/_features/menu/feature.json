@@ -57,6 +57,6 @@
     "@lupinum/ginko-preset-gastro"
   ],
   "leftForYou": [
-    "Add `'menuPrint'` to `seo.noindex` in ginko.config.ts, so search engines skip the print page."
+    "add `'menuPrint'` to `seo.noindex` in ginko.config.ts, so that search engines skip the print page."
   ]
 }

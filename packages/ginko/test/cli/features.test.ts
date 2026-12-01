@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { addFeatures, NOTE, noteText, readNote, removeFeature, templateNote, updateFeature } from '../../src/cli/feature-commands.ts'
 import { readFeatures } from '../../src/cli/features.ts'
+import { loadConfig } from '../../src/cli/config.ts'
 
 const repo = fileURLToPath(new URL('../../../../', import.meta.url))
 const featuresSource = join(repo, 'templates/_features')
@@ -86,21 +87,42 @@ describe('ginko remove', () => {
   })
 
   // Wrong behaviour caught: remove deletes a file the owner changed.
-  it('keeps a file that changed since add and exits 1', () => {
+  // Wrong behaviour caught: remove deletes a file the owner changed, or calls the kept file a failure (it is theirs now).
+  it('keeps a file that changed since add, and exits 0', () => {
     const { root, input } = starter()
     addFeatures({ ...input, names: ['events'], dryRun: false })
     writeFileSync(join(root, 'app/composables/useEvents.ts'), '// changed\n')
-    expect(removeFeature({ ...input, name: 'events', dryRun: false })).toMatchObject({ kept: 1, ok: false })
+    const result = removeFeature({ ...input, name: 'events', dryRun: false })
+    expect(result).toMatchObject({ kept: 1 })
+    expect(result.ok).toBeUndefined()
     expect(readFileSync(join(root, 'app/composables/useEvents.ts'), 'utf8')).toBe('// changed\n')
     expect(existsSync(join(root, 'app/pages/events/index.vue'))).toBe(false)
+  })
+
+  // Wrong behaviour caught: a brick line the owner changed stays in the config and remove reports success.
+  it('names a brick whose line changed since add, and exits 1', () => {
+    const { input, log, config } = starter()
+    addFeatures({ ...input, names: ['events'], dryRun: false })
+    writeFileSync(input.configPath, config().replace('    events: events(),', "    events: extend(events(), { preview: 'events' }),"))
+    expect(removeFeature({ ...input, name: 'events', dryRun: false })).toMatchObject({ configLeft: 1, ok: false })
+    expect(log).toContain('  - events: ginko.config.ts still has the brick “events”: remove its lines by hand.')
   })
 
   // Wrong behaviour caught: removing hours leaves menu with a missing brick.
   it('refuses a feature another noted feature needs', () => {
     const { input } = starter()
     addFeatures({ ...input, names: ['menu'], dryRun: false })
-    expect(() => removeFeature({ ...input, name: 'hours', dryRun: false })).toThrow('menu needs hours: remove it first.')
+    expect(() => removeFeature({ ...input, name: 'hours', dryRun: false })).toThrow('hours is needed by menu. Remove menu first: ginko remove menu.')
   })
+})
+
+// Wrong behaviour caught: right after `ginko add menu` every command fails with Node's module error and no next step.
+it('a config that imports a dependency not installed yet says to install it', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ginko-features-'))
+  writeFileSync(join(root, 'package.json'), `${JSON.stringify({ dependencies: { '@lupinum/ginko-preset-nowhere': '^0.18.0' } })}\n`)
+  writeFileSync(join(root, 'pnpm-lock.yaml'), '')
+  writeFileSync(join(root, 'ginko.config.ts'), "import { menu } from '@lupinum/ginko-preset-nowhere'\nexport default menu\n")
+  await expect(loadConfig(join(root, 'ginko.config.ts'))).rejects.toThrow('ginko.config.ts imports “@lupinum/ginko-preset-nowhere”, which is not installed. Run pnpm install.')
 })
 
 describe('ginko update', () => {

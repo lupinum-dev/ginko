@@ -31,6 +31,6 @@
   ],
   "dependencies": [],
   "leftForYou": [
-    "The feature brings HoursToday and HoursTable, no page: show them where you want them. The footer shows open now on every page."
+    "it brings the components HoursToday and HoursTable and no page. Put them on the pages where you want the hours. The footer already shows “open now”."
   ]
 }
