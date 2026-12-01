@@ -14,7 +14,8 @@ const { url: siteUrl } = useGinkoSite()
 
 // Restaurant JSON-LD for search engines: hours from the same rule as the page, the dishes on the menu with today's prices.
 const restaurantLd = computed(() => {
-  const dishes = menu.value.items.filter((i) => i.data.onMenu !== false)
+  // A new dish in the Studio preview has no price until one is typed in; an offer needs one.
+  const dishes = menu.value.items.filter((i) => i.data.onMenu !== false && i.data.price)
   const sections = ['starters', 'soups', 'mains', 'desserts', 'drinks'].map((key) => ({
     name: labels.value.categories[key]!,
     items: dishes.filter((i) => i.data.category === key).map((i) => ({ name: i.data.name, description: i.data.description, price: i.data.price })),
