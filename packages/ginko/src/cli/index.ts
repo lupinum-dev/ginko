@@ -1,19 +1,16 @@
 #!/usr/bin/env node
-// The `ginko` command: `ginko check | release | export | files-export | prepare-import | pull | diff | push | connect`. Output and exit
+// The `ginko` command: `ginko check | release | export | pull | diff | push | connect`. Output and exit
 // codes: run.ts.
 // Reads GINKO_PLATFORM (or NUXT_PUBLIC_GINKO_PLATFORM), GINKO_KEY, GINKO_COMMIT (or GITHUB_SHA), GINKO_BRANCH and
 // GINKO_REMOTE from the environment; it does not read .env files.
-import { existsSync, readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { loadConfig } from './config.ts'
 import { check } from './check.ts'
 import { connect, realConnectIO, type ConnectIO } from './connect.ts'
 import { exportSite, siteOfKey } from './export.ts'
-import { filesExport } from './files-export.ts'
 import { defaultDir } from './model.ts'
 import { CliError } from './model.ts'
-import { prepareImport } from './prepare-import.ts'
 import { pullBricks } from './pull-bricks.ts'
 import { pushBricks } from './push-bricks.ts'
 import { release } from './release.ts'
@@ -30,15 +27,6 @@ Commands:
                      GINKO_COMMIT (or GITHUB_SHA). Deploy the site only when it prints "deploy":true.
   export [folder]    Save the schema, entries and files from production to a new or empty folder
                      (default: ginko-export-<site>-<yyyy-mm-dd>). Needs GINKO_PLATFORM and GINKO_KEY.
-  files-export [folder]
-                     Save the schema and the content/ files (with the images they use) to a new or empty folder in
-                     the export format (default: ginko-export-<site>-files). Writes nothing else. Load it into a
-                     site of your platform with \`ginko-platform import\`, in the platform project.
-  prepare-import <folder> --map <map.json>
-                     Turn a folder in the export format, filled from an old site, into one that
-                     \`ginko-platform import\` can load: downloads images into files/, renames Markdown components, writes redirects.json. Rewrites
-                     export.json (backup: export.json.bak); a second run changes nothing. Needs --config for
-                     redirects to entries and for the list of unknown components. Exit 1 when an image failed.
   pull <brick…> | --all [--force] [--dry-run]
                      Write the Studio's entries of these bricks (--all: every brick that lives in the Studio) as files
                      under content/, their images under public/media/<brick>/, and a note of the pull in .ginko/ that
@@ -61,8 +49,6 @@ Commands:
                      a yes) or shows it once. Writes no file.
 
 Options:
-  --map <file>       JSON map for prepare-import (all keys optional): { "images": { "folder" },
-                     "components": { "<old tag>": "<new tag>" }, "redirects": { "<old path>": "<brick>/<id>" } }
   --config <file>    Path to ginko.config.ts (default: ./ginko.config.ts)
   -h, --help         Show this help
   --version          Show the version
@@ -183,27 +169,6 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
           const platform = connectPlatform(deps)
           const site = siteOfKey(env(deps, 'GINKO_KEY'))
           return exportSite({ platform, site, dir: args.folder ?? defaultDir(site, new Date()), fetch: deps.fetch, log: deps.log })
-        },
-      },
-      'files-export': {
-        folder: 'optional',
-        run: (args) => filesExport({ config: configPathOf(args), ...(args.folder ? { dir: args.folder } : {}), log: deps.log }),
-      },
-      'prepare-import': {
-        folder: 'required',
-        map: true,
-        async run(args) {
-          if (!args.map) throw new CliError('prepare-import needs a map file: ginko prepare-import <folder> --map <map.json>.', 'USAGE')
-          let map: unknown
-          try {
-            map = JSON.parse(await readFile(args.map, 'utf8'))
-          } catch {
-            throw new CliError(`The map file “${args.map}” could not be read as JSON.`, 'USAGE')
-          }
-          // The config is optional here: it is needed only for redirects to entries and for the unknown-tag list.
-          const path = configPathOf(args)
-          const config = args.config !== undefined || existsSync(path) ? await loadConfig(path) : undefined
-          return prepareImport({ dir: args.folder!, map, config, fetch: deps.fetch, log: deps.log })
         },
       },
       pull: {

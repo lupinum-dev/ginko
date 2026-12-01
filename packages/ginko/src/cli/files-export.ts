@@ -1,6 +1,7 @@
-// `ginko files-export` (and `pnpm local:files-export` in the monorepo): the Markdown/YAML files of a site as a
-// `ginko export` folder, so that `ginko-platform import` (or `pnpm local:import`) can load them into a site of a platform
-// and the Studio shows the site's file content.
+// `pnpm local:files-export` (monorepo only, internal): the Markdown/YAML files of a site as a `ginko export` folder, so
+// that `pnpm local:import` or `pnpm ops:import` loads them into a site of a platform (the template platform, the demo
+// site, the both-homes test). A website moves its content into the Studio with `ginko push` (push-bricks.ts), which
+// shares this file's Markdown helpers.
 // The files are read by the same code as the site's build (@lupinum/ginko-content readContent); nothing is parsed here.
 // Every brick of the config counts as file content from `content/<key>/` next to the config, whatever its `source` is:
 // the site will move those bricks to the platform afterwards, so the exported schema has no `source`.

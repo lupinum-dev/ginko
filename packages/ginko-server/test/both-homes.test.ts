@@ -1,7 +1,7 @@
 // @vitest-environment node
 // (Node, not edge-runtime: the files side reads the template's content/ and public/ from disk, as a site's build does.)
 // The same content in both homes gives the same bundle (checkpoint 5): a template's content/ read by the file reader,
-// against the same content exported (`ginko files-export`), imported into the platform and served by `/bundle`.
+// against the same content exported (`pnpm local:files-export`), imported into the platform and served by `/bundle`.
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

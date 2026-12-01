@@ -1,5 +1,5 @@
 // The demo site of a new platform project. On the first `ginko-platform dev` whose local backend has no site, it loads
-// demo-site.json (the starter template as `ginko files-export` writes it, made by scripts/demo-site.ts) as the site
+// demo-site.json (the starter template as `pnpm local:files-export` writes it, made by scripts/demo-site.ts) as the site
 // "Demo" (`demo`), so the Studio shows areas and entries at once. Local backend only; never when a site exists.
 // After the first look, a mark in .convex/ (where the local backend keeps its data) skips the check on later starts:
 // a person who deleted the demo does not get it back, and a new local backend (.convex/ removed) gets it again.

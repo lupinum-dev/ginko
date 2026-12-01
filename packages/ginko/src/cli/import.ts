@@ -2,11 +2,11 @@
 // - Replace (`pnpm local:import`, the demo site of `ginko-platform dev`): LOCAL platform only. Push the schema (devPush,
 //   which creates a missing site), store the files and the entry batches in storage, clear the site's content, import the
 //   stored batches, then rewrite the entry references (the entries got new IDs).
-// - Empty site (`empty`: `ginko-platform import`, local or production, and `pnpm ops:import`): no schema push and no
+// - Empty site (`empty`: `pnpm ops:import`): no schema push and no
 //   clear; check that the released schema has every brick, open the site for import (the platform refuses a site that
 //   has content), the same steps, close it again. With `reset` (the demo platform only, GINKO_DEMO=1 on the deployment)
 //   the site is cleared before it is opened.
-// The caller has confirmed the target (connectLocal / connectDeployment / connectProd); nothing here chooses it.
+// The caller has confirmed the target (connectLocal / connectProd); nothing here chooses it.
 // `convex run` takes its arguments on the command line, whose size the OS limits, so the entries travel through
 // storage; a batch stays under a mutation's limits.
 import { readFile } from 'node:fs/promises'
@@ -186,7 +186,7 @@ const NEW_ID = 'x'.repeat(32)
  * live or removed entries over a site's budget, live Markdown trees over the guard the bundle needs; an entry ID twice,
  * a collection over its max, two entries with one address, a name of the wrong shape or twice in one brick. Values that a save refuses only today are no problem: the platform stores
  * them and warns. The target site counts as empty: a local import clears it first, and the hosted import takes only an
- * empty site. Sizes count references to other entries with their new IDs: an ID from `ginko files-export` is a path like
+ * empty site. Sizes count references to other entries with their new IDs: an ID from `pnpm local:files-export` is a path like
  * `authors/anna`, shorter than the Convex ID that replaces it, so an entry with many references grows in step 6.
  */
 export async function checkImport(schema: Schema, entries: ExportEntry[]): Promise<string[]> {
