@@ -54,9 +54,9 @@ export function removalLines(state: ReleaseState, next: Schema, fresh: readonly 
     if (!Object.hasOwn(state.schema.bricks, brick) || !Object.hasOwn(next.bricks, brick)) continue
     for (const step of list) {
       if (step.kind === 'rename') {
-        lines.push(`Renaming “${brick}.${step.from}” to “${step.to}” moves the value of ${count(entries(brick).filter((e) => filled(e.data[step.from])).length)}.`)
+        lines.push(`Renaming “${brick}.${step.from}” to “${step.to}” moves its value in ${count(entries(brick).filter((e) => filled(e.data[step.from])).length)}.`)
       } else if (step.kind === 'remove') {
-        lines.push(`Removing “${brick}.${step.field}” deletes the value of ${count(entries(brick).filter((e) => filled(e.data[step.field])).length)}.`)
+        lines.push(`Removing “${brick}.${step.field}” deletes its value in ${count(entries(brick).filter((e) => filled(e.data[step.field])).length)}.`)
       } else {
         const holds = (value: Json | undefined) => (Array.isArray(value) ? value.some((row) => isRecord(row) && filled(row[step.name]))
           : isRecord(value) && (filled(value[step.name]) || Object.values(value).some((row) => isRecord(row) && filled(row[step.name]))))

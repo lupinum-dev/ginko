@@ -171,7 +171,7 @@
     "migrationChanged": "Migration “{id}” has changed.",
     "migrationFillsExisting": "Migration “{id}” fills “{target}”, which already exists.",
     "migrationAdded": "New migration “{id}”.",
-    "migrationDropped": "Migration “{id}” is no longer in migrations/; the platform remembers it.",
+    "migrationDropped": "Migration “{id}” is no longer in migrations/. The platform has already applied it.",
     "brickRemoved": "Brick “{key}” is missing.",
     "brickAdded": "New brick “{key}”.",
     "singleWithoutDefault": "New single: required field “{name}” needs a default.",
@@ -220,7 +220,7 @@
     "removeKept": "Migration “{id}” removes “{path}”, but the site file still has it.",
     "removeSlug": "Migration “{id}”: the address field “{path}” cannot be removed.",
     "fillTargetMissing": "Migration “{id}” fills “{target}”, which the site file does not define.",
-    "fillSlug": "Migration “{id}”: the address “{target}” is made from the title and cannot be filled.",
+    "fillSlug": "Migration “{id}”: the address field “{target}” gets its value from another field and cannot be filled.",
     "namedTwice": "“{path}” is named more than once by the new migrations ({ids}).",
     "fix": {
       "newField": "Add a new field and fill it in a migration file; once the pages read it, remove the old field in a later one.",

@@ -1198,7 +1198,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "“ ist nicht mehr in migrations/; die Plattform merkt sie sich."
+    "“ liegt nicht mehr in migrations/. Die Plattform hat sie schon angewendet."
    ],
    "brickRemoved": [
     "Baustein „",
@@ -1663,12 +1663,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "“: Die Adresse „",
+    "“: Das Adressfeld „",
     [
      "a",
      "target"
     ],
-    "“ entsteht aus dem Titel und kann nicht gefüllt werden."
+    "“ bekommt seinen Wert aus einem anderen Feld und kann nicht gefüllt werden."
    ],
    "namedTwice": [
     "„",
@@ -2985,7 +2985,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "” is no longer in migrations/; the platform remembers it."
+    "” is no longer in migrations/. The platform has already applied it."
    ],
    "brickRemoved": [
     "Brick “",
@@ -3450,12 +3450,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "”: the address “",
+    "”: the address field “",
     [
      "a",
      "target"
     ],
-    "” is made from the title and cannot be filled."
+    "” gets its value from another field and cannot be filled."
    ],
    "namedTwice": [
     "“",
@@ -4774,7 +4774,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "” ya no está en migrations/; la plataforma la recuerda."
+    "” ya no está en migrations/. La plataforma ya la aplicó."
    ],
    "brickRemoved": [
     "Falta el bloque “",
@@ -5239,12 +5239,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "”: la dirección “",
+    "”: el campo de dirección “",
     [
      "a",
      "target"
     ],
-    "” se crea a partir del título y no se puede rellenar."
+    "” toma su valor de otro campo y no se puede rellenar."
    ],
    "namedTwice": [
     "“",
@@ -6562,7 +6562,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    " » n’est plus dans migrations/ ; la plateforme s’en souvient."
+    " » n’est plus dans migrations/. La plateforme l’a déjà appliquée."
    ],
    "brickRemoved": [
     "Le bloc « ",
@@ -7027,12 +7027,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    " » : l’adresse « ",
+    " » : le champ d’adresse « ",
     [
      "a",
      "target"
     ],
-    " » est créée à partir du titre et ne peut pas être remplie."
+    " » prend sa valeur d’un autre champ et ne peut pas être rempli."
    ],
    "namedTwice": [
     "« ",
@@ -8351,7 +8351,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "” non è più in migrations/; la piattaforma la ricorda."
+    "” non è più in migrations/. La piattaforma l’ha già applicata."
    ],
    "brickRemoved": [
     "Manca il blocco “",
@@ -8816,12 +8816,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "”: l’indirizzo “",
+    "”: il campo indirizzo “",
     [
      "a",
      "target"
     ],
-    "” nasce dal titolo e non si può riempire."
+    "” prende il suo valore da un altro campo e non si può riempire."
    ],
    "namedTwice": [
     "“",
@@ -10325,7 +10325,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "» لم يعد في migrations/؛ والمنصة تتذكره."
+    "» لم يعد في migrations/. لقد طبّقته المنصة بالفعل."
    ],
    "brickRemoved": [
     "الكتلة «",
@@ -10790,12 +10790,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "»: العنوان «",
+    "»: حقل العنوان «",
     [
      "a",
      "target"
     ],
-    "» يُنشأ من العنوان الرئيسي ولا يمكن ملؤه."
+    "» يأخذ قيمته من حقل آخر ولا يمكن ملؤه."
    ],
    "namedTwice": [
     "«",

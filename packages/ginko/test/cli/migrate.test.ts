@@ -118,8 +118,8 @@ Heiß.
 
   // Wrong behaviour caught: a file the run cannot change stopped the others, or was half changed, or the exit was 0.
   it.each([
-    ['a CSV file', 'content/dishes/mehr.csv', 'slug,headline\nbrot,Brot\n', 'content/dishes/mehr.csv: change by hand, ginko migrate does not write CSV files (remove note, remove items.extra, rename headline to title, rename cost to price).', 'byHand'],
-    ['a file with the old and the new name', 'content/dishes/3.brot.md', '---\nheadline: Brot\ntitle: Brot\n---\n\nKnusprig.\n', 'refused content/dishes/3.brot.md holds both “headline” and “title”, which headline is renamed to. Keep one of them and run ginko migrate again.', 'refused'],
+    ['a CSV file', 'content/dishes/mehr.csv', 'slug,headline\nbrot,Brot\n', 'content/dishes/mehr.csv: change this file by hand: ginko migrate does not write CSV files (remove note, remove items.extra, rename headline to title, rename cost to price).', 'byHand'],
+    ['a file with the old and the new name', 'content/dishes/3.brot.md', '---\nheadline: Brot\ntitle: Brot\n---\n\nKnusprig.\n', 'content/dishes/3.brot.md: not changed. It holds both “headline” and its new name “title”. Keep one of them and run ginko migrate again.', 'refused'],
   ])('lists %s, leaves it as it is, writes the rest and exits 1', async (_, rel, text, line, count) => {
     const root = siteWith({ ...FILES, [rel]: text })
     const { code, lines, result } = await migrate(root)
@@ -128,6 +128,18 @@ Heiß.
     expect(code).toBe(1)
     expect(read(root, rel)).toBe(text)
     expect(read(root, 'content/dishes/1.suppe.md')).toContain('title: Suppe')
+  })
+
+  // Wrong behaviour caught: a fill for a brick in files looks done, so a new field stays empty without a word, or the
+  // line stays once every file holds a value.
+  it('names a fill it does not run while an entry of the files brick has no value, and not once every entry has one', async () => {
+    const fill = { ...MIGRATIONS, '2026-12-02-price.ts': "export default { fill: { 'dishes.price': () => 5 } }\n" }
+    const line = 'migrations/2026-12-02-price: fill for “dishes.price” is not run for a brick in files. Write the values by hand.'
+    const root = siteWith(FILES, fill)
+    const run = await migrate(root)
+    expect([run.code, run.lines.filter((l) => l.startsWith('migrations/'))]).toEqual([0, [line]])
+    for (const rel of ['content/dishes/1.suppe.md', 'content/dishes/2.salat.md']) writeFileSync(join(root, rel), read(root, rel).replace(/^title: (.*)$/m, 'title: $1\nprice: 4'))
+    expect((await migrate(root)).lines).toEqual(['Nothing to change: the files already follow ginko.config.ts and migrations/.'])
   })
 
   // Wrong behaviour caught: files were written although the new config cannot read them.

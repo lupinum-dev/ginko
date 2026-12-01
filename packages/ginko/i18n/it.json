@@ -171,7 +171,7 @@
     "migrationChanged": "La migrazione “{id}” è cambiata.",
     "migrationFillsExisting": "La migrazione “{id}” riempie “{target}”, che esiste già.",
     "migrationAdded": "Nuova migrazione “{id}”.",
-    "migrationDropped": "La migrazione “{id}” non è più in migrations/; la piattaforma la ricorda.",
+    "migrationDropped": "La migrazione “{id}” non è più in migrations/. La piattaforma l’ha già applicata.",
     "brickRemoved": "Manca il blocco “{key}”.",
     "brickAdded": "Nuovo blocco “{key}”.",
     "singleWithoutDefault": "Nuovo blocco singolo: il campo obbligatorio “{name}” ha bisogno di un valore predefinito.",
@@ -220,7 +220,7 @@
     "removeKept": "La migrazione “{id}” rimuove “{path}”, ma il file del sito lo contiene ancora.",
     "removeSlug": "Migrazione “{id}”: il campo indirizzo “{path}” non si può rimuovere.",
     "fillTargetMissing": "La migrazione “{id}” riempie “{target}”, che il file del sito non definisce.",
-    "fillSlug": "Migrazione “{id}”: l’indirizzo “{target}” nasce dal titolo e non si può riempire.",
+    "fillSlug": "Migrazione “{id}”: il campo indirizzo “{target}” prende il suo valore da un altro campo e non si può riempire.",
     "namedTwice": "“{path}” compare più di una volta nelle nuove migrazioni ({ids}).",
     "fix": {
       "newField": "Aggiungi un nuovo campo e riempilo in un file di migrazione; quando le pagine lo leggono, rimuovi il vecchio campo in uno successivo.",

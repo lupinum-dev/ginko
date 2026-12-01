@@ -170,7 +170,7 @@ export async function migrateFiles(input: MigrateInput) {
       if (file.ext === 'csv' || file.ext === 'json') {
         if (!needsHand(file.ext, text, names)) continue
         skip.add(file.rel)
-        manual.push(`content/${file.rel}: change by hand, ginko migrate does not write ${file.ext.toUpperCase()} files (${describe(steps)}).`)
+        manual.push(`content/${file.rel}: change this file by hand: ginko migrate does not write ${file.ext.toUpperCase()} files (${describe(steps)}).`)
         continue
       }
       let next: string | undefined
@@ -179,7 +179,7 @@ export async function migrateFiles(input: MigrateInput) {
       } catch (error) {
         if (!(error instanceof StepClash)) throw error
         skip.add(file.rel)
-        refused.push(`content/${file.rel} ${error.message}. Keep one of them and run ginko migrate again.`)
+        refused.push(`content/${file.rel}: not changed. It ${error.message}. Keep one of them and run ginko migrate again.`)
         continue
       }
       if (next === text) continue
@@ -193,15 +193,31 @@ export async function migrateFiles(input: MigrateInput) {
     }
   }
 
+  // `fill` runs only in a release, on the platform's entries. A fill for a brick in files is named while one of its
+  // entries has no value for the field: the values are written by hand.
+  const notRun: string[] = []
+  const fills = migrationDescriptors(input.migrations).flatMap((d) => d.fill.map((f) => ({ id: d.id, ...f })))
+    .filter((f) => schema.bricks[f.brick]?.source === 'files' && Object.hasOwn(schema.bricks[f.brick]!.fields, f.field))
+  if (fills.length) {
+    const own: Schema = { ...schema, bricks: Object.fromEntries([...new Set(fills.map((f) => f.brick))].map((k) => [k, schema.bricks[k]!])) }
+    const read = await content.readContent(contentDir, join(root, 'public'), own, { markdown: 'text', drafts: true, now: input.now ?? new Date() })
+    for (const f of fills) {
+      const empty = (read.entries[f.brick] ?? []).some((e) => e.data[f.field] === undefined || e.data[f.field] === null)
+      const missing = read.errors.some((e) => e.file.replace(/^.*content\//, '').startsWith(f.brick) && e.message.includes(f.field))
+      if (empty || missing) notRun.push(`migrations/${f.id}: fill for “${f.brick}.${f.field}” is not run for a brick in files. Write the values by hand.`)
+    }
+  }
+
   const failed = manual.length + refused.length > 0
   const summary = { files: ops.filter((o) => o.kind === 'write').length, removed: ops.filter((o) => o.kind === 'remove').length, ...(manual.length ? { byHand: manual.length } : {}), ...(refused.length ? { refused: refused.length } : {}), ...(failed ? { ok: false as const } : {}) }
   const report = () => {
     for (const line of manual) log(line)
-    for (const line of refused) log(`refused ${line}`)
+    for (const line of refused) log(line)
+    for (const line of notRun) log(line)
   }
   if (!ops.length) {
     report()
-    if (!failed) log('Nothing to change: the files already follow ginko.config.ts and migrations/.')
+    if (!failed && !notRun.length) log('Nothing to change: the files already follow ginko.config.ts and migrations/.')
     return summary
   }
   if (input.dryRun) {

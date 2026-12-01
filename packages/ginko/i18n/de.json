@@ -171,7 +171,7 @@
     "migrationChanged": "Migration „{id}“ hat sich geändert.",
     "migrationFillsExisting": "Migration „{id}“ füllt „{target}“, das es schon gibt.",
     "migrationAdded": "Neue Migration „{id}“.",
-    "migrationDropped": "Migration „{id}“ ist nicht mehr in migrations/; die Plattform merkt sie sich.",
+    "migrationDropped": "Migration „{id}“ liegt nicht mehr in migrations/. Die Plattform hat sie schon angewendet.",
     "brickRemoved": "Baustein „{key}“ fehlt.",
     "brickAdded": "Neuer Baustein „{key}“.",
     "singleWithoutDefault": "Neues Einzelstück: Pflichtfeld „{name}“ braucht einen default.",
@@ -220,7 +220,7 @@
     "removeKept": "Migration „{id}“ entfernt „{path}“, aber die Website-Datei hat es noch.",
     "removeSlug": "Migration „{id}“: Das Adressfeld „{path}“ kann nicht entfernt werden.",
     "fillTargetMissing": "Migration „{id}“ füllt „{target}“, das die Website-Datei nicht festlegt.",
-    "fillSlug": "Migration „{id}“: Die Adresse „{target}“ entsteht aus dem Titel und kann nicht gefüllt werden.",
+    "fillSlug": "Migration „{id}“: Das Adressfeld „{target}“ bekommt seinen Wert aus einem anderen Feld und kann nicht gefüllt werden.",
     "namedTwice": "„{path}“ steht mehr als einmal in den neuen Migrationen ({ids}).",
     "fix": {
       "newField": "Neues Feld anlegen und in einer Migrationsdatei füllen; sobald die Seiten es lesen, das alte Feld in einer späteren entfernen.",

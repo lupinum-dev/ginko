@@ -171,7 +171,7 @@
     "migrationChanged": "La migración “{id}” ha cambiado.",
     "migrationFillsExisting": "La migración “{id}” rellena “{target}”, que ya existe.",
     "migrationAdded": "Migración nueva “{id}”.",
-    "migrationDropped": "La migración “{id}” ya no está en migrations/; la plataforma la recuerda.",
+    "migrationDropped": "La migración “{id}” ya no está en migrations/. La plataforma ya la aplicó.",
     "brickRemoved": "Falta el bloque “{key}”.",
     "brickAdded": "Bloque nuevo “{key}”.",
     "singleWithoutDefault": "Bloque único nuevo: el campo obligatorio “{name}” necesita un valor predeterminado.",
@@ -220,7 +220,7 @@
     "removeKept": "La migración “{id}” elimina “{path}”, pero el archivo del sitio aún lo tiene.",
     "removeSlug": "Migración “{id}”: el campo de dirección “{path}” no se puede eliminar.",
     "fillTargetMissing": "La migración “{id}” rellena “{target}”, que el archivo del sitio no define.",
-    "fillSlug": "Migración “{id}”: la dirección “{target}” se crea a partir del título y no se puede rellenar.",
+    "fillSlug": "Migración “{id}”: el campo de dirección “{target}” toma su valor de otro campo y no se puede rellenar.",
     "namedTwice": "“{path}” aparece más de una vez en las migraciones nuevas ({ids}).",
     "fix": {
       "newField": "Añade un campo nuevo y rellénalo en un archivo de migración; cuando las páginas lo lean, elimina el campo anterior en otro posterior.",

@@ -35,7 +35,7 @@ export function migrationSteps(migrations: readonly Pick<MigrationDescriptor, 'r
 /** A step met a value it cannot place: the old and the new name both hold one. */
 export class StepClash extends Error {
   constructor(from: string, to: string) {
-    super(`holds both “${from}” and “${to}”, which ${from} is renamed to`)
+    super(`holds both “${from}” and its new name “${to}”`)
   }
 }
 
