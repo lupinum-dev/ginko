@@ -7,7 +7,7 @@ import type { ActionCtx } from '../_generated/server'
 import { t, type MessageKey } from '../lib/i18n'
 import { SLUG_PATTERN } from '../lib/input'
 
-export type Scope = 'release' | 'pull' | 'check' | 'export'
+export type Scope = 'release' | 'pull' | 'check' | 'export' | 'push'
 
 const TOKEN = new RegExp(`^ginko_${SLUG_PATTERN}_[a-z0-9]{32}$`)
 
@@ -41,13 +41,13 @@ export function errorResponse(error: unknown, fallback = 'The release failed. Pl
 const TOUCH_EVERY_MS = 60 * 60_000
 
 /** Resolves the bearer key to its site and checks revocation and scope. Returns a response on failure. */
-export async function authenticate(ctx: ActionCtx, request: Request, scopes: Scope[]) {
+export async function authenticate(ctx: ActionCtx, request: Request, scopes: Scope[], forbidden = 'This key may not do that.') {
   const header = request.headers.get('authorization') ?? ''
   const token = header.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : ''
   if (!TOKEN.test(token)) return failure('UNAUTHORIZED', 'The key is missing or invalid.')
   const key = await ctx.runQuery(internal.release.pushKey, { hash: sha256(token) })
   if (!key || key.revokedAt !== null) return failure('UNAUTHORIZED', 'The key is missing or invalid.')
-  if (!scopes.some((s) => key.scopes.includes(s))) return failure('FORBIDDEN', 'This key may not do that.')
+  if (!scopes.some((s) => key.scopes.includes(s))) return failure('FORBIDDEN', forbidden)
   if (key.lastUsedAt === null || Date.now() - key.lastUsedAt > TOUCH_EVERY_MS) await ctx.runMutation(internal.release.touchPushKey, { key: key.keyId })
   return key
 }

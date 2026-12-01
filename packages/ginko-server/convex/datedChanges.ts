@@ -2,7 +2,7 @@
 // on its day that writes it into the entry. Making one is `entries.save` or `entries.publish` with `from` (entries.ts).
 import type { Brick, Json } from '@lupinum/ginko'
 import { addDays, changeRefusal, dataOn, entryBytes, isDate, readValue, todayIn, validate, type Schema, type Time } from '@lupinum/ginko/internal'
-import { ConvexError, v } from 'convex/values'
+import { ConvexError, v, type ObjectType } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { actorFor, byOf, entryOf, fail, idempotent, SYSTEM, type Actor } from './lib/access'
@@ -124,10 +124,15 @@ async function moveException(ctx: MutationCtx, actor: Actor, schema: Schema, ent
  * A holding exception ends now ("Jetzt beenden"): the website shows the normal values at once. A yearly one goes for
  * good, also while it holds ("Änderung aufheben", slice 4 decision 2): it never comes back.
  */
+const cancelArgs = { site: v.string(), opId: v.string(), task: v.optional(v.string()), change: v.string() }
+
 export const cancel = mutation({
-  args: { site: v.string(), opId: v.string(), task: v.optional(v.string()), change: v.string() },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
+  args: cancelArgs,
+  handler: async (ctx, args) => cancelDatedAs(ctx, await actorFor(ctx, args.site), args),
+})
+
+/** `cancel` for an actor already known: the platform's signed-in person, or a push key's person (`ginko push`). */
+export async function cancelDatedAs(ctx: MutationCtx, actor: Actor, args: ObjectType<typeof cancelArgs>): Promise<Json> {
     return idempotent(ctx, actor, args, async () => {
       const { row, entry } = await datedRow(ctx, actor, args.change)
       const schema = actor.site.schema as Schema
@@ -153,8 +158,7 @@ export const cancel = mutation({
       const result: Json = { change, contentRev }
       return result
     })
-  },
-})
+}
 
 /**
  * An entry's dated changes for the editor, in the order of their days: the values in storage format, who saved into it
