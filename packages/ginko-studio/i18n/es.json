@@ -729,6 +729,7 @@
       "purpose": "¿Para qué?",
       "purposeRelease": "Publicar y hacer copias de seguridad",
       "purposeExport": "Solo copias de seguridad",
+      "purposeWrite": "Publicar, hacer copias de seguridad y escribir contenido",
       "create": "Crear clave",
       "once": "Solo ves esta clave ahora. Guárdala como GINKO_KEY en la configuración de tu CI.",
       "copy": "Copiar clave",

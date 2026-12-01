@@ -315,6 +315,28 @@ test.each([
   wrapper.unmount()
 })
 
+// Wrong behaviour caught (D3): the key for `ginko push` lacks a scope push needs beside writing (release, check, pull,
+// export), or a listed key that can write is shown as one that only publishes.
+test('a manager makes a key that also writes content, third in the list, and the list names its purpose', async () => {
+  settles = true
+  const wrapper = mountPage()
+  await flushPromises()
+  const keys = () => wrapper.get('section[aria-labelledby="keys-title"]')
+  await keys().findAll('button').find((b) => b.text() === 'Neuer Schlüssel')!.trigger('click')
+  expect(keys().findAll('[role="radio"]').map((r) => r.attributes('id'))).toEqual(['key-purpose-release', 'key-purpose-export', 'key-purpose-write'])
+  await keys().get('#key-label').setValue('Laptop')
+  await keys().get('#key-purpose-write').trigger('click')
+  await keys().get('form').trigger('submit')
+  await flushPromises()
+  expect(sent.get('release.createPushKey')).toEqual({ site: 'restaurant', label: 'Laptop', scopes: ['push', 'release', 'check', 'pull', 'export'] })
+  wrapper.unmount()
+  team.keys = [{ id: 'k1', label: 'Laptop', scopes: ['push', 'release', 'check', 'pull', 'export'], by: { email: 'anna@example.test' }, member: null, createdAt: 0, lastUsedAt: null }]
+  const listed = mountPage()
+  await flushPromises()
+  expect(listed.get('section[aria-labelledby="keys-title"]').text()).toContain('Veröffentlichen, sichern und Inhalte schreiben')
+  listed.unmount()
+})
+
 // Wrong behaviour caught (admin-2): the keys section showed only with keys and offered no way to make one, so a site's
 // admin could not set up the automatic publishing or a backup; and a backup key must not be able to publish.
 test('a manager makes a backup-only key and sees it once', async () => {
