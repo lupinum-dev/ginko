@@ -136,7 +136,7 @@ export async function platformGate(name: string, root: string): Promise<Step[]> 
     const convex = start('convex', 'npx', ['convex', 'dev'], backendDir, convexEnv, (line) => { if (CONVEX_READY.test(line)) ready = true })
     let admin = ''
     if (!await must('local Convex backend starts', async () => {
-      await waitFor('The local Convex backend', async () => ready, 180, convex)
+      await waitFor('The local Convex backend', async () => ready, 180, convex, join(logs, 'convex.log'))
       confirmLocal(backendDir, 'templates test --platform')
       admin = await prepareLocalBackend(backendDir, 'templates test --platform', () => {}, run)
     })) return steps
