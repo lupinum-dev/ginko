@@ -39,9 +39,12 @@ export function taskTools(actor: Actor): TaskTool[] {
  */
 export const doorTools = (actor: Actor): TaskTool[] => taskTools(actor).filter((t) => !taskShape(t.task).ends)
 
+/** In every tool that makes an entry: an assistant asked to "add" what exists as a draft must not make a second one (S3). */
+const READ_FIRST = 'Read the brick first (ginko_read): an entry with this title may already exist as a draft. Change that one, do not make a second.'
+
 /** The tool description of a task: the labels are the site's own words (main language), the rest is for the model. */
 export function describeTask(brick: Brick, task: Task, main: string): string {
-  const what = task.kind === 'create' ? 'Creates a new entry.'
+  const what = task.kind === 'create' ? `Creates a new entry. ${READ_FIRST}`
     : task.kind === 'remove' ? 'Removes an entry; its id has the form <brick>/<name> (e.g. events/summer-party) and is in ginko_read.'
     : 'pick' in task && task.pick ? 'Changes an entry; its id has the form <brick>/<name> (e.g. events/summer-party) and is in ginko_read. Fields you leave out stay as they are.'
     : 'Changes the brick. Fields you leave out stay as they are.'
@@ -132,7 +135,9 @@ export function fixedTools(actor: Actor): ToolDef[] {
     },
     {
       name: 'ginko_read',
-      description: 'Reads the published content of a brick as the website shows it. Each entry of a collection carries its id, <brick>/<name>. Drafts and entries that ended (their end date passed) are not in it; ginko_search finds them. '
+      description: 'Reads a brick: every entry as the website shows it, drafts and entries that ended (their end date passed) too. Each entry of a collection carries its id, <brick>/<name>. '
+        + 'Each entry has a status: online, draft or ended. "waiting" lists what waits for it: planned (goes online at that time), unpublished (saved changes the website does not show yet; the values here are the published ones), request (waits for approval), change (new values from a day), stopped (a plan or change that did not go online), ends (leaves the website after that day). '
+        + 'A draft has no address yet; its "notes" say what it still lacks before it can go online. Read the brick first: an entry with this title may already exist as a draft. Change that one, do not make a second. '
         + 'For another language, "fallback" lists the texts shown in the main language because their translation is missing; "stale" lists outdated translations, which the website still shows until they are translated again or confirmed. '
         + 'By default, an entry with its own page is left out of a language until its required texts are translated there; read the main language to find it.',
       inputSchema: object({ brick: { type: 'string', description: 'Key of the brick (from ginko_overview)' }, locale: { type: 'string', description: `Language; default is the main language (${main})` } }, ['brick']),
@@ -203,7 +208,7 @@ export function fixedTools(actor: Actor): ToolDef[] {
     })
     tools.push({
       name: 'ginko_draft',
-      description: 'Creates a new entry as a draft. A draft is not on the website; the person publishes it in the platform. '
+      description: `Creates a new entry as a draft. A draft is not on the website; the person publishes it in the platform. ${READ_FIRST} `
         + `Values as in the tasks: texts in ${main} as plain text, money in whole currency units (19.90), lists as a list of objects. Fields per brick: ${lines.join('; ')}.`,
       inputSchema: object({ brick: { type: 'string', enum: drafts }, fields: { type: 'object', description: 'Field name → value' }, request_id: REQUEST_ID }, ['brick', 'fields']),
       annotations: ADDS,
@@ -273,7 +278,7 @@ export function builderTools(actor: Actor): ToolDef[] {
     },
     {
       name: 'ginko_create',
-      description: `Creates an entry in a collection. ${values} The address (slug) comes from the title. `
+      description: `Creates an entry in a collection. ${READ_FIRST} ${values} The address (slug) comes from the title. `
         + 'The entry is a draft unless publish is true.',
       inputSchema: object({
         brick, fields,

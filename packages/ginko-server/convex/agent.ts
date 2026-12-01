@@ -2,7 +2,8 @@
 // A key acts as its person with their role and held tasks at call time. Every write runs through the
 // same operations as the platform (`saveAs`, `createAs`, ...), so rights, checks and history are one.
 import type { Fields, Json } from '@lupinum/ginko'
-import { labelOf as labelIn, checkLinks, remapEntryRefs, fieldsInputSchema, fromToolInput, isSafeHref, isTranslatable, sha256, taskInputSchema, taskShape, type JsonSchemaObject, type Schema } from '@lupinum/ginko/internal'
+import { labelOf as labelIn, checkLinks, coreMessage, remapEntryRefs, fieldsInputSchema, fromToolInput, isSafeHref, isTranslatable, sha256, taskInputSchema, taskShape, validate, withPublishedOn, type JsonSchemaObject, type Schema } from '@lupinum/ginko/internal'
+import { lookupsFor } from './lib/write'
 import { ConvexError, v } from 'convex/values'
 import { components } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
@@ -431,8 +432,50 @@ async function lookupAs(ctx: QueryCtx, actor: Actor, name: string, input: Record
 }
 
 /**
+ * ginko_read: the brick as the website resolves it in the asked language, with the brick's drafts and ended entries
+ * resolved the same way (`bundleOf` lets a draft through by its stored data, `keepEnded` keeps an ended one). Any member
+ * may see them, as in the Studio's list. Each item carries the core status (`statusesOf`, the Studio's own); a draft has
+ * no address yet and carries what it still lacks (`notes`). An online entry keeps its published values: `waiting`
+ * says when unpublished changes wait. Null for a brick the site does not have.
+ */
+export const read = internalQuery({
+  args: { key: v.id('agentKeys'), brick: v.string(), locale: v.string() },
+  handler: async (ctx, { key, brick, locale }): Promise<{ locale: string; mainLocale: string; brick: Json } | null> => {
+    const actor = await actorOrFail(ctx, key)
+    const schema = actor.site.schema as Schema
+    if (!Object.hasOwn(schema.bricks, brick)) return null
+    const def = schema.bricks[brick]!
+    const rows = await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', actor.site._id).eq('brick', brick).eq('deletedAt', undefined)).collect()
+    const drafts = new Map(rows.filter((row) => row.state === 'draft').map((row) => [row._id as string, row.data as Record<string, Json>]))
+    const bundle = await bundleOf(ctx, actor.site, locale, { overrides: drafts, keepEnded: true })
+    const served = bundle.bricks[brick]
+    if (!served) return null
+    const statuses = await statusesOf(ctx, actor, rows)
+    const rowOf = new Map(rows.map((row) => [bundleIdOf(row), row]))
+    const notesOf = async (row: Doc<'entries'>) => {
+      const data = row.data as Data
+      const { errors, warnings } = await validate(schema, brick, withPublishedOn(schema, brick, data), { mode: 'draft', ...(await lookupsFor(ctx, actor.site._id, def.fields, data)) })
+      const notes = [...errors, ...warnings].map((issue) => ({ path: issue.path, message: coreMessage('en', issue.key, issue.params) }))
+      return notes.length ? { notes } : {}
+    }
+    if (served.kind === 'single') {
+      const row = rows[0]
+      return { locale: bundle.locale, mainLocale: bundle.mainLocale, brick: { ...served, ...(row ? statuses.get(row._id) : {}) } as unknown as Json }
+    }
+    const items = await Promise.all(served.items.map(async (item) => {
+      const row = rowOf.get(item.id)
+      const status = row ? statuses.get(row._id) : undefined
+      if (!row || status?.status !== 'draft') return { ...item, ...status }
+      const { urls: _, ...rest } = item
+      return { ...rest, ...status, ...await notesOf(row) }
+    }))
+    return { locale: bundle.locale, mainLocale: bundle.mainLocale, brick: { ...served, items } as unknown as Json }
+  },
+})
+
+/**
  * ginko_read in another language: the outdated translations per entry, which the bundle delivers as they are (D6).
- * Only the entries the bundle holds: not removed, not drafts, not left out of this language.
+ * Only the entries ginko_read lists: not removed, not left out of this language; drafts too.
  */
 export const stale = internalQuery({
   args: { key: v.id('agentKeys'), brick: v.string(), locale: v.string() },
@@ -443,7 +486,6 @@ export const stale = internalQuery({
     if (!Object.hasOwn(schema.bricks, brick)) return out
     const rows = await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', actor.site._id).eq('brick', brick).eq('deletedAt', undefined)).collect()
     for (const row of rows) {
-      if (row.state === 'draft') continue
       const status = leafStatus(schema, brick, row, locale)
       // Keyed like the items of the bundle it comes with (`ginko_read`).
       if (status.page !== 'hidden' && status.outdated.length) out[bundleIdOf(row)] = status.outdated

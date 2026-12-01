@@ -322,8 +322,36 @@ describe('agent door: tool catalog', () => {
     expect((await s.t.run((ctx) => ctx.db.query('changes').order('desc').first()))).toMatchObject({ via: 'agent', fields: ['name'] })
   })
 
-  // Wrong behaviour caught: the assistant reads the outdated English name as missing, or not at all; or it is told
-  // to fix the English text of a draft that ginko_read does not even list.
+  // Wrong behaviour caught (S3, items 10 and 14): ginko_read leaves out drafts, so an assistant asked to "add the
+  // Erntedank" makes a second one; it shows a draft's future address as if it were online; it shows the unpublished
+  // values as the website's; or a draft comes without what it still lacks.
+  it('ginko_read lists every entry with the Studio\'s status: online with unpublished changes, a draft with its notes, a planned draft, an ended entry', async () => {
+    vi.setSystemTime(new Date('2026-10-12T10:00:00Z'))
+    const s = await setup()
+    const key = await keyOf(s, 'owner')
+    const published = (await call(s, key, 'ginko_read', { brick: 'menu' })).data.items.find((i: { id: string }) => i.id === ID['menu-saibling']).data.price
+    await call(s, key, 'task_menu_price', { entry: ID['menu-saibling'], price: 99 })
+    const menu = (await call(s, key, 'ginko_read', { brick: 'menu' })).data.items.find((i: { id: string }) => i.id === ID['menu-saibling'])
+    expect(menu).toMatchObject({ status: 'online', data: { price: published }, waiting: [{ kind: 'unpublished', at: expect.any(String) }] })
+
+    const draft = await call(s, key, 'ginko_draft', { brick: 'events', fields: { title: 'Erntedank', when: { from: '2026-11-20', to: '2026-11-20' } } })
+    const planned = await call(s, key, 'ginko_draft', { brick: 'events', fields: { title: 'Herbstfest', when: { from: '2026-11-21', to: '2026-11-21' }, description: 'Mit Musik.' } })
+    await s.t.run(async (ctx) => ctx.db.patch((await entryByBundleId(ctx, (await ctx.db.get(s.site))!, planned.data.entry))!._id, { publishAt: Date.parse('2026-11-01T08:00:00Z') }))
+    const events = (await call(s, key, 'ginko_read', { brick: 'events' })).data.items as Record<string, unknown>[]
+    const byId = (id: string) => events.find((i) => i.id === id)!
+    expect(byId('events/erntedank')).toMatchObject({ status: 'draft', notes: [{ path: 'description', message: expect.any(String) }] })
+    expect(byId('events/erntedank')).not.toHaveProperty('urls')
+    expect(byId('events/herbstfest')).toMatchObject({ status: 'draft', waiting: [{ kind: 'planned', at: '2026-11-01T08:00:00.000Z' }] })
+    expect(byId('events/herbstfest')).not.toHaveProperty('notes')
+    expect(byId(ID.weinabend)).toMatchObject({ status: 'online' })
+    expect(byId(ID.weinabend)).not.toHaveProperty('notes')
+
+    const notices = (await call(s, key, 'ginko_read', { brick: 'notices' })).data.items as Record<string, unknown>[]
+    expect(notices.find((i) => i.id === 'notices/heute-sind-wir-ausgebucht')).toMatchObject({ status: 'ended' })
+  })
+
+  // Wrong behaviour caught: the assistant reads the outdated English name as missing, or not at all; or a draft is
+  // listed without its outdated text, so the assistant takes its English for current.
   it('ginko_read in English marks a translation as stale once the German text changed, and still delivers it', async () => {
     const s = await setup()
     const key = await keyOf(s, 'owner')
@@ -337,12 +365,12 @@ describe('agent door: tool catalog', () => {
     const item = read.data.items.find((i: { id: string }) => i.id === id)
     expect([item.data.name, item.fallback]).toEqual(['Veal schnitzel', []])
 
-    // Taken back to a draft, it is off the website: neither its item nor its outdated text is reported.
+    // Taken back to a draft, it is listed as a draft, still with its outdated text.
     const lifeRev = (await s.t.run((ctx) => ctx.db.get(entry)))!.lifeRev
     await s.as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry, lifeRev })
     const drafted = await call(s, key, 'ginko_read', { brick: 'menu', locale: 'en' })
-    expect(drafted.data.items.map((i: { id: string }) => i.id)).not.toContain(id)
-    expect(drafted.data.stale?.[id]).toBeUndefined()
+    expect(drafted.data.items.find((i: { id: string }) => i.id === id)).toMatchObject({ status: 'draft', data: { name: 'Veal schnitzel' } })
+    expect(drafted.data.stale[id]).toEqual(['name'])
   })
 
   // Wrong behaviour caught: an answer limit below the entry limit, so the assistant cannot read an entry the Studio saved.
