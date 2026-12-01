@@ -7,7 +7,7 @@ import type { Json, Label } from '@lupinum/ginko'
 import { ALT_INVISIBLE, ALT_MAX, effectiveAlt, type Schema } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
-import { internalMutation, mutation, query, type QueryCtx } from './_generated/server'
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { labeler } from './lib/names'
 import { entryLabel as labelOf } from './lib/list'
 import { actorFor, fail, type Actor } from './lib/access'
@@ -440,18 +440,19 @@ export const rename = mutation({
  */
 export const setFocus = mutation({
   args: { site: v.string(), file: v.string(), focus: v.union(v.object({ x: v.number(), y: v.number() }), v.null()) },
-  handler: async (ctx, args) => {
-    const actor = await manager(ctx, args.site)
-    const row = await uploadOf(ctx, actor, args.file)
-    if (kindOfUpload(row) !== 'image') fail('INVALID', 'errors.onlyImageHasFocus')
-    const { focus } = args
-    if (focus && !(focus.x >= 0 && focus.x <= 1 && focus.y >= 0 && focus.y <= 1)) fail('INVALID', 'errors.focusPointOutsideImage')
-    if (focus?.x === row.focus?.x && focus?.y === row.focus?.y) return null
-    await ctx.db.patch(row._id, { focus: focus ?? undefined })
-    if ((await entryRefsOf(ctx, row._id)).length) await ctx.db.patch(actor.site._id, { contentRev: actor.site.contentRev + 1 })
-    return null
-  },
+  handler: async (ctx, args) => setFocusAs(ctx, await manager(ctx, args.site), args.file, args.focus),
 })
+
+/** `setFocus` for an owner or admin found another way (a push key's person, push.ts). */
+export async function setFocusAs(ctx: MutationCtx, actor: Actor, file: string, focus: { x: number; y: number } | null): Promise<null> {
+  const row = await uploadOf(ctx, actor, file)
+  if (kindOfUpload(row) !== 'image') fail('INVALID', 'errors.onlyImageHasFocus')
+  if (focus && !(focus.x >= 0 && focus.x <= 1 && focus.y >= 0 && focus.y <= 1)) fail('INVALID', 'errors.focusPointOutsideImage')
+  if (focus?.x === row.focus?.x && focus?.y === row.focus?.y) return null
+  await ctx.db.patch(row._id, { focus: focus ?? undefined })
+  if ((await entryRefsOf(ctx, row._id)).length) await ctx.db.patch(actor.site._id, { contentRev: actor.site.contentRev + 1 })
+  return null
+}
 
 /**
  * Writes the description (alt text) of a photo in one language of the site: the default for every use

@@ -5,6 +5,7 @@
 //   POST /push         { site, opId, items }       one result per item: sent (with the new rev), refused or failed
 //   POST /push/upload?site=<slug>&name=<file>      a file for an image or file value; the body is the file
 //   GET  /push/upload?site=<slug>&upload=<id>      whether that upload is ready to be used in a value
+//   POST /push/focus   { site, upload, focus }     an image's focus point ({ x, y } or null)
 import type { HttpRouter } from 'convex/server'
 import type { Infer } from 'convex/values'
 import { internal } from '../_generated/api'
@@ -93,7 +94,25 @@ const uploadStatus = httpAction(async (ctx, request) => {
   return json(200, await ctx.runQuery(internal.push.uploadStatus, { site: key.site, upload: url.searchParams.get('upload') ?? '' }))
 })
 
+const focus = httpAction(async (ctx, request) => {
+  let body: unknown
+  try { body = await request.json() } catch { body = undefined }
+  const { site, upload, focus: point } = (body ?? {}) as { site?: unknown; upload?: unknown; focus?: unknown }
+  const key = await keyFor(ctx, request, 'push', typeof site === 'string' ? site : null)
+  if (key instanceof Response) return key
+  const valid = point === null || (point !== null && typeof point === 'object' && typeof (point as { x?: unknown }).x === 'number' && typeof (point as { y?: unknown }).y === 'number')
+  if (typeof upload !== 'string' || !valid) return failure('INVALID', 'The body must be { site, upload, focus: { x, y } | null }.')
+  try {
+    const p = point as { x: number; y: number } | null
+    await ctx.runMutation(internal.push.focus, { key: key.keyId, upload, focus: p && { x: p.x, y: p.y } })
+    return json(200, { ok: true })
+  } catch (error) {
+    return errorResponse(error, 'The focus point could not be set.')
+  }
+})
+
 export function register(http: HttpRouter) {
+  http.route({ path: '/push/focus', method: 'POST', handler: focus })
   http.route({ path: '/pull', method: 'GET', handler: pull })
   http.route({ path: '/push', method: 'POST', handler: push })
   http.route({ path: '/push/upload', method: 'POST', handler: upload })

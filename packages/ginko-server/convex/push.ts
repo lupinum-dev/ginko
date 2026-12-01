@@ -11,6 +11,7 @@ import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server'
 import { snapshotOf } from './backup'
 import { cancelDatedAs } from './datedChanges'
+import { setFocusAs } from './files'
 import { byOf, entryByBundleId, fail, memberOf, type Actor } from './lib/access'
 import { refIdsIn, type Data } from './lib/content'
 import { asChanges, datedOf } from './lib/dated'
@@ -55,7 +56,7 @@ export type PushItem = Infer<typeof pushItem>
 
 /** Why an entry was not written; the CLI turns each into its sentence. */
 export type Refusal = 'changed' | 'pending' | 'proposal' | 'gone' | 'exists' | 'inTrash' | 'repository' | 'unknownBrick'
-export type PushResult = { status: 'sent'; rev: number } | { status: 'refused'; reason: Refusal }
+export type PushResult = { status: 'sent'; id: Id<'entries'>; rev: number } | { status: 'refused'; reason: Refusal }
 
 /**
  * The person a push key acts for: who made the key, with the role they hold now. A push writes live content, which
@@ -274,7 +275,7 @@ export const entry = internalMutation({
       target = row._id
       if (item.remove) {
         written(await removeAs(ctx, actor, { site, opId: op(id, 'remove'), entry: row._id, lifeRev: row.lifeRev }))
-        return { status: 'sent', rev: (await ctx.db.get(row._id))!.rev }
+        return { status: 'sent', id: row._id, rev: (await ctx.db.get(row._id))!.rev }
       }
       // Old paths first: a slug changed below then adds its own forward to the list the file gives.
       if (brick.kind === 'collection' && item.redirectFrom !== undefined) await setRedirects(ctx, row, brick, item.redirectFrom)
@@ -300,6 +301,16 @@ export const entry = internalMutation({
       if (item.rev === undefined && item.redirectFrom !== undefined) await setRedirects(ctx, now, brick, item.redirectFrom)
     }
     if (item.changes !== undefined) await setChanges(ctx, actor, target, item.changes, id)
-    return { status: 'sent', rev: (await ctx.db.get(target))!.rev }
+    return { status: 'sent', id: target, rev: (await ctx.db.get(target))!.rev }
+  },
+})
+
+/** `POST /push/focus`: the focus point of an image upload, set (or with null cleared) as the key's person. */
+export const focus = internalMutation({
+  args: { key: v.id('pushKeys'), upload: v.string(), focus: v.union(v.object({ x: v.number(), y: v.number() }), v.null()) },
+  handler: async (ctx, args): Promise<null> => {
+    const actor = await keyActor(ctx, args.key)
+    if (typeof actor === 'string') fail('FORBIDDEN', 'errors.noAccess')
+    return setFocusAs(ctx, actor, args.upload, args.focus)
   },
 })

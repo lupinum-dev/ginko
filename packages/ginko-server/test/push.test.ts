@@ -50,7 +50,7 @@ describe('an entry the pull saw', () => {
     const before = await row(s, s.entries['menu-saibling']!)
     const contentRev = (await site(s)).contentRev
     const { body } = await push(s, key, [{ brick: 'menu', name: before.name!, rev: before.rev, fields: { price: { amount: 1490 } } }])
-    expect(body.results).toEqual([{ brick: 'menu', name: before.name, status: 'sent', rev: before.rev + 1 }])
+    expect(body.results).toEqual([{ brick: 'menu', name: before.name, status: 'sent', id: before._id, rev: before.rev + 1 }])
     const after = await row(s, before._id)
     expect(after.data).toEqual({ ...before.data as object, price: { amount: 1490 } })
     expect((await site(s)).contentRev).toBe(contentRev + 1)
