@@ -49,7 +49,7 @@ const enquiry = computed(() => email.value && `mailto:${email.value}?subject=${e
             <dd class="font-medium tabular-nums">{{ duration(service.data) }}</dd>
           </template>
         </dl>
-        <component :is="Actions" v-if="Actions" :subject="main.subject" :email="email" :phone="phone" :contact="contact?.name" :contact-id="service.data.contact" />
+        <component :is="Actions" v-if="Actions" :subject="main.subject" :email="email" :phone="phone" :contact="contact?.name" :contact-id="service.data.contact?.id" />
         <div v-else-if="enquiry || phone || (SheetButton && sheet)" class="flex flex-col gap-2">
           <div class="flex flex-wrap gap-3">
             <Button v-if="enquiry" as-child size="lg" class="max-sm:w-full">

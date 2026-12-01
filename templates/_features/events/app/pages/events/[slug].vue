@@ -16,7 +16,7 @@ import { ArrowLeft } from '@lucide/vue'
 // follows it.
 const EventHeader = Object.values(import.meta.glob<Component>('../../components/event/Header.vue', { eager: true, import: 'default' }))[0]
 const EventProgramme = Object.values(import.meta.glob<Component>('../../components/event/Programme.vue', { eager: true, import: 'default' }))[0]
-type SessionsLd = (event: () => string) => ComputedRef<SessionJsonLdInput[]>
+type SessionsLd = (event: () => string) => Promise<ComputedRef<SessionJsonLdInput[]>>
 const useSessionsLd = Object.values(import.meta.glob<SessionsLd>('../../composables/useSessions.ts', { eager: true, import: 'useSessionsLd' }))[0]
 const route = useRoute()
 const event = await useGinkoEntry('events', () => route.params.slug)
@@ -25,7 +25,7 @@ const { dates, times, price } = useEventText()
 const venue = await useEventVenue()
 const path = useGinkoPath()
 const description = await useGinkoMarkdown(() => event.value.data.description)
-const sessions = useSessionsLd?.(() => event.value.id)
+const sessions = await useSessionsLd?.(() => event.value.id)
 const jsonLd = await useEventJsonLd(() => ({ ...event.value.data, url: event.value.url ?? route.path }), () => description.value, () => sessions?.value)
 // The meta description is plain text: the isolate marks of a right-to-left page stay out of it.
 const metaDescription = () => `${dates(event.value.data)}${times(event.value.data) ? `, ${times(event.value.data)}` : ''}`.replace(/[\u2066\u2069]/g, '')
