@@ -2,33 +2,33 @@
 // a gallery and a few free pages, in English (main), German and Italian.
 // Every brick reads Markdown from content/, so the site runs without an account.
 // To let the owner change a brick in Ginko Studio instead, name it in `studio.bricks` (README, "Move to the Studio").
-import { defineSite, extend, f, single } from '@lupinum/ginko'
+import { defineSite, extend, f, single, siteUrl } from '@lupinum/ginko'
 import { events, legal, site } from '@lupinum/ginko/patterns'
 import { gallery, hours, lunch, menu, notices } from '@lupinum/ginko-preset-gastro'
 import { pages } from './app/bricks/pages.ts'
-import { locales, localized } from './app/routes.ts'
-import { siteUrl } from './site-url.ts'
 
 export default defineSite({
   name: 'Gasthaus zur Linde',
   // `color` fills the share cards: the light `--brand` of app/assets/css/main.css.
-  seo: { description: 'A family Gasthaus in Vienna: Viennese cooking, a lunch menu on weekdays, and a shady garden.', color: '#c2410c' },
+  seo: { description: 'A family Gasthaus in Vienna: Viennese cooking, a lunch menu on weekdays, and a shady garden.', color: '#c2410c', noindex: ['menuPrint'] },
   url: siteUrl('https://example.com'),
   timeZone: 'Europe/Vienna',
   // Austrian public holidays count for the opening hours (stored as `holidays: 'AT'`), and JSON-LD names Austria.
   country: 'AT',
-  locales,
+  locales: ['en', 'de', 'it'],
   languages: { en: 'en-GB', de: 'de-AT', it: 'it-IT' },
   currency: 'EUR',
   // The site's week: a lunch week starts on this day, and the opening hours list it first.
   week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   pages: {
-    home: localized('/'),
-    menu: localized('/menu'),
-    lunch: localized('/lunch'),
-    events: localized('/events'),
-    gallery: localized('/gallery'),
-    reservations: localized('/reservations'),
+    home: '/',
+    menu: { en: '/menu', de: '/speisekarte', it: '/menu' },
+    // The print version of the menu (app/pages/menu/print.vue): out of the sitemap, and search engines skip it.
+    menuPrint: { en: '/menu/print', de: '/speisekarte/drucken', it: '/menu/stampa' },
+    lunch: { en: '/lunch', de: '/mittagsmenue', it: '/pranzo' },
+    events: { en: '/events', de: '/veranstaltungen', it: '/eventi' },
+    gallery: { en: '/gallery', de: '/galerie', it: '/galleria' },
+    reservations: { en: '/reservations', de: '/reservierung', it: '/prenotazioni' },
   },
   // The site's id on a Ginko platform, and the bricks the owner edits in Ginko Studio: none yet, every brick is in files.
   // `roles`: what the people the owner invites may do there. The kitchen changes the menu, and its lunch weeks go
@@ -43,9 +43,9 @@ export default defineSite({
   },
   // The page of one entry, by brick.
   entries: {
-    legal: localized('/legal/[slug]'),
-    events: localized('/events/[slug]'),
-    pages: localized('/[slug]'),
+    legal: { en: '/legal/[slug]', de: '/rechtliches/[slug]', it: '/legale/[slug]' },
+    events: { en: '/events/[slug]', de: '/veranstaltungen/[slug]', it: '/eventi/[slug]' },
+    pages: '/[slug]',
   },
   bricks: {
     // The home page: title, lead and photo of the first screen (content/home.md).

@@ -18,6 +18,8 @@ export interface GinkoPublicConfig {
   /** True keeps every host of this deployment out of search, its own address included: a demo, or a site served on a
    *  preview address before its domain switch. Set per deployment with NUXT_PUBLIC_GINKO_NOINDEX=true. */
   noindex: boolean
+  /** The RSS feed addresses by collection and language (`feeds` of the site config, resolved), for `useGinkoFeedPath`. */
+  feeds: Record<string, Partial<Record<Locale, string>>>
 }
 
 /**

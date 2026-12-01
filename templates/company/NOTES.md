@@ -15,5 +15,5 @@
   heaviest because they load the services and downloads code on top of the shared shell.
 - German says "Sie" on every page. Job titles carry "(m/f/d)" / "(m/w/d)", as German job ads do.
 - The trade fair pages reuse the events feature; this template renames "Events" to "Trade fairs", its address
-  (`/trade-fairs`, `/de/messen` in `app/routes.ts`) and its texts (stand meeting instead of booking a place) in
+  (`/trade-fairs`, `/de/messen` in `ginko.config.ts`) and its texts (stand meeting instead of booking a place) in
   `i18n/en.json` and `i18n/de.json`.

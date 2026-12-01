@@ -11,11 +11,14 @@
 //
 // Each pattern is made from the function that builds its stored brick (functions.ts), so its stored names, limits
 // and tasks are the ones sites already store.
-import { extend } from '../authoring/bricks.ts'
+import { extend, type CollectionDef, type FeedInput, type WithFeed } from '../authoring/bricks.ts'
 import { defOf } from '../authoring/from-stored.ts'
 import * as stored from './functions.ts'
 import { t } from './shared.ts'
-import type { Label } from '../core/types.ts'
+import type { Fields, Label } from '../core/types.ts'
+
+/** The brick with the fields its RSS items read; the site file's `feeds` gives the address. */
+const withFeed = <F extends Fields>(brick: CollectionDef<F>, feed: FeedInput<F>): CollectionDef<F> & WithFeed => ({ ...brick, feed })
 
 /** What every pattern takes. */
 export interface PatternOptions {
@@ -49,13 +52,13 @@ const peopleWithPages = (o: PatternOptions) => defOf(stored.people({ label: o.la
  * Posts, newest first. `authors` is the key of the brick whose entries write the posts, such as a `people()` brick.
  * `max`: most posts (default 500).
  */
-export const posts = (o: PatternOptions & { authors: string; max?: number }) => defOf(stored.posts(o), { item: t('Beitrag', 'a post', 'un artículo', 'un article') })
+export const posts = (o: PatternOptions & { authors: string; max?: number }) => withFeed(defOf(stored.posts(o), { item: t('Beitrag', 'a post', 'un artículo', 'un article') }), { title: 'title', date: 'date', description: 'description', authors: 'authors' })
 
 /** The people who write posts, without a page of their own: name, role, picture and a link. `posts({ authors: 'authors' })` names it. */
 export const authors = (o: PatternOptions = {}) => defOf(stored.authors(o), { item: t('Autorin oder Autor', 'an author', 'un autor', 'un auteur') })
 
 /** Releases of a product, newest first. `max`: most releases. */
-export const changelog = (o: PatternOptions & { max?: number } = {}) => defOf(stored.changelog(o), { item: t('Version', 'a release', 'una versión', 'une version') })
+export const changelog = (o: PatternOptions & { max?: number } = {}) => withFeed(defOf(stored.changelog(o), { item: t('Version', 'a release', 'una versión', 'une version') }), { title: 'version', date: 'date', description: 'body' })
 
 /** Job ads that leave the site after their last day. Today shows how many end soon. */
 export const jobs = (o: PatternOptions = {}) => extend(defOf(stored.jobs(o), { item: t('Stelle', 'a job', 'una oferta', 'une offre') }), { status: { show: 'ending' } })

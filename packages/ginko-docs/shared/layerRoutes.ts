@@ -34,7 +34,7 @@ function listPath(route: string | undefined): string | undefined {
   return list.includes('[') ? undefined : list || '/'
 }
 
-/** A page as Nuxt has it once every `pages:extend` ran: its scanned path and, from the templates' page-paths module, its addresses per language. */
+/** A page as Nuxt has it once every `pages:extend` ran: its scanned path and, from `@lupinum/ginko` (ginko.config.ts), its addresses per language. */
 export interface PageLike { path: string, meta?: { i18n?: false | { paths?: Record<string, string> } } | undefined }
 
 /** The addresses a page answers at in the main language: its path and `meta.i18n.paths[main]` when set (`/news` answers at `/blog`). */

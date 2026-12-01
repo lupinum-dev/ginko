@@ -23,3 +23,5 @@ export type { HoursToday, TodayLine } from './patterns/rules.ts'
 export { dayStartIn, zoneOffset } from './core/time.ts'
 // Footnotes in the editor: the notes' source in a text, and notes written as text parsed as the parser does.
 export { footnoteSources, footnotesSection, parseFootnoteNotes } from './core/markdown.ts'
+// The RSS document of the feed handler (runtime/server/feed.ts): runtime files import internal, not patterns.
+export { rssXml, type RssFeed, type RssItem } from './patterns/rss.ts'

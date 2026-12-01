@@ -156,8 +156,7 @@ older notices keep theirs). At most two show at once.
   site.
 - **Organisation type.** `organization: 'Organization'` in `app/app.config.ts` tells search engines what you are;
   address and contact come from `content/site.md`, the country from `country` in `ginko.config.ts`.
-- **Addresses.** The words of the addresses per language (`services` → `products`, `produkte`; `jobs` → `karriere`)
-  are in `app/routes.ts`. Change a word there; the pages, the menu and the links follow.
+- **Addresses.** The address of each page per language (`services` → `products`, `produkte`; `jobs` → `karriere`) is in `pages` and `entries` of `ginko.config.ts`. Change a path there; the pages, the menu and the links follow.
 
 `DESIGN.md` explains the tokens and components. The parts in `app/components/ui/` are
 [shadcn-vue](https://www.shadcn-vue.com) components.
@@ -171,19 +170,18 @@ to link it.
 
 **A page with its own layout:** add a Vue file in `app/pages/`, for example `app/pages/references.vue`. Start it with
 `<BlockPageHeader>` and call `usePageSeo()`, like `app/pages/downloads.vue`. Register it in `ginko.config.ts` under
-`pages` (`references: localized('/references')`) and add the words of its address per language to `segments` in
-`app/routes.ts` (`references: { en: 'references', de: 'referenzen' }`). It then answers at `/references` and
+`pages` (`references: { en: '/references', de: '/referenzen' }`, without the language prefix). It then answers at `/references` and
 `/de/referenzen`, and `useGinkoPath()('references')` links to it.
 
 ## Add or remove a language
 
-The languages are the `locales` list in `app/routes.ts`; the first is the main language, whose addresses have no
+The languages are the `locales` list in `ginko.config.ts`; the first is the main language, whose addresses have no
 prefix.
 
 - **Remove one:** start fresh with `npm create ginko@latest my-site -- --template company --locales en`, or delete it
-  from `locales` and from the maps in `app/routes.ts` and `languages` in `ginko.config.ts`, then delete its files
+  from `locales` and from `languages` and the path maps in `pages` and `entries` of `ginko.config.ts`, then delete its files
   (`*.de.md`, `i18n/de.json`, `i18n/*/de.json`).
-- **Add one** (for example French): add `'fr'` to `locales` and a word per address in `app/routes.ts`, its tag to
+- **Add one** (for example French): add `'fr'` to `locales` and a path to each map in `pages` and `entries`, its tag to
   `languages` in `ginko.config.ts` (`fr: 'fr-FR'`), and the French labels of `nav`, `footer` and `tagline` in
   `app/app.config.ts` (without them they show in the main language). Add `i18n/fr.json` and the texts of every
   `i18n/<feature>/en.json` translated as `i18n/<feature>/fr.json`.
@@ -206,7 +204,7 @@ Links in the content name pages by their key (`[contact]($page.team)`). After yo
 |---|---|
 | Products and services | `content/services/`, the `services` brick and `pages.services` in `ginko.config.ts`, its `nav` item, the "Products and services" section and the hero's second button in `app/pages/index.vue`, `app/pages/services/`, `app/bricks/services.ts`, `app/composables/useServices.ts`, `i18n/services/`, the `services` keys in `i18n/<language>.json`, and `"services"` in `package.json` → `ginko.features` |
 | Jobs | `content/jobs/`, the `jobs` brick and `pages.jobs`, its `nav` item, the jobs card in `app/pages/index.vue` (`next`), `app/pages/jobs/`, `app/components/jobs/`, `app/composables/useJobs.ts`, `i18n/jobs/`, `"jobs"` in `ginko.features`, the `jobs` and `home.jobs` keys in `i18n/<language>.json`, and rename `home.next` ("Jobs and trade fairs") to "Trade fairs" (the section leaves the home page by itself when no fair is coming up); the links to `$page.jobs` in `content/posts/apprentices-start*.md` and `content/pages/1.about*.md` |
-| News | `content/posts/`, the `posts` brick and `pages.news`, its `nav` item, the "News" section on the home page, `app/pages/news/`, `app/components/blog/`, `app/composables/useBlog.ts`, `server/middleware/news-feed.ts`, `i18n/blog/`, `"blog"` in `ginko.features` |
+| News | `content/posts/`, the `posts` brick and `pages.news`, its `nav` item, the "News" section on the home page, `app/pages/news/`, `app/components/blog/`, `app/composables/useBlog.ts`, the `feeds.posts` line in `ginko.config.ts`, `i18n/blog/`, `"blog"` in `ginko.features` |
 | Contact page | `pages.team`, its `nav` item, the hero's "Contact sales" button and the closing `<BlockCta>` band (its `action` is required, so delete the whole band, then the unused `site` and `contact` lines of its script) in `app/pages/index.vue`, `app/pages/team.vue`, `app/components/people/`, `i18n/people/`, `"people"` in `ginko.features`; the `$page.team` links in `content/posts/saturday-service*.md` and `content/pages/1.about*.md` (drop the link or the sentence around it); keep the `people` brick while posts, products or the service line name people |
 | Trade fairs | `content/events/`, the `events` brick and `pages.events`, its `nav` item, the fair card in `app/pages/index.vue` (`next`, `useEventText`), `app/pages/events/`, `app/components/event/`, `app/composables/useEvents.ts`, `i18n/events/`, `"events"` in `ginko.features`, the notice about the fair in `content/notices/` |
 | Downloads | `content/downloads/`, `public/sheets/`, the `downloads` brick and `pages.downloads`, its `footer` item, `downloads: 'downloads'` of the `services` brick and the `sheet` lines in `content/services/`, `app/pages/downloads.vue`, `app/components/downloads/`, `i18n/downloads/`, `"downloads"` in `ginko.features`; the links to `$page.downloads` in `content/posts/ts-pumps-atex*.md` |

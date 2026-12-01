@@ -2,10 +2,8 @@
 // and the authors' pages, in English (main) and German. Every brick reads Markdown from content/, so the site
 // runs without an account. To write in Ginko Studio later, name a brick in `studio.bricks` (README, "Move to the
 // Studio").
-import { defineSite, extend, f, single } from '@lupinum/ginko'
+import { defineSite, extend, f, single, siteUrl } from '@lupinum/ginko'
 import { legal, notices, people, posts, site } from '@lupinum/ginko/patterns'
-import { locales, localized } from './app/routes.ts'
-import { siteUrl } from './site-url.ts'
 
 export default defineSite({
   name: 'Field Notes',
@@ -19,24 +17,29 @@ export default defineSite({
   timeZone: 'Europe/Berlin',
   // The site's week: the calendar starts on firstDay, and workdays are the days you work.
   week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
-  locales,
+  locales: ['en', 'de'],
   languages: { en: 'en-GB', de: 'de-DE' },
   // Required by Ginko; the blog shows no prices.
   currency: 'EUR',
   // The site's id on a Ginko platform, and the bricks the team edits in Ginko Studio: none yet, every brick is in files.
   studio: { id: 'blog', bricks: [] },
   pages: {
-    home: localized('/'),
+    home: '/',
     // The list of all posts (app/pages/news/index.vue, from the blog feature) and the authors (app/pages/team.vue,
-    // from the people feature). A tag's page is under the posts: /posts/topics/<tag> (app/routes.ts, `tags`).
-    news: localized('/posts'),
-    team: localized('/about'),
+    // from the people feature). A tag's page is under the posts (app/pages/news/tags/[tag].vue).
+    news: { en: '/posts', de: '/beitraege' },
+    team: { en: '/about', de: '/ueber-uns' },
   },
   // The page of one entry, by brick.
   entries: {
-    posts: localized('/posts/[slug]'),
-    people: localized('/about/[slug]'),
-    legal: localized('/legal/[slug]'),
+    posts: { en: '/posts/[slug]', de: '/beitraege/[slug]' },
+    people: { en: '/about/[slug]', de: '/ueber-uns/[slug]' },
+    legal: { en: '/legal/[slug]', de: '/rechtliches/[slug]' },
+  },
+  // The RSS feeds, by collection: each item is an entry with its title, date, text and authors (`feed` of posts()
+  // and changelog()). A static build writes them too.
+  feeds: {
+    posts: { en: '/posts/rss.xml', de: '/beitraege/rss.xml' },
   },
   bricks: {
     // The line at the top of the home page: what the blog is about (content/home.md).

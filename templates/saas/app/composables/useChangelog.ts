@@ -1,6 +1,5 @@
 // Synced from templates/_features/changelog/app/composables/useChangelog.ts by `pnpm templates sync`. Edit the source, not this copy.
 import type { MarkdownValue } from '@lupinum/ginko'
-import { releaseAnchor } from '@lupinum/ginko/patterns'
 
 /** A release as the changelog shows it. */
 export interface Release {
@@ -8,7 +7,7 @@ export interface Release {
   version: string
   /** `YYYY-MM-DD`. */
   date: string
-  /** The id of its section on the changelog page (`v4-6-0`). */
+  /** The id of its section on the changelog page: the entry's name (`v4-6-0` for content/changelog/v4-6-0.md), as the feed links it. */
   anchor: string
   body: MarkdownValue
 }
@@ -20,7 +19,7 @@ export function useReleases() {
     id: entry.id,
     version: entry.data.version,
     date: entry.data.date,
-    anchor: releaseAnchor(entry.data.version),
+    anchor: entry.id.slice(entry.id.indexOf('/') + 1),
     body: entry.data.body,
   })))
 }
@@ -45,10 +44,4 @@ export async function useLatestReleases(count: number) {
     return { ...release, summary: releaseSummary(tree), to: `${path('changelog')}#${release.anchor}` }
   })))
   return computed<ReleaseSummary[]>(() => data.value ?? [])
-}
-
-/** The path of the changelog feed of the current language: `<changelog page>/rss.xml`. */
-export function useChangelogFeedPath() {
-  const path = useGinkoPath()
-  return computed(() => `${path('changelog')}/rss.xml`)
 }

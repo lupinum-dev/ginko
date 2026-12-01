@@ -2,12 +2,10 @@
 // descriptions), the people of the studio, a journal and a page on how a project runs, in English (main) and German.
 // Every brick reads Markdown from content/, so the site runs without an account. To let the studio change a brick in
 // Ginko Studio later, name it in `studio.bricks` (README, "Move to the Studio").
-import { defineSite, extend, f, single } from '@lupinum/ginko'
+import { defineSite, extend, f, single, siteUrl } from '@lupinum/ginko'
 import { legal, notices, people, posts, site } from '@lupinum/ginko/patterns'
 import { pages } from './app/bricks/pages.ts'
 import { projects } from './app/bricks/projects.ts'
-import { locales, localized } from './app/routes.ts'
-import { siteUrl } from './site-url.ts'
 
 export default defineSite({
   name: 'Studio Maren Holt',
@@ -22,24 +20,29 @@ export default defineSite({
   week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   // German public holidays, and `addressCountry` in the studio's JSON-LD.
   country: 'DE',
-  locales,
+  locales: ['en', 'de'],
   languages: { en: 'en-GB', de: 'de-DE' },
   // Money fields would use it; this site shows no prices.
   currency: 'EUR',
   // The site's id on a Ginko platform, and the bricks the studio edits in Ginko Studio: none yet, every brick is in files.
   studio: { id: 'portfolio', bricks: [] },
   pages: {
-    home: localized('/'),
-    projects: localized('/projects'),
-    team: localized('/team'),
-    news: localized('/news'),
+    home: '/',
+    projects: { en: '/work', de: '/projekte' },
+    team: '/studio',
+    news: '/journal',
   },
   // The page of one entry, by brick.
   entries: {
-    legal: localized('/legal/[slug]'),
-    projects: localized('/projects/[slug]'),
-    posts: localized('/news/[slug]'),
-    pages: localized('/[slug]'),
+    legal: { en: '/legal/[slug]', de: '/rechtliches/[slug]' },
+    projects: { en: '/work/[slug]', de: '/projekte/[slug]' },
+    posts: '/journal/[slug]',
+    pages: '/[slug]',
+  },
+  // The RSS feeds, by collection: each item is an entry with its title, date, text and authors (`feed` of posts()
+  // and changelog()). A static build writes them too.
+  feeds: {
+    posts: '/journal/rss.xml',
   },
   bricks: {
     // The first screen of the home page: what the studio does in one sentence and a lead (content/home.md).
