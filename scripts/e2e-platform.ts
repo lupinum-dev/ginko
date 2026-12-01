@@ -13,7 +13,7 @@ import { mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { backendAt, confirmLocal, knownTargetError, prepareLocalBackend, readDeploymentTarget } from '../packages/ginko/src/cli/local.ts'
-import { busyPorts, CONVEX_READY, heavyLock, PLATFORM_PORTS, recoverCrashedRun, startSession, waitFor, waitForCalm } from './lib/runs.ts'
+import { busyPorts, CONVEX_READY, heavyLock, PLATFORM_PORTS, recoverCrashedRun, startReady, startSession, waitForCalm } from './lib/runs.ts'
 
 const root = join(import.meta.dirname, '..')
 const COMMAND = 'e2e:platform'
@@ -52,9 +52,11 @@ const session = startSession({
 let code: number | null = 1
 try {
   console.log(`pnpm ${COMMAND}: starting the local Convex backend (log: ${join(logs, 'convex.log')})`)
-  let ready = false
-  const convex = session.start('convex', 'pnpm', ['--filter', '@ginko/platform', 'convex'], root, process.env, (line) => { if (CONVEX_READY.test(line)) ready = true })
-  await waitFor('The local Convex backend', async () => ready, 300, convex, join(logs, 'convex.log'))
+  await startReady('The local Convex backend', () => {
+    let ready = false
+    const child = session.start('convex', 'pnpm', ['--filter', '@ginko/platform', 'convex'], root, process.env, (line) => { if (CONVEX_READY.test(line)) ready = true })
+    return { child, ready: () => ready }
+  }, 300, join(logs, 'convex.log'))
   confirmLocal(backendDir, COMMAND)
   await prepareLocalBackend(backendDir, COMMAND, (line) => console.log(`  ${line}`), session.run)
   console.log(`pnpm ${COMMAND}: running Playwright in apps/platform`)

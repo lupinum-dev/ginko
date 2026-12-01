@@ -327,6 +327,28 @@ export async function waitFor(what: string, ready: () => Promise<boolean>, secon
   throw new Error(`${what} was not ready after ${seconds} s${lastSeen ? ` (last answer: ${lastSeen})` : ''}`)
 }
 
+/**
+ * Starts a server with `begin` and waits until it is ready. A start whose process ends before that is tried again, at
+ * most `starts` times in all; each failed start is said with the last lines of its log. A server that runs but is not
+ * ready in time is not started again.
+ *
+ * Why: on a machine without `~/.cache/convex` (every CI job), `convex dev` downloads its backend and its dashboard from
+ * GitHub, and ends with exit 1 when one download does not answer 200. It has no second try of its own.
+ */
+export async function startReady(what: string, begin: () => { child: ChildProcess; ready: () => boolean }, seconds: number, log: string, { starts = 3, pauseMs = 5_000, say = console.log }: { starts?: number; pauseMs?: number; say?: (line: string) => void } = {}): Promise<ChildProcess> {
+  for (let n = 1; ; n++) {
+    const { child, ready } = begin()
+    try {
+      await waitFor(what, async () => ready(), seconds, child, log)
+      return child
+    } catch (error) {
+      if (n >= starts || alive(child)) throw error
+      say(`${error instanceof Error ? error.message : String(error)}\n${what}: start ${n} of ${starts} failed, starting it again.`)
+      await sleep(pauseMs)
+    }
+  }
+}
+
 /** Ready when the URL answers with a 2xx. */
 export const answers = (url: string) => async () => {
   const response = await fetch(url, { signal: AbortSignal.timeout(5_000) }).catch((error: Error) => { lastSeen = String(error.cause ?? error.message); return undefined })

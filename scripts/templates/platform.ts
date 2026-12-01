@@ -17,7 +17,7 @@ import { serializeSchema, withoutFiles, type SiteInput } from '../../packages/gi
 import { loadConfig } from '../../packages/ginko/src/cli/config.ts'
 import { backendAt, confirmLocal, knownTargetError, prepareLocalBackend, readDeploymentTarget, targetEnv } from '../../packages/ginko/src/cli/local.ts'
 import { manifestOf, shiftDates, weeksShift } from '../../packages/create-ginko/template-files.mjs'
-import { answers, busyPorts, CONVEX_READY, PLATFORM_PORTS, recoverCrashedRun, startSession, waitFor, type Session } from '../lib/runs.ts'
+import { answers, busyPorts, CONVEX_READY, PLATFORM_PORTS, recoverCrashedRun, startReady, startSession, waitFor, type Session } from '../lib/runs.ts'
 
 export type Step = { check: string; ok: boolean; detail?: string }
 
@@ -132,11 +132,13 @@ export async function platformGate(name: string, root: string): Promise<Step[]> 
   try {
     // 1. Local Convex backend (as `local:dev` starts it), then its env variables for sign-in.
     const convexEnv = { ...process.env, GINKO_LOCAL: '1', CONVEX_AGENT_MODE: 'anonymous' }
-    let ready = false
-    const convex = start('convex', 'npx', ['convex', 'dev'], backendDir, convexEnv, (line) => { if (CONVEX_READY.test(line)) ready = true })
     let admin = ''
     if (!await must('local Convex backend starts', async () => {
-      await waitFor('The local Convex backend', async () => ready, 180, convex, join(logs, 'convex.log'))
+      await startReady('The local Convex backend', () => {
+        let ready = false
+        const child = start('convex', 'npx', ['convex', 'dev'], backendDir, convexEnv, (line) => { if (CONVEX_READY.test(line)) ready = true })
+        return { child, ready: () => ready }
+      }, 180, join(logs, 'convex.log'))
       confirmLocal(backendDir, 'templates test --platform')
       admin = await prepareLocalBackend(backendDir, 'templates test --platform', () => {}, run)
     })) return steps
