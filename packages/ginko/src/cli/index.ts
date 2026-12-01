@@ -131,10 +131,10 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
           if (platformBricks && offline) {
             const message = 'Skipped the comparison with production (--offline).'
             deps.log(message)
-            problems.push({ code: 'check', severity: 'note', message })
+            problems.push({ code: 'check.comparisonSkipped', severity: 'note', message })
           }
           const warnings = connected[0] ? await versionWarnings(connected[0], deps) : []
-          for (const message of warnings) problems.push({ code: 'check', severity: 'note', message })
+          for (const message of warnings) problems.push({ code: 'check.versionDiffers', severity: 'note', message })
           if (!ok) throw found()
           return { compared, ...(warnings.length ? { warnings } : {}), problems }
         },

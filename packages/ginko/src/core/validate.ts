@@ -91,9 +91,10 @@ export async function validate(schema: Schema, brickKey: string, data: unknown, 
     const { problemMessages: problems, value } = await parseMarkdown(text, { profile: effectiveProfile(field), components: schema.components })
     const label = shown(field, schema.locales[0]!)
     for (const problem of problems) {
-      issues.push(problem.line === undefined
+      const found = problem.line === undefined
         ? issue(path, 'MARKDOWN', 'markdown', { label, problem: bare(problem) })
-        : issue(path, 'MARKDOWN', 'markdownAt', { label, line: problem.line, problem: bare(problem) }))
+        : issue(path, 'MARKDOWN', 'markdownAt', { label, line: problem.line, problem: bare(problem) })
+      issues.push({ ...found, detail: problem.key })
     }
     if (opts.uploads) issues.push(...fileRefIssues(value.nodes, path, label, locale, schema, opts.uploads, opts.fileAlt))
   }

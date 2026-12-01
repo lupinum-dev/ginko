@@ -1,3 +1,5 @@
+import type { ModelProblem } from '../core/model-problems.ts'
+
 // The records of `ginko check` (V2 5.11): every message it prints is one record, and the JSON line on stdout carries
 // them, so a tool or an agent reads the place and the kind of a problem without parsing the human text on stderr.
 
@@ -19,16 +21,16 @@ export interface Problem {
 }
 
 /**
- * A config or schema message as `checkSite`, `checkSchema` and `defineSite` write it: `<path>: <text>`, the path a
- * dotted name without spaces. `i18n/studio/de.json: …` names a file, not a path. A message without such a prefix
- * keeps its text whole.
+ * A config or schema problem as `siteProblems` and `defineSite` write it: `<path>: <text>`, the path a dotted name
+ * without spaces. `i18n/studio/de.json: …` names a file, not a path. A message without such a prefix keeps its text whole.
  */
-export function modelProblem(text: string, file: string): Problem {
-  const match = /^([^\s:“”"]+): (.+)$/s.exec(text)
-  if (!match) return { code: 'model', severity: 'error', file, message: text }
-  const [, prefix, message] = match as unknown as [string, string, string]
-  if (prefix.includes('/')) return { code: 'model', severity: 'error', file: prefix, message }
-  return { code: 'model', severity: 'error', file, path: prefix, message }
+export function modelProblem(problem: ModelProblem, file: string): Problem {
+  const { code } = problem
+  const match = /^([^\s:“”"]+): (.+)$/s.exec(problem.message)
+  if (!match) return { code, severity: 'error', file, message: problem.message }
+  const [, prefix = '', message = ''] = match
+  if (prefix.includes('/')) return { code, severity: 'error', file: prefix, message }
+  return { code, severity: 'error', file, path: prefix, message }
 }
 
 /**

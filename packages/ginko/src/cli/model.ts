@@ -1,6 +1,7 @@
 // Shared shapes of the CLI: what the platform's release state looks like, what the CLI sends
 // back, and the error type that ends a command with an English message and a coded failure.
 import type { Change, Json, Schema } from '../core/index.ts'
+import type { ModelProblem } from '../core/model-problems.ts'
 
 /** GET /release/state (SPEC 5.1 step 2): the stored schema and the data of every entry, deleted ones too. */
 export interface ReleaseState {
@@ -27,8 +28,8 @@ export interface Candidate {
   changed: { id: string; brick: string; data: Record<string, Json> }[]
   /** New singles, created from their defaults. */
   created: { brick: string; data: Record<string, Json> }[]
-  /** Messages in English. Empty when the candidate may be sent. */
-  problems: string[]
+  /** Messages in English with their code (`candidate.…`, `model.…` or an `issues.…` key). Empty when the candidate may be sent. */
+  problems: { code: string; message: string }[]
   bytes: { site: number; largest: number }
 }
 
@@ -56,9 +57,9 @@ export class CliError extends Error {
 
 /** The problems of a config that `defineSite` refused while it was loaded (`ConfigProblems` of authoring/site.ts). */
 export class ConfigLoadError extends CliError {
-  readonly problems: string[]
+  readonly problems: ModelProblem[]
 
-  constructor(message: string, problems: string[]) {
+  constructor(message: string, problems: ModelProblem[]) {
     super(message)
     this.problems = problems
   }

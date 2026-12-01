@@ -9,6 +9,7 @@ import { trimDashes } from '../core/slug.ts'
 import type { Brick, CollectionBrick, Label, Locale, SingleBrick, Task } from '../core/types.ts'
 import { DEF, type BrickDef, type CollectionDef, type FeedFields, type SingleDef, type StandardTask, type TaskInput, type WithFeed } from './bricks.ts'
 import { entryWord, replaceTexts, standardLabel, translateBrick, withTexts, type BrickTexts, type StudioTexts } from './labels.ts'
+import { mp, type ModelProblem } from '../core/model-problems.ts'
 
 type Path = `/${string}`
 type EntryPath = `/${string}[slug]${string}`
@@ -108,22 +109,22 @@ export function defineSite<
   }
   const { bricks, pages = {}, entries = {}, feeds = {}, studio, texts = {}, ...rest } = site
   const main: Locale = site.locales[0]
-  const problems: string[] = []
+  const problems: ModelProblem[] = []
   const keys = Object.keys(bricks)
   for (const [locale, record] of Object.entries(texts)) {
-    for (const key of Object.keys(record ?? {})) if (!keys.includes(key)) problems.push(`i18n/studio/${locale}.json: ${key} names no brick.`)
+    for (const key of Object.keys(record ?? {})) if (!keys.includes(key)) problems.push(mp('unknownName', `i18n/studio/${locale}.json: ${key} names no brick.`))
   }
-  if (studio && studio.bricks !== 'all') for (const key of studio.bricks) if (!keys.includes(key)) problems.push(`studio.bricks: “${key}” names no brick.`)
-  for (const key of Object.keys(entries)) if (!keys.includes(key)) problems.push(`entries: “${key}” names no brick.`)
+  if (studio && studio.bricks !== 'all') for (const key of studio.bricks) if (!keys.includes(key)) problems.push(mp('unknownName', `studio.bricks: “${key}” names no brick.`))
+  for (const key of Object.keys(entries)) if (!keys.includes(key)) problems.push(mp('unknownName', `entries: “${key}” names no brick.`))
   const inStudio = (key: string) => studio !== undefined && (studio.bricks === 'all' || studio.bricks.includes(key as keyof B & string))
   const address = (where: string, value: string | Partial<Record<string, string>>) => addressOf(where, value, site.locales, problems)
 
   // A ready-made brick is a function with options; given without its call it has no fields to read.
-  const notCalled = Object.entries(bricks).filter(([, input]) => typeof input === 'function').map(([key]) => `bricks.${key} is a function. Call it: \`${key}: ${key}()\`.`)
+  const notCalled = Object.entries(bricks).filter(([, input]) => typeof input === 'function').map(([key]) => mp('invalidShape', `bricks.${key} is a function. Call it: \`${key}: ${key}()\`.`))
   // A value that is no object (`undefined` from a conditional spread, a string, `true`) is no brick at all.
-  const notBricks = Object.entries(bricks).filter(([, input]) => typeof input !== 'function' && (typeof input !== 'object' || input === null)).map(([key]) => `bricks.${key} is not a brick. Write it with single(...) or collection(...), or call a pattern.`)
+  const notBricks = Object.entries(bricks).filter(([, input]) => typeof input !== 'function' && (typeof input !== 'object' || input === null)).map(([key]) => mp('invalidShape', `bricks.${key} is not a brick. Write it with single(...) or collection(...), or call a pattern.`))
   // A brick object of Ginko 0.18 (`collection()` of '@lupinum/ginko/internal', or an old preset) has no written form to read.
-  const stored = Object.entries(bricks).filter(([, input]) => typeof input === 'object' && input !== null && !isDef(input)).map(([key]) => `bricks.${key} is a brick of the stored form (Ginko 0.18). Take its pattern from '@lupinum/ginko/patterns' or from the preset, or write it with \`single\` or \`collection\` of '@lupinum/ginko'.`)
+  const stored = Object.entries(bricks).filter(([, input]) => typeof input === 'object' && input !== null && !isDef(input)).map(([key]) => mp('oldForm', `bricks.${key} is a brick of the stored form (Ginko 0.18). Take its pattern from '@lupinum/ginko/patterns' or from the preset, or write it with \`single\` or \`collection\` of '@lupinum/ginko'.`))
   if (notCalled.length || notBricks.length || stored.length) throw configProblems([...notCalled, ...notBricks, ...stored])
 
   const compiled = Object.fromEntries(Object.entries(bricks).map(([key, input]) => {
@@ -139,10 +140,10 @@ export function defineSite<
     const entry = (entries as Record<string, string | Partial<Record<string, string>> | null | undefined>)[key]
     if (brick.kind === 'collection' && Object.values(brick.fields).some((field) => field.type === 'slug')) {
       // An address field without a page is nearly always a forgotten line (0.18 asked for `route` on the brick).
-      if (entry === undefined) problems.push(`entries: “${key}” has an address field but no line here. Write \`${key}: '/${key}/[slug]'\` for a page per entry, or \`${key}: null\` for none.`)
+      if (entry === undefined) problems.push(mp('missing', `entries: “${key}” has an address field but no line here. Write \`${key}: '/${key}/[slug]'\` for a page per entry, or \`${key}: null\` for none.`))
       else if (entry !== null) brick = { ...brick, route: address(`entries.${key}`, entry) }
     }
-    else if (entry !== undefined) problems.push(`entries.${key}: only a collection with an address field (\`f.slug\`) has a page per entry.`)
+    else if (entry !== undefined) problems.push(mp('notAllowedHere', `entries.${key}: only a collection with an address field (\`f.slug\`) has a page per entry.`))
     return [key, brick]
   }))
   const resolvedFeeds = Object.fromEntries(Object.entries(feeds as Record<string, string | Partial<Record<string, string>>>).flatMap(([key, value]) => {
@@ -170,21 +171,21 @@ export function defineSite<
  * The error of a config `defineSite` refuses: the problems as one text, and each one in `ginkoProblems`, which
  * `ginko check` reports as records (cli/config.ts reads it by shape: the site may load another copy of Ginko).
  */
-function configProblems(problems: string[]): Error {
-  return Object.assign(new Error(`ginko.config.ts:\n${problems.map((p) => `- ${p}`).join('\n')}`), { ginkoProblems: problems })
+function configProblems(problems: ModelProblem[]): Error {
+  return Object.assign(new Error(`ginko.config.ts:\n${problems.map((p) => `- ${p.message}`).join('\n')}`), { ginkoProblems: problems })
 }
 
-function feedOf(key: string, brick: BrickDef | undefined, problems: string[]): FeedFields | undefined {
-  if (!brick) { problems.push(`feeds: “${key}” names no brick.`); return undefined }
+function feedOf(key: string, brick: BrickDef | undefined, problems: ModelProblem[]): FeedFields | undefined {
+  if (!brick) { problems.push(mp('unknownName', `feeds: “${key}” names no brick.`)); return undefined }
   const feed = brick.kind === 'collection' ? brick.feed : undefined
-  if (!feed) { problems.push(`feeds.${key}: the brick has no \`feed\`. Write \`feed: { title, date }\` on the collection (posts() and changelog() bring one).`); return undefined }
+  if (!feed) { problems.push(mp('missing', `feeds.${key}: the brick has no \`feed\`. Write \`feed: { title, date }\` on the collection (posts() and changelog() bring one).`)); return undefined }
   const kinds: [keyof FeedFields, readonly string[], string][] = [['title', ['text'], 'a text field'], ['date', ['date'], 'a date field'], ['description', ['text', 'longtext', 'markdown'], 'a text, longtext or markdown field'], ['authors', ['ref'], 'a ref field']]
   for (const [part, types, what] of kinds) {
     const name = feed[part]
-    if (name !== undefined && !types.includes(brick.fields[name]?.type ?? '')) problems.push(`${key}.feed.${part}: “${name}” is not ${what} of the brick.`)
+    if (name !== undefined && !types.includes(brick.fields[name]?.type ?? '')) problems.push(mp('invalidValue', `${key}.feed.${part}: “${name}” is not ${what} of the brick.`))
   }
   // An item's date (`pubDate`) is this field, so an entry without it could not be written into the feed.
-  if (brick.fields[feed.date]?.optional) problems.push(`${key}.feed.date: “${feed.date}” is optional, and every item of a feed needs a date. Remove \`optional\` from the field, or name another date field.`)
+  if (brick.fields[feed.date]?.optional) problems.push(mp('invalidValue', `${key}.feed.date: “${feed.date}” is optional, and every item of a feed needs a date. Remove \`optional\` from the field, or name another date field.`))
   return feed
 }
 
@@ -197,16 +198,16 @@ function slugOf(name: string): string {
 }
 
 /** An address as it is stored: a path per language, with `/<locale>` in front for every language but the main one. */
-function addressOf(where: string, value: string | Partial<Record<string, string>>, locales: readonly string[], problems: string[]): Record<string, string> {
+function addressOf(where: string, value: string | Partial<Record<string, string>>, locales: readonly string[], problems: ModelProblem[]): Record<string, string> {
   const main = locales[0]
   const withPrefix = (locale: string, path: string) => (locale === main ? path : path === '/' ? `/${locale}` : `/${locale}${path}`)
   const paths = typeof value === 'string' ? Object.fromEntries(locales.map((locale) => [locale, value])) : value
   const out: Record<string, string> = {}
   for (const [locale, path] of Object.entries(paths)) {
     if (typeof path !== 'string') continue
-    if (!locales.includes(locale)) problems.push(`${where}: “${locale}” is not a language of the site (locales).`)
+    if (!locales.includes(locale)) problems.push(mp('unknownName', `${where}: “${locale}” is not a language of the site (locales).`))
     // 0.18 wrote `/en/menu`; a path that starts with its own language is that form, not a page `/en/en/menu`.
-    else if (locale !== main && typeof value !== 'string' && (path === `/${locale}` || path.startsWith(`/${locale}/`))) problems.push(`${where}.${locale}: write the path without the language prefix (“${path.slice(locale.length + 1) || '/'}”). Ginko adds “/${locale}”.`)
+    else if (locale !== main && typeof value !== 'string' && (path === `/${locale}` || path.startsWith(`/${locale}/`))) problems.push(mp('invalidValue', `${where}.${locale}: write the path without the language prefix (“${path.slice(locale.length + 1) || '/'}”). Ginko adds “/${locale}”.`))
     else out[locale] = withPrefix(locale, path)
   }
   return out
@@ -233,8 +234,8 @@ function ownRefs(key: string, fields: BrickDef['fields']): BrickDef['fields'] {
 }
 
 /** The stored-form brick for a brick as written. */
-function compileBrick(key: string, brick: BrickDef, label: Label, item: Label | undefined, main: Locale, taskTexts: (id: string) => Record<Locale, string | undefined>, problems: string[]): Brick {
-  for (const [old, now] of Object.entries(MOVED)) if (Object.hasOwn(brick, old)) problems.push(`${key}.${old}: ${now}.`)
+function compileBrick(key: string, brick: BrickDef, label: Label, item: Label | undefined, main: Locale, taskTexts: (id: string) => Record<Locale, string | undefined>, problems: ModelProblem[]): Brick {
+  for (const [old, now] of Object.entries(MOVED)) if (Object.hasOwn(brick, old)) problems.push(mp('oldForm', `${key}.${old}: ${now}.`))
   const names = Object.keys(brick.fields)
   // The form of an edit task without `fields`: every field but the address. Measured on the example sites: of 17
   // tasks that edit a whole entry with an address field, 14 leave the address out (changing it breaks links).
@@ -256,10 +257,10 @@ function compileBrick(key: string, brick: BrickDef, label: Label, item: Label | 
   const status = brick.status as { show?: string; rule?: string } | undefined
   if (brick.kind === 'single') {
     // The rule's name and fields are checked with the schema (checkSchema), against the rules the caller knows.
-    if (status && typeof status.rule !== 'string') problems.push(`${key}.status: write \`{ rule: '<name of a status rule>' }\`.`)
+    if (status && typeof status.rule !== 'string') problems.push(mp('invalidShape', `${key}.status: write \`{ rule: '<name of a status rule>' }\`.`))
     return { kind: 'single', ...common, ...(brick.status ? { status: { rule: brick.status.rule } } : {}) }
   }
-  if (status && typeof status.show !== 'string') problems.push(`${key}.status: write \`{ show: … }\`, such as \`{ show: 'next', field: 'when' }\`.`)
+  if (status && typeof status.show !== 'string') problems.push(mp('invalidShape', `${key}.status: write \`{ show: … }\`, such as \`{ show: 'next', field: 'when' }\`.`))
   const until = typeof brick.showUntil === 'string' ? { field: brick.showUntil } : brick.showUntil
   const line = brick.status
   return {
@@ -281,17 +282,17 @@ function compileBrick(key: string, brick: BrickDef, label: Label, item: Label | 
 const isStandard = (id: string): id is StandardTask => id === 'add' || id === 'edit' || id === 'remove'
 
 /** The stored task for a task as written: a short name, a changed standard task, or an own task. */
-function compileTask(key: string, input: TaskInput, brick: BrickDef, editable: readonly string[], words: Label, main: Locale, taskTexts: (id: string) => Record<Locale, string | undefined>, problems: string[]): Task {
+function compileTask(key: string, input: TaskInput, brick: BrickDef, editable: readonly string[], words: Label, main: Locale, taskTexts: (id: string) => Record<Locale, string | undefined>, problems: ModelProblem[]): Task {
   const task = typeof input === 'string' ? { id: input } : input
   // 0.18 and the stored form say `create`; the written form has one word for it, `add`.
-  if ((task.kind as string | undefined) === 'create') problems.push(`${key}.tasks.${task.id}: write \`kind: 'add'\`.`)
+  if ((task.kind as string | undefined) === 'create') problems.push(mp('oldForm', `${key}.tasks.${task.id}: write \`kind: 'add'\`.`))
   const written = task.kind ?? (isStandard(task.id) ? task.id : 'edit')
   const kind = written === 'add' || (written as string) === 'create' ? 'create' as const : written
   // A standard label is made from the word for one entry; a text for the task in the label file replaces it.
   const label = task.label ?? replaceTexts(standardLabel(task.id as StandardTask, words, main), main, taskTexts(task.id))
-  if (Object.hasOwn(task, 'needsApproval')) problems.push(`${key}.tasks.${task.id}: ${NEEDS_APPROVAL_GONE}`)
-  if (task.when !== undefined && kind !== 'edit') problems.push(`${key}.tasks.${task.id}: when is only for an edit task.`)
-  if (task.set !== undefined && kind !== 'edit') problems.push(`${key}.tasks.${task.id}: set is only for an edit task.`)
+  if (Object.hasOwn(task, 'needsApproval')) problems.push(mp('oldForm', `${key}.tasks.${task.id}: ${NEEDS_APPROVAL_GONE}`))
+  if (task.when !== undefined && kind !== 'edit') problems.push(mp('notAllowedHere', `${key}.tasks.${task.id}: when is only for an edit task.`))
+  if (task.set !== undefined && kind !== 'edit') problems.push(mp('notAllowedHere', `${key}.tasks.${task.id}: set is only for an edit task.`))
   // `checkSchema` checks the form of `when` and the values of `set` against the fields.
   const when = task.when !== undefined && kind === 'edit' ? { when: task.when } : {}
   const set = task.set !== undefined && kind === 'edit' ? { set: task.set as Extract<Task, { kind: 'edit' }>['set'] } : {}
@@ -299,7 +300,7 @@ function compileTask(key: string, input: TaskInput, brick: BrickDef, editable: r
   const prefill = task.prefill ? { prefill: task.prefill as Extract<Task, { kind: 'edit' }>['prefill'] } : {}
   // A period task (`repeats`, slice 5) names its period; the server finds or makes the entry of it.
   if (task.period !== undefined) {
-    if (task.kind !== undefined || task.prefill !== undefined || task.when !== undefined || task.set !== undefined) problems.push(`${key}.tasks.${task.id}: a task with period takes only label and fields.`)
+    if (task.kind !== undefined || task.prefill !== undefined || task.when !== undefined || task.set !== undefined) problems.push(mp('notAllowedHere', `${key}.tasks.${task.id}: a task with period takes only label and fields.`))
     return { id: task.id, label, kind: 'period', period: task.period, ...(task.fields ? { fields: task.fields } : {}) }
   }
   if (kind === 'remove') return { id: task.id, label, kind }

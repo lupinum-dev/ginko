@@ -39,7 +39,7 @@ export async function buildFileBundles(options: BuildOptions): Promise<BuildResu
   const iconBrick = brickWithIcons(files)
   const drawingOf = iconBrick ? installedIcons(options.rootDir ?? dirname(contentDir)) : undefined
   const { entries, entryFiles, files: fileInfo, images, errors, warnings, notes } = await readContent(contentDir, publicDir, files, { ...options, now, ...(drawingOf ? { icons: (name: string) => drawingOf(name) !== undefined } : {}) })
-  if (iconBrick && !drawingOf) notes.push({ file: files.bricks[iconBrick]!.kind === 'collection' ? `${iconBrick}/` : iconBrick, message: 'Icon names are checked only for their form, and pages draw no icon from the bundle: add @iconify-json/lucide to the site (pnpm add @iconify-json/lucide) to check them against the set and to carry their drawings.' })
+  if (iconBrick && !drawingOf) notes.push({ code: 'content.iconsUnchecked', file: files.bricks[iconBrick]!.kind === 'collection' ? `${iconBrick}/` : iconBrick, message: 'Icon names are checked only for their form, and pages draw no icon from the bundle: add @iconify-json/lucide to the site (pnpm add @iconify-json/lucide) to check them against the set and to carry their drawings.' })
   const imageFiles = new Set<string>()
   if (options.imageDir) await addVariants(fileInfo, images, publicDir, options.imageDir, imageFiles)
   const build = (locale: Locale) => buildBundle({

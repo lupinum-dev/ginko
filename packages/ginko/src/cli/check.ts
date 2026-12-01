@@ -2,12 +2,13 @@
 // It reads the state and never writes.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { calendarOfCountry, checkSite, effectiveMax, isTranslatable, largestEntryBytes, largestFieldBytes, platformSchema, serializeSchema, SITE_BUDGET, type SiteInput } from '../core/index.ts'
+import { calendarOfCountry, siteProblems, effectiveMax, isTranslatable, largestEntryBytes, largestFieldBytes, platformSchema, serializeSchema, SITE_BUDGET, type SiteInput } from '../core/index.ts'
 import type { Fetch } from '../nuxt/external-links.ts'
 import { checkFileLinks } from './content-links.ts'
 import { CliError } from './model.ts'
 import { plan } from './plan.ts'
 import type { Platform } from './platform.ts'
+import type { ModelProblem } from '../core/model-problems.ts'
 import { modelProblem, type Problem } from './problems.ts'
 import { english, explainChanges, explainProblems, explainRejected, kib } from './report.ts'
 import { statusRules } from '../patterns/rules.ts'
@@ -31,7 +32,7 @@ export async function check(input: {
   problems: Problem[]
 }): Promise<boolean> {
   // The same check as the Nuxt build, first: an invalid config fails here in CI, not later in `nuxt build`.
-  const problems = checkSite(input.config, statusRules)
+  const problems = siteProblems(input.config, statusRules)
   if (problems.length > 0) {
     logConfigProblems(problems, input.configFile, input.log, input.problems)
     return false
@@ -56,16 +57,16 @@ export async function check(input: {
     // a rerun helps.
     if (links) throw error
     const message = `Skipped the comparison with production: ${error instanceof Error ? error.message : String(error)}`
-    say({ code: 'check', severity: 'note', message }, message)
+    say({ code: 'check.comparisonFailed', severity: 'note', message }, message)
     return false
   }
 }
 
 /** The problems of the config as `ginko check` prints them, one record each (file: the config, or the texts file a message names). */
-export function logConfigProblems(problems: string[], configFile: string, log: (line: string) => void, records: Problem[]) {
+export function logConfigProblems(problems: ModelProblem[], configFile: string, log: (line: string) => void, records: Problem[]) {
   log(`${configFile} is invalid:`)
   for (const problem of problems) {
-    log(`  ✗ ${problem}`)
+    log(`  ✗ ${problem.message}`)
     records.push(modelProblem(problem, configFile))
   }
 }
@@ -166,7 +167,7 @@ async function checkRelease(input: { config: SiteInput; platform: Platform; log:
   input.log(`Size: site ${kib(candidate.bytes.site)} of ${kib(SITE_BUDGET.siteBytes)}, largest entry ${kib(candidate.bytes.largest)} (limit ${kib(SITE_BUDGET.entryBytes)}).`)
   if (candidate.problems.length > 0) {
     for (const line of explainProblems(candidate.problems)) input.log(line)
-    for (const message of candidate.problems) input.problems.push({ code: 'candidate', severity: 'error', message })
+    for (const { code, message } of candidate.problems) input.problems.push({ code, severity: 'error', message })
     return false
   }
   input.log('OK: A release with this schema would be accepted.')

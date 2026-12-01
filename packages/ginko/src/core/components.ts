@@ -8,6 +8,7 @@ import { labelProblem } from './labels.ts'
 import { bare, msg, commaList, orList, type Described } from './messages.ts'
 import type { MarkdownProfile } from './markdown.ts'
 import type { Field, Fields, Label } from './types.ts'
+import { messagesOf, mp, type ModelProblem } from './model-problems.ts'
 
 /**
  * Provide/inject key of the app-wide tag → component map that `<GinkoMarkdown>` merges under its `components`
@@ -115,25 +116,30 @@ const PROP_TYPES = new Set<Field['type']>(['text', 'longtext', 'number', 'boolea
 
 /** Structural problems of a registry, as English sentences. Empty when usable. `main` is the site's main locale (labels). */
 export function componentProblems(registry: ComponentRegistry, main: string): string[] {
-  const problems: string[] = []
+  return messagesOf(registryProblems(registry, main))
+}
+
+/** `componentProblems` with the code of each problem (checkSchema's records). */
+export function registryProblems(registry: ComponentRegistry, main: string): ModelProblem[] {
+  const problems: ModelProblem[] = []
   const tags = Object.keys(registry)
   for (const tag of tags) {
     const def = registry[tag]!
     const at = `Component “${tag}”`
-    if (!TAG.test(tag)) problems.push(`${at}: The name must be lower case and separated by hyphens (for example “code-group”).`)
-    if (isBlockedTag(tag, registry)) problems.push(`${at}: The name is blocked.`)
-    else if (PLAIN_TAGS.has(tag)) problems.push(`${at}: The name belongs to Markdown (${tag}) and cannot be overridden.`)
-    if (def.kind !== 'block' && def.kind !== 'inline') problems.push(`${at}: kind must be “block” or “inline”.`)
+    if (!TAG.test(tag)) problems.push(mp('invalidValue', `${at}: The name must be lower case and separated by hyphens (for example “code-group”).`))
+    if (isBlockedTag(tag, registry)) problems.push(mp('reserved', `${at}: The name is blocked.`))
+    else if (PLAIN_TAGS.has(tag)) problems.push(mp('notAllowedHere', `${at}: The name belongs to Markdown (${tag}) and cannot be overridden.`))
+    if (def.kind !== 'block' && def.kind !== 'inline') problems.push(mp('invalidValue', `${at}: kind must be “block” or “inline”.`))
     for (const [path, label] of [['label', def.label], ['describe', def.describe], ...(def.editor?.group === undefined ? [] : [['editor.group', def.editor.group]])] as const) {
       const problem = labelProblem(`components.${tag}.${path}`, label, main)
       if (problem) problems.push(problem)
     }
     for (const [name, prop] of Object.entries(def.props ?? {})) {
-      if (!PROP.test(name) || /^on/i.test(name) || /html$/i.test(name) || RESERVED_PROPS.has(name)) problems.push(`${at}: Invalid property name “${name}”.`)
-      if (!PROP_TYPES.has(prop?.type)) problems.push(`${at}: Property “${name}” cannot have the type “${String(prop?.type)}” (allowed: ${[...PROP_TYPES].join(', ')}).`)
+      if (!PROP.test(name) || /^on/i.test(name) || /html$/i.test(name) || RESERVED_PROPS.has(name)) problems.push(mp('invalidValue', `${at}: Invalid property name “${name}”.`))
+      if (!PROP_TYPES.has(prop?.type)) problems.push(mp('notAllowedHere', `${at}: Property “${name}” cannot have the type “${String(prop?.type)}” (allowed: ${[...PROP_TYPES].join(', ')}).`))
     }
     for (const key of ['children', 'parents'] as const) {
-      for (const other of def[key] ?? []) if (!Object.hasOwn(registry, other) && !PLAIN_TAGS.has(other)) problems.push(`${at}: ${key} names “${other}”, which does not exist.`)
+      for (const other of def[key] ?? []) if (!Object.hasOwn(registry, other) && !PLAIN_TAGS.has(other)) problems.push(mp('unknownName', `${at}: ${key} names “${other}”, which does not exist.`))
     }
   }
   return problems

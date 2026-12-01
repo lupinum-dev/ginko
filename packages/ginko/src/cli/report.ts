@@ -19,8 +19,8 @@ export function explainRejected(rejected: SchemaChange[]): string[] {
   return lines
 }
 
-export function explainProblems(problems: string[]): string[] {
-  return ['The release would not be accepted:', ...problems.map((p) => `  ✗ ${p}`)]
+export function explainProblems(problems: readonly { message: string }[]): string[] {
+  return ['The release would not be accepted:', ...problems.map((p) => `  ✗ ${p.message}`)]
 }
 
 export function explainChanges(changes: SchemaChange[]): string[] {

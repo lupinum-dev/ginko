@@ -19,7 +19,7 @@ export async function checkFileLinks(input: { config: SiteInput; root: string; l
     if ((error as { code?: string }).code !== 'ERR_MODULE_NOT_FOUND') throw error
     const message = 'Install @lupinum/ginko-content to check file content.'
     input.log(message)
-    input.problems.push({ code: 'check', severity: 'note', message })
+    input.problems.push({ code: 'check.contentPackageMissing', severity: 'note', message })
     return true
   }
   const contentDir = join(input.root, 'content')
@@ -37,7 +37,7 @@ export async function checkFileLinks(input: { config: SiteInput; root: string; l
     const text = e.line === undefined && e.path !== undefined ? textOf(e.file) : undefined
     const line = e.line ?? (text !== undefined ? lineOfKey(text, e.file, e.path!) : undefined)
     return {
-      code: e.code ?? 'content',
+      code: e.code,
       severity,
       file: `content/${e.file}`,
       ...(line !== undefined ? { line } : {}),
@@ -61,13 +61,16 @@ export async function checkFileLinks(input: { config: SiteInput; root: string; l
     input.problems.push(record(n, 'note'))
   }
   const main = schema.locales[0]!
-  const issues = await fileLinkIssues({ bundles: Object.values(result.bundles) as Bundle[], schema, site: input.config, publicDir, root: input.root, log: input.log, fetch: input.fetch, external: true })
+  const bundles = Object.values(result.bundles) as Bundle[]
+  const issues = await fileLinkIssues({ bundles, schema, site: input.config, publicDir, root: input.root, log: input.log, fetch: input.fetch, external: true })
   for (const i of issues) {
     const message = english(i)
     input.log(`content/${i.id}: ${message}`)
-    // The link is in the file of the bundle's language, or in the main file when that language has no file.
+    // The file that holds the value: the language's own file, or the main file when the field fell back to it (the
+    // item's `fallback` leaves) or the language has no file.
     const files = result.entryFiles[i.id]
-    const file = files?.[i.locale] ?? files?.[main]
+    const own = fellBack(bundles.find((b) => b.locale === i.locale), i.brick, i.id, i.field) ? undefined : files?.[i.locale]
+    const file = own ?? files?.[main]
     input.problems.push({
       code: i.key,
       severity: i.severity === 'error' ? 'error' : 'warning',
@@ -78,4 +81,11 @@ export async function checkFileLinks(input: { config: SiteInput; root: string; l
     if (i.severity === 'error') ok = false
   }
   return ok
+}
+
+/** Whether `field` of the entry came from the main language in this bundle: a fallback leaf is the field or inside it. */
+function fellBack(bundle: Bundle | undefined, brick: string, id: string, field: string): boolean {
+  const held = bundle?.bricks[brick]
+  const leaves = held?.kind === 'single' ? held.fallback : held?.items.find((item) => item.id === id)?.fallback
+  return (leaves ?? []).some((leaf) => leaf === field || leaf.startsWith(`${field}.`) || field.startsWith(`${leaf}.`))
 }

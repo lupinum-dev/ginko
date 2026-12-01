@@ -33,7 +33,7 @@ export interface ImageCx {
   imageProps: Record<string, readonly string[]>
   /** Component tag → its image props that get the pixel size: the component declares both size props (`imageSizeProps`). */
   sized: Record<string, readonly string[]>
-  fail: (message: string) => void
+  fail: (code: string, message: string) => void
 }
 
 /** The first `bytes` bytes of a file: enough for an image header, without reading a large PDF whole. */
@@ -97,13 +97,13 @@ function rewriteImage(props: Record<string, Json>, cx: ImageCx, prop: string, mo
   }
   const root = resolve(cx.contentDir)
   let path: string
-  try { path = decodeURI(clean) } catch { return cx.fail(`Image “${src}” is not a valid path: write % as %25.`) }
+  try { path = decodeURI(clean) } catch { return cx.fail('content.imagePathInvalid', `Image “${src}” is not a valid path: write % as %25.`) }
   const abs = resolve(root, dirname(cx.file), path)
-  if (!abs.startsWith(root + sep)) return cx.fail(`Image “${src}” is outside content/.`)
-  if (!isFile(abs)) return cx.fail(`Image “${src}” is missing (looked for ${join('content', abs.slice(root.length + 1))}).`)
+  if (!abs.startsWith(root + sep)) return cx.fail('content.imageOutsideContent', `Image “${src}” is outside content/.`)
+  if (!isFile(abs)) return cx.fail('content.imageMissing', `Image “${src}” is missing (looked for ${join('content', abs.slice(root.length + 1))}).`)
   const bytes = readFileSync(abs)
   const info = imageInfo(bytes)
-  if (!info) return cx.fail(`Image “${src}” is not a known image format.`)
+  if (!info) return cx.fail('content.imageFormatUnknown', `Image “${src}” is not a known image format.`)
   const hash = hashOf(bytes)
   const url = `${IMAGE_URL_PREFIX}${hash}${extname(abs).toLowerCase()}`
   cx.images.set(url, abs)
