@@ -18,8 +18,9 @@ import { usageAs } from './files'
 import { ownAs } from './proposals'
 import { actorFor, entryByBundleId, entryOf, fail, idempotent, memberOf, type Actor } from './lib/access'
 import { searchEntries as searchAll, searchTexts } from './lib/search'
-import { builderTools, BUILDER_TOOLS, DRY_RUN, FROM, IMPORT_MAX, isBuilder, suggest, fixedTools, HISTORY_MAX, PROPOSE, PUBLISH, REQUEST_ID, SEARCH_MAX, linksIn, taskFor, taskHints, doorTools, describeTask, draftBricks, type TaskTool, type ToolDef } from './lib/agentTools'
+import { builderTools, BUILDER_TOOLS, DRY_RUN, FROM, IMPORT_MAX, isBuilder, suggest, fixedTools, HISTORY_MAX, PROPOSE, PUBLISH, REQUEST_ID, SEARCH_MAX, linksIn, taskFor, taskHints, doorTools, describeTask, draftBricks, PROPOSAL_STATUS, type TaskTool, type ToolDef } from './lib/agentTools'
 import { bundleIdOf, refIdsIn, type Data } from './lib/content'
+import { statusesOf } from './lib/doorStatus'
 import { leafStatus } from './lib/translation'
 import { historyText, type HistoryMsg } from './lib/history'
 import { effectiveReview, oldReview } from './lib/policy'
@@ -32,7 +33,6 @@ import { ticketFor } from './uploads'
 /** SPEC 16: 60 calls per minute and key. */
 export const AGENT_RATE_LIMIT = 60
 const KEYS_PER_PERSON = 10
-const PROPOSAL_STATUS = ['open', 'applied', 'rejected', 'stale', 'withdrawn']
 
 // ---- Keys: created, listed and revoked by the person in the platform ("Mit KI verbinden"). ----
 
@@ -326,13 +326,15 @@ const text = (value: Json | undefined, what: string): string => {
   return value
 }
 
-/** ginko_search: the shared search (lib/search.ts). Drafts are found too and marked. */
+/** ginko_search: the shared search (lib/search.ts). Drafts and ended entries are found too; each hit has its status as in ginko_read. */
 async function searchEntries(ctx: QueryCtx, actor: Actor, input: Record<string, Json>) {
   const query = text(input.query, 'query')
   const brick = typeof input.brick === 'string' ? input.brick : undefined
   const limit = Math.min(Math.max(Math.floor(typeof input.limit === 'number' ? input.limit : 10), 1), SEARCH_MAX)
   const hits = await searchAll(ctx, actor, { query, brick, limit })
-  return hits.map((hit) => ({ entry: hit.entry, brick: hit.brick, label: hit.label, snippet: hit.snippet, ...(hit.state === 'live' ? {} : { draft: true }) }))
+  const rows = (await Promise.all(hits.map((hit) => ctx.db.get(hit.entry as Id<'entries'>)))).filter((row) => row !== null)
+  const statuses = await statusesOf(ctx, actor, rows)
+  return hits.map((hit) => ({ entry: hit.entry, brick: hit.brick, label: hit.label, snippet: hit.snippet, ...statuses.get(hit.entry) }))
 }
 
 /** ginko_check_links: the core link checker over the current content in every language, plus a scan for unsafe link targets. */
@@ -414,7 +416,7 @@ async function lookupAs(ctx: QueryCtx, actor: Actor, name: string, input: Record
     }
     case 'ginko_proposals': {
       const wanted = typeof input.status === 'string' ? input.status : undefined
-      if (wanted !== undefined && !PROPOSAL_STATUS.includes(wanted)) fail('INVALID', 'errors.unknownState', { wanted })
+      if (wanted !== undefined && !(PROPOSAL_STATUS as readonly string[]).includes(wanted)) fail('INVALID', 'errors.unknownState', { wanted })
       const rows = await ownAs(ctx, actor, wanted as Doc<'proposals'>['status'] | undefined)
       const schema = actor.site.schema as Schema
       const mine = rows.map((p) => ({

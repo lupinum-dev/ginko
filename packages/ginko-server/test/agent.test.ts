@@ -395,7 +395,22 @@ describe('agent door: tool catalog', () => {
     expect(renamed.data.entry).toBe('events/erntedankfest')
     const old = await call(s, key, 'ginko_write', { brick: 'events', entry: 'events/erntedank', fields: { description: 'Mit Tanz.' } })
     expect(old).toMatchObject({ isError: true, text: 'No entry `events/erntedank`. The id of a draft follows its title until it is first published; search for it.' })
-    expect((await call(s, key, 'ginko_search', { query: 'Erntedankfest', brick: 'events' })).data).toMatchObject([{ entry: 'events/erntedankfest', draft: true }])
+    expect((await call(s, key, 'ginko_search', { query: 'Erntedankfest', brick: 'events' })).data).toEqual([expect.objectContaining({ entry: 'events/erntedankfest', status: 'draft' })])
+  })
+
+  // Wrong behaviour caught (S3, item 10): the search calls a planned draft and an ended entry by other words than the
+  // Studio (a planned one "draft: true", an ended one nothing), so the assistant takes an ended notice for one that shows.
+  it('ginko_search gives each hit the status of the Studio: online, a planned draft with its time, an ended entry', async () => {
+    vi.setSystemTime(new Date('2026-10-12T10:00:00Z'))
+    const s = await setup()
+    const key = await keyOf(s, 'owner')
+    const made = await call(s, key, 'ginko_draft', { brick: 'events', fields: { title: 'Erntedank', when: { from: '2026-11-20', to: '2026-11-20' }, description: 'Mit Musik.' } })
+    const at = Date.parse('2026-11-01T08:00:00Z')
+    await s.t.run(async (ctx) => ctx.db.patch((await entryByBundleId(ctx, (await ctx.db.query('sites').first())!, made.data.entry))!._id, { publishAt: at }))
+    const hits = async (query: string) => (await call(s, key, 'ginko_search', { query })).data.map(({ entry, status, waiting }: Record<string, unknown>) => ({ entry, status, waiting }))
+    expect(await hits('Erntedank')).toContainEqual({ entry: 'events/erntedank', status: 'draft', waiting: [{ kind: 'planned', at: '2026-11-01T08:00:00.000Z' }] })
+    expect(await hits('ausgebucht')).toContainEqual({ entry: 'notices/heute-sind-wir-ausgebucht', status: 'ended', waiting: undefined })
+    expect(await hits('Saibling')).toContainEqual({ entry: ID['menu-saibling'], status: 'online', waiting: undefined })
   })
 
   // Wrong behaviour caught (D1): a ref written by the id ginko_read shows is stored as that text, so the save refuses
@@ -558,6 +573,18 @@ describe('agent door: tool catalog', () => {
     expect(mine.text).toBe('1 proposals wait for approval.')
     expect((await call(s, cook, 'ginko_proposals', { status: 'open' })).data).toMatchObject([{ entry: ID['menu-saibling'] }])
     expect((await call(s, owner, 'ginko_proposals', { status: 'applied' })).data).toEqual([])
+  })
+
+  // Wrong behaviour caught (S3, item e): the tool text names a state ("scheduled") that its input and its check refuse,
+  // so an assistant that follows the text gets an error.
+  it('ginko_proposals takes every state its text names, and its input offers the same list', async () => {
+    const s = await setup()
+    const key = await keyOf(s, 'owner')
+    const tool = (await rpc(s, key, 'tools/list')).body.result.tools.find((t: { name: string }) => t.name === 'ginko_proposals')
+    const named = /\(([^)]+)\)/.exec(tool.description)![1]!.split(', ')
+    expect(tool.inputSchema.properties.status.enum).toEqual(named)
+    for (const status of named) expect((await call(s, key, 'ginko_proposals', { status })).isError).toBe(false)
+    expect(await call(s, key, 'ginko_proposals', { status: 'scheduled' })).toMatchObject({ isError: true })
   })
 })
 

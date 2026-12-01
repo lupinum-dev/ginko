@@ -9,6 +9,9 @@ import { createdBy, type Actor } from './access'
 export const HISTORY_MAX = 50
 export const SEARCH_MAX = 20
 
+/** The states `ginko_proposals` lists and filters by: its text, its input and its check use this one list. */
+export const PROPOSAL_STATUS = ['open', 'applied', 'rejected', 'stale', 'withdrawn'] as const
+
 export interface TaskTool { name: string; brick: string; task: Exclude<Task, { kind: 'period' }>; ref: string }
 
 /**
@@ -137,7 +140,7 @@ export function fixedTools(actor: Actor): ToolDef[] {
     },
     {
       name: 'ginko_search',
-      description: 'Searches the texts of all entries (drafts too) for words. Case does not matter; write umlauts as "ae", "oe", "ue". Returns the entry id (<brick>/<name>), brick, label and a snippet.',
+      description: 'Searches the texts of all entries (drafts and ended entries too) for words. Case does not matter; write umlauts as "ae", "oe", "ue". Returns the entry id (<brick>/<name>), brick, label, a snippet, and status and waiting as in ginko_read.',
       inputSchema: object({
         query: { type: 'string', description: 'Search words', minLength: 1, maxLength: 200 },
         brick: { type: 'string', description: 'Search only in this brick' },
@@ -222,8 +225,8 @@ export function fixedTools(actor: Actor): ToolDef[] {
     },
     {
       name: 'ginko_proposals',
-      description: 'Your own proposals with their state and reason (open, scheduled, applied, rejected, stale, withdrawn). Use it to tell the person what still waits for approval.',
-      inputSchema: object({ status: { type: 'string', enum: ['open', 'applied', 'rejected', 'stale', 'withdrawn'] } }),
+      description: `Your own proposals with their state and reason (${PROPOSAL_STATUS.join(', ')}). Use it to tell the person what still waits for approval.`,
+      inputSchema: object({ status: { type: 'string', enum: [...PROPOSAL_STATUS] } }),
       annotations: READS,
     },
   )
