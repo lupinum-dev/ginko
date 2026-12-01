@@ -191,6 +191,23 @@ describe('create-ginko --template', () => {
     expect(existsSync(join(work, 'tpl-site/gitignore'))).toBe(false)
   })
 
+  // Wrong behaviour caught: a site made from a template cannot `ginko remove | update` its features (no note), or update
+  // reports changes on day one because the note does not match the copy (or its languages after --locales).
+  it.each([['tpl-restaurant', []], ['tpl-restaurant-de', ['--locales', 'de']]] as const)('%s has the note of its features, and update has nothing to do', async (name, extra) => {
+    expect(run(name, '--template', 'restaurant', ...extra).status).toBe(0)
+    const { readNote, updateFeature } = await import('../../ginko/src/cli/feature-commands.ts')
+    const { readFeatures } = await import('../../ginko/src/cli/features.ts')
+    const featuresDir = fileURLToPath(new URL('../../../templates/_features', import.meta.url))
+    const root = join(work, name)
+    const note = readNote(root)
+    const restaurant = JSON.parse(readFileSync(fileURLToPath(new URL('../../../templates/restaurant/package.json', import.meta.url)), 'utf8'))
+    expect(Object.keys(note)).toEqual([...restaurant.ginko.features].sort())
+    expect(JSON.parse(read(name, 'package.json')).ginko.features).toBeUndefined()
+    const locales = extra.length ? ['de'] : JSON.parse(readFileSync(fileURLToPath(new URL('../templates/restaurant.json', import.meta.url)), 'utf8')).locales
+    const input = { root, configPath: join(root, 'ginko.config.ts'), locales, features: readFeatures(featuresDir), featuresDir, version, log: () => {} }
+    for (const feature of Object.keys(note)) expect(updateFeature({ ...input, name: feature, merged: false }), feature).toMatchObject({ nothingToDo: true })
+  })
+
   // Wrong behaviour caught: the README of a copy with other languages still describes the template's languages and
   // file names (`about.de.md` for a site whose German files have no code) and says nothing about it.
   it('says at the top of the README which languages the copy has', () => {

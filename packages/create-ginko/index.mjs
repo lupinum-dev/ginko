@@ -166,7 +166,11 @@ if (template) {
     pkg.ginko.sampleAnchor = new Date(Date.parse(`${anchor}T00:00:00Z`) + days * 864e5).toISOString().slice(0, 10)
   }
   // Which shared sources the template uses matters only inside the Ginko repository.
-  if (pkg.ginko) delete pkg.ginko.features
+  // (ginko.features.json carries them for `ginko remove | update`.)
+  if (pkg.ginko) {
+    delete pkg.ginko.features
+    delete pkg.ginko.withoutBricks
+  }
   writeJson(path, pkg)
 }
 else {

@@ -6,9 +6,14 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, r
 import { basename, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { manifestOf, notCopied } from './template-files.mjs'
+import { NOTE, noteText, templateNote } from '../ginko/src/cli/feature-commands.ts'
+import { readFeatures } from '../ginko/src/cli/features.ts'
 
 const source = fileURLToPath(new URL('../../templates/', import.meta.url))
 const out = fileURLToPath(new URL('./templates/', import.meta.url))
+const featuresSource = join(source, '_features')
+// The features' version is @lupinum/ginko's (one fixed group, so also this package's).
+const { version } = JSON.parse(readFileSync(new URL('../ginko/package.json', import.meta.url), 'utf8'))
 
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out)
@@ -28,5 +33,9 @@ for (const name of names) {
   if (existsSync(join(target, '.gitignore'))) renameSync(join(target, '.gitignore'), join(target, 'gitignore'))
   const site = (await import(pathToFileURL(join(source, name, 'ginko.config.ts')).href)).default
   writeFileSync(join(out, `${name}.json`), `${JSON.stringify(manifestOf(site), null, 2)}\n`)
+  // The note `ginko add` keeps (ginko.features.json): the template's features as add would have noted them, so a new
+  // site can remove and update them from day one. index.mjs trims it with the languages.
+  const features = JSON.parse(readFileSync(join(source, name, 'package.json'), 'utf8')).ginko?.features ?? []
+  if (features.length) writeFileSync(join(target, NOTE), noteText(templateNote(readFeatures(featuresSource), featuresSource, features, site.locales, version)))
 }
 console.log(`create-ginko: bundled ${names.length} template${names.length === 1 ? '' : 's'} (${names.join(', ')})`)

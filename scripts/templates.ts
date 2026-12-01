@@ -37,7 +37,7 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { lockfiles, manifestOf, notCopied, sampleDates } from '../packages/create-ginko/template-files.mjs'
 import { loadConfig } from '../packages/ginko/src/cli/config.ts'
-import { readManifest } from '../packages/ginko/src/cli/features.ts'
+import { contentLocale, readManifest } from '../packages/ginko/src/cli/features.ts'
 import { backendAt, connectProd } from '../packages/ginko/src/cli/local.ts'
 import { heavyLock, waitForCalm, workFolder, type Session } from './lib/runs.ts'
 import { platformGate, siteExport, type Step } from './templates/platform.ts'
@@ -127,24 +127,6 @@ function staleSyncs(dir: string, wanted: Map<string, string>): string[] {
   }
   walk('')
   return stale
-}
-
-/**
- * The language of a feature file: a content file by its suffix (`content/legal/1.privacy.de.md` → `de`), a
- * translation of the feature's texts by its name (`i18n/site/de.json` → `de`). Undefined for a main-language content
- * file (`1.privacy.md`) and for every other file. A suffix is a language when it is a two-letter code, optionally with
- * a region (`pt-BR`), so feature content keeps its other dotted names free of such parts.
- */
-export function contentLocale(file: string): string | undefined {
-  const code = /^[a-z]{2}(?:-[A-Za-z]{2,4})?$/
-  if (file.startsWith('i18n/')) {
-    const name = /^i18n\/[^/]+\/([^/]+)\.json$/.exec(file)?.[1]
-    return name && code.test(name) ? name : undefined
-  }
-  if (!file.startsWith('content/')) return undefined
-  const parts = file.split('/').at(-1)!.split('.')
-  const suffix = parts.length > 2 ? parts.at(-2)! : ''
-  return code.test(suffix) ? suffix : undefined
 }
 
 /**

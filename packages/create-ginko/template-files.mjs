@@ -410,4 +410,24 @@ export function pruneLocales(dir, authored, chosen) {
   for (const name of existsSync(bricks) ? readdirSync(bricks, { recursive: true }).map(String) : []) {
     if (name.endsWith('.ts')) edit(join('app/bricks', name), (source) => pruneLabels(source, chosen))
   }
+  pruneNote(dir, authored, dropped, withoutDropped)
+}
+
+/**
+ * The note of `ginko add` (ginko.features.json, written by build.mjs for all the template's languages) for the kept
+ * languages: the files of dropped languages leave it, and its config lines lose the dropped entries as the config did,
+ * so `ginko remove` finds them as written. The paths stay the feature's own, also after a change of the main language.
+ */
+function pruneNote(dir, authored, dropped, withoutDropped) {
+  const path = join(dir, 'ginko.features.json')
+  if (!existsSync(path) || !dropped.length) return
+  const note = JSON.parse(readFileSync(path, 'utf8'))
+  const droppedFile = (file) =>
+    (file.startsWith('content/') && dropped.includes(suffixOf(file.split('/').at(-1), authored))) ||
+    (file.startsWith('i18n/') && dropped.some((locale) => file.split('/').at(-1) === `${locale}.json`))
+  for (const feature of Object.values(note)) {
+    feature.files = Object.fromEntries(Object.entries(feature.files).filter(([file]) => !droppedFile(file)))
+    feature.config = feature.config.map((line) => (line.startsWith('import ') ? line : withoutDropped(line)))
+  }
+  writeFileSync(path, `${JSON.stringify(note, null, 2)}\n`)
 }

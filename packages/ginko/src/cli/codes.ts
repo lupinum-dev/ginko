@@ -21,7 +21,7 @@ const CONTENT_CODES = [
 const CANDIDATE_CODES = ['entryLimit', 'entryTooLarge', 'migrationFailed', 'migrationSetsSlug', 'migrationTargetMissing', 'migrationsConflict', 'singleTooLarge', 'siteStorageFull'] as const
 
 /** The checks of `ginko check` itself (cli/check.ts, cli/index.ts, cli/content-links.ts). */
-const CHECK_OWN_CODES = ['comparisonFailed', 'comparisonSkipped', 'contentPackageMissing', 'entrySize', 'noCalendar', 'noMarks', 'seoImageMissing', 'versionDiffers'] as const
+const CHECK_OWN_CODES = ['comparisonFailed', 'comparisonSkipped', 'contentPackageMissing', 'entrySize', 'featureNotInConfig', 'noCalendar', 'noMarks', 'seoImageMissing', 'versionDiffers'] as const
 
 /** The keys of a catalog tree, dotted (`links.pathUnknown`). */
 function keysOf(tree: object, prefix: string): string[] {

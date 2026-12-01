@@ -70,6 +70,24 @@ function isPackageRoot(dir: string): boolean {
   try { return (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name?: string }).name === '@lupinum/ginko' } catch { return false }
 }
 
+/**
+ * The language of a feature file: a content file by its suffix (`content/legal/1.privacy.de.md` → `de`), a
+ * translation of the feature's texts by its name (`i18n/site/de.json` → `de`). Undefined for a main-language content
+ * file (`1.privacy.md`) and for every other file. A suffix is a language when it is a two-letter code, optionally with
+ * a region (`pt-BR`), so feature content keeps its other dotted names free of such parts.
+ */
+export function contentLocale(file: string): string | undefined {
+  const code = /^[a-z]{2}(?:-[A-Za-z]{2,4})?$/
+  if (file.startsWith('i18n/')) {
+    const name = /^i18n\/[^/]+\/([^/]+)\.json$/.exec(file)?.[1]
+    return name && code.test(name) ? name : undefined
+  }
+  if (!file.startsWith('content/')) return undefined
+  const parts = file.split('/').at(-1)!.split('.')
+  const suffix = parts.length > 2 ? parts.at(-2)! : ''
+  return code.test(suffix) ? suffix : undefined
+}
+
 /** Every feature of a features folder by name, sorted. */
 export function readFeatures(dir: string): Map<string, FeatureManifest> {
   const names = existsSync(dir) ? readdirSync(dir).filter((name) => existsSync(join(dir, name, 'feature.json'))).sort() : []
