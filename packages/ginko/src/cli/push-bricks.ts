@@ -564,8 +564,13 @@ export async function pushBricks(input: PushInput) {
     await noteAfter()
   }
 
-  /** The note after a push: sent entries as the files have them now, entries the files left unchanged with their files. */
+  /**
+   * The note after a push: sent entries as the files have them now, entries the files left unchanged with their files.
+   * An entry the push planned to send and did not (the call failed, or its item failed or was refused) keeps its old
+   * note, so the next diff lists its change again and a pull refuses its file.
+   */
   async function noteAfter() {
+    const planned = new Set(sending.map((plan) => plan.key))
     for (const brickKey of bricks) {
       const brick = schema.bricks[brickKey]!
       const noted = note.bricks[brickKey]
@@ -578,8 +583,8 @@ export async function pushBricks(input: PushInput) {
       for (const [i, entry] of ordered.entries()) {
         const name = collection ? entry.id.slice(brickKey.length + 1) : brickKey
         const key = collection ? `${brickKey}/${name}` : brickKey
-        if (held.has(key)) continue
         const sent = results.get(key)
+        if (held.has(key) || (!sent && planned.has(key))) continue
         const before = noted?.entries[name]
         // An entry the push did not send keeps its rev; it is noted anew only while the Studio still has that rev.
         if (!sent && (!before || studioById.get(before.id)?.rev !== before.rev)) continue

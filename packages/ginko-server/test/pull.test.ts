@@ -63,13 +63,13 @@ async function siteFolder() {
 }
 
 /** One CLI command in the site folder `root`, with a new key of the owner (pull: scope pull only, as a laptop key may be). */
-async function cli(s: Setup, root: string, argv: string[], site = 'restaurant') {
-  const scopes: ('pull' | 'push')[] = argv[0] === 'pull' ? ['pull'] : ['pull', 'push']
+async function cli(s: Setup, root: string, argv: string[], site = 'restaurant', opts: { scopes?: ('pull' | 'push')[]; fetch?: ReturnType<typeof fetchOf> } = {}) {
+  const scopes = opts.scopes ?? (argv[0] === 'pull' ? ['pull'] : ['pull', 'push'])
   const key = (await s.as.owner.mutation(api.release.createPushKey, { site, label: 'Laptop', scopes })).key
   const logs: string[] = []
   const stdout: string[] = []
   const code = await main([...argv, '--config', join(root, 'ginko.config.ts')], {
-    env: { GINKO_PLATFORM: PLATFORM, GINKO_KEY: key }, git: async () => '', stdout: (t) => stdout.push(t), log: (l) => logs.push(l), fetch: fetchOf(s),
+    env: { GINKO_PLATFORM: PLATFORM, GINKO_KEY: key }, git: async () => '', stdout: (t) => stdout.push(t), log: (l) => logs.push(l), fetch: opts.fetch ?? fetchOf(s),
   })
   return { code, logs, result: JSON.parse(stdout.join('')) as Record<string, unknown> }
 }
@@ -331,6 +331,53 @@ describe('ginko push', () => {
     expect((await row(s, s.entries['menu-frittaten']!)).data.price).toEqual({ amount: 777 })
     // The note has the rev the push made: the sent entry is no change any more.
     expect((await cli(s, root, ['diff', 'menu'])).logs).toEqual([`refused ${refusal}`])
+  })
+
+  // Wrong behaviour caught: a push whose call fails notes the unsent file as pulled, so the next diff finds no change,
+  // a later push sends nothing and a pull overwrites the file without a refusal.
+  it('keeps the old note of an entry a failed call did not send: diff lists it again and pull refuses its file', async () => {
+    const s = await setup()
+    const root = await siteFolder()
+    await pull(s, root, 'menu')
+    const saibling = await nameOf(s, 'menu-saibling')
+    const file = (await ls(root, 'content/menu')).find((f) => f.includes(`.${saibling}.`) && !/\.en\./.test(f))!
+    await writeFile(join(root, 'content/menu', file), (await text(root, `content/menu/${file}`)).replace(/^price: .*$/m, 'price: 99'))
+    const before = (await noteOf(root)).bricks.menu!.entries[saibling]
+    const failed = await cli(s, root, ['push', 'menu', '--yes'], 'restaurant', { scopes: ['pull'] })
+    expect(failed.code).not.toBe(0)
+    expect((await row(s, s.entries['menu-saibling']!)).rev).toBe(1)
+    expect((await noteOf(root)).bricks.menu!.entries[saibling]).toEqual(before)
+    expect((await cli(s, root, ['diff', 'menu'])).logs).toEqual([`change menu/${saibling}: price`])
+    expect((await pull(s, root, 'menu')).result.refused).toEqual([`menu/${file}: changed since your last pull. Commit or discard the change, or pull --force.`])
+  })
+
+  // Wrong behaviour caught: one item of a push comes back failed and its file is noted as pulled, or the sent ones are not.
+  it('keeps the old note of an item that failed, and notes the sent one with its new rev', async () => {
+    const s = await setup()
+    const root = await siteFolder()
+    await pull(s, root, 'menu')
+    const [saibling, frittaten] = [await nameOf(s, 'menu-saibling'), await nameOf(s, 'menu-frittaten')]
+    for (const name of [saibling, frittaten]) {
+      const file = (await ls(root, 'content/menu')).find((f) => f.includes(`.${name}.`) && !/\.en\./.test(f))!
+      await writeFile(join(root, 'content/menu', file), (await text(root, `content/menu/${file}`)).replace(/^price: .*$/m, 'price: 99'))
+    }
+    const before = (await noteOf(root)).bricks.menu!.entries
+    // The platform answers the item of the frittaten as failed and does not write it.
+    const real = fetchOf(s)
+    const failing: typeof real = async (input, init) => {
+      if (!input.endsWith('/push') || init?.method !== 'POST') return real(input, init)
+      const body = JSON.parse(String(init.body)) as { items: { name: string }[] }
+      const at = body.items.findIndex((item) => item.name === frittaten)
+      if (at < 0) return real(input, init)
+      const answer = await (await real(input, { ...init, body: JSON.stringify({ ...body, items: body.items.filter((_, i) => i !== at) }) })).json() as { results: unknown[] }
+      answer.results.splice(at, 0, { brick: 'menu', name: frittaten, status: 'failed', code: 'INVALID', message: 'Not valid.' })
+      return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    const sent = await cli(s, root, ['push', 'menu', '--yes'], 'restaurant', { fetch: failing })
+    expect([sent.result.sent, sent.result.failed]).toEqual([1, [`menu/${frittaten}: Not valid.`]])
+    const after = (await noteOf(root)).bricks.menu!.entries
+    expect([after[saibling]!.rev, after[frittaten]]).toEqual([2, before[frittaten]])
+    expect((await cli(s, root, ['diff', 'menu'])).logs).toEqual([`change menu/${frittaten}: price`])
   })
 
   // Wrong behaviour caught: a file deleted by mistake removes content in the Studio, or --remove leaves it there.
