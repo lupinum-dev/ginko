@@ -30,7 +30,6 @@ overrides:
   '@lupinum/ginko-docs': workspace:*
   '@lupinum/ginko-preset-gastro': workspace:*
   create-ginko: workspace:*
-  cross-spawn: ^7.1.2
 
 importers:
 
