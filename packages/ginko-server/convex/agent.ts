@@ -822,7 +822,7 @@ async function translateThroughDoor(ctx: MutationCtx, actor: Actor, input: Recor
     site: actor.site.slug, opId, task: taskFor(actor, entry.brick, 'edit', roots, entry), entry: entry._id, baseRev: entry.rev, fields, locale,
     ...(confirm.length ? { confirm: confirm as string[] } : {}), ...(publishArg(input.publish) ? { publish: true as const } : {}),
   })
-  return savedAs(result, label)
+  return savedAs(result, label, entry.state === 'draft')
 }
 
 /** ginko_draft: a new draft in a collection; never live (the create is a draft, so no review applies). */
@@ -861,7 +861,7 @@ async function revertThroughDoor(ctx: MutationCtx, actor: Actor, input: Record<s
   if (typeof input.entry !== 'string' || typeof input.change !== 'string') fail('INVALID', 'errors.entryAndChangeIdRequired')
   const { entry, task } = await revertTaskFor(ctx, actor, input.entry, input.change)
   const result = await revertAs(ctx, actor, { site: actor.site.slug, opId, task, entry: entry._id, change: input.change })
-  return savedAs(result, 'Back to the earlier state')
+  return savedAs(result, 'Back to the earlier state', entry.state === 'draft')
 }
 
 async function undoThroughDoor(ctx: MutationCtx, actor: Actor, raw: Json | undefined, opId: string): Promise<{ text: string; result: Json }> {

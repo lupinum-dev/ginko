@@ -436,6 +436,11 @@ describe('agent door: tool catalog', () => {
     // the person the entry shows while it stays a draft.
     const written = await call(s, key, 'ginko_write', { brick: 'events', entry: 'events/erntedankfest', fields: { description: 'Mit Tanz.' } })
     expect(written.text).toMatch(/^Done: .*\. The entry is a draft and not on the website; the person publishes it in the platform\. To undo: ginko_undo with change /)
+    // The same for a translation and a revert of a draft.
+    const translated = await call(s, key, 'ginko_translate', { entry: 'events/erntedankfest', locale: 'en', fields: { title: 'Harvest festival' } })
+    expect(translated.text).toMatch(/^Done: .*\. The entry is a draft and not on the website; the person publishes it in the platform\. To undo: /)
+    const reverted = await call(s, key, 'ginko_revert', { entry: 'events/erntedankfest', change: renamed.data.change })
+    expect(reverted.text).toMatch(/^Done: Back to the earlier state\. The entry is a draft and not on the website; the person publishes it in the platform\. To undo: /)
     expect((await call(s, key, 'ginko_search', { query: 'Erntedankfest', brick: 'events' })).data).toEqual([expect.objectContaining({ entry: 'events/erntedankfest', status: 'draft' })])
   })
 
