@@ -6,6 +6,10 @@
 //   pnpm local:files-export --config <file> [folder]  the site's content files as an export folder (files-export.ts)
 //   pnpm ops:import <folder> --site <slug> --prod [--reset]  an export folder into an EMPTY site of the hosted platform
 //                                                     (operators; import.ts); --reset clears it first (demo platform only)
+// ops:import calls `npx convex run --prod` in packages/ginko-server, with the credentials of the shell or of that
+// folder's .env.local: run it only in the production checkout. It takes a site nobody has edited yet: the singles the
+// first release made from their defaults give way to the export's, and a single the export lacks gets its defaults back
+// when the import closes. These commands are internal (D3): a website moves its content with `ginko push`.
 // The root package.json runs this file; the package build leaves it out. Output and exit codes as `ginko` (run.ts).
 // pnpm runs root scripts in the repository root, also with -w from a site folder, so local:dev has no default config:
 // ./ginko.config.ts would be the root's, which does not exist.

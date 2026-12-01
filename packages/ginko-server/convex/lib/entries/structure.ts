@@ -16,7 +16,7 @@ import { BUDGET, checkFiles, brokenNewLinks, checkNewLinks, entryUses, lookupsFo
 import { putTrees } from '../trees'
 import { entryLabel as labelOf, statusOfRow } from '../list'
 import { current, failedFields, lifeStateOf, liveField, onlineErrors, refuseSecondEntry, rowsOf, structuralBrick } from './checks'
-import { nameFixedFor, namedFor, plainObject } from './names'
+import { nameFixedFor, namedAs, namedFor, plainObject } from './names'
 import { checkFuture, lapsed, publishAs } from './publishing'
 
 /**
@@ -51,7 +51,11 @@ export const createArgs = {
 }
 
 /** `create` for an actor already known: the platform's signed-in person, or the agent door's key (SPEC 16). */
-export async function createAs(ctx: MutationCtx, actor: Actor, args: ObjectType<typeof createArgs>, opts: { copy?: boolean; inner?: true } = {}) {
+/**
+ * `name`: the entry comes with its own name and slugs (`ginko push`: the file name, checked free by the caller); without
+ * it the name is made from the entry's title.
+ */
+export async function createAs(ctx: MutationCtx, actor: Actor, args: ObjectType<typeof createArgs>, opts: { copy?: boolean; inner?: true; name?: string } = {}) {
   // `inner`: a door that runs inside its own repeated-op step (`savePeriod`) creates without a second one.
   const run = async () => {
     const schema = actor.site.schema as Schema
@@ -61,7 +65,7 @@ export async function createAs(ctx: MutationCtx, actor: Actor, args: ObjectType<
 
     // Retired fields are not writable (SPEC 4.1 step 3); validation skips them, so reject them here.
     for (const key of Object.keys(args.data)) liveField(brick, key)
-    const slugged = await namedFor(ctx, actor, args.brick, brick, args.data as Data)
+    const slugged = opts.name === undefined ? await namedFor(ctx, actor, args.brick, brick, args.data as Data) : await namedAs(ctx, actor, args.brick, brick, args.data as Data, opts.name)
     // A new entry is a draft (SPEC 15); only `publish: {}` puts it live at once. "Show me first" asks to go online.
     const publish = args.publish ?? (actor.forceProposal ? {} : undefined)
     const lateAt = lapsed(actor, publish?.at)
@@ -116,8 +120,8 @@ export async function createAs(ctx: MutationCtx, actor: Actor, args: ObjectType<
       // A draft's `contentAt` is set again when it goes live.
       contentAt: Date.now(),
       ...(draft ? { state: 'draft' as const } : {}),
-      // Online or planned from the start, the name is fixed at once (D96).
-      name: slugged.name, ...(!draft || at !== undefined ? { nameFixed: true as const } : {}),
+      // Online or planned from the start, the name is fixed at once (D96); a name a file gives (a push) is fixed too.
+      name: slugged.name, ...(!draft || at !== undefined || opts.name !== undefined ? { nameFixed: true as const } : {}),
       // Staff always create through a create task, and may change what they created with it later (`authorize`).
       ...(actor.role === 'staff' ? { createdBy: actor.user.id } : {}),
     })
@@ -359,7 +363,7 @@ async function movedOrder(ctx: QueryCtx, entry: Doc<'entries'>, direction: 'up' 
 }
 
 /** Gives the rows of a manual brick the orders 1..n in their current order (sortEntries, removed ones included); only `order` changes. */
-async function renumber(ctx: MutationCtx, brick: CollectionBrick, site: Id<'sites'>, key: string) {
+export async function renumber(ctx: MutationCtx, brick: CollectionBrick, site: Id<'sites'>, key: string) {
   const rows = await rowsOf(ctx, site, key)
   const byId = new Map(rows.map((row) => [row._id as string, row]))
   const sorted = sortEntries(brick, rows.map((row): StoredEntry => ({ id: row._id, order: row.order, data: row.data })))

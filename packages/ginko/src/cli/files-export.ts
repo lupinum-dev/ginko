@@ -1,6 +1,7 @@
-// `ginko files-export` (and `pnpm local:files-export` in the monorepo): the Markdown/YAML files of a site as a
-// `ginko export` folder, so that `ginko-platform import` (or `pnpm local:import`) can load them into a site of a platform
-// and the Studio shows the site's file content.
+// `pnpm local:files-export` (monorepo only, internal): the Markdown/YAML files of a site as a `ginko export` folder, so
+// that `pnpm local:import` or `pnpm ops:import` loads them into a site of a platform (the template platform, the demo
+// site, the both-homes test). A website moves its content into the Studio with `ginko push` (push-bricks.ts), which
+// shares this file's Markdown helpers.
 // The files are read by the same code as the site's build (@lupinum/ginko-content readContent); nothing is parsed here.
 // Every brick of the config counts as file content from `content/<key>/` next to the config, whatever its `source` is:
 // the site will move those bricks to the platform afterwards, so the exported schema has no `source`.
@@ -172,14 +173,14 @@ function folderOf(src: string, folders: Map<string, ExportFolder>): string | und
 }
 
 /** Every Markdown text of an entry: each language, list rows included. */
-function markdownTexts(fields: Fields, data: Record<string, Json>): string[] {
+export function markdownTexts(fields: Fields, data: Record<string, Json>): string[] {
   const texts: string[] = []
   mapMarkdownTexts(fields, data, (text) => { texts.push(text); return text })
   return texts
 }
 
 /** The site paths (`/images/a.png`, `/_ginko/img/<hash>.png`) a text shows as an image or in a component image prop. */
-async function localSources(text: string, imageProps: Record<string, string[]>): Promise<Set<string>> {
+export async function localSources(text: string, imageProps: Record<string, string[]>): Promise<Set<string>> {
   const out = new Set<string>()
   const visit = (nodes: readonly Json[]) => {
     for (const node of nodes) {
@@ -198,7 +199,7 @@ async function localSources(text: string, imageProps: Record<string, string[]>):
 }
 
 /** The text with each path of `refs` replaced by its reference where it is an image destination or a component image prop. */
-function toFileRefs(text: string, refs: ReadonlyMap<string, string>, imageProps: Record<string, string[]>): string {
+export function toFileRefs(text: string, refs: ReadonlyMap<string, string>, imageProps: Record<string, string[]>): string {
   const names = [...new Set(Object.values(imageProps).flat())].map(escape)
   let out = text
   for (const [src, ref] of refs) {

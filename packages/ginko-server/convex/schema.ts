@@ -26,7 +26,7 @@ export const stopReason = v.union(
   v.object({ code: v.literal('failed') }),
 )
 export type StopReason = Infer<typeof stopReason>
-const scope = v.union(v.literal('release'), v.literal('pull'), v.literal('check'), v.literal('export'))
+const scope = v.union(v.literal('release'), v.literal('pull'), v.literal('check'), v.literal('export'), v.literal('push'))
 
 export default defineSchema({
   sites: defineTable({

@@ -36,7 +36,7 @@ export const download = query({
   },
 })
 
-async function snapshotOf(ctx: QueryCtx, siteId: Id<'sites'>) {
+export async function snapshotOf(ctx: QueryCtx, siteId: Id<'sites'>) {
   const site = await ctx.db.get(siteId)
   if (!site) fail('SITE_NOT_FOUND', 'errors.siteNotFound')
   const entries = await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', siteId)).collect()

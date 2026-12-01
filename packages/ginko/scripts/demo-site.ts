@@ -1,5 +1,5 @@
 // Writes src/cli/demo-site.json, the demo site that `ginko-platform dev` loads into a new local backend: the starter
-// template (templates/starter) as `ginko files-export` writes it, named "Demo" (identifier `demo`). Run after a change
+// template (templates/starter) as `pnpm local:files-export` writes it, named "Demo" (identifier `demo`). Run after a change
 // to the starter's config or content (test/cli/demo.test.ts fails until then):
 //   node packages/ginko/scripts/demo-site.ts
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'

@@ -729,6 +729,7 @@
       "purpose": "What for?",
       "purposeRelease": "Publish and back up",
       "purposeExport": "Back up only",
+      "purposeWrite": "Publish, back up and write content",
       "create": "Create key",
       "once": "You see this key only now. Save it as GINKO_KEY in your CI settings.",
       "copy": "Copy key",

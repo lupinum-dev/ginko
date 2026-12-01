@@ -606,7 +606,7 @@ export const importRefs = internalMutation({
       const texts = !same(data, refs)
       const prints = texts ? carryPrints(def.fields, entry.data as Data, data, entry.prints as Prints, schema.locales[0]!) : entry.prints
       const size = entry.bytes + entryBytes(data, prints) - entryBytes(entry.data, entry.prints)
-      // A path ID from `ginko files-export` is shorter than a Convex ID: an entry with many references grows here. The CLI
+      // A path ID from `pnpm local:files-export` is shorter than a Convex ID: an entry with many references grows here. The CLI
       // checks this before it clears anything (checkImport); this is the platform's own guard.
       if (!fitsBudget(size, entry.bytes, BUDGET.entryBytes)) {
         fail('TOO_LARGE', 'errors.importEntryTooLarge', { id: exportedOf.get(entry._id) ?? entry._id, used: sizeText(size), limit: sizeText(BUDGET.entryBytes) })

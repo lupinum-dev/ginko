@@ -239,6 +239,31 @@ function parseDataFile(text: string, ext: string, rel: string, errors: ContentEr
   return data
 }
 
+/** Which file gave a public file its focus point, per read (`files`): a second, different point names the first. */
+const focusFrom = new WeakMap<Record<string, FileInfo>, Map<string, string>>()
+const isFocus = (value: unknown): value is { x: number; y: number } => isRecord(value) && Object.keys(value).length === 2
+  && [value.x, value.y].every((n) => typeof n === 'number' && n >= 0 && n <= 1)
+
+/**
+ * The focus point of an image value (`focus: { x: 0.5, y: 0.4 }`, the platform's shape). It belongs to the file, not
+ * to the value, as on the platform: the read's `files` carries it, and two values that give one file different points
+ * are a problem. A value without `focus` says nothing about the file's point.
+ */
+function checkFocus(cx: FileCx, key: string, path: string, src: unknown, focus: unknown) {
+  if (focus === undefined) return
+  if (!cx.isMain) return fail(cx, 'content.focusInTranslation', path, `“${key}”: focus is set in the main-language file only.`)
+  if (!isFocus(focus)) return fail(cx, 'content.focusShape', path, `“${key}”: focus is { x, y }, each from 0 (left, top) to 1 (right, bottom), like { x: 0.5, y: 0.4 }.`)
+  if (typeof src !== 'string' || !cx.files[src]) return
+  const seen = focusFrom.get(cx.files) ?? new Map<string, string>()
+  focusFrom.set(cx.files, seen)
+  const known = cx.files[src].focus
+  if (known && (known.x !== focus.x || known.y !== focus.y)) {
+    return fail(cx, 'content.focusDiffers', path, `“${key}”: ${src} has the focus { x: ${known.x}, y: ${known.y} } in ${seen.get(src)}. A file has one focus point: give every value that shows it the same one.`)
+  }
+  cx.files[src] = { ...cx.files[src], focus: { x: focus.x, y: focus.y } }
+  if (!seen.has(src)) seen.set(src, cx.file)
+}
+
 /** A public file referenced from frontmatter must exist below `public/`; it is then registered in `files`. */
 function checkPublicFile(cx: FileCx, path: string, src: string) {
   const root = resolve(cx.publicDir)
@@ -248,7 +273,8 @@ function checkPublicFile(cx: FileCx, path: string, src: string) {
     const size = statSync(abs).size
     // Images register their pixel size, so pages render width and height and nothing shifts while loading.
     const image = imageInfo(head(abs, 64 * 1024))
-    cx.files[src] = { url: src, name: basename(src), size, ...(image ? { width: image.width, height: image.height } : {}) }
+    const focus = cx.files[src]?.focus
+    cx.files[src] = { url: src, name: basename(src), size, ...(image ? { width: image.width, height: image.height } : {}), ...(focus ? { focus } : {}) }
   } catch {
     fail(cx, 'content.fileMissing', path, `File “${src}” is missing under public/.`)
   }
@@ -295,6 +321,7 @@ function convertFields(fields: Fields, data: Record<string, unknown>, cx: FileCx
         if (!isRecord(value)) { fail(cx, 'content.imageShape', path, `“${key}” needs src and alt.`); break }
         if (!cx.isMain && value.src !== undefined) { fail(cx, 'content.imageSrcInTranslation', path, `“${key}”: src is set in the main-language file only.`); break }
         if (typeof value.src === 'string') checkPublicFile(cx, path, value.src)
+        checkFocus(cx, key, path, value.src, value.focus)
         out[key] = { ...(cx.isMain ? { file: value.src } : {}), alt: value.alt }
         break
       }

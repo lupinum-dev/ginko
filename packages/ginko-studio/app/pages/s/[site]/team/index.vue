@@ -258,15 +258,17 @@ const storage = computed(() => {
   ]
 })
 
-// A new key: a name and what it is for, then the key once (the server stores only its hash). The two purposes are the
-// scope sets the CLI needs: publishing (`ginko release` with its check, and the backup) or backing up only (`ginko
-// export`, `local:pull`), which cannot change the site.
-const SCOPES = { release: ['release', 'check', 'pull', 'export'], export: ['export'] } as const
+// A new key: a name and what it is for, then the key once (the server stores only its hash). The three purposes are the
+// scope sets the CLI needs: publishing (`ginko release` with its check, and the backup), backing up only (`ginko
+// export`, `local:pull`), which cannot change the site, or publishing and writing content (`ginko push` writes entries
+// live, so a build's key does not get it).
+const SCOPES = { release: ['release', 'check', 'pull', 'export'], export: ['export'], write: ['push', 'release', 'check', 'pull', 'export'] } as const
 type Purpose = keyof typeof SCOPES
 const PURPOSES = Object.keys(SCOPES) as Purpose[]
-const purposeText = (purpose: Purpose) => (purpose === 'release' ? t('site.keys.purposeRelease') : t('site.keys.purposeExport'))
+const purposeText = (purpose: Purpose) => (purpose === 'write' ? t('site.keys.purposeWrite') : purpose === 'release' ? t('site.keys.purposeRelease') : t('site.keys.purposeExport'))
 /** What a listed key is for, read from its scopes; a key with another set (made by an operator) gets no line. */
 function purposeOf(scopes: string[]): string | null {
+  if (scopes.includes('push')) return purposeText('write')
   if (scopes.includes('release')) return purposeText('release')
   return scopes.length && scopes.every((scope) => scope === 'export' || scope === 'pull') ? purposeText('export') : null
 }
@@ -573,7 +575,7 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
               </div>
               <div class="grid gap-2">
                 <p id="key-purpose-label" class="text-sm font-medium">{{ t('site.keys.purpose') }}</p>
-                <RadioGroup :model-value="keyForm.purpose" class="grid gap-2" aria-labelledby="key-purpose-label" @update:model-value="(next) => { if (next === 'release' || next === 'export') keyForm.purpose = next }">
+                <RadioGroup :model-value="keyForm.purpose" class="grid gap-2" aria-labelledby="key-purpose-label" @update:model-value="(next) => { if (next === 'release' || next === 'export' || next === 'write') keyForm.purpose = next }">
                   <UiLabel v-for="purpose in PURPOSES" :key="purpose" :for="`key-purpose-${purpose}`" class="min-h-10 cursor-pointer gap-2 rounded-md border border-input px-3 py-2 has-[[data-state=checked]]:border-ring has-[[data-state=checked]]:bg-accent pointer-coarse:min-h-11">
                     <RadioGroupItem :id="`key-purpose-${purpose}`" :value="purpose" />{{ purposeText(purpose) }}
                   </UiLabel>

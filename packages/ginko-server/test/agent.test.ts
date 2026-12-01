@@ -727,6 +727,23 @@ describe('agent door: builder tools (owners and admins)', () => {
     expect(await notices(s)).toContain('Ruhetag am Montag')
   })
 
+  // Wrong behaviour caught: every item of one import counted from the site as it was before the import, so contentRev
+  // rose once for three changes (a cache keyed on it misses two) and the stored size drifted from the entries.
+  it('ginko_import counts each item from the site the item before left', async () => {
+    const s = await setup()
+    const site = () => s.t.run(async (ctx) => (await ctx.db.get(s.site))!)
+    const before = await site()
+    const saved = await call(s, await keyOf(s, 'owner'), 'ginko_import', { items: [
+      { brick: 'notices', fields: { text: 'Eins', until: '2099-01-01' }, publish: true },
+      { brick: 'notices', fields: { text: 'Zwei', until: '2099-01-01' }, publish: true },
+      { brick: 'menu', entry: ID['menu-schnitzel'], fields: { description: 'Neu' }, publish: true },
+    ] })
+    expect(saved.isError).toBe(false)
+    const after = await site()
+    const entries = await s.t.run(async (ctx) => (await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site)).collect()).filter((e) => e.deletedAt === undefined))
+    expect({ contentRev: after.contentRev, entryCount: after.entryCount, bytes: after.bytes }).toEqual({ contentRev: before.contentRev + 3, entryCount: entries.length, bytes: entries.reduce((n, e) => n + e.bytes, 0) })
+  })
+
   // Wrong behaviour caught: with review on, the import said "Saved" while nothing was on the website yet.
   it('ginko_import with review on says the items wait for approval, in the dry run too', async () => {
     const s = await setup()

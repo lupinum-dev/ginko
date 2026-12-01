@@ -729,6 +729,7 @@
       "purpose": "Wofür?",
       "purposeRelease": "Veröffentlichen und sichern",
       "purposeExport": "Nur sichern",
+      "purposeWrite": "Veröffentlichen, sichern und Inhalte schreiben",
       "create": "Schlüssel erstellen",
       "once": "Du siehst diesen Schlüssel nur jetzt. Speichere ihn als GINKO_KEY in den Einstellungen deiner CI.",
       "copy": "Schlüssel kopieren",

@@ -7,7 +7,7 @@ import { coreCatalogs, MODEL_CLASSES } from '../core/index.ts'
 const CONTENT_CODES = [
   'bodyInFrontMatter', 'bodyWithoutField', 'changeDayCome', 'changeEnded', 'changeToCome', 'changesInCsv',
   'csvColumnNotWritable', 'csvNotBoolean', 'csvNotCollection', 'csvNotNumber', 'csvQuoteOpen', 'csvSlugColumnMissing',
-  'csvSlugEmpty', 'draftNotTrue', 'draftWithPublishAt', 'emptyValue', 'entryInTwoFiles', 'fileMissing', 'iconsUnchecked',
+  'csvSlugEmpty', 'draftNotTrue', 'draftWithPublishAt', 'emptyValue', 'entryInTwoFiles', 'fileMissing', 'focusDiffers', 'focusInTranslation', 'focusShape', 'iconsUnchecked',
   'imageFormatUnknown', 'imageMissing', 'imageOutsideContent', 'imagePathInvalid', 'imageShape', 'imageSrcInTranslation',
   'invalidEntryName', 'invalidJson', 'invalidYaml', 'mainLocaleSuffix', 'mainOnlyField', 'mainOnlyKey', 'markdownInChange',
   'markdownInDataFile', 'notAnObject', 'outdatedInMain', 'outdatedShape', 'outdatedUnknownText', 'periodMissing',

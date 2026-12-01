@@ -64,7 +64,7 @@ async function withRefBricks(s: Setup, site: Setup['site']) {
   })
 }
 
-/** An entry as `ginko files-export` writes it: its name is the file name, fixed (D96). */
+/** An entry as `pnpm local:files-export` writes it: its name is the file name, fixed (D96). */
 const exported = (id: string, brick: string, order: number, data: unknown, prints = {}) => ({ id, brick, kind: 'item', order, data, prints, rev: 1, name: id.slice(brick.length + 1), nameFixed: true })
 
 async function exportFolder(entries: unknown[] = [

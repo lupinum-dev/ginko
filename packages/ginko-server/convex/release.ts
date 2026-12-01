@@ -19,7 +19,7 @@ import { droppedFactsInUse } from './facts'
 import { droppedRolesInUse } from './members'
 import { statusRules } from '@lupinum/ginko/patterns'
 
-const scope = v.union(v.literal('release'), v.literal('pull'), v.literal('check'), v.literal('export'))
+const scope = v.union(v.literal('release'), v.literal('pull'), v.literal('check'), v.literal('export'), v.literal('push'))
 
 /** SPEC 5.2 step 9. */
 export const RELEASE_LIMITS = { documents: 4000, writes: 4000, argBytes: 8 * 1024 * 1024 } as const
@@ -77,7 +77,7 @@ export async function insertSingle(ctx: MutationCtx, site: Id<'sites'>, single: 
 /** The scopes of a publishing key made on the Team page (its "release" purpose); `ginko connect` gives the same. */
 export const PUBLISHING_SCOPES = ['release', 'check', 'pull', 'export'] as const
 
-export async function insertPushKey(ctx: MutationCtx, site: Doc<'sites'>, input: { label: string; scopes: ('release' | 'pull' | 'check' | 'export')[]; createdBy: string }) {
+export async function insertPushKey(ctx: MutationCtx, site: Doc<'sites'>, input: { label: string; scopes: ('release' | 'pull' | 'check' | 'export' | 'push')[]; createdBy: string }) {
   const label = input.label.trim()
   if (label.length < 1 || label.length > 60) fail('INVALID', 'errors.nameLength1To60')
   const scopes = [...new Set(input.scopes)]

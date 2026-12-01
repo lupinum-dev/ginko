@@ -84,16 +84,16 @@ export interface Args {
   site?: string
   /** `--wait-timeout <seconds>`: longest wait for processed images; only commands with `waitTimeout: true` accept it. */
   waitTimeout?: number
-  /** `--map`: the path of a command's map file; only commands with `map: true` accept it. */
-  map?: string
   /** The one positional argument after the command: the folder of `export` and `import`. */
   folder?: string
+  /** Every positional argument after the command, for a command that takes several (`pull menu events`). */
+  names: string[]
   /** Boolean options such as `--offline`; each command says which it accepts. */
   flags: Set<string>
 }
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { flags: new Set() }
+  const args: Args = { flags: new Set(), names: [] }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!
     if (arg === '--config' || arg.startsWith('--config=')) {
@@ -110,14 +110,12 @@ function parseArgs(argv: string[]): Args {
       const seconds = Number(value)
       if (!value || !Number.isFinite(seconds) || seconds < 0) throw new CliError('--wait-timeout needs a number of seconds.', 'USAGE')
       args.waitTimeout = seconds
-    } else if (arg === '--map' || arg.startsWith('--map=')) {
-      const value = arg === '--map' ? argv[++i] : arg.slice('--map='.length)
-      if (!value) throw new CliError('--map needs a path.', 'USAGE')
-      args.map = value
     } else if (arg.startsWith('-')) args.flags.add(arg)
     else if (args.command === undefined) args.command = arg
-    else if (args.folder === undefined) args.folder = arg
-    else throw new CliError(`Unexpected argument “${arg}”.`, 'USAGE')
+    else {
+      if (args.folder === undefined) args.folder = arg
+      args.names.push(arg)
+    }
   }
   return args
 }
@@ -125,14 +123,14 @@ function parseArgs(argv: string[]): Args {
 export interface Command {
   /** Whether the command takes a folder as its positional argument. */
   folder?: 'optional' | 'required'
+  /** Whether the command takes several positional arguments (`names`) instead of one folder. */
+  names?: true
   /** Boolean options besides `--config`, such as `--offline`. */
   flags?: readonly string[]
   /** Whether the command takes `--site <slug>`. */
   site?: boolean
   /** Whether the command takes `--wait-timeout <seconds>`. */
   waitTimeout?: boolean
-  /** Whether the command takes `--map <file>`. */
-  map?: boolean
   run: (args: Args) => Promise<Record<string, unknown>>
 }
 
@@ -166,8 +164,8 @@ export async function runCli(argv: string[], deps: CliDeps, cli: Cli): Promise<E
     if (flag) throw new CliError(`Unknown option “${flag}” for ${name}.`, 'USAGE')
     if (args.site !== undefined && !command.site) throw new CliError(`Unknown option “--site” for ${name}.`, 'USAGE')
     if (args.waitTimeout !== undefined && !command.waitTimeout) throw new CliError(`Unknown option “--wait-timeout” for ${name}.`, 'USAGE')
-    if (args.map !== undefined && !command.map) throw new CliError(`Unknown option “--map” for ${name}.`, 'USAGE')
-    if (args.folder !== undefined && !command.folder) throw new CliError(`Unexpected argument “${args.folder}” for ${name}.`, 'USAGE')
+    if (args.names.length > 1 && !command.names) throw new CliError(`Unexpected argument “${args.names[1]}”.`, 'USAGE')
+    if (args.folder !== undefined && !command.folder && !command.names) throw new CliError(`Unexpected argument “${args.folder}” for ${name}.`, 'USAGE')
     if (args.folder === undefined && command.folder === 'required') throw new CliError(`${name} needs a folder: ${name} <folder>.`, 'USAGE')
     return command.run(args)
   })
@@ -203,6 +201,11 @@ export function connectPlatform(deps: CliDeps): ConnectedPlatform {
     state: async (site) => (await target()).platform.state(site),
     release: async (body) => (await target()).platform.release(body),
     exportSite: async (site) => (await target()).platform.exportSite(site),
+    pull: async (site) => (await target()).platform.pull(site),
+    push: async (site, items) => (await target()).platform.push(site, items),
+    upload: async (site, name, mime, bytes) => (await target()).platform.upload(site, name, mime, bytes),
+    uploadStatus: async (site, upload) => (await target()).platform.uploadStatus(site, upload),
+    focus: async (site, upload, focus) => (await target()).platform.focus(site, upload, focus),
     discovery: async () => (await target()).discovery,
   }
 }

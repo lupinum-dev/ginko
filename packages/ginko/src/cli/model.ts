@@ -157,7 +157,7 @@ export interface SiteExport extends Omit<ExportAnswer, 'files'> {
 
 // The layout of an export folder. `ginko export` writes it, and the Studio's backup ZIP holds the same folder
 // (through @lupinum/ginko/internal), so one import reads both.
-const EXTENSIONS: Record<string, string> = {
+export const EXTENSIONS: Record<string, string> = {
   'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/avif': '.avif', 'application/pdf': '.pdf',
 }
 
