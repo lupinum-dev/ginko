@@ -2,7 +2,7 @@
 // a release before it is sent. The platform repeats the same work in sites.release (SPEC 5.2),
 // so both must stay in step: same migration rules, same defaults, same validation.
 import {
-  checkSite, defaultsFor, entryBytes, recheckAll, fitsBudget, isTranslatable, planDay, releaseData, SITE_BUDGET, validate, withPublishedOn,
+  siteProblems, defaultsFor, entryBytes, recheckAll, fitsBudget, isTranslatable, planDay, releaseData, SITE_BUDGET, validate, withPublishedOn,
   type Field, type Fields, type Json, type Locale, type Migration, type MigrationDescriptor, type Schema, type SiteInput,
 } from '../core/index.ts'
 import { type Candidate, isObject, type ReleaseState, type Write } from './model.ts'
@@ -16,7 +16,7 @@ import { statusRules } from '../patterns/rules.ts'
  * `schema` is the platform schema of `site` (without file bricks, CONTENT.md); `plan()` passes the one it built.
  */
 export async function buildCandidate(state: ReleaseState, site: SiteInput, schema: Schema): Promise<Candidate> {
-  const problems = checkSite(site, statusRules, schema)
+  const problems: Candidate['problems'] = siteProblems(site, statusRules, schema)
   const applied = new Set([...state.schema.migrations, ...state.migrations].map((m) => m.id))
   const fresh = schema.migrations.filter((m) => !applied.has(m.id))
 
@@ -26,18 +26,18 @@ export async function buildCandidate(state: ReleaseState, site: SiteInput, schem
     const target = `${descriptor.brick}.${descriptor.fills}`
     const other = targets.get(target)
     if (other !== undefined) {
-      problems.push(`Migrations “${other}” and “${descriptor.id}” both fill “${target}”. Remove one of them.`)
+      problems.push({ code: 'candidate.migrationsConflict', message: `Migrations “${other}” and “${descriptor.id}” both fill “${target}”. Remove one of them.` })
       continue
     }
     targets.set(target, descriptor.id)
     const field = schema.bricks[descriptor.brick]?.fields[descriptor.fills]
     const migration = Object.hasOwn(site.migrations ?? {}, descriptor.id) ? site.migrations?.[descriptor.id] : undefined
     if (!field || !migration) {
-      problems.push(`Migration “${descriptor.id}” has no target field “${target}”.`)
+      problems.push({ code: 'candidate.migrationTargetMissing', message: `Migration “${descriptor.id}” has no target field “${target}”.` })
       continue
     }
     if (field.type === 'slug') {
-      problems.push(`Migration “${descriptor.id}” cannot set an address (slug).`)
+      problems.push({ code: 'candidate.migrationSetsSlug', message: `Migration “${descriptor.id}” cannot set an address (slug).` })
       continue
     }
     for (const entry of state.entries) {
@@ -46,7 +46,7 @@ export async function buildCandidate(state: ReleaseState, site: SiteInput, schem
       try {
         value = migrate(migration, descriptor, field, schema, entry.data)
       } catch (error) {
-        problems.push(`Migration “${descriptor.id}” fails for entry ${entry.id}: ${error instanceof Error ? error.message : String(error)}`)
+        problems.push({ code: 'candidate.migrationFailed', message: `Migration “${descriptor.id}” fails for entry ${entry.id}: ${error instanceof Error ? error.message : String(error)}` })
         continue
       }
       writes.set(entry.id, { ...writes.get(entry.id), [descriptor.fills]: value })
@@ -79,12 +79,12 @@ export async function buildCandidate(state: ReleaseState, site: SiteInput, schem
   for (const entry of checked) {
     const data = entry.planned === undefined ? entry.data : withPublishedOn(schema, entry.brick, entry.data, planDay(schema, entry.planned))
     for (const issue of (await validate(schema, entry.brick, data, { mode: entry.draft ? 'draft' : 'release' })).errors) {
-      problems.push(`Entry ${entry.id} (${entry.brick}), ${issue.path || 'entry'}: ${english(issue)}`)
+      problems.push({ code: issue.detail ?? issue.key, message: `Entry ${entry.id} (${entry.brick}), ${issue.path || 'entry'}: ${english(issue)}` })
     }
   }
   for (const single of created) {
     for (const issue of (await validate(schema, single.brick, single.data, { mode: 'release' })).errors) {
-      problems.push(`The new single brick “${single.brick}”, ${issue.path || 'entry'}: ${english(issue)}`)
+      problems.push({ code: issue.detail ?? issue.key, message: `The new single brick “${single.brick}”, ${issue.path || 'entry'}: ${english(issue)}` })
     }
   }
 
@@ -103,19 +103,19 @@ export async function buildCandidate(state: ReleaseState, site: SiteInput, schem
     siteBefore += before
     bytes.site += after
     bytes.largest = Math.max(bytes.largest, after)
-    if (!fitsBudget(after, before, SITE_BUDGET.entryBytes)) problems.push(`Entry ${entry.id} (${entry.brick}) would be ${kib(after)} after the release; ${limit}.`)
+    if (!fitsBudget(after, before, SITE_BUDGET.entryBytes)) problems.push({ code: 'candidate.entryTooLarge', message: `Entry ${entry.id} (${entry.brick}) would be ${kib(after)} after the release; ${limit}.` })
   }
   for (const single of created) {
     const size = entryBytes(single.data)
     bytes.site += size
     bytes.largest = Math.max(bytes.largest, size)
-    if (size > SITE_BUDGET.entryBytes) problems.push(`The new single brick “${single.brick}” would be ${kib(size)}; ${limit}.`)
+    if (size > SITE_BUDGET.entryBytes) problems.push({ code: 'candidate.singleTooLarge', message: `The new single brick “${single.brick}” would be ${kib(size)}; ${limit}.` })
   }
-  if (!fitsBudget(bytes.site, siteBefore, SITE_BUDGET.siteBytes)) problems.push(`The site would use ${kib(bytes.site)} of its ${kib(SITE_BUDGET.siteBytes)} of storage.`)
+  if (!fitsBudget(bytes.site, siteBefore, SITE_BUDGET.siteBytes)) problems.push({ code: 'candidate.siteStorageFull', message: `The site would use ${kib(bytes.site)} of its ${kib(SITE_BUDGET.siteBytes)} of storage.` })
 
   // The limit counts live entries only, plus the singles this release creates (the platform checks the same in sites.release).
   const liveEntries = state.entries.filter((entry) => entry.deletedAt === null).length
-  if (liveEntries + created.length > SITE_BUDGET.entries) problems.push(`The site has reached its limit of ${SITE_BUDGET.entries} entries.`)
+  if (liveEntries + created.length > SITE_BUDGET.entries) problems.push({ code: 'candidate.entryLimit', message: `The site has reached its limit of ${SITE_BUDGET.entries} entries.` })
 
   return {
     schema,

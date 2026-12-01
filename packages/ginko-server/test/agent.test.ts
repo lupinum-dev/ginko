@@ -142,14 +142,23 @@ describe('agent door', () => {
     expect(listed.page[0]).toMatchObject({ who: { self: true }, agent: 'Claude Code' })
   })
 
-  // Wrong behaviour caught: the door offers "Heute geschlossen", a task with an end, which the door does not take
-  // (checkpoint 5): the assistant would write a closure that never ends, or fail on the days.
-  it('does not offer "Heute geschlossen" or the other tasks with an end', async () => {
+  // Wrong behaviour caught: a task with an end is offered without its days (the assistant writes a closure that never
+  // ends), a today-only task asks a day it must not choose, a period task lacks the day of its week, or a dated task
+  // offers `publish`, which its save refuses.
+  it('offers the tasks with an end with both days required, today-only tasks without a day, and period tasks with a day', async () => {
     const s = await setup()
-    const key = await keyOf(s, 'owner')
-    const names = ((await rpc(s, key, 'tools/list')).body.result.tools as { name: string }[]).map((t) => t.name)
-    expect(names.filter((n) => ['task_hours_closedToday', 'task_hours_closure', 'task_hours_season', 'task_menu_soldOut', 'task_menu_season'].includes(n))).toEqual([])
-    expect(names).toContain('task_hours_newHours')
+    const tools = (await rpc(s, await keyOf(s, 'owner'), 'tools/list')).body.result.tools as { name: string; inputSchema: { properties: Record<string, unknown>; required: string[] } }[]
+    const input = (name: string) => {
+      const tool = tools.find((t) => t.name === name)!
+      const days = ['from', 'until', 'yearly', 'name', 'day', 'publish']
+      return { days: Object.keys(tool.inputSchema.properties).filter((k) => days.includes(k)).sort(), required: tool.inputSchema.required.filter((k) => days.includes(k)).sort() }
+    }
+    expect(input('task_hours_closure')).toEqual({ days: expect.arrayContaining(['from', 'until']), required: ['from', 'until'] })
+    expect(input('task_hours_closure').days).not.toContain('publish')
+    expect(input('task_menu_season')).toEqual({ days: ['from', 'name', 'until', 'yearly'], required: ['from', 'until'] })
+    expect(input('task_menu_soldOut')).toEqual({ days: [], required: [] })
+    expect(input('task_lunch_nextWeek')).toEqual({ days: ['day'], required: ['day'] })
+    expect(input('task_hours_newHours').days).toContain('publish')
   })
 
   // Wrong behaviour caught: an assistant sends only the day it changed ({ mo: … }), and the lunch week is stored without
@@ -322,8 +331,36 @@ describe('agent door: tool catalog', () => {
     expect((await s.t.run((ctx) => ctx.db.query('changes').order('desc').first()))).toMatchObject({ via: 'agent', fields: ['name'] })
   })
 
-  // Wrong behaviour caught: the assistant reads the outdated English name as missing, or not at all; or it is told
-  // to fix the English text of a draft that ginko_read does not even list.
+  // Wrong behaviour caught (S3, items 10 and 14): ginko_read leaves out drafts, so an assistant asked to "add the
+  // Erntedank" makes a second one; it shows a draft's future address as if it were online; it shows the unpublished
+  // values as the website's; or a draft comes without what it still lacks.
+  it('ginko_read lists every entry with the Studio\'s status: online with unpublished changes, a draft with its notes, a planned draft, an ended entry', async () => {
+    vi.setSystemTime(new Date('2026-10-12T10:00:00Z'))
+    const s = await setup()
+    const key = await keyOf(s, 'owner')
+    const published = (await call(s, key, 'ginko_read', { brick: 'menu' })).data.items.find((i: { id: string }) => i.id === ID['menu-saibling']).data.price
+    await call(s, key, 'task_menu_price', { entry: ID['menu-saibling'], price: 99 })
+    const menu = (await call(s, key, 'ginko_read', { brick: 'menu' })).data.items.find((i: { id: string }) => i.id === ID['menu-saibling'])
+    expect(menu).toMatchObject({ status: 'online', data: { price: published }, waiting: [{ kind: 'unpublished', at: expect.any(String) }] })
+
+    const draft = await call(s, key, 'ginko_draft', { brick: 'events', fields: { title: 'Erntedank', when: { from: '2026-11-20', to: '2026-11-20' } } })
+    const planned = await call(s, key, 'ginko_draft', { brick: 'events', fields: { title: 'Herbstfest', when: { from: '2026-11-21', to: '2026-11-21' }, description: 'Mit Musik.' } })
+    await s.t.run(async (ctx) => ctx.db.patch((await entryByBundleId(ctx, (await ctx.db.get(s.site))!, planned.data.entry))!._id, { publishAt: Date.parse('2026-11-01T08:00:00Z') }))
+    const events = (await call(s, key, 'ginko_read', { brick: 'events' })).data.items as Record<string, unknown>[]
+    const byId = (id: string) => events.find((i) => i.id === id)!
+    expect(byId('events/erntedank')).toMatchObject({ status: 'draft', notes: [{ path: 'description', message: expect.any(String) }] })
+    expect(byId('events/erntedank')).not.toHaveProperty('urls')
+    expect(byId('events/herbstfest')).toMatchObject({ status: 'draft', waiting: [{ kind: 'planned', at: '2026-11-01T08:00:00.000Z' }] })
+    expect(byId('events/herbstfest')).not.toHaveProperty('notes')
+    expect(byId(ID.weinabend)).toMatchObject({ status: 'online' })
+    expect(byId(ID.weinabend)).not.toHaveProperty('notes')
+
+    const notices = (await call(s, key, 'ginko_read', { brick: 'notices' })).data.items as Record<string, unknown>[]
+    expect(notices.find((i) => i.id === 'notices/heute-sind-wir-ausgebucht')).toMatchObject({ status: 'ended' })
+  })
+
+  // Wrong behaviour caught: the assistant reads the outdated English name as missing, or not at all; or a draft is
+  // listed without its outdated text, so the assistant takes its English for current.
   it('ginko_read in English marks a translation as stale once the German text changed, and still delivers it', async () => {
     const s = await setup()
     const key = await keyOf(s, 'owner')
@@ -337,12 +374,12 @@ describe('agent door: tool catalog', () => {
     const item = read.data.items.find((i: { id: string }) => i.id === id)
     expect([item.data.name, item.fallback]).toEqual(['Veal schnitzel', []])
 
-    // Taken back to a draft, it is off the website: neither its item nor its outdated text is reported.
+    // Taken back to a draft, it is listed as a draft, still with its outdated text.
     const lifeRev = (await s.t.run((ctx) => ctx.db.get(entry)))!.lifeRev
     await s.as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry, lifeRev })
     const drafted = await call(s, key, 'ginko_read', { brick: 'menu', locale: 'en' })
-    expect(drafted.data.items.map((i: { id: string }) => i.id)).not.toContain(id)
-    expect(drafted.data.stale?.[id]).toBeUndefined()
+    expect(drafted.data.items.find((i: { id: string }) => i.id === id)).toMatchObject({ status: 'draft', data: { name: 'Veal schnitzel' } })
+    expect(drafted.data.stale[id]).toEqual(['name'])
   })
 
   // Wrong behaviour caught: an answer limit below the entry limit, so the assistant cannot read an entry the Studio saved.
@@ -395,7 +432,22 @@ describe('agent door: tool catalog', () => {
     expect(renamed.data.entry).toBe('events/erntedankfest')
     const old = await call(s, key, 'ginko_write', { brick: 'events', entry: 'events/erntedank', fields: { description: 'Mit Tanz.' } })
     expect(old).toMatchObject({ isError: true, text: 'No entry `events/erntedank`. The id of a draft follows its title until it is first published; search for it.' })
-    expect((await call(s, key, 'ginko_search', { query: 'Erntedankfest', brick: 'events' })).data).toMatchObject([{ entry: 'events/erntedankfest', draft: true }])
+    expect((await call(s, key, 'ginko_search', { query: 'Erntedankfest', brick: 'events' })).data).toEqual([expect.objectContaining({ entry: 'events/erntedankfest', status: 'draft' })])
+  })
+
+  // Wrong behaviour caught (S3, item 10): the search calls a planned draft and an ended entry by other words than the
+  // Studio (a planned one "draft: true", an ended one nothing), so the assistant takes an ended notice for one that shows.
+  it('ginko_search gives each hit the status of the Studio: online, a planned draft with its time, an ended entry', async () => {
+    vi.setSystemTime(new Date('2026-10-12T10:00:00Z'))
+    const s = await setup()
+    const key = await keyOf(s, 'owner')
+    const made = await call(s, key, 'ginko_draft', { brick: 'events', fields: { title: 'Erntedank', when: { from: '2026-11-20', to: '2026-11-20' }, description: 'Mit Musik.' } })
+    const at = Date.parse('2026-11-01T08:00:00Z')
+    await s.t.run(async (ctx) => ctx.db.patch((await entryByBundleId(ctx, (await ctx.db.query('sites').first())!, made.data.entry))!._id, { publishAt: at }))
+    const hits = async (query: string) => (await call(s, key, 'ginko_search', { query })).data.map(({ entry, status, waiting }: Record<string, unknown>) => ({ entry, status, waiting }))
+    expect(await hits('Erntedank')).toContainEqual({ entry: 'events/erntedank', status: 'draft', waiting: [{ kind: 'planned', at: '2026-11-01T08:00:00.000Z' }] })
+    expect(await hits('ausgebucht')).toContainEqual({ entry: 'notices/heute-sind-wir-ausgebucht', status: 'ended', waiting: undefined })
+    expect(await hits('Saibling')).toContainEqual({ entry: ID['menu-saibling'], status: 'online', waiting: undefined })
   })
 
   // Wrong behaviour caught (D1): a ref written by the id ginko_read shows is stored as that text, so the save refuses
@@ -558,6 +610,37 @@ describe('agent door: tool catalog', () => {
     expect(mine.text).toBe('1 proposals wait for approval.')
     expect((await call(s, cook, 'ginko_proposals', { status: 'open' })).data).toMatchObject([{ entry: ID['menu-saibling'] }])
     expect((await call(s, owner, 'ginko_proposals', { status: 'applied' })).data).toEqual([])
+  })
+
+  // Wrong behaviour caught (S3, item 16): the overview says nothing of what waits, so an assistant tells the person all
+  // is done while requests wait for a yes; staff are counted others' requests they cannot see; or a site with many
+  // requests reads them all.
+  it('ginko_overview counts what waits: own requests for staff, every open one for an owner, unpublished changes, and stops at 50', async () => {
+    const s = await setup()
+    const [owner, cook] = [await keyOf(s, 'owner'), await keyOf(s, 'cook')]
+    await call(s, owner, 'task_menu_price', { publish: true, entry: ID['menu-schnitzel'], price: 25, propose: true })
+    await call(s, cook, 'task_menu_price', { publish: true, entry: ID['menu-saibling'], price: 30, propose: true })
+    await call(s, owner, 'task_menu_price', { entry: ID['menu-saibling'], price: 31 })
+    expect((await call(s, cook, 'ginko_overview')).data.waiting).toEqual({ requests: 1, unpublished: 1 })
+    expect((await call(s, owner, 'ginko_overview')).data.waiting).toEqual({ requests: 2, unpublished: 1 })
+
+    await s.t.run(async (ctx) => {
+      const p = (await ctx.db.query('proposals').first())!
+      for (let i = 0; i < 50; i++) { const { _id, _creationTime, ...row } = p; await ctx.db.insert('proposals', row) }
+    })
+    expect((await call(s, owner, 'ginko_overview')).data.waiting).toEqual({ requests: 50, unpublished: 1, more: ['requests'] })
+  })
+
+  // Wrong behaviour caught (S3, item e): the tool text names a state ("scheduled") that its input and its check refuse,
+  // so an assistant that follows the text gets an error.
+  it('ginko_proposals takes every state its text names, and its input offers the same list', async () => {
+    const s = await setup()
+    const key = await keyOf(s, 'owner')
+    const tool = (await rpc(s, key, 'tools/list')).body.result.tools.find((t: { name: string }) => t.name === 'ginko_proposals')
+    const named = /\(([^)]+)\)/.exec(tool.description)![1]!.split(', ')
+    expect(tool.inputSchema.properties.status.enum).toEqual(named)
+    for (const status of named) expect((await call(s, key, 'ginko_proposals', { status })).isError).toBe(false)
+    expect(await call(s, key, 'ginko_proposals', { status: 'scheduled' })).toMatchObject({ isError: true })
   })
 })
 
@@ -875,9 +958,8 @@ describe('sites.create: site settings', () => {
   })
 })
 
-// Round L1: a task with an end (`when.until`) lies over the entry for its days only. The door cannot ask the days yet
-// (checkpoint 5), so it offers no such task. Wrong behaviour caught: an assistant calls it without days and writes its
-// values into the entry for good.
+// A task with an end (`when.until`) lies over the entry for its days only (round L1); through the door it goes through
+// the same save as the Studio's sheet, with both days, or with today for a today-only task (S3 b).
 describe('a task with an end through the door', () => {
   async function withTaskWithEnd() {
     const s = await setup()
@@ -892,18 +974,56 @@ describe('a task with an end through the door', () => {
     return s
   }
 
-  it('is not offered as a tool', async () => {
-    const s = await withTaskWithEnd()
-    const listed = await names(s, await keyOf(s, 'owner'))
-    expect([listed.includes('task_menu_offer'), listed.includes('task_menu_offToday'), listed.includes('task_menu_price')]).toEqual([false, false, true])
-  })
+  const datedOf = (s: Setup, entry: Id<'entries'>) => s.t.run((ctx) => ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', entry)).collect())
 
-  it('cannot be called; the entry stays', async () => {
+  // Wrong behaviour caught: the door writes the offer's price into the entry for good, or takes one day without the
+  // other, so the offer never ends.
+  it('takes both days, refuses one alone, and leaves the entry\'s own values as they are', async () => {
     const s = await withTaskWithEnd()
+    const key = await keyOf(s, 'owner')
     const entry = s.entries['menu-saibling']!
     const before = (await entryRow(s, entry))!.data
-    const answer = await call(s, await keyOf(s, 'owner'), 'task_menu_offer', { entry: ID['menu-saibling'], price: 9.9, publish: true })
-    expect(answer.isError).toBe(true)
+    const alone = await call(s, key, 'task_menu_offer', { entry: ID['menu-saibling'], price: 9.9, from: '2026-10-10' })
+    expect(alone).toMatchObject({ isError: true, text: expect.stringContaining('Give the first and the last day.') })
+    expect(await datedOf(s, entry)).toEqual([])
+
+    const done = await call(s, key, 'task_menu_offer', { entry: ID['menu-saibling'], price: 9.9, from: '2026-10-10', until: '2026-10-10' })
+    expect(done.isError).toBe(false)
+    expect(done.text).toContain('on 2026-10-10. After that the entry has its normal values again.')
+    expect((await datedOf(s, entry)).map((r) => [r.from, r.until, Object.keys(r.fields as object)])).toEqual([['2026-10-10', '2026-10-10', ['price']]])
     expect((await entryRow(s, entry))!.data).toEqual(before)
+  })
+
+  // Wrong behaviour caught: the today-only press needs a day from the assistant, which could pick another one, or it
+  // fails because the task asks no field (it only sets `onMenu: false`).
+  it('a today-only task takes no day: the door gives today, and the answer says it holds now', async () => {
+    const s = await withTaskWithEnd()
+    const entry = s.entries['menu-saibling']!
+    const done = await call(s, await keyOf(s, 'owner'), 'task_menu_offToday', { entry: ID['menu-saibling'] })
+    expect(done.isError).toBe(false)
+    expect(done.text).toContain('on 2026-10-08. Live on the website in about a minute.')
+    expect((await datedOf(s, entry)).map((r) => [r.from, r.until, r.fields])).toEqual([['2026-10-08', '2026-10-08', { onMenu: false }]])
+  })
+})
+
+// A period task (`repeats`) through the door: the same press as the Studio's sheet; the assistant names the week by a
+// day inside it (S3 b).
+describe('a period task through the door', () => {
+  // Wrong behaviour caught: the door writes the week of today (or of the day given) when the task writes another one,
+  // or does not say which week it wrote.
+  it('writes the week of the day it is given, names that week, and refuses a day outside it', async () => {
+    const s = await setup()
+    const key = await keyOf(s, 'owner')
+    const week = s.entries['week-2026-10-12']!
+    const before = (await entryRow(s, week))!
+    const outside = await call(s, key, 'task_lunch_nextWeek', { day: '2026-10-20', note: 'Mit Suppe' })
+    expect(outside).toMatchObject({ isError: true, text: expect.stringContaining('This task writes the week from') })
+    expect((await entryRow(s, week))!.rev).toBe(before.rev)
+
+    const done = await call(s, key, 'task_lunch_nextWeek', { day: '2026-10-14', note: 'Mit Suppe' })
+    expect(done.isError).toBe(false)
+    expect(done.text).toContain('the week from 2026-10-12 to 2026-10-18.')
+    expect(done.data.period).toEqual({ from: '2026-10-12', until: '2026-10-18' })
+    expect(((await entryRow(s, week))!.data as { note?: unknown }).note).toEqual({ de: 'Mit Suppe' })
   })
 })

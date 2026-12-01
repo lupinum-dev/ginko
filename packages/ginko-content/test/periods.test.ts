@@ -51,7 +51,7 @@ describe('ginko check on a repeats collection', () => {
   it('warns when the running period has no entry, and not when it has one', async () => {
     const empty = await read({ 'content/lunch/a.yml': file('2026-11-16', 'Knödel') }, '2026-11-25')
     const entered = await read({ 'content/lunch/a.yml': file('2026-11-23', 'Gulasch') }, '2026-11-25')
-    expect([empty.warnings, entered.warnings]).toEqual([[{ file: 'lunch', path: 'weekOf', message: 'The week from 2026-11-23 to 2026-11-29 has no entry yet.' }], []])
+    expect([empty.warnings, entered.warnings]).toMatchObject([[{ file: 'lunch', path: 'weekOf', message: 'The week from 2026-11-23 to 2026-11-29 has no entry yet.' }], []])
   })
 })
 

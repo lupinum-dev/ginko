@@ -6,6 +6,7 @@ import { labelOf } from './labels.ts'
 import { formatMoney, minorDigits } from './money.ts'
 import type { Money } from './infer.ts'
 import type { Brick, Field, Fields, Label, Schema } from './types.ts'
+import { mp, type ModelProblem } from './model-problems.ts'
 
 /** The tag of the fact component in Markdown: `:fact{name="practice.price"}`. */
 export const FACT_TAG = 'fact'
@@ -21,16 +22,16 @@ const listColumn = (field: Field): Field | undefined => {
 }
 
 /** Why a fact path cannot be a fact, or undefined when it can. `bricks` are the site's bricks. */
-export function factProblem(path: string, bricks: Readonly<Record<string, Brick>>): string | undefined {
+export function factProblem(path: string, bricks: Readonly<Record<string, Brick>>): ModelProblem | undefined {
   const [brick, field, ...rest] = path.split('.')
-  if (!brick || !field || rest.length) return `facts: “${path}” must be “brick.field”.`
+  if (!brick || !field || rest.length) return mp('invalidShape', `facts: “${path}” must be “brick.field”.`)
   const def = Object.hasOwn(bricks, brick) ? bricks[brick] : undefined
-  if (!def || def.retired) return `facts: “${path}” names “${brick}”, which is not a brick of the site.`
-  if (def.kind !== 'single') return `facts: “${path}”: only fields of single bricks are facts (“${brick}” is a collection).`
+  if (!def || def.retired) return mp('unknownName', `facts: “${path}” names “${brick}”, which is not a brick of the site.`)
+  if (def.kind !== 'single') return mp('notAllowedHere', `facts: “${path}”: only fields of single bricks are facts (“${brick}” is a collection).`)
   const target = Object.hasOwn(def.fields, field) ? def.fields[field] : undefined
-  if (!target || target.retired) return `facts: “${path}” names “${field}”, which is not a field of “${brick}”.`
+  if (!target || target.retired) return mp('unknownName', `facts: “${path}” names “${field}”, which is not a field of “${brick}”.`)
   if (!FACT_TYPES.has(target.type) || (target.type === 'list' && !listColumn(target))) {
-    return `facts: “${path}” is a ${target.type} field; a fact shows text, a number, money, a date, a time, a choice or a list with one column.`
+    return mp('notAllowedHere', `facts: “${path}” is a ${target.type} field; a fact shows text, a number, money, a date, a time, a choice or a list with one column.`)
   }
   return undefined
 }

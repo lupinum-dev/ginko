@@ -271,7 +271,7 @@ describe('7. duplicate locales and the order of checkSchema and diffSchema', () 
     const state = { site: 'linde', schema: serializeSchema(site()), schemaRev: 1, contentRev: 1, migrations: [], entries: [] }
     const result = await plan(state, site({}, { locales: ['de', 'de'], pages: {} }))
     expect(result.rejected).toEqual([])
-    expect(result.candidate?.problems).toContain('Locale “de” is listed twice.')
+    expect(result.candidate?.problems).toContainEqual({ code: 'model.duplicate', message: 'Locale “de” is listed twice.' })
   })
 })
 

@@ -394,4 +394,6 @@ export interface Issue {
   params?: Msg['params']
   /** The German text, built from the same catalog. */
   message: string
+  /** The catalog key of the problem inside a Markdown issue (`markdown.componentNotClosed`): `ginko check`'s code for it. */
+  detail?: string
 }

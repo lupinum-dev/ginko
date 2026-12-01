@@ -24,6 +24,8 @@ export interface ContentError {
   message: string
   /** 1-based line in the file, when the error belongs to one (YAML, JSON and CSV parse errors, CSV rows). */
   line?: number
+  /** The kind of problem, for `ginko check`'s records: `content.<problem>`, or the catalog key of a validate() issue (`issues.required`). */
+  code: string
 }
 
 /**
@@ -52,6 +54,8 @@ export interface ReadOptions {
 export interface ReadResult {
   /** Stored-format entries per file brick, ready for buildBundle, with the state their main file states. */
   entries: Record<string, FileEntry[]>
+  /** The files of each entry by language, relative to the content directory, keyed by entry id (`pages/about`). */
+  entryFiles: Record<string, Partial<Record<Locale, string>>>
   /** Images and files referenced from frontmatter, by their path under `public/` (the stored `file` id). */
   files: Record<string, FileInfo>
   /** Images placed next to Markdown files: served URL (`/_ginko/img/<hash>.<ext>`) to absolute path. */
@@ -103,9 +107,9 @@ interface FileCx {
 /** The place of `path` for the owner: the row parents from `where`, then the rest of the path. */
 const displayOf = (where: string[], prefix: string, path: string) => [...where, path.slice(prefix.length)].join(', ')
 
-function fail(cx: FileCx, path: string, message: string) {
+function fail(cx: FileCx, code: string, path: string, message: string) {
   const display = cx.where.length > 0 ? displayOf(cx.where, cx.prefix, path) : undefined
-  cx.errors.push({ file: cx.file, path, ...(display !== undefined && display !== path ? { display } : {}), message, ...(cx.line !== undefined ? { line: cx.line } : {}) })
+  cx.errors.push({ code, file: cx.file, path, ...(display !== undefined && display !== path ? { display } : {}), message, ...(cx.line !== undefined ? { line: cx.line } : {}) })
 }
 
 /**
@@ -131,12 +135,12 @@ function splitKeys(cx: FileCx, fields: Fields, data: Record<string, unknown>): {
     if (key.startsWith('$')) {
       const known = DOLLAR_KEYS.find((k) => k === key)
       // They hold one state for all languages, so only the main-language file states them; `$outdated` is a translation's own.
-      if (known === '$outdated' && cx.isMain) fail(cx, key, '“$outdated” belongs in a translation file: it names the texts of that language that are older than the main text.')
-      else if (known && known !== '$outdated' && !cx.isMain) fail(cx, key, `“${key}” belongs in the main-language file.`)
+      if (known === '$outdated' && cx.isMain) fail(cx, 'content.outdatedInMain', key, '“$outdated” belongs in a translation file: it names the texts of that language that are older than the main text.')
+      else if (known && known !== '$outdated' && !cx.isMain) fail(cx, 'content.mainOnlyKey', key, `“${key}” belongs in the main-language file.`)
       else if (known) dollar[known] = value
-      else fail(cx, key, `“${key}” is not a key Ginko knows. Keys that start with $ are ${DOLLAR_KEYS.join(', ')}; every other key is a field of the brick.`)
+      else fail(cx, 'content.unknownDollarKey', key, `“${key}” is not a key Ginko knows. Keys that start with $ are ${DOLLAR_KEYS.join(', ')}; every other key is a field of the brick.`)
     } else if (Object.hasOwn(RENAMED, key) && !Object.hasOwn(fields, key)) {
-      fail(cx, key, `“${key}” is no field of this brick. Write ${RENAMED[key]}: keys that are no fields start with $.`)
+      fail(cx, 'content.renamedKey', key, `“${key}” is no field of this brick. Write ${RENAMED[key]}: keys that are no fields start with $.`)
     } else own[key] = value
   }
   return { fields: own, dollar }
@@ -149,7 +153,7 @@ function splitKeys(cx: FileCx, fields: Fields, data: Record<string, unknown>): {
 function publishTime(cx: FileCx, value: unknown): string | undefined {
   const match = typeof value === 'string' ? /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}):(\d{2}))?$/.exec(value) : null
   if (match && isDate(match[1]) && Number(match[2] ?? 0) < 24 && Number(match[3] ?? 0) < 60) return `${match[1]}T${match[2] ?? '00'}:${match[3] ?? '00'}`
-  fail(cx, '$publishAt', '“$publishAt” must be a day or a day and time in the site\'s time zone, such as 2026-12-01 or 2026-12-01T09:00 (no offset, no seconds).')
+  fail(cx, 'content.publishAtInvalid', '$publishAt', '“$publishAt” must be a day or a day and time in the site\'s time zone, such as 2026-12-01 or 2026-12-01T09:00 (no offset, no seconds).')
   return undefined
 }
 
@@ -157,7 +161,7 @@ function publishTime(cx: FileCx, value: unknown): string | undefined {
 function redirectPaths(cx: FileCx, value: unknown): string[] | undefined {
   const list = Array.isArray(value) ? value : [value]
   if (!list.every((p): p is string => typeof p === 'string' && p.startsWith('/') && !p.startsWith('//'))) {
-    fail(cx, '$redirectFrom', '“$redirectFrom” must be a path or a list of paths, each starting with “/”.')
+    fail(cx, 'content.redirectFromInvalid', '$redirectFrom', '“$redirectFrom” must be a path or a list of paths, each starting with “/”.')
     return undefined
   }
   return list
@@ -214,7 +218,7 @@ function yamlError(error: unknown, text: string, file: string, lineShift: number
     const slip = line === undefined ? null : /^\s*([^:\s][^:]*):\s+([^:]*:)\s/.exec(text.split('\n')[line - 1] ?? '')
     hint = slip ? ` Put text with a colon in quotes: ${slip[1]}: "${slip[2]} …"` : ' Put text with a colon in quotes.'
   }
-  return { file, message: `Invalid YAML: ${why}.${hint}`, ...(line !== undefined ? { line } : {}) }
+  return { code: 'content.invalidYaml', file, message: `Invalid YAML: ${why}.${hint}`, ...(line !== undefined ? { line } : {}) }
 }
 
 /** The raw key/value data of a YAML or JSON file; errors carry the line of the syntax error. */
@@ -225,13 +229,13 @@ function parseDataFile(text: string, ext: string, rel: string, errors: ContentEr
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
     if (ext === 'json') {
-      errors.push({ file: rel, message: `Invalid JSON: ${reason}`, line: lineAt(text, jsonErrorOffset(text, reason)) })
+      errors.push({ code: 'content.invalidJson', file: rel, message: `Invalid JSON: ${reason}`, line: lineAt(text, jsonErrorOffset(text, reason)) })
     } else {
       errors.push(yamlError(error, text, rel, 0))
     }
     return undefined
   }
-  if (!isRecord(data)) { errors.push({ file: rel, message: 'The file must hold an object with fields.' }); return undefined }
+  if (!isRecord(data)) { errors.push({ code: 'content.notAnObject', file: rel, message: 'The file must hold an object with fields.' }); return undefined }
   return data
 }
 
@@ -247,14 +251,14 @@ const isFocus = (value: unknown): value is { x: number; y: number } => isRecord(
  */
 function checkFocus(cx: FileCx, key: string, path: string, src: unknown, focus: unknown) {
   if (focus === undefined) return
-  if (!cx.isMain) return fail(cx, path, `“${key}”: focus is set in the main-language file only.`)
-  if (!isFocus(focus)) return fail(cx, path, `“${key}”: focus is { x, y }, each from 0 (left, top) to 1 (right, bottom), like { x: 0.5, y: 0.4 }.`)
+  if (!cx.isMain) return fail(cx, 'content.focusInTranslation', path, `“${key}”: focus is set in the main-language file only.`)
+  if (!isFocus(focus)) return fail(cx, 'content.focusShape', path, `“${key}”: focus is { x, y }, each from 0 (left, top) to 1 (right, bottom), like { x: 0.5, y: 0.4 }.`)
   if (typeof src !== 'string' || !cx.files[src]) return
   const seen = focusFrom.get(cx.files) ?? new Map<string, string>()
   focusFrom.set(cx.files, seen)
   const known = cx.files[src].focus
   if (known && (known.x !== focus.x || known.y !== focus.y)) {
-    return fail(cx, path, `“${key}”: ${src} has the focus { x: ${known.x}, y: ${known.y} } in ${seen.get(src)}. A file has one focus point: give every value that shows it the same one.`)
+    return fail(cx, 'content.focusDiffers', path, `“${key}”: ${src} has the focus { x: ${known.x}, y: ${known.y} } in ${seen.get(src)}. A file has one focus point: give every value that shows it the same one.`)
   }
   cx.files[src] = { ...cx.files[src], focus: { x: focus.x, y: focus.y } }
   if (!seen.has(src)) seen.set(src, cx.file)
@@ -272,7 +276,7 @@ function checkPublicFile(cx: FileCx, path: string, src: string) {
     const focus = cx.files[src]?.focus
     cx.files[src] = { url: src, name: basename(src), size, ...(image ? { width: image.width, height: image.height } : {}), ...(focus ? { focus } : {}) }
   } catch {
-    fail(cx, path, `File “${src}” is missing under public/.`)
+    fail(cx, 'content.fileMissing', path, `File “${src}” is missing under public/.`)
   }
 }
 
@@ -285,11 +289,11 @@ function convertFields(fields: Fields, data: Record<string, unknown>, cx: FileCx
   for (const [key, value] of Object.entries(data)) {
     const field = Object.hasOwn(fields, key) ? fields[key] : undefined
     const path = cx.prefix + key
-    if (!field || field.retired) { fail(cx, path, `Unknown field “${key}”.`); continue }
+    if (!field || field.retired) { fail(cx, 'content.unknownField', path, `Unknown field “${key}”.`); continue }
     // The body's field is the text of the file; any other Markdown field is a block text in the front matter (`key: |`).
-    if (field.type === 'markdown' && key === cx.bodyKey) { fail(cx, path, `“${key}” is the text of the file, not a frontmatter key.`); continue }
+    if (field.type === 'markdown' && key === cx.bodyKey) { fail(cx, 'content.bodyInFrontMatter', path, `“${key}” is the text of the file, not a frontmatter key.`); continue }
     if (!cx.isMain && !isTranslatable(field) && field.type !== 'list' && field.type !== 'rows' && field.type !== 'image') {
-      fail(cx, path, `“${key}” is set in the main-language file only.`)
+      fail(cx, 'content.mainOnlyField', path, `“${key}” is set in the main-language file only.`)
       continue
     }
     switch (field.type) {
@@ -307,15 +311,15 @@ function convertFields(fields: Fields, data: Record<string, unknown>, cx: FileCx
         if (Array.isArray(value) && value.length === 0 && !field.optional) {
           const [first, second] = field.options.map((o) => o.value)
           const example = second === undefined ? `[${first}]` : `[${first}, ${second}]`
-          fail(cx, path, `“${key}” is empty: write the values, like ${example}, or none when there are none.`)
+          fail(cx, 'content.emptyValue', path, `“${key}” is empty: write the values, like ${example}, or none when there are none.`)
           break
         }
         out[key] = value
         break
       }
       case 'image': {
-        if (!isRecord(value)) { fail(cx, path, `“${key}” needs src and alt.`); break }
-        if (!cx.isMain && value.src !== undefined) { fail(cx, path, `“${key}”: src is set in the main-language file only.`); break }
+        if (!isRecord(value)) { fail(cx, 'content.imageShape', path, `“${key}” needs src and alt.`); break }
+        if (!cx.isMain && value.src !== undefined) { fail(cx, 'content.imageSrcInTranslation', path, `“${key}”: src is set in the main-language file only.`); break }
         if (typeof value.src === 'string') checkPublicFile(cx, path, value.src)
         checkFocus(cx, key, path, value.src, value.focus)
         out[key] = { ...(cx.isMain ? { file: value.src } : {}), alt: value.alt }
@@ -325,13 +329,13 @@ function convertFields(fields: Fields, data: Record<string, unknown>, cx: FileCx
         // A list with one subfield may be written as plain values: `tags: [a, b]` = `tags: [{ name: a }, …]`.
         const only = Object.keys(field.of).length === 1 ? Object.keys(field.of)[0] : undefined
         const rows = Array.isArray(value) && only !== undefined ? value.map((row) => (isRecord(row) ? row : { [only]: row })) : value
-        if (!Array.isArray(rows) || !rows.every(isRecord)) { fail(cx, path, `“${key}” must be a list of objects.`); break }
+        if (!Array.isArray(rows) || !rows.every(isRecord)) { fail(cx, 'content.rowsShape', path, `“${key}” must be a list of objects.`); break }
         out[key] = rows.map((row, i) => convertFields(field.of, row, { ...cx, prefix: `${path}.${i}.`, where: [...cx.where, displayOf(cx.where, cx.prefix, path), `row ${i + 1}`] }))
         break
       }
       case 'rows': {
         // One object per row key: `days: { mo: { dish: … }, tu: { … } }`.
-        if (!isRecord(value) || !Object.values(value).every(isRecord)) { fail(cx, path, `“${key}” must be an object with one object per row, like mo: { … }.`); break }
+        if (!isRecord(value) || !Object.values(value).every(isRecord)) { fail(cx, 'content.rowSetShape', path, `“${key}” must be an object with one object per row, like mo: { … }.`); break }
         out[key] = Object.fromEntries(Object.entries(value).map(([row, cells]) => [row, convertFields(field.of, cells as Record<string, unknown>, { ...cx, prefix: `${path}.${row}.`, where: [...cx.where, displayOf(cx.where, cx.prefix, path), row] })]))
         break
       }
@@ -387,7 +391,7 @@ function merge(fields: Fields, views: Partial<Record<Locale, View>>, cx: MergeCx
         const count = views[locale]?.[key] === undefined ? mainRows.length : rowsOf(views[locale]?.[key]).length
         if (locale !== cx.main && count !== mainRows.length) {
           const display = displayOf(cx.where, cx.prefix, path)
-          cx.errors.push({ file: cx.rels[locale] ?? '', path, ...(display !== path ? { display } : {}), message: `“${key}” has ${count} rows here and ${mainRows.length} in content/${cx.rels[cx.main] ?? ''}. Each row translates the row at the same place in the main file; write - {} for a row with nothing to translate.` })
+          cx.errors.push({ code: 'content.rowCountDiffers', file: cx.rels[locale] ?? '', path, ...(display !== path ? { display } : {}), message: `“${key}” has ${count} rows here and ${mainRows.length} in content/${cx.rels[cx.main] ?? ''}. Each row translates the row at the same place in the main file; write - {} for a row with nothing to translate.` })
         }
       }
       out[key] = mainRows.map((_, i) => {
@@ -408,7 +412,7 @@ function merge(fields: Fields, views: Partial<Record<Locale, View>>, cx: MergeCx
         for (const row of Object.keys(rows)) {
           if (Object.hasOwn(mainRows, row)) continue
           const display = displayOf(cx.where, cx.prefix, path)
-          cx.errors.push({ file: cx.rels[locale] ?? '', path: `${path}.${row}`, ...(display !== path ? { display } : {}), message: `“${key}” has the row “${row}” here but not in content/${cx.rels[cx.main] ?? ''}. A translation translates the rows of the main file.` })
+          cx.errors.push({ code: 'content.rowNotInMain', file: cx.rels[locale] ?? '', path: `${path}.${row}`, ...(display !== path ? { display } : {}), message: `“${key}” has the row “${row}” here but not in content/${cx.rels[cx.main] ?? ''}. A translation translates the rows of the main file.` })
         }
       }
       if (mainView[key] === undefined) continue
@@ -465,6 +469,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
   const warnings: ContentError[] = []
   const notes: ContentError[] = []
   const entries: Record<string, FileEntry[]> = {}
+  const entryFiles: Record<string, Partial<Record<Locale, string>>> = {}
   // The build's day: the values the bundle holds are those of this day (D120); pages read the day they are shown on through valuesOn.
   const today = now.slice(0, 10)
   let notedAhead = false
@@ -507,23 +512,23 @@ export async function readContent(contentDir: string, publicDir: string, schema:
     const groups = new Map<string, { number?: number; rank: string; main?: Src; translations: Record<Locale, Src> }>()
     const place = (src: Src, parsed: { name: string; number?: number; locale?: string }, rank: string, line?: number) => {
       const { rel } = src
-      const report = (message: string) => errors.push({ file: rel, message, ...(line !== undefined ? { line } : {}) })
-      if (parsed.locale !== undefined && parsed.locale === main) return report(`The main language “${main}” takes no suffix in the file name.`)
+      const report = (code: string, message: string) => errors.push({ code, file: rel, message, ...(line !== undefined ? { line } : {}) })
+      if (parsed.locale !== undefined && parsed.locale === main) return report('content.mainLocaleSuffix', `The main language “${main}” takes no suffix in the file name.`)
       // The name is the same in both homes (D96): an import to the platform keeps it, so it has the shape of a slug.
       if (folder && !isEntryName(parsed.name)) {
-        return report(src.csv ? `The “slug” cell “${parsed.name}” is no entry name. ${ENTRY_NAME_RULE}` : `The file name gives the entry name “${parsed.name}”. ${ENTRY_NAME_RULE} Rename the file.`)
+        return report('content.invalidEntryName', src.csv ? `The “slug” cell “${parsed.name}” is no entry name. ${ENTRY_NAME_RULE}` : `The file name gives the entry name “${parsed.name}”. ${ENTRY_NAME_RULE} Rename the file.`)
       }
       const locale = parsed.locale === undefined ? main : schema.locales.find((l) => l === parsed.locale)
-      if (locale === undefined) return report(`Language “${parsed.locale}” is not in the site's locales.`)
+      if (locale === undefined) return report('content.unknownLocale', `Language “${parsed.locale}” is not in the site's locales.`)
       const group = groups.get(parsed.name) ?? { rank, translations: {} }
       groups.set(parsed.name, group)
       if (locale === main) {
-        if (group.main !== undefined) return report(`Entry “${relOf(parsed.name)}” is in two files: content/${group.main.rel} and content/${rel}. Keep one and delete or rename the other.`)
+        if (group.main !== undefined) return report('content.entryInTwoFiles', `Entry “${relOf(parsed.name)}” is in two files: content/${group.main.rel} and content/${rel}. Keep one and delete or rename the other.`)
         group.main = src
         group.number = parsed.number
         group.rank = rank
       } else {
-        if (group.translations[locale] !== undefined) return report(`Language “${locale}” of “${relOf(parsed.name)}” is in two files: content/${group.translations[locale]!.rel} and content/${rel}. Keep one and delete or rename the other.`)
+        if (group.translations[locale] !== undefined) return report('content.translationInTwoFiles', `Language “${locale}” of “${relOf(parsed.name)}” is in two files: content/${group.translations[locale]!.rel} and content/${rel}. Keep one and delete or rename the other.`)
         group.translations[locale] = src
       }
     }
@@ -531,18 +536,18 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       const rel = relOf(name)
       const path = join(contentDir, rel)
       if (extOf(name) === 'csv') {
-        if (!folder) { errors.push({ file: rel, message: 'CSV files work for collections only.' }); continue }
+        if (!folder) { errors.push({ code: 'content.csvNotCollection', file: rel, message: 'CSV files work for collections only.' }); continue }
         const csv = parseCsv(await readFile(path, 'utf8'))
-        if ('error' in csv) { errors.push({ file: rel, ...csv.error }); continue }
+        if ('error' in csv) { errors.push({ code: 'content.csvQuoteOpen', file: rel, ...csv.error }); continue }
         const [header, ...rows] = csv.rows
         if (header === undefined) continue
         const columns = header.cells.map((c) => c.trim())
         const slugColumn = columns.indexOf('slug')
-        if (slugColumn < 0) { errors.push({ file: rel, line: header.line, message: 'The CSV file needs a “slug” column.' }); continue }
+        if (slugColumn < 0) { errors.push({ code: 'content.csvSlugColumnMissing', file: rel, line: header.line, message: 'The CSV file needs a “slug” column.' }); continue }
         const localeColumn = columns.indexOf('locale')
         rows.forEach((row, index) => {
           const slug = (row.cells[slugColumn] ?? '').trim()
-          if (slug === '') { errors.push({ file: rel, line: row.line, message: 'The “slug” cell is empty.' }); return }
+          if (slug === '') { errors.push({ code: 'content.csvSlugEmpty', file: rel, line: row.line, message: 'The “slug” cell is empty.' }); return }
           const locale = localeColumn < 0 ? '' : (row.cells[localeColumn] ?? '').trim()
           place({ rel, path, name: slug, csv: { columns, row } }, { name: slug, locale: locale || undefined }, `${name}\u0000${String(index).padStart(8, '0')}`, row.line)
         })
@@ -570,7 +575,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
     const periodOwner = new Map<string, string>()
     for (const [name, group] of sorted) {
       if (group.main === undefined) {
-        for (const src of Object.values(group.translations)) errors.push({ file: src.rel, message: `“${src.rel}” has no main-language file.`, ...(src.csv ? { line: src.csv.row.line } : {}) })
+        for (const src of Object.values(group.translations)) errors.push({ code: 'content.translationWithoutMain', file: src.rel, message: `“${src.rel}” has no main-language file.`, ...(src.csv ? { line: src.csv.row.line } : {}) })
         continue
       }
       const id = folder ? entryId(key, name) : key
@@ -584,6 +589,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       // The parsed body per locale; it replaces the body text once validate() has checked the text.
       const trees: Partial<Record<Locale, MarkdownTree>> = { [main]: mainView.tree }
       const rels: Record<Locale, string> = { [main]: mainRel }
+      entryFiles[id] = rels
       const lines: Partial<Record<Locale, number>> = { [main]: group.main.csv?.row.line }
       // The file line where each locale's body text starts, so a problem at a line of the text points into the file.
       const bodyLines: Partial<Record<Locale, number>> = { [main]: mainView.bodyLine }
@@ -611,7 +617,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
         for (const written of paths) {
           const path = printPathOf(brick.fields, data, written)
           if (path !== undefined && prints[path]?.[locale] !== undefined) marks.push({ path, locale })
-          else mergeErrors.push({ file: rels[locale] ?? mainRel, path: '$outdated', message: `“$outdated” names “${written}”, which is no translated text of this file.` })
+          else mergeErrors.push({ code: 'content.outdatedUnknownText', file: rels[locale] ?? mainRel, path: '$outdated', message: `“$outdated” names “${written}”, which is no translated text of this file.` })
         }
       }
       if (mergeErrors.length > 0) { errors.push(...mergeErrors); continue }
@@ -634,6 +640,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
             ...(display !== issue.path ? { display } : {}),
             message: filesMessage(issue.key, params, where, { currency: schema.currency, refs, idExamples }),
             ...(line !== undefined ? { line } : {}),
+            code: issue.detail ?? issue.key,
           })
         }
         continue
@@ -648,7 +655,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
         const issues = changeErrors.length ? [] : await changeIssues(schema, key, data as Record<string, Json>, stored, { refs })
         for (const issue of issues) {
           const path = issue.path.startsWith('$changes') ? issue.path : `$changes.${issue.change}.set.${issue.path}`
-          changeErrors.push({ file: mainRel, path, message: coreMessage('en', issue.key, issue.params), ...(cx.line !== undefined ? { line: cx.line } : {}) })
+          changeErrors.push({ file: mainRel, path, message: coreMessage('en', issue.key, issue.params), ...(cx.line !== undefined ? { line: cx.line } : {}), code: issue.key })
         }
         if (changeErrors.length) { errors.push(...changeErrors); continue }
         changes = stored as Change[]
@@ -675,14 +682,14 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       }
       const clash = taken.find((t) => slugOwner.has(t.key))
       if (clash) {
-        errors.push({ file: rels[clash.locale] ?? mainRel, path: slugKey, message: `Slug “${clash.slug}” is already taken by “${slugOwner.get(clash.key)}”.` })
+        errors.push({ code: 'content.slugTaken', file: rels[clash.locale] ?? mainRel, path: slugKey, message: `Slug “${clash.slug}” is already taken by “${slugOwner.get(clash.key)}”.` })
         continue
       }
       // validate refused a start that is no first day of a period, so every entry here has its period.
       const period = repeats ? entryPeriod(repeats, schema.week, data) : undefined
       const periodTaken = period && periodOwner.get(period.start)
       if (repeats && period && periodTaken) {
-        errors.push({ file: mainRel, path: repeats.start, message: `For the week from ${period.start} to ${period.end} there is already an entry (${periodTaken}).` })
+        errors.push({ code: 'content.periodTaken', file: mainRel, path: repeats.start, message: `For the week from ${period.start} to ${period.end} there is already an entry (${periodTaken}).` })
         continue
       }
 
@@ -705,7 +712,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       const urls = brick.kind === 'collection' ? routeUrls(schema, brick, entry) : {}
       const urlClash = urlClashes([...urlOwners, { id, urls }]).find((c) => c.second === id)
       if (urlClash) {
-        errors.push({ file: rels[urlClash.locale] ?? mainRel, path: slugKey, message: `URL “${urlClash.url}” is already taken by “${urlClash.first}”.` })
+        errors.push({ code: 'content.urlTaken', file: rels[urlClash.locale] ?? mainRel, path: slugKey, message: `URL “${urlClash.url}” is already taken by “${urlClash.first}”.` })
         continue
       }
       urlOwners.push({ id, urls })
@@ -738,7 +745,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
         // A file's Markdown is built into a tree with the entry, also inside list rows; a text in a change has no such
         // step (D122), and no export rewrites the images it shows.
         const markdown = (name: string) => live(name) && hasMarkdown(brick.fields[name]!)
-        for (const name of Object.keys(set).filter(markdown)) fail(cx, `${prefix}${name}`, `“${name}” ${brick.fields[name]!.type === 'markdown' ? 'is' : 'holds'} a Markdown text, and a Markdown text cannot be in a change in a file. Change the text in the file on its day.`)
+        for (const name of Object.keys(set).filter(markdown)) fail(cx, 'content.markdownInChange', `${prefix}${name}`, `“${name}” ${brick.fields[name]!.type === 'markdown' ? 'is' : 'holds'} a Markdown text, and a Markdown text cannot be in a change in a file. Change the text in the file on its day.`)
         const written = Object.fromEntries(Object.entries(set).filter(([name, value]) => value !== null && live(name) && !markdown(name)))
         const view = convertFields(brick.fields, written, { ...cx, prefix })
         const subset = Object.fromEntries(Object.keys(view).map((name) => [name, brick.fields[name]!]))
@@ -757,20 +764,20 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       const at = line !== undefined ? { line } : {}
       changes.forEach((change, i) => {
         if (change.from > today) {
-          if (!notedAhead) notes.push({ file, path: `$changes.${i}`, message: `A change from ${change.from} is still to come: a page shows the fields its brick names in timeline.public on that day without a build; other fields change with the first build on or after it. A host's HTML cache can hold the old page until it is rebuilt or revalidated.`, ...at })
+          if (!notedAhead) notes.push({ code: 'content.changeToCome', file, path: `$changes.${i}`, message: `A change from ${change.from} is still to come: a page shows the fields its brick names in timeline.public on that day without a build; other fields change with the first build on or after it. A host's HTML cache can hold the old page until it is rebuilt or revalidated.`, ...at })
           notedAhead = true
           return
         }
         if (isException(change)) {
           // A yearly change comes back: it never ends for good (slice 4).
-          if (!change.yearly && change.until < today) warnings.push({ file, path: `$changes.${i}`, message: `This change ended on ${change.until} and changes nothing any more: it can be deleted.`, ...at })
+          if (!change.yearly && change.until < today) warnings.push({ code: 'content.changeEnded', file, path: `$changes.${i}`, message: `This change ended on ${change.until} and changes nothing any more: it can be deleted.`, ...at })
           return
         }
         const set = isRecord(written[i]?.set) ? written[i]!.set as Record<string, unknown> : {}
         for (const field of Object.keys(change.set)) {
           // A change that clears the field asks for it to go, not for `null` to be written into it.
           const step = change.set[field] === null ? `remove “${field}” from the entry` : `write ${JSON.stringify(set[field])} into “${field}”`
-          warnings.push({ file, path: `$changes.${i}.set.${field}`, message: `The day of this change (${change.from}) has come: ${step} and remove the change. While it stays, it wins over the field.`, ...at })
+          warnings.push({ code: 'content.changeDayCome', file, path: `$changes.${i}.set.${field}`, message: `The day of this change (${change.from}) has come: ${step} and remove the change. While it stays, it wins over the field.`, ...at })
         }
       })
     }
@@ -784,10 +791,10 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       const name = brick.kind === 'collection' ? brick.publishedOn : undefined
       const day = name === undefined ? undefined : fields[name]
       if (name === undefined || !isDate(day)) return
-      const note = (message: string) => notes.push({ file: src.rel, path: name, message, ...(src.csv ? { line: src.csv.row.line } : {}) })
-      if (publishAt !== undefined && day < publishAt.slice(0, 10)) note(`“${name}” (publishedOn) is ${day}, before the day of $publishAt (${publishAt.slice(0, 10)}): the entry shows a day before it goes online.`)
+      const note = (code: string, message: string) => notes.push({ code, file: src.rel, path: name, message, ...(src.csv ? { line: src.csv.row.line } : {}) })
+      if (publishAt !== undefined && day < publishAt.slice(0, 10)) note('content.publishedOnBeforePublishAt', `“${name}” (publishedOn) is ${day}, before the day of $publishAt (${publishAt.slice(0, 10)}): the entry shows a day before it goes online.`)
       // A draft (read with drafts on) is not online, whatever its date says.
-      else if (publishAt === undefined && !draft && day > now.slice(0, 10)) note(`“${name}” (publishedOn) is ${day}, after today, and the entry has no $publishAt: it is online now. Add \`$publishAt: ${day}\` to hold it back until that day.`)
+      else if (publishAt === undefined && !draft && day > now.slice(0, 10)) note('content.publishedOnInFuture', `“${name}” (publishedOn) is ${day}, after today, and the entry has no $publishAt: it is online now. Add \`$publishAt: ${day}\` to hold it back until that day.`)
     }
 
     /**
@@ -813,7 +820,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
           // A `$` column is not a field: its cell is kept as written for splitKeys (`$draft` takes `true`).
           if (column.startsWith('$')) { data[column] = column === '$draft' && cell === 'true' ? true : cell; return }
           const result = cellValue(brick.fields, column, cell)
-          if ('error' in result) fail(cx, column, result.error)
+          if ('error' in result) fail(cx, result.code, column, result.error)
           else data[column] = result.value
         })
       } else {
@@ -828,9 +835,9 @@ export async function readContent(contentDir: string, publicDir: string, schema:
             errors.push(yamlError(error, text, rel, 1))
             return undefined
           }
-          for (const problem of parsed.previewProblems) fail(cx, markdownKey ?? 'body', `In a \`\`\`md preview fence: ${coreMessage('en', problem.key, problem.params)}`)
+          for (const problem of parsed.previewProblems) fail(cx, problem.key, markdownKey ?? 'body', `In a \`\`\`md preview fence: ${coreMessage('en', problem.key, problem.params)}`)
           data = parsed.frontmatter
-          const imageCx = { contentDir, publicDir, file: rel, images, renames: new Map<string, string>(), imageProps, sized, fail: (message: string) => fileErrors.push({ file: rel, message }) }
+          const imageCx = { contentDir, publicDir, file: rel, images, renames: new Map<string, string>(), imageProps, sized, fail: (code: string, message: string) => fileErrors.push({ code, file: rel, message }) }
           rewriteImages(parsed.value.nodes, imageCx)
           rewriteImages(parsed.value.summary, imageCx)
           // The blank line between the front matter and the text belongs to the file, not to the text: the stored text
@@ -848,18 +855,18 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       // A Markdown field beside the body is no part of the file's text, so an image path relative to the file finds nothing.
       for (const [name, field] of Object.entries(brick.fields)) {
         if (field.type !== 'markdown' || name === markdownKey || typeof data[name] !== 'string') continue
-        for (const path of relativeImages(data[name])) fail(cx, name, `“${name}” names the image “${path}” by a path relative to the file. An image beside the file works in the text of the file; in this field, write its path from / under public/, like /images/${path.split('/').pop()}.`)
+        for (const path of relativeImages(data[name])) fail(cx, 'content.relativeImage', name, `“${name}” names the image “${path}” by a path relative to the file. An image beside the file works in the text of the file; in this field, write its path from / under public/, like /images/${path.split('/').pop()}.`)
       }
       const { fields, dollar } = splitKeys(cx, brick.fields, data)
       // A CSV cell holds one value; a list of changes needs a file of its own.
-      if (src.csv && dollar.$changes !== undefined) fail(cx, '$changes', '“$changes” is a list of changes, which a CSV cell cannot hold. Write the entry as a YAML, JSON or Markdown file.')
+      if (src.csv && dollar.$changes !== undefined) fail(cx, 'content.changesInCsv', '$changes', '“$changes” is a list of changes, which a CSV cell cannot hold. Write the entry as a YAML, JSON or Markdown file.')
       const redirects = dollar.$redirectFrom === undefined ? undefined : redirectPaths(cx, dollar.$redirectFrom)
-      if (dollar.$draft !== undefined && dollar.$draft !== true) fail(cx, '$draft', '“$draft” takes only true. Leave it out for an entry that is online.')
+      if (dollar.$draft !== undefined && dollar.$draft !== true) fail(cx, 'content.draftNotTrue', '$draft', '“$draft” takes only true. Leave it out for an entry that is online.')
       const draft = dollar.$draft === true
       const outdated = dollar.$outdated === undefined ? undefined : Array.isArray(dollar.$outdated) ? dollar.$outdated : [dollar.$outdated]
-      if (outdated && !outdated.every((path): path is string => typeof path === 'string')) fail(cx, '$outdated', '“$outdated” must be a list of the fields whose text here is older than the main text, like [title, items.2.text].')
+      if (outdated && !outdated.every((path): path is string => typeof path === 'string')) fail(cx, 'content.outdatedShape', '$outdated', '“$outdated” must be a list of the fields whose text here is older than the main text, like [title, items.2.text].')
       const publishAt = dollar.$publishAt === undefined ? undefined : publishTime(cx, dollar.$publishAt)
-      if (draft && dollar.$publishAt !== undefined) fail(cx, '$publishAt', '“$draft” and “$publishAt” together: a draft with a time is `$publishAt` alone. Remove `$draft: true`.')
+      if (draft && dollar.$publishAt !== undefined) fail(cx, 'content.draftWithPublishAt', '$publishAt', '“$draft” and “$publishAt” together: a draft with a time is `$publishAt` alone. Remove `$draft: true`.')
       if (draft && !drafts && fileErrors.length === 0) return 'draft'
       // Before its `$publishAt` an entry is treated as a draft (shown only when drafts are), but it is checked in full
       // like an online entry: it goes online at a later build nobody watches, so a broken one fails the build now.
@@ -867,10 +874,10 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       const view = convertFields(brick.fields, fields, cx)
       const hasBody = parsed !== undefined && parsed.value.nodes.length > 0
       if (parsed === undefined && markdownKey !== undefined) {
-        fail(cx, markdownKey, `“${markdownKey}” is a markdown field: it is the text of a .md file, and ${ext === 'csv' ? 'CSV' : ext.toUpperCase()} files have no text.`)
+        fail(cx, 'content.markdownInDataFile', markdownKey, `“${markdownKey}” is a markdown field: it is the text of a .md file, and ${ext === 'csv' ? 'CSV' : ext.toUpperCase()} files have no text.`)
       }
       if (parsed !== undefined && markdownKey !== undefined && hasBody) view[markdownKey] = parsed.body
-      if (markdownKey === undefined && hasBody) fail(cx, 'body', `The text fits no field of “${key}”: the brick states no \`body\` (the markdown field the text of a file fills).`)
+      if (markdownKey === undefined && hasBody) fail(cx, 'content.bodyWithoutField', 'body', `The text fits no field of “${key}”: the brick states no \`body\` (the markdown field the text of a file fills).`)
       // The slug defaults to the entry's name: the file name without its number (CONTENT.md "Slug"), for CSV the `slug` cell.
       // A translation without its own slug takes the main one, as on the platform (`routeUrls`).
       if (isMain && slugKey !== undefined && view[slugKey] === undefined) view[slugKey] = src.name
@@ -878,7 +885,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       if (isMain && fileErrors.length === 0) notePublishedOn(src, fields, publishAt, draft)
       // File content changes only with a build: a time still to come needs a build on that day (spec 5.5, rule 10).
       if (isMain && fileErrors.length === 0 && publishAt !== undefined && publishAt > now) {
-        notes.push({ file: src.rel, path: '$publishAt', message: `“$publishAt” is ${publishAt}, still to come: the entry goes online at the first build after that time. Build the site on that day, for example with a daily build.`, ...(src.csv ? { line: src.csv.row.line } : {}) })
+        notes.push({ code: 'content.publishAtToCome', file: src.rel, path: '$publishAt', message: `“$publishAt” is ${publishAt}, still to come: the entry goes online at the first build after that time. Build the site on that day, for example with a daily build.`, ...(src.csv ? { line: src.csv.row.line } : {}) })
       }
       return fileErrors.length > 0 ? undefined : { view, tree: markdownKey !== undefined && hasBody ? parsed!.value : undefined, bodyLine, redirectFrom: redirects, planned: planned ? true : undefined, ...(dollar.$changes !== undefined ? { changes: dollar.$changes } : {}), ...(draft ? { draft: true as const } : {}), ...(publishAt !== undefined ? { publishAt } : {}), ...(outdated ? { outdated: outdated as string[] } : {}) }
     }
@@ -905,11 +912,11 @@ export async function readContent(contentDir: string, publicDir: string, schema:
     const repeats = brick.repeats
     const running = runningPeriod(repeats, schema.week, today)
     if (!(entries[key] ?? []).some((entry) => entryPeriod(repeats, schema.week, entry.data)?.start === running.start)) {
-      warnings.push({ file: key, path: repeats.start, message: `The week from ${running.start} to ${running.end} has no entry yet.` })
+      warnings.push({ code: 'content.periodMissing', file: key, path: repeats.start, message: `The week from ${running.start} to ${running.end} has no entry yet.` })
     }
   }
 
-  return { entries, files, images, errors, warnings, notes }
+  return { entries, entryFiles, files, images, errors, warnings, notes }
 }
 
 /** A field's label in every language: a plain label is its own only text. */

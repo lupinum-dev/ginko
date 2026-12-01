@@ -23,6 +23,7 @@ import { dropTrees, putTrees } from './lib/trees'
 import { datedOf, insertWaiting } from './lib/dated'
 import { periodParams } from './lib/periods'
 import { BUDGET, same, sizeText, syncEntryRefs, uploadIdsOf } from './lib/write'
+import { countWaiting, waitingBytes } from './lib/waiting'
 import { stopReason } from './schema'
 
 function localOnly() {
@@ -89,11 +90,15 @@ export const reset = internalMutation({
     // Each table through an index that starts with the site, so the reset reads only this site's rows: a full scan
     // would also read other sites and conflict with any write to them (an import running at the same time).
     const id = site._id
+    const waiting = [
+      ...(await ctx.db.query('pendingChanges').withIndex('by_site', (q) => q.eq('site', id)).collect()),
+      ...(await ctx.db.query('datedChanges').withIndex('by_site_brick', (q) => q.eq('site', id)).collect()),
+    ]
+    await countWaiting(ctx, id, -waiting.reduce((sum, row) => sum + waitingBytes(row), 0))
     const rows = [
       ...(await ctx.db.query('entries').withIndex('by_site_deleted', (q) => q.eq('site', id)).collect()),
       ...(await ctx.db.query('entryTrees').withIndex('by_site', (q) => q.eq('site', id)).collect()),
-      ...(await ctx.db.query('pendingChanges').withIndex('by_site', (q) => q.eq('site', id)).collect()),
-      ...(await ctx.db.query('datedChanges').withIndex('by_site_brick', (q) => q.eq('site', id)).collect()),
+      ...waiting,
       ...(await ctx.db.query('slugs').withIndex('by_key', (q) => q.eq('site', id)).collect()),
       ...(await ctx.db.query('fileRefs').withIndex('by_site_holder', (q) => q.eq('site', id)).collect()),
       ...(await ctx.db.query('changes').withIndex('by_site_at', (q) => q.eq('site', id)).collect()),
@@ -174,11 +179,13 @@ export const importClear = internalMutation({
     for await (const row of ctx.db.query('pendingChanges').withIndex('by_site', (q) => q.eq('site', site._id))) {
       if (full()) return { done: false }
       await dropRefs('pending', row.entry)
+      await countWaiting(ctx, site._id, -waitingBytes(row))
       await drop(row)
     }
     for await (const row of ctx.db.query('datedChanges').withIndex('by_site_brick', (q) => q.eq('site', site._id))) {
       if (full()) return { done: false }
       await dropRefs('dated', row._id)
+      await countWaiting(ctx, site._id, -waitingBytes(row))
       await drop(row)
     }
     for await (const entry of ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id))) {
@@ -480,6 +487,9 @@ export const importExport = internalMutation({
     if (trashAfter > BUDGET.trashBytes) problems.push({ code: 'TOO_LARGE', key: 'errors.importTrashTooLarge', params: { used: sizeText(trashAfter), limit: sizeText(BUDGET.trashBytes) } })
     // The bundle reads every live entry's trees: past the hidden guard, every public page would fail.
     if ((site.treeBytes ?? 0) + treeBytes > BUDGET.treeBytes) problems.push({ code: 'TOO_LARGE', key: 'errors.entryTooComplex', params: {} })
+    // What waits beside the entries has its own cap (D179): each waiting change counts as a save would count it.
+    const waiting = rows.reduce((sum, { changes }) => sum + changes.reduce((part, change) => part + waitingBytes({ fields: change.set }), 0), 0)
+    if (waiting > 0 && (site.waitingBytes ?? 0) + waiting > BUDGET.waitingBytes) problems.push({ code: 'TOO_LARGE', key: 'errors.tooManyWaiting', params: {} })
     const first = problems[0]
     if (first) fail(first.code, first.key, first.params, { problems: problems.map((p) => ({ ...p, message: t(DEFAULT_LOCALE, p.key, p.params) })) })
 
@@ -587,7 +597,10 @@ export const importRefs = internalMutation({
       // The entry references in its dated changes name exported IDs too.
       for (const dated of await datedOf(ctx, entry._id)) {
         const fields = mapMarkdownTexts(def.fields, remapEntryRefs(def.fields, dated.fields as Data, ids), (text) => rewriteEntryLinks(text, ids)) as Data
-        if (!same(fields, dated.fields)) await ctx.db.patch(dated._id, { fields })
+        if (!same(fields, dated.fields)) {
+          await ctx.db.patch(dated._id, { fields })
+          await countWaiting(ctx, site._id, waitingBytes({ fields, prints: dated.prints }) - waitingBytes(dated))
+        }
       }
       const refs = remapEntryRefs(def.fields, entry.data as Data, ids)
       const data = mapMarkdownTexts(def.fields, refs, (text) => rewriteEntryLinks(text, ids)) as Data

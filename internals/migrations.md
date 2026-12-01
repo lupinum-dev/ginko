@@ -290,6 +290,26 @@ Rules for a new migration:
 - **Removal condition:** the next major version, with step 2.
 - **Tracking issue:** none yet.
 
+## What waits gets its own counter (`2026-12-01-recount-waiting`, D179)
+
+- **Why:** `sites.waitingBytes` counts the bytes of every dated change (waiting and stopped) and every unpublished
+  change of a site, capped by `SITE_BUDGET.waitingBytes`. Sites written before have no counter.
+- **Introduced:** 1 December 2026 (checkpoint 5, S3 f).
+- **Compatibility code:**
+  - `convex/schema.ts`: `sites.waitingBytes` is optional.
+  - `?? 0` on `waitingBytes` in `convex/lib/waiting.ts` (`countWaiting`, `checkWaiting`).
+  - `convex/sites.ts` `recountWaiting` (handler `recountWaitingHandler` in `lib/waiting.ts`): sets each site's counter
+    to the sum over its rows, one site per page; it sets, never adds, so a second run is safe.
+- **Dependents:** every deployment with dated or unpublished changes from before the introduction date (hosted
+  production: 2 unpublished, 0 dated on 1 December 2026). Until the migration ran there, the counter starts at 0 and
+  counts only the writes since, so the cap is looser, never stricter.
+- **Steps:**
+  1. Deploy this code; the list runs `2026-12-01-recount-waiting`.
+  2. Contract step (next major): make `sites.waitingBytes` required, delete the `?? 0`, give the site rows that tests
+     insert directly (`packages/ginko-server/test/setup.ts` and others) `waitingBytes: 0`, and remove the step.
+- **Removal condition:** the next major version, with step 2.
+- **Tracking issue:** none yet.
+
 ## Open add requests from before A2b (request kind `create`, D157)
 
 - **Why:** an add that waits for a yes is now a draft plus a publish request. Requests of the kind `create` (no entry;

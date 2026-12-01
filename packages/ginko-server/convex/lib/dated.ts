@@ -14,8 +14,23 @@ import type { Recorded } from './history'
 import { underRoot } from './pending'
 import { needsProposal } from './policy'
 import { BUDGET, checkNewFiles, checkNewLinks, lookupsFor, overBudget, same as sameValue, syncFileRefs, uploadIdsOf } from './write'
+import { checkWaiting, countWaiting, waitingBytes } from './waiting'
 
 export type Dated = Doc<'datedChanges'>
+
+/** Stopped changes an entry keeps: a sixth stop deletes the oldest (S3 f), so stopped rows cannot pile up unbounded. */
+export const STOPPED_KEPT = 5
+
+/**
+ * After change `just` of the entry stopped: when the entry now has more than `STOPPED_KEPT` stopped changes, the oldest
+ * of the others go (by the day they stopped). Nothing else deletes a stopped change by itself (a person cancels, moves
+ * or saves it again); the history line and the mail of each stop stay.
+ */
+export async function trimStopped(ctx: MutationCtx, entry: Id<'entries'>, just: Id<'datedChanges'>) {
+  const stopped = (await datedOf(ctx, entry)).filter((r) => r.stopped)
+  const older = stopped.filter((r) => r._id !== just).sort((a, b) => a.stopped!.at - b.stopped!.at || a._creationTime - b._creationTime)
+  for (const row of older.slice(0, Math.max(0, stopped.length - STOPPED_KEPT))) await dropDated(ctx, row)
+}
 
 /** The entry's dated changes, waiting and stopped, in the order of their days. */
 export function datedOf(ctx: QueryCtx, entry: Id<'entries'>): Promise<Dated[]> {
@@ -288,7 +303,9 @@ export async function insertWaiting(ctx: MutationCtx, schema: Schema, entry: Pic
         ...(change.yearly ? { yearly: change.yearly } : {}), ...(change.name !== undefined ? { name: change.name } : {}), fields: change.set, prints: {},
         revs: Object.fromEntries(Object.keys(change.set).map((root) => [root, entry.rev])), at: Date.now(), ...(holds ? { holds: Date.now() } : {}), ...(stopped ? { stopped } : {}),
       })
+      await countWaiting(ctx, entry.site, waitingBytes({ fields: change.set }))
       if (!stopped) await ctx.db.patch(dated, { job: await scheduleRun(ctx, schema, dated, change, holds) })
+      else await trimStopped(ctx, entry._id, dated)
       await syncDatedRefs(ctx, schema, { _id: dated, site: entry.site, brick: entry.brick, fields: change.set })
       continue
     }
@@ -298,6 +315,7 @@ export async function insertWaiting(ctx: MutationCtx, schema: Schema, entry: Pic
       const fields = { ...Object.fromEntries(added.map((root) => [root, change.set[root]!])), ...(same.fields as Record<string, Json>) }
       // Fields joined into a waiting row come from someone other than its `by` (H2).
       await ctx.db.patch(same._id, { fields, revs: { ...Object.fromEntries(added.map((root) => [root, entry.rev])), ...same.revs }, ...(added.length && !same.stopped ? { shared: true as const } : {}) })
+      await countWaiting(ctx, entry.site, waitingBytes({ fields, prints: same.prints }) - waitingBytes(same))
       await syncDatedRefs(ctx, schema, { _id: same._id, site: entry.site, brick: entry.brick, fields })
       continue
     }
@@ -305,6 +323,7 @@ export async function insertWaiting(ctx: MutationCtx, schema: Schema, entry: Pic
       site: entry.site, entry: entry._id, brick: entry.brick, from: change.from, fields: change.set, prints: {},
       revs: Object.fromEntries(Object.keys(change.set).map((root) => [root, entry.rev])), at: Date.now(),
     })
+    await countWaiting(ctx, entry.site, waitingBytes({ fields: change.set }))
     await ctx.db.patch(dated, { job: await ctx.scheduler.runAt(dayStart(change.from, schema.timeZone), internal.datedChanges.applyDue, { change: dated, from: change.from }) })
     await syncDatedRefs(ctx, schema, { _id: dated, site: entry.site, brick: entry.brick, fields: change.set })
   }
@@ -329,6 +348,10 @@ export function scheduleRun(ctx: MutationCtx, schema: Schema, id: Id<'datedChang
 export async function dropDated(ctx: MutationCtx, row: Dated, running = false) {
   if (row.job && !running) await ctx.scheduler.cancel(row.job)
   await syncFileRefs(ctx, row.site, 'dated', row._id, new Set())
+  // The stored row: a caller may hold a copy from before a patch in the same mutation.
+  const stored = await ctx.db.get(row._id)
+  if (!stored) return
+  await countWaiting(ctx, row.site, -waitingBytes(stored))
   await ctx.db.delete(row._id)
 }
 
@@ -383,7 +406,7 @@ export const baseRows = (rows: readonly Dated[], until: string | undefined) => (
  * starts may not set one of its fields (`startTie`, `errors.datedSameStart`, naming the end of that other time). With
  * `yearly` it comes back every year (slice 4), `name` labels it.
  */
-export async function planDated(ctx: QueryCtx, site: Doc<'sites'>, entry: Doc<'entries'>, from: string, set: Record<string, Json>, rows: readonly Dated[], opts: { until?: string; same?: Dated; yearly?: true; name?: string } = {}): Promise<DatedPlan> {
+export async function planDated(ctx: QueryCtx, site: Doc<'sites'>, entry: Doc<'entries'>, from: string, set: Record<string, Json>, rows: readonly Dated[], opts: { until?: string; same?: Dated; yearly?: true; name?: string; freed?: number } = {}): Promise<DatedPlan>{
   const schema = site.schema as Schema
   const brick = schema.bricks[entry.brick]!
   const { until, yearly, name } = opts
@@ -430,6 +453,8 @@ export async function planDated(ctx: QueryCtx, site: Doc<'sites'>, entry: Doc<'e
   if (!fitsBudget(bytes, entry.bytes, BUDGET.entryBytes)) fail('TOO_LARGE', 'errors.entryTooLarge', overBudget(bytes, BUDGET.entryBytes))
   // A new day, or a stopped change that starts waiting again (H2).
   if ((!same || same.stopped) && others.filter((r) => !r.stopped).length >= MAX_DATED) fail('TOO_LARGE', 'errors.tooManyDated', { max: MAX_DATED })
+  // The site's waiting bytes: the row of that day replaces `same`, and a move frees the row it moves (`freed`).
+  await checkWaiting(ctx, site._id, waitingBytes(same) + (opts.freed ?? 0), waitingBytes({ fields, prints }))
   return plan
 }
 
@@ -473,7 +498,9 @@ export async function writeDated(ctx: MutationCtx, actor: Actor, entry: Doc<'ent
       const keepsOld = Object.keys(plan.same.fields).some((root) => !plan.roots.includes(root) && Object.hasOwn(plan.fields, root))
       const mark = !keepsOld ? { shared: undefined } : plan.same.by !== actor.user.id ? { shared: true as const } : {}
       // The save says yearly and the name anew: one it leaves out goes.
+      const was = waitingBytes(await ctx.db.get(id))
       await ctx.db.patch(id, { yearly: undefined, name: undefined, ...row, from: plan.from, stopped: undefined, ...mark })
+      await countWaiting(ctx, site._id, waitingBytes(row) - was)
       // New days move its run (a waiting exception moved, the end of a holding one, yearly switched); a restarted
       // (stopped) row gets its run again.
       if (!plan.same.job || plan.same.from !== plan.from || plan.same.until !== plan.until || plan.same.yearly !== plan.yearly || (holding !== undefined && plan.same.holds === undefined)) {
@@ -482,6 +509,7 @@ export async function writeDated(ctx: MutationCtx, actor: Actor, entry: Doc<'ent
       }
     } else {
       id = await ctx.db.insert('datedChanges', { site: site._id, entry: entry._id, brick: entry.brick, from: plan.from, ...row })
+      await countWaiting(ctx, site._id, waitingBytes(row))
       await ctx.db.patch(id, { job: await scheduleRun(ctx, schema, id, change, holding !== undefined) })
     }
     await syncDatedRefs(ctx, schema, { _id: id, site: site._id, brick: entry.brick, fields: plan.fields })

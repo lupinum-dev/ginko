@@ -107,7 +107,7 @@ describe('without linkCheck.external', () => {
     for (const links of [undefined, { external: 'off' }, { broken: 'error' }]) {
       const { fn, calls } = fake({ 'HEAD https://dead.example/': 404 })
       const lines: string[] = []
-      expect(await checkFileLinks({ ...site(links), log: (l) => lines.push(l), fetch: fn })).toBe(true)
+      expect(await checkFileLinks({ ...site(links), log: (l) => lines.push(l), fetch: fn, problems: [] })).toBe(true)
       expect(calls).toEqual([])
       expect(lines).toEqual([])
     }
@@ -116,7 +116,7 @@ describe('without linkCheck.external', () => {
   it('`ginko check` fails on a dead link when the option is `error`', async () => {
     const { fn } = fake({ 'HEAD https://dead.example/': 404 })
     const lines: string[] = []
-    expect(await checkFileLinks({ ...site({ external: 'error' }), log: (l) => lines.push(l), fetch: fn })).toBe(false)
+    expect(await checkFileLinks({ ...site({ external: 'error' }), log: (l) => lines.push(l), fetch: fn, problems: [] })).toBe(false)
     expect(lines).toEqual(['[ginko] external links: 1 checked, 0 from cache, 1 broken', 'content/docs/a: External link https://dead.example/ is broken (404).'])
   })
 })

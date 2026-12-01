@@ -1,6 +1,6 @@
 // Dated changes on the platform (D125–D128): `entries.save` and `entries.publish` with `from`, the run on the day
 // (`datedChanges.applyDue`), a change that stops, moving and cancelling, removal, the bundle's `upcoming` and the export.
-import { factComponent, SITE_BUDGET as BUDGET, type Schema } from '@lupinum/ginko/internal'
+import { entryBytes, factComponent, SITE_BUDGET as BUDGET, type Schema } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
@@ -819,5 +819,102 @@ describe('a price fact changed for a later day', () => {
     const [change] = await s.dated(contact)
     await s.t.run((ctx) => ctx.db.patch(change!._id, { stopped: { at: DAY1, reason: { code: 'invalid', fields: ['price'] } }, job: undefined }))
     expect((await fact()).next).toBeUndefined()
+  })
+})
+
+// S3 f: what waits beside the entries (dated and unpublished changes) is counted in `sites.waitingBytes` and capped
+// (SITE_BUDGET.waitingBytes), so every read of all of it stays inside Convex's limits.
+describe('waiting bytes', () => {
+  const counter = async (s: Awaited<ReturnType<typeof datedSetup>>) => (await s.t.run((ctx) => ctx.db.get(s.site)))!.waitingBytes ?? 0
+  /** The sum the counter must hold, read from the rows themselves. */
+  const rowSum = (s: Awaited<ReturnType<typeof datedSetup>>) => s.t.run(async (ctx) => {
+    const rows = [
+      ...await ctx.db.query('pendingChanges').withIndex('by_site', (q) => q.eq('site', s.site)).collect(),
+      ...await ctx.db.query('datedChanges').withIndex('by_site_brick', (q) => q.eq('site', s.site)).collect(),
+    ]
+    return rows.reduce((sum, row) => sum + entryBytes(row.fields, row.prints), 0)
+  })
+
+  // Wrong behaviour caught: a write path changes a dated or unpublished row without moving the counter, so the cap
+  // refuses too early or lets the rows pass Convex's read limit.
+  it('the counter equals the bytes of the rows after plan, move, stop, re-plan, publish, discard and remove', async () => {
+    const s = await datedSetup()
+    const steps: [string, number, number][] = []
+    const check = async (step: string) => steps.push([step, await counter(s), await rowSum(s)])
+    await s.plan(1450)
+    await s.plan(1500, '2026-10-20', { baseRev: (await s.row(s.saibling))!.rev })
+    await check('plan')
+    const [first, second] = await s.dated(s.saibling)
+    await s.as.owner.mutation(api.datedChanges.setDay, { site: 'restaurant', opId: opId(), change: second!._id, from: '2026-10-22' })
+    await check('move')
+    // A value the run refuses, of the same length, so the counter stays right without a write path. (The sessions last
+    // 24 hours, so the run is the one of the first day.)
+    await s.t.run((ctx) => ctx.db.patch(first!._id, { fields: { price: { amount: -145 } } }))
+    await s.advanceTo(DAY1 + 1000)
+    expect((await s.dated(s.saibling)).find((r) => r._id === first!._id)!.stopped).toBeDefined()
+    await check('stop')
+    await s.t.run((ctx) => ctx.db.patch(first!._id, { fields: { price: { amount: 1450 } } }))
+    await s.as.owner.mutation(api.datedChanges.setDay, { site: 'restaurant', opId: opId(), change: first!._id, from: '2026-10-25' })
+    await check('re-plan')
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: s.saibling, baseRev: (await s.row(s.saibling))!.rev, fields: { name: { de: 'Saibling, gebeizt' } } })
+    await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: s.saibling, lifeRev: (await s.row(s.saibling))!.lifeRev })
+    await check('publish')
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: s.saibling, baseRev: (await s.row(s.saibling))!.rev, fields: { name: { de: 'Saibling' } } })
+    await s.as.owner.mutation(api.entries.discard, { site: 'restaurant', opId: opId(), entry: s.saibling, rev: (await s.row(s.saibling))!.rev })
+    await check('discard')
+    await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: s.saibling, lifeRev: (await s.row(s.saibling))!.lifeRev })
+    await check('remove')
+    expect(steps.map(([step, count, sum]) => [step, count === sum, sum > 0])).toEqual([
+      ['plan', true, true], ['move', true, true], ['stop', true, true], ['re-plan', true, true], ['publish', true, true], ['discard', true, true], ['remove', true, false],
+    ])
+  })
+
+  // Wrong behaviour caught: stopped changes pile up without bound (nothing else deletes them), the trim deletes the stop
+  // that was just mailed, or it forgets the counter.
+  it('a sixth stop on one entry deletes the oldest stopped change and keeps the one that just stopped', async () => {
+    const s = await datedSetup()
+    const days = ['2026-10-09', '2026-10-10', '2026-10-11', '2026-10-12', '2026-10-13', '2026-10-14']
+    for (const [i, day] of days.entries()) await s.plan(1401 + i, day, { baseRev: (await s.row(s.saibling))!.rev })
+    // Values the run refuses, of the same length, so the counter stays right without a write path.
+    for (const row of await s.dated(s.saibling)) await s.t.run((ctx) => ctx.db.patch(row._id, { fields: { price: { amount: -((row.fields as { price: { amount: number } }).price.amount % 1000) - 100 } } }))
+    await s.advanceTo(DAY1 + 5 * 24 * 3600_000 + 1000)
+    const left = await s.dated(s.saibling)
+    expect(left.map((r) => [r.from, r.stopped !== undefined])).toEqual(days.slice(1).map((day) => [day, true]))
+    expect(await counter(s)).toBe(await rowSum(s))
+  })
+
+  // Wrong behaviour caught: the cap lets a new change pass, or refuses it with a sentence that does not say what to do.
+  it('refuses a new change past the cap with the sentence that says what to do', async () => {
+    const s = await datedSetup()
+    await s.t.run((ctx) => ctx.db.patch(s.site, { waitingBytes: BUDGET.waitingBytes - 10 }))
+    expect(await errorOf(s.plan(1450))).toMatchObject({
+      code: 'TOO_LARGE', key: 'errors.tooManyWaiting',
+      message: 'Auf dieser Website warten zu viele Änderungen. Veröffentliche oder verwirf zuerst einige davon.',
+    })
+    expect(await s.dated(s.saibling)).toEqual([])
+  })
+
+  // Wrong behaviour caught: an import (`pnpm ops:import`) stores waiting changes past the cap that a save would refuse.
+  it('an import refuses waiting changes past the cap and stores nothing', async () => {
+    const s = await datedSetup()
+    vi.stubEnv('GINKO_LOCAL', '1')
+    await s.t.run((ctx) => ctx.db.patch(s.site, { waitingBytes: BUDGET.waitingBytes - 10 }))
+    const dish = { category: 'starters', name: { de: 'Forelle' }, price: { amount: 1200 }, allergens: ['D'], veg: 'none' }
+    const refused = await errorOf(s.t.mutation(internal.seed.importExport, { site: 'restaurant', files: [], entries: [{ id: 'm3', brick: 'menu', kind: 'item', order: 99, prints: {}, rev: 1, data: dish, changes: [{ from: '2026-12-01', set: { price: { amount: 1300 } } }] }] }))
+    expect(refused.details).toMatchObject({ problems: [{ key: 'errors.tooManyWaiting' }] })
+    expect(await counter(s)).toBe(BUDGET.waitingBytes - 10)
+  })
+
+  // Wrong behaviour caught: a site at the cap cannot get out of it, because cancelling or discarding is refused too.
+  it('at the cap, cancelling a change and discarding unpublished changes still work', async () => {
+    const s = await datedSetup()
+    await s.plan(1450)
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: s.saibling, baseRev: (await s.row(s.saibling))!.rev, fields: { name: { de: 'Saibling' } } })
+    await s.t.run((ctx) => ctx.db.patch(s.site, { waitingBytes: BUDGET.waitingBytes }))
+    const [change] = await s.dated(s.saibling)
+    await s.as.owner.mutation(api.datedChanges.cancel, { site: 'restaurant', opId: opId(), change: change!._id })
+    await s.as.owner.mutation(api.entries.discard, { site: 'restaurant', opId: opId(), entry: s.saibling, rev: (await s.row(s.saibling))!.rev })
+    expect(await rowSum(s)).toBe(0)
+    expect(await counter(s)).toBeLessThan(BUDGET.waitingBytes)
   })
 })
