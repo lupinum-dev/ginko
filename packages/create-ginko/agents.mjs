@@ -35,12 +35,14 @@ export function agentsText({ site, pm, features, i18n }) {
     ...(features
       ? [`- \`${exec} add <feature>\` adds a feature (pages, components, texts, its lines in \`ginko.config.ts\`); \`${exec} remove <feature>\` takes it out; \`${exec} update <feature>\` shows what a newer version changed in it. \`${exec} add\` alone lists the features. Do what its “Left for you” lines say.`]
       : []),
+    `- \`${exec} migrate\` changes the files under \`content/\` as the files in \`migrations/\` say (a field's new name, a removed field or brick). \`--dry-run\` lists what it would change.`,
     `- When a brick is in \`studio.bricks\`, it lives in the Studio, where the owner edits it. \`${exec} pull\`, \`diff\` and \`push\` move its entries between this repository and the Studio. Read “On a platform site” in the guide first.`,
     '',
     '## Where things are',
     '',
     '- `ginko.config.ts`: the bricks (the content types), the pages and their addresses, the languages.',
     '- `content/`: the entries as Markdown and YAML files, a folder for each collection and a file for each single brick.',
+    '- `migrations/` (beside `ginko.config.ts`, made with its first file): one file for each change that renames or removes stored fields. “Change the model” in the guide shows how to write one.',
     `- \`app/pages\`, \`app/components\`: the design.${features ? ' `ginko.features.json` lists the files and config lines each feature brought.' : ''}`,
     ...(i18n ? ['- `i18n/`: the interface texts, one file per language.'] : []),
     '',
@@ -49,6 +51,7 @@ export function agentsText({ site, pm, features, i18n }) {
     '- Import from `@lupinum/ginko`, never from `@lupinum/ginko/internal`.',
     '- Do not edit `.ginko/`, `.nuxt/` or `.output/`.',
     '- Do not push, release or change the Studio without the owner\'s yes.',
+    '- Change a field\'s name or remove a field with a file in `migrations/`, never by hand in the content.',
     '- Fix the cause that a message of `ginko check` names; do not switch a check off.',
   ]
   return `${lines.join('\n')}\n`

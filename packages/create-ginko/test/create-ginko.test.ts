@@ -228,6 +228,7 @@ describe('create-ginko --template', () => {
     expect(agents).toContain('- When a brick is in `studio.bricks`, it lives in the Studio, where the owner edits it. `npx ginko pull`, `diff` and `push` move its entries between this repository and the Studio. Read “On a platform site” in the guide first.')
     expect(agents).toContain('- Do not edit `.ginko/`, `.nuxt/` or `.output/`.')
     expect(agents).toContain('- Do not push, release or change the Studio without the owner\'s yes.')
+    expect(agents).toContain('- Change a field\'s name or remove a field with a file in `migrations/`, never by hand in the content.')
   })
 
   // Wrong behaviour caught: the README of a copy with other languages still describes the template's languages and

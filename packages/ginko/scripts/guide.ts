@@ -13,7 +13,7 @@ export const GUIDE_PAGES = [
   'model-your-content', 'entry-pages', 'timed-entries', 'write-content-in-files', 'images', 'ready-made-bricks',
   'read-content-in-a-page', 'translate-addresses',
   'define-site', 'bricks', 'field-types', 'reading-content', 'content-from-files', 'cli', 'limits', 'errors',
-  'what-markdown-may-contain',
+  'what-markdown-may-contain', 'change-the-model',
 ]
 const DOCS_URL = 'https://ginko.lupinum.com/docs'
 
