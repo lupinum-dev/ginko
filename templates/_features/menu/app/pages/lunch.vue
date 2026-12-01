@@ -7,7 +7,7 @@ import type { Component } from 'vue'
 import { isLunchPlaceholder } from '@lupinum/ginko-preset-gastro'
 
 const LunchTop = Object.values(import.meta.glob<Component>('../components/menu/LunchTop.vue', { eager: true, import: 'default' }))[0]
-const { week, days, served } = useLunch()
+const { week, days, served } = await useLunch()
 const { t, format } = useI18n('menu')
 const range = computed(() => (days.value.length ? format.range(days.value[0]!.date, days.value.at(-1)!.date, { day: 'numeric', month: 'long' }) : undefined))
 const used = computed(() => days.value.filter((day) => !day.closed && !isLunchPlaceholder(day.dish)).flatMap((day) => day.allergens.map(String)))

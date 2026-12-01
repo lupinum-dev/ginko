@@ -8,7 +8,7 @@ import { Printer } from '@lucide/vue'
 // header jumps to each category, so a long menu on a phone needs no scrolling to find the desserts. A template may bring
 // app/components/menu/Top.vue (no props): it shows between the header and the print link (for example a photo).
 const MenuTop = Object.values(import.meta.glob<Component>('../../components/menu/Top.vue', { eager: true, import: 'default' }))[0]
-const { groups, allergens } = useMenu()
+const { groups, allergens } = await useMenu()
 const { t } = useI18n('menu')
 const path = useGinkoPath()
 await usePageSeo(() => ({ title: t('title'), description: t('lead') }))

@@ -8,7 +8,7 @@ import { isLunchPlaceholder } from '@lupinum/ginko-preset-gastro'
  *  is closed says "Closed" instead of a dish. A day still holding the placeholder dish of a fresh site has no
  *  allergen line: there is no dish to name allergens for. `data-lunch-dish` (the dish) is a stable name for a
  *  template's main.css. */
-const { week, days } = useLunch()
+const { week, days } = await useLunch()
 const { t, format, language } = useI18n('menu')
 // Index of today; at the weekend (the coming week) there is none, so nothing is hidden.
 const first = computed(() => Math.max(0, days.value.findIndex((day) => day.today)))

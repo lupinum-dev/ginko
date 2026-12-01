@@ -6,7 +6,7 @@ import { ArrowLeft, Printer } from '@lucide/vue'
 // the address and the day it was printed ("As of"), so an old printout shows its age. Not in the sitemap and not
 // indexed: the menu page is the one to find.
 definePageMeta({ layout: 'print' })
-const { groups, allergens } = useMenu()
+const { groups, allergens } = await useMenu()
 const site = await useGinko('site')
 const { name } = useGinkoSite()
 const { t, format, language } = useI18n('menu')
