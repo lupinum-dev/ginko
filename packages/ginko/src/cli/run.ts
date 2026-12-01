@@ -70,7 +70,7 @@ async function runCommand(deps: CliDeps, command: () => Promise<Record<string, u
     const message = error instanceof Error ? error.message : String(error)
     const code = codeOf(error)
     deps.log(error instanceof PlatformError ? `Error ${code}: ${message}` : message)
-    deps.stdout(`${JSON.stringify({ ok: false, error: { code, message } })}\n`)
+    deps.stdout(`${JSON.stringify({ ok: false, error: { code, message }, ...(error instanceof CliError ? error.fields : {}) })}\n`)
     return exitCodeOf(error)
   }
 }

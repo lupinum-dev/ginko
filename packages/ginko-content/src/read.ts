@@ -24,6 +24,8 @@ export interface ContentError {
   message: string
   /** 1-based line in the file, when the error belongs to one (YAML, JSON and CSV parse errors, CSV rows). */
   line?: number
+  /** The kind of problem, for `ginko check`'s records: the catalog key of a validate() issue (`issues.required`). */
+  code?: string
 }
 
 /**
@@ -52,6 +54,8 @@ export interface ReadOptions {
 export interface ReadResult {
   /** Stored-format entries per file brick, ready for buildBundle, with the state their main file states. */
   entries: Record<string, FileEntry[]>
+  /** The files of each entry by language, relative to the content directory, keyed by entry id (`pages/about`). */
+  entryFiles: Record<string, Partial<Record<Locale, string>>>
   /** Images and files referenced from frontmatter, by their path under `public/` (the stored `file` id). */
   files: Record<string, FileInfo>
   /** Images placed next to Markdown files: served URL (`/_ginko/img/<hash>.<ext>`) to absolute path. */
@@ -438,6 +442,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
   const warnings: ContentError[] = []
   const notes: ContentError[] = []
   const entries: Record<string, FileEntry[]> = {}
+  const entryFiles: Record<string, Partial<Record<Locale, string>>> = {}
   // The build's day: the values the bundle holds are those of this day (D120); pages read the day they are shown on through valuesOn.
   const today = now.slice(0, 10)
   let notedAhead = false
@@ -557,6 +562,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       // The parsed body per locale; it replaces the body text once validate() has checked the text.
       const trees: Partial<Record<Locale, MarkdownTree>> = { [main]: mainView.tree }
       const rels: Record<Locale, string> = { [main]: mainRel }
+      entryFiles[id] = rels
       const lines: Partial<Record<Locale, number>> = { [main]: group.main.csv?.row.line }
       // The file line where each locale's body text starts, so a problem at a line of the text points into the file.
       const bodyLines: Partial<Record<Locale, number>> = { [main]: mainView.bodyLine }
@@ -607,6 +613,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
             ...(display !== issue.path ? { display } : {}),
             message: filesMessage(issue.key, params, where, { currency: schema.currency, refs, idExamples }),
             ...(line !== undefined ? { line } : {}),
+            code: issue.key,
           })
         }
         continue
@@ -621,7 +628,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
         const issues = changeErrors.length ? [] : await changeIssues(schema, key, data as Record<string, Json>, stored, { refs })
         for (const issue of issues) {
           const path = issue.path.startsWith('$changes') ? issue.path : `$changes.${issue.change}.set.${issue.path}`
-          changeErrors.push({ file: mainRel, path, message: coreMessage('en', issue.key, issue.params), ...(cx.line !== undefined ? { line: cx.line } : {}) })
+          changeErrors.push({ file: mainRel, path, message: coreMessage('en', issue.key, issue.params), ...(cx.line !== undefined ? { line: cx.line } : {}), code: issue.key })
         }
         if (changeErrors.length) { errors.push(...changeErrors); continue }
         changes = stored as Change[]
@@ -882,7 +889,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
     }
   }
 
-  return { entries, files, images, errors, warnings, notes }
+  return { entries, entryFiles, files, images, errors, warnings, notes }
 }
 
 /** A field's label in every language: a plain label is its own only text. */

@@ -5,14 +5,15 @@
 // GINKO_REMOTE from the environment; it does not read .env files.
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { loadConfig } from './config.ts'
-import { check } from './check.ts'
+import { check, logConfigProblems } from './check.ts'
 import { connect, realConnectIO, type ConnectIO } from './connect.ts'
 import { exportSite, siteOfKey } from './export.ts'
 import { filesExport } from './files-export.ts'
 import { defaultDir } from './model.ts'
-import { CliError } from './model.ts'
+import { CliError, ConfigLoadError } from './model.ts'
+import type { Problem } from './problems.ts'
 import { prepareImport } from './prepare-import.ts'
 import { release } from './release.ts'
 import { versionNote } from './platform.ts'
@@ -98,7 +99,20 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
         flags: ['--offline'],
         async run(args) {
           const configPath = configPathOf(args)
-          const config = await loadConfig(configPath)
+          const root = dirname(configPath)
+          const configFile = relative(root, configPath).split(sep).join('/')
+          // Every message is also a record in the JSON line (cli/problems.ts), on success and on failure.
+          const problems: Problem[] = []
+          const found = () => new CliError('ginko check found problems. Each one is listed on stderr.', 'INVALID', { problems })
+          let config
+          try {
+            config = await loadConfig(configPath)
+          } catch (error) {
+            // defineSite refused the config: nothing else can be checked without it, but each problem is a record.
+            if (!(error instanceof ConfigLoadError)) throw error
+            logConfigProblems(error.problems, configFile, deps.log, problems)
+            throw found()
+          }
           // A site whose bricks all come from files has no platform to compare with; --offline skips the comparison.
           const offline = args.flags.has('--offline')
           const platformBricks = Object.values(config.bricks).some((b) => b.source !== 'files')
@@ -108,14 +122,21 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
           const ok = await check({
             config,
             connect: compared ? () => { connected.push(connectPlatform(deps)); return connected[0]! } : undefined,
-            root: dirname(configPath),
+            root,
+            configFile,
             fetch: deps.fetch,
             log: deps.log,
+            problems,
           })
-          if (platformBricks && offline) deps.log('Skipped the comparison with production (--offline).')
+          if (platformBricks && offline) {
+            const message = 'Skipped the comparison with production (--offline).'
+            deps.log(message)
+            problems.push({ code: 'check', severity: 'note', message })
+          }
           const warnings = connected[0] ? await versionWarnings(connected[0], deps) : []
-          if (!ok) throw new CliError('ginko check found problems. Each one is listed on stderr.')
-          return { compared, ...(warnings.length ? { warnings } : {}) }
+          for (const message of warnings) problems.push({ code: 'check', severity: 'note', message })
+          if (!ok) throw found()
+          return { compared, ...(warnings.length ? { warnings } : {}), problems }
         },
       },
       release: {

@@ -4,7 +4,8 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { main } from '../../src/cli/index.ts'
 import type { CliDeps } from '../../src/cli/run.ts'
-import { collection, defineSite, f, single } from '../../src/core/index.ts'
+import { DISCOVERY_PATH } from '../../src/cli/platform.ts'
+import { collection, defineSite, f, serializeSchema, single } from '../../src/core/index.ts'
 
 // One file brick (docs/<name>.md) with a route, and a home page that a link can point to.
 const config = defineSite({
@@ -91,7 +92,7 @@ describe('ginko check and links in content files', () => {
   it('prints only the OK line for a clean site and exits 0', async () => {
     const { code, lines, result } = await runCheck(siteWith('Siehe [Start]($page.home).'))
     expect(lines).toEqual(['OK: schema and links are fine.'])
-    expect(result).toEqual({ ok: true, compared: false })
+    expect(result).toEqual({ ok: true, compared: false, problems: [] })
     expect(code).toBe(0)
   })
 
@@ -101,7 +102,10 @@ describe('ginko check and links in content files', () => {
     expect((await runCheck(path)).result).toMatchObject({ ok: false, error: { code: 'USAGE' } })
     const offline = await runCheck(path, ['--offline'])
     expect(offline.lines).toEqual([NO_MARKS, 'OK: schema and links are fine.', 'Skipped the comparison with production (--offline).'])
-    expect(offline.result).toEqual({ ok: true, compared: false })
+    expect(offline.result).toEqual({ ok: true, compared: false, problems: [
+      { code: 'check.noMarks', severity: 'note', message: NO_MARKS.replace('Note: ', '') },
+      { code: 'check', severity: 'note', message: 'Skipped the comparison with production (--offline).' },
+    ] })
     expect(offline.code).toBe(0)
   })
 
@@ -210,5 +214,45 @@ describe('ginko check notes a site without marks', () => {
     writeFileSync(join(dirname(path), 'app/components/list/Item.vue'), vue)
     const { code, lines } = await runCheck(path, ['--offline'])
     expect([code, lines.includes(NO_MARKS)]).toEqual([0, noted])
+  })
+})
+
+// Wrong behaviour caught: a tool that reads the JSON line gets a problem without its kind or place (the id
+// `content/docs/einstieg` instead of the file, a path glued into the text, an absolute config path, a guessed line).
+describe('ginko check records', () => {
+  const KEY = `ginko_linde_${'a'.repeat(32)}`
+  const URL = 'https://platform.example'
+  /** The release state of a production whose news brick still has a `teaser` field this config removed. */
+  const production = () => {
+    const before = { ...config, bricks: { news: collection({ untranslated: 'fallback', listing: { title: 'title' }, label: 'News', max: 10, order: 'manual', fields: { title: f.text('Titel'), teaser: f.text('Teaser', { optional: true }) } }) } }
+    return { site: 'linde', schema: serializeSchema(before as never), schemaRev: 1, contentRev: 1, migrations: [], entries: [] }
+  }
+  const platformFetch: CliDeps['fetch'] = async (url) => String(url).endsWith(DISCOVERY_PATH) ? Response.json({ backend: URL }) : Response.json(production())
+  const docsWith = (markdown: string, front = '') => siteWith(markdown, config, front)
+  const cases: [string, () => string, Record<string, unknown>[], { env?: Record<string, string>; fetch?: CliDeps['fetch'] }?][] = [
+    ['model: a config checkSite refuses', () => siteWith('Text.', { ...config, seo: { noindex: ['nope'] } }), [{ code: 'model', severity: 'error', file: 'ginko.config.ts', path: 'seo.noindex' }]],
+    ['model: a config defineSite refuses while it loads', () => {
+      const path = siteWith('Text.')
+      writeFileSync(path, `throw Object.assign(new Error('ginko.config.ts:\\n- entries: “nope” names no brick.'), { ginkoProblems: ['entries: “nope” names no brick.'] })\n`)
+      return path
+    }, [{ code: 'model', severity: 'error', file: 'ginko.config.ts', path: 'entries' }]],
+    ['content reader: a key no field has', () => docsWith('Text.', '$nope: 1\n'), [{ code: 'content', severity: 'error', file: 'content/docs/einstieg.md', line: 3, path: '$nope' }]],
+    ['entry validation: a front-matter field', () => docsWith('Text.', 'slug: Nicht gültig\n'), [{ code: 'issues.badSlug', severity: 'error', file: 'content/docs/einstieg.md', line: 3, path: 'slug.de' }]],
+    ['links: a path that names nothing', () => docsWith('Siehe [Nichts](/nirgends).'), [{ code: 'links.pathUnknown', severity: 'error', file: 'content/docs/einstieg.md', path: 'body' }]],
+    ['texts: a Markdown problem with its line', () => docsWith('Erste Zeile.\n\n::note\nOhne Ende.'), [
+      { code: 'issues.markdownAt', severity: 'error', file: 'content/docs/einstieg.md', line: 7, path: 'body.de' },
+      { code: 'issues.markdown', severity: 'error', file: 'content/docs/einstieg.md', path: 'body.de' },
+    ]],
+    ['local extra: seo.image missing in public/', () => siteWith('Text.', { ...config, seo: { image: '/og.png' } }), [{ code: 'check.seoImageMissing', severity: 'error', file: 'ginko.config.ts', path: 'seo.image' }]],
+    ['diff against production: a removed field', () => siteWith('Text.', { ...config, bricks: { ...config.bricks, news } }), [{ code: 'diff.fieldRemoved', severity: 'error', path: 'news.teaser' }], { env: { GINKO_PLATFORM: URL, GINKO_KEY: KEY }, fetch: platformFetch }],
+  ]
+  it.each(cases)('%s', async (_, setup, expected, platform) => {
+    const lines: string[] = []
+    const stdout: string[] = []
+    const code = await main(['check', '--config', setup()], { env: platform?.env ?? {}, git: async () => '', stdout: (t) => stdout.push(t), log: (l) => lines.push(l), fetch: platform?.fetch ?? (async () => { throw new Error('no platform call expected') }) })
+    const result = JSON.parse(stdout.join('')) as { ok: boolean; problems: { code: string; severity: string; file?: string; line?: number; path?: string }[] }
+    // Only the keys a record has: a left-out file or line must stay left out.
+    const errors = result.problems.filter((p) => p.severity === 'error').map(({ code, severity, file, line, path }) => JSON.parse(JSON.stringify({ code, severity, file, line, path })))
+    expect([code, result.ok, errors]).toEqual([1, false, expected])
   })
 })

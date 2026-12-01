@@ -124,7 +124,7 @@ export function defineSite<
   const notBricks = Object.entries(bricks).filter(([, input]) => typeof input !== 'function' && (typeof input !== 'object' || input === null)).map(([key]) => `bricks.${key} is not a brick. Write it with single(...) or collection(...), or call a pattern.`)
   // A brick object of Ginko 0.18 (`collection()` of '@lupinum/ginko/internal', or an old preset) has no written form to read.
   const stored = Object.entries(bricks).filter(([, input]) => typeof input === 'object' && input !== null && !isDef(input)).map(([key]) => `bricks.${key} is a brick of the stored form (Ginko 0.18). Take its pattern from '@lupinum/ginko/patterns' or from the preset, or write it with \`single\` or \`collection\` of '@lupinum/ginko'.`)
-  if (notCalled.length || notBricks.length || stored.length) throw new Error(`ginko.config.ts:\n${[...notCalled, ...notBricks, ...stored].map((p) => `- ${p}`).join('\n')}`)
+  if (notCalled.length || notBricks.length || stored.length) throw configProblems([...notCalled, ...notBricks, ...stored])
 
   const compiled = Object.fromEntries(Object.entries(bricks).map(([key, input]) => {
     const own: Record<Locale, BrickTexts | undefined> = Object.fromEntries(Object.entries(texts).map(([locale, record]) => [locale, record?.[key]]))
@@ -150,7 +150,7 @@ export function defineSite<
     return feed ? [[key, { paths: address(`feeds.${key}`, value), ...feed }]] : []
   }))
   const storedPages = Object.fromEntries(Object.entries(pages as Record<string, string | Partial<Record<string, string>>>).map(([key, page]) => [key, address(`pages.${key}`, page)]))
-  if (problems.length) throw new Error(`ginko.config.ts:\n${problems.map((p) => `- ${p}`).join('\n')}`)
+  if (problems.length) throw configProblems(problems)
   const out = {
     ...rest,
     // The stored form has an id for every site. A site without a Studio gets one from its name.
@@ -166,6 +166,14 @@ export function defineSite<
 }
 
 /** The item fields of the brick that `feeds.<key>` names, checked against its fields; undefined with a problem. */
+/**
+ * The error of a config `defineSite` refuses: the problems as one text, and each one in `ginkoProblems`, which
+ * `ginko check` reports as records (cli/config.ts reads it by shape: the site may load another copy of Ginko).
+ */
+function configProblems(problems: string[]): Error {
+  return Object.assign(new Error(`ginko.config.ts:\n${problems.map((p) => `- ${p}`).join('\n')}`), { ginkoProblems: problems })
+}
+
 function feedOf(key: string, brick: BrickDef | undefined, problems: string[]): FeedFields | undefined {
   if (!brick) { problems.push(`feeds: “${key}” names no brick.`); return undefined }
   const feed = brick.kind === 'collection' ? brick.feed : undefined

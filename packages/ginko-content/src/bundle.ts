@@ -38,7 +38,7 @@ export async function buildFileBundles(options: BuildOptions): Promise<BuildResu
   // The icon set only for a site whose file bricks have an icon text: the site's own installed copy.
   const iconBrick = brickWithIcons(files)
   const drawingOf = iconBrick ? installedIcons(options.rootDir ?? dirname(contentDir)) : undefined
-  const { entries, files: fileInfo, images, errors, warnings, notes } = await readContent(contentDir, publicDir, files, { ...options, now, ...(drawingOf ? { icons: (name: string) => drawingOf(name) !== undefined } : {}) })
+  const { entries, entryFiles, files: fileInfo, images, errors, warnings, notes } = await readContent(contentDir, publicDir, files, { ...options, now, ...(drawingOf ? { icons: (name: string) => drawingOf(name) !== undefined } : {}) })
   if (iconBrick && !drawingOf) notes.push({ file: files.bricks[iconBrick]!.kind === 'collection' ? `${iconBrick}/` : iconBrick, message: 'Icon names are checked only for their form, and pages draw no icon from the bundle: add @iconify-json/lucide to the site (pnpm add @iconify-json/lucide) to check them against the set and to carry their drawings.' })
   const imageFiles = new Set<string>()
   if (options.imageDir) await addVariants(fileInfo, images, publicDir, options.imageDir, imageFiles)
@@ -54,7 +54,7 @@ export async function buildFileBundles(options: BuildOptions): Promise<BuildResu
     const bundle = resolveRouteLinks(locale === main.locale ? main : build(locale), files, main)
     bundles[locale] = drawingOf ? withIcons(bundle, files, drawingOf) : bundle
   }
-  return { bundles, images, imageFiles, errors, warnings, notes }
+  return { bundles, images, imageFiles, errors, warnings, notes, entryFiles }
 }
 
 /** The first brick with a text of `format: 'icon'` (a list or rows cell included), or undefined. */
@@ -89,6 +89,8 @@ export interface BuildResult {
   warnings: ContentError[]
   /** Things worth a look that do not stop a build (`ReadResult.notes`). */
   notes: ContentError[]
+  /** The files of each entry by language (`ReadResult.entryFiles`): `ginko check` names them in its link problems. */
+  entryFiles: Record<string, Partial<Record<Locale, string>>>
 }
 
 /**

@@ -3,7 +3,7 @@
 // new query string, which gives Node a fresh module instance.
 import { pathToFileURL } from 'node:url'
 import { siteForContent, type SiteInput } from '../core/index.ts'
-import { CliError, isObject } from './model.ts'
+import { CliError, ConfigLoadError, isObject } from './model.ts'
 
 export async function loadConfig(path: string, revision = 0): Promise<SiteInput> {
   const url = pathToFileURL(path).href + (revision > 0 ? `?rev=${revision}` : '')
@@ -11,7 +11,12 @@ export async function loadConfig(path: string, revision = 0): Promise<SiteInput>
   try {
     module = await import(url)
   } catch (error) {
-    throw new CliError(`ginko.config.ts could not be loaded (${path}): ${error instanceof Error ? error.message : String(error)}`)
+    const message = `ginko.config.ts could not be loaded (${path}): ${error instanceof Error ? error.message : String(error)}`
+    // defineSite's own refusal: its problems one by one (`ginko check` turns them into records). Read by shape, not
+    // by class: the site may load another copy of @lupinum/ginko than this CLI.
+    const problems = (error as { ginkoProblems?: unknown } | null)?.ginkoProblems
+    if (Array.isArray(problems) && problems.every((p) => typeof p === 'string')) throw new ConfigLoadError(message, problems)
+    throw new CliError(message)
   }
   const config = isObject(module) ? module.default : undefined
   if (!isObject(config) || typeof config.site !== 'string' || !isObject(config.bricks)) {

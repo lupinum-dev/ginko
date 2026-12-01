@@ -39,13 +39,28 @@ export interface Candidate {
  */
 export type CliCode = 'INVALID' | 'USAGE' | 'UNAVAILABLE' | 'FORBIDDEN'
 
-/** A command that stops here. The message is shown as it is. */
+/**
+ * A command that stops here. The message is shown as it is. `fields` go into the JSON line beside `error`
+ * (`ginko check`'s `problems`).
+ */
 export class CliError extends Error {
   readonly code: CliCode
+  readonly fields: Record<string, unknown>
 
-  constructor(message: string, code: CliCode = 'INVALID') {
+  constructor(message: string, code: CliCode = 'INVALID', fields: Record<string, unknown> = {}) {
     super(message)
     this.code = code
+    this.fields = fields
+  }
+}
+
+/** The problems of a config that `defineSite` refused while it was loaded (`ConfigProblems` of authoring/site.ts). */
+export class ConfigLoadError extends CliError {
+  readonly problems: string[]
+
+  constructor(message: string, problems: string[]) {
+    super(message)
+    this.problems = problems
   }
 }
 
