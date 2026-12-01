@@ -50,6 +50,8 @@ for (const name of released) {
     const features = listing.split('\n').filter((line) => /^package\/features\/[^/]+\/feature\.json$/.test(line))
     if (features.length !== readdirSync(join(root, 'templates/_features')).filter((dir) => existsSync(join(root, 'templates/_features', dir, 'feature.json'))).length) failures.push(`${name}: the tarball has ${features.length} features in features/, not every one of templates/_features`)
     else console.log(`${name}: ${features.length} features, ${listing.split('\n').filter((line) => line.startsWith('package/features/')).length} files in features/`)
+    // A new site's AGENTS.md points at the guide (scripts/build-guide.ts).
+    if (!listing.split('\n').includes('package/guide/index.md')) failures.push(`${name}: the tarball has no guide/index.md`)
   }
   const manifest = JSON.parse(run(`tar -xOzf ${file} package/package.json`, tgz))
   for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
