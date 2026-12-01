@@ -11,6 +11,7 @@ const SITE = 'http://localhost:3000'
 // Made-up texts of slice 6's browser tests; the season's name is not the demo's own "Winterzeiten", so its line is ours.
 const REASON = 'Geschlossene Gesellschaft'
 const SEASON = 'Probezeiten'
+const SEASON_EN = 'Trial hours'
 const CLOSURE = 'Betriebsurlaub'
 // The site formats German as its de-AT ("4. Jänner"). A sheet's button is matched by its form: its days are
 // dated-until.spec's and dated-yearly.spec's job.
@@ -110,7 +111,8 @@ test.describe('Wirtin', () => {
   })
 
   // Browser test 2 of slice 6. Wrong behaviour caught: a season that starts later changed today's hours, was not
-  // announced, or lost its name or days on the page.
+  // announced, or lost its name or days on the page; the name typed for English is not what the English page shows, or
+  // it is marked as German there.
   test('28. a season with a name, every year: the page names it with its days and its hours, today keeps its hours', async ({ page, browser }) => {
     const [from, until] = [addDays(today(), 20), addDays(today(), 60)]
     const site = await browser.newPage()
@@ -124,6 +126,7 @@ test.describe('Wirtin', () => {
     await sheet.locator('#sheet-until').fill(until)
     await sheet.locator('#sheet-yearly').click()
     await sheet.locator('#sheet-name').fill(SEASON)
+    await sheet.locator('#sheet-name-en').fill(SEASON_EN)
     await sheet.locator('[data-row="sa"]').getByRole('textbox', { name: /^Schließt um/ }).fill('20:45')
     await sheet.getByRole('button', { name: /^Jedes Jahr .+ bis .+ veröffentlichen$/ }).click()
     await expect(sheet).toHaveCount(0)
@@ -135,6 +138,10 @@ test.describe('Wirtin', () => {
       await expect(plan.locator('tr', { hasText: 'Samstag' })).toContainText('20:45')
     })
     await expect(site.locator('.hours tr.today td')).toHaveText(hoursToday!)
+    await site.goto(`${SITE}/en`)
+    const name = site.locator('.hours .plan h3 span', { hasText: SEASON_EN })
+    await expect(name).toHaveText(SEASON_EN)
+    await expect(name).not.toHaveAttribute('lang')
     await site.close()
   })
 

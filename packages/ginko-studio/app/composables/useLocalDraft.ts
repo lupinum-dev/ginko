@@ -23,6 +23,8 @@ export interface LocalDraft {
   /** "Jedes Jahr wiederholen" switched on, and the name typed (slice 4). */
   yearly?: true
   name?: string
+  /** The names typed in the site's other languages, by language (the sheet's name lines). */
+  names?: Record<string, string>
   /** Whether the entry was online when this was typed (a task sheet), so a restore after a conflict can say it changed. Older records have none. */
   online?: boolean
   /** The entry's area and its title as typed, for the list on Heute (records written before had neither). */

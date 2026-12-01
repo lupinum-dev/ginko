@@ -6,7 +6,7 @@ import { useI18n } from '#imports'
 import { isConvexCallError, normalizeConvexError } from '@lupinum/better-convex-nuxt/errors'
 import type { InjectionKey } from 'vue'
 import type { Json } from '@lupinum/ginko'
-import { occurrence, todayIn, type Place } from '@lupinum/ginko/internal'
+import { occurrence, todayIn, type ChangeName, type Place } from '@lupinum/ginko/internal'
 import { dayWords, whenText, yearlyDay as yearlyDayIn } from '../utils/when'
 import { periodDays } from '../utils/periods'
 import { translationNote } from '../utils/content'
@@ -358,7 +358,7 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
      * `until` (with `from`): the last day of an exception (slice 3); `change`: the exception a save edits (its end and
      * values; its start stays). `timeZone`: the site's, so a change for today alone says "heute".
      */
-    async saveEntry(args: { entry: string; baseRev: number; fields: Record<string, Json | null>; task?: string; locale?: string; confirm?: string[]; op: string; draft?: boolean; main: string; publish?: true; from?: string; until?: string; change?: string; yearly?: true; name?: string; timeZone?: string }) {
+    async saveEntry(args: { entry: string; baseRev: number; fields: Record<string, Json | null>; task?: string; locale?: string; confirm?: string[]; op: string; draft?: boolean; main: string; publish?: true; from?: string; until?: string; change?: string; yearly?: true; name?: ChangeName; timeZone?: string }) {
       try {
         const result = await save.mutate({
           site: site.value, opId: args.op, task: args.task, entry: args.entry, baseRev: args.baseRev, fields: args.fields, locale: args.locale, confirm: args.confirm, publish: args.publish,

@@ -14,7 +14,7 @@ import { labeler } from './lib/names'
 import { dropPending, dropPendingRoots, overlay, pendingOf, underRoot } from './lib/pending'
 import { errorKind, mailStoppedChange, stoppedBecause, writeStop } from './lib/stopped'
 import { countWaiting, waitingBytes } from './lib/waiting'
-import { mainName, shownName, trimStopped } from './lib/dated'
+import { mainName, namesOf, shownName, trimStopped } from './lib/dated'
 import { brokenNewLinks, commitEntry, lookupsFor } from './lib/write'
 import type { StopReason } from './schema'
 import { internal } from './_generated/api'
@@ -189,7 +189,7 @@ export const list = query({
         id: row._id, from: time?.from ?? row.from, fields: Object.keys(row.fields), values: row.fields, by: row.by ? await names.who(row.by) : null, at: row.at,
         // An exception: its last day, whether it holds now, and the normal values it covers (the hint under the field).
         ...(time ? { until: time.until, holds: isHolding(row), normal: Object.fromEntries(Object.keys(row.fields).map((root) => [root, readValue(fields, entry.data as Data, root)])) } : {}),
-        ...(row.yearly ? { yearly: row.yearly } : {}), ...shownName(schema, row),
+        ...(row.yearly ? { yearly: row.yearly } : {}), ...shownName(schema, row), ...namesOf(row.name),
         // What `task` lets this person do with it (G7): the editor offers only these steps.
         mayCancel: !(await datedRefusal(ctx, actor, schema, args.task, entry, row, 'cancel')),
         // A move keeps a row's kind: checked at its own days, so a task that cannot give them moves none.

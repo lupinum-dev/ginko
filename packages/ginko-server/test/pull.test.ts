@@ -353,6 +353,31 @@ describe('ginko push', () => {
     expect((await cli(s, root, ['diff', 'menu'])).logs).toEqual([`refused ${wouldRefuse}`])
   })
 
+  // Wrong behaviour caught: a name in another language that the translation file no longer holds stays on the platform,
+  // so the website keeps showing it in that language.
+  it('removes the name in another language when the translation file drops its row', async () => {
+    const s = await setup()
+    await s.t.run(async (ctx) => {
+      const schema = (await ctx.db.get(s.site))!.schema as Schema
+      ;(schema.bricks.menu as { timeline?: { public: string[] } }).timeline = { public: ['price'] }
+      await ctx.db.patch(s.site, { schema })
+    })
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+    const saibling = s.entries['menu-saibling']!
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: saibling, baseRev: 1, fields: { price: { amount: 1500 } }, from: day(5), until: day(10), name: { de: 'Sommerpreis', en: 'Summer price' } })
+    const root = await siteFolder()
+    await pull(s, root, 'menu')
+    const name = await nameOf(s, 'menu-saibling')
+    const en = (await ls(root, 'content/menu')).find((f) => f.includes(`.${name}.en.`))!
+    const file = await text(root, `content/menu/${en}`)
+    expect(file).toContain('$changes:\n  - name: Summer price\n')
+    await writeFile(join(root, 'content/menu', en), file.replace('$changes:\n  - name: Summer price\n', ''))
+    const sent = await push(s, root, 'menu', '--yes')
+    expect(sent.code, sent.logs.join('\n')).toBe(0)
+    const rows = await s.t.run((ctx) => ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', saibling)).collect())
+    expect(rows.filter((r) => !r.cancelled).map((r) => r.name)).toEqual(['Sommerpreis'])
+  })
+
   // Wrong behaviour caught: a push whose call fails notes the unsent file as pulled, so the next diff finds no change,
   // a later push sends nothing and a pull overwrites the file without a refusal.
   it('keeps the old note of an entry a failed call did not send: diff lists it again and pull refuses its file', async () => {

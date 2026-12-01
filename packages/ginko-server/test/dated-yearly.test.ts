@@ -195,14 +195,25 @@ describe('a yearly save (state table: save, yearly on)', () => {
     expect(await upcoming('en')).toEqual([['Summer', undefined], ['Herbst', ['name']]])
   })
 
-  // The Studio saves the main name as a string. Wrong behaviour caught: editing a change in the Studio drops the names in
-  // other languages that came from files.
-  it('a string saved over names per language changes only the main name', async () => {
+  // The assistant's door saves one text, the Studio's sheet a map of its name lines. Wrong behaviour caught: a text from
+  // the door drops the names in other languages; a map from the sheet keeps a language whose line was emptied.
+  it('a string saved over names per language changes only the main name; a map replaces the whole name', async () => {
     const s = await yearlySetup()
     await s.season(990, '2028-06-01', '2028-08-31', { name: { de: 'Sommer', en: 'Summer' } })
     const [row] = await s.dated(s.saibling)
     await s.season(990, '2028-06-01', '2028-08-31', { name: 'Hochsommer', change: row!._id })
     expect((await s.dated(s.saibling)).map((r) => r.name)).toEqual([{ de: 'Hochsommer', en: 'Summer' }])
+    await s.season(990, '2028-06-01', '2028-08-31', { name: { de: 'Hochsommer' }, change: row!._id })
+    expect((await s.dated(s.saibling)).map((r) => r.name)).toEqual(['Hochsommer'])
+  })
+
+  // The sheet loads every language's name of the row it edits. Wrong behaviour caught: the list gives the main text
+  // only, so the sheet shows empty lines for names that are stored and a save drops them.
+  it('the list gives the names per language of a row beside its main name, only when it has a map', async () => {
+    const s = await yearlySetup()
+    await s.season(990, '2028-06-01', '2028-08-31', { name: { de: 'Sommer', en: 'Summer' } })
+    await s.offer(700, '2028-09-01', '2028-09-10', { name: 'Herbst' })
+    expect((await s.list()).map((r) => [r.name, r.names])).toEqual([['Sommer', { de: 'Sommer', en: 'Summer' }], ['Herbst', undefined]])
   })
 
   // Round O4, the other side. Wrong behaviour caught: the control check refuses letters of another script, emoji,
@@ -676,6 +687,16 @@ describe('a request that holds yearly and a name (state table: the person needs 
     expect(await s.as.owner.mutation(api.proposals.approve, { proposal: sent.proposal })).not.toMatchObject({ status: 'stale' })
     expect(await s.dated(s.saibling)).toMatchObject([{ yearly: true, name: 'Kürbiswochen', by: people.cook }])
     expect((await s.item(s.saibling))?.upcoming).toMatchObject([{ from: '2028-10-01', until: '2028-10-08', yearly: true, name: 'Kürbiswochen' }])
+  })
+
+  // Wrong behaviour caught: a request of the sheet's name lines loses the other languages, or reopens without them.
+  it('a request holds the names per language, reopens with them, and the yes stores them', async () => {
+    const s = await yearlySetup({ withYes: true })
+    const name = { de: 'Kürbiswochen', en: 'Pumpkin weeks' }
+    const sent = await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task: 'menu.season', entry: s.saibling, baseRev: 1, fields: { price: { amount: 990 } }, from: '2028-10-01', until: '2028-10-08', yearly: true, name }) as unknown as Proposed
+    expect(await s.as.cook.query(api.proposals.ownFor, { site: 'restaurant', entry: s.saibling })).toMatchObject({ name: 'Kürbiswochen', names: name })
+    await s.as.owner.mutation(api.proposals.approve, { proposal: sent.proposal })
+    expect((await s.dated(s.saibling)).map((r) => r.name)).toEqual([name])
   })
 
   // Round N5: "a year back" is checked when the request is sent, not at the yes. Wrong behaviour caught: a request that

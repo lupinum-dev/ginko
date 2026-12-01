@@ -147,12 +147,17 @@ export function shownName(schema: Schema, row: Pick<Dated, 'name'>): { name?: st
   return name ? { name } : {}
 }
 
+/** The names per language of a row the Studio's sheet edits: the stored map, only when the row has one. */
+export const namesOf = (name: ChangeName | undefined): { names?: Readonly<Record<string, string>> } => (typeof name === 'object' ? { names: name } : {})
+
 /**
- * The name a save writes over the row it goes into: one text (the Studio's name line) over a name per language
- * replaces only the main language's text, so the names the files gave in other languages stay.
+ * The name a save writes over the row it goes into (`given`, in its stored form). The form the save sent (`sent`)
+ * decides: a map (the Studio's name lines, a file) replaces the whole stored name, also when it holds the main name
+ * only. One text (the assistant's door) over a name per language replaces only the main language's text, so the
+ * names in other languages stay.
  */
-export function mergedName(given: ChangeName | undefined, row: Dated | undefined, main: string): ChangeName | undefined {
-  if (typeof given !== 'string' || row?.name === undefined || typeof row.name === 'string') return given
+export function mergedName(given: ChangeName | undefined, sent: ChangeName | undefined, row: Dated | undefined, main: string): ChangeName | undefined {
+  if (typeof sent === 'object' || typeof given !== 'string' || row?.name === undefined || typeof row.name === 'string') return given
   return storedName({ ...row.name, [main]: given }, main)
 }
 

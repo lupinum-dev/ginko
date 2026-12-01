@@ -392,6 +392,8 @@
     "startsTooFarBack": "«Válido desde» puede estar como máximo un año atrás.",
     "name": "Nombre",
     "nameHint": "Por ejemplo: Verano",
+    "nameIn": "Nombre en {language}",
+    "nameInHint": "Vacío: el sitio web muestra «{name}» allí.",
     "reason": "Motivo",
     "nameTooLong": "El nombre puede tener como máximo {max} caracteres.",
     "nameControl": "El nombre contiene caracteres invisibles. Escríbelo en lugar de pegarlo.",

@@ -424,6 +424,8 @@ export const ownFor = query({
       // Whether it comes back every year, and its name (slice 4).
       yearly: sent.yearly ?? null,
       name: mainName(actor.site.schema as Schema, sent.name) ?? null,
+      // Its names per language, when it sent a map (the sheet's name lines).
+      names: typeof sent.name === 'object' ? sent.name : null,
       // A rejection `followUp` returns fits already.
       fits: p.status !== 'open' || (await staleReason(ctx, p)) === null,
       decidedAt: p.decidedAt ?? null, decidedBy: p.decidedBy ? await names.who(p.decidedBy) : null, reason: p.reason ?? null,

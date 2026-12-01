@@ -38,7 +38,7 @@ export async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entr
   const editsHolding = edited !== undefined && isHolding(edited)
   // The row this save writes, however it was found: its rights and its name are decided on it.
   const joined = edited ?? rows.find((r) => isRowOf(r, from, until))
-  const rowName = mergedName(rowLabels(schema, args.task, joined, yearly, name), joined, schema.locales[0]!)
+  const rowName = mergedName(rowLabels(schema, args.task, joined, yearly, name), args.name, joined, schema.locales[0]!)
   if (!editsHolding) checkDay(schema, from, { exception: until !== undefined, yearly, approved: actor.approvedBy !== undefined })
   if (until !== undefined) checkUntil(schema, from, until, { yearly, holding: editsHolding })
   refuseTaskWithoutDay(schema, args.task, { from, until, yearly, name })

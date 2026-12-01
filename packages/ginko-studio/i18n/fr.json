@@ -392,6 +392,8 @@
     "startsTooFarBack": "« En vigueur le » peut remonter au plus à un an.",
     "name": "Nom",
     "nameHint": "Par exemple : Été",
+    "nameIn": "Nom en {language}",
+    "nameInHint": "Vide : le site affiche « {name} » à cet endroit.",
     "reason": "Motif",
     "nameTooLong": "Le nom peut compter au plus {max} caractères.",
     "nameControl": "Le nom contient des caractères invisibles. Saisissez-le au lieu de le coller.",
