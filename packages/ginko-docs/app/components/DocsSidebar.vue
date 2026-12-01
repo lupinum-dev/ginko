@@ -4,7 +4,7 @@
 // Up to three tabs stand side by side. More do not fit one row with readable names: then a button names the
 // active tab and opens the list of all tabs.
 const { t } = useI18n()
-const { tabs, activeTab, sections } = useDocs()
+const { tabs, activeTab, sections } = await useDocs()
 const { open, toggle } = useDocsPopover()
 // The sidebar and the header menu can both be on the page: each needs its own id for aria-controls.
 const menuId = useId()

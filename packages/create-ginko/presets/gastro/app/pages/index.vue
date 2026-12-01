@@ -2,7 +2,7 @@
 import { formatMoney, valuesOn } from '@lupinum/ginko'
 import { timesOf, weekdayNames, type Weekday } from '@lupinum/ginko-preset-gastro'
 
-const hours = useGinko('hours')
+const hours = await useGinko('hours')
 const today = useGinkoToday()
 // Today's values (`valuesOn`): a season or a closure that holds today, also when the page was built before today.
 const todays = computed(() => valuesOn(hours.value, today.value))
@@ -11,7 +11,7 @@ const week = computed(() => todays.value.data.week)
 const closedToday = computed(() => (todays.value.data.closed === true ? { reason: todays.value.by.closed?.name } : undefined))
 // The week starts on Monday (`week` in ginko.config.ts).
 const days: Weekday[] = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su']
-const menu = useGinko('menu')
+const menu = await useGinko('menu')
 const { language } = useI18n()
 // `useGinko` gives each dish its values of today: one turned off with "onMenu" is left out; one marked "Gericht heute
 // aus" in the Studio stays, with `soldOut`.

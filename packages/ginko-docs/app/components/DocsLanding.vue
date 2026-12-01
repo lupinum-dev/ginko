@@ -14,7 +14,7 @@ useGinkoSeo(() => ({ title: data.value.title, description: data.value.descriptio
 
 const { state, copy } = useDocsCopy()
 // A route link (`$docs.<page>`, `$page.<key>`) follows the reader's language; a path or URL stays as written.
-const { href } = useDocsSite()
+const { href } = await useDocsSite()
 const to = (raw: string) => (raw.startsWith('$') ? href(raw) : raw)
 const external = (href: string) => /^https?:\/\//.test(href)
 </script>

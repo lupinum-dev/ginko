@@ -3,6 +3,7 @@ import type { ItemOf } from '@lupinum/ginko'
 import type { blogCollections, changelogCollection } from '@lupinum/ginko-docs/config'
 
 type Blog = ReturnType<typeof blogCollections>
-export type Post = ItemOf<Blog['posts']['fields']> & { url?: string }
 export type Author = ItemOf<Blog['authors']['fields']>
+/** A post as pages read it: its `authors` are the author entries. */
+export type Post = ItemOf<Blog['posts']['fields'], boolean, { authors: Author }> & { url?: string }
 export type ChangelogEntry = ItemOf<ReturnType<typeof changelogCollection>['fields']>

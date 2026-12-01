@@ -4,14 +4,16 @@ import schema from '#ginko/schema'
 import { docView } from '../../shared/docsCollections'
 import { docsMainPath, docsRouteLink } from '../lib/docsPage'
 
-export function useDocsSite() {
+/** Awaited. */
+export async function useDocsSite() {
   const { t, localePath } = useI18n()
   const collections = useDocsCollections()
   const keys = collections.map((c) => c.key)
-  // One list per collection, so `$<key>.<page>` works for each of them.
-  const items = Object.fromEntries(collections.map((c) => [c.key, { names: c.names, docs: useGinko(c.key as 'docs') }]))
   const locale = useGinkoLocale()
   const { mainLocale } = useGinkoSite()
+  // One list per collection, so `$<key>.<page>` works for each of them; read together, the context taken above.
+  const lists = await Promise.all(collections.map((c) => useGinko(c.key as 'docs')))
+  const items = Object.fromEntries(collections.map((c, i) => [c.key, { names: c.names, docs: lists[i]! }]))
   const pages = schema.pages as Record<string, Partial<Record<string, string>> | undefined>
   const routeOf = (brick: string) => (schema.bricks as Record<string, { route?: Partial<Record<string, string>> } | undefined>)[brick]?.route
   const find = {

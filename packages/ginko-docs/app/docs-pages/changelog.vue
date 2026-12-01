@@ -4,8 +4,7 @@ import { markdownComponents } from '../lib/markdownComponents'
 // The changelog: one page, one section per release, newest first (the collection's order). Each version has an anchor.
 const { t, language } = useI18n()
 const blog = useDocsBlog()
-const langOf = useGinkoLang()
-const entries = blog.changelog()
+const entries = await blog.changelog()
 // A list page: CollectionPage JSON-LD, so search engines read it as the index of its entries.
 const site = useGinkoSite()
 const route = useRoute()
@@ -28,7 +27,7 @@ useGinkoSeo(() => ({
           <h2><a :href="`#${anchor(entry.data.version)}`">{{ entry.data.version }}</a></h2>
           <p class="docs-meta"><time :datetime="entry.data.date">{{ blog.formatDate(entry.data.date) }}</time></p>
         </div>
-        <GinkoMarkdown :value="entry.data.body" :components="markdownComponents" :id-prefix="anchor(entry.data.version)" class="docs-prose" :lang="langOf(entry, 'body')" />
+        <GinkoMarkdown :value="entry.data.body" :components="markdownComponents" :id-prefix="anchor(entry.data.version)" class="docs-prose" :lang="entry.lang.body" />
       </section>
     </div>
   </div>

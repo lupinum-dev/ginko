@@ -6,9 +6,8 @@
 const { t, localePath } = useI18n()
 const cfg = useAppConfig().docs ?? {}
 const title = cfg.title ?? useGinkoSite().name
-const { text, href } = useDocsSite()
 // One link per docs collection, in the order of the site file (one collection: the layer's word "Docs", as before).
-const collections = useDocsCollections().map((c) => useDocs(c.key))
+const [{ text, href }, ...collections] = await Promise.all([useDocsSite(), ...useDocsCollections().map((c) => useDocs(c.key))])
 const blog = useDocsBlog()
 const route = useRoute()
 
