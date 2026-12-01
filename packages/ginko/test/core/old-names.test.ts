@@ -12,7 +12,7 @@ const names = (migrations: DatedMigration[], today: string) => answeredOldNames(
 describe('the old names a bundle answers', () => {
   // Wrong behaviour caught: an old name answered one day too long or too short (a site built before the rename breaks
   // early, or a new field cannot take the name on the day the release named), a chain answering a name nobody has,
-  // or a removed field answered again.
+  // a removed field answered again, or a field answering its own name after a rename was taken back.
   it.each([
     ['on the release day', [m([['menu.headline', 'title']])], '2026-12-01', ['menu.headline→title until 2026-12-31']],
     ['on the last day', [m([['menu.headline', 'title']])], '2026-12-30', ['menu.headline→title until 2026-12-31']],
@@ -21,6 +21,9 @@ describe('the old names a bundle answers', () => {
     ['a chain over two releases', [m([['menu.name', 'headline']]), m([['menu.headline', 'title']], { at: at + 86_400_000 })], '2026-12-02',
       ['menu.name→title until 2026-12-31', 'menu.headline→title until 2027-01-01']],
     ['a rename whose field a later release removed', [m([['menu.cost', 'note']]), m([], { remove: ['menu.note'] })], '2026-12-02', []],
+    // Taken back the next day: `title` is the field's own name again, so it answers nothing (a release would refuse
+    // the field `title` as "still answered"); `name` still answers `title`.
+    ['a rename taken back', [m([['menu.title', 'name']]), m([['menu.name', 'title']], { at: at + 86_400_000 })], '2026-12-02', ['menu.name→title until 2027-01-01']],
   ])('%s', (_, migrations, today, expected) => {
     expect(names(migrations, today)).toEqual(expected)
   })

@@ -21,8 +21,8 @@ export function oldNameUntil(at: number, keepOld: number, timeZone: string): str
 
 /**
  * The old names still answered on `today`, from the migrations in id order. A rename followed by later renames answers
- * with the field's name today (a → b → c: a and b answer c); one whose field was removed later, or is not in `schema`,
- * answers nothing.
+ * with the field's name today (a → b → c: a and b answer c); one whose field was removed later, is not in `schema`, or
+ * has its old name again (a → b → a), answers nothing.
  */
 export function answeredOldNames(migrations: readonly DatedMigration[], schema: Schema, today: string): OldName[] {
   const out: OldName[] = []
@@ -37,7 +37,8 @@ export function answeredOldNames(migrations: readonly DatedMigration[], schema: 
         if (later.remove.includes(`${brick}.${name}`)) name = undefined
         else name = later.rename.find((r) => r.from === `${brick}.${name}`)?.to ?? name
       }
-      if (name !== undefined && schema.bricks[brick]?.fields[name]) out.push({ brick, from, to: name, until })
+      // A rename taken back (a → b, then b → a) ends at its own name: the field has it again, nothing to answer.
+      if (name !== undefined && name !== from && schema.bricks[brick]?.fields[name]) out.push({ brick, from, to: name, until })
     }
   })
   return out
