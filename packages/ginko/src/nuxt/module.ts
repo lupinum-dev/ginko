@@ -11,7 +11,7 @@ import { pagePaths, toConfigPath, toNuxtPath, unservedPaths } from './pages.ts'
 import { checkSiteUrl } from '../authoring/site-url.ts'
 import { platformBuildCheck } from './platform-check.ts'
 import { platformFileRoutes } from './platform-files.ts'
-import { prerenderRoutes } from './prerender.ts'
+import { feedRoutes, prerenderRoutes } from './prerender.ts'
 import { ginkoRouteRules, ginkoVercelConfig } from './route-rules.ts'
 import { rebuildOnContentChange, restartOnConfigChange } from './watch.ts'
 import { checkSite, siteForContent, coreMessage, entryRedirects, fileMarkdownRef, redirectProblems, serializeSchema, withMarkdownRefs, type Bundle, type Locale, type MarkdownTree, type Schema, type SiteInput } from '../core/index.ts'
@@ -184,6 +184,10 @@ export default defineNuxtModule<SiteInput>({
     })
 
     addServerHandler({ middleware: true, handler: resolve(`./runtime/server/headers.${runtimeExt}`) })
+    // RSS feeds (`feeds` of the site config): one handler for every feed address in every language.
+    const feeds = feedRoutes(site)
+    addServerTemplate({ filename: '#ginko/feeds', getContents: () => `export default ${JSON.stringify(feeds)}` })
+    for (const path of Object.keys(feeds)) addServerHandler({ route: path, handler: resolve(`./runtime/server/feed.${runtimeExt}`) })
     // Preview hosts are not indexable for the Nuxt SEO modules either; a no-op without nuxt-site-config.
     const siteConfigPlugin = resolve(`./runtime/server/site-config.${runtimeExt}`)
     addNitroPlugin({ nitro2: siteConfigPlugin, nitro3: siteConfigPlugin })
@@ -345,7 +349,7 @@ async function useFiles(schema: Schema, site: SiteInput, nuxt: Nuxt) {
       ...nuxt.options.nitro.prerender,
       crawlLinks: true,
       failOnError: true,
-      routes: [...(nuxt.options.nitro.prerender?.routes ?? []), ...prerenderRoutes(schema, bundles, trees.keys(), served)],
+      routes: [...(nuxt.options.nitro.prerender?.routes ?? []), ...prerenderRoutes(schema, bundles, trees.keys(), served, Object.keys(feedRoutes(site)))],
     }
   })
   addServerTemplate({ filename: '#ginko/files', getContents: () => `export default ${JSON.stringify(bundles)}` })

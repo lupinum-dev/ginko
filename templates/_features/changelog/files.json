@@ -5,6 +5,5 @@
   "i18n/changelog/de.json",
   "i18n/changelog/en.json",
   "i18n/changelog/fr.json",
-  "server/middleware/changelog-feed.ts",
   "shared/utils/changelog.ts"
 ]

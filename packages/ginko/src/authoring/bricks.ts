@@ -17,6 +17,22 @@ type DayKey<F> = Need<FieldsOfType<F, 'date'>, 'This brick has no date field'>
 type MarkdownKey<F> = Need<FieldsOfType<F, 'markdown'>, 'This brick has no markdown field'>
 
 /**
+ * The fields an RSS item of the brick reads (the site file's `feeds` gives the address): `title` a text field, `date` a
+ * date field, `description` a text, longtext or markdown field (of markdown, the part before `<!-- more -->`),
+ * `authors` a ref field whose entries are named by their brick's `listing.title`. Not stored.
+ */
+export interface FeedInput<F> {
+  title: Need<FieldsOfType<F, 'text'>, 'This brick has no text field'>
+  date: DayKey<F>
+  description?: FieldsOfType<F, 'text' | 'longtext' | 'markdown'>
+  authors?: FieldsOfType<F, 'ref'>
+}
+/** `FeedInput` with plain field names, as a made brick keeps it. */
+export interface FeedFields { title: string; date: string; description?: string; authors?: string }
+/** A brick written with `feed`: the site file may give it an address in `feeds`. */
+export type WithFeed = { feed: FeedFields }
+
+/**
  * How an entry appears in the Studio's lists, pick lists and search: `title` names it (a text, longtext or date field),
  * `detail` is shown beside the name (such as a price or a date), `group` is a choice field that groups a pick list,
  * `image` a picture shown with it.
@@ -147,6 +163,8 @@ export interface CollectionInput<F extends Fields> extends Common<F> {
   /** The date field that holds the day an entry was published, such as the date a post shows. It never hides an entry. */
   publishedOn?: DayKey<F>
   status?: CollectionStatusInput<DateKey<F>, keyof F & string>
+  /** What an RSS item of an entry reads: `{ title: 'title', date: 'date', description: 'summary' }`. The address is `feeds` in the site file. */
+  feed?: FeedInput<F>
 }
 
 /** What `single` and `collection` return. The names in tasks and keys are typed by `F` where they are written and kept as plain names. */
@@ -171,6 +189,7 @@ export interface CollectionDef<F extends Fields = Fields> extends Def<F> {
   untranslated?: 'fallback' | 'hide'
   publishedOn?: string
   status?: CollectionStatusInput
+  feed?: FeedFields
 }
 export type BrickDef = SingleDef | CollectionDef
 
@@ -184,9 +203,11 @@ export function single<const F extends Fields>(input: SingleInput<F>): SingleDef
  * A brick with many entries, such as posts, events or dishes. With `repeats` the type says so, and a page reads
  * `current` and `next` of the brick (`useGinko`).
  */
-export function collection<const F extends Fields, const P extends CollectionInput<F>['repeats'] = undefined>(input: CollectionInput<F> & { repeats?: P }): CollectionDef<F> & Repeating<P> {
-  return { [DEF]: true, kind: 'collection', ...input } as unknown as CollectionDef<F> & Repeating<P>
+export function collection<const F extends Fields, const P extends CollectionInput<F>['repeats'] = undefined, const R extends FeedInput<F> | undefined = undefined>(input: CollectionInput<F> & { repeats?: P; feed?: R }): CollectionDef<F> & Repeating<P> & Feeding<R> {
+  return { [DEF]: true, kind: 'collection', ...input } as unknown as CollectionDef<F> & Repeating<P> & Feeding<R>
 }
+/** `{ feed }` as a required key when the brick has one, so `feeds` of the site file accepts only such bricks. */
+export type Feeding<R> = R extends object ? WithFeed : unknown
 /** `{ repeats }` as a required key when the brick repeats, so the types downstream can tell. */
 export type Repeating<P> = P extends Repeats ? { repeats: Repeats } : unknown
 
@@ -225,6 +246,8 @@ export function extend<const F extends Fields, const G extends Fields = {}>(
 ): SingleDef<Merge<F, G>>
 // A brick with `repeats` stays one: the page then reads `current` and `next` of it.
 export function extend<const F extends Fields, const G extends Fields = {}>(brick: CollectionDef<F> & { repeats: Repeats }, change: CollectionChange<F, G>): CollectionDef<Merge<F, G>> & { repeats: Repeats }
+// A brick with `feed` keeps it, so the site file's `feeds` still accepts it.
+export function extend<const F extends Fields, const G extends Fields = {}>(brick: CollectionDef<F> & WithFeed, change: CollectionChange<F, G>): CollectionDef<Merge<F, G>> & WithFeed
 export function extend<const F extends Fields, const G extends Fields = {}>(brick: CollectionDef<F>, change: CollectionChange<F, G>): CollectionDef<Merge<F, G>>
 export function extend(brick: BrickDef, change: { label?: Label; describe?: Label; item?: Label; preview?: string; fields?: Fields; tasks?: readonly TaskInput[]; status?: object; listing?: CollectionListing; untranslated?: 'fallback' | 'hide' }): BrickDef {
   if (typeof brick === 'function') throw new Error('extend: the first argument is a function. Call it: `extend(posts({ authors: \'people\' }), { … })`.')

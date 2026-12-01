@@ -1,5 +1,4 @@
 import type { MarkdownValue } from '@lupinum/ginko'
-import { releaseAnchor } from '@lupinum/ginko/patterns'
 
 /** A release as the changelog shows it. */
 export interface Release {
@@ -7,7 +6,7 @@ export interface Release {
   version: string
   /** `YYYY-MM-DD`. */
   date: string
-  /** The id of its section on the changelog page (`v4-6-0`). */
+  /** The id of its section on the changelog page: the entry's name (`v4-6-0` for content/changelog/v4-6-0.md), as the feed links it. */
   anchor: string
   body: MarkdownValue
 }
@@ -19,7 +18,7 @@ export function useReleases() {
     id: entry.id,
     version: entry.data.version,
     date: entry.data.date,
-    anchor: releaseAnchor(entry.data.version),
+    anchor: entry.id.slice(entry.id.indexOf('/') + 1),
     body: entry.data.body,
   })))
 }

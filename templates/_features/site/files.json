@@ -29,8 +29,5 @@
   "i18n/site/en.json",
   "i18n/site/fr.json",
   "i18n/site/it.json",
-  
-  "modules/feeds/index.ts",
-  "modules/feeds/routes.ts",
   "server/plugins/font-preload.ts"
 ]

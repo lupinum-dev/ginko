@@ -6,6 +6,8 @@ import { checkSite } from '../../src/core/index.ts'
 import type { BrickValue } from '../../src/core/infer.ts'
 import { collection, defineSite, extend, f, single } from '../../src/index.ts'
 import * as stored from '../../src/internal.ts'
+import { feedRoutes, prerenderRoutes } from '../../src/nuxt/prerender.ts'
+import * as patterns from '../../src/patterns/index.ts'
 
 const base = { name: 'Halden Pumps', url: 'https://halden.example', timeZone: 'Europe/Vienna', currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] } } as const
 
@@ -374,5 +376,29 @@ describe('roles in the site file (slice 2)', () => {
     // @ts-expect-error `drinks` is no brick of this site.
     defineSite({ ...base, locales: ['de'], bricks: { services }, pages: { home: '/' }, entries: { services: '/l/[slug]' }, studio: { id: 'halden', bricks: 'all', roles: { office: { label: 'Büro', alone: ['drinks'] } } } })
     expect(checkSite(site({ office: { label: 'Büro', alone: ['drinks'] } }), statusRules)).toContain('roles.office.alone: “drinks” names no brick.')
+  })
+})
+
+describe('feeds', () => {
+  const blog = { ...base, locales: ['en', 'de'], bricks: { posts: patterns.posts({ authors: 'authors' }), authors: patterns.authors(), changelog: patterns.changelog(), services }, entries: { posts: '/news/[slug]', services: null } } as const
+
+  // Wrong behaviour caught: a feed served without the language prefix, or a feed that a static build never writes.
+  it('resolves each language’s address with its prefix, and a static build prerenders it', () => {
+    const site = defineSite({ ...blog, pages: { home: '/' }, feeds: { posts: { en: '/news/rss.xml', de: '/aktuelles/rss.xml' }, changelog: '/changelog/rss.xml' } })
+    expect(feedRoutes(site)).toEqual({
+      '/news/rss.xml': { brick: 'posts', locale: 'en', title: 'title', date: 'date', description: 'description', authors: 'authors' },
+      '/de/aktuelles/rss.xml': { brick: 'posts', locale: 'de', title: 'title', date: 'date', description: 'description', authors: 'authors' },
+      '/changelog/rss.xml': { brick: 'changelog', locale: 'en', title: 'version', date: 'date', description: 'body' },
+      '/de/changelog/rss.xml': { brick: 'changelog', locale: 'de', title: 'version', date: 'date', description: 'body' },
+    })
+    const schema = { locales: ['en', 'de'], pages: {} } as unknown as Parameters<typeof prerenderRoutes>[0]
+    const off = { robots: false, sitemap: false, llms: false, llmsFull: false, markdown: false }
+    expect(prerenderRoutes(schema, {}, [], off, Object.keys(feedRoutes(site)))).toEqual(expect.arrayContaining(['/news/rss.xml', '/de/aktuelles/rss.xml', '/changelog/rss.xml', '/de/changelog/rss.xml']))
+  })
+
+  // Wrong behaviour caught: a feed of a collection that says nothing about its items builds and serves empty titles.
+  it('refuses a feed of a collection without `feed`, as a type error and at build', () => {
+    // @ts-expect-error `services` has no `feed`
+    expect(() => defineSite({ ...blog, feeds: { services: '/services/rss.xml' } })).toThrow('feeds.services: the brick has no `feed`.')
   })
 })

@@ -45,6 +45,11 @@ export default defineSite({
     events: { en: '/events/[slug]', de: '/veranstaltungen/[slug]', fr: '/evenements/[slug]', ar: '/faaliyat/[slug]' },
     pages: '/[slug]',
   },
+  // The RSS feeds, by collection: each item is an entry with its title, date, text and authors (`feed` of posts()
+  // and changelog()). A static build writes them too.
+  feeds: {
+    posts: { en: '/news/rss.xml', de: '/aktuelles/rss.xml', fr: '/actualites/rss.xml', ar: '/akhbar/rss.xml' },
+  },
   bricks: {
     // The home page's mission statement: title, lead and the photo next to it (content/home.md).
     home: single({

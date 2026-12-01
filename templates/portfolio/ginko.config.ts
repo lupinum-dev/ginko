@@ -39,6 +39,11 @@ export default defineSite({
     posts: '/journal/[slug]',
     pages: '/[slug]',
   },
+  // The RSS feeds, by collection: each item is an entry with its title, date, text and authors (`feed` of posts()
+  // and changelog()). A static build writes them too.
+  feeds: {
+    posts: '/journal/rss.xml',
+  },
   bricks: {
     // The first screen of the home page: what the studio does in one sentence and a lead (content/home.md).
     home: single({

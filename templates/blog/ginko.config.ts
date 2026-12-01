@@ -36,6 +36,11 @@ export default defineSite({
     people: { en: '/about/[slug]', de: '/ueber-uns/[slug]' },
     legal: { en: '/legal/[slug]', de: '/rechtliches/[slug]' },
   },
+  // The RSS feeds, by collection: each item is an entry with its title, date, text and authors (`feed` of posts()
+  // and changelog()). A static build writes them too.
+  feeds: {
+    posts: { en: '/posts/rss.xml', de: '/beitraege/rss.xml' },
+  },
   bricks: {
     // The line at the top of the home page: what the blog is about (content/home.md).
     home: single({

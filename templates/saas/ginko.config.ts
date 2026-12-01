@@ -53,6 +53,12 @@ export default defineSite({
     // The developer docs: /developers/<slug>, a second documentation of its own.
     developers: '/developers/[slug]',
   },
+  // The RSS feeds, by collection: each item is an entry with its title, date, text and authors (`feed` of posts()
+  // and changelog()). A static build writes them too.
+  feeds: {
+    posts: '/blog/rss.xml',
+    changelog: { en: '/changelog/rss.xml', de: '/neuerungen/rss.xml', fr: '/nouveautes/rss.xml' },
+  },
   // The order of the bricks is the order of the Studio's Today page: the weekly changelog entry first, then the
   // notice, the prices and the questions.
   components,

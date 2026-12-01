@@ -48,6 +48,11 @@ export default defineSite({
     events: { en: '/trade-fairs/[slug]', de: '/messen/[slug]' },
     pages: '/[slug]',
   },
+  // The RSS feeds, by collection: each item is an entry with its title, date, text and authors (`feed` of posts()
+  // and changelog()). A static build writes them too.
+  feeds: {
+    posts: { en: '/news/rss.xml', de: '/aktuelles/rss.xml' },
+  },
   bricks: {
     // The first screen of the home page: what the company makes in one sentence, a lead and the photo (content/home.md).
     home: single({
