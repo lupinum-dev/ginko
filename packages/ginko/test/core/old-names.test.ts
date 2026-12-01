@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answeredOldNames, type DatedMigration } from '../../src/core/old-names.ts'
+import { answeredOldNames, takenOldName, type DatedMigration } from '../../src/core/old-names.ts'
 import type { Schema } from '../../src/core/types.ts'
 
 // A brick `menu` whose fields today are `title` and `price`, in Vienna.
@@ -26,5 +26,15 @@ describe('the old names a bundle answers', () => {
     ['a rename taken back', [m([['menu.title', 'name']]), m([['menu.name', 'title']], { at: at + 86_400_000 })], '2026-12-02', ['menu.name→title until 2027-01-01']],
   ])('%s', (_, migrations, today, expected) => {
     expect(names(migrations, today)).toEqual(expected)
+  })
+})
+
+describe('a new field under an old name', () => {
+  // Wrong behaviour caught: a removal after the rename frees the old name early, so a website built before the rename
+  // reads a new field under the old meaning.
+  it('is refused until the day keepOld names, also when the renamed field was removed later', () => {
+    const next = { ...schema, bricks: { menu: { fields: { title: {}, price: {}, cost: {} } } } } as unknown as Schema
+    const migrations = [m([['menu.cost', 'note']]), m([], { remove: ['menu.note'] })]
+    expect([takenOldName(migrations, next, '2026-12-30'), takenOldName(migrations, next, '2026-12-31')]).toEqual([{ brick: 'menu', from: 'cost', to: 'note', until: '2026-12-31' }, undefined])
   })
 })

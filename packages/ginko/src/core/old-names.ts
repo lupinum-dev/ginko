@@ -20,36 +20,49 @@ export function oldNameUntil(at: number, keepOld: number, timeZone: string): str
 }
 
 /**
- * The old names still answered on `today`, from the migrations in id order. A rename followed by later renames answers
- * with the field's name today (a → b → c: a and b answer c); one whose field was removed later, is not in `schema`, or
- * has its old name again (a → b → a), answers nothing.
+ * The renames of `migrations` (in id order) whose `keepOld` days are not over on `today`, each with the name its field
+ * has after the later migrations: `name` follows later renames (a → b → c ends at c) and is undefined once a later
+ * migration removed the field; `last` is the name it had before that.
  */
-export function answeredOldNames(migrations: readonly DatedMigration[], schema: Schema, today: string): OldName[] {
-  const out: OldName[] = []
+function openRenames(migrations: readonly DatedMigration[], timeZone: string, today: string) {
+  const out: { brick: string; from: string; name: string | undefined; last: string; until: string }[] = []
   migrations.forEach((m, i) => {
     for (const rename of m.rename) {
       const [brick, from] = rename.from.split('.') as [string, string]
-      const until = oldNameUntil(m.at, m.keepOld, schema.timeZone)
+      const until = oldNameUntil(m.at, m.keepOld, timeZone)
       if (until <= today) continue
       let name: string | undefined = rename.to
+      let last = rename.to
       for (const later of migrations.slice(i + 1)) {
         if (name === undefined) break
         if (later.remove.includes(`${brick}.${name}`)) name = undefined
-        else name = later.rename.find((r) => r.from === `${brick}.${name}`)?.to ?? name
+        else last = name = later.rename.find((r) => r.from === `${brick}.${name}`)?.to ?? name
       }
-      // A rename taken back (a → b, then b → a) ends at its own name: the field has it again, nothing to answer.
-      if (name !== undefined && name !== from && schema.bricks[brick]?.fields[name]) out.push({ brick, from, to: name, until })
+      out.push({ brick, from, name, last, until })
     }
   })
   return out
 }
 
 /**
- * The first field of `next` that takes a name still answered on `today` (a release refuses it): the bundle would answer
- * that name with two values. `migrations` are the applied ones and the new ones, in the order of their releases.
+ * The old names still answered on `today`, from the migrations in id order. A rename followed by later renames answers
+ * with the field's name today (a → b → c: a and b answer c); one whose field was removed later, is not in `schema`, or
+ * has its old name again (a → b → a), answers nothing.
+ */
+export function answeredOldNames(migrations: readonly DatedMigration[], schema: Schema, today: string): OldName[] {
+  return openRenames(migrations, schema.timeZone, today).flatMap(({ brick, from, name, until }) =>
+    // A rename taken back (a → b, then b → a) ends at its own name: the field has it again, nothing to answer.
+    name !== undefined && name !== from && schema.bricks[brick]?.fields[name] ? [{ brick, from, to: name, until }] : [])
+}
+
+/**
+ * The first field of `next` that takes an old name before its day (a release refuses it): a website built before the
+ * rename still reads that name. This holds also when the renamed field was removed later; only the field itself may
+ * take its old name back. `migrations` are the applied ones and the new ones, in the order of their releases.
  */
 export function takenOldName(migrations: readonly DatedMigration[], next: Schema, today: string): OldName | undefined {
-  return answeredOldNames(migrations, next, today).find((n) => next.bricks[n.brick]?.fields[n.from])
+  const taken = openRenames(migrations, next.timeZone, today).find(({ brick, from, name }) => name !== from && next.bricks[brick]?.fields[from])
+  return taken && { brick: taken.brick, from: taken.from, to: taken.name ?? taken.last, until: taken.until }
 }
 
 /**
