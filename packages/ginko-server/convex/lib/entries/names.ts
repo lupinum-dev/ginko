@@ -26,7 +26,11 @@ export async function moveSlugRows(ctx: MutationCtx, actor: Actor, entry: Doc<'e
 export const changeSlugArgs = { site: v.string(), opId: v.string(), entry: v.string(), locale: v.string(), slug: v.string() }
 
 export async function changeSlugHandler(ctx: MutationCtx, args: ObjectType<typeof changeSlugArgs>) {
-  const actor = await actorFor(ctx, args.site)
+  return changeSlugAs(ctx, await actorFor(ctx, args.site), args)
+}
+
+/** `changeSlug` for an actor already known: the platform's signed-in person, or a push key's person (`ginko push`). */
+export async function changeSlugAs(ctx: MutationCtx, actor: Actor, args: ObjectType<typeof changeSlugArgs>) {
   if (actor.role === 'staff') fail('FORBIDDEN', 'errors.ownersOnly')
   return idempotent(ctx, actor, args, async () => {
     const entry = await entryOf(ctx, actor, args.entry)
@@ -211,6 +215,29 @@ export async function namedFor(ctx: MutationCtx, actor: Actor, brickKey: string,
     for (const locale of schema.locales) if (locale !== main) made[locale] = await freeSlug(ctx, actor, brickKey, locale, bases[locale] ?? name)
     out[slugKey] = made
     for (const [locale, slug] of Object.entries(made)) rows.push({ locale, slug })
+  }
+  return { name, data: out, slugs: rows }
+}
+
+/**
+ * The name and slugs of an entry that comes with its own name (`ginko push`: the file name, D96), instead of one made
+ * from its title. The slugs are the ones in `data`, each checked as free; the main one defaults to the name. A language
+ * without a slug stays without one and takes the main slug, as a file does (D170).
+ */
+export async function namedAs(ctx: MutationCtx, actor: Actor, brickKey: string, brick: CollectionBrick, data: Data, name: string) {
+  const slugKey = slugKeyOf(brick)
+  const out: Data = { ...data }
+  const rows: { locale: string; slug: string }[] = []
+  if (slugKey !== undefined) {
+    const main = (actor.site.schema as Schema).locales[0]!
+    const given = Object.fromEntries(Object.entries(plainObject(data[slugKey])).filter((pair): pair is [string, string] => typeof pair[1] === 'string' && pair[1] !== ''))
+    const made: Record<string, string> = { ...given, [main]: given[main] ?? name }
+    for (const [locale, slug] of Object.entries(made)) {
+      if (!SLUG_PATTERN.test(slug)) fail('INVALID', 'errors.addressFormat')
+      if ((await freeSlug(ctx, actor, brickKey, locale as Locale, slug)) !== slug) fail('INVALID', 'errors.addressTaken')
+      rows.push({ locale, slug })
+    }
+    out[slugKey] = made
   }
   return { name, data: out, slugs: rows }
 }

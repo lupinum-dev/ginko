@@ -6,7 +6,7 @@
 //                                      in a backend without sites, and the Studio on :3100
 //   ginko-platform build [--convex D]  the build: backend deploy and data migrations in production, then the Studio
 //   ginko-platform setup [options]     puts the project online on Convex cloud and Vercel, mail through Resend
-//   ginko-platform import <folder> --site <slug> [--prod]  an export folder into a site without content
+// A website's content goes into a site with `ginko push` in the website folder (spec 5.6), not from here.
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { parseArgs } from 'node:util'
@@ -15,7 +15,6 @@ import { startLocalPlatform, StoppedError } from './dev.ts'
 import { backendAt, LOCAL_STUDIO } from './local.ts'
 import { CliError } from './model.ts'
 import { build } from './platform-build.ts'
-import { platformImport } from './platform-import.ts'
 import { realRunner, type CommandRunner } from './platform-run.ts'
 import { setup, type Ask } from './platform-setup.ts'
 import { exitCodeOf, isEntryPoint } from './run.ts'
@@ -34,11 +33,8 @@ Commands:
            CONVEX_DEPLOY_KEY) it first deploys the backend and starts its data migrations.
   setup    Put the platform online: the backend on Convex, the Studio on Vercel, sign-in mail through Resend.
            Log in first with \`npx convex login\` and \`vercel login\`. Safe to run again.
-  import <folder> --site <slug> [--prod]
-           Load an export folder (from \`ginko files-export\` or \`ginko export\`) into the site <slug>, on the local
-           backend of \`dev\`, or with --prod on production. Create the site in the Studio (New site) and run
-           \`ginko release\` for it first: the import does not change the schema. Refuses a site that has content.
-Run them in the folder of the platform project, the one with convex.json.
+Run them in the folder of the platform project, the one with convex.json. A website's content goes into its site
+with \`ginko push\`, in the website's folder.
 
 Options:
   --verbose             dev: show all output of the backend and the Studio from the start
@@ -51,10 +47,6 @@ Options:
   --team <slug>         setup: the Convex team, when the account has more than one
   --region <region>     setup: the Convex region of the production deployment
   --dry-run             setup: print the steps and their commands, change nothing
-  --site <slug>         import: the site on the platform
-  --prod                import: the production deployment of ginko-platform.json; confirms that production is meant
-  --no-wait             import: return without waiting for the images to be processed
-  --wait-timeout <s>    import: longest wait for the images in seconds (default 600)
   -h, --help            Show this help
 setup reads the Resend API key from RESEND_API_KEY or asks for it; it never takes it as an option.
 --team is the Convex team; on Vercel, setup uses the scope the Vercel CLI has selected (vercel switch).
@@ -75,16 +67,8 @@ const COMMANDS = {
     region: { type: 'string' },
     'dry-run': { type: 'boolean' },
   },
-  import: {
-    site: { type: 'string' },
-    prod: { type: 'boolean' },
-    'no-wait': { type: 'boolean' },
-    'wait-timeout': { type: 'string' },
-  },
 } as const satisfies Record<string, Record<string, { type: 'boolean' | 'string' }>>
 type Command = keyof typeof COMMANDS
-/** The commands that take one folder as their argument. */
-const WITH_FOLDER: ReadonlySet<Command> = new Set(['import'])
 
 /** The line that better-convex-nuxt's dev outbox writes into the `convex dev` log for each sign-in code. */
 const CODE_LINE = /\[better-convex-nuxt dev outbox\] email-otp to (\S+): code (\d+)/
@@ -105,31 +89,23 @@ export interface PlatformDeps {
   ask?: Ask
   /** Tests replace the demo site's load. */
   loadDemo?: typeof loadDemo
-  /** Tests replace the import. */
-  import?: typeof platformImport
 }
 
 /** The command and its options, or the sentence that says what is wrong with the call. */
-function parseCall(argv: string[]): { command: Command; values: Record<string, string | boolean | undefined>; folder?: string } | { wrong: string } {
+function parseCall(argv: string[]): { command: Command; values: Record<string, string | boolean | undefined> } | { wrong: string } {
   const [command, ...rest] = argv
   if (command === undefined) return { wrong: 'Give a command.' }
   if (!Object.hasOwn(COMMANDS, command)) return { wrong: `Unknown command "${command}".` }
   const options = COMMANDS[command as Command]
   const { values, tokens } = parseArgs({ args: rest, options, strict: false, allowPositionals: true, tokens: true })
-  let folder: string | undefined
   for (const token of tokens) {
-    if (token.kind === 'positional') {
-      if (!WITH_FOLDER.has(command as Command) || folder !== undefined) return { wrong: `Unknown argument "${token.value}".` }
-      folder = token.value
-      continue
-    }
+    if (token.kind === 'positional') return { wrong: `Unknown argument "${token.value}".` }
     if (token.kind !== 'option') continue
     const option = (options as Record<string, { type: string }>)[token.name]
     if (!option) return { wrong: `Unknown argument "${token.rawName}".` }
     if (option.type === 'string' && typeof token.value !== 'string') return { wrong: `${token.rawName} needs a value.` }
   }
-  if (WITH_FOLDER.has(command as Command) && folder === undefined) return { wrong: `${command} needs a folder.` }
-  return { command: command as Command, values: values as Record<string, string | boolean | undefined>, ...(folder === undefined ? {} : { folder }) }
+  return { command: command as Command, values: values as Record<string, string | boolean | undefined> }
 }
 
 export async function main(argv: string[], deps: PlatformDeps = { cwd: process.cwd(), log: console.log, error: console.error }): Promise<number> {
@@ -161,19 +137,6 @@ export async function main(argv: string[], deps: PlatformDeps = { cwd: process.c
           run,
           ask: deps.ask ?? (deps.run === undefined && process.stdin.isTTY ? terminalAsk : undefined),
           log: deps.log,
-        })
-        return 0
-      }
-      case 'import': {
-        const { site, prod } = call.values
-        if (typeof site !== 'string' || !site) throw new CliError('ginko-platform import needs --site <slug>: the site to load the folder into.', 'USAGE')
-        const timeout = call.values['wait-timeout']
-        const seconds = Number(timeout)
-        if (timeout !== undefined && (typeof timeout !== 'string' || !Number.isFinite(seconds) || seconds < 0)) throw new CliError('--wait-timeout needs a number of seconds.', 'USAGE')
-        await (deps.import ?? platformImport)({
-          cwd: deps.cwd, folder: call.folder!, site, prod: prod === true, log: deps.log,
-          ...(call.values['no-wait'] === true ? { wait: false } : {}),
-          ...(timeout === undefined ? {} : { waitTimeoutMs: seconds * 1000 }),
         })
         return 0
       }

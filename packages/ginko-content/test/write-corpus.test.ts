@@ -25,6 +25,9 @@ function filesOf(entries: Record<string, FileEntry[]>) {
 }
 
 /** The entry as files carry it: not where and when the file was written. */
+/** The focus points the read found, by path: the writer writes them into every image value that shows the file. */
+const focusOf = (files: Record<string, { focus?: { x: number; y: number } }>) => Object.fromEntries(Object.entries(files).flatMap(([path, file]) => (file.focus ? [[path, file.focus]] : [])))
+
 const content = (entries: Record<string, FileEntry[]>) => Object.fromEntries(Object.entries(entries).map(([brick, list]) => [brick, list.map(({ sources: _s, updatedAt: _u, ...entry }) => entry)]))
 
 describe.each(sites)('%s', (dir) => {
@@ -37,7 +40,7 @@ describe.each(sites)('%s', (dir) => {
     const files = filesOf(read.entries)
     for (const { brick, entry, locale, file } of files) {
       const existing = readFileSync(join(site.content, file), 'utf8')
-      const out = await writeEntryFile({ schema: site.schema, brick, entry, locale, file, existing, contentDir: site.content, images: read.images })
+      const out = await writeEntryFile({ schema: site.schema, brick, entry, locale, file, existing, contentDir: site.content, images: read.images, fileFocus: focusOf(read.files) })
       if (out !== existing) differ.push(file)
       }
     expect(differ).toEqual([])
@@ -52,7 +55,7 @@ describe.each(sites)('%s', (dir) => {
     cpSync(site.content, copy, { recursive: true })
     const written = new Map<string, string>()
     for (const { brick, entry, locale, file } of filesOf(first.entries)) {
-      const text = await writeEntryFile({ schema: site.schema, brick, entry, locale, file, contentDir: site.content, images: first.images })
+      const text = await writeEntryFile({ schema: site.schema, brick, entry, locale, file, contentDir: site.content, images: first.images, fileFocus: focusOf(first.files) })
       // A translation that translates nothing is no file of its own.
       if (text === undefined) { rmSync(join(copy, file)); continue }
       written.set(file, text)
@@ -61,8 +64,9 @@ describe.each(sites)('%s', (dir) => {
     const again = await readContent(copy, site.public, site.schema, options)
     expect(again.errors).toEqual([])
     expect(content(again.entries)).toEqual(content(first.entries))
+    expect(focusOf(again.files)).toEqual(focusOf(first.files))
     for (const { brick, entry, locale, file } of filesOf(again.entries)) {
-      expect(await writeEntryFile({ schema: site.schema, brick, entry, locale, file, contentDir: copy, images: again.images }), file).toBe(written.get(file))
+      expect(await writeEntryFile({ schema: site.schema, brick, entry, locale, file, contentDir: copy, images: again.images, fileFocus: focusOf(again.files) }), file).toBe(written.get(file))
     }
   })
 })

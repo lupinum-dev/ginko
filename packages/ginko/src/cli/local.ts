@@ -242,13 +242,3 @@ export function runOnce(command: string, args: string[], cwd: string, env: NodeJ
 export function connectProd(backendDir: string): Runner {
   return async (fn, args) => parseOutput(await runOnce('npx', ['convex', 'run', '--prod', fn, JSON.stringify(args)], backendDir))
 }
-
-/**
- * The runner for one named deployment (`ginko-platform import --prod`): every call is `npx convex run --deployment <ref>`,
- * in the Convex project backendDir, with the Convex CLI's login. The reference comes from ginko-platform.json, which
- * `ginko-platform setup` writes, never from .env.local (that one selects the local backend). The caller has made the
- * person say `--prod`.
- */
-export function connectDeployment(backendDir: string, deployment: string, exec: typeof runOnce = runOnce): Runner {
-  return async (fn, args) => parseOutput(await exec('npx', ['convex', 'run', '--deployment', deployment, fn, JSON.stringify(args)], backendDir))
-}

@@ -165,24 +165,11 @@ describe('ginko-platform', () => {
     ['no command', [], 'Give a command.'],
     ['an unknown command', ['start'], 'Unknown command "start".'],
     ['an extra argument', ['dev', 'now'], 'Unknown argument "now".'],
-    // Wrong behaviour caught: an import without a folder or a second folder silently picks one.
-    ['import without a folder', ['import', '--site', 'linde'], 'import needs a folder.'],
-    ['import with two folders', ['import', 'a', 'b', '--site', 'linde'], 'Unknown argument "b".'],
   ])('%s: exit 2 with the usage', async (_name, argv, message) => {
     const { code, error } = await platform(argv)
     expect(code).toBe(2)
     expect(error).toContain(message)
     expect(error).toContain('Usage: ginko-platform <command>')
-  })
-
-  // Wrong behaviour caught: an import without --site writes into the site named in export.json, which may be another one.
-  it('import without --site: exit 2, nothing imported', async () => {
-    let imported = false
-    const error: string[] = []
-    const code = await platformMain(['import', 'folder'], { cwd: import.meta.dirname, log: () => undefined, error: (line) => error.push(line), import: async () => { imported = true; return { entries: 0, files: 0 } } })
-    expect(code).toBe(2)
-    expect(imported).toBe(false)
-    expect(error.join('\n')).toContain('needs --site <slug>')
   })
 
   // Wrong behaviour caught: run in the wrong folder, `convex dev` would create a new, empty Convex project there.
