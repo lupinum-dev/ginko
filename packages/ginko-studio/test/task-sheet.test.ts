@@ -2131,7 +2131,8 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     const lines = (wrapper: Wrapper) => [...wrapper.element.querySelectorAll('input[id^="sheet-name"]')].map((e) => [e.id, document.querySelector(`label[for="${e.id}"]`)?.textContent?.trim()])
 
     // Wrong behaviour caught: the lines show before there is a name to fall back to, in another order or with the hint
-    // under each line; a typed name is not sent, an empty line is sent, or an emptied main name leaves the others behind.
+    // under each line; a typed name is not sent, an empty line is sent; emptying the main name loses what the other lines
+    // hold, or a save without a main name sends them.
     test('one line per further language once the main name holds text; the save sends the typed names as one map', async () => {
       const wrapper = mountThree()
       await ready(wrapper)
@@ -2157,6 +2158,10 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
       await emptied.get('#sheet-name-en').setValue('Summer')
       await emptied.get('#sheet-name').setValue('')
       expect(lines(emptied)).toEqual([['sheet-name', 'Name (optional)']])
+      // Select all and retype: the hidden lines kept their text.
+      await emptied.get('#sheet-name').setValue('Herbst')
+      expect([value(emptied, '#sheet-name-en'), value(emptied, '#sheet-name-fr')]).toEqual(['Summer', ''])
+      await emptied.get('#sheet-name').setValue('')
       await press(emptied, footer(emptied)[0]!)
       await flushPromises()
       expect(sent().map((s) => s.name)).toEqual([{ de: 'Sommer', en: 'Summer' }, undefined])

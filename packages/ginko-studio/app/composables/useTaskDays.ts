@@ -80,10 +80,11 @@ export function useTaskDays(o: TaskDaysOptions) {
   watch(changeName, () => { nameError.value = '' })
   /** The site's other languages, in the order of `locales`: one name line each under "Name". */
   const otherLocales = computed(() => props.schema.locales.slice(1))
-  /** The name lines of the other languages: on a site with more languages, while the main name holds text. */
+  /**
+   * The name lines of the other languages: on a site with more languages, while the main name holds text. Hidden, they
+   * keep their text until the sheet closes (a retyped main name shows them again); a save without a main name sends none.
+   */
   const showsOtherNames = computed(() => showsNameLine.value && otherLocales.value.length > 0 && changeName.value.trim() !== '')
-  // An emptied main name sends no name: the other languages go with it.
-  watch(changeName, (name) => { if (name.trim() === '') otherNames.value = {} })
   /** The refusal of a name in another language, at its line. */
   const otherNameError = ref<Record<string, string>>({})
   watch(otherNames, () => { otherNameError.value = {} }, { deep: true })
