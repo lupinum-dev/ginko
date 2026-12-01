@@ -104,6 +104,8 @@
     "signInRequired": "Bitte melde dich an.",
     "noAccess": "Kein Zugriff auf diese Seite.",
     "pushKeyNoPerson": "Dieser Schlüssel gehört zu keiner Person der Website, darum kann er keine Inhalte schreiben. Erstelle auf der Seite Team einen Schlüssel mit „Veröffentlichen, sichern und Inhalte schreiben“.",
+    "proposalNotOpenForKey": "Dieser Vorschlag ist nicht mehr offen oder wurde nicht mit diesem Schlüssel gemacht.",
+    "undoChangeOrProposal": "Gib ginko_undo entweder change oder proposal, nicht beides.",
     "actionIdInvalid": "Die Aktions-ID ist ungültig (höchstens 64 Zeichen: Buchstaben, Ziffern, _ und -).",
     "actionReusedWithOtherContent": "Diese Aktion wurde schon mit anderem Inhalt ausgeführt.",
     "versionInvalid": "Die Versionsangabe ist ungültig.",

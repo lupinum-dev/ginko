@@ -68,8 +68,8 @@ Owners and admins see five more tools. They write any field, as the Studio does,
 - Add `propose: true` to any write tool, and the change is not made. It becomes a proposal the person approves.
   Use it when you are unsure, for big changes, or when the person says "show me first".
 - If review is on for your key, every write becomes a proposal without `propose`. `ginko_undo` then refuses on live content: propose the earlier version with `ginko_revert`.
-- The answer "Proposed, waiting for approval." means: nothing is live yet, and there is nothing to undo.
-  Say exactly this to the person. Do not say the change was made.
+- The answer "Proposed, waiting for approval." means: nothing is live yet. Say this to the person; do not say the change
+  was made. To take the proposal back while it is open, call `ginko_undo` with the `proposal` its answer names.
 - `ginko_proposals` lists your own proposals and their state: waiting, applied, rejected (with the reason) or outdated.
   Check it when the person asks what is still open. After a rejection or an outdated state, propose again.
 

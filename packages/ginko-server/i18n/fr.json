@@ -104,6 +104,8 @@
     "signInRequired": "Connectez-vous.",
     "noAccess": "Pas d’accès à ce site.",
     "pushKeyNoPerson": "Cette clé n’appartient à aucune personne du site, elle ne peut donc pas écrire de contenu. Créez une clé sur la page Équipe avec « Publier, sauvegarder et écrire du contenu ».",
+    "proposalNotOpenForKey": "Cette proposition n’est plus ouverte ou n’a pas été faite avec cette clé.",
+    "undoChangeOrProposal": "Donnez à ginko_undo soit change soit proposal, pas les deux.",
     "actionIdInvalid": "L’identifiant de l’action n’est pas valide (64 caractères au maximum : lettres, chiffres, _ et -).",
     "actionReusedWithOtherContent": "Cette action a déjà été exécutée avec un autre contenu.",
     "versionInvalid": "La valeur de version n’est pas valide.",

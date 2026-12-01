@@ -184,8 +184,9 @@ export function fixedTools(actor: Actor): ToolDef[] {
     },
     {
       name: 'ginko_undo',
-      description: 'Takes back one change, like the undo button in the platform. The ID comes from the answer of a task or from ginko_history.',
-      inputSchema: object({ change, request_id: REQUEST_ID }, ['change']),
+      description: 'Takes back one change, like the undo button in the platform. The ID comes from the answer of a task or from ginko_history. '
+        + 'With proposal instead of change, it takes back an open proposal made with this key (the ID comes from the answer of the proposed write or from ginko_proposals).',
+      inputSchema: object({ change, proposal: { type: 'string', description: 'ID of an open proposal of this key, instead of change' }, request_id: REQUEST_ID }),
       annotations: WRITES,
     },
     {

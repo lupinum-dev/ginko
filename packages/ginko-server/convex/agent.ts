@@ -19,7 +19,7 @@ import { createAs, removeAs } from './lib/entries/structure'
 import { revertAs, undoAs, versionAtAs } from './lib/entries/versions'
 import { saveAs } from './lib/entries/save'
 import { usageAs } from './files'
-import { ownAs } from './proposals'
+import { ownAs, withdrawAs } from './proposals'
 import { actorFor, entryByBundleId, entryOf, fail, idempotent, memberOf, type Actor } from './lib/access'
 import { searchEntries as searchAll, searchTexts } from './lib/search'
 import { builderTools, BUILDER_TOOLS, DRY_RUN, IMPORT_MAX, isBuilder, suggest, fixedTools, HISTORY_MAX, PROPOSE, PUBLISH, REQUEST_ID, SEARCH_MAX, linksIn, taskFor, taskHints, taskTools, taskDays, describeTask, draftBricks, PROPOSAL_STATUS, type TaskTool, type ToolDef } from './lib/agentTools'
@@ -234,8 +234,11 @@ async function waitingOf(ctx: QueryCtx, actor: Actor) {
   return { requests: Math.min(requests, WAITING_PAGE), unpublished: Math.min(unpublished, WAITING_PAGE), ...(more.length ? { more } : {}) }
 }
 
-/** What the assistant is told when its call became a proposal (SPEC 17): nothing is live yet, and there is nothing to undo. */
-const PROPOSED = 'Proposed, waiting for approval.'
+/**
+ * What the assistant is told when its call became a proposal (SPEC 17): nothing is live yet, and it can take the
+ * proposal back while nobody decided it. `more` stands between the two sentences.
+ */
+const proposedText = (result: Json, more = '') => `Proposed, waiting for approval.${more} To take it back: ginko_undo with proposal ${(result as { proposal: string }).proposal}.`
 
 /**
  * A history line for the model: the catalog message in English, whatever the language of the person;
@@ -550,7 +553,7 @@ const liveText = () => 'Live on the website in about a minute.'
  * entry is a draft, so the sentence names what it still lacks (`lacksText`).
  */
 function savedAs(result: Json, label: string, draft = false, today?: string): { text: string; result: Json } {
-  if (proposed(result)) return { text: PROPOSED, result }
+  if (proposed(result)) return { text: proposedText(result), result }
   // A save of a draft keeps it a draft (no day and no unpublished changes apply to one): it is not on the website.
   const done = result as { change?: string; pending?: boolean; from?: string }
   if (draft && done.change && done.from === undefined && done.pending === undefined) {
@@ -627,7 +630,10 @@ async function callOnce(ctx: MutationCtx, person: Actor, name: string, args: Rec
   const actor: Actor = ask === true ? { ...person, forceProposal: true } : person
   const opId = crypto.randomUUID()
 
-  if (name === 'ginko_undo') return undoThroughDoor(ctx, person, input.change, opId)
+  if (name === 'ginko_undo') {
+    if (input.change !== undefined && input.proposal !== undefined) fail('INVALID', 'errors.undoChangeOrProposal')
+    return input.proposal !== undefined ? withdrawThroughDoor(ctx, person, input.proposal) : undoThroughDoor(ctx, person, input.change, opId)
+  }
   if (BUILDER_TOOLS.has(name)) {
     if (!isBuilder(person)) fail('FORBIDDEN', 'errors.toolNotFoundOrNotYours', { name })
     if (name === 'ginko_write') return writeThroughDoor(ctx, actor, input, opId)
@@ -666,7 +672,7 @@ async function taskThroughDoor(ctx: MutationCtx, actor: Actor, name: string, inp
   if (tool.task.kind === 'create') {
     const data = { ...await prefillOf(ctx, actor, tool), ...await mappedRefs(ctx, actor, brick.fields, fromToolInput(brick.fields, values, { mainLocale: main, currency: schema.currency, newRowId }), true) }
     const result = await createAs(ctx, actor, { site, opId, task: tool.ref, brick: tool.brick, data, ...(publish ? { publish: {} } : {}) })
-    if (proposed(result)) return { text: PROPOSED, result }
+    if (proposed(result)) return { text: proposedText(result), result }
     const { entry: id, state } = result as { entry: Id<'entries'>; state: 'draft' | 'live' }
     // Without `publish` the new entry is a draft (SPEC 15); publishing it stays with the person in the platform.
     const where = state === 'draft' ? 'Saved as a draft, not on the website yet. The person publishes it in the platform.' : liveText()
@@ -679,7 +685,7 @@ async function taskThroughDoor(ctx: MutationCtx, actor: Actor, name: string, inp
   if (tool.task.kind === 'remove') {
     if (confirm !== true) fail('INVALID', 'errors.removeNeedsConfirm')
     const result = await removeAs(ctx, actor, { site, opId, task: tool.ref, entry: entry._id, lifeRev: entry.lifeRev })
-    if (proposed(result)) return { text: PROPOSED, result }
+    if (proposed(result)) return { text: proposedText(result), result }
     // The same warning as the platform's remove dialog: entries that point at it show without it now.
     const uses = await usesOfEntry(ctx, actor, entry)
     const note = uses.length ? ` Note: ${uses.length} ${uses.length === 1 ? 'entry pointed' : 'entries pointed'} at it (${uses.map((u) => `“${u.title}”`).join(', ')}); they now show without it until it is restored.` : ''
@@ -747,7 +753,7 @@ async function periodThroughDoor(ctx: MutationCtx, actor: Actor, tool: TaskTool,
     seen: week ? { entry: week._id, rev: week.rev, lifeRev: week.lifeRev } : null,
   })
   const wrote = { from: period.start, until: period.end }
-  if (proposed(result)) return { text: `${PROPOSED} It is for the week from ${wrote.from} to ${wrote.until}.`, result: { ...(result as object), period: wrote } }
+  if (proposed(result)) return { text: proposedText(result, ` It is for the week from ${wrote.from} to ${wrote.until}.`), result: { ...(result as object), period: wrote } }
   const id = (result as { entry?: Id<'entries'> }).entry ?? week?._id
   const change = id ? await lastChangeOf(ctx, id) : null
   return notingCopies(ctx, actor, brick.fields, values, {
@@ -864,6 +870,14 @@ async function revertThroughDoor(ctx: MutationCtx, actor: Actor, input: Record<s
   return savedAs(result, 'Back to the earlier state', entry.state === 'draft')
 }
 
+/** ginko_undo with `proposal`: takes back an open proposal this key made, as its author does in the platform. */
+async function withdrawThroughDoor(ctx: MutationCtx, actor: Actor, raw: Json): Promise<{ text: string; result: Json }> {
+  const id = typeof raw === 'string' ? ctx.db.normalizeId('proposals', raw) : null
+  const p = id ? await ctx.db.get(id) : null
+  if (!p || p.site !== actor.site._id || p.status !== 'open' || p.agentKey === undefined || p.agentKey !== actor.agentKey) fail('INVALID', 'errors.proposalNotOpenForKey')
+  return { text: 'Taken back: the proposal is gone and the person no longer sees it.', result: await withdrawAs(ctx, actor, p) }
+}
+
 async function undoThroughDoor(ctx: MutationCtx, actor: Actor, raw: Json | undefined, opId: string): Promise<{ text: string; result: Json }> {
   const id = typeof raw === 'string' ? ctx.db.normalizeId('changes', raw) : null
   const change = id ? await ctx.db.get(id) : null
@@ -874,7 +888,7 @@ async function undoThroughDoor(ctx: MutationCtx, actor: Actor, raw: Json | undef
     const entry = await entryOf(ctx, actor, change.entry)
     if (entry.deletedAt || entry.rev !== change.entryRev) fail('CHANGED_SINCE', 'errors.entryChangedMeanwhileNoUndo')
     const result = await removeAs(ctx, actor, { site, opId, task: taskFor(actor, change.brick, 'remove'), entry: entry._id, lifeRev: entry.lifeRev })
-    if (proposed(result)) return { text: PROPOSED, result }
+    if (proposed(result)) return { text: proposedText(result), result }
     // The creation counts as undone, so history no longer offers it.
     const removal = await lastChangeOf(ctx, entry._id)
     if (removal) await ctx.db.patch(change._id, { undoneBy: removal._id })
@@ -976,7 +990,7 @@ async function createThroughDoor(ctx: MutationCtx, actor: Actor, input: Record<s
   checkFields(actor, key, def, values)
   const data = await mappedRefs(ctx, actor, def.fields, fromToolInput(def.fields, values, { mainLocale: schema.locales[0]!, currency: schema.currency, newRowId }), true)
   const result = await createAs(ctx, actor, { site: actor.site.slug, opId, brick: key, data, ...(publishArg(input.publish) ? { publish: {} } : {}) })
-  if (proposed(result)) return notingCopies(ctx, actor, def.fields, values, { text: PROPOSED, result }, batch)
+  if (proposed(result)) return notingCopies(ctx, actor, def.fields, values, { text: proposedText(result), result }, batch)
   const { entry: id, state } = result as { entry: Id<'entries'>; state: 'draft' | 'live' }
   const change = await lastChangeOf(ctx, id)
   const studio = studioLink(actor, key, id)

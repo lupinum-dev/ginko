@@ -255,10 +255,15 @@ export const withdraw = mutation({
     const { actor, proposal: p } = await actorForProposal(ctx, args.proposal)
     if (p.author !== actor.user.id) fail('FORBIDDEN', 'errors.onlyProposerCanWithdraw')
     if (p.status !== 'open') fail('CHANGED_SINCE', 'errors.proposalNoLongerOpen', undefined, { status: p.status })
-    await ctx.db.patch(p._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
-    return { proposal: p._id, status: 'withdrawn' }
+    return await withdrawAs(ctx, actor, p)
   },
 })
+
+/** Withdraws an open proposal of `actor`: the platform's button and the assistant's ginko_undo take this one path. */
+export async function withdrawAs(ctx: MutationCtx, actor: Actor, p: Doc<'proposals'>): Promise<Json> {
+  await ctx.db.patch(p._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
+  return { proposal: p._id, status: 'withdrawn' }
+}
 
 // ---- Reading ----
 
