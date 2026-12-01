@@ -66,11 +66,13 @@ test('a posts feed: own page or the folder with the entry name, the text as desc
 })
 
 // Wrong behaviour caught: the changelog item titled with something other than its version, its whole text instead of
-// the summary, a platform text (a reference) left out, or `seo.description` ignored for the channel.
+// the summary, a platform text (a reference) left out, `seo.description` ignored for the channel, or that one text
+// (it is in the main language) as the description of a feed in another language.
 test('a changelog feed: the version as title, the summary of tree and reference, seo.description for the channel', async () => {
   config.seo = { description: 'What changed.' }
   const { xml } = await get('/changelog/rss.xml')
   expect(xml).toContain('<description>What changed.</description>')
+  expect((await get('/de/aktuelles/rss.xml')).xml).toContain('<description>Example: Aktuelles</description>')
   expect(xml).toContain('<title>2.0.0</title>')
   expect(xml).toContain('<link>https://example.org/changelog#v2-0-0</link>')
   expect(xml).toContain('<description>Faster builds.</description>')

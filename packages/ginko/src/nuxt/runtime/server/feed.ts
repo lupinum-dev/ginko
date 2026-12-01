@@ -46,7 +46,8 @@ export default defineEventHandler(async (event) => {
     title,
     link: `${origin}${folder === '/' ? '/' : folder}`,
     self: `${origin}${path}`,
-    description: config.seo.description || title,
+    // `seo.description` is one text, in the main language: a feed of another language says its name instead.
+    description: (feed.locale === config.mainLocale && config.seo.description) || title,
     language: config.languages[feed.locale] ?? feed.locale,
     items,
   })
