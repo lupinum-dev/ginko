@@ -3,7 +3,7 @@
 /** The programme of one event on its page (the events feature shows this file after the description): its sessions
  *  by day, from the same rows as the programme page. Nothing when the event has no sessions. */
 const props = defineProps<{ id: string }>()
-const rows = useSessions()
+const rows = await useSessions()
 const { t } = useI18n('sessions')
 const own = computed(() => rows.value.filter((row) => row.event === props.id))
 </script>

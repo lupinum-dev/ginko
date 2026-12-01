@@ -4,7 +4,7 @@
 // content/people/ (initials, never a stock face; name, role and one sentence), so a visitor sees who builds the
 // product and answers support. Other pages get nothing.
 defineProps<{ id: string }>()
-const people = useGinko('people')
+const people = await useGinko('people')
 const { t } = useI18n()
 </script>
 

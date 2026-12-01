@@ -8,9 +8,8 @@ import { ExternalLink, Mail, Phone } from '@lucide/vue'
  * page); `email`, `phone`: a person's own, else the practice's from content/site.md.
  */
 const props = defineProps<{ subject?: string, email?: string, phone?: string }>()
-const { site, contact, visit, booking } = useVisit()
+const { site, contact, visit, booking } = await useVisit()
 const { t } = useI18n()
-const langOf = useGinkoLang()
 
 const phone = computed(() => props.phone || contact.value.phone)
 const email = computed(() => props.email || contact.value.email)
@@ -37,7 +36,7 @@ const phoneHours = computed(() => visit.value.data.phoneHours?.split(/,\s*/).fil
       <!-- Under the call button on phones; under the row of buttons from sm. -->
       <p v-if="action.key === 'call' && phoneHours.length" v-ginko="visit" class="basis-full text-small tabular-nums sm:order-last">
         {{ t('visit.phoneHours') }}
-        <span :lang="langOf(visit, 'phoneHours')">
+        <span :lang="visit.lang.phoneHours">
           <template v-for="(part, j) in phoneHours" :key="part"><span class="whitespace-nowrap">{{ part }}</span>{{ j < phoneHours.length - 1 ? ', ' : '' }}</template>
         </span>
       </p>

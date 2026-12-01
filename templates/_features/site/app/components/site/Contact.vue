@@ -6,7 +6,7 @@ import { Mail, MapPin, Phone } from '@lucide/vue'
 // them once, in site.md, and the footer, the imprint and this block follow. `address="false"`: only email and phone, for
 // a band whose page has the address in the footer anyway.
 const { address = true } = defineProps<{ address?: boolean }>()
-const site = useGinko('site')
+const site = await useGinko('site')
 const contact = computed(() => site.value.data)
 // A narrow screen breaks a long address after the @ (the <wbr>), not inside a word.
 const email = computed(() => {

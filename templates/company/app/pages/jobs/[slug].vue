@@ -7,14 +7,14 @@ import { ArrowLeft, Mail } from '@lucide/vue'
 // top and again below the text. JobPosting JSON-LD with `validThrough`. A job after its `validUntil` day, and an
 // unknown one, is a 404.
 const route = useRoute()
-const job = useGinkoEntry('jobs', () => route.params.slug)
+const job = await useGinkoEntry('jobs', () => route.params.slug)
 const path = useGinkoPath()
 const { t } = useI18n('jobs')
 const { employment, workplace, deadline } = useJobText()
-const apply = useApplyLink(() => job.value.data)
+const apply = await useApplyLink(() => job.value.data)
 const body = await useGinkoMarkdown(() => job.value.data.body)
 const jsonLd = useJobJsonLd(() => ({ ...job.value.data, url: job.value.url, updatedAt: job.value.updatedAt }), () => body.value)
-usePageSeo(() => ({ title: job.value.data.title, description: job.value.data.description, jsonLd: [jsonLd.value] }))
+await usePageSeo(() => ({ title: job.value.data.title, description: job.value.data.description, jsonLd: [jsonLd.value] }))
 </script>
 
 <template>

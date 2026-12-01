@@ -9,7 +9,6 @@ import { isLunchPlaceholder } from '@lupinum/ginko-preset-gastro'
  *  template's main.css. */
 const { week, days } = useLunch()
 const { t, format, language } = useI18n('menu')
-const langOf = useGinkoLang()
 // Index of today; at the weekend (the coming week) there is none, so nothing is hidden.
 const first = computed(() => Math.max(0, days.value.findIndex((day) => day.today)))
 </script>
@@ -32,7 +31,7 @@ const first = computed(() => Math.max(0, days.value.findIndex((day) => day.today
       </template>
       <template v-else>
         <div class="flex flex-col gap-1.5">
-          <p data-lunch-dish class="font-medium" :lang="week && langOf(week, `days.${day.day}.dish`)">{{ day.dish }}</p>
+          <p data-lunch-dish class="font-medium" :lang="week?.lang[`days.${day.day}.dish`]">{{ day.dish }}</p>
           <MenuAllergens v-if="!isLunchPlaceholder(day.dish)" :codes="day.allergens.map(String)" />
         </div>
         <p v-if="day.price" class="tabular-nums sm:text-end">{{ formatMoney(day.price, language) }}</p>

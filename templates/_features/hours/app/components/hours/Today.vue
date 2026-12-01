@@ -6,7 +6,7 @@
  * `small`: in small text, for the footer.
  */
 defineProps<{ small?: boolean }>()
-const { hours, state, todayRule, nextOpen, now } = useHours()
+const { hours, state, todayRule, nextOpen, now } = await useHours()
 const { t, format, locale } = useI18n('hours')
 // The owner's reason (a change's name) is written once, in the site's main language; a holiday's name is the page's.
 const { mainLocale } = useGinkoSite()

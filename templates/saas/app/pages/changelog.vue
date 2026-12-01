@@ -10,7 +10,7 @@ import { Rss } from '@lucide/vue'
 // BlockSection's (4 and 8), so version and text sit where they do in the home page's section. A template may bring
 // `app/components/site/PageCta.vue`, its closing band: it shows at the end of the page.
 const cta = Object.values(import.meta.glob<Component>('../components/site/PageCta.vue', { eager: true, import: 'default' }))[0]
-const releases = useReleases()
+const releases = await useReleases()
 const feedPath = useGinkoFeedPath()
 const feed = computed(() => feedPath('changelog'))
 const { t, format } = useI18n('changelog')
@@ -18,7 +18,7 @@ const { t, format } = useI18n('changelog')
 const { name } = useGinkoSite()
 const lead = computed(() => t('lead', { name }))
 useHead(() => ({ link: [{ rel: 'alternate', type: 'application/rss+xml', title: t('feed'), href: feed.value }] }))
-usePageSeo(() => ({ title: t('title'), description: lead.value }))
+await usePageSeo(() => ({ title: t('title'), description: lead.value }))
 </script>
 
 <template>

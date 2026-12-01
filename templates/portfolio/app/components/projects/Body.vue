@@ -9,8 +9,8 @@ import { ArrowRight } from '@lucide/vue'
  * app/composables/useProjectJsonLd.ts.
  */
 const props = defineProps<{ project: GinkoItem<'projects'> }>()
-const projects = useGinko('projects')
-const start = useStartProject()
+const projects = await useGinko('projects')
+const start = await useStartProject()
 const { t } = useI18n()
 const data = computed(() => props.project.data)
 const facts = computed(() => [

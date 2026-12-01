@@ -2,8 +2,8 @@
 // Above the people on the contact page (the people feature shows this file when a template has it): the service line
 // for a pump that has stopped, with its hours, and the office with the address, main phone and email from
 // content/site.md. So the page is complete on its own, also on paper, where the footer is short.
-const line = useServiceLine()
-const site = useGinko('site')
+const line = await useServiceLine()
+const site = await useGinko('site')
 const { name } = useGinkoSite()
 const { t } = useI18n()
 const office = computed(() => site.value.data)

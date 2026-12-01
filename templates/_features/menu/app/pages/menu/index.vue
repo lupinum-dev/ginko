@@ -10,7 +10,7 @@ const MenuTop = Object.values(import.meta.glob<Component>('../../components/menu
 const { groups, allergens } = useMenu()
 const { t } = useI18n('menu')
 const path = useGinkoPath()
-usePageSeo(() => ({ title: t('title'), description: t('lead') }))
+await usePageSeo(() => ({ title: t('title'), description: t('lead') }))
 </script>
 
 <template>

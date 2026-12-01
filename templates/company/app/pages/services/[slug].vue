@@ -13,17 +13,16 @@ import { ArrowLeft, Mail, Phone } from '@lucide/vue'
 const SheetButton = Object.values(import.meta.glob<Component>('../../components/downloads/FileButton.vue', { eager: true, import: 'default' }))[0]
 const Actions = Object.values(import.meta.glob<Component>('../../components/services/Actions.vue', { eager: true, import: 'default' }))[0]
 const route = useRoute()
-const service = useGinkoEntry('services', () => route.params.slug)
-const site = useGinko('site')
-const people = useGinko('people')
+const service = await useGinkoEntry('services', () => route.params.slug)
+const site = await useGinko('site')
 const path = useGinkoPath()
 const { t } = useI18n('services')
 const { price, priceLabel, duration, action } = useServiceText()
 const sheet = computed(() => ('sheet' in service.value.data ? service.value.data.sheet : undefined))
 const jsonLd = useServiceJsonLd(() => ({ ...service.value.data, url: service.value.url }))
-usePageSeo(() => ({ title: service.value.data.title, description: service.value.data.summary, image: service.value.data.image, jsonLd: [jsonLd.value] }))
+await usePageSeo(() => ({ title: service.value.data.title, description: service.value.data.summary, image: service.value.data.image, jsonLd: [jsonLd.value] }))
 
-const contact = computed(() => people.value.items.find((person) => person.id === service.value.data.contact)?.data)
+const contact = computed(() => service.value.data.contact?.data)
 const email = computed(() => contact.value?.email || site.value.data.email)
 const phone = computed(() => contact.value?.phone || site.value.data.phone)
 const main = computed(() => action(service.value.data))
@@ -59,7 +58,7 @@ const enquiry = computed(() => email.value && `mailto:${email.value}?subject=${e
             <Button v-else-if="phone" as-child size="lg" class="max-sm:w-full">
               <a :href="telHref(phone)"><Phone aria-hidden="true" />{{ t('call', { phone }) }}</a>
             </Button>
-            <component :is="SheetButton" v-if="SheetButton && sheet" :id="sheet" :label="t('sheet')" />
+            <component :is="SheetButton" v-if="SheetButton && sheet" :file="sheet" :label="t('sheet')" />
           </div>
           <p v-if="enquiry && phone" class="text-muted-foreground">
             {{ contact ? t('orCallName', { name: contact.name }) : t('orCall') }}
