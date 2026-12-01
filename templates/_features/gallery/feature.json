@@ -1,0 +1,30 @@
+{
+  "summary": "BlockGallery and the lightbox for photos.",
+  "needs": [
+    "ui",
+    "site"
+  ],
+  "files": [
+    "app/components/block/Gallery.vue",
+    "app/components/site/Lightbox.vue",
+    "i18n/gallery/de.json",
+    "i18n/gallery/en.json",
+    "i18n/gallery/it.json"
+  ],
+  "imports": {
+    "@lupinum/ginko/patterns": [
+      "gallery"
+    ]
+  },
+  "bricks": {
+    "gallery": "gallery()"
+  },
+  "pages": {},
+  "entries": {},
+  "feeds": {},
+  "keys": [],
+  "dependencies": [],
+  "leftForYou": [
+    "The feature brings BlockGallery and the lightbox, no page: a gallery page is your design (app/pages/gallery.vue)."
+  ]
+}

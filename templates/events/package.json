@@ -56,6 +56,9 @@
       "gallery",
       "logos-quotes"
     ],
+    "withoutBricks": [
+      "quotes"
+    ],
     "scriptBudget": 165
   }
 }

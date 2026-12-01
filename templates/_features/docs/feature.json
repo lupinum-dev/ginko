@@ -1,0 +1,16 @@
+{
+  "summary": "Rules and checks for a docs site on the layer @lupinum/ginko-docs.",
+  "addable": false,
+  "needs": [],
+  "files": [
+    "DESIGN.md"
+  ],
+  "imports": {},
+  "bricks": {},
+  "pages": {},
+  "entries": {},
+  "feeds": {},
+  "keys": [],
+  "dependencies": [],
+  "leftForYou": []
+}

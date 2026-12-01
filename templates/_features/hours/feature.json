@@ -1,0 +1,36 @@
+{
+  "summary": "Opening hours: open now, the week, seasons, closures and public holidays.",
+  "needs": [
+    "ui",
+    "site"
+  ],
+  "files": [
+    "app/components/hours/Table.vue",
+    "app/components/hours/Today.vue",
+    "app/components/site/FooterStatus.vue",
+    "app/composables/useHours.ts",
+    "app/utils/hours.ts",
+    "i18n/hours/de.json",
+    "i18n/hours/en.json",
+    "i18n/hours/it.json"
+  ],
+  "imports": {
+    "@lupinum/ginko/patterns": [
+      "hours"
+    ]
+  },
+  "bricks": {
+    "hours": "hours()"
+  },
+  "pages": {},
+  "entries": {},
+  "feeds": {},
+  "keys": [
+    "country",
+    "timeZone"
+  ],
+  "dependencies": [],
+  "leftForYou": [
+    "The feature brings HoursToday and HoursTable, no page: show them where you want them. The footer shows open now on every page."
+  ]
+}

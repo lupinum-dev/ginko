@@ -1,9 +1,0 @@
-[
-  "app/components/changelog/Latest.vue",
-  "app/composables/useChangelog.ts",
-  "app/pages/changelog.vue",
-  "i18n/changelog/de.json",
-  "i18n/changelog/en.json",
-  "i18n/changelog/fr.json",
-  "shared/utils/changelog.ts"
-]

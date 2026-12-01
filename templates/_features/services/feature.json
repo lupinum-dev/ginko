@@ -1,0 +1,44 @@
+{
+  "summary": "Services or products with price, duration and an enquiry to a contact person.",
+  "needs": [
+    "ui",
+    "site",
+    "people"
+  ],
+  "files": [
+    "app/bricks/services.ts",
+    "app/composables/useServices.ts",
+    "app/pages/services/[slug].vue",
+    "app/pages/services/index.vue",
+    "i18n/services/de.json",
+    "i18n/services/en.json"
+  ],
+  "imports": {
+    "./app/bricks/services.ts": [
+      "services"
+    ]
+  },
+  "bricks": {
+    "services": "services()"
+  },
+  "pages": {
+    "services": {
+      "en": "/products",
+      "de": "/produkte"
+    }
+  },
+  "entries": {
+    "services": {
+      "en": "/products/[slug]",
+      "de": "/produkte/[slug]"
+    }
+  },
+  "feeds": {},
+  "keys": [
+    "currency"
+  ],
+  "dependencies": [],
+  "leftForYou": [
+    "Set `vat` in app/app.config.ts (`site: { vat: 'included' }` or `'excluded'`) for the VAT note on prices."
+  ]
+}

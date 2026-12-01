@@ -1,0 +1,62 @@
+{
+  "summary": "The menu with allergens, its print page, and the lunch week.",
+  "needs": [
+    "ui",
+    "site",
+    "hours"
+  ],
+  "files": [
+    "app/components/menu/AllergenKey.vue",
+    "app/components/menu/Allergens.vue",
+    "app/components/menu/Diet.vue",
+    "app/components/menu/Dish.vue",
+    "app/components/menu/LunchDays.vue",
+    "app/composables/useMenu.ts",
+    "app/layouts/print.vue",
+    "app/pages/lunch.vue",
+    "app/pages/menu/index.vue",
+    "app/pages/menu/print.vue",
+    "app/utils/menu.ts",
+    "i18n/menu/de.json",
+    "i18n/menu/en.json",
+    "i18n/menu/it.json"
+  ],
+  "imports": {
+    "@lupinum/ginko-preset-gastro": [
+      "lunch",
+      "menu"
+    ]
+  },
+  "bricks": {
+    "menu": "menu()",
+    "lunch": "lunch()"
+  },
+  "pages": {
+    "menu": {
+      "en": "/menu",
+      "de": "/speisekarte",
+      "it": "/menu"
+    },
+    "menuPrint": {
+      "en": "/menu/print",
+      "de": "/speisekarte/drucken",
+      "it": "/menu/stampa"
+    },
+    "lunch": {
+      "en": "/lunch",
+      "de": "/mittagsmenue",
+      "it": "/pranzo"
+    }
+  },
+  "entries": {},
+  "feeds": {},
+  "keys": [
+    "currency"
+  ],
+  "dependencies": [
+    "@lupinum/ginko-preset-gastro"
+  ],
+  "leftForYou": [
+    "Add `'menuPrint'` to `seo.noindex` in ginko.config.ts, so search engines skip the print page."
+  ]
+}

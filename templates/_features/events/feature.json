@@ -1,0 +1,52 @@
+{
+  "summary": "Event list and event pages with Event JSON-LD, and the next events for another page.",
+  "needs": [
+    "ui",
+    "site"
+  ],
+  "files": [
+    "app/components/event/Actions.vue",
+    "app/components/event/Upcoming.vue",
+    "app/composables/useEvents.ts",
+    "app/pages/events/[slug].vue",
+    "app/pages/events/index.vue",
+    "i18n/events/ar.json",
+    "i18n/events/de.json",
+    "i18n/events/en.json",
+    "i18n/events/fr.json",
+    "i18n/events/it.json"
+  ],
+  "imports": {
+    "@lupinum/ginko/patterns": [
+      "events"
+    ]
+  },
+  "bricks": {
+    "events": "events()"
+  },
+  "pages": {
+    "events": {
+      "en": "/events",
+      "de": "/veranstaltungen",
+      "fr": "/evenements",
+      "ar": "/faaliyat",
+      "it": "/eventi"
+    }
+  },
+  "entries": {
+    "events": {
+      "en": "/events/[slug]",
+      "de": "/veranstaltungen/[slug]",
+      "fr": "/evenements/[slug]",
+      "ar": "/faaliyat/[slug]",
+      "it": "/eventi/[slug]"
+    }
+  },
+  "feeds": {},
+  "keys": [
+    "currency",
+    "timeZone"
+  ],
+  "dependencies": [],
+  "leftForYou": []
+}
