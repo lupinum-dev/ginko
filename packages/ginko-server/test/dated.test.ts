@@ -869,6 +869,20 @@ describe('waiting bytes', () => {
     ])
   })
 
+  // Wrong behaviour caught: stopped changes pile up without bound (nothing else deletes them), the trim deletes the stop
+  // that was just mailed, or it forgets the counter.
+  it('a sixth stop on one entry deletes the oldest stopped change and keeps the one that just stopped', async () => {
+    const s = await datedSetup()
+    const days = ['2026-10-09', '2026-10-10', '2026-10-11', '2026-10-12', '2026-10-13', '2026-10-14']
+    for (const [i, day] of days.entries()) await s.plan(1401 + i, day, { baseRev: (await s.row(s.saibling))!.rev })
+    // Values the run refuses, of the same length, so the counter stays right without a write path.
+    for (const row of await s.dated(s.saibling)) await s.t.run((ctx) => ctx.db.patch(row._id, { fields: { price: { amount: -((row.fields as { price: { amount: number } }).price.amount % 1000) - 100 } } }))
+    await s.advanceTo(DAY1 + 5 * 24 * 3600_000 + 1000)
+    const left = await s.dated(s.saibling)
+    expect(left.map((r) => [r.from, r.stopped !== undefined])).toEqual(days.slice(1).map((day) => [day, true]))
+    expect(await counter(s)).toBe(await rowSum(s))
+  })
+
   // Wrong behaviour caught: the cap lets a new change pass, or refuses it with a sentence that does not say what to do.
   it('refuses a new change past the cap with the sentence that says what to do', async () => {
     const s = await datedSetup()

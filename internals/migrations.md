@@ -290,7 +290,7 @@ Rules for a new migration:
 - **Removal condition:** the next major version, with step 2.
 - **Tracking issue:** none yet.
 
-## What waits gets its own counter (`2026-12-01-recount-waiting`, D173)
+## What waits gets its own counter (`2026-12-01-recount-waiting`, D179)
 
 - **Why:** `sites.waitingBytes` counts the bytes of every dated change (waiting and stopped) and every unpublished
   change of a site, capped by `SITE_BUDGET.waitingBytes`. Sites written before have no counter.
