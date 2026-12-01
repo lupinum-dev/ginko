@@ -22,16 +22,10 @@
     "services": "services()"
   },
   "pages": {
-    "services": {
-      "en": "/products",
-      "de": "/produkte"
-    }
+    "services": "/services"
   },
   "entries": {
-    "services": {
-      "en": "/products/[slug]",
-      "de": "/produkte/[slug]"
-    }
+    "services": "/services/[slug]"
   },
   "feeds": {},
   "keys": [
