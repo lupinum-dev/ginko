@@ -240,12 +240,13 @@ export async function migrateFiles(input: MigrateInput) {
         continue
       }
       if (next === text) continue
+      const by = [...new Set(steps.filter((s) => touched.has(s)).map((s) => plan.fileOf.get(s)!))].join(', ')
       if (next === undefined) {
         ops.push({ kind: 'remove', rel: file.rel })
-        lines.push(`removed content/${file.rel} (nothing left in it)`)
+        lines.push(`removed content/${file.rel} (nothing left in it; ${by})`)
       } else {
         ops.push({ kind: 'write', rel: file.rel, text: next })
-        lines.push(`rewrote content/${file.rel} (${[...new Set(steps.filter((s) => touched.has(s)).map((s) => plan.fileOf.get(s)!))].join(', ')})`)
+        lines.push(`rewrote content/${file.rel} (${by})`)
       }
     }
   }
@@ -261,7 +262,7 @@ export async function migrateFiles(input: MigrateInput) {
     for (const f of fills) {
       const empty = (read.entries[f.brick] ?? []).some((e) => e.data[f.field] === undefined || e.data[f.field] === null)
       const missing = read.errors.some((e) => e.file.replace(/^.*content\//, '').startsWith(f.brick) && e.message.includes(f.field))
-      if (empty || missing) notRun.push(`migrations/${f.id}: fill for “${f.brick}.${f.field}” is not run for a brick in files. Write the values by hand.`)
+      if (empty || missing) notRun.push(`migrations/${f.id}.ts: fill for “${f.brick}.${f.field}” is not run for a brick in files. Write the values by hand.`)
     }
   }
 

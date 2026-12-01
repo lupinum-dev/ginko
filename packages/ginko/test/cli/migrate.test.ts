@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { main } from '../../src/cli/index.ts'
 import { duePlan } from '../../src/cli/migrate.ts'
-import { collection, defineSite, f, migrationDescriptors, serializeSchema } from '../../src/core/index.ts'
+import { collection, defineSite, f, migrationDescriptors, serializeSchema, single } from '../../src/core/index.ts'
 
 // The site file after the change: `headline` became `title` and `cost` became `price`, `note` and the list column `items.extra` are gone, and
 // the brick `promos` is gone. The files below are still in the old form.
@@ -16,6 +16,7 @@ const config = defineSite({
     dishes: collection({ body: 'text', untranslated: 'fallback', listing: { title: 'title' }, label: 'Gerichte', source: 'files', max: 50, order: 'manual',
       fields: { title: f.text('Titel'), slug: f.slug('Adresse', { from: 'title' }), items: f.list('Teile', { itemLabel: 'Teil', max: 5, fields: { label: f.text('Name') } }), price: f.money('Preis', { optional: true }), text: f.markdown('Text') },
     }),
+    info: single({ label: 'Info', source: 'files', fields: { title: f.text('Titel', { optional: true }) } }),
   },
 })
 
@@ -121,14 +122,18 @@ Heiß.
   it('names on each rewritten file the migration files that changed it', async () => {
     const root = siteWith({
       'content/dishes/1.suppe.md': '---\nheadline: Suppe\nnote: alt\n---\n\nHeiß.\n',
+      'content/info.yml': 'title: Linde\nnote: alt\n',
+      'content/info.en.yml': 'note: old\n',
       'content/dishes/2.salat.md': '---\nheadline: Salat\n---\n\nFrisch.\n',
     }, {
       '2026-12-01-title.ts': "export default { rename: { 'dishes.headline': 'title' } }\n",
-      '2026-12-02-note.ts': "export default { remove: ['dishes.note'] }\n",
+      '2026-12-02-note.ts': "export default { remove: ['dishes.note', 'info.note'] }\n",
     })
     expect((await migrate(root)).lines).toEqual([
       'rewrote content/dishes/1.suppe.md (migrations/2026-12-01-title.ts, migrations/2026-12-02-note.ts)',
       'rewrote content/dishes/2.salat.md (migrations/2026-12-01-title.ts)',
+      'removed content/info.en.yml (nothing left in it; migrations/2026-12-02-note.ts)',
+      'rewrote content/info.yml (migrations/2026-12-02-note.ts)',
     ])
   })
 
@@ -160,7 +165,7 @@ Heiß.
   // line stays once every file holds a value.
   it('names a fill it does not run while an entry of the files brick has no value, and not once every entry has one', async () => {
     const fill = { ...MIGRATIONS, '2026-12-02-price.ts': "export default { fill: { 'dishes.price': () => 5 } }\n" }
-    const line = 'migrations/2026-12-02-price: fill for “dishes.price” is not run for a brick in files. Write the values by hand.'
+    const line = 'migrations/2026-12-02-price.ts: fill for “dishes.price” is not run for a brick in files. Write the values by hand.'
     const root = siteWith(FILES, fill)
     const run = await migrate(root)
     expect([run.code, run.lines.filter((l) => l.startsWith('migrations/'))]).toEqual([0, [line]])
