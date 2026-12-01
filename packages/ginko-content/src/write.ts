@@ -298,7 +298,9 @@ export function outdatedLeaves(fields: Fields, data: Record<string, unknown>, pr
     const print = byLocale[locale]
     if (print === undefined) continue
     const at = leafAt(fields, data, path.split('.'))
-    if (!at) continue
+    // As the reader: a leaf is outdated only where this translation holds its text (the alt of an image without a
+    // value has a print from before, but no text a file could mark).
+    if (!at || !isRecord(at.value) || at.value[locale] === undefined) continue
     if (print !== printOf(isRecord(at.value) ? at.value[main] : undefined)) out.push({ print: path, file: at.file })
   }
   return out

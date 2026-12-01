@@ -136,7 +136,9 @@ function comparable(entry: FileEntry, manual: boolean, paths: Record<string, str
     if (isObject(value)) return Object.fromEntries(Object.entries(value).filter(([k]) => k !== '_id').map(([k, v]) => [k, k === 'file' && typeof v === 'string' ? (paths[v] ?? v) : swap(v)]))
     return value
   }
-  return stableJson(swap({ data: entry.data, order: manual ? entry.order ?? null : null, redirectFrom: entry.redirectFrom ?? [], changes: entry.changes ?? [], draft: entry.draft ?? false, publishAt: entry.publishAt ?? null }))
+  // A root stored as null has no value: the file leaves it out, as it does an absent one.
+  const data = Object.fromEntries(Object.entries(entry.data).filter(([, v]) => v !== null))
+  return stableJson(swap({ data, order: manual ? entry.order ?? null : null, redirectFrom: entry.redirectFrom ?? [], changes: entry.changes ?? [], draft: entry.draft ?? false, publishAt: entry.publishAt ?? null }))
 }
 
 export async function pullBricks(input: PullInput) {

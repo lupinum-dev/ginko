@@ -104,6 +104,23 @@ describe('ginko pull', () => {
     expect(existsSync(join(root, '.ginko/stage'))).toBe(false)
   })
 
+  // Wrong behaviour caught: an entry whose image is null (as the local demo data has it) keeps a print for the alt from
+  // before; the writer marks that alt under `$outdated` in a translation file that holds no alt, or the read back counts
+  // the left-out null as another value, and nothing of the brick is pulled.
+  it('pulls an entry with a print for the alt of an image it no longer has, and a second pull changes nothing', async () => {
+    const s = await setup()
+    const id = s.entries['weinabend']!
+    await s.t.run(async (ctx) => {
+      const entry = (await ctx.db.get(id))!
+      await ctx.db.patch(id, { data: { ...entry.data as object, image: null } })
+    })
+    expect(Object.keys((await row(s, id)).prints)).toContain('image.alt')
+    const root = await siteFolder()
+    const first = await pull(s, root, 'events')
+    expect([first.code, first.result.refused], first.logs.join('\n')).toEqual([0, undefined])
+    expect((await pull(s, root, 'events')).result).toMatchObject({ files: 0, removed: 0 })
+  })
+
   // Wrong behaviour caught: a pull without changes rewrites files (git shows noise), or a reorder renumbers the folder.
   it('changes nothing on a second pull, and a move in the Studio renames only the two files that swap', async () => {
     const s = await setup()
