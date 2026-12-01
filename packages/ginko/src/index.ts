@@ -14,7 +14,7 @@ export {
   type TaskInput, type StandardTask, type ShowUntil, type SingleDef, type CollectionDef, type BrickDef, type CollectionStatusInput, type SingleStatusInput,
 } from './authoring/bricks.ts'
 export type { StudioTexts, BrickTexts, FieldTexts } from './authoring/labels.ts'
-export type { SiteInput, Migration, MigrationContext, RouteTemplate } from './core/site.ts'
+export { defineMigration, type SiteInput, type Migration, type MigrationContext, type RouteTemplate } from './core/site.ts'
 export type { LinkConfig } from './core/links.ts'
 export type { Redirect } from './core/redirects.ts'
 export { defineComponents, type ComponentDef, type ComponentRegistry } from './core/components.ts'

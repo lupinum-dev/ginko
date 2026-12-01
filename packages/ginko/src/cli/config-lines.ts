@@ -1,6 +1,6 @@
 // Writes and removes the lines of a feature in ginko.config.ts as text, for the form every template and `npm create
 // ginko` write: `export default defineSite({` with the top-level keys at two spaces, and `pages`, `entries`, `feeds` and
-// `bricks` as blocks of one line per key at four spaces (D182). A config in another form is not touched: the caller prints
+// `bricks` as blocks of one line per key at four spaces (D187). A config in another form is not touched: the caller prints
 // the lines with their place instead. No parser: what this file cannot find in that form it reports, it does not guess.
 import type { Address } from './features.ts'
 

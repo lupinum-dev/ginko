@@ -38,7 +38,7 @@ interface FieldBase {
   default?: Json
   /** `false` turns translation off for a translatable type; `'manual'` never gets machine suggestions. */
   translate?: false | 'manual'
-  /** @internal Platform-managed: set when a field is listed in `retired`. Do not set it. */
+  /** @internal Only in a schema stored before migration files (a field listed in the old `retired`). Do not set it. */
   retired?: true
   /**
    * Show the field in the Studio only while a sibling field (same brick, list row or component) `is` a value,
@@ -235,7 +235,7 @@ export interface SingleBrick<F extends Fields = Fields> {
   timeline?: BrickTimeline
   /** The status line on the Studio's Today page (see `SingleStatus`). */
   status?: SingleStatus
-  /** @internal Platform-managed: set when the brick is listed in `retired`. Do not set it. */
+  /** @internal Only in a schema stored before migration files (a brick listed in the old `retired`). Do not set it. */
   retired?: true
 }
 
@@ -288,7 +288,7 @@ export interface CollectionBrick<F extends Fields = Fields, R extends Partial<Re
   publishedOn?: string
   /** The status line on the Studio's Today page (see `CollectionStatus`). Without one, the collection shows its drafts and scheduled entries. */
   status?: CollectionStatus
-  /** @internal Platform-managed: set when the brick is listed in `retired`. Do not set it. */
+  /** @internal Only in a schema stored before migration files (a brick listed in the old `retired`). Do not set it. */
   retired?: true
 }
 
@@ -332,12 +332,19 @@ export type CollectionTree<P extends string = string, S extends string = string,
  */
 export type RetiredRule = { from: string } | { value: Json } | { drop: true }
 
-/** A migration as stored and transferred: the function itself never leaves the developer's machine or CI. */
+/**
+ * A migration file (`migrations/<id>.ts`) as stored and transferred: each `fill` function is a fingerprint, the function
+ * itself never leaves the developer's machine or CI. `rename` maps `brick.field` to the new key in the same brick;
+ * `remove` names `brick.field`, `brick.field.row` or `brick`. Lists, so no stored key holds a dot.
+ */
 export interface MigrationDescriptor {
+  /** The file name without `.ts`: `YYYY-MM-DD-<name>`. */
   id: string
-  brick: string
-  fills: string
-  fingerprint: string
+  rename: { from: string; to: string }[]
+  remove: string[]
+  fill: { brick: string; field: string; fingerprint: string }[]
+  /** Days after the release that applied it in which the bundle still answers a renamed field's old name. */
+  keepOld: number
 }
 
 /**
@@ -366,7 +373,11 @@ export interface Schema {
   pages: Record<string, Partial<Record<Locale, string>>>
   bricks: Record<string, Brick>
   migrations: MigrationDescriptor[]
-  retired: Record<string, RetiredRule>
+  /**
+   * Only in a schema stored before migration files: what a retired field answers (resolveEntry). A new schema has none
+   * (checkSchema refuses it); internals/migrations.md.
+   */
+  retired?: Record<string, RetiredRule>
   /** Markdown components of `page` texts (components.ts). Absent: any tag except the blocked ones, with the global attributes only (attributeProblem). */
   components?: ComponentRegistry
   /** What a person with a role may do (`studio.roles` of the site file); absent when the site has none. */

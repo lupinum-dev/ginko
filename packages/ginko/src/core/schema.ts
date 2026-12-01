@@ -7,8 +7,8 @@ import { CALENDAR_NAMES, holidaysOf, STORED_HOLIDAYS } from './holidays.ts'
 import { registryProblems, type ComponentDef, type ComponentRegistry } from './components.ts'
 import { factComponent, factProblem, FACT_TAG } from './facts.ts'
 import { MARKDOWN_PROFILES, profileCovers } from './markdown.ts'
-import type { SiteInput } from './site.ts'
-import { isPrefillToken, LISTING_DETAIL_TYPES, LISTING_TITLE_TYPES, PREFILL_TOKENS, SCHEMA_FORMAT, type Brick, type CollectionBrick, type Currency, type Field, type Fields, type Json, type Label, type Locale, type Schema, type Task } from './types.ts'
+import type { Migration, SiteInput } from './site.ts'
+import { isPrefillToken, LISTING_DETAIL_TYPES, LISTING_TITLE_TYPES, PREFILL_TOKENS, SCHEMA_FORMAT, type Brick, type CollectionBrick, type Currency, type Field, type Fields, type Json, type Label, type Locale, type MigrationDescriptor, type Schema, type Task } from './types.ts'
 import { coreMessage } from './messages.ts'
 import { aspectProblems } from './frames.ts'
 import { checkValue } from './validate.ts'
@@ -36,19 +36,14 @@ export const FIELD_KEYS = new Set(['pos', 'type', 'label', 'hint', 'unit', 'opti
 export const SCHEMA_LIMITS = { bytes: 256 * 1024, bricks: 30, fieldsPerBrick: 60 } as const
 
 /**
- * Plain JSON for the platform: functions become fingerprints, retired fields get `retired: true`.
- * A value JSON cannot hold (function, Symbol, BigInt, undefined in a field, NaN, a cycle) is
+ * Plain JSON for the platform: the site file plus the migration files (`migrations/<id>.ts`, by id), whose functions
+ * become fingerprints. A value JSON cannot hold (function, Symbol, BigInt, undefined in a field, NaN, a cycle) is
  * not dropped silently: it is replaced by a `{ $lost }` marker, which checkSchema reports with its path.
  */
-export function serializeSchema(site: SiteInput): Schema {
-  const retired = site.retired ?? {}
-  const isRetired = (path: string) => Object.hasOwn(retired, path) && Boolean(retired[path])
+export function serializeSchema(site: SiteInput, migrations: Readonly<Record<string, Migration>> = {}): Schema {
   // fromEntries creates own properties, so a key such as `__proto__` stays visible to checkSchema.
   const bricks = Object.fromEntries(Object.entries(site.bricks).map(([key, brick], pos) => {
-    const fields: Fields = Object.fromEntries(Object.entries(brick.fields).map(([name, input]) => {
-      const field = storedField(input, site.locales)
-      return [name, isRetired(`${key}.${name}`) ? { ...field, retired: true as const } : field]
-    }))
+    const fields: Fields = Object.fromEntries(Object.entries(brick.fields).map(([name, input]) => [name, storedField(input, site.locales)]))
     const tasks = brick.tasks?.map((task) => {
       const prefill = 'prefill' in task && task.prefill ? { prefill: storedPrefill(task.prefill, brick.fields, site.locales) } : {}
       // Fixed values are stored like a prefill; a token is not resolved in them (the check refuses it as a value).
@@ -57,11 +52,8 @@ export function serializeSchema(site: SiteInput): Schema {
     })
     // A config written for 0.12 or older may still say `drafts`: the new schema leaves it out (BRICK_KEYS).
     const { drafts: _drafts, ...rest } = brick as typeof brick & { drafts?: unknown }
-    return [key, { ...rest, pos, fields: positioned(fields), ...(tasks ? { tasks } : {}), ...(isRetired(key) ? { retired: true as const } : {}) }]
+    return [key, { ...rest, pos, fields: positioned(fields), ...(tasks ? { tasks } : {}) }]
   }))
-  const migrations = Object.entries(site.migrations ?? {})
-    .map(([id, m]) => ({ id, brick: m.brick, fills: m.fills, fingerprint: migrationFingerprint(m.brick, m.fills, m.compute) }))
-    .sort((a, b) => a.id.localeCompare(b.id))
   return plain({
     format: SCHEMA_FORMAT,
     site: site.site,
@@ -78,8 +70,7 @@ export function serializeSchema(site: SiteInput): Schema {
     ...withHolidays(site),
     pages: Object.fromEntries(Object.entries(site.pages).map(([key, page]) => [key, typeof page === 'string' ? { [site.locales[0]]: page } : page])),
     bricks,
-    migrations,
-    retired,
+    migrations: migrationDescriptors(migrations),
     ...withComponents(site),
     // Both lists of every role are stored, so no reader guesses a missing one.
     ...(site.roles && Object.keys(site.roles).length
@@ -93,8 +84,7 @@ export function serializeSchema(site: SiteInput): Schema {
  * neither, so a schema without components stays as it was. Facts with problems are left out here; checkSite names them.
  */
 function withComponents(site: SiteInput): { components?: ComponentRegistry } {
-  const retired = site.retired ?? {}
-  const facts = (site.facts ?? []).filter((path) => factProblem(path, site.bricks) === undefined && !Object.hasOwn(retired, path) && !Object.hasOwn(retired, path.split('.')[0]!))
+  const facts = (site.facts ?? []).filter((path) => factProblem(path, site.bricks) === undefined)
   // Without components of its own the site's texts stay open: the fact component alone makes none of their tags unknown.
   const fact = (): ComponentDef => ({ ...factComponent(facts, site.bricks), ...(site.components === undefined ? { open: true as const } : {}) })
   const registry = facts.length && !Object.hasOwn(site.components ?? {}, FACT_TAG) ? { ...site.components, [FACT_TAG]: fact() } : site.components
@@ -350,8 +340,31 @@ function itemProblem(schema: Schema, item: string): ModelProblem | undefined {
 }
 
 /** Exact source text: a changed literal inside the function must change the fingerprint. */
-export function migrationFingerprint(brick: string, fills: string, compute: (...args: never[]) => unknown): string {
-  return sha256(`${brick}\n${fills}\n${compute.toString()}`)
+export function migrationFingerprint(brick: string, field: string, compute: (...args: never[]) => unknown): string {
+  return sha256(`${brick}\n${field}\n${compute.toString()}`)
+}
+
+/** `keepOld` of a migration file that leaves it out, and the largest allowed value (days). */
+export const KEEP_OLD = { days: 30, max: 365 } as const
+
+/** The stored form of the migration files, in id order (the order a release applies them in). */
+export function migrationDescriptors(migrations: Readonly<Record<string, Migration>>): MigrationDescriptor[] {
+  return Object.keys(migrations).sort().map((id) => {
+    const m = migrations[id]!
+    return {
+      id,
+      rename: Object.entries(m.rename ?? {}).map(([from, to]) => ({ from, to })),
+      remove: [...(m.remove ?? [])],
+      fill: Object.entries(m.fill ?? {}).map(([path, compute]) => {
+        // A deeper path keeps its rest in `field`, so checkSchema refuses it instead of filling the whole field.
+        const [brick = '', ...rest] = path.split('.')
+        const field = rest.join('.')
+        // A fill that is no function gets no fingerprint; checkSchema names it.
+        return { brick, field, fingerprint: typeof compute === 'function' ? migrationFingerprint(brick, field, compute) : '' }
+      }),
+      keepOld: m.keepOld ?? KEEP_OLD.days,
+    }
+  })
 }
 
 export function mainLocale(schema: Pick<Schema, 'locales'>): Locale {
@@ -365,9 +378,15 @@ const AGENTS_REVIEW_GONE = 'agents.review is gone: each assistant key has its ow
 // The top-level keys of a site config, typed against `SiteInput`: a new or renamed key fails the type check here.
 const SITE_KEYS = {
   site: true, name: true, url: true, platform: true, timeZone: true, locales: true, languages: true, week: true, currency: true,
-  pages: true, bricks: true, linkCheck: true, redirects: true, feeds: true, seo: true, agents: true, components: true, migrations: true,
-  retired: true, country: true, calendar: true, facts: true, roles: true,
+  pages: true, bricks: true, linkCheck: true, redirects: true, feeds: true, seo: true, agents: true, components: true,
+  country: true, calendar: true, facts: true, roles: true,
 } satisfies Record<keyof SiteInput, true>
+
+/** For a site file or a stored model that still states `retired` (D4): the model changes in migration files now. */
+export const RETIRED_GONE = 'retired is no longer part of the site file. Delete the field or brick there and name it under remove, or rename, in a file in migrations/. See "Change the model".'
+/** For a site file that still states `migrations`: each one is a file in migrations/ now. */
+export const MIGRATIONS_GONE = 'migrations is no longer part of the site file. Write each migration as a file in migrations/ beside ginko.config.ts, with defineMigration. See "Change the model".'
+const GONE_KEYS: Record<string, string> = { retired: RETIRED_GONE, migrations: MIGRATIONS_GONE }
 
 /**
  * Problems of a site config: those of its schema, plus the options that stay out of the schema (`country`, `calendar`).
@@ -389,7 +408,8 @@ export function siteProblems(site: SiteInput, rules: StatusRules, given?: Schema
   if (missing.length) return missing
   const schema = given ?? serializeSchema(site)
   // A typo in a top-level key (`redirect`) would otherwise change nothing, silently.
-  const problems = Object.keys(site).filter((key) => !Object.hasOwn(SITE_KEYS, key)).map((key) => mp('unknownKey', `Unknown key “${key}”. Known keys: ${Object.keys(SITE_KEYS).join(', ')}.`))
+  const problems = Object.keys(site).filter((key) => !Object.hasOwn(SITE_KEYS, key))
+    .map((key) => (Object.hasOwn(GONE_KEYS, key) ? mp('oldForm', GONE_KEYS[key]!) : mp('unknownKey', `Unknown key “${key}”. Known keys: ${Object.keys(SITE_KEYS).join(', ')}.`)))
   // The switch moved to each assistant key (D145): a site file that still sets it would expect a review nobody does.
   if ((site.agents as { review?: unknown } | undefined)?.review !== undefined) problems.push(mp('oldForm', AGENTS_REVIEW_GONE))
   if (site.country !== undefined && !/^[A-Z]{2}$/.test(String(site.country))) problems.push(mp('invalidValue', `country: invalid country “${String(site.country)}” (expected an ISO 3166-1 code such as “AT” or “DE”).`))
@@ -413,12 +433,21 @@ export function siteProblems(site: SiteInput, rules: StatusRules, given?: Schema
     if (!Array.isArray(site.facts)) problems.push(mp('invalidShape', 'facts must be a list of “brick.field” paths.'))
     else {
       for (const path of site.facts) {
-        const problem = factProblem(String(path), site.bricks) ?? (site.retired && (Object.hasOwn(site.retired, path) || Object.hasOwn(site.retired, String(path).split('.')[0]!)) ? mp('notAllowedHere', `facts: “${path}” is retired.`) : undefined)
+        const problem = factProblem(String(path), site.bricks)
         if (problem) problems.push(problem)
       }
       if (new Set(site.facts).size !== site.facts.length) problems.push(mp('duplicate', 'facts: a path is listed twice.'))
       if (site.facts.length && Object.hasOwn(site.components ?? {}, FACT_TAG)) problems.push(mp('reserved', `components: “${FACT_TAG}” is the component of facts; rename the site's own component.`))
       if (site.facts.length > 50) problems.push(mp('limit', 'facts: at most 50.'))
+    }
+  }
+  // A rename or fill names a brick of the site file: with a typo it would otherwise do nothing, silently. A removal may
+  // name a brick that is gone. Here and not in checkSchema: the platform's schema has no bricks in files.
+  for (const m of Array.isArray(schema.migrations) ? schema.migrations : []) {
+    const paths = [...(m.rename ?? []).map((r) => ['rename', r.from] as const), ...(m.fill ?? []).map((f) => ['fill', `${f.brick}.${f.field}`] as const)]
+    for (const [key, path] of paths) {
+      const brick = String(path).split('.')[0]!
+      if (!Object.hasOwn(schema.bricks, brick)) problems.push(mp('unknownName', `migrations/${m.id}.ts: ${key} “${path}” names the brick “${brick}”, which the site file does not have. Check the name, or delete the file if a release applied it before the brick went.`))
     }
   }
   return [...problems, ...schemaCheck(schema, rules)]
@@ -451,6 +480,7 @@ function schemaProblems(schema: Schema, rules: StatusRules): ModelProblem[] {
   const lost = lostValues(schema, [])
   if (lost.length) return lost
   const problems: ModelProblem[] = []
+  let retiredSeen = false
   const unknown = (path: string, value: object, keys: Set<string>) => {
     for (const k of Object.keys(value)) if (!keys.has(k)) problems.push(mp('unknownKey', `${path}: unknown property “${k}”.`))
   }
@@ -526,7 +556,7 @@ function schemaProblems(schema: Schema, rules: StatusRules): ModelProblem[] {
     for (const [name, field] of Object.entries(brick.fields)) {
       if (!/^[a-z][a-zA-Z0-9]{0,40}$/.test(name) || name === '_id' || RESERVED_KEYS.has(name)) problems.push(mp('invalidValue', `${key}: invalid field name “${name}”.`))
       problems.push(...checkField(`${key}.${name}`, field, brick.fields, true, schema))
-      if (field.retired && !schema.retired[`${key}.${name}`]) problems.push(mp('missing', `${key}.${name}: marked as retired, but has no rule in retired.`))
+      if (field.retired) retiredSeen = true
     }
     problems.push(...taskIdProblems(key, brick))
     for (const task of brick.tasks ?? []) {
@@ -584,52 +614,14 @@ function schemaProblems(schema: Schema, rules: StatusRules): ModelProblem[] {
         if (!Object.values(brick.fields).some((fd) => fd.type === 'slug')) problems.push(mp('missing', `${key}: route needs a slug field.`))
       }
       const slugs = Object.entries(brick.fields).filter(([, fd]) => fd.type === 'slug' && !fd.retired).map(([name]) => name)
-      if (slugs.length > 1) problems.push(mp('notAllowedHere', `${key}: a collection has one address (slug) field, not ${slugs.length} (${slugs.join(', ')}). Keep one and retire the others.`))
+      if (slugs.length > 1) problems.push(mp('notAllowedHere', `${key}: a collection has one address (slug) field, not ${slugs.length} (${slugs.join(', ')}). Keep one; remove the others in a migration file.`))
       if (brick.showUntil !== undefined) problems.push(...showUntilProblems(key, brick.showUntil, brick.fields))
     } else if (brick.fields && Object.values(brick.fields).some((fd) => fd.type === 'slug')) {
       problems.push(mp('notAllowedHere', `${key}: single bricks have no address (slug).`))
     }
   }
-  for (const [path, rule] of Object.entries(schema.retired)) {
-    const [brickKey, fieldName, rowKey, ...rest] = path.split('.')
-    const brick = schema.bricks[brickKey ?? '']
-    if (!brick) { problems.push(mp('unknownName', `retired: brick “${brickKey}” is missing.`)); continue }
-    const keys = typeof rule === 'object' && rule !== null && !Array.isArray(rule) ? Object.keys(rule) : []
-    if (keys.length !== 1 || !['from', 'value', 'drop'].includes(keys[0]!) || ('drop' in rule && rule.drop !== true)) {
-      problems.push(mp('invalidShape', `retired: “${path}” needs exactly one of { from }, { value } or { drop: true }.`))
-      continue
-    }
-    // `brick.field.row`: a row a rows field no longer has; the release removes it from the stored entries (diffSchema).
-    if (rowKey !== undefined) {
-      const field = fieldName !== undefined && Object.hasOwn(brick.fields, fieldName) ? brick.fields[fieldName] : undefined
-      if (rest.length || field?.type !== 'rows') problems.push(mp('unknownName', `retired: “${path}” names no row of a rows field. Write \`brick.field.row\`, such as 'team.shifts.mo'.`))
-      else if (!('drop' in rule)) problems.push(mp('notAllowedHere', `retired: the row “${path}” takes { drop: true }.`))
-      else if (isWeek(schema.week) && rowKeysOf(field, schema.week).includes(rowKey)) problems.push(mp('notAllowedHere', `retired: “${path}” is still a row of the field. Retire a row only when the field no longer has it.`))
-      continue
-    }
-    if (!fieldName) {
-      if (!brick.retired) problems.push(mp('missing', `retired: brick “${brickKey}” has no retired marker.`))
-      if (!('drop' in rule)) problems.push(mp('notAllowedHere', `retired: brick “${brickKey}” takes { drop: true }.`))
-      continue
-    }
-    const field = Object.hasOwn(brick.fields, fieldName) ? brick.fields[fieldName] : undefined
-    if (!field) { problems.push(mp('unknownName', `retired: field “${path}” is missing.`)); continue }
-    if (!field.retired) problems.push(mp('missing', `retired: field “${path}” has no retired marker.`))
-    if ('from' in rule) {
-      const source = brick.fields[rule.from]
-      if (!source || source.retired) problems.push(mp('unknownName', `retired: “${path}” mirrors a missing or retired field.`))
-      else {
-        const why = mirrorProblem(field, source, schema.currency)
-        if (why) problems.push(mp('notAllowedHere', `retired: “${path}” cannot mirror “${rule.from}”: ${why}.`))
-      }
-    } else if ('value' in rule) {
-      // A constant would reference an upload that no entry holds: unchecked and swept after 7 days.
-      if (holdsFiles(field)) problems.push(mp('notAllowedHere', `retired: “${path}” contains images or files and cannot have a fixed value; use from or, for optional fields, drop.`))
-      for (const p of checkValueIn(schema, field, rule.value, `retired.${path}`)) problems.push({ code: p.key, message: `${p.path}: ${coreMessage('en', p.key, p.params)}` })
-    } else if (!field.optional) {
-      problems.push(mp('notAllowedHere', `retired: required field “${path}” needs from or value, not drop.`))
-    }
-  }
+  // A stored model from before migration files may hold `retired`; a new one never does (D4, internals/migrations.md).
+  if (retiredSeen || Object.values(schema.bricks).some((brick) => brick.retired) || Object.keys(schema.retired ?? {}).length) problems.push(mp('oldForm', RETIRED_GONE))
   // `agents.review` moved to each assistant key (D145). A stored model may still hold it, so the key stays known and a
   // release drops it without a diff line; a new model refuses it (internals/migrations.md).
   if ((schema as { agents?: unknown }).agents !== undefined) problems.push(mp('oldForm', AGENTS_REVIEW_GONE))
@@ -646,13 +638,66 @@ function schemaProblems(schema: Schema, rules: StatusRules): ModelProblem[] {
       }
     }
   }
-  if (new Set(schema.migrations.map((m) => m.id)).size !== schema.migrations.length) problems.push(mp('duplicate', 'Migrations: duplicate ID.'))
-  for (const m of schema.migrations) {
-    if (!/^\d{4}-\d{2}-[a-z0-9-]+$/.test(m.id)) problems.push(mp('invalidValue', `Migration “${m.id}”: ID must look like “2026-11-name”.`))
-    if (!/^[0-9a-f]{64}$/.test(m.fingerprint)) problems.push(mp('invalidValue', `Migration “${m.id}”: invalid fingerprint.`))
-    const target = schema.bricks[m.brick]?.fields[m.fills]
-    if (!target) problems.push(mp('unknownName', `Migration “${m.id}”: field “${m.brick}.${m.fills}” is missing.`))
-    else if (target.retired) problems.push(mp('notAllowedHere', `Migration “${m.id}”: “${m.brick}.${m.fills}” is retired.`))
+  problems.push(...migrationProblems(schema.migrations))
+  return problems
+}
+
+const MIGRATION_ID = /^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$/
+const FIELD_NAME = /^[a-z][a-zA-Z0-9]{0,40}$/
+const BRICK_NAME = /^[a-z][a-zA-Z0-9]{0,40}$/
+
+/**
+ * The form of the migration files: ids, paths, `keepOld`. Whether a path names something production has is the
+ * diff's question (diffSchema): a file that a release applied stays valid when the model moves on.
+ */
+function migrationProblems(migrations: unknown): ModelProblem[] {
+  if (!Array.isArray(migrations)) return [mp('invalidShape', 'migrations must be a list.')]
+  const problems: ModelProblem[] = []
+  const list = migrations as MigrationDescriptor[]
+  if (new Set(list.map((m) => m.id)).size !== list.length) problems.push(mp('duplicate', 'Migrations: duplicate ID.'))
+  for (const m of list) {
+    if (typeof m.id !== 'string' || !MIGRATION_ID.test(m.id)) {
+      problems.push(mp('invalidValue', `Migration “${String(m.id)}”: the file name must look like “2026-11-30-rename-headline.ts”.`))
+      continue
+    }
+    const at = `migrations/${m.id}.ts`
+    if (!Array.isArray(m.rename) || !Array.isArray(m.remove) || !Array.isArray(m.fill)) {
+      problems.push(mp('invalidShape', `${at}: write it with defineMigration({ rename, remove, fill, keepOld }).`))
+      continue
+    }
+    if (!Number.isInteger(m.keepOld) || m.keepOld < 0 || m.keepOld > KEEP_OLD.max) problems.push(mp('invalidValue', `${at}: keepOld must be a whole number of days from 0 to ${KEEP_OLD.max}.`))
+    const named = new Set<string>()
+    const once = (path: string) => {
+      if (named.has(path)) problems.push(mp('duplicate', `${at}: “${path}” is named twice.`))
+      named.add(path)
+    }
+    for (const { from, to } of m.rename) {
+      const [brick, field, ...rest] = String(from).split('.')
+      if (!brick || !field || rest.length || !BRICK_NAME.test(brick) || !FIELD_NAME.test(field)) {
+        problems.push(mp('invalidShape', `${at}: rename “${String(from)}”: write \`brick.field\`. A rename moves a root field, not a row or a column of a list.`))
+        continue
+      }
+      once(String(from))
+      if (typeof to !== 'string' || !FIELD_NAME.test(to)) problems.push(mp('invalidValue', `${at}: rename “${from}”: write the new field key of the same brick, such as 'title'.`))
+      else if (to === field) problems.push(mp('invalidValue', `${at}: rename “${from}”: the new key is the old one.`))
+    }
+    for (const path of m.remove) {
+      const parts = String(path).split('.')
+      if (parts.length > 3 || !BRICK_NAME.test(parts[0]!) || (parts[1] !== undefined && !FIELD_NAME.test(parts[1])) || parts[2] === '') {
+        problems.push(mp('invalidShape', `${at}: remove “${String(path)}”: write \`brick\`, \`brick.field\` or \`brick.field.row\`.`))
+        continue
+      }
+      once(String(path))
+    }
+    for (const { brick, field, fingerprint } of m.fill) {
+      const path = `${brick}.${field}`
+      if (!BRICK_NAME.test(brick) || !FIELD_NAME.test(field)) {
+        problems.push(mp('invalidShape', `${at}: fill “${path}”: write \`brick.field\`. A fill writes a root field, not a row or a column of a list.`))
+        continue
+      }
+      once(path)
+      if (!/^[0-9a-f]{64}$/.test(fingerprint)) problems.push(mp('invalidValue', `${at}: fill “${path}” is not a function.`))
+    }
   }
   return problems
 }
@@ -1007,56 +1052,6 @@ function timelineProblems(key: string, brick: Brick, schema: Pick<Schema, 'local
     else if (refusal === 'changeTranslated') problems.push(mp('notAllowedHere', `${key}.timeline.public: “${name}” has text per language. On a site with several languages, a change from a day is not possible for such a field yet.`))
   }
   return problems
-}
-
-/**
- * Rollback contract (SPEC 2.5): old code reads the retired field as before, so every
- * value the source can hold must also be a valid value of the retired field.
- * Returns why not, or null when the mirror is safe.
- */
-export function mirrorProblem(target: Field, source: Field, siteCurrency: Currency): string | null {
-  if (source.type !== target.type) return `type ${source.type} instead of ${target.type}`
-  if (isTranslatable(source) !== isTranslatable(target)) return 'different translatability'
-  if (!target.optional && source.optional) return 'the source is optional, the old field is required'
-  const t = target as unknown as Record<string, unknown>
-  const s = source as unknown as Record<string, unknown>
-  // Effective limits, so `max: 100000000` and an omitted money max compare equal.
-  if (effectiveMax(source) > effectiveMax(target) || effectiveMin(source) < effectiveMin(target)) return 'the source allows values outside the old limits'
-  switch (target.type) {
-    case 'markdown':
-      return profileCovers(effectiveProfile(target), effectiveProfile(source as typeof target)) ? null : 'the source allows more markdown (profile)'
-    case 'text': case 'longtext':
-      return (s.format ?? null) === (t.format ?? null) ? null : 'different format'
-    case 'number':
-      if (s.step !== t.step || Math.abs(((s.min as number) - (t.min as number)) / (t.step as number) % 1) > 1e-9) return 'different step'
-      return null
-    case 'money':
-      return (s.currency ?? siteCurrency) === (t.currency ?? siteCurrency) ? null : 'different currency'
-    case 'choice': case 'choices': {
-      const allowed = new Set(target.options.map((o) => o.value))
-      if ((source as typeof target).options.some((o) => !allowed.has(o.value))) return 'the source has options the old field does not know'
-      return null
-    }
-    case 'list': case 'rows': {
-      const src = source as typeof target
-      if (target.type === 'list' && target.unique && (src.type !== 'list' || src.unique !== target.unique)) return 'different uniqueness'
-      if (target.type === 'rows' && stableJson(src.type === 'rows' ? src.rows as Json : null) !== stableJson(target.rows as Json)) return 'different rows'
-      const tKeys = Object.keys(target.of).sort().join(',')
-      if (Object.keys(src.of).sort().join(',') !== tKeys) return 'different columns'
-      for (const [key, inner] of Object.entries(target.of)) {
-        const why = mirrorProblem(inner, src.of[key]!, siteCurrency)
-        if (why) return `column “${key}”: ${why}`
-      }
-      return null
-    }
-    case 'file': {
-      const src = source as typeof target
-      if (src.accept.some((a) => !target.accept.includes(a))) return 'the source allows other files'
-      return null
-    }
-    default:
-      return null
-  }
 }
 
 function holdsFiles(field: Field): boolean {

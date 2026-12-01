@@ -1,7 +1,7 @@
 // Bundle reads for the public endpoint (SPEC 6) and the Studio's website view. The HTTP layer lives in routes/bundle.ts;
 // the bundle itself is built by the core `servedBundle`, never here.
 import type { Json } from '@lupinum/ginko'
-import { servedBundle, todayIn, withIcons, type Bundle, type FileInfo, type MarkdownTrees, type Schema, type StoredEntry } from '@lupinum/ginko/internal'
+import { answeredOldNames, servedBundle, todayIn, withIcons, withOldNames, type Bundle, type FileInfo, type MarkdownTrees, type Schema, type StoredEntry } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, internalQuery, query, type QueryCtx } from './_generated/server'
@@ -9,6 +9,7 @@ import { actorFor } from './lib/access'
 import { bundleIdOf } from './lib/content'
 import { datedByBrick, isHolding, shownChanges } from './lib/dated'
 import { iconDrawing } from './lib/icons'
+import { datedLedger } from './lib/ledger'
 import { readTrees } from './lib/trees'
 
 /** SPEC 6: 600 requests per minute and site. */
@@ -216,6 +217,8 @@ export async function bundleOf(ctx: QueryCtx, site: Doc<'sites'>, locale: string
     const urls = (item.oldUrls ??= {})
     ;(urls[row.locale] ??= []).push(route.replace('[slug]', row.slug))
   }
+  // A field renamed in a release answers under its old name too, for keepOld days: a site built before it still reads that name.
+  const old = answeredOldNames(await datedLedger(ctx, site._id), schema, today)
   // The drawings of the icon names the entries use, each once; a bundle without one has no `icons` key.
-  return withIcons(bundle, schema, iconDrawing)
+  return withIcons(old.length ? withOldNames(bundle, schema, old) : bundle, schema, iconDrawing)
 }

@@ -2,7 +2,7 @@
 // the HTTP routes in routes/release.ts, which resolve the push key to its site first; the
 // internal functions here trust that site id. Owners and admins use the public mutations.
 import type { Fields, Json, Locale } from '@lupinum/ginko'
-import { byteSize, checkSchema, defaultsFor, entryBytes, fitsBudget, diffSchema, recheckAll, releaseData, planDay, sha256, stableJson, validate, withPublishedOn, type MigrationDescriptor, type Schema, type SiteWeek } from '@lupinum/ginko/internal'
+import { byteSize, checkSchema, defaultsFor, entryBytes, fitsBudget, diffSchema, labelOf as brickLabelOf, migrationSteps, recheckAll, releaseData, planDay, sha256, stableJson, stepPrints, stepRoots, stepValues, oldNameRejection, todayIn, validate, withPublishedOn, type MigrationDescriptor, type Schema, type SiteWeek } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import type { MutationCtx, QueryCtx } from './_generated/server'
@@ -10,6 +10,8 @@ import { internalMutation, internalQuery, mutation } from './_generated/server'
 import { actorFor, checkRev, fail } from './lib/access'
 import { nextPrints, treesOf, type Data, type Prints } from './lib/content'
 import { msg, recorded } from './lib/history'
+import { datedLedger, ledgerDescriptor } from './lib/ledger'
+import { purgeBrick, stepRows } from './lib/modelChange'
 import { isFetchableSiteUrl } from './lib/siteUrl'
 import { storageSums } from './lib/lifecycle'
 import { putTrees } from './lib/trees'
@@ -22,7 +24,8 @@ import { statusRules } from '@lupinum/ginko/patterns'
 const scope = v.union(v.literal('release'), v.literal('pull'), v.literal('check'), v.literal('export'), v.literal('push'))
 
 /** SPEC 5.2 step 9. */
-export const RELEASE_LIMITS = { documents: 4000, writes: 4000, argBytes: 8 * 1024 * 1024 } as const
+/** `purged`: the entries a release may delete for good with a removed brick; each also deletes its slugs, trees, file references and waiting rows. */
+export const RELEASE_LIMITS = { documents: 4000, writes: 4000, argBytes: 8 * 1024 * 1024, purged: 1000 } as const
 
 // 32 symbols: 256 is a multiple of 32, so a random byte maps to each symbol equally often.
 const KEY_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789'
@@ -177,7 +180,7 @@ export const state = internalQuery({
       schema: site.schema as Json,
       schemaRev: site.schemaRev,
       contentRev: site.contentRev,
-      migrations: migrations.map((m) => ({ id: m.id, brick: m.brick, fills: m.fills, fingerprint: m.fingerprint, schemaRev: m.schemaRev })),
+      migrations: migrations.map((m) => ({ ...ledgerDescriptor(m), schemaRev: m.schemaRev, at: m._creationTime })),
       // `state` and `publishAt` let the CLI check a draft without a time in mode `draft`, as below (D115).
       entries: entries.map((e) => ({ id: e._id, brick: e.brick, kind: e.kind, order: e.order, data: e.data as Json, deletedAt: e.deletedAt ?? null, ...(e.state ? { state: e.state } : {}), ...(e.publishAt === undefined ? {} : { publishAt: e.publishAt }) })),
     }
@@ -227,8 +230,12 @@ export const release = internalMutation({
     // dropped from the config, the ledger does not (SPEC 2.6). One row per ID, never a second one.
     const ledger = await ctx.db.query('migrationsApplied').withIndex('by_site_id', (q) => q.eq('site', args.site)).collect()
     const applied = new Map<string, MigrationDescriptor>()
-    for (const m of [...stored.migrations, ...ledger]) applied.set(m.id, { id: m.id, brick: m.brick, fills: m.fills, fingerprint: m.fingerprint })
-    const rejected = [...diffSchema({ ...stored, migrations: [...applied.values()] }, next).rejected, ...await droppedFactsInUse(ctx, site, next), ...await droppedRolesInUse(ctx, site, next)]
+    for (const m of stored.migrations) applied.set(m.id, m)
+    for (const row of ledger) applied.set(row.id, ledgerDescriptor(row))
+    // An old name a website built before its rename still reads is no name for a new field until its day (D4, keepOld).
+    const dated = [...await datedLedger(ctx, args.site), ...next.migrations.filter((m) => !applied.has(m.id)).map((m) => ({ ...m, at: Date.now() }))]
+    const reused = oldNameRejection(dated, next, todayIn(next.timeZone))
+    const rejected = [...diffSchema({ ...stored, migrations: [...applied.values()] }, next).rejected, ...(reused ? [reused] : []), ...await droppedFactsInUse(ctx, site, next), ...await droppedRolesInUse(ctx, site, next)]
     const changedMigrations = rejected.filter((r) => r.kind === 'migrationChanged')
     if (changedMigrations.length) fail('MIGRATION_CHANGED', 'errors.knownMigrationChanged', undefined, { rejected: changedMigrations as unknown as Json })
     if (rejected.length) fail('SCHEMA_REJECTED', 'errors.schemaBreaksChangeRules', undefined, { rejected: rejected as unknown as Json })
@@ -236,8 +243,10 @@ export const release = internalMutation({
     // 4. Applied IDs with the same descriptor are done; the diff above rejects any other known ID.
     const fresh = next.migrations.filter((m) => !applied.has(m.id))
     const main = next.locales[0]!
-    for (const m of fresh) {
-      if (next.bricks[m.brick]?.fields[m.fills]?.type === 'slug') fail('INVALID', 'errors.migrationCannotSetSlug', { id: m.id })
+    // The fills of a brick that is on the platform; one of a brick in files is the site's own (diffSchema skips it).
+    const fills = fresh.flatMap((m) => m.fill.filter((f) => Object.hasOwn(next.bricks, f.brick)).map((f) => ({ id: m.id, ...f })))
+    for (const f of fills) {
+      if (next.bricks[f.brick]!.fields[f.field]?.type === 'slug') fail('INVALID', 'errors.migrationCannotSetSlug', { id: f.id })
     }
 
     // 5. New migrations or writes need the content the CLI planned against.
@@ -245,12 +254,22 @@ export const release = internalMutation({
       fail('CHANGED_SINCE', 'errors.contentChangedMeanwhileRetry', undefined, current(site))
     }
 
-    const entries = await allEntries(ctx, args.site)
+    // The renames and removals of the new migrations, per brick of the platform. A removed brick's entries go for good:
+    // that is named before anything else, and one too large to delete in one release stops it.
+    const model = migrationSteps(fresh)
+    const gone = [...model.gone].filter((b) => Object.hasOwn(stored.bricks, b) && !Object.hasOwn(next.bricks, b))
+    const all = await allEntries(ctx, args.site)
+    const purged = all.filter((e) => gone.includes(e.brick))
+    if (purged.length > RELEASE_LIMITS.purged) {
+      const [brick, count] = gone.map((b) => [b, purged.filter((e) => e.brick === b).length] as const).sort((a, b) => b[1] - a[1])[0]!
+      fail('RELEASE_TOO_LARGE', 'errors.releaseRemovesTooMany', { brick: brickLabelOf(stored.bricks[brick]!.label, main, main), count })
+    }
+    const entries = all.filter((e) => !gone.includes(e.brick))
     const byId = new Map(entries.map((e) => [e._id, e]))
 
     // 6. Completeness: each new migration writes its field once for every entry of its brick, deleted ones too.
     const fillsOf = new Map<string, Set<string>>()
-    for (const m of fresh) fillsOf.set(m.brick, (fillsOf.get(m.brick) ?? new Set<string>()).add(m.fills))
+    for (const f of fills) fillsOf.set(f.brick, (fillsOf.get(f.brick) ?? new Set<string>()).add(f.field))
     const writesOf = new Map<Id<'entries'>, Record<string, Json>>()
     for (const w of args.writes) {
       const id = ctx.db.normalizeId('entries', w.entry)
@@ -266,30 +285,36 @@ export const release = internalMutation({
       }
       writesOf.set(id, got)
     }
-    for (const m of fresh) {
+    for (const f of fills) {
       for (const entry of entries) {
-        if (entry.brick === m.brick && !Object.hasOwn(writesOf.get(entry._id) ?? {}, m.fills)) {
-          fail('MIGRATION_INCOMPLETE', 'errors.migrationMissingForEntry', { id: m.id }, { migration: m.id, entry: entry._id })
+        if (entry.brick === f.brick && !Object.hasOwn(writesOf.get(entry._id) ?? {}, f.field)) {
+          fail('MIGRATION_INCOMPLETE', 'errors.migrationMissingForEntry', { id: f.id }, { migration: f.id, entry: entry._id })
         }
       }
     }
 
     // 7. Candidate on the server: new required defaults (also new list columns) and writes into every
     // entry, new singles from defaults. Same rules as the CLI's candidate (core releaseData).
-    const updates: { entry: Entry; data: Record<string, Json>; prints: Prints; roots: string[]; trees: { json: string; bytes: number }; bytes: number }[] = []
+    // `roots`: what the release writes; `bumped`: the roots whose value changed, not only moved (a renamed field keeps
+    // its field rev, so unpublished changes, dated changes and proposals that saw it stay fresh).
+    const updates: { entry: Entry; moved: Record<string, Json>; data: Record<string, Json>; prints: Prints; roots: string[]; bumped: string[]; trees: { json: string; bytes: number }; bytes: number }[] = []
     const checked: { entry: Entry; data: Record<string, Json> }[] = []
     for (const [key, brick] of Object.entries(next.bricks)) {
       if (!Object.hasOwn(stored.bricks, key)) continue
-      const all = recheckAll(stored, next, key)
+      const recheck = recheckAll(stored, next, key)
+      const steps = model.steps.get(key) ?? []
       for (const entry of entries.filter((e) => e.brick === key)) {
         const before = entry.data as Record<string, Json>
-        const { data, roots } = releaseData(stored.bricks[key]!.fields, brick.fields, before, writesOf.get(entry._id) ?? {}, [stored.week, next.week])
-        const prints = nextPrints({ fields: brick.fields, roots, before, after: data, prints: entry.prints, main, confirm: undefined })
+        // The values and prints as the renames and removals leave them: a renamed text keeps its translations' state.
+        const moved = stepValues(steps, before, 'replace')
+        const { data, roots } = releaseData(stored.bricks[key]!.fields, brick.fields, before, writesOf.get(entry._id) ?? {}, [stored.week, next.week], steps)
+        const bumped = roots.filter((r) => !same(data[r], moved[r]))
+        const prints = nextPrints({ fields: brick.fields, roots: bumped, before: moved, after: data, prints: stepPrints(steps, entry.prints), main, confirm: undefined })
         const changed = roots.filter((r) => !same(data[r], before[r]) || !same(printsOf(prints, r), printsOf(entry.prints, r)))
         // The trash keeps no trees.
         const trees = entry.deletedAt === undefined ? await treesOf(brick.fields, data) : { json: '', bytes: 0 }
-        if (changed.length) updates.push({ entry, data, prints, roots: changed, trees, bytes: entryBytes(data, prints) })
-        if (changed.length || all) checked.push({ entry, data })
+        if (changed.length) updates.push({ entry, moved, data, prints, roots: changed, bumped, trees, bytes: entryBytes(data, prints) })
+        if (changed.length || recheck) checked.push({ entry, data })
       }
     }
 
@@ -315,14 +340,14 @@ export const release = internalMutation({
     }
 
     // Files: a file that an entry did not reference before must be a ready upload of this site (SPEC 4.3).
-    // An image field takes images only, also through a release (break-it 9).
-    for (const u of updates) await checkNewFiles(ctx, args.site, next.bricks[u.entry.brick]!.fields, u.entry.data as Data, u.data)
+    // An image field takes images only, also through a release (break-it 9). A renamed field's files are no new ones.
+    for (const u of updates) await checkNewFiles(ctx, args.site, next.bricks[u.entry.brick]!.fields, u.moved as Data, u.data)
     for (const c of created) await checkNewFiles(ctx, args.site, c.fields, {}, c.data)
 
     // Links: no live entry may get a new broken link. Checked against the new schema (its pages) with all written entries in place; drafts are not online.
     await checkNewLinks(ctx, { ...site, schema: next }, updates
       .filter((u) => !u.entry.deletedAt && u.entry.state !== 'draft')
-      .map((u) => ({ entry: u.entry, fields: next.bricks[u.entry.brick]!.fields, before: u.entry.data as Data, after: u.data })))
+      .map((u) => ({ entry: u.entry, fields: next.bricks[u.entry.brick]!.fields, before: u.moved as Data, after: u.data })))
 
     // Budget (SPEC 3, 5.2 step 9). Documents are the entries written plus the singles created.
     if (updates.length + created.length > RELEASE_LIMITS.documents) fail('RELEASE_TOO_LARGE', 'errors.releaseTooLarge')
@@ -347,22 +372,26 @@ export const release = internalMutation({
     if (!fitsBudget(after.treeBytes, site.treeBytes ?? 0, BUDGET.treeBytes)) fail('TOO_LARGE', 'errors.entryTooComplex')
 
     // 8. Write: schema, entries, migrations, contentRev only when an entry changed, release record, change row.
-    const changedContent = updates.length > 0 || created.length > 0
+    const changedContent = updates.length > 0 || created.length > 0 || purged.length > 0
     const schemaRev = site.schemaRev + 1
     const contentRev = changedContent ? site.contentRev + 1 : site.contentRev
     for (const u of updates) {
       const rev = u.entry.rev + 1
-      const fieldRevs = { ...u.entry.fieldRevs }
-      for (const root of u.roots) fieldRevs[root] = rev
+      const fieldRevs = stepRoots(model.steps.get(u.entry.brick) ?? [], u.entry.fieldRevs)
+      for (const root of u.bumped) fieldRevs[root] = rev
       await ctx.db.patch(u.entry._id, { data: u.data, prints: u.prints, trees: undefined, rev, fieldRevs, bytes: u.bytes, treeBytes: u.trees.bytes })
       await putTrees(ctx, args.site, u.entry._id, u.trees.json)
       await syncEntryRefs(ctx, args.site, u.entry._id, await entryUses(ctx, next.bricks[u.entry.brick]!.fields, u.data, next.locales))
     }
 
     for (const c of created) await insertSingle(ctx, args.site, c, next.locales)
+    for (const [brick, steps] of model.steps) {
+      if (Object.hasOwn(stored.bricks, brick) && Object.hasOwn(next.bricks, brick)) await stepRows(ctx, args.site, next, brick, steps, args.actor)
+    }
+    for (const brick of gone) await purgeBrick(ctx, site, brick, purged.filter((e) => e.brick === brick), args.actor)
 
     for (const m of fresh) {
-      await ctx.db.insert('migrationsApplied', { site: args.site, id: m.id, brick: m.brick, fills: m.fills, fingerprint: m.fingerprint, schemaRev })
+      await ctx.db.insert('migrationsApplied', { site: args.site, id: m.id, rename: m.rename, remove: m.remove, fill: m.fill, keepOld: m.keepOld, schemaRev })
     }
     const at = Date.now()
     await ctx.db.patch(args.site, {
@@ -374,12 +403,16 @@ export const release = internalMutation({
       contentRev,
       entryCount,
       ...after,
+      ...(site.orderRevs && gone.some((b) => Object.hasOwn(site.orderRevs!, b)) ? { orderRevs: Object.fromEntries(Object.entries(site.orderRevs).filter(([b]) => !gone.includes(b))) } : {}),
       release: { commit: args.commit, schemaRev, contentRev, at },
     })
-    await ctx.db.insert('changes', {
-      site: args.site, brick: '', actor: args.actor, opId: `release:${args.commit}`, kind: 'release',
-      ...recorded(msg('history.release', { commit: args.commit.slice(0, 7) })), contentRev, at,
-    })
+    // A release that removes bricks names them in its own row, with the number of entries deleted for good: the purge
+    // writes no row per entry.
+    const commit = args.commit.slice(0, 7)
+    const message = gone.length
+      ? msg('history.releaseRemoved', { commit, keys: gone.join(', '), bricks: gone.map((b) => `“${brickLabelOf(stored.bricks[b]!.label, main, main)}”`).join(', '), count: purged.length })
+      : msg('history.release', { commit })
+    await ctx.db.insert('changes', { site: args.site, brick: '', actor: args.actor, opId: `release:${args.commit}`, kind: 'release', ...recorded(message), contentRev, at })
     return { schemaRev, contentRev }
   },
 })

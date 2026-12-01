@@ -683,7 +683,6 @@
     }
   },
   "migrations": [],
-  "retired": {},
   "roles": {
     "development": {
       "label": {

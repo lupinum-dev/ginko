@@ -104,14 +104,11 @@ describe('tree: a collection states its navigation tree', () => {
 describe('one address field per collection', () => {
   // Wrong (guess 8): a collection with two slug fields is accepted, and the first one in field order silently becomes
   // the address of every entry.
-  it('refuses a second live slug field; a retired one may stay', () => {
+  it('refuses a second slug field', () => {
     const schema = stored()
     const events = schema.bricks.events as CollectionBrick
     events.fields.short = { type: 'slug', label: 'Kurzadresse', from: 'title' }
-    expect(checkSchema(schema, statusRules)).toEqual(['events: a collection has one address (slug) field, not 2 (slug, short). Keep one and retire the others.'])
-    ;(events.fields.short as { retired?: true }).retired = true
-    schema.retired['events.short'] = { from: 'slug' }
-    expect(checkSchema(schema, statusRules)).toEqual([])
+    expect(checkSchema(schema, statusRules)).toEqual(['events: a collection has one address (slug) field, not 2 (slug, short). Keep one; remove the others in a migration file.'])
   })
 })
 
@@ -229,16 +226,6 @@ describe('f.rows: rows of workdays and retired rows', () => {
     expect(checkSchema(schema, statusRules).filter((p) => p.includes('take no default'))).toEqual([])
   })
 
-  // Wrong: a retired line that names no row, or a row the field still has, is taken and the release drops live data.
-  it.each([
-    ['lunch.days.fr', { drop: true }, 'retired: “lunch.days.fr” is still a row of the field. Retire a row only when the field no longer has it.'],
-    ['lunch.days.sa', { value: 1 }, 'retired: the row “lunch.days.sa” takes { drop: true }.'],
-    ['hours.note.x', { drop: true }, "retired: “hours.note.x” names no row of a rows field. Write `brick.field.row`, such as 'team.shifts.mo'."],
-  ] as const)('refuses retired “%s” %j', (path, rule, sentence) => {
-    const schema = stored()
-    schema.retired[path] = rule as Schema['retired'][string]
-    expect(checkSchema(schema, statusRules)).toEqual([sentence])
-  })
 })
 
 describe('f.rows: what the website reads', () => {

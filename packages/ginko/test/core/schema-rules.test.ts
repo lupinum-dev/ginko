@@ -535,18 +535,6 @@ describe('showUntil', () => {
   ])('%j', (showUntil, problems) => {
     expect(problemsOf(withShowUntil(showUntil))).toEqual(problems)
   })
-
-  // Wrong behaviour caught: a rule names a retired date field, which no form fills any more, so every entry has no end
-  // (showUntil) or no day it was published (publishedOn).
-  it.each([
-    ['showUntil', { showUntil: { field: 'old' } }, ['menu.showUntil needs a date or daterange field.']],
-    ['publishedOn', { publishedOn: 'old' }, ["menu.publishedOn: “old” is no date field of the brick. Name the date field that holds the day an entry was published, such as 'date'."]],
-  ])('%s refuses a retired date field', (_, rule, problems) => {
-    expect(problemsOf(site({}, {
-      retired: { 'menu.old': { drop: true } },
-      bricks: { menu: collection({ untranslated: 'fallback', listing: { title: 'name' }, label: 'Karte', fields: { name: f.text('Name', { max: 120 }), old: f.date('Alt', optional) }, max: 20, order: 'manual', ...rule as object }) },
-    }))).toEqual(problems)
-  })
 })
 
 describe('the weekly names before repeats', () => {
@@ -742,7 +730,6 @@ describe('roles (slice 2)', () => {
     ['an unknown task', { kitchen: role([], ['menu.wine']) }, ['roles.kitchen.withYes: “menu.wine” names no task of the brick “menu”.']],
     ['a task of an unknown brick', { kitchen: role(['drinks.add']) }, ['roles.kitchen.alone: “drinks.add” names no brick.']],
     ['three parts', { kitchen: role(['menu.price.x']) }, ['roles.kitchen.alone: “menu.price.x” is neither a brick nor a task (write “brick” or “brick.task”).']],
-    ['a retired brick', { kitchen: role(['events']) }, ['roles.kitchen.alone: “events” names a retired brick.']],
     // Ruling 17: the author thinks the role may change the contact details, but a brick with no task gives nothing.
     ['a brick with no task', { kitchen: role(['contact']) }, ['roles.kitchen.alone: “contact” has no task, so the role gets nothing there; give the brick a task, or remove the item.']],
     ['the same item in both lists', { kitchen: role(['menu.price'], ['menu.price']) }, ['roles.kitchen: “menu.price” is in alone and in withYes; keep it in one list.']],
@@ -755,9 +742,7 @@ describe('roles (slice 2)', () => {
     ['an unknown property', { kitchen: { ...role(), may: [] } }, ['roles.kitchen: unknown property “may”.']],
     ['a list that is no list', { kitchen: { label: 'Küche', alone: 'menu', withYes: [] } }, ['roles.kitchen.alone must be a list of “brick” or “brick.task”.']],
   ])('%s', (_, roles, problems) => {
-    const schema = withRoles(roles)
-    schema.bricks.events!.retired = true
-    expect(checkSchema(schema, statusRules)).toEqual(problems)
+    expect(checkSchema(withRoles(roles), statusRules)).toEqual(problems)
   })
 
   // Review R1. Wrong behaviour caught: the platform model keeps role items on bricks that live in files, so a site whose
@@ -838,7 +823,6 @@ describe('roles (slice 2)', () => {
 
 describe('create task fields', () => {
   const dish = (fields: unknown, prefill?: unknown) => site({}, {
-    retired: { 'menu.old': { drop: true } },
     bricks: {
       menu: collection({ untranslated: 'fallback',
         listing: { title: 'name' },
@@ -857,7 +841,6 @@ describe('create task fields', () => {
     ['an unknown field', ['name', 'price', 'nope'], undefined, ['menu.add.fields: “nope” is not a field of this brick.']],
     ['a required field left out', ['name'], undefined, ['menu.add.fields: “price” is required and has no default, so the task must ask for it.']],
     ['the slug', ['name', 'price', 'slug'], undefined, ['menu.add.fields: “slug” is the address and is made from “name”, so the task cannot ask for it.']],
-    ['a retired field', ['name', 'price', 'old'], undefined, ['menu.add.fields: “old” is retired, so the task cannot ask for it.']],
     ['a required field that the prefill sets', ['name'], { price: { amount: 500 } }, []],
   ])('%s', (_name, fields, prefill, expected) => {
     expect(problemsOf(dish(fields, prefill))).toEqual(expected)
@@ -888,11 +871,6 @@ describe('status (Today page status line)', () => {
     ['next on a single', set('hours', { next: 'week' }), ["hours: status must be { rule: '<name>' }. Known rules: opening-hours."]],
     ['the rule on a single without its fields', set('contact', { rule: 'opening-hours' }), [['week', 'a rows field of weekdays'], ['closed', 'a boolean field'], ['exceptions', 'a list field'], ['holidays', 'a choice field']].map(([name, need]) => `contact: status.rule “opening-hours” needs the live field “${name}” (${need}).`)],
     ['the rule with closed of another type', (s) => { node(s, 'bricks.hours.fields.closed').type = 'text'; set('hours', { rule: 'opening-hours' })(s) }, ['hours: status.rule “opening-hours” needs the live field “closed” (a boolean field).']],
-    ['a field retired while the status still names it', (s) => {
-      set('events', { missing: 'image' })(s)
-      node(s, 'bricks.events.fields.image').retired = true
-      s.retired['events.image'] = { drop: true }
-    }, ['events: status.missing names the retired field “image”; remove the status or name another field.']],
   ])('%s', (_name, mutate, expected) => {
     const s = base()
     mutate(s)

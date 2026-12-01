@@ -1,4 +1,4 @@
-// `ginko add | remove | update` (spec 5.10, D182): a feature's files copied into the site, its lines written into
+// `ginko add | remove | update` (spec 5.10, D187): a feature's files copied into the site, its lines written into
 // ginko.config.ts, and a note of both in ginko.features.json beside the config. They write inside the repository only, so
 // none asks for --yes. Text for a person on stderr (`log`), the summary in the JSON line (run.ts).
 import { createHash } from 'node:crypto'

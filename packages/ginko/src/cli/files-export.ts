@@ -122,6 +122,8 @@ export async function filesExport(input: FilesExportInput): Promise<{ dir: strin
     out.push({
       id, name: basename(abs), mime, size: bytes.byteLength, ...(info ? { width: info.width, height: info.height } : {}),
       sha256: id, original: true, path, ...(folder ? { folder } : {}),
+      // The focus point a file's image value holds (D176): the Files library keeps it with the file.
+      ...(result.files[src]?.focus ? { focus: result.files[src]!.focus } : {}),
     })
   }
   const problems = [

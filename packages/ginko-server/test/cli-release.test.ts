@@ -5,9 +5,11 @@ import { describe, expect, it } from 'vitest'
 import restaurant from '../../../sites/restaurant/ginko.config.ts'
 import { check } from '../../../packages/ginko/src/cli/check.ts'
 import { createPlatform, type Platform } from '../../../packages/ginko/src/cli/platform.ts'
+import { plan } from '../../../packages/ginko/src/cli/plan.ts'
 import { release, type ReleaseInput } from '../../../packages/ginko/src/cli/release.ts'
 import { CliError } from '../../../packages/ginko/src/cli/model.ts'
-import { f, type SiteInput } from '../../../packages/ginko/src/core/index.ts'
+import type { Problem } from '../../../packages/ginko/src/cli/problems.ts'
+import { f, type Migration, type SiteInput } from '../../../packages/ginko/src/core/index.ts'
 import { api, internal } from '../convex/_generated/api'
 import { setup } from './setup'
 
@@ -27,8 +29,9 @@ const withTitle: SiteInput = {
       tasks: menu.tasks.map((task) => (task.kind === 'create' ? { ...task, fields: [...task.fields, 'title'] } : task)),
     },
   },
-  migrations: { '2026-11-menu-title': { brick: 'menu', fills: 'title', compute: (entry) => entry.name } },
 }
+/** The migration file that fills `menu.title` of withTitle. */
+const TITLE_FILES: Record<string, Migration> = { '2026-11-01-menu-title': { fill: { 'menu.title': (entry) => entry.name } } }
 
 let sleeps: number[] = []
 
@@ -53,6 +56,7 @@ async function platformFor(s: Setup, onPost?: () => Promise<void>): Promise<{ pl
 function inputFor(platform: Platform, config: SiteInput, commit = COMMIT, branchHead = COMMIT): ReleaseInput {
   return {
     config,
+    migrations: config === withTitle ? TITLE_FILES : {},
     commit,
     platform,
     branchHead: async () => branchHead,
@@ -135,7 +139,7 @@ describe('ginko release and check against the platform (SPEC 5.1, 5.3)', () => {
     const error = await release(inputFor(platform, removed)).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(CliError)
     expect((error as Error).message).toContain('menu.allergens')
-    expect((error as Error).message).toContain('retired')
+    expect((error as Error).message).toContain('migration file')
     expect(posts()).toBe(0)
     expect((await storedSite(s)).schemaRev).toBe(1)
   })
@@ -159,13 +163,52 @@ describe('ginko release and check against the platform (SPEC 5.1, 5.3)', () => {
     const lines: string[] = []
     const root = fileURLToPath(new URL('../../../sites/restaurant/', import.meta.url))
     const noFetch = async () => { throw new Error('no external link check expected') }
-    expect(await check({ config: withTitle, connect: () => platform, root, fetch: noFetch, log: (line) => lines.push(line) })).toBe(true)
+    expect(await check({ config: withTitle, migrations: TITLE_FILES, connect: () => platform, root, configFile: 'ginko.config.ts', fetch: noFetch, log: (line) => lines.push(line), problems: [] })).toBe(true)
     expect(lines.join('\n')).toContain('OK: A release with this schema would be accepted.')
     expect(posts()).toBe(0)
     const site = await storedSite(s)
     expect({ schemaRev: site.schemaRev, contentRev: site.contentRev }).toEqual({ schemaRev: 1, contentRev: 1 })
     expect((await menuRows(s)).every((e) => e.data.title === undefined)).toBe(true)
   })
+
+  // Wrong behaviour caught: a release that deletes entries for good says so only after it ran, or not at all.
+  it('check names the entries a removed brick deletes before anything else', async () => {
+    const s = await setup()
+    const { platform } = await platformFor(s)
+    const { notices: _, ...bricks } = restaurant.bricks
+    const config: SiteInput = { ...restaurant, bricks }
+    const count = (await s.t.run((ctx) => ctx.db.query('entries').collect())).filter((e) => e.brick === 'notices').length
+    const lines: string[] = []
+    const root = fileURLToPath(new URL('../../../sites/restaurant/', import.meta.url))
+    const noFetch = async () => { throw new Error('no external link check expected') }
+    await check({ config, migrations: { '2026-12-01-no-notices': { remove: ['notices'] } }, connect: () => platform, root, configFile: 'ginko.config.ts', fetch: noFetch, log: (line) => lines.push(line), problems: [] })
+    expect(lines[1]).toMatch(new RegExp(`^Removing the brick “notices” deletes its ${count} entries for good`))
+  })
+})
+
+// Wrong behaviour caught: ginko check says a release would be accepted, and the release then refuses a new field that
+// takes a name a website built before its rename still reads; or the two say it in different words.
+it('check and release refuse a new field with a still-answered old name in the same words', async () => {
+  const s = await setup()
+  const { platform } = await platformFor(s)
+  const contact = restaurant.bricks.contact
+  const { phone, ...fields } = contact.fields
+  const renamed: SiteInput = { ...restaurant, bricks: { ...restaurant.bricks, contact: { ...contact, fields: { ...fields, telephone: phone } } } }
+  const again: SiteInput = { ...restaurant, bricks: { ...restaurant.bricks, contact: { ...contact, fields: { ...fields, telephone: phone, phone: f.text('Zweites Telefon', { optional: true }) } } } }
+  const migrations: Record<string, Migration> = { '2026-12-01-telephone': { rename: { 'contact.phone': 'telephone' } } }
+  await release({ ...inputFor(platform, renamed), migrations })
+
+  const lines: string[] = []
+  const root = fileURLToPath(new URL('../../../sites/restaurant/', import.meta.url))
+  const noFetch = async () => { throw new Error('no external link check expected') }
+  const problems: Problem[] = []
+  expect(await check({ config: again, migrations, connect: () => platform, root, configFile: 'ginko.config.ts', fetch: noFetch, log: (line) => lines.push(line), problems })).toBe(false)
+  expect(problems.map((p) => [p.code, p.path])).toEqual([['diff.oldNameStillAnswered', 'contact.phone']])
+  const refusal = lines.find((line) => line.includes('is still answered'))!
+  expect(refusal).toMatch(/^  ✗ contact\.phone: “contact\.phone” is still answered with the value of “telephone” for websites built before the rename\. The name is free again on \d{4}-\d{2}-\d{2}\.$/)
+  const refused = await release({ ...inputFor(platform, again, 'b'.repeat(40), 'b'.repeat(40)), migrations }).then(() => undefined, (error: unknown) => error)
+  expect(refused).toBeInstanceOf(CliError)
+  expect((refused as CliError).message).toContain(refusal)
 })
 
 // Phase 10: a new deployment starts with sites:bootstrap and release:bootstrapKey (deploy key only);
@@ -181,4 +224,23 @@ it('a bootstrapped site takes its first release through the CLI path', async () 
   const site = (await s.t.run((ctx) => ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'linde')).unique()))!
   const singles = (await s.t.run((ctx) => ctx.db.query('entries').collect())).filter((e) => e.site === site._id).map((e) => e.brick).sort()
   expect(singles).toEqual(['contact', 'gallery', 'hours', 'legal', 'seo'])
+})
+
+// Wrong behaviour caught: the CLI checks the entries with a removed column still in them (or without it while the
+// server keeps it), so check and release disagree on what the rows hold.
+it('a removed column: the candidate holds the rows the server writes', async () => {
+  const s = await setup()
+  const { platform } = await platformFor(s)
+  const lunch = restaurant.bricks.lunch
+  const days = lunch.fields.days as typeof lunch.fields.days & { of: Record<string, unknown> }
+  const { allergens: _, ...columns } = days.of
+  const config: SiteInput = { ...restaurant, bricks: { ...restaurant.bricks, lunch: { ...lunch, fields: { ...lunch.fields, days: { ...days, of: columns } as typeof days } } } }
+  const migrations: Record<string, Migration> = { '2026-12-01-no-allergens': { remove: ['lunch.days.allergens'] } }
+  const planned = await plan(await platform.state('restaurant'), config, migrations)
+  expect(planned.rejected).toEqual([])
+  await release({ ...inputFor(platform, config), migrations })
+  const stored = await s.t.run(async (ctx) => (await ctx.db.query('entries').collect()).filter((e) => e.brick === 'lunch'))
+  const changed = new Map(planned.candidate!.changed.map((c) => [c.id, c.data]))
+  expect(stored.length).toBeGreaterThan(0)
+  for (const entry of stored) expect(changed.get(entry._id)).toEqual(entry.data)
 })

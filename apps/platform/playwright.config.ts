@@ -12,8 +12,10 @@ export default defineConfig({
   // German browser: the Studio follows Accept-Language (ginko_locale cookie, then browser, then English), and these tests read German texts.
   use: { baseURL: 'http://localhost:3100', locale: 'de-DE', trace: 'retain-on-failure' },
   projects: [
-    { name: 'mobile', use: { browserName: 'chromium', viewport: { width: 390, height: 844 } } },
-    { name: 'desktop', use: { browserName: 'chromium', viewport: { width: 1440, height: 900 } } },
+    { name: 'mobile', testIgnore: 'model-change.spec.ts', use: { browserName: 'chromium', viewport: { width: 390, height: 844 } } },
+    { name: 'desktop', testIgnore: 'model-change.spec.ts', use: { browserName: 'chromium', viewport: { width: 1440, height: 900 } } },
+    // A release that renames a field changes the platform schema for good: after every other test.
+    { name: 'model-change', testMatch: 'model-change.spec.ts', dependencies: ['mobile', 'desktop'], use: { browserName: 'chromium' } },
   ],
   webServer: [
     { command: 'pnpm run dev', port: 3100, reuseExistingServer: true, timeout: 120_000 },
