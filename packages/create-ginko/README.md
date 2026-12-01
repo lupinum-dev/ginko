@@ -66,8 +66,8 @@ loads a demo site to edit at once (`npm run dev -- --no-demo` leaves it out).
 `nuxt.config.ts`, `convex.json` (the functions come from `node_modules/@lupinum/ginko-server/convex/`),
 `pnpm-workspace.yaml` (pnpm must install with `nodeLinker: hoisted`), `vercel.json`, `.gitignore`, `.vercelignore` and a `README.md`. npm is tested;
 yarn and bun are not. `--platform` takes no other option. `npx ginko-platform setup` puts the platform online
-(Convex, Vercel and Resend accounts needed; the project's README explains it). `npx ginko-platform import` loads the
-content of a website (from `npx ginko files-export`) into one of its sites.
+(Convex, Vercel and Resend accounts needed; the project's README explains it). `npx ginko push`, in a website's
+folder, moves the content of its files into one of its sites.
 
 ## Presets (deprecated)
 
