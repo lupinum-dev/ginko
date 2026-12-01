@@ -5,7 +5,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { siteForContent, type Migration, type SiteInput } from '../core/index.ts'
-import type { ModelProblem } from '../core/model-problems.ts'
+import { mp, type ModelProblem } from '../core/model-problems.ts'
 import { CliError, ConfigLoadError, isObject } from './model.ts'
 
 /** `{ code, message }` with two texts: the shape of defineSite's problems. */
@@ -44,7 +44,7 @@ export async function loadMigrations(configPath: string, revision = 0): Promise<
   const dir = join(dirname(configPath), 'migrations')
   if (!existsSync(dir)) return {}
   const migrations: Record<string, Migration> = {}
-  const problems: string[] = []
+  const problems: ModelProblem[] = []
   for (const name of readdirSync(dir).filter((file) => file.endsWith('.ts') && !file.endsWith('.d.ts')).sort()) {
     let module: unknown
     try {
@@ -57,22 +57,23 @@ export async function loadMigrations(configPath: string, revision = 0): Promise<
     problems.push(...found)
     if (!found.length) migrations[name.slice(0, -3)] = migration as Migration
   }
-  if (problems.length) throw new CliError(problems.join('\n'))
+  // `ginko check` turns each one into a record, as the problems of the site file.
+  if (problems.length) throw new ConfigLoadError(problems.map((p) => p.message).join('\n'), problems)
   return migrations
 }
 
 const MIGRATION_KEYS = ['rename', 'remove', 'fill', 'keepOld']
 
 /** The form of one migration file's default export, before it is stored (migrationDescriptors). */
-function migrationProblems(file: string, value: unknown): string[] {
-  if (!isObject(value)) return [`${file} needs a default export with defineMigration({ … }).`]
-  const problems = Object.keys(value).filter((key) => !MIGRATION_KEYS.includes(key)).map((key) => `${file}: unknown key “${key}”. Known keys: ${MIGRATION_KEYS.join(', ')}.`)
+function migrationProblems(file: string, value: unknown): ModelProblem[] {
+  if (!isObject(value)) return [mp('missing', `${file}: there is no default export. Write export default defineMigration({ … }).`)]
+  const problems = Object.keys(value).filter((key) => !MIGRATION_KEYS.includes(key)).map((key) => mp('unknownKey', `${file}: unknown key “${key}”. Known keys: ${MIGRATION_KEYS.join(', ')}.`))
   const { rename, remove, fill, keepOld } = value
-  if (rename !== undefined && (!isObject(rename) || Object.values(rename).some((to) => typeof to !== 'string'))) problems.push(`${file}: rename maps 'brick.field' to the new key, such as { 'menu.headline': 'title' }.`)
-  if (remove !== undefined && (!Array.isArray(remove) || remove.some((path) => typeof path !== 'string'))) problems.push(`${file}: remove is a list such as ['menu.note'].`)
-  if (fill !== undefined && (!isObject(fill) || Object.values(fill).some((compute) => typeof compute !== 'function'))) problems.push(`${file}: fill maps 'brick.field' to a function, such as { 'menu.title': (entry) => entry.headline }.`)
-  if (keepOld !== undefined && typeof keepOld !== 'number') problems.push(`${file}: keepOld is a number of days.`)
+  if (rename !== undefined && (!isObject(rename) || Object.values(rename).some((to) => typeof to !== 'string'))) problems.push(mp('invalidShape', `${file}: rename maps 'brick.field' to the new key, such as { 'menu.headline': 'title' }.`))
+  if (remove !== undefined && (!Array.isArray(remove) || remove.some((path) => typeof path !== 'string'))) problems.push(mp('invalidShape', `${file}: remove is a list such as ['menu.note'].`))
+  if (fill !== undefined && (!isObject(fill) || Object.values(fill).some((compute) => typeof compute !== 'function'))) problems.push(mp('invalidShape', `${file}: fill maps 'brick.field' to a function, such as { 'menu.title': (entry) => entry.headline }.`))
+  if (keepOld !== undefined && typeof keepOld !== 'number') problems.push(mp('invalidValue', `${file}: keepOld is a number of days.`))
   const size = (part: unknown) => (Array.isArray(part) ? part.length : isObject(part) ? Object.keys(part).length : 0)
-  if (!problems.length && size(rename) + size(remove) + size(fill) === 0) problems.push(`${file} names nothing to rename, remove or fill.`)
+  if (!problems.length && size(rename) + size(remove) + size(fill) === 0) problems.push(mp('missing', `${file}: there is nothing to rename, remove or fill.`))
   return problems
 }

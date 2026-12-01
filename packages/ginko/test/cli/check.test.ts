@@ -130,7 +130,7 @@ describe('ginko check and links in content files', () => {
   // Wrong behaviour caught: --offline (a pull request from a fork) never reads migrations/, so a file whose form is
   // wrong passes the check and fails only at the release.
   it.each([
-    ['a key of the old form', { '2026-12-01-old.ts': "export default { brick: 'docs', fills: 'title' }\n" }, ['migrations/2026-12-01-old.ts: unknown key “brick”. Known keys: rename, remove, fill, keepOld.', 'migrations/2026-12-01-old.ts: unknown key “fills”. Known keys: rename, remove, fill, keepOld.']],
+    ['a key of the old form', { '2026-12-01-old.ts': "export default { brick: 'docs', fills: 'title' }\n" }, ['migrations/ is invalid:', '  ✗ migrations/2026-12-01-old.ts: unknown key “brick”. Known keys: rename, remove, fill, keepOld.', '  ✗ migrations/2026-12-01-old.ts: unknown key “fills”. Known keys: rename, remove, fill, keepOld.']],
     ['a file name without a day', { 'remove-note.ts': "export default { remove: ['docs.note'] }\n" }, ['ginko.config.ts is invalid:', '  ✗ Migration “remove-note”: the file name must look like “2026-11-30-rename-headline.ts”.']],
   ])('reads migrations/ beside the site file, also offline: %s', async (_, files, expected) => {
     const path = siteWith('Text.')
@@ -143,6 +143,10 @@ describe('ginko check and links in content files', () => {
     expect(said.filter((l) => expected.includes(l))).toEqual(expected)
     expect(said.filter((l) => l.includes('types.d.ts'))).toEqual([])
     expect(code).toBe(1)
+    // Each problem is also a record of the JSON line, with a code the list names.
+    const records = (result as { problems?: { code: string; message: string }[] }).problems ?? []
+    expect(records.map((r) => r.message)).toEqual(expected.filter((l) => l.startsWith('  ✗ ')).map((l) => l.slice(4).replace(/^migrations\/[^:]+: /, '')))
+    expect(records.filter((r) => !CHECK_CODES.includes(r.code))).toEqual([])
   })
 
   // Wrong behaviour caught: with a platform brick and no GINKO_PLATFORM, check stopped at the missing variable (exit 2)

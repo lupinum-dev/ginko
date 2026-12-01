@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The `ginko` command: `ginko check | release | export | pull | migrate | diff | push | connect`. Output and exit
+// The `ginko` command: `ginko check | model | release | export | pull | migrate | diff | push | connect`. Output and exit
 // codes: run.ts.
 // Reads GINKO_PLATFORM (or NUXT_PUBLIC_GINKO_PLATFORM), GINKO_KEY, GINKO_COMMIT (or GITHUB_SHA), GINKO_BRANCH and
 // GINKO_REMOTE from the environment; it does not read .env files.
@@ -163,9 +163,17 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
           const compared = platformBricks && !offline
           // Set only when check reached the comparison (it connects after the local checks passed).
           const connected: ConnectedPlatform[] = []
+          let migrations
+          try {
+            migrations = await loadMigrations(configPath)
+          } catch (error) {
+            if (!(error instanceof ConfigLoadError)) throw error
+            logConfigProblems(error.problems, 'migrations/', deps.log, problems)
+            throw found()
+          }
           const ok = await check({
             config,
-            migrations: await loadMigrations(configPath),
+            migrations,
             connect: compared ? () => { connected.push(connectPlatform(deps)); return connected[0]! } : undefined,
             root,
             configFile,
