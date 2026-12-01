@@ -209,19 +209,20 @@ describe('create-ginko --template', () => {
   })
 
   // Wrong behaviour caught: an agent in a new site is told about commands the site cannot run (add without the design
-  // base, pull without a Studio brick), or is not told about the ones it can.
+  // base), or misses the Studio lines that every site needs once it moves a brick there.
   it.each([
-    ['agents-plain', [], { add: false, pull: false }],
-    ['agents-starter', ['--template', 'starter'], { add: true, pull: false }],
-    // No template names a brick in studio.bricks today, so none is a platform site (manifestOf's test covers the flag).
-    ['agents-restaurant', ['--template', 'restaurant'], { add: true, pull: false }],
-  ] as const)('%s gets an AGENTS.md with the commands it can run', (name, args, has) => {
+    ['agents-plain', [], false],
+    ['agents-starter', ['--template', 'starter'], true],
+    ['agents-restaurant', ['--template', 'restaurant'], true],
+  ] as const)('%s gets an AGENTS.md with the commands it can run', (name, args, add) => {
     expect(run(name, ...args).status).toBe(0)
     const agents = read(name, 'AGENTS.md')
     expect(agents).toContain('`node_modules/@lupinum/ginko/guide/index.md`')
     expect(agents).toContain('`npx ginko check`')
-    expect(agents.includes('`npx ginko add <feature>`')).toBe(has.add)
-    expect(agents.includes('`npx ginko pull <brick>`')).toBe(has.pull)
+    expect(agents.includes('`npx ginko add <feature>`')).toBe(add)
+    expect(agents).toContain('- When a brick is in `studio.bricks`, it lives in the Studio, where the owner edits it. `npx ginko pull`, `diff` and `push` move its entries between this repository and the Studio. Read “On a platform site” in the guide first.')
+    expect(agents).toContain('- Do not edit `.ginko/`, `.nuxt/` or `.output/`.')
+    expect(agents).toContain('- Do not push, release or change the Studio without the owner\'s yes.')
   })
 
   // Wrong behaviour caught: the README of a copy with other languages still describes the template's languages and

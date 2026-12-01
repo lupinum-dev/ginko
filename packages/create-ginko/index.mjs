@@ -202,7 +202,6 @@ writeFileSync(join(dir, 'AGENTS.md'), agentsText({
   site,
   pm,
   features: existsSync(join(dir, 'ginko.features.json')),
-  platform: Boolean(template && manifest.platform),
   i18n: existsSync(join(dir, 'i18n')),
 }))
 
