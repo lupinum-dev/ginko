@@ -1,4 +1,5 @@
-// Bundle-side types inferred from a site config, for useGinko() (SPEC 2.2 "Bundle" column).
+// Types inferred from a site config: the values a page reads from useGinko() (SPEC 5.8). `T` maps a collection brick key
+// to the entry a reference to it reads as on a page; left out (`never`), a reference is the target's id, as in the bundle.
 import type { MarkdownValue } from './markdown.ts'
 import type {
   AspectRatio, BooleanField, ChoiceField, ChoicesField, CollectionBrick, Currency, DateField, DateRangeField, Field, Fields,
@@ -31,13 +32,16 @@ export interface ImageValue {
 }
 export interface FileValue { url: string; name: string; size: number }
 
-export type ValueOf<F extends Field> =
-  F extends RefField ? (F['multiple'] extends true ? string[] : string)
+/** The entry a reference to brick `K` reads as, by `T`; `unknown` for a brick `T` does not name. */
+type TargetOf<T, K> = K extends keyof T ? T[K] : unknown
+
+export type ValueOf<F extends Field, T = never> =
+  F extends RefField ? ([T] extends [never] ? (F['multiple'] extends true ? string[] : string) : F['multiple'] extends true ? TargetOf<T, F['to']>[] : TargetOf<T, F['to']>)
   : F extends ChoiceField<infer V> ? V | UnknownChoice
   : F extends ChoicesField<infer V> ? (V | UnknownChoice)[]
-  : F extends ListField<infer Of> ? (DataOf<Of> & { _id: string })[]
+  : F extends ListField<infer Of> ? (DataOf<Of, T> & { _id: string })[]
   // The site's week decides which days are workdays, so each of them may be absent in the type.
-  : F extends RowsField<infer Of, infer R> ? (R extends 'workdays' ? { [K in DayKey]?: DataOf<Of> } : { [K in RowKeyOf<R>]: DataOf<Of> })
+  : F extends RowsField<infer Of, infer R> ? (R extends 'workdays' ? { [K in DayKey]?: DataOf<Of, T> } : { [K in RowKeyOf<R>]: DataOf<Of, T> })
   : F extends MarkdownField ? MarkdownValue
   : F extends MoneyField ? Money
   : F extends ImageField ? ImageValue
@@ -51,11 +55,13 @@ export type ValueOf<F extends Field> =
 /** Optional fields, and fields with `showWhen`: those are required only while shown, so a value can be absent. */
 type OptionalKeys<F extends Fields> = { [K in keyof F]: F[K]['optional'] extends true ? K : F[K] extends { showWhen: object } ? K : never }[keyof F]
 type RetiredKeys<F extends Fields> = { [K in keyof F]: F[K]['retired'] extends true ? K : never }[keyof F]
+/** Single references read as entries (`T` given): absent when the target is not shown, so they are optional. */
+type ResolvedRefKeys<F extends Fields, T> = [T] extends [never] ? never : { [K in keyof F]: F[K] extends RefField ? (F[K]['multiple'] extends true ? never : K) : never }[keyof F]
 
-export type DataOf<F extends Fields> = {
-  [K in Exclude<keyof F, OptionalKeys<F> | RetiredKeys<F>>]: ValueOf<F[K]>
+export type DataOf<F extends Fields, T = never> = {
+  [K in Exclude<keyof F, OptionalKeys<F> | RetiredKeys<F> | ResolvedRefKeys<F, T>>]: ValueOf<F[K], T>
 } & {
-  [K in OptionalKeys<F>]?: ValueOf<F[K]>
+  [K in Exclude<OptionalKeys<F> | ResolvedRefKeys<F, T>, RetiredKeys<F>>]?: ValueOf<F[K], T>
 }
 
 /**
@@ -96,10 +102,12 @@ export interface HoldingOf<F extends Fields> {
   normal: { [K in keyof DataOf<F>]?: DataOf<F>[K] | null }
 }
 
-export type ItemOf<F extends Fields, Routed extends boolean = boolean> = {
+export type ItemOf<F extends Fields, Routed extends boolean = boolean, T = never> = {
   id: string
-  data: DataOf<F>
-  fallback: string[]
+  data: DataOf<F, T>
+  /** The texts shown in the main language because a translation is missing: field path (`list.<_id>.field` inside a
+   * list) → the main language's tag, for `:lang="item.lang.note"`. */
+  lang: Partial<Record<string, string>>
   /** The waiting changes of the fields in the brick's `timeline.public`, in the order of their days. Absent when none waits. */
   upcoming?: UpcomingOf<F>[]
   /** The exceptions of the fields in the brick's `timeline.public` that hold today. Absent when none holds. */
@@ -119,7 +127,7 @@ export interface PeriodEntriesOf<I> {
   next?: I
 }
 
-export type BrickValue<B> =
-  B extends SingleBrick<infer F> ? { id: string; data: DataOf<F>; fallback: string[]; upcoming?: UpcomingOf<F>[]; holding?: HoldingOf<F>[] }
-  : B extends CollectionBrick<infer F, infer R> ? { items: ItemOf<F, undefined extends R ? false : true>[] } & (B extends { repeats: object } ? PeriodEntriesOf<ItemOf<F, undefined extends R ? false : true>> : unknown)
+export type BrickValue<B, T = never> =
+  B extends SingleBrick<infer F> ? { id: string; data: DataOf<F, T>; lang: Partial<Record<string, string>>; upcoming?: UpcomingOf<F>[]; holding?: HoldingOf<F>[] }
+  : B extends CollectionBrick<infer F, infer R> ? { items: ItemOf<F, undefined extends R ? false : true, T>[] } & (B extends { repeats: object } ? PeriodEntriesOf<ItemOf<F, undefined extends R ? false : true, T>> : unknown)
   : never

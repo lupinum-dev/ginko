@@ -19,10 +19,16 @@ type Bricks = Site['bricks']
 type BrickKey = keyof Bricks & string
 type CollectionKey = { [K in BrickKey]: Bricks[K] extends { kind: 'collection' } ? K : never }[BrickKey]
 
+/** An entry as a reference to it reads: one level deep, so its own references stay ids. */
+type GinkoTarget<K extends CollectionKey> = BrickValue<Bricks[K]> extends { items: (infer I)[] } ? I : never
+type Targets = { [K in CollectionKey]: GinkoTarget<K> }
+/** What `useGinko(brick)` gives: references read as the entries they point to (`Targets`). */
+type GinkoValue<K extends BrickKey> = BrickValue<Bricks[K], Targets>
+
 /** One entry of a collection, for component props: `defineProps<{ dish: GinkoItem<'menu'> }>()`. Auto-imported. */
-export type GinkoItem<K extends CollectionKey> = BrickValue<Bricks[K]> extends { items: (infer I)[] } ? I : never
-/** The `data` of one entry of a collection: what `useGinkoQuery` filters and sorts by. */
-type GinkoData<K extends CollectionKey> = GinkoItem<K> extends { data: infer D } ? D : never
+export type GinkoItem<K extends CollectionKey> = GinkoValue<K> extends { items: (infer I)[] } ? I : never
+/** The `data` of one entry as the bundle holds it (references as ids): what `useGinkoQuery` filters and sorts by. */
+type GinkoData<K extends CollectionKey> = GinkoTarget<K> extends { data: infer D } ? D : never
 
 export const BUNDLE_STATE = 'ginko:bundle'
 /** Set by the preview page on mount: the session and locale it accepts bundles for (SPEC 8 "Vorschau"). */
@@ -147,7 +153,7 @@ export function useGinko<K extends BrickKey>(brick: K): ComputedRef<BrickValue<B
     if (value?.kind === 'collection' && def?.kind === 'collection') {
       const items = def.route ? withUrl(value.items, bundle.value.locale, bundle.value.mainLocale) : value.items
       const periods = def.repeats ? periodEntries(def.repeats, schema.week, today.value, items) : {}
-      return { items, ...periods } as BrickValue<Bricks[K]>
+      return { items, ...periods } as unknown as BrickValue<Bricks[K]>
     }
     // The bundle is checked against this schema on load (bundleFits), so its brick has this shape.
     return (value?.kind === 'single' ? { ...value, id: brick } : value) as unknown as BrickValue<Bricks[K]>
@@ -237,7 +243,7 @@ export function useGinkoEntry<K extends CollectionKey>(brick: K, slug: MaybeRefO
     const route = def.kind === 'collection' ? def.route?.[locale.value] : undefined
     const value = toValue(slug)
     const path = value === undefined ? undefined : route?.replace('[slug]', Array.isArray(value) ? value.join('/') : value)
-    return (items.value as { items: BundleItem[] }).items.find((i) => path && i.urls?.[locale.value] === path)
+    return (items.value as unknown as { items: BundleItem[] }).items.find((i) => path && i.urls?.[locale.value] === path)
   })
   // A getter ref, not a computed that throws: such a computed throws only on the first read after a change and then
   // returns its last value. When other code reads the entry before the template (such as the useAsyncData key of
