@@ -305,12 +305,22 @@ export function startSession({ name, base, touched, fresh, scratch = [], logs, t
 /** What the last probe saw, named in the timeout message. */
 let lastSeen = ''
 
-/** Waits until `ready` says yes. Fails at the wall-clock deadline, or at once when the watched process ends. */
-export async function waitFor(what: string, ready: () => Promise<boolean>, seconds: number, watch?: ChildProcess) {
+/** The last lines of a process's log, for the message of a failed start: in CI the log itself is inside an artifact. */
+function tailOf(log: string | undefined, lines = 30): string {
+  if (!log || !existsSync(log)) return ''
+  const last = readFileSync(log, 'utf8').trimEnd().split('\n').slice(-lines).join('\n')
+  return last ? `\nThe last lines of ${log}:\n${last}` : ''
+}
+
+/**
+ * Waits until `ready` says yes. Fails at the wall-clock deadline, or at once when the watched process ends; the message
+ * then carries the last lines of `log`, the file that process writes to.
+ */
+export async function waitFor(what: string, ready: () => Promise<boolean>, seconds: number, watch?: ChildProcess, log?: string) {
   lastSeen = ''
   const deadline = Date.now() + seconds * 1000
   while (Date.now() < deadline) {
-    if (watch && !alive(watch)) throw new Error(`${what}: its process ended (${watch.signalCode ?? `exit ${watch.exitCode}`}) before it was ready. See its log.${lastSeen ? ` Last answer: ${lastSeen}` : ''}`)
+    if (watch && !alive(watch)) throw new Error(`${what}: its process ended (${watch.signalCode ?? `exit ${watch.exitCode}`}) before it was ready. See its log.${lastSeen ? ` Last answer: ${lastSeen}` : ''}${tailOf(log)}`)
     if (await ready()) return
     await sleep(500)
   }

@@ -10,7 +10,7 @@ const read = <T>(file: string): T => JSON.parse(readFileSync(new URL(`../contrac
 const schema = read<Schema>('schema.json')
 const today = todayIn(schema.timeZone)
 const expectedUrls = schema.locales.reduce((n, locale) => {
-  const bundle = shiftDates(read<Bundle>(`bundle.format3.${locale}.json`), corpusShift()) as Bundle
+  const bundle = shiftDates(read<Bundle>(`bundle.format4.${locale}.json`), corpusShift()) as Bundle
   const pages = Object.values(schema.pages).filter((paths) => paths[locale]).length
   const items = Object.entries(bundle.bricks).flatMap(([key, brick]) =>
     brick.kind === 'collection' ? brick.items.filter((i) => i.urls?.[locale] && shownOn(schema.bricks[key]!, i.data, today)) : [])

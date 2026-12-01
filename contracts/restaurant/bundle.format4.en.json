@@ -1,7 +1,7 @@
 {
-  "format": 3,
+  "format": 4,
   "site": "restaurant",
-  "locale": "de",
+  "locale": "en",
   "locales": [
     "de",
     "en"
@@ -73,7 +73,9 @@
         "holidayNoticeDays": 14,
         "holidays": "sunday"
       },
-      "fallback": [],
+      "fallback": [
+        "exceptions.exHeilAb01.reason"
+      ],
       "upcoming": [
         {
           "from": "2026-10-26",
@@ -138,20 +140,22 @@
       "kind": "collection",
       "items": [
         {
-          "id": "notice-ausgebucht",
+          "id": "notices/heute-sind-wir-ausgebucht",
           "data": {
-            "text": "Heute sind wir ausgebucht.",
+            "text": "We are fully booked today.",
             "until": "2026-10-08"
           },
           "fallback": []
         },
         {
-          "id": "notice-weinabend",
+          "id": "notices/weinabend-am-16-oktober-nur-noch-wenige-plaetze",
           "data": {
             "text": "Weinabend am 16. Oktober: nur noch wenige Plätze.",
             "until": "2026-10-16"
           },
-          "fallback": []
+          "fallback": [
+            "text"
+          ]
         }
       ]
     },
@@ -159,7 +163,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "week-2026-10-12",
+          "id": "lunch/2026-10-12",
           "data": {
             "weekOf": "2026-10-12",
             "days": {
@@ -225,15 +229,22 @@
             },
             "note": "Alle Gerichte inklusive Beilagensalat."
           },
-          "fallback": []
+          "fallback": [
+            "days.mo.dish",
+            "days.tu.dish",
+            "days.we.dish",
+            "days.th.dish",
+            "days.fr.dish",
+            "note"
+          ]
         },
         {
-          "id": "week-2026-10-05",
+          "id": "lunch/2026-10-05",
           "data": {
             "weekOf": "2026-10-05",
             "days": {
               "mo": {
-                "dish": "Kürbiscremesuppe mit Kernöl",
+                "dish": "Pumpkin cream soup with pumpkin seed oil",
                 "price": {
                   "amount": 1150,
                   "currency": "EUR"
@@ -266,7 +277,7 @@
                 ]
               },
               "th": {
-                "dish": "Gebackener Saibling mit Petersilienerdäpfeln",
+                "dish": "Baked char with parsley potatoes",
                 "price": {
                   "amount": 1490,
                   "currency": "EUR"
@@ -292,7 +303,12 @@
             },
             "note": "Alle Gerichte inklusive Beilagensalat."
           },
-          "fallback": []
+          "fallback": [
+            "days.tu.dish",
+            "days.we.dish",
+            "days.fr.dish",
+            "note"
+          ]
         }
       ]
     },
@@ -300,10 +316,10 @@
       "kind": "collection",
       "items": [
         {
-          "id": "menu-saibling",
+          "id": "menu/gebeizter-saibling",
           "data": {
             "category": "starters",
-            "name": "Gebeizter Saibling",
+            "name": "Cured char",
             "description": "Mit Dille, Kren und Roggenbrot",
             "price": {
               "amount": 1350,
@@ -316,10 +332,12 @@
             ],
             "veg": "none"
           },
-          "fallback": []
+          "fallback": [
+            "description"
+          ]
         },
         {
-          "id": "menu-frittaten",
+          "id": "menu/frittatensuppe",
           "data": {
             "category": "soups",
             "name": "Frittatensuppe",
@@ -335,14 +353,17 @@
             ],
             "veg": "vegetarian"
           },
-          "fallback": []
+          "fallback": [
+            "name",
+            "description"
+          ]
         },
         {
-          "id": "menu-schnitzel",
+          "id": "menu/wiener-schnitzel-vom-kalb",
           "data": {
             "category": "mains",
-            "name": "Wiener Schnitzel vom Kalb",
-            "description": "Mit Erdäpfel-Gurkensalat",
+            "name": "Viennese schnitzel of veal",
+            "description": "With potato and cucumber salad",
             "price": {
               "amount": 2190,
               "currency": "EUR"
@@ -368,7 +389,7 @@
           ]
         },
         {
-          "id": "menu-risotto",
+          "id": "menu/kuerbisrisotto",
           "data": {
             "category": "mains",
             "name": "Kürbisrisotto",
@@ -382,10 +403,13 @@
             ],
             "veg": "vegetarian"
           },
-          "fallback": []
+          "fallback": [
+            "name",
+            "description"
+          ]
         },
         {
-          "id": "menu-dal",
+          "id": "menu/linsen-dal-mit-reis",
           "data": {
             "category": "mains",
             "name": "Linsen-Dal mit Reis",
@@ -396,13 +420,15 @@
             "allergens": [],
             "veg": "vegan"
           },
-          "fallback": []
+          "fallback": [
+            "name"
+          ]
         },
         {
-          "id": "menu-marillen",
+          "id": "menu/marillenknoedel",
           "data": {
             "category": "desserts",
-            "name": "Marillenknödel",
+            "name": "Apricot dumplings",
             "price": {
               "amount": 890,
               "currency": "EUR"
@@ -417,7 +443,7 @@
           "fallback": []
         },
         {
-          "id": "menu-veltliner",
+          "id": "menu/gruener-veltliner-0-125-l",
           "data": {
             "category": "drinks",
             "name": "Grüner Veltliner, 0,125 l",
@@ -430,10 +456,12 @@
             ],
             "veg": "vegan"
           },
-          "fallback": []
+          "fallback": [
+            "name"
+          ]
         },
         {
-          "id": "menu-topfen",
+          "id": "menu/topfenstrudel",
           "data": {
             "category": "desserts",
             "name": "Topfenstrudel",
@@ -448,10 +476,12 @@
             ],
             "veg": "vegetarian"
           },
-          "fallback": []
+          "fallback": [
+            "name"
+          ]
         },
         {
-          "id": "menu-spargel",
+          "id": "menu/spargel-mit-sauce-hollandaise",
           "data": {
             "category": "mains",
             "name": "Spargel mit Sauce hollandaise",
@@ -466,7 +496,9 @@
             "veg": "vegetarian",
             "onMenu": false
           },
-          "fallback": []
+          "fallback": [
+            "name"
+          ]
         }
       ]
     },
@@ -474,10 +506,10 @@
       "kind": "collection",
       "items": [
         {
-          "id": "weinabend",
+          "id": "events/weinabend-ebner",
           "data": {
-            "title": "Weinabend mit Winzerin Lena Ebner",
-            "slug": "weinabend-ebner",
+            "title": "Wine evening with winemaker Lena Ebner",
+            "slug": "wine-evening-ebner",
             "when": {
               "from": "2026-10-16",
               "to": "2026-10-16"
@@ -488,13 +520,13 @@
                 [
                   "p",
                   {},
-                  "Sechs Weine aus dem Kamptal, dazu eine Brettljause. Plätze gibt es über ",
+                  "Six wines from the Kamptal with a cold platter. Book your seat on ",
                   [
                     "a",
                     {
                       "href": "https://reservierung.gasthaus-linde.example/weinabend"
                     },
-                    "die Reservierungsseite"
+                    "the reservation page"
                   ],
                   "."
                 ]
@@ -513,7 +545,7 @@
             "booking": "https://reservierung.gasthaus-linde.example/weinabend",
             "image": {
               "url": "/media/weinabend.jpg",
-              "alt": "Weinflaschen auf einem Holztisch",
+              "alt": "Wine bottles on a wooden table",
               "width": 1600,
               "height": 1067
             }
@@ -523,42 +555,6 @@
           "urls": {
             "de": "/veranstaltungen/weinabend-ebner",
             "en": "/en/events/wine-evening-ebner"
-          }
-        },
-        {
-          "id": "martinigans",
-          "data": {
-            "title": "Martini-Gansl",
-            "slug": "martini-gansl",
-            "when": {
-              "from": "2026-11-11",
-              "to": "2026-11-11"
-            },
-            "description": {
-              "nodes": [
-                [
-                  "p",
-                  {},
-                  "Gansl mit Blaukraut und Semmelknödel. Nur mit Reservierung."
-                ]
-              ],
-              "toc": {
-                "title": "",
-                "searchDepth": 3,
-                "depth": 2,
-                "links": []
-              }
-            },
-            "price": {
-              "amount": 5490,
-              "currency": "EUR"
-            },
-            "booking": "https://reservierung.gasthaus-linde.example/martini"
-          },
-          "fallback": [],
-          "updatedAt": "2026-10-01T14:30:00.000Z",
-          "urls": {
-            "de": "/veranstaltungen/martini-gansl"
           }
         }
       ]
@@ -571,7 +567,7 @@
             "_id": "galGastr01",
             "image": {
               "url": "/media/gastraum.jpg",
-              "alt": "Gastraum mit Holzvertäfelung",
+              "alt": "Dining room with wood panelling",
               "width": 1600,
               "height": 1200
             }
@@ -598,14 +594,17 @@
             "_id": "galKueche4",
             "image": {
               "url": "/media/kueche.jpg",
-              "alt": "Küche bei der Arbeit",
+              "alt": "Kitchen at work",
               "width": 1200,
               "height": 1600
             }
           }
         ]
       },
-      "fallback": []
+      "fallback": [
+        "images.galSchnit2.image.alt",
+        "images.galGarten3.image.alt"
+      ]
     },
     "contact": {
       "kind": "single",
@@ -689,13 +688,16 @@
           }
         }
       },
-      "fallback": []
+      "fallback": [
+        "imprint",
+        "privacy"
+      ]
     },
     "seo": {
       "kind": "single",
       "data": {
         "title": "Gasthaus zur Linde, Salzburg",
-        "description": "Wirtshausküche in Salzburg: Mittagsmenü, Speisekarte und Veranstaltungen."
+        "description": "Austrian inn cooking in Salzburg: lunch menu, menu and events."
       },
       "fallback": []
     }

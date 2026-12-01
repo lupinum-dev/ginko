@@ -3,7 +3,7 @@
 import type { Brick, Locale } from '@lupinum/ginko'
 import { entryTitle, labelOf, statusOf, type EntryStatus, type RequestOp, type Schema, type SiteWeek, type StatusInput } from '@lupinum/ginko/internal'
 import type { Doc } from '../_generated/dataModel'
-import type { Data } from './content'
+import { bundleIdOf, type Data } from './content'
 import { leafStatus, type LeafStatus } from './translation'
 import { overlay, pendingInfo, type Pending } from './pending'
 import { statusChanges, type Dated } from './dated'
@@ -158,6 +158,8 @@ export function editorEntry(row: Doc<'entries'>, held?: Pending | null, user?: s
   const { data, prints } = overlay(row, held)
   return {
     _id: row._id,
+    // The id a bundle names it by (D162): the Studio's preview builds with it, and the website view marks it.
+    bundleId: bundleIdOf(row),
     brick: row.brick,
     kind: row.kind,
     order: row.order,

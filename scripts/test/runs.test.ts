@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { heavyLock, recoverCrashedRun, restoreAside, startedAt } from '../lib/runs.ts'
+import { heavyLock, recoverCrashedRun, restoreAside, startedAt, waitFor } from '../lib/runs.ts'
 
 const work = mkdtempSync(join(tmpdir(), 'runs-script-'))
 afterAll(() => rmSync(work, { recursive: true, force: true }))
@@ -139,5 +139,17 @@ describe('work folder', () => {
     expect([existsSync(path), code]).toEqual([kept, end === 'wait' ? 143 : 1])
     if (kept) expect(out).toContain(`Kept the work folder (GINKO_KEEP_WORK): ${path}`)
     rmSync(path, { recursive: true, force: true })
+  })
+})
+
+describe('waiting for a server', () => {
+  // Wrong behaviour caught: a server that ends before it is ready fails the run with "See its log" only; in CI that log is
+  // inside an artifact, so the job log names no cause.
+  it('a process that ended early: the error carries the last lines of its log', async () => {
+    const log = join(work, `server-${n++}.log`)
+    writeFileSync(log, 'starting\nError: the port is taken\n')
+    const child = spawn('false', { stdio: 'ignore' })
+    await new Promise((resolve) => child.on('close', resolve))
+    await expect(waitFor('The server', async () => false, 5, child, log)).rejects.toThrow(`The server: its process ended (exit 1) before it was ready. See its log.\nThe last lines of ${log}:\nstarting\nError: the port is taken`)
   })
 })

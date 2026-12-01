@@ -7,6 +7,7 @@
     "keyNoLongerValid": "This key is no longer valid.",
     "entryIdMissing": "The entry ID is missing (see ginko_read).",
     "entryNotFound": "This entry does not exist.",
+    "noEntryWithId": "No entry `{id}`. The id of a draft follows its title until it is first published; search for it.",
     "fieldMissing": "“{what}” is missing.",
     "brickNotFoundSeeOverview": "The brick “{only}” does not exist. The keys are listed in ginko_overview.",
     "unknownState": "Unknown state “{wanted}”.",

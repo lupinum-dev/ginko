@@ -7,6 +7,7 @@
     "keyNoLongerValid": "Esta clave ya no es válida.",
     "entryIdMissing": "Falta el ID de la entrada (ver ginko_read).",
     "entryNotFound": "Esta entrada no existe.",
+    "noEntryWithId": "No hay ninguna entrada `{id}`. El id de un borrador sigue a su título hasta que se publica por primera vez; búscalo.",
     "fieldMissing": "Falta “{what}”.",
     "brickNotFoundSeeOverview": "El bloque “{only}” no existe. Las claves están en ginko_overview.",
     "unknownState": "Estado desconocido “{wanted}”.",

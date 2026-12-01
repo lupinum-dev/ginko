@@ -127,7 +127,7 @@ describe('facts in search and in the Markdown twin', () => {
   async function bundleWith(text: string): Promise<Bundle> {
     const parsed = await parseMarkdown(text, { profile: 'page', components: schema.components })
     return {
-      format: 3, site: 'praxis', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '2026-10-23T00:00:00Z',
+      format: 4, site: 'praxis', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '2026-10-23T00:00:00Z',
       bricks: {
         practice: { kind: 'single', data, fallback: [] },
         docs: { kind: 'collection', items: [{ id: 'd1', order: 1, data: { title: 'Kosten', body: parsed.value }, urls: { de: '/kosten' }, updatedAt: '2026-10-23T00:00:00Z' }] },

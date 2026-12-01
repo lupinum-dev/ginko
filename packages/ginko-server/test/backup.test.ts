@@ -237,7 +237,7 @@ describe('ginko export', () => {
 
 /** The bundle without what must differ between two backends: revisions, time, entry ids and file URLs. */
 async function bundleOf(s: Setup, locale: string) {
-  const bundle = (await (await s.t.fetch(`/bundle/restaurant?format=3&locale=${locale}`)).json()) as {
+  const bundle = (await (await s.t.fetch(`/bundle/restaurant?format=4&locale=${locale}`)).json()) as {
     schemaRev: number; contentRev: number; generatedAt: string; bricks: Record<string, { items?: { id?: string }[] }>
   }
   const { schemaRev: _a, contentRev: _b, generatedAt: _c, ...rest } = bundle

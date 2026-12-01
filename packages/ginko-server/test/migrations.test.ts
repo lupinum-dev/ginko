@@ -10,7 +10,7 @@ import type { Id } from '../convex/_generated/dataModel'
 import { MIGRATIONS } from '../convex/lib/migrations'
 import schema from '../convex/schema'
 import restaurant from '../../../sites/restaurant/ginko.config.ts'
-import { kitchen, opId, people, setRoles, setup } from './setup'
+import { bundleId, kitchen, opId, people, setRoles, setup } from './setup'
 
 type Backend = Awaited<ReturnType<typeof setup>>['t']
 
@@ -194,8 +194,9 @@ describe('2026-11-25-dated-changes (D130)', () => {
     // contentRev rises with the converted model, the risotto's change of a public field and the contact going online.
     expect([after.site.schemaRev, after.site.contentRev]).toEqual([before.schemaRev + 1, before.contentRev + 3])
     // The coming price is on the website's bundle the way a new dated change is.
-    const bundle = await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json() as { bricks: { menu: { items: { id: string; upcoming?: unknown }[] } } }
-    expect(bundle.bricks.menu.items.find((i) => i.id === schnitzel)?.upcoming).toEqual([{ from: '2026-10-18', data: { price: { amount: 2290, currency: 'EUR' } } }])
+    const bundle = await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json() as { bricks: { menu: { items: { id: string; upcoming?: unknown }[] } } }
+    const id = await bundleId(s, schnitzel)
+    expect(bundle.bricks.menu.items.find((i) => i.id === id)?.upcoming).toEqual([{ from: '2026-10-18', data: { price: { amount: 2290, currency: 'EUR' } } }])
   })
 
   /** The menu's stored model as before D129: a `planned` price with its two plan fields. */

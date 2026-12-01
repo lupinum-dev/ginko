@@ -64,17 +64,25 @@ export function mapTrees(bundle: Bundle, fn: (tree: Tree, at: { brick: string; i
   return { ...bundle, bricks }
 }
 
-/** The entry a link `$<brick>.<ref>` names: by its file ID (`<brick>/<ref>`), its ID, or its address in the bundle's locale. */
-function find(bundle: Bundle, schema: Pages, brick: string, ref: string): BundleItem | undefined {
+/**
+ * The entry a link `$<brick>.<ref>` names: by its name (the id `<brick>/<ref>`), its ID, a stored ID that `ids` maps
+ * to its ID (a platform link by Convex ID), or its address in the bundle's locale.
+ */
+function find(bundle: Bundle, schema: Pages, brick: string, ref: string, ids?: ReadonlyMap<string, string>): BundleItem | undefined {
   const b = Object.hasOwn(bundle.bricks, brick) ? bundle.bricks[brick] : undefined
   if (b?.kind !== 'collection') return undefined
   const def = Object.hasOwn(schema.bricks, brick) ? schema.bricks[brick] : undefined
   const slugKey = def ? slugKeyOf(def) : undefined
-  return b.items.find((i) => i.id === `${brick}/${ref}` || i.id === ref || (slugKey !== undefined && i.data[slugKey] === ref))
+  const stored = ids?.get(ref)
+  // In this order, whatever the order of the items: an entry's name wins over another entry's address.
+  return b.items.find((i) => i.id === `${brick}/${ref}`)
+    ?? b.items.find((i) => i.id === ref)
+    ?? (stored === undefined ? undefined : b.items.find((i) => i.id === stored))
+    ?? (slugKey === undefined ? undefined : b.items.find((i) => i.data[slugKey] === ref))
 }
 
 /** The path a `$…` link points to in the bundle's locale, or undefined. `ref` has no `$` and no `#anchor`. */
-function routeTarget(bundle: Bundle, schema: Pages, ref: string, main: Bundle | undefined): string | undefined {
+function routeTarget(bundle: Bundle, schema: Pages, ref: string, main: Bundle | undefined, ids: ReadonlyMap<string, string> | undefined): string | undefined {
   const dot = ref.indexOf('.')
   if (dot < 1) return undefined
   const head = ref.slice(0, dot)
@@ -82,7 +90,7 @@ function routeTarget(bundle: Bundle, schema: Pages, ref: string, main: Bundle | 
   if (head === 'page') return Object.hasOwn(schema.pages, rest) ? schema.pages[rest]![bundle.locale] : undefined
   // An entry without its own page in this locale links to its main-language page: listed here under
   // `untranslated: 'fallback'`, or left out of this locale (only in the main-language bundle).
-  const urls = (find(bundle, schema, head, rest) ?? (main && find(main, schema, head, rest)))?.urls
+  const urls = (find(bundle, schema, head, rest, ids) ?? (main && find(main, schema, head, rest, ids)))?.urls
   return urls?.[bundle.locale] ?? urls?.[bundle.mainLocale]
 }
 
@@ -92,10 +100,11 @@ function routeTarget(bundle: Bundle, schema: Pages, ref: string, main: Bundle | 
  * `$page.<key>` is a page of `schema.pages`; `$<brick>.<slug-or-id>` is an entry's URL; a `#anchor` is kept.
  * `main` is the main-language bundle (from `buildBundle`, links unresolved): an entry left out of this locale because
  * it is not translated (`untranslated: 'hide'`) is found there, and the link goes to its main-language page.
+ * `ids` maps stored ids to bundle ids (`BuildBundleInput.storedIds`): a link by stored id finds its entry.
  * What cannot be resolved stays as it is and gets `data-broken: true`. A snippet is the `body` of the entry
  * `snippets/<name>` of the collection `snippets`; a snippet inside a snippet stays as it is. No mutation.
  */
-export function resolveRouteLinks(bundle: Bundle, schema: Pages, main?: Bundle): Bundle {
+export function resolveRouteLinks(bundle: Bundle, schema: Pages, main?: Bundle, ids?: ReadonlyMap<string, string>): Bundle {
   const hasSnippets = Object.hasOwn(schema.bricks, 'snippets') && schema.bricks.snippets!.kind === 'collection'
   const snippetNodes = (name: string): Json[] | undefined => {
     const body = hasSnippets ? find(bundle, schema, 'snippets', name)?.data.body : undefined
@@ -104,7 +113,7 @@ export function resolveRouteLinks(bundle: Bundle, schema: Pages, main?: Bundle):
   /** The path of a `$…` link with its `#anchor`, or undefined. */
   const routed = (href: string) => {
     const hash = href.indexOf('#')
-    const target = routeTarget(bundle, schema, hash === -1 ? href.slice(1) : href.slice(1, hash), main)
+    const target = routeTarget(bundle, schema, hash === -1 ? href.slice(1) : href.slice(1, hash), main, ids)
     return target === undefined ? undefined : target + (hash === -1 ? '' : href.slice(hash))
   }
   const resolve = (nodes: Json[], nested: boolean): Json[] => nodes.flatMap((node): Json[] => {

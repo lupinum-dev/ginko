@@ -21,8 +21,8 @@ const corpus = (name: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`
 
 const schema = corpus('schema.json') as Schema
 const bundles: Partial<Record<Locale, Bundle>> = {
-  de: corpus('bundle.format3.de.json') as Bundle,
-  en: corpus('bundle.format3.en.json') as Bundle,
+  de: corpus('bundle.format4.de.json') as Bundle,
+  en: corpus('bundle.format4.en.json') as Bundle,
 }
 
 // What the Ginko module passes to ginko-i18n (module.ts), so hreflang matches the page head.
@@ -187,17 +187,17 @@ function today(date: string) {
 
 describe('collection composables', () => {
   test.each([
-    ['all shown', {}, ['weinabend', 'martinigans'], 2, 1],
-    ['order newest first', { order: 'when desc' }, ['martinigans', 'weinabend'], 2, 1],
-    ['where on money', { where: { price: { gt: 4000 } } }, ['martinigans'], 1, 1],
-    ['limit with page 2', { limit: 1, page: 2 }, ['martinigans'], 2, 2],
+    ['all shown', {}, ['events/weinabend-ebner', 'events/martini-gansl'], 2, 1],
+    ['order newest first', { order: 'when desc' }, ['events/martini-gansl', 'events/weinabend-ebner'], 2, 1],
+    ['where on money', { where: { price: { gt: 4000 } } }, ['events/martini-gansl'], 1, 1],
+    ['limit with page 2', { limit: 1, page: 2 }, ['events/martini-gansl'], 2, 2],
   ])('useGinkoQuery: %s', (_name, q, ids, total, pages) => {
     today('2026-10-08')
     const result = useGinkoQuery('events' as never, q as never).value
     expect(result.items.map((i: { id: string }) => i.id)).toEqual(ids)
     expect([result.total, result.pages]).toEqual([total, pages])
     // A routed entry carries its url of the current locale.
-    expect(result.items[0]).toHaveProperty('url', `/veranstaltungen/${ids[0] === 'weinabend' ? 'weinabend-ebner' : 'martini-gansl'}`)
+    expect(result.items[0]).toHaveProperty('url', `/veranstaltungen/${ids[0] === 'events/weinabend-ebner' ? 'weinabend-ebner' : 'martini-gansl'}`)
   })
 
   // Wrong behaviour caught: a page from a cache still lists an entry after its last day (the reader's day decides).
@@ -205,12 +205,12 @@ describe('collection composables', () => {
     today('2026-10-08')
     const page = ref(1)
     const result = useGinkoQuery('events' as never, () => ({ limit: 1, page: page.value }))
-    expect(result.value.items.map((i: { id: string }) => i.id)).toEqual(['weinabend'])
+    expect(result.value.items.map((i: { id: string }) => i.id)).toEqual(['events/weinabend-ebner'])
     page.value = 2
-    expect(result.value.items.map((i: { id: string }) => i.id)).toEqual(['martinigans'])
+    expect(result.value.items.map((i: { id: string }) => i.id)).toEqual(['events/martini-gansl'])
     today('2026-10-17')
     page.value = 1
-    expect(result.value.items.map((i: { id: string }) => i.id)).toEqual(['martinigans'])
+    expect(result.value.items.map((i: { id: string }) => i.id)).toEqual(['events/martini-gansl'])
   })
 
   // Wrong behaviour caught: a page from a cache, read after the target's last day, still includes the target of a
@@ -220,7 +220,7 @@ describe('collection composables', () => {
     fields.event = { type: 'ref', to: 'events', label: 'Event' }
     try {
       const de = bundles.de!
-      const notices = { kind: 'collection' as const, items: [{ id: 'n', data: { text: 'Weinabend', event: 'weinabend' }, fallback: [] }] }
+      const notices = { kind: 'collection' as const, items: [{ id: 'n', data: { text: 'Weinabend', event: 'events/weinabend-ebner' }, fallback: [] }] }
       const run = (date: string) => {
         useState<Partial<Record<Locale, Bundle>>>(BUNDLE_STATE).value = { de: { ...de, bricks: { ...de.bricks, notices } } }
         useState<string>(TODAY_STATE).value = date
@@ -228,9 +228,9 @@ describe('collection composables', () => {
         const [item] = useGinkoQuery('notices' as never, { include: ['event'] } as never).value.items as { data: { event: unknown } }[]
         return item!.data.event
       }
-      expect(run('2026-10-16')).toMatchObject({ id: 'weinabend' })
+      expect(run('2026-10-16')).toMatchObject({ id: 'events/weinabend-ebner' })
       // The day after the event: the reference is not resolved, as for a target that is not there.
-      expect(run('2026-10-17')).toBe('weinabend')
+      expect(run('2026-10-17')).toBe('events/weinabend-ebner')
     } finally {
       delete fields.event
     }
@@ -238,24 +238,24 @@ describe('collection composables', () => {
 
   test('useGinkoNeighbors: the first entry has no prev', () => {
     today('2026-10-08')
-    const { prev, next } = useGinkoNeighbors('events' as never, 'weinabend').value as { prev?: unknown; next?: { id: string } }
+    const { prev, next } = useGinkoNeighbors('events' as never, 'events/weinabend-ebner').value as { prev?: unknown; next?: { id: string } }
     expect(prev).toBeUndefined()
-    expect(next?.id).toBe('martinigans')
+    expect(next?.id).toBe('events/martini-gansl')
   })
 
   // Wrong behaviour caught: a page from a cache, read after weinabend's day, still links to it as the previous entry.
   test('useGinkoNeighbors leaves out an entry that ended by the reader\'s day', () => {
     today('2026-10-08')
-    const around = useGinkoNeighbors('events' as never, 'martinigans')
-    expect((around.value as { prev?: { id: string } }).prev?.id).toBe('weinabend')
+    const around = useGinkoNeighbors('events' as never, 'events/martini-gansl')
+    expect((around.value as { prev?: { id: string } }).prev?.id).toBe('events/weinabend-ebner')
     today('2026-10-17')
     expect(around.value).toEqual({ prev: undefined, next: undefined })
   })
 
   test('useGinkoNeighbors takes the order as { order }', () => {
     today('2026-10-08')
-    const { prev, next } = useGinkoNeighbors('events' as never, 'weinabend', { order: 'price desc' }).value as { prev?: { id: string }; next?: unknown }
-    expect(prev?.id).toBe('martinigans')
+    const { prev, next } = useGinkoNeighbors('events' as never, 'events/weinabend-ebner', { order: 'price desc' }).value as { prev?: { id: string }; next?: unknown }
+    expect(prev?.id).toBe('events/martini-gansl')
     expect(next).toBeUndefined()
   })
 
@@ -264,9 +264,9 @@ describe('collection composables', () => {
     today('2026-10-08')
     const slug = ref<string | undefined>('weinabend-ebner')
     const entry = useGinkoEntry('events' as never, () => slug.value)
-    expect((entry.value as { id: string }).id).toBe('weinabend')
+    expect((entry.value as { id: string }).id).toBe('events/weinabend-ebner')
     slug.value = 'martini-gansl'
-    expect((entry.value as { id: string }).id).toBe('martinigans')
+    expect((entry.value as { id: string }).id).toBe('events/martini-gansl')
     slug.value = undefined
     expect(() => entry.value).toThrow(expect.objectContaining({ statusCode: 404 }))
   })
@@ -278,7 +278,7 @@ describe('collection composables', () => {
     today('2026-10-08')
     const slug = ref('weinabend-ebner')
     const entry = useGinkoEntry('events' as never, () => slug.value)
-    expect((entry.value as { id: string }).id).toBe('weinabend')
+    expect((entry.value as { id: string }).id).toBe('events/weinabend-ebner')
     slug.value = 'gibt-es-nicht'
     expect(() => entry.value).toThrow(expect.objectContaining({ statusCode: 404 }))
     expect(() => entry.value).toThrow(expect.objectContaining({ statusCode: 404 }))
@@ -287,7 +287,7 @@ describe('collection composables', () => {
   test('useGinkoBreadcrumbs gives the trail for the route path', () => {
     today('2026-10-08')
     routePath.value = '/veranstaltungen/martini-gansl'
-    expect(useGinkoBreadcrumbs(['events'] as never).value.map((n) => n.id)).toEqual(['martinigans'])
+    expect(useGinkoBreadcrumbs(['events'] as never).value.map((n) => n.id)).toEqual(['events/martini-gansl'])
     routePath.value = '/unbekannt'
     expect(useGinkoBreadcrumbs(['events'] as never).value).toEqual([])
     routePath.value = '/'

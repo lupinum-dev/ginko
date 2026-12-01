@@ -54,7 +54,7 @@ try {
   console.log(`pnpm ${COMMAND}: starting the local Convex backend (log: ${join(logs, 'convex.log')})`)
   let ready = false
   const convex = session.start('convex', 'pnpm', ['--filter', '@ginko/platform', 'convex'], root, process.env, (line) => { if (CONVEX_READY.test(line)) ready = true })
-  await waitFor('The local Convex backend', async () => ready, 300, convex)
+  await waitFor('The local Convex backend', async () => ready, 300, convex, join(logs, 'convex.log'))
   confirmLocal(backendDir, COMMAND)
   await prepareLocalBackend(backendDir, COMMAND, (line) => console.log(`  ${line}`), session.run)
   console.log(`pnpm ${COMMAND}: running Playwright in apps/platform`)

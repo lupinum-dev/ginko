@@ -1,7 +1,7 @@
 {
-  "format": 3,
+  "format": 4,
   "site": "saas",
-  "locale": "de",
+  "locale": "en",
   "locales": [
     "de",
     "en",
@@ -16,9 +16,9 @@
     "hero": {
       "kind": "single",
       "data": {
-        "headline": "Zeiterfassung für Handwerksbetriebe",
-        "text": "Taktwerk erfasst Arbeitszeiten auf der Baustelle, auch ohne Netz.",
-        "buttonText": "Kostenlos testen",
+        "headline": "Time tracking for trade businesses",
+        "text": "Taktwerk records working hours on site, even without a network.",
+        "buttonText": "Try it free",
         "buttonUrl": "https://app.taktwerk.example/start"
       },
       "fallback": []
@@ -26,12 +26,12 @@
     "features": {
       "kind": "single",
       "data": {
-        "headline": "Was Taktwerk kann",
+        "headline": "What Taktwerk does",
         "items": [
           {
             "_id": "ftStempel1",
-            "title": "Stempeln per Handy",
-            "text": "Mitarbeitende stempeln auf der Baustelle, auch ohne Netz."
+            "title": "Clock in on your phone",
+            "text": "Crews clock in on site, even without a network."
           },
           {
             "_id": "ftPausen02",
@@ -50,13 +50,20 @@
           }
         ]
       },
-      "fallback": []
+      "fallback": [
+        "items.ftPausen02.title",
+        "items.ftPausen02.text",
+        "items.ftExport03.title",
+        "items.ftExport03.text",
+        "items.ftPdfDok04.title",
+        "items.ftPdfDok04.text"
+      ]
     },
     "pricing": {
       "kind": "collection",
       "items": [
         {
-          "id": "plan-start",
+          "id": "pricing/start",
           "data": {
             "name": "Start",
             "priceEur": {
@@ -79,19 +86,19 @@
             "features": [
               {
                 "_id": "pfStart001",
-                "text": "Bis 3 Mitarbeitende"
+                "text": "Up to 3 employees"
               },
               {
                 "_id": "pfStart002",
-                "text": "Stempeln per Handy"
+                "text": "Clock in on your phone"
               }
             ],
-            "note": "zzgl. MwSt."
+            "note": "plus VAT"
           },
           "fallback": []
         },
         {
-          "id": "plan-team",
+          "id": "pricing/team",
           "data": {
             "name": "Team",
             "priceEur": {
@@ -114,23 +121,25 @@
             "features": [
               {
                 "_id": "pfTeam0001",
-                "text": "Bis 15 Mitarbeitende"
+                "text": "Up to 15 employees"
               },
               {
                 "_id": "pfTeam0002",
-                "text": "Export für die Lohnbuchhaltung"
+                "text": "Payroll export"
               },
               {
                 "_id": "pfTeam0003",
                 "text": "Pausenregeln pro Betrieb"
               }
             ],
-            "note": "zzgl. MwSt."
+            "note": "plus VAT"
           },
-          "fallback": []
+          "fallback": [
+            "features.pfTeam0003.text"
+          ]
         },
         {
-          "id": "plan-pro",
+          "id": "pricing/pro",
           "data": {
             "name": "Pro",
             "priceEur": {
@@ -153,7 +162,7 @@
             "features": [
               {
                 "_id": "pfPro00001",
-                "text": "Unbegrenzt viele Mitarbeitende"
+                "text": "Unlimited employees"
               },
               {
                 "_id": "pfPro00002",
@@ -161,7 +170,9 @@
               }
             ]
           },
-          "fallback": []
+          "fallback": [
+            "features.pfPro00002.text"
+          ]
         }
       ]
     },
@@ -169,7 +180,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "cl-2140",
+          "id": "changelog/2-14-0",
           "data": {
             "version": "2.14.0",
             "date": "2026-10-06",
@@ -193,10 +204,12 @@
               }
             }
           },
-          "fallback": []
+          "fallback": [
+            "body"
+          ]
         },
         {
-          "id": "cl-2132",
+          "id": "changelog/2-13-2",
           "data": {
             "version": "2.13.2",
             "date": "2026-09-22",
@@ -208,7 +221,7 @@
                 [
                   "p",
                   {},
-                  "Verbessert: Ladezeit der Wochenübersicht."
+                  "Improved: loading time of the weekly overview."
                 ]
               ],
               "toc": {
@@ -222,7 +235,7 @@
           "fallback": []
         },
         {
-          "id": "cl-2130",
+          "id": "changelog/2-13-0",
           "data": {
             "version": "2.13.0",
             "date": "2026-09-08",
@@ -243,7 +256,9 @@
               }
             }
           },
-          "fallback": []
+          "fallback": [
+            "body"
+          ]
         }
       ]
     },
@@ -251,16 +266,16 @@
       "kind": "collection",
       "items": [
         {
-          "id": "bl-pausen",
+          "id": "blog/pausen-richtig-abrechnen",
           "data": {
-            "title": "So rechnen Sie Pausen richtig ab",
-            "slug": "pausen-richtig-abrechnen",
+            "title": "How to bill breaks correctly",
+            "slug": "billing-breaks-correctly",
             "date": "2026-09-30",
             "author": "Lena Ruhland",
-            "description": "Wie Pausen im Stundenzettel stehen, damit die Abrechnung stimmt.",
+            "description": "How breaks go on the timesheet so that payroll adds up.",
             "image": {
               "url": "/media/pausen-dach.jpg",
-              "alt": "Handwerker mit Tablet auf dem Dach",
+              "alt": "Tradesman with a tablet on a roof",
               "width": 1600,
               "height": 900
             },
@@ -269,20 +284,7 @@
                 [
                   "p",
                   {},
-                  "Pausen gehören in den Stundenzettel, sonst fehlen Minuten in der Abrechnung."
-                ],
-                [
-                  "p",
-                  {},
-                  "Welcher Tarif passt, sehen Sie unter ",
-                  [
-                    "a",
-                    {
-                      "href": "/preise"
-                    },
-                    "Preise"
-                  ],
-                  "."
+                  "Breaks belong on the timesheet, or minutes go missing in payroll."
                 ]
               ],
               "toc": {
@@ -299,64 +301,6 @@
             "en": "/en/blog/billing-breaks-correctly",
             "fr": "/fr/blog/pauses-decompte-correct"
           }
-        },
-        {
-          "id": "bl-papier",
-          "data": {
-            "title": "Stundenzettel ohne Papier",
-            "slug": "stundenzettel-ohne-papier",
-            "date": "2026-08-12",
-            "author": "Jonas Keller",
-            "description": "Warum digitale Stundenzettel schneller abgerechnet werden.",
-            "body": {
-              "nodes": [
-                [
-                  "p",
-                  {},
-                  "Papier geht verloren. Digitale Zettel kommen direkt in die Abrechnung."
-                ]
-              ],
-              "toc": {
-                "title": "",
-                "searchDepth": 3,
-                "depth": 2,
-                "links": []
-              }
-            }
-          },
-          "fallback": [],
-          "urls": {
-            "de": "/blog/stundenzettel-ohne-papier"
-          }
-        },
-        {
-          "id": "bl-mindestlohn",
-          "data": {
-            "title": "Die Mindestlohn-Doku in Taktwerk",
-            "slug": "mindestlohn-doku",
-            "date": "2026-07-01",
-            "author": "Lena Ruhland",
-            "description": "Wie Taktwerk Arbeitszeiten für die Dokumentation festhält.",
-            "body": {
-              "nodes": [
-                [
-                  "p",
-                  {},
-                  "Jede Stempelung ist mit Datum und Uhrzeit festgehalten."
-                ]
-              ],
-              "toc": {
-                "title": "",
-                "searchDepth": 3,
-                "depth": 2,
-                "links": []
-              }
-            }
-          },
-          "fallback": [],
-          "urls": {
-            "de": "/blog/mindestlohn-doku"
-          }
         }
       ]
     },
@@ -364,7 +308,7 @@
       "kind": "collection",
       "items": [
         {
-          "id": "t-keller",
+          "id": "testimonials/seit-taktwerk-stimmen-unsere-stunden-die-lohnabrechnung-dauert-halb-so-lang",
           "data": {
             "quote": "Seit Taktwerk stimmen unsere Stunden. Die Lohnabrechnung dauert halb so lang.",
             "name": "Urs Keller",
@@ -376,21 +320,26 @@
               "height": 240
             }
           },
-          "fallback": []
+          "fallback": [
+            "quote",
+            "logo.alt"
+          ]
         },
         {
-          "id": "t-brandt",
+          "id": "testimonials/auf-der-baustelle-stempeln-alle-mit-dem-handy-das-spart-mir-jeden-montag-eine-st",
           "data": {
             "quote": "Auf der Baustelle stempeln alle mit dem Handy. Das spart mir jeden Montag eine Stunde.",
             "name": "Anna Brandt",
             "company": "Brandt Dachbau GmbH, Berlin"
           },
-          "fallback": []
+          "fallback": [
+            "quote"
+          ]
         },
         {
-          "id": "t-wirth",
+          "id": "testimonials/der-export-passt-direkt-in-unsere-software-kein-abtippen-mehr",
           "data": {
-            "quote": "Der Export passt direkt in unsere Software. Kein Abtippen mehr.",
+            "quote": "The export fits straight into our software. No more typing.",
             "name": "Stefan Wirth",
             "company": "Wirth Sanitär, Basel"
           },
@@ -402,15 +351,15 @@
       "kind": "collection",
       "items": [
         {
-          "id": "faq-offline",
+          "id": "faq/kann-ich-taktwerk-offline-nutzen",
           "data": {
-            "question": "Kann ich Taktwerk offline nutzen?",
+            "question": "Can I use Taktwerk offline?",
             "answer": {
               "nodes": [
                 [
                   "p",
                   {},
-                  "Ja. Stempelungen werden auf dem Handy gespeichert und später übertragen."
+                  "Yes. Clock-ins are saved on the phone and sent later."
                 ]
               ],
               "toc": {
@@ -424,7 +373,7 @@
           "fallback": []
         },
         {
-          "id": "faq-test",
+          "id": "faq/gibt-es-eine-testphase",
           "data": {
             "question": "Gibt es eine Testphase?",
             "answer": {
@@ -451,10 +400,13 @@
               }
             }
           },
-          "fallback": []
+          "fallback": [
+            "question",
+            "answer"
+          ]
         },
         {
-          "id": "faq-daten",
+          "id": "faq/wo-liegen-meine-daten",
           "data": {
             "question": "Wo liegen meine Daten?",
             "answer": {
@@ -481,10 +433,13 @@
               }
             }
           },
-          "fallback": []
+          "fallback": [
+            "question",
+            "answer"
+          ]
         },
         {
-          "id": "faq-kuendigung",
+          "id": "faq/kann-ich-jederzeit-kuendigen",
           "data": {
             "question": "Kann ich jederzeit kündigen?",
             "answer": {
@@ -503,7 +458,10 @@
               }
             }
           },
-          "fallback": []
+          "fallback": [
+            "question",
+            "answer"
+          ]
         }
       ]
     },
@@ -511,9 +469,9 @@
       "kind": "collection",
       "items": [
         {
-          "id": "nt-wartung",
+          "id": "notices/wartung-am-12-oktober-von-22-bis-23-uhr",
           "data": {
-            "text": "Wartung am 12. Oktober von 22 bis 23 Uhr.",
+            "text": "Maintenance on 12 October, 10 to 11 pm.",
             "until": "2026-10-12"
           },
           "fallback": []
@@ -594,7 +552,12 @@
           }
         }
       },
-      "fallback": []
+      "fallback": [
+        "terms",
+        "avv",
+        "privacy",
+        "imprint"
+      ]
     }
   }
 }

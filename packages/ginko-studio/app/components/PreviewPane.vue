@@ -149,9 +149,11 @@ function bundle() {
   if (props.editing && !props.editing.entry) {
     ;(entries[props.editing.brick] ??= []).push({ id: 'new', order: Number.MAX_SAFE_INTEGER, data: props.editing.data as Record<string, Json> })
   }
-  // Served like the platform's bundle endpoint: Markdown as trees, since the site has no parser.
+  // Served like the platform's bundle endpoint: Markdown as trees, since the site has no parser, and entries by their
+  // bundle id (D162); the entry not stored yet stays `new`.
+  const storedIds = new Map((props.entries ?? []).map((e) => [e._id, e.bundleId]))
   return servedBundle({
-    schema: props.schema, requestedLocale: props.locale, entries, files: props.files ?? (() => undefined),
+    schema: props.schema, requestedLocale: props.locale, entries, files: props.files ?? (() => undefined), storedIds,
     schemaRev: props.site.schemaRev, contentRev: props.site.contentRev, generatedAt: new Date().toISOString(), today: todayIn(props.schema.timeZone),
   })
 }

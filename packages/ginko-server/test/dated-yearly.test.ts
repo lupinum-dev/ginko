@@ -8,7 +8,7 @@ import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import * as bothHomes from '../../ginko/test/fixtures/both-homes-yearly'
 import * as bothHomesHours from '../../ginko/test/fixtures/both-homes-hours'
-import { errorOf, kitchen, opId, people, renewSession, setRoles, setup } from './setup'
+import { bundleId, errorOf, kitchen, opId, people, renewSession, setRoles, setup } from './setup'
 
 // Mail is the one thing mocked besides the clock. The table of number 1 is saved on this day, so the days of 2028 (a leap
 // year) lie within a year.
@@ -53,9 +53,12 @@ async function yearlySetup(opts: { withYes?: boolean } = {}) {
   const dated = (entry: Id<'entries'>) => s.t.run((ctx) => ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', entry)).collect())
   const history = (entry: Id<'entries'>) => s.t.run((ctx) => ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', entry)).collect())
   const contentRev = async () => (await s.t.run((ctx) => ctx.db.get(s.site)))!.contentRev
-  const bundleText = async () => (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).text()
+  const bundleText = async () => (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).text()
   const bundle = async () => JSON.parse(await bundleText()) as { bricks: { menu: { items: Item[] }; hours: { data: { week: unknown } } } }
-  const item = async (entry: Id<'entries'>): Promise<Item | undefined> => (await bundle()).bricks.menu.items.find((i) => i.id === entry)
+  const item = async (entry: Id<'entries'>): Promise<Item | undefined> => {
+    const id = await bundleId(s, entry)
+    return (await bundle()).bricks.menu.items.find((i) => i.id === id)
+  }
   const shownPrice = async (entry: Id<'entries'>) => (await item(entry))?.data.price.amount
   /** The entry as it is stored: what a yearly change must never touch (number 3). */
   const stored = async (entry: Id<'entries'>) => {
