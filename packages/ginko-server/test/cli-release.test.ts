@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import restaurant from '../../../sites/restaurant/ginko.config.ts'
 import { check } from '../../../packages/ginko/src/cli/check.ts'
 import { createPlatform, type Platform } from '../../../packages/ginko/src/cli/platform.ts'
+import { plan } from '../../../packages/ginko/src/cli/plan.ts'
 import { release, type ReleaseInput } from '../../../packages/ginko/src/cli/release.ts'
 import { CliError } from '../../../packages/ginko/src/cli/model.ts'
 import type { Problem } from '../../../packages/ginko/src/cli/problems.ts'
@@ -223,4 +224,23 @@ it('a bootstrapped site takes its first release through the CLI path', async () 
   const site = (await s.t.run((ctx) => ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'linde')).unique()))!
   const singles = (await s.t.run((ctx) => ctx.db.query('entries').collect())).filter((e) => e.site === site._id).map((e) => e.brick).sort()
   expect(singles).toEqual(['contact', 'gallery', 'hours', 'legal', 'seo'])
+})
+
+// Wrong behaviour caught: the CLI checks the entries with a removed column still in them (or without it while the
+// server keeps it), so check and release disagree on what the rows hold.
+it('a removed column: the candidate holds the rows the server writes', async () => {
+  const s = await setup()
+  const { platform } = await platformFor(s)
+  const lunch = restaurant.bricks.lunch
+  const days = lunch.fields.days as typeof lunch.fields.days & { of: Record<string, unknown> }
+  const { allergens: _, ...columns } = days.of
+  const config: SiteInput = { ...restaurant, bricks: { ...restaurant.bricks, lunch: { ...lunch, fields: { ...lunch.fields, days: { ...days, of: columns } as typeof days } } } }
+  const migrations: Record<string, Migration> = { '2026-12-01-no-allergens': { remove: ['lunch.days.allergens'] } }
+  const planned = await plan(await platform.state('restaurant'), config, migrations)
+  expect(planned.rejected).toEqual([])
+  await release({ ...inputFor(platform, config), migrations })
+  const stored = await s.t.run(async (ctx) => (await ctx.db.query('entries').collect()).filter((e) => e.brick === 'lunch'))
+  const changed = new Map(planned.candidate!.changed.map((c) => [c.id, c.data]))
+  expect(stored.length).toBeGreaterThan(0)
+  for (const entry of stored) expect(changed.get(entry._id)).toEqual(entry.data)
 })

@@ -54,6 +54,9 @@ interface RejectedRow extends Row { kind: string }
 // SPEC 2.4, "Erlaubt": every row must produce no rejection.
 const allowed: Row[] = [
   { name: 'an unchanged schema', mutate: () => {} },
+  // A column goes like a field: the site file drops it and a migration file names it (`brick.field.column`).
+  { name: 'a column of a list removed with a migration', mutate: (s) => { delete node(s, 'bricks.hours.fields.exceptions.of').to2; s.migrations.push(migration('2026-12-01-x', { remove: ['hours.exceptions.to2'] })) } },
+  { name: 'a required column of a rows field removed with a migration', mutate: (s) => { delete node(s, 'bricks.lunch.fields.days.of').allergens; s.migrations.push(migration('2026-12-01-x', { remove: ['lunch.days.allergens'] })) } },
   {
     name: 'a new single brick with only optional fields',
     mutate: (s) => { s.bricks.extra = { kind: 'single', label: 'Extra', fields: { note: { type: 'text', label: 'Notiz', max: 50, optional: true } } } },
@@ -222,6 +225,11 @@ const rejected: RejectedRow[] = [
   { name: 'a rename with a type change', mutate: (s) => renameBooking(s, { type: 'boolean', label: 'Reservierung', optional: true }), kind: 'typeChanged' },
   { name: 'a rename whose new definition lowers max', mutate: (s) => renameBooking(s, { ...field(s, 'events.booking'), max: 10 }), kind: 'maxLowered' },
   { name: 'a removal of a field the site file still has', mutate: (s) => { s.migrations.push(migration('2026-12-01-x', { remove: ['menu.soldOut'] })) }, kind: 'removeKept' },
+  // Wrong: the column stays in the model while the release deletes its values in every row.
+  { name: 'a removal of a column the site file still has', mutate: (s) => { s.migrations.push(migration('2026-12-01-x', { remove: ['hours.exceptions.to2'] })) }, kind: 'removeKept' },
+  { name: 'a column dropped without a migration', mutate: (s) => { delete node(s, 'bricks.hours.fields.exceptions.of').to2 }, kind: 'fieldRemoved' },
+  { name: 'a removal of a name that is a row and a column', prod: (s) => { node(s, 'bricks.lunch.fields.days.of').mo = { type: 'text', label: 'Montag', max: 40, optional: true } }, mutate: (s) => { s.migrations.push(migration('2026-12-01-x', { remove: ['lunch.days.mo'] })) }, kind: 'removeRowOrColumn' },
+  { name: 'a removal of an inner name production does not have', mutate: (s) => { s.migrations.push(migration('2026-12-01-x', { remove: ['hours.exceptions.note'] })) }, kind: 'removeUnknown' },
   { name: 'a removal of the slug field', mutate: (s) => { delete fieldsOf(s, 'events').slug; s.migrations.push(migration('2026-12-01-x', { remove: ['events.slug'] })) }, kind: 'removeSlug' },
   { name: 'a fill of a field the site file does not define', mutate: (s) => { s.migrations.push(migration('2026-12-01-x', { fill: { 'menu.tag': (e) => e.name } })) }, kind: 'fillTargetMissing' },
   {

@@ -116,7 +116,7 @@ interface Model {
   renamed: Map<string, { to: string; id: string }>
   /** `brick.newKey` of each rename: the new field is the old one under another key, not an added field. */
   renamedTo: Set<string>
-  /** `brick`, `brick.field` or `brick.field.row` → the migration. */
+  /** `brick`, `brick.field`, `brick.field.row` or `brick.field.column` → the migration. */
   removed: Map<string, string>
   /** `brick.field` that a new migration fills. */
   fills: Set<string>
@@ -180,9 +180,16 @@ function modelOf(prod: Schema, next: Schema, fresh: MigrationDescriptor[], no: R
         else model.removed.set(path, m.id)
         continue
       }
-      if (old?.type !== 'rows' || !rowKeysOf(old, prod.week).includes(row)) continue
+      // Three parts: a row of a rows field, or a column of a list or rows field. Each such path is accepted or refused
+      // here, so the release never removes inner values the model did not accept (migrationSteps runs every path).
+      if (!old && !now) continue
       name(path, m.id)
-      if (now?.type === 'rows' && rowKeysOf(now, next.week).includes(row)) no(at, 'removeKept', msg('diff.removeKept', { id: m.id, path }), fx('takeOut'))
+      const isRow = old?.type === 'rows' && rowKeysOf(old, prod.week).includes(row)
+      const isColumn = (old?.type === 'list' || old?.type === 'rows') && Object.hasOwn(old.of, row)
+      const kept = isRow ? now?.type === 'rows' && rowKeysOf(now, next.week).includes(row) : (now?.type === 'list' || now?.type === 'rows') && Object.hasOwn(now.of, row)
+      if (isRow && isColumn) no(at, 'removeRowOrColumn', msg('diff.removeRowOrColumn', { id: m.id, path, field: `${brick}.${field}` }), fx('rowOrColumn'))
+      else if (!isRow && !isColumn) no(at, 'removeUnknown', msg('diff.removeUnknown', { id: m.id, path }), fx('removeExisting'))
+      else if (kept) no(at, 'removeKept', msg('diff.removeKept', { id: m.id, path }), fx('takeOut'))
       else model.removed.set(path, m.id)
     }
     for (const { brick, field } of m.fill) {
@@ -299,7 +306,8 @@ function diffFields(path: string, before: Fields, after: Fields, ok: Report, no:
     const next = after[name]
     if (!next) {
       const renamed = topLevel ? model.renamed.get(at) : undefined
-      const removed = topLevel ? model.removed.get(at) : undefined
+      // A column of a list or rows field that a migration removes (`brick.field.column`) is named like a field.
+      const removed = model.removed.get(at)
       if (renamed) {
         // The values keep their meaning under the new key: its definition must hold every one of them, as for a kept field.
         const to = `${path}.${renamed.to}`

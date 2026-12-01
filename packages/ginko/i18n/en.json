@@ -222,6 +222,8 @@
     "renameSlug": "Migration “{id}”: the address field “{from}” cannot be renamed.",
     "removeKept": "Migration “{id}” removes “{path}”, but the site file still has it.",
     "removeSlug": "Migration “{id}”: the address field “{path}” cannot be removed.",
+    "removeUnknown": "Migration “{id}” removes “{path}”, which production does not have.",
+    "removeRowOrColumn": "Migration “{id}” removes “{path}”, which is both a row and a column of “{field}”: it is not clear which one goes.",
     "fillTargetMissing": "Migration “{id}” fills “{target}”, which the site file does not define.",
     "fillSlug": "Migration “{id}”: the address field “{target}” gets its value from another field and cannot be filled.",
     "namedTwice": "“{path}” is named more than once by the new migrations ({ids}).",
@@ -259,7 +261,9 @@
       "defineTarget": "Define the new field in the site file.",
       "renameNew": "Rename into a key that is new in this brick.",
       "keepSlug": "Keep the address field as it is.",
-      "nameOnce": "Name each path once, in one migration file."
+      "nameOnce": "Name each path once, in one migration file.",
+      "removeExisting": "Remove a field, a row or a column that production has.",
+      "rowOrColumn": "Keep both, or remove the whole field and add it again with rows and columns of different names."
     },
     "factInUse": "The fact “{fact}” is missing from `facts` but is still quoted in {count, plural, one {one text} other {# texts}}: {texts}.",
     "roleInUse": "The role “{role}” is missing from `studio.roles` but is still given to {count, plural, one {one person or invitation} other {# people and invitations}}."

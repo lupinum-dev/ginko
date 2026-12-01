@@ -222,6 +222,8 @@
     "renameSlug": "Migration « {id} » : le champ d’adresse « {from} » ne peut pas être renommé.",
     "removeKept": "La migration « {id} » supprime « {path} », mais le fichier du site le contient encore.",
     "removeSlug": "Migration « {id} » : le champ d’adresse « {path} » ne peut pas être supprimé.",
+    "removeUnknown": "La migration « {id} » supprime « {path} », qui n’existe pas en production.",
+    "removeRowOrColumn": "La migration « {id} » supprime « {path} », qui est à la fois une ligne et une colonne de « {field} » : on ne sait pas laquelle disparaît.",
     "fillTargetMissing": "La migration « {id} » remplit « {target} », que le fichier du site ne définit pas.",
     "fillSlug": "Migration « {id} » : le champ d’adresse « {target} » prend sa valeur d’un autre champ et ne peut pas être rempli.",
     "namedTwice": "« {path} » est nommé plus d’une fois par les nouvelles migrations ({ids}).",
@@ -259,7 +261,9 @@
       "defineTarget": "Définissez le nouveau champ dans le fichier du site.",
       "renameNew": "Renommez vers une clé nouvelle dans ce bloc.",
       "keepSlug": "Laissez le champ d’adresse tel quel.",
-      "nameOnce": "Nommez chaque chemin une seule fois, dans un seul fichier de migration."
+      "nameOnce": "Nommez chaque chemin une seule fois, dans un seul fichier de migration.",
+      "removeExisting": "Supprimez un champ, une ligne ou une colonne qui existe en production.",
+      "rowOrColumn": "Gardez les deux, ou supprimez tout le champ et recréez-le avec des lignes et des colonnes de noms différents."
     },
     "factInUse": "La donnée « {fact} » manque dans `facts`, mais elle est encore citée dans {count, plural, one {un texte} other {# textes}} : {texts}.",
     "roleInUse": "Le rôle « {role} » manque dans `studio.roles`, mais il est encore attribué à {count, plural, one {une personne ou invitation} other {# personnes et invitations}}."

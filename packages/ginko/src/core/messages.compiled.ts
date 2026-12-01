@@ -1703,6 +1703,37 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "“ kann nicht entfernt werden."
    ],
+   "removeUnknown": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ entfernt „",
+    [
+     "a",
+     "path"
+    ],
+    "“, das es in Produktion nicht gibt."
+   ],
+   "removeRowOrColumn": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ entfernt „",
+    [
+     "a",
+     "path"
+    ],
+    "“, das zugleich eine Zeile und eine Spalte von „",
+    [
+     "a",
+     "field"
+    ],
+    "“ ist: Es ist nicht klar, was wegfällt."
+   ],
    "fillTargetMissing": [
     "Migration „",
     [
@@ -1790,7 +1821,9 @@ export const compiled: Record<string, MessageTree> = {
     "defineTarget": "Das neue Feld in der Website-Datei festlegen.",
     "renameNew": "In einen Namen umbenennen, der in diesem Baustein neu ist.",
     "keepSlug": "Adressfeld so lassen, wie es ist.",
-    "nameOnce": "Jeden Pfad einmal nennen, in einer Migrationsdatei."
+    "nameOnce": "Jeden Pfad einmal nennen, in einer Migrationsdatei.",
+    "removeExisting": "Ein Feld, eine Zeile oder eine Spalte entfernen, die es in Produktion gibt.",
+    "rowOrColumn": "Beide behalten, oder das ganze Feld entfernen und mit verschieden benannten Zeilen und Spalten neu anlegen."
    },
    "factInUse": [
     "Die Angabe „",
@@ -3557,6 +3590,37 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” cannot be removed."
    ],
+   "removeUnknown": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” removes “",
+    [
+     "a",
+     "path"
+    ],
+    "”, which production does not have."
+   ],
+   "removeRowOrColumn": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” removes “",
+    [
+     "a",
+     "path"
+    ],
+    "”, which is both a row and a column of “",
+    [
+     "a",
+     "field"
+    ],
+    "”: it is not clear which one goes."
+   ],
    "fillTargetMissing": [
     "Migration “",
     [
@@ -3644,7 +3708,9 @@ export const compiled: Record<string, MessageTree> = {
     "defineTarget": "Define the new field in the site file.",
     "renameNew": "Rename into a key that is new in this brick.",
     "keepSlug": "Keep the address field as it is.",
-    "nameOnce": "Name each path once, in one migration file."
+    "nameOnce": "Name each path once, in one migration file.",
+    "removeExisting": "Remove a field, a row or a column that production has.",
+    "rowOrColumn": "Keep both, or remove the whole field and add it again with rows and columns of different names."
    },
    "factInUse": [
     "The fact “",
@@ -5413,6 +5479,37 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” no se puede eliminar."
    ],
+   "removeUnknown": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” elimina “",
+    [
+     "a",
+     "path"
+    ],
+    "”, que no existe en producción."
+   ],
+   "removeRowOrColumn": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” elimina “",
+    [
+     "a",
+     "path"
+    ],
+    "”, que es a la vez una fila y una columna de “",
+    [
+     "a",
+     "field"
+    ],
+    "”: no está claro cuál se elimina."
+   ],
    "fillTargetMissing": [
     "La migración “",
     [
@@ -5500,7 +5597,9 @@ export const compiled: Record<string, MessageTree> = {
     "defineTarget": "Define el campo nuevo en el archivo del sitio.",
     "renameNew": "Renombra a una clave nueva en este bloque.",
     "keepSlug": "Deja el campo de dirección como está.",
-    "nameOnce": "Nombra cada ruta una sola vez, en un archivo de migración."
+    "nameOnce": "Nombra cada ruta una sola vez, en un archivo de migración.",
+    "removeExisting": "Elimina un campo, una fila o una columna que existe en producción.",
+    "rowOrColumn": "Conserva ambas, o elimina el campo entero y vuelve a crearlo con filas y columnas de nombres distintos."
    },
    "factInUse": [
     "El dato «",
@@ -7268,6 +7367,37 @@ export const compiled: Record<string, MessageTree> = {
     ],
     " » ne peut pas être supprimé."
    ],
+   "removeUnknown": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » supprime « ",
+    [
+     "a",
+     "path"
+    ],
+    " », qui n’existe pas en production."
+   ],
+   "removeRowOrColumn": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » supprime « ",
+    [
+     "a",
+     "path"
+    ],
+    " », qui est à la fois une ligne et une colonne de « ",
+    [
+     "a",
+     "field"
+    ],
+    " » : on ne sait pas laquelle disparaît."
+   ],
    "fillTargetMissing": [
     "La migration « ",
     [
@@ -7355,7 +7485,9 @@ export const compiled: Record<string, MessageTree> = {
     "defineTarget": "Définissez le nouveau champ dans le fichier du site.",
     "renameNew": "Renommez vers une clé nouvelle dans ce bloc.",
     "keepSlug": "Laissez le champ d’adresse tel quel.",
-    "nameOnce": "Nommez chaque chemin une seule fois, dans un seul fichier de migration."
+    "nameOnce": "Nommez chaque chemin une seule fois, dans un seul fichier de migration.",
+    "removeExisting": "Supprimez un champ, une ligne ou une colonne qui existe en production.",
+    "rowOrColumn": "Gardez les deux, ou supprimez tout le champ et recréez-le avec des lignes et des colonnes de noms différents."
    },
    "factInUse": [
     "La donnée « ",
@@ -9124,6 +9256,37 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” non si può rimuovere."
    ],
+   "removeUnknown": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” rimuove “",
+    [
+     "a",
+     "path"
+    ],
+    "”, che in produzione non esiste."
+   ],
+   "removeRowOrColumn": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” rimuove “",
+    [
+     "a",
+     "path"
+    ],
+    "”, che è sia una riga sia una colonna di “",
+    [
+     "a",
+     "field"
+    ],
+    "”: non è chiaro quale venga rimossa."
+   ],
    "fillTargetMissing": [
     "La migrazione “",
     [
@@ -9211,7 +9374,9 @@ export const compiled: Record<string, MessageTree> = {
     "defineTarget": "Definisci il nuovo campo nel file del sito.",
     "renameNew": "Rinomina in una chiave nuova in questo blocco.",
     "keepSlug": "Lascia il campo indirizzo com’è.",
-    "nameOnce": "Nomina ogni percorso una sola volta, in un solo file di migrazione."
+    "nameOnce": "Nomina ogni percorso una sola volta, in un solo file di migrazione.",
+    "removeExisting": "Rimuovi un campo, una riga o una colonna che esiste in produzione.",
+    "rowOrColumn": "Tienile entrambe, oppure rimuovi l’intero campo e ricrealo con righe e colonne di nomi diversi."
    },
    "factInUse": [
     "Il dato «",
@@ -11165,6 +11330,37 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "»."
    ],
+   "removeUnknown": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يزيل «",
+    [
+     "a",
+     "path"
+    ],
+    "» وهو غير موجود في الإنتاج."
+   ],
+   "removeRowOrColumn": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يزيل «",
+    [
+     "a",
+     "path"
+    ],
+    "» وهو صف وعمود في «",
+    [
+     "a",
+     "field"
+    ],
+    "» معًا: ليس واضحًا أيهما يُزال."
+   ],
    "fillTargetMissing": [
     "الترحيل «",
     [
@@ -11252,7 +11448,9 @@ export const compiled: Record<string, MessageTree> = {
     "defineTarget": "عرّف الحقل الجديد في ملف الموقع.",
     "renameNew": "أعد التسمية إلى مفتاح جديد في هذه الكتلة.",
     "keepSlug": "اترك حقل العنوان كما هو.",
-    "nameOnce": "اذكر كل مسار مرة واحدة، في ملف ترحيل واحد."
+    "nameOnce": "اذكر كل مسار مرة واحدة، في ملف ترحيل واحد.",
+    "removeExisting": "أزِل حقلًا أو صفًا أو عمودًا موجودًا في الإنتاج.",
+    "rowOrColumn": "أبقِ الاثنين، أو أزِل الحقل كله وأنشئه من جديد بصفوف وأعمدة بأسماء مختلفة."
    },
    "factInUse": [
     "المعلومة «",

@@ -222,6 +222,8 @@
     "renameSlug": "Migration „{id}“: Das Adressfeld „{from}“ kann nicht umbenannt werden.",
     "removeKept": "Migration „{id}“ entfernt „{path}“, aber die Website-Datei hat es noch.",
     "removeSlug": "Migration „{id}“: Das Adressfeld „{path}“ kann nicht entfernt werden.",
+    "removeUnknown": "Migration „{id}“ entfernt „{path}“, das es in Produktion nicht gibt.",
+    "removeRowOrColumn": "Migration „{id}“ entfernt „{path}“, das zugleich eine Zeile und eine Spalte von „{field}“ ist: Es ist nicht klar, was wegfällt.",
     "fillTargetMissing": "Migration „{id}“ füllt „{target}“, das die Website-Datei nicht festlegt.",
     "fillSlug": "Migration „{id}“: Das Adressfeld „{target}“ bekommt seinen Wert aus einem anderen Feld und kann nicht gefüllt werden.",
     "namedTwice": "„{path}“ steht mehr als einmal in den neuen Migrationen ({ids}).",
@@ -259,7 +261,9 @@
       "defineTarget": "Das neue Feld in der Website-Datei festlegen.",
       "renameNew": "In einen Namen umbenennen, der in diesem Baustein neu ist.",
       "keepSlug": "Adressfeld so lassen, wie es ist.",
-      "nameOnce": "Jeden Pfad einmal nennen, in einer Migrationsdatei."
+      "nameOnce": "Jeden Pfad einmal nennen, in einer Migrationsdatei.",
+      "removeExisting": "Ein Feld, eine Zeile oder eine Spalte entfernen, die es in Produktion gibt.",
+      "rowOrColumn": "Beide behalten, oder das ganze Feld entfernen und mit verschieden benannten Zeilen und Spalten neu anlegen."
     },
     "factInUse": "Die Angabe „{fact}“ fehlt in `facts`, steht aber noch in {count, plural, one {einem Text} other {# Texten}}: {texts}.",
     "roleInUse": "Die Rolle „{role}“ fehlt in `studio.roles`, ist aber noch {count, plural, one {einer Person oder Einladung} other {# Personen und Einladungen}} zugeteilt."

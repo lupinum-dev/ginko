@@ -222,6 +222,8 @@
     "renameSlug": "Migración “{id}”: el campo de dirección “{from}” no se puede renombrar.",
     "removeKept": "La migración “{id}” elimina “{path}”, pero el archivo del sitio aún lo tiene.",
     "removeSlug": "Migración “{id}”: el campo de dirección “{path}” no se puede eliminar.",
+    "removeUnknown": "La migración “{id}” elimina “{path}”, que no existe en producción.",
+    "removeRowOrColumn": "La migración “{id}” elimina “{path}”, que es a la vez una fila y una columna de “{field}”: no está claro cuál se elimina.",
     "fillTargetMissing": "La migración “{id}” rellena “{target}”, que el archivo del sitio no define.",
     "fillSlug": "Migración “{id}”: el campo de dirección “{target}” toma su valor de otro campo y no se puede rellenar.",
     "namedTwice": "“{path}” aparece más de una vez en las migraciones nuevas ({ids}).",
@@ -259,7 +261,9 @@
       "defineTarget": "Define el campo nuevo en el archivo del sitio.",
       "renameNew": "Renombra a una clave nueva en este bloque.",
       "keepSlug": "Deja el campo de dirección como está.",
-      "nameOnce": "Nombra cada ruta una sola vez, en un archivo de migración."
+      "nameOnce": "Nombra cada ruta una sola vez, en un archivo de migración.",
+      "removeExisting": "Elimina un campo, una fila o una columna que existe en producción.",
+      "rowOrColumn": "Conserva ambas, o elimina el campo entero y vuelve a crearlo con filas y columnas de nombres distintos."
     },
     "factInUse": "El dato «{fact}» falta en `facts`, pero aún se cita en {count, plural, one {un texto} other {# textos}}: {texts}.",
     "roleInUse": "El rol «{role}» falta en `studio.roles`, pero aún está asignado a {count, plural, one {una persona o invitación} other {# personas e invitaciones}}."

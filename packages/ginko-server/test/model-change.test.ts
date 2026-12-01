@@ -109,6 +109,36 @@ describe('a release that renames and removes a field', () => {
   })
 })
 
+describe('a release that removes a column', () => {
+  // Wrong behaviour caught: a removed column stays in the rows of the entry or of a waiting change (a publish writes a
+  // column the model no longer has), or a kept column loses its value.
+  it('removes a column of a rows field from the entry and every waiting change, and keeps the other columns', async () => {
+    const s = await setup()
+    const week = s.entries['week-2026-10-12']!
+    const stored = await s.t.run(async (ctx) => (await ctx.db.get(week))!.data as { days: Record<string, Record<string, Json>> })
+    const now = Date.now()
+    const days = { mo: { dish: { de: 'Suppe' }, price: { amount: 900 }, allergens: ['A'] } }
+    await s.t.run(async (ctx) => {
+      await ctx.db.insert('pendingChanges', { site: s.site, brick: 'lunch', entry: week, fields: { days }, prints: {}, revs: { days: 1 }, by: people.owner, since: now, at: now })
+      await ctx.db.insert('datedChanges', { site: s.site, brick: 'lunch', entry: week, from: '2027-01-15', fields: { days }, prints: {}, revs: {}, at: now })
+    })
+    const schema = copy((await site(s)).schema as Schema)
+    delete (schema.bricks.lunch!.fields.days as unknown as { of: Record<string, unknown> }).of.allergens
+    schema.migrations.push(migration('2026-12-01-no-allergens', { remove: ['lunch.days.allergens'] }))
+
+    await release(s, schema)
+
+    const after = await s.t.run(async (ctx) => ({
+      entry: (await ctx.db.get(week))!.data as { days: Record<string, Record<string, Json>> },
+      pending: (await ctx.db.query('pendingChanges').withIndex('by_site', (q) => q.eq('site', s.site)).collect()).filter((p) => p.entry === week),
+      dated: (await ctx.db.query('datedChanges').withIndex('by_site_brick', (q) => q.eq('site', s.site).eq('brick', 'lunch')).collect()),
+    }))
+    const kept = Object.fromEntries(Object.entries(stored.days).map(([day, row]) => [day, { dish: row.dish, price: row.price }]))
+    expect(after.entry.days).toEqual(kept)
+    expect([...after.pending, ...after.dated].map((r) => r.fields)).toEqual([{ days: { mo: { dish: { de: 'Suppe' }, price: { amount: 900 } } } }, { days: { mo: { dish: { de: 'Suppe' }, price: { amount: 900 } } } }])
+  })
+})
+
 describe('a release that removes a brick', () => {
   /** The restaurant without `notices`. */
   function withoutNotices(stored: Schema): Schema {
