@@ -364,7 +364,7 @@ const AGENTS_REVIEW_GONE = 'agents.review is gone: each assistant key has its ow
 // The top-level keys of a site config, typed against `SiteInput`: a new or renamed key fails the type check here.
 const SITE_KEYS = {
   site: true, name: true, url: true, platform: true, timeZone: true, locales: true, languages: true, week: true, currency: true,
-  pages: true, bricks: true, linkCheck: true, redirects: true, seo: true, agents: true, components: true, migrations: true,
+  pages: true, bricks: true, linkCheck: true, redirects: true, feeds: true, seo: true, agents: true, components: true, migrations: true,
   retired: true, country: true, calendar: true, facts: true, roles: true,
 } satisfies Record<keyof SiteInput, true>
 

@@ -76,6 +76,8 @@ export interface SiteInput {
   linkCheck?: LinkConfig
   /** Old URLs that answer with a redirect (patterns: `:name`, trailing `*`). Not part of the schema contract; file entries add theirs with `$redirectFrom`. */
   redirects?: Redirect[]
+  /** The RSS feeds by collection, as `defineSite` resolves `feeds`: each language's address (with the prefix) and the fields an item reads. Not part of the schema contract. */
+  feeds?: Record<string, { paths: Partial<Record<Locale, string>>; title: string; date: string; description?: string; authors?: string }>
   /** Site-wide SEO defaults for `useGinkoSeo`. Not part of the schema contract. */
   seo?: {
     /** `%s` is the page title; default `%s · <name>`. */
