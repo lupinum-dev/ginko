@@ -284,7 +284,8 @@ export async function pullBricks(input: PullInput) {
   const waiting = written.filter((w) => w.source.pending || w.source.proposal).map((w) => `${w.entry.id}: ${w.source.pending ? 'has unpublished changes in the Studio; the files show the published version' : 'has an open proposal in the Studio'}. A push refuses it until that is decided.`)
   const summary = { bricks: keys, files: ops.filter((o) => o.kind === 'write').length, removed: ops.filter((o) => o.kind === 'remove').length, images: images.length, unchanged, ...(refused.length ? { refused, ok: false } : {}), ...(waiting.length ? { waiting: waiting.length } : {}) }
   if (input.dryRun) {
-    for (const line of lines) log(line.replace(/^(saved|removed|renamed|wrote)/, 'would have $1'))
+    const would = { saved: 'would save', removed: 'would remove', renamed: 'would rename', wrote: 'would write' } as const
+    for (const line of lines) log(line.replace(/^(saved|removed|renamed|wrote)/, (verb) => would[verb as keyof typeof would]))
     for (const line of [...waiting, ...refused.map((r) => `refused ${r}`)]) log(line)
     log('Nothing was written (--dry-run).')
     return { ...summary, dryRun: true }

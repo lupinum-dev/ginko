@@ -84,8 +84,9 @@ interface Planned {
   index: number
 }
 
-const SENTENCES: Record<PushRefusal, (key: string, brick: string) => string> = {
-  changed: (key) => `${key}: changed in the Studio since your last pull, so your change was not sent. Commit your files, run pull --force and make the change again.`,
+/** `sends`: the sentence of `push --yes`; a diff and a plan say what a push would do. */
+const SENTENCES: Record<PushRefusal, (key: string, brick: string, sends?: boolean) => string> = {
+  changed: (key, _brick, sends = true) => `${key}: changed in the Studio since your last pull, so your change ${sends ? 'was not sent' : 'would not be sent'}. Commit your files, run pull --force and make the change again.`,
   pending: (key) => `${key}: has unpublished changes in the Studio. Publish or discard them there, then pull and push again.`,
   proposal: (key) => `${key}: has an open proposal in the Studio. Accept or decline it there, then pull and push again.`,
   gone: (key) => `${key}: is no longer in the Studio (removed, or in the trash). Pull to remove its file, or restore the entry in the Studio.`,
@@ -296,7 +297,7 @@ export async function pushBricks(input: PushInput) {
     if (plan.kind !== 'new') {
       const studio = plan.studio
       const reason: PushRefusal | undefined = !studio || studio.deletedAt !== undefined ? 'gone' : studio.rev !== plan.noted!.rev ? 'changed' : studio.pending ? 'pending' : studio.proposal ? 'proposal' : undefined
-      if (reason) { refused.push(SENTENCES[reason](plan.key, plan.brick)); held.add(plan.key); continue }
+      if (reason) { refused.push(SENTENCES[reason](plan.key, plan.brick, input.mode === 'send')); held.add(plan.key); continue }
     } else if (studioByKey.has(plan.key)) {
       refused.push(SENTENCES.exists(plan.key, plan.brick)); held.add(plan.key); continue
     }

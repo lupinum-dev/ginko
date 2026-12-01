@@ -101,6 +101,7 @@
     "inviteExpired": "Esta invitación ha caducado. Pide una nueva.",
     "signInRequired": "Inicia sesión.",
     "noAccess": "Sin acceso a este sitio.",
+    "pushKeyNoPerson": "Esta clave no pertenece a ninguna persona del sitio, así que no puede escribir contenido. Crea una clave en la página Equipo con «Publicar, guardar copia y escribir contenido».",
     "actionIdInvalid": "El ID de la acción no es válido (máximo 64 caracteres: letras, dígitos, _ y -).",
     "actionReusedWithOtherContent": "Esta acción ya se ejecutó con otro contenido.",
     "versionInvalid": "El valor de la versión no es válido.",

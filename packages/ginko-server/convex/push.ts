@@ -21,6 +21,7 @@ import { createAs, removeAs, renumber } from './lib/entries/structure'
 import { msg, recorded } from './lib/history'
 import { countersOf, writeCounters } from './lib/lifecycle'
 import { changeName } from './lib/input'
+import { t } from './lib/i18n'
 import { pendingOf } from './lib/pending'
 import { OPEN_MAX } from './lib/policy'
 
@@ -69,6 +70,9 @@ export type PushResult =
   | { status: 'proposed'; id: Id<'entries'>; rev: number; proposals: number }
   | { status: 'refused'; reason: Refusal }
 
+/** The refusal of a key made by an operator (`release:bootstrapKey`): it belongs to no person, so it cannot write. */
+const NO_PERSON = t('en', 'errors.pushKeyNoPerson')
+
 /**
  * The person a push key acts for: who made the key, with the role they hold now. A push writes live content, which
  * only an owner or an admin may; a key made by an operator (`bootstrap`) has no person and cannot push.
@@ -77,6 +81,7 @@ async function keyActor(ctx: QueryCtx, keyId: Id<'pushKeys'>): Promise<Actor | s
   const key = await ctx.db.get(keyId)
   const site = key && await ctx.db.get(key.site)
   if (!key || !site) return 'The key is missing or invalid.'
+  if (key.createdBy === 'bootstrap') return NO_PERSON
   const actor = await memberOf(ctx, site, { id: key.createdBy })
   if (!actor || actor.role === 'staff') return 'This key was made by someone who is no longer an owner or admin of the site. A push writes content directly, so an owner or admin makes a new key on the Team page.'
   return actor
@@ -266,7 +271,7 @@ export const entry = internalMutation({
   args: { key: v.id('pushKeys'), opId: v.string(), item: pushItem },
   handler: async (ctx, { key, opId, item }): Promise<PushResult> => {
     const person = await keyActor(ctx, key)
-    if (typeof person === 'string') fail('FORBIDDEN', 'errors.noAccess')
+    if (typeof person === 'string') fail('FORBIDDEN', person === NO_PERSON ? 'errors.pushKeyNoPerson' : 'errors.noAccess')
     const actor = person
     const schema = actor.site.schema as Schema
     const brick = schema.bricks[item.brick]
@@ -352,7 +357,7 @@ export const focus = internalMutation({
   args: { key: v.id('pushKeys'), upload: v.string(), focus: v.union(v.object({ x: v.number(), y: v.number() }), v.null()) },
   handler: async (ctx, args): Promise<null> => {
     const actor = await keyActor(ctx, args.key)
-    if (typeof actor === 'string') fail('FORBIDDEN', 'errors.noAccess')
+    if (typeof actor === 'string') fail('FORBIDDEN', actor === NO_PERSON ? 'errors.pushKeyNoPerson' : 'errors.noAccess')
     return setFocusAs(ctx, actor, args.upload, args.focus)
   },
 })

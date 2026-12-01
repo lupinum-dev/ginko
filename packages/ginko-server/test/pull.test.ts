@@ -91,6 +91,7 @@ describe('ginko pull', () => {
     const dry = await pull(s, root, 'menu', '--dry-run')
     expect([dry.code, dry.result.dryRun, existsSync(join(root, 'content')), existsSync(join(root, '.ginko'))]).toEqual([0, true, false, false])
     expect(dry.logs).toContain('Nothing was written (--dry-run).')
+    expect([dry.logs.some((l) => l.startsWith('would write content/menu/')), dry.logs.some((l) => l.startsWith('would have'))]).toEqual([true, false])
     const { code, result } = await pull(s, root, 'menu', 'notices', 'contact')
     expect([code, result.ok]).toEqual([0, true])
     const menu = await ls(root, 'content/menu')
@@ -337,17 +338,19 @@ describe('ginko push', () => {
     }
     await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: s.entries['menu-frittaten']!, baseRev: 1, fields: { price: { amount: 777 } }, publish: true })
     const refusal = `menu/${frittaten}: changed in the Studio since your last pull, so your change was not sent. Commit your files, run pull --force and make the change again.`
+    // A diff and a plan send nothing: they say what a push would do.
+    const wouldRefuse = refusal.replace('was not sent', 'would not be sent')
     const diff = await cli(s, root, ['diff', 'menu'])
-    expect([diff.code, diff.logs]).toEqual([1, [`change menu/${saibling}: price`, `refused ${refusal}`]])
+    expect([diff.code, diff.logs]).toEqual([1, [`change menu/${saibling}: price`, `refused ${wouldRefuse}`]])
     const plan = await push(s, root, 'menu')
-    expect(plan.logs.at(-1)).toBe('Nothing sent. push --yes sends it.')
+    expect(plan.logs.slice(-2)).toEqual([`refused ${wouldRefuse}`, 'Nothing sent. push --yes sends it.'])
     expect((await row(s, s.entries['menu-saibling']!)).data.price).toEqual({ amount: 1350 })
     const sent = await push(s, root, 'menu', '--yes')
     expect([sent.code, sent.result.sent, sent.result.refused]).toEqual([1, 1, [refusal]])
     expect((await row(s, s.entries['menu-saibling']!)).data.price).toEqual({ amount: 9900 })
     expect((await row(s, s.entries['menu-frittaten']!)).data.price).toEqual({ amount: 777 })
     // The note has the rev the push made: the sent entry is no change any more.
-    expect((await cli(s, root, ['diff', 'menu'])).logs).toEqual([`refused ${refusal}`])
+    expect((await cli(s, root, ['diff', 'menu'])).logs).toEqual([`refused ${wouldRefuse}`])
   })
 
   // Wrong behaviour caught: a push whose call fails notes the unsent file as pulled, so the next diff finds no change,

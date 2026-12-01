@@ -101,6 +101,7 @@
     "inviteExpired": "This invitation has expired. Please ask for a new one.",
     "signInRequired": "Please sign in.",
     "noAccess": "No access to this site.",
+    "pushKeyNoPerson": "This key belongs to no person of the site, so it cannot write content. Make a key on the Team page with “Publish, back up and write content”.",
     "actionIdInvalid": "The action ID is not valid (at most 64 characters: letters, digits, _ and -).",
     "actionReusedWithOtherContent": "This action was already run with different content.",
     "versionInvalid": "The version value is not valid.",

@@ -3,7 +3,7 @@
 // pull, has unpublished changes or an open proposal, without writing it.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SITE_BUDGET as BUDGET, type Schema } from '@lupinum/ginko/internal'
-import { api } from '../convex/_generated/api'
+import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { pushItems } from '../convex/routes/push'
 import { kitchen, opId, setRoles, setup } from './setup'
@@ -40,6 +40,16 @@ describe('the key', () => {
     expect(status).toBe(403)
     expect(body.message).toContain('Publish, back up and write content')
     expect((await row(s, saibling._id)).data).toEqual(saibling.data)
+  })
+
+  // Wrong behaviour caught: a key made with release:bootstrapKey is refused with "No access to this site.", which does not
+  // say why or which key to make instead.
+  it('refuses a key that belongs to no person and says which key to make', async () => {
+    const s = await setup()
+    const { key } = await s.t.mutation(internal.release.bootstrapKey, { site: 'restaurant', label: 'CI', scopes: ['push'] })
+    const saibling = await row(s, s.entries['menu-saibling']!)
+    const { status, body } = await push(s, key, [{ brick: 'menu', name: saibling.name!, rev: saibling.rev, fields: { price: { amount: 1 } } }])
+    expect([status, body.code, body.message]).toEqual([403, 'FORBIDDEN', 'This key belongs to no person of the site, so it cannot write content. Make a key on the Team page with “Publish, back up and write content”.'])
   })
 
   // Wrong behaviour caught: the key's person loses the right to push in the middle of a call, and the answer drops the
