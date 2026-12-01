@@ -196,7 +196,9 @@ export function addFeatures(input: SiteInput & { names: string[]; dryRun: boolea
       text = placed.text
       config = placed.written
       if (config.length) log(`  ${input.dryRun ? 'would write in' : 'wrote in'} ${input.configPath === join(root, 'ginko.config.ts') ? 'ginko.config.ts' : input.configPath}:`)
-      for (const line of config) log(`    ${line}`)
+      // Each line with its place, as the lines of a config add could not write: `events:` alone is three lines.
+      const placeOf = (line: string) => (line.startsWith('import ') ? 'at the top' : `in ${BLOCK_NAMES.find((block) => lines.blocks[block]?.includes(line))}`)
+      for (const line of config) log(`    ${placeOf(line)}: ${line}`)
       for (const line of placed.present) log(`  kept ginko.config.ts: “${/^([\w$]+)/.exec(line)?.[1]}” is there already, add left its line as it is`)
     } else {
       // Not in the form: the lines go into the note anyway, so remove finds them once the owner pasted them.
@@ -256,8 +258,10 @@ export function removeFeature(input: SiteInput & { name: string; dryRun: boolean
   const configText = readFileSync(input.configPath, 'utf8')
   const { text, removed, missing } = removeLines(configText, noted.config)
   if (removed.length) log(`  ${input.dryRun ? 'would remove from' : 'removed from'} ginko.config.ts:`)
-  for (const line of removed) log(`    ${line}`)
   const manifest = input.features.get(name)
+  const blocks = manifest ? linesFor(manifest, input.locales).lines.blocks : {}
+  const placeOf = (line: string) => (line.startsWith('import ') ? 'at the top' : `in ${BLOCK_NAMES.find((block) => blocks[block]?.includes(line)) ?? 'the config'}`)
+  for (const line of removed) log(`    ${placeOf(line)}: ${line}`)
   const lineKey = (line: string) => /^([\w$]+)\s*[:,]/.exec(line)?.[1]
   const configLines = text.split('\n').map((line) => line.trim())
   let stays = 0
