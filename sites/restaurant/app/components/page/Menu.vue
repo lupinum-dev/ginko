@@ -19,7 +19,8 @@ const onMenu = computed(() => menu.value.items.filter((i) => i.data.onMenu !== f
 const groups = computed(() => order
   .map((key) => ({ key, title: labels.value.categories[key]!, items: onMenu.value.filter((i) => i.data.category === key) }))
   .filter((g) => g.items.length))
-const used = computed(() => [...new Set(onMenu.value.flatMap((i) => i.data.allergens))].sort())
+// A new dish in the Studio preview has no price or allergens until they are typed in.
+const used = computed(() => [...new Set(onMenu.value.flatMap((i) => i.data.allergens ?? []))].sort())
 useSeoMeta({ title: () => `${t('menu')} | Gasthaus zur Linde` })
 </script>
 
@@ -34,13 +35,13 @@ useSeoMeta({ title: () => `${t('menu')} | Gasthaus zur Linde` })
           <div class="line">
             <!-- The space keeps "heute aus" a word of its own for screen readers ("…vom Kalb heute aus"). -->
             <h3><span :lang="langOf(item, 'name')">{{ item.data.name }}</span><template v-if="item.soldOut">{{ ' ' }}<span class="out" data-test="sold-out">{{ t('soldOutToday') }}</span></template></h3>
-            <span class="price">{{ formatMoney(item.data.price, language) }}</span>
+            <span v-if="item.data.price" class="price">{{ formatMoney(item.data.price, language) }}</span>
           </div>
           <p v-if="nextPriceLine(item)" class="next-price" data-test="next-price">{{ nextPriceLine(item) }}</p>
           <p v-if="item.data.description" class="desc" :lang="langOf(item, 'description')">{{ item.data.description }}</p>
           <p class="meta">
             <span v-if="item.data.veg !== 'none'" class="veg">{{ labels.veg[item.data.veg] }}</span>
-            <Allergens :codes="item.data.allergens" />
+            <Allergens :codes="item.data.allergens ?? []" />
           </p>
         </li>
       </ul>

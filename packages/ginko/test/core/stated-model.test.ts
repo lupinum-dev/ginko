@@ -262,12 +262,13 @@ describe('f.rows: what the website reads', () => {
 })
 
 describe('body: the field the text of a file fills', () => {
-  // Wrong: the text below the front matter goes into the brick's one markdown field although the brick never said so.
+  // Wrong: `body` names a field that is no Markdown text. A brick without `body` is fine: its Markdown fields are block
+  // texts in the front matter (D172), and the reader refuses text below the front matter.
   it('is stated on a file brick, and refused when it names no markdown field', () => {
     const schema = stored()
     const about: Brick = { kind: 'single', label: 'Seite', source: 'files', fields: { title: { type: 'text', label: 'Titel' }, story: { type: 'markdown', label: 'Text' } } }
     schema.bricks.about = about
-    expect(checkSchema(schema, statusRules)).toEqual(["about.story: in a file brick, a markdown field is the text of the file. Write `body: 'story'` (one markdown field per file brick)."])
+    expect(checkSchema(schema, statusRules)).toEqual([])
     schema.bricks.about = { ...about, body: 'story' }
     expect(checkSchema(schema, statusRules)).toEqual([])
     schema.bricks.about = { ...about, body: 'title' }

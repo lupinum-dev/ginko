@@ -51,7 +51,7 @@ describe('YAML and JSON entries', () => {
     expect(r.errors).toEqual([])
     const [entry] = r.entries.angebote!
     expect([entry!.id, entry!.order, entry!.data.slug, entry!.data.price, entry!.data.title]).toEqual([
-      'angebote/kaffee', 1, { de: 'kaffee', en: 'kaffee' }, { amount: 350 }, { de: 'Kaffee', en: 'Coffee' },
+      'angebote/kaffee', 1, { de: 'kaffee' }, { amount: 350 }, { de: 'Kaffee', en: 'Coffee' },
     ])
     expect((entry!.data.steps as { label: unknown }[]).map((s) => s.label)).toEqual([{ de: 'mahlen' }, { de: 'brühen' }])
   })
@@ -166,7 +166,7 @@ describe('drafts', () => {
   // Wrong behaviour caught: a misspelt or future `$` key ($until) is dropped in silence, or read as a field.
   it('refuses a $ key Ginko does not know', async () => {
     const r = await read({ 'content/angebote/a.yml': 'title: A\n$until: ja' })
-    expect(r.errors).toEqual([{ file: 'angebote/a.yml', path: '$until', message: '“$until” is not a key Ginko knows. Keys that start with $ are $draft, $publishAt, $redirectFrom, $changes; every other key is a field of the brick.' }])
+    expect(r.errors).toEqual([{ file: 'angebote/a.yml', path: '$until', message: '“$until” is not a key Ginko knows. Keys that start with $ are $draft, $publishAt, $redirectFrom, $changes, $outdated; every other key is a field of the brick.' }])
   })
 
   // Wrong behaviour caught: `$draft: false` or `$draft: yes` is taken as a second written form, or a translation
