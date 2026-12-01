@@ -116,6 +116,8 @@ export type ItemOf<F extends Fields, Routed extends boolean = boolean, T = never
   urls?: Partial<Record<string, string>>
   /** When the entry last changed (ISO 8601, UTC). Absent when unknown. */
   updatedAt?: string
+  /** The entry's file in the repository, only when a layer asks for it (hook `ginko:files`). */
+  source?: string
 } & (Routed extends true ? {
   /** The address in the current language: a visible routed entry always has one. */
   url: string

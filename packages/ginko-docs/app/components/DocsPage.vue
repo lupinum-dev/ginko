@@ -8,8 +8,8 @@ import { breadcrumbJsonLd, type ItemOf } from '@lupinum/ginko'
 import { articleLd } from '@lupinum/ginko/internal'
 import type { docsCollection } from '@lupinum/ginko-docs/config'
 
-// `source` (the page's repository path) is in the bundle because this layer asks for it (hook `ginko:files`, nuxt.config.ts).
-const props = defineProps<{ doc: ItemOf<ReturnType<typeof docsCollection>['fields']> & { source?: string } }>()
+// `source` (the page's repository path) is on the entry because this layer asks for it (hook `ginko:files`, nuxt.config.ts).
+const props = defineProps<{ doc: ItemOf<ReturnType<typeof docsCollection>['fields']> }>()
 const { t, format, language } = useI18n()
 const { crumbs, key: brick, names } = await useDocs()
 // The entry read through the names of its collection's model, so a tree collection made by hand shows the same way.
