@@ -135,7 +135,6 @@
     "schemaChangedMeanwhileRetry": "Le schéma a changé entre-temps. Réessayez.",
     "releaseTooLarge": "Cette mise à jour est trop volumineuse.",
     "releaseRemovesTooMany": "Supprimer « {brick} » efface {count} entrées, plus qu’un release ne peut en effacer. Videz d’abord le bloc dans le Studio, puis refaites le release.",
-    "oldNameStillAnswered": "« {field} » répond encore avec la valeur de « {to} » pour les sites construits avant le changement de nom. Le nom est de nouveau libre le {until} : donnez un autre nom au nouveau champ, ou ajoutez-le ce jour-là ou après.",
     "releaseEntryTooLarge": "Après la mise à jour, « {title} » serait trop volumineux ({used} sur {limit} au maximum).",
     "schemaInvalid": "Le schéma n’est pas valide.",
     "knownMigrationChanged": "Une migration connue a changé. Une correction exige un nouvel identifiant.",

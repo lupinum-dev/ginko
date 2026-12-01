@@ -200,7 +200,7 @@ describe('an old name after a rename (keepOld)', () => {
     // 30 Dec, 23:30 in Vienna: still answered, and a new `phone` is refused with the day it is free.
     at('2026-12-30T22:30:00Z')
     expect((await contact(s)).phone).toBe(now.telephone)
-    expect(await errorOf(release(s, phoneAgain((await site(s)).schema as Schema)))).toMatchObject({ key: 'errors.oldNameStillAnswered', params: { field: 'contact.phone', to: 'telephone', until: '2026-12-31' } })
+    expect(await errorOf(release(s, phoneAgain((await site(s)).schema as Schema)))).toMatchObject({ code: 'SCHEMA_REJECTED', details: { rejected: [{ kind: 'oldNameStillAnswered', key: 'diff.oldNameStillAnswered', params: { path: 'contact.phone', to: 'telephone', until: '2026-12-31' } }] } })
 
     // 31 Dec, 00:30 in Vienna: nothing answers the old name, and the new field may take it.
     at('2026-12-30T23:30:00Z')

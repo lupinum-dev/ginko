@@ -133,7 +133,6 @@
     "schemaChangedMeanwhileRetry": "The schema has changed in the meantime. Please try again.",
     "releaseTooLarge": "This release is too large.",
     "releaseRemovesTooMany": "Removing “{brick}” deletes {count} entries, more than one release can delete. Empty the brick in the Studio first, then release again.",
-    "oldNameStillAnswered": "“{field}” is still answered with the value of “{to}” for websites built before the rename. The name is free again on {until}: give the new field another name, or add it on that day or later.",
     "releaseEntryTooLarge": "After the release, “{title}” would be too large ({used} of at most {limit}).",
     "schemaInvalid": "The schema is not valid.",
     "knownMigrationChanged": "A known migration has changed. A repair needs a new ID.",

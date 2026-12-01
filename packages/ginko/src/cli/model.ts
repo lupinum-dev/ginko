@@ -8,8 +8,9 @@ export interface ReleaseState {
   schema: Schema
   schemaRev: number
   contentRev: number
-  /** The ledger of applied migration files, each as stored (one from before migration files reads as a single fill). */
-  migrations: (MigrationDescriptor & { schemaRev: number })[]
+  /** The ledger of applied migration files, each as stored (one from before migration files reads as a single fill), with
+   *  the time of the release that applied it (`at`, absent from an older platform). */
+  migrations: (MigrationDescriptor & { schemaRev: number; at?: number })[]
   /** `state` and `publishAt` are absent from an older platform: such an entry is checked in full. */
   entries: { id: string; brick: string; data: Record<string, Json>; deletedAt: number | null; state?: 'draft' | 'live'; publishAt?: number }[]
 }

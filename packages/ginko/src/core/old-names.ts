@@ -3,6 +3,8 @@
 // build. After that day nothing; a removed field answers nothing from its release on. Only the platform keeps the
 // ledger that dates a rename; files have none.
 import type { Bundle } from './bundle.ts'
+import type { SchemaChange } from './diff.ts'
+import { bare, msg } from './messages.ts'
 import { addDays, todayIn } from './time.ts'
 import type { MigrationDescriptor, Schema } from './types.ts'
 
@@ -47,6 +49,18 @@ export function answeredOldNames(migrations: readonly DatedMigration[], schema: 
  */
 export function takenOldName(migrations: readonly DatedMigration[], next: Schema, today: string): OldName | undefined {
   return answeredOldNames(migrations, next, today).find((n) => next.bricks[n.brick]?.fields[n.from])
+}
+
+/**
+ * `takenOldName` as a rejected schema change, the one sentence `ginko check`, `ginko release` and the platform's release
+ * give. `migrations` without a time (a stored copy from before the ledger) answer nothing.
+ */
+export function oldNameRejection(migrations: readonly DatedMigration[], next: Schema, today: string): SchemaChange | undefined {
+  const taken = takenOldName(migrations, next, today)
+  if (!taken) return undefined
+  const path = `${taken.brick}.${taken.from}`
+  const fix = msg('diff.fix.otherNameOrWait', { until: taken.until })
+  return { path, kind: 'oldNameStillAnswered', ...msg('diff.oldNameStillAnswered', { path, to: taken.to, until: taken.until }), fix: fix.message, fixMsg: bare(fix) }
 }
 
 /**

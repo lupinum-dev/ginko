@@ -1200,6 +1200,24 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "“ liegt nicht mehr in migrations/. Die Plattform hat sie schon angewendet."
    ],
+   "oldNameStillAnswered": [
+    "„",
+    [
+     "a",
+     "path"
+    ],
+    "“ antwortet für Websites, die vor der Umbenennung gebaut wurden, noch mit dem Wert von „",
+    [
+     "a",
+     "to"
+    ],
+    "“. Der Name ist ab ",
+    [
+     "a",
+     "until"
+    ],
+    " wieder frei."
+   ],
    "brickRemoved": [
     "Baustein „",
     [
@@ -1720,6 +1738,14 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "renameExisting": "Ein Feld umbenennen, das es in Produktion gibt.",
     "takeOut": "Aus der Website-Datei nehmen, oder aus der Migration.",
+    "otherNameOrWait": [
+     "Gib dem neuen Feld einen anderen Namen oder füge es ab ",
+     [
+      "a",
+      "until"
+     ],
+     " hinzu."
+    ],
     "defineTarget": "Das neue Feld in der Website-Datei festlegen.",
     "renameNew": "In einen Namen umbenennen, der in diesem Baustein neu ist.",
     "keepSlug": "Adressfeld so lassen, wie es ist.",
@@ -2987,6 +3013,24 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” is no longer in migrations/. The platform has already applied it."
    ],
+   "oldNameStillAnswered": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” is still answered with the value of “",
+    [
+     "a",
+     "to"
+    ],
+    "” for websites built before the rename. The name is free again on ",
+    [
+     "a",
+     "until"
+    ],
+    "."
+   ],
    "brickRemoved": [
     "Brick “",
     [
@@ -3507,6 +3551,14 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "renameExisting": "Rename a field that production has.",
     "takeOut": "Take it out of the site file, or out of the migration.",
+    "otherNameOrWait": [
+     "Give the new field another name, or add it on ",
+     [
+      "a",
+      "until"
+     ],
+     " or later."
+    ],
     "defineTarget": "Define the new field in the site file.",
     "renameNew": "Rename into a key that is new in this brick.",
     "keepSlug": "Keep the address field as it is.",
@@ -4776,6 +4828,24 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” ya no está en migrations/. La plataforma ya la aplicó."
    ],
+   "oldNameStillAnswered": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” aún responde con el valor de “",
+    [
+     "a",
+     "to"
+    ],
+    "” para los sitios construidos antes del cambio de nombre. El nombre vuelve a estar libre el ",
+    [
+     "a",
+     "until"
+    ],
+    "."
+   ],
    "brickRemoved": [
     "Falta el bloque “",
     [
@@ -5296,6 +5366,14 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "renameExisting": "Renombra un campo que existe en producción.",
     "takeOut": "Quítalo del archivo del sitio, o de la migración.",
+    "otherNameOrWait": [
+     "Da otro nombre al campo nuevo o añádelo el ",
+     [
+      "a",
+      "until"
+     ],
+     " o después."
+    ],
     "defineTarget": "Define el campo nuevo en el archivo del sitio.",
     "renameNew": "Renombra a una clave nueva en este bloque.",
     "keepSlug": "Deja el campo de dirección como está.",
@@ -6564,6 +6642,24 @@ export const compiled: Record<string, MessageTree> = {
     ],
     " » n’est plus dans migrations/. La plateforme l’a déjà appliquée."
    ],
+   "oldNameStillAnswered": [
+    "« ",
+    [
+     "a",
+     "path"
+    ],
+    " » répond encore avec la valeur de « ",
+    [
+     "a",
+     "to"
+    ],
+    " » pour les sites construits avant le changement de nom. Le nom est de nouveau libre le ",
+    [
+     "a",
+     "until"
+    ],
+    "."
+   ],
    "brickRemoved": [
     "Le bloc « ",
     [
@@ -7084,6 +7180,14 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "renameExisting": "Renommez un champ qui existe en production.",
     "takeOut": "Retirez-le du fichier du site, ou de la migration.",
+    "otherNameOrWait": [
+     "Donnez un autre nom au nouveau champ, ou ajoutez-le le ",
+     [
+      "a",
+      "until"
+     ],
+     " ou après."
+    ],
     "defineTarget": "Définissez le nouveau champ dans le fichier du site.",
     "renameNew": "Renommez vers une clé nouvelle dans ce bloc.",
     "keepSlug": "Laissez le champ d’adresse tel quel.",
@@ -8353,6 +8457,24 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” non è più in migrations/. La piattaforma l’ha già applicata."
    ],
+   "oldNameStillAnswered": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” risponde ancora con il valore di “",
+    [
+     "a",
+     "to"
+    ],
+    "” per i siti costruiti prima del cambio di nome. Il nome torna libero il ",
+    [
+     "a",
+     "until"
+    ],
+    "."
+   ],
    "brickRemoved": [
     "Manca il blocco “",
     [
@@ -8873,6 +8995,14 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "renameExisting": "Rinomina un campo che esiste in produzione.",
     "takeOut": "Toglilo dal file del sito, oppure dalla migrazione.",
+    "otherNameOrWait": [
+     "Dai un altro nome al nuovo campo, oppure aggiungilo il ",
+     [
+      "a",
+      "until"
+     ],
+     " o dopo."
+    ],
     "defineTarget": "Definisci il nuovo campo nel file del sito.",
     "renameNew": "Rinomina in una chiave nuova in questo blocco.",
     "keepSlug": "Lascia il campo indirizzo com’è.",
@@ -10327,6 +10457,24 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "» لم يعد في migrations/. لقد طبّقته المنصة بالفعل."
    ],
+   "oldNameStillAnswered": [
+    "لا يزال «",
+    [
+     "a",
+     "path"
+    ],
+    "» يُجيب بقيمة «",
+    [
+     "a",
+     "to"
+    ],
+    "» للمواقع التي بُنيت قبل إعادة التسمية. يصبح الاسم متاحًا مجددًا في ",
+    [
+     "a",
+     "until"
+    ],
+    "."
+   ],
    "brickRemoved": [
     "الكتلة «",
     [
@@ -10847,6 +10995,14 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "renameExisting": "أعد تسمية حقل موجود في الإنتاج.",
     "takeOut": "أزِله من ملف الموقع، أو من الترحيل.",
+    "otherNameOrWait": [
+     "أعطِ الحقل الجديد اسمًا آخر، أو أضفه في ",
+     [
+      "a",
+      "until"
+     ],
+     " أو بعده."
+    ],
     "defineTarget": "عرّف الحقل الجديد في ملف الموقع.",
     "renameNew": "أعد التسمية إلى مفتاح جديد في هذه الكتلة.",
     "keepSlug": "اترك حقل العنوان كما هو.",

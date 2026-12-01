@@ -184,6 +184,29 @@ describe('ginko release and check against the platform (SPEC 5.1, 5.3)', () => {
   })
 })
 
+// Wrong behaviour caught: ginko check says a release would be accepted, and the release then refuses a new field that
+// takes a name a website built before its rename still reads; or the two say it in different words.
+it('check and release refuse a new field with a still-answered old name in the same words', async () => {
+  const s = await setup()
+  const { platform } = await platformFor(s)
+  const contact = restaurant.bricks.contact
+  const { phone, ...fields } = contact.fields
+  const renamed: SiteInput = { ...restaurant, bricks: { ...restaurant.bricks, contact: { ...contact, fields: { ...fields, telephone: phone } } } }
+  const again: SiteInput = { ...restaurant, bricks: { ...restaurant.bricks, contact: { ...contact, fields: { ...fields, telephone: phone, phone: f.text('Zweites Telefon', { optional: true }) } } } }
+  const migrations: Record<string, Migration> = { '2026-12-01-telephone': { rename: { 'contact.phone': 'telephone' } } }
+  await release({ ...inputFor(platform, renamed), migrations })
+
+  const lines: string[] = []
+  const root = fileURLToPath(new URL('../../../sites/restaurant/', import.meta.url))
+  const noFetch = async () => { throw new Error('no external link check expected') }
+  expect(await check({ config: again, migrations, connect: () => platform, root, fetch: noFetch, log: (line) => lines.push(line) })).toBe(false)
+  const refusal = lines.find((line) => line.includes('is still answered'))!
+  expect(refusal).toMatch(/^  ✗ contact\.phone: “contact\.phone” is still answered with the value of “telephone” for websites built before the rename\. The name is free again on \d{4}-\d{2}-\d{2}\.$/)
+  const refused = await release({ ...inputFor(platform, again, 'b'.repeat(40), 'b'.repeat(40)), migrations }).then(() => undefined, (error: unknown) => error)
+  expect(refused).toBeInstanceOf(CliError)
+  expect((refused as CliError).message).toContain(refusal)
+})
+
 // Phase 10: a new deployment starts with sites:bootstrap and release:bootstrapKey (deploy key only);
 // the first `ginko release` then brings the whole schema and creates the singles.
 it('a bootstrapped site takes its first release through the CLI path', async () => {

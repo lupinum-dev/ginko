@@ -1,6 +1,6 @@
 // SPEC 5.1 steps 2–4 as one pure function: the local schema against the stored state. Used by
 // `ginko release` (then sends it) and `ginko check` (then only reports it).
-import { checkSchema, diffSchema, migrationSteps, platformSchema, serializeSchema, type Json, type Migration, type MigrationDescriptor, type Schema, type SchemaChange, type SiteInput } from '../core/index.ts'
+import { checkSchema, diffSchema, migrationSteps, oldNameRejection, platformSchema, serializeSchema, todayIn, type Json, type Migration, type MigrationDescriptor, type Schema, type SchemaChange, type SiteInput } from '../core/index.ts'
 import { buildCandidate } from './candidate.ts'
 import type { Candidate, ReleaseState } from './model.ts'
 import { statusRules } from '../patterns/rules.ts'
@@ -27,6 +27,10 @@ export async function plan(state: ReleaseState, site: SiteInput, migrations: Rea
   const known = new Map<string, MigrationDescriptor>()
   for (const m of [...state.schema.migrations, ...state.migrations]) known.set(m.id, { id: m.id, rename: m.rename, remove: m.remove, fill: m.fill, keepOld: m.keepOld })
   const { changes, rejected } = diffSchema({ ...state.schema, migrations: [...known.values()] }, schema)
+  // The platform's release refuses a new field that takes an old name still answered (D4, keepOld): same rejection here.
+  const dated = [...state.migrations.flatMap((m) => (m.at === undefined ? [] : [{ ...m, at: m.at }])).sort((a, b) => a.at - b.at), ...schema.migrations.filter((m) => !known.has(m.id)).map((m) => ({ ...m, at: Date.now() }))]
+  const reused = oldNameRejection(dated, schema, todayIn(schema.timeZone))
+  if (reused) rejected.push(reused)
   const removals = removalLines(state, schema, schema.migrations.filter((m) => !known.has(m.id)))
   if (rejected.length > 0) return { schema, changes, rejected, candidate: null, removals }
   return { schema, changes, rejected, candidate: await buildCandidate(state, site, schema, migrations), removals }
