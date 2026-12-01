@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { statusRules } from '@lupinum/ginko/patterns'
 import {
-  addDays, applyDefaults, buildBundle, changeIssues, checkSchema, collection, dataOn, defineSite, f, keptChanges, occurrence, serializeSchema,
+  addDays, applyDefaults, buildBundle, changeIssues, checkSchema, collection, dataOn, defineSite, f, keptChanges, nameIn, occurrence, serializeSchema, storedName,
   servedBundle, single, valuesOn, type Change, type Json, type Schema, type SiteInput,
 } from '../../src/core/index.ts'
 import * as written from '../../src/index.ts'
@@ -122,6 +122,29 @@ describe('changeIssues: the check of an entry\'s changes', () => {
   ])('a change\'s name with %s', async (_, name, key) => {
     const issues = await check([{ from: '2026-11-01', until: '2026-11-30', name, set: { price: money(1) } }])
     expect(issues.map((i) => [i.path, i.key])).toEqual(key ? [['$changes.0.name', key]] : [])
+  })
+
+  // A name per language (core `ChangeName`). Wrong behaviour caught: an English name without a German one passes, so
+  // the Studio and the German page have no name; a language the site does not have is stored; or a valid map is refused.
+  it.each<[string, unknown, string | undefined]>([
+    ['one per language', { de: 'Sommer', en: 'Summer' }, undefined],
+    ['the main language only', { de: 'Sommer' }, undefined],
+    ['no main language', { en: 'Summer' }, 'issues.changeNameMain'],
+    ['a language the site does not have', { de: 'Sommer', fr: 'Été' }, 'issues.changeNameMain'],
+    ['a control character in one language', { de: 'Sommer', en: 'Sum\nmer' }, 'issues.changeNameControl'],
+  ])('a name per language: %s', async (_, name, key) => {
+    const s = schema({ locales: ['de', 'en'], bricks: { dishes: { ...dishes, untranslated: 'fallback', route: { de: '/karte/[slug]', en: '/menu/[slug]' } }, practice } })
+    const issues = await check([{ from: '2026-11-01', until: '2026-11-30', name, set: { price: money(1) } }], s)
+    expect(issues.map((i) => [i.path, i.key])).toEqual(key ? [['$changes.0.name', key]] : [])
+  })
+
+  // Wrong behaviour caught: a reader shows nothing in a language without its own name, or marks a name in its own
+  // language as a fallback; a save of the main name alone stores a map, so single-language rows change form.
+  it('nameIn and storedName', () => {
+    const map = { de: 'Sommer', en: 'Summer' }
+    expect([nameIn(map, 'en', 'de'), nameIn(map, 'it', 'de'), nameIn('Sommer', 'de', 'de'), nameIn('Sommer', 'en', 'de'), nameIn(undefined, 'de', 'de')])
+      .toEqual([{ text: 'Summer', fallback: false }, { text: 'Sommer', fallback: true }, { text: 'Sommer', fallback: false }, { text: 'Sommer', fallback: true }, undefined])
+    expect([storedName({ de: ' Sommer ' }, 'de'), storedName({ de: 'Sommer', en: ' ' }, 'de'), storedName({ de: 'Sommer', en: 'Summer ' }, 'de')]).toEqual(['Sommer', 'Sommer', { de: 'Sommer', en: 'Summer' }])
   })
 
   // Wrong behaviour caught: the check looked only at the change's own fields, so a change that shows a required field
@@ -440,6 +463,20 @@ describe('upcoming in the bundle', () => {
       expect(item?.data).toMatchObject({ price: shown(700), note: 'Aktion' })
       expect(item?.holding).toEqual([{ from: '2026-10-01', until: '2026-10-31', data: { price: shown(700) }, normal: { price: shown(900) } }])
       expect(item?.upcoming).toEqual([{ from: '2026-11-15', until: '2026-11-30', data: { price: shown(800) } }])
+    })
+
+    // Wrong behaviour caught: an English page shows the German name without marking its language, the English name a
+    // file gave is lost, or the name per language reaches the page as a map.
+    it.each<[string, string | Record<string, string>, string, object]>([
+      ['a name per language, in another language', { de: 'Sommer', en: 'Summer' }, 'en', { name: 'Summer' }],
+      ['a name per language, in the main language', { de: 'Sommer', en: 'Summer' }, 'de', { name: 'Sommer' }],
+      ['the main name only, in another language', 'Sommer', 'en', { name: 'Sommer', fallback: ['name'] }],
+      ['the main name only, in the main language', 'Sommer', 'de', { name: 'Sommer' }],
+    ])('the name of a change: %s', (_, name, locale, labels) => {
+      const s = schema({ locales: ['de', 'en'], bricks: { dishes: { ...dishes, untranslated: 'fallback', route: { de: '/karte/[slug]', en: '/menu/[slug]' }, timeline: { public: ['price'] } }, practice } })
+      const named: Change = { ...later, name, set: { price: money(800) } }
+      const item = first(buildBundle({ ...input(s), requestedLocale: locale, entries: { dishes: [{ id: 'd1', data: dish, changes: [named] }] } }))
+      expect(item?.upcoming).toEqual([{ from: '2026-11-15', until: '2026-11-30', ...labels, data: { price: shown(800) } }])
     })
 
     it('neither holding nor upcoming carries a field outside timeline.public', () => {

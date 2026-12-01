@@ -3,6 +3,7 @@
 // @lupinum/ginko/core, so nothing unchecked gets in.
 import { defineSchema, defineTable } from 'convex/server'
 import { v, type Infer } from 'convex/values'
+import { changeName } from './lib/input'
 
 /** `owner`, or the key of a role of the site file (`studio.roles`, D145). A key the model has no role for gives no task. */
 const role = v.string()
@@ -224,8 +225,11 @@ export default defineSchema({
      * time; `occurrence` (core) gives the time of any day. Its end run keeps the row and plans the next start.
      */
     yearly: v.optional(v.literal(true)),
-    /** The name of an exception ("Sommer"), trimmed, 1 to `NAME_MAX` characters; not translated. */
-    name: v.optional(v.string()),
+    /**
+     * The name of an exception ("Sommer"), trimmed, 1 to `NAME_MAX` characters: a string is the main language's name, a
+     * map one per language with the main language's (core `ChangeName`, `storedName`).
+     */
+    name: v.optional(changeName),
     /**
      * When the start run of an exception let it through (ms): only then does the read lay it over the entry. Absent while
      * it waits, and on a change without an end.

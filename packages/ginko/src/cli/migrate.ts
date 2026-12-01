@@ -81,15 +81,22 @@ export function duePlan(schema: Schema, descriptors: readonly MigrationDescripto
   return { steps, gone }
 }
 
-/** The edit of one file's keys: the fields, each dated change's `set` (a change left with nothing goes) and `$outdated`. */
-function editOf(steps: readonly MigrationStep[]) {
+/**
+ * The edit of one file's keys: the fields, each dated change's `set` (a change left with nothing goes, and its place
+ * is given to `dropped`) and `$outdated`. A translation file's `$changes` holds names by position: it loses the rows of
+ * the places its main file lost (`gone`).
+ */
+function editOf(steps: readonly MigrationStep[], gone: ReadonlySet<number> = new Set(), dropped?: Set<number>) {
   return (file: Record<string, unknown>): Record<string, unknown> => {
     const keys = stepValues(steps, file)
     if (Array.isArray(keys.$changes)) {
-      const changes = keys.$changes.flatMap((change: unknown) => {
+      const changes = keys.$changes.flatMap((change: unknown, i) => {
+        if (gone.has(i)) return []
         if (!isObject(change) || !isObject(change.set)) return [change]
         const set = stepValues(steps, change.set)
-        return Object.keys(set).length ? [{ ...change, set }] : []
+        if (Object.keys(set).length) return [{ ...change, set }]
+        dropped?.add(i)
+        return []
       })
       if (changes.length) keys.$changes = changes
       else delete keys.$changes
@@ -164,7 +171,21 @@ export async function migrateFiles(input: MigrateInput) {
   for (const [brickKey, steps] of plan.steps) {
     const brick = schema.bricks[brickKey]!
     const names = namesOf(steps)
-    for (const file of await filesOf(contentDir, brickKey, brick.kind === 'collection', schema.locales)) {
+    const files = await filesOf(contentDir, brickKey, brick.kind === 'collection', schema.locales)
+    const isMain = (file: { locale?: string }) => file.locale === undefined || file.locale === main
+    // The places of the changes each main file loses, by entry: its translation files lose the same rows of names.
+    const entryOf = (file: { rel: string; name: string }) => `${file.rel.slice(0, file.rel.lastIndexOf('/') + 1)}${file.name}`
+    const goneOf = new Map<string, Set<number>>()
+    for (const file of files.filter((f) => isMain(f) && f.ext !== 'csv' && f.ext !== 'json')) {
+      const dropped = new Set<number>()
+      try {
+        content.rewriteFile({ schema, brick: brickKey, locale: main, file: file.rel, existing: await readFile(join(contentDir, file.rel), 'utf8'), edit: editOf(steps, undefined, dropped) })
+      } catch (error) {
+        if (!(error instanceof StepClash)) throw error
+      }
+      if (dropped.size) goneOf.set(entryOf(file), dropped)
+    }
+    for (const file of files) {
       const text = await readFile(join(contentDir, file.rel), 'utf8')
       before.set(file.rel, text)
       if (file.ext === 'csv' || file.ext === 'json') {
@@ -175,7 +196,7 @@ export async function migrateFiles(input: MigrateInput) {
       }
       let next: string | undefined
       try {
-        next = content.rewriteFile({ schema, brick: brickKey, locale: file.locale ?? main, file: file.rel, existing: text, edit: editOf(steps) })
+        next = content.rewriteFile({ schema, brick: brickKey, locale: file.locale ?? main, file: file.rel, existing: text, edit: editOf(steps, isMain(file) ? undefined : goneOf.get(entryOf(file))) })
       } catch (error) {
         if (!(error instanceof StepClash)) throw error
         skip.add(file.rel)

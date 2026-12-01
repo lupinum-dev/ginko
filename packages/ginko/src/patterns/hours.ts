@@ -28,14 +28,15 @@ export interface HolidayClosure {
   holiday: HolidayNames
 }
 /**
- * A closure ahead, a dated change of `closed` (see `upcomingClosures`): its days, `reason` = the change's name (written
- * once, not per language), `yearly` when it comes back every year.
+ * A closure ahead, a dated change of `closed` (see `upcomingClosures`): its days, `reason` = the change's name in the
+ * page's language (else the main language's, then `lang.reason` is its tag), `yearly` when it comes back every year.
  */
 export interface Closure {
   _id: string
   when: { from: string; to: string }
   closed: true
   reason?: string
+  lang?: { reason: string }
   yearly?: true
 }
 export type HolidaySetting = 'sunday' | 'closed' | 'normal'
@@ -82,6 +83,8 @@ export interface DayRule {
   source: HoursSource
   /** Bundle path of an item's reason, so the page can set its language (`exceptions.<id>.reason`). */
   field?: string
+  /** A closure's name shown in the main language: its tag, for the page's `lang`. */
+  lang?: { reason: string }
   /** Set when a public holiday decided the result: its name in German and English. */
   holiday?: HolidayNames
 }
@@ -119,7 +122,7 @@ function ruleOfDay(day: DayHours | undefined, source: HoursSource): DayRule {
  */
 export function hoursOn(ctx: HoursContext, date: string): DayRule {
   const { data, by } = valuesOn(ctx.hours, date)
-  if (data.closed === true) return { closed: true, times: [], ...(by.closed?.name ? { reason: by.closed.name } : {}), source: 'closure' }
+  if (data.closed === true) return { closed: true, times: [], ...closureReason(by.closed), source: 'closure' }
 
   const exception = (data.exceptions ?? []).find((e) => e.when.from <= date && date <= e.when.to && spansOf(e).length > 0)
   if (exception) return { closed: false, times: spansOf(exception), reason: exception.reason, source: 'exception', field: `exceptions.${exception._id}.reason` }
@@ -144,13 +147,19 @@ export function weekOf(ctx: HoursContext, monday: string): Array<DayRule & { dat
   })
 }
 
+/** The reason of a closure: the name of the change that gives it, and its `lang` when that is the main language's text. */
+function closureReason(time: { name?: string; lang?: { name: string } } | undefined): { reason?: string; lang?: { reason: string } } {
+  return time?.name ? { reason: time.name, ...(time.lang ? { lang: { reason: time.lang.name } } : {}) } : {}
+}
+
 /**
  * `times` are the opening spans; join them with `spansText(times, and)` in the page's language. `field` is the bundle
- * path of an item's reason, for its language; a closure's reason (its name) is written once and has none.
+ * path of an item's reason, for its language; a closure's reason (its name) has `lang.reason` when it is shown in the
+ * main language.
  */
 export type TodayState =
   | { kind: 'open'; times: Span[]; reason?: string; field?: string }
-  | { kind: 'closed'; reason?: string }
+  | { kind: 'closed'; reason?: string; lang?: { reason: string } }
   /** Closed for a public holiday; `holiday` has its name in German and English. */
   | { kind: 'holiday'; holiday: HolidayNames }
   | { kind: 'restDay' }
@@ -159,7 +168,7 @@ export type TodayState =
 export function todayState(ctx: HoursContext, today: string): TodayState {
   const rule = hoursOn(ctx, today)
   if (!rule.closed) return { kind: 'open', times: rule.times, ...(rule.source === 'exception' ? { reason: rule.reason, field: rule.field } : {}) }
-  if (rule.source === 'closure') return { kind: 'closed', ...(rule.reason ? { reason: rule.reason } : {}) }
+  if (rule.source === 'closure') return { kind: 'closed', ...(rule.reason ? { reason: rule.reason } : {}), ...(rule.lang ? { lang: rule.lang } : {}) }
   if (rule.holiday) return { kind: 'holiday', holiday: rule.holiday }
   return { kind: 'restDay' }
 }
@@ -200,13 +209,13 @@ export function upcomingClosures(ctx: HoursContext, today: string, days: number)
   const until = addDays(today, days)
   const closures: Array<Closure | HolidayClosure> = (ctx.hours.upcoming ?? [])
     .filter((u): u is Upcoming & { until: string } => u.until !== undefined && u.data.closed === true && u.from > today && u.from <= until)
-    .map((u) => ({ _id: `closure-${u.from}`, when: { from: u.from, to: u.until }, closed: true as const, ...(u.name ? { reason: u.name } : {}), ...(u.yearly ? { yearly: true as const } : {}) }))
+    .map((u) => ({ _id: `closure-${u.from}`, when: { from: u.from, to: u.until }, closed: true as const, ...closureReason(u), ...(u.yearly ? { yearly: true as const } : {}) }))
   closures.push(...upcomingHolidayClosures(ctx, today, days))
   return closures.sort((a, b) => a.when.from.localeCompare(b.when.from))
 }
 
 /** A coming week of hours (see `upcomingWeeks`). */
-export interface UpcomingWeek { starts: string; ends?: string; name?: string; yearly?: true; week: WeekHours }
+export interface UpcomingWeek { starts: string; ends?: string; name?: string; lang?: { name: string }; yearly?: true; week: WeekHours }
 
 /**
  * The changes of `week` that start after `today` and within `days` days, in the order of their starts: a season with its
@@ -216,7 +225,7 @@ export function upcomingWeeks(hours: Pick<HoursItem, 'upcoming'>, today: string,
   const until = addDays(today, days)
   return (hours.upcoming ?? [])
     .filter((u) => Object.hasOwn(u.data, 'week') && u.data.week !== null && u.from > today && u.from <= until)
-    .map((u) => ({ starts: u.from, ...(u.until ? { ends: u.until } : {}), ...(u.name ? { name: u.name } : {}), ...(u.yearly ? { yearly: true as const } : {}), week: u.data.week as WeekHours }))
+    .map((u) => ({ starts: u.from, ...(u.until ? { ends: u.until } : {}), ...(u.name ? { name: u.name, ...(u.lang ? { lang: u.lang } : {}) } : {}), ...(u.yearly ? { yearly: true as const } : {}), week: u.data.week as WeekHours }))
     .sort((a, b) => a.starts.localeCompare(b.starts))
 }
 

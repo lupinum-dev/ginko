@@ -227,6 +227,33 @@ $changes:
   })
 })
 
+describe('the names of a change in translation files', () => {
+  const two = serializeSchema(defineSite({
+    site: 'karte', name: 'Karte', url: 'https://karte.example', timeZone: 'Europe/Vienna',
+    locales: ['de', 'en'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: { home: { de: '/', en: '/en' } },
+    bricks: { practice: single({ label: 'Praxis', source: 'files', fields: { price: f.money('Preis') }, timeline: { public: ['price'] } }) },
+  }))
+  const main = 'price: 9\n$changes:\n  - from: 2026-11-01\n    until: 2026-11-30\n    name: Sommer\n    set: { price: 7 }\n  - from: 2026-12-20\n    until: 2026-12-31\n    set: { price: 8 }\n'
+  const readTwo = (en: string, de = main) => { const s = site({ 'content/practice.yml': de, 'content/practice.en.yml': en }); return readContent(s.content, s.public, two, { drafts: false, now: NOW }) }
+
+  // Wrong behaviour caught: the English name is refused as a main-only key, or it lands on the wrong change.
+  it('reads the names by position into a name per language', async () => {
+    const r = await readTwo('$changes:\n  - name: Summer\n')
+    expect(r.errors).toEqual([])
+    expect(r.entries.practice?.[0]?.changes?.map((c) => c.name)).toEqual([{ de: 'Sommer', en: 'Summer' }, undefined])
+  })
+
+  // Wrong behaviour caught: a translation file changes a day or a value of a change, more names than changes pass and
+  // shift onto nothing, or an English name without a German one passes.
+  it.each([
+    ['another key than name', '$changes:\n  - name: Summer\n    from: 2026-11-02\n', main, 'content.changeNamesOnly'],
+    ['more rows than the main file', '$changes:\n  - name: Summer\n  - {}\n  - name: Later\n', main, 'content.changeNamesMoreRows'],
+    ['a name without the main language one', '$changes:\n  - {}\n  - name: Christmas\n', main, 'issues.changeNameMain'],
+  ])('refuses %s', async (_, en, de, code) => {
+    expect((await readTwo(en, de)).errors.map((e) => e.code)).toEqual([code])
+  })
+})
+
 describe('what a page gets of a file with $changes', () => {
   it('the files bundle, the Markdown twin and the search hold today\'s values and only the public fields ahead', async () => {
     const s = site({ 'content/menu/suppe.yml': soup })

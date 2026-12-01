@@ -11,8 +11,6 @@ const { t, format, language } = useI18n()
 const notices = await useGinko('notices')
 const { week: lunch } = await useLunchWeek()
 const { hours, data: h, ctx } = await useHours()
-// The name of a closure is written once, in the site's main language.
-const { mainLocale } = useGinkoSite()
 
 const state = computed(() => todayState(ctx.value, today.value))
 // A closure today wins over a notice that ends today ("Heute sind wir ausgebucht." under "Heute geschlossen").
@@ -37,7 +35,7 @@ const dish = computed(() => {
     <p v-else v-ginko="hours" class="status" data-test="status">
       <span class="status-label">{{ state.kind === 'restDay' ? t('restDay') : t('closedToday') }}</span>
       <span v-if="state.kind === 'holiday'" class="status-reason" data-test="note" :lang="lang">{{ state.holiday[lang] }}</span>
-      <span v-else-if="state.kind === 'closed' && state.reason" class="status-reason" data-test="note" :lang="mainLocale">{{ state.reason }}</span>
+      <span v-else-if="state.kind === 'closed' && state.reason" class="status-reason" data-test="note" :lang="state.lang?.reason">{{ state.reason }}</span>
     </p>
 
     <ul v-if="shown.length" class="notices">
@@ -55,7 +53,7 @@ const dish = computed(() => {
     </div>
 
     <p v-for="c in closures" :key="c._id" class="closure">
-      {{ t('upcomingClosure') }}: {{ format.range(c.when.from, c.when.to, { day: 'numeric', month: 'long' }) }} {{ t('closedFromTo') }}<template v-if="'holiday' in c"> ({{ c.holiday[lang] }})</template><template v-else-if="c.reason"> (<span :lang="mainLocale">{{ c.reason }}</span>)</template>
+      {{ t('upcomingClosure') }}: {{ format.range(c.when.from, c.when.to, { day: 'numeric', month: 'long' }) }} {{ t('closedFromTo') }}<template v-if="'holiday' in c"> ({{ c.holiday[lang] }})</template><template v-else-if="c.reason"> (<span :lang="c.lang?.reason">{{ c.reason }}</span>)</template>
     </p>
   </section>
 </template>

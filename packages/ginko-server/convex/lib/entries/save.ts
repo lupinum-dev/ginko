@@ -75,7 +75,7 @@ async function loadRequest(ctx: MutationCtx, actor: Actor, input: ObjectType<typ
   // never go into it, also when a caller leaves the days out and the task's `set` would be merged below.
   if (taskHasEnd(schema, input.task)) refuseTaskWithoutDay(schema, input.task, { from: input.from, until: input.until, yearly: input.yearly, name: input.name })
   // `yearly` and a name belong to a dated save with an end.
-  if (input.from === undefined) checkLabels(input.until, input.yearly, input.name)
+  if (input.from === undefined) checkLabels(input.until, input.yearly, input.name, schema.locales)
   // A yes on or after the day of a dated save writes online at once what the run on that day would have written (D127):
   // the values onto the online entry, as a save with `publish: true`, while unpublished changes of its fields keep
   // waiting, as the run leaves them. An exception is never written into the entry: a yes after its end comes too late

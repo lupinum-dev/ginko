@@ -134,9 +134,10 @@ function splitKeys(cx: FileCx, fields: Fields, data: Record<string, unknown>): {
   for (const [key, value] of Object.entries(data)) {
     if (key.startsWith('$')) {
       const known = DOLLAR_KEYS.find((k) => k === key)
-      // They hold one state for all languages, so only the main-language file states them; `$outdated` is a translation's own.
+      // They hold one state for all languages, so only the main-language file states them; `$outdated` is a translation's
+      // own, and `$changes` there holds only the names of that language (`changeNames`).
       if (known === '$outdated' && cx.isMain) fail(cx, 'content.outdatedInMain', key, '“$outdated” belongs in a translation file: it names the texts of that language that are older than the main text.')
-      else if (known && known !== '$outdated' && !cx.isMain) fail(cx, 'content.mainOnlyKey', key, `“${key}” belongs in the main-language file.`)
+      else if (known && known !== '$outdated' && known !== '$changes' && !cx.isMain) fail(cx, 'content.mainOnlyKey', key, `“${key}” belongs in the main-language file.`)
       else if (known) dollar[known] = value
       else fail(cx, 'content.unknownDollarKey', key, `“${key}” is not a key Ginko knows. Keys that start with $ are ${DOLLAR_KEYS.join(', ')}; every other key is a field of the brick.`)
     } else if (Object.hasOwn(RENAMED, key) && !Object.hasOwn(fields, key)) {
@@ -144,6 +145,19 @@ function splitKeys(cx: FileCx, fields: Fields, data: Record<string, unknown>): {
     } else own[key] = value
   }
   return { fields: own, dollar }
+}
+
+/**
+ * `$changes` in a translation file: one row per change of the main-language file, in its order, each with only the
+ * change's `name` in this language, or `{}` for a change without one. Gives the names by position.
+ */
+function changeNames(cx: FileCx, value: unknown): (string | undefined)[] | undefined {
+  const rows = Array.isArray(value) ? value : undefined
+  if (!rows || !rows.every((row) => isRecord(row) && Object.keys(row).every((k) => k === 'name') && (row.name === undefined || typeof row.name === 'string'))) {
+    fail(cx, 'content.changeNamesOnly', '$changes', '“$changes” in a translation file holds only the name of each change in this language, one row per change in the order of the main-language file, like `- name: Summer break` (`- {}` for a change without one).')
+    return undefined
+  }
+  return rows.map((row) => (row as { name?: string }).name)
 }
 
 /**
@@ -595,6 +609,8 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       const bodyLines: Partial<Record<Locale, number>> = { [main]: mainView.bodyLine }
       // `$outdated` of each translation file: the leaves whose text there is older than the main text.
       const outdated: Partial<Record<Locale, string[]>> = {}
+      // The names of the changes in each translation file, by position (`changeNames`).
+      const changeNamesOf: Partial<Record<Locale, (string | undefined)[]>> = {}
       for (const locale of schema.locales) {
         const src = group.translations[locale]
         if (src === undefined) continue
@@ -606,6 +622,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
         lines[locale] = src.csv?.row.line
         bodyLines[locale] = doc.bodyLine
         if (doc.outdated) outdated[locale] = doc.outdated
+        if (doc.names) changeNamesOf[locale] = doc.names
       }
 
       const prints: Prints = {}
@@ -648,17 +665,19 @@ export async function readContent(contentDir: string, publicDir: string, schema:
 
       // `$changes` (D117, D119): converted like the fields, then checked with the entry's values.
       let changes: Change[] | undefined
-      if (mainView.changes !== undefined) {
+      if (mainView.changes !== undefined || Object.keys(changeNamesOf).length) {
         const changeErrors: ContentError[] = []
         const cx: FileCx = { file: mainRel, isMain: true, prefix: '', publicDir, files, errors: changeErrors, line: group.main.csv?.row.line, where: [] }
-        const stored = storedChanges(mainView.changes, cx, id)
-        const issues = changeErrors.length ? [] : await changeIssues(schema, key, data as Record<string, Json>, stored, { refs })
+        const named = withNames(mainView.changes, changeNamesOf, rels, changeErrors)
+        const stored = changeErrors.length || named === undefined ? undefined : storedChanges(named, cx, id)
+        // An empty `$changes: []` in a translation of an entry without changes says nothing.
+        const issues = changeErrors.length || named === undefined ? [] : await changeIssues(schema, key, data as Record<string, Json>, stored, { refs })
         for (const issue of issues) {
           const path = issue.path.startsWith('$changes') ? issue.path : `$changes.${issue.change}.set.${issue.path}`
           changeErrors.push({ file: mainRel, path, message: coreMessage('en', issue.key, issue.params), ...(cx.line !== undefined ? { line: cx.line } : {}), code: issue.key })
         }
         if (changeErrors.length) { errors.push(...changeErrors); continue }
-        changes = stored as Change[]
+        if (named !== undefined) changes = stored as Change[]
       }
 
       // The text is valid: the tree takes its place (the bundle carries trees, CONTENT.md Phase 14), unless the caller
@@ -735,6 +754,24 @@ export async function readContent(contentDir: string, publicDir: string, schema:
      * `{ src, alt }`, a text per file), `null` kept to clear a field. Anything not in that shape, and unknown fields,
      * go to the core check unchanged, which names them.
      */
+    /**
+     * The main file's changes with the names of the translation files: a change named in another language gets a name
+     * per language (core `ChangeName`; its main text from the main file). A translation with more rows than the main
+     * file is a problem of that file.
+     */
+    function withNames(raw: unknown, byLocale: Partial<Record<Locale, (string | undefined)[]>>, rels: Partial<Record<Locale, string>>, out: ContentError[]): unknown {
+      const count = Array.isArray(raw) ? raw.length : 0
+      for (const [locale, names] of Object.entries(byLocale) as [Locale, (string | undefined)[]][]) {
+        if (names.length > count) out.push({ code: 'content.changeNamesMoreRows', file: rels[locale] ?? '', path: '$changes', message: `“$changes” here has ${names.length} rows and the main-language file ${count}: each row names the change in the same place there.` })
+      }
+      if (!Array.isArray(raw) || !Object.keys(byLocale).length) return raw
+      return raw.map((change: unknown, i) => {
+        const names = Object.entries(byLocale).flatMap(([locale, list]) => (list![i] !== undefined ? [[locale, list![i]!]] : []))
+        if (!isRecord(change) || !names.length) return change
+        return { ...change, name: { ...(typeof change.name === 'string' ? { [main]: change.name } : {}), ...Object.fromEntries(names) } }
+      })
+    }
+
     function storedChanges(raw: unknown, cx: FileCx, id: string): unknown {
       if (!Array.isArray(raw)) return raw
       return raw.map((item: unknown, i) => {
@@ -802,7 +839,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
      * the parsed body; YAML, JSON and CSV: the whole file or row is data and there is no body).
      * `'draft'` when the entry is marked `$draft: true` and drafts are off.
      */
-    async function readDoc(src: Src, isMain: boolean): Promise<{ view: View; tree?: MarkdownTree; bodyLine?: number; redirectFrom?: string[]; planned?: true; changes?: unknown; draft?: true; publishAt?: string; outdated?: string[] } | 'draft' | undefined> {
+    async function readDoc(src: Src, isMain: boolean): Promise<{ view: View; tree?: MarkdownTree; bodyLine?: number; redirectFrom?: string[]; planned?: true; changes?: unknown; names?: (string | undefined)[]; draft?: true; publishAt?: string; outdated?: string[] } | 'draft' | undefined> {
       const { rel } = src
       const ext = extOf(rel)
       const markdownKey = markdownKeyOf(brick)
@@ -860,6 +897,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       const { fields, dollar } = splitKeys(cx, brick.fields, data)
       // A CSV cell holds one value; a list of changes needs a file of its own.
       if (src.csv && dollar.$changes !== undefined) fail(cx, 'content.changesInCsv', '$changes', '“$changes” is a list of changes, which a CSV cell cannot hold. Write the entry as a YAML, JSON or Markdown file.')
+      const names = !isMain && dollar.$changes !== undefined ? changeNames(cx, dollar.$changes) : undefined
       const redirects = dollar.$redirectFrom === undefined ? undefined : redirectPaths(cx, dollar.$redirectFrom)
       if (dollar.$draft !== undefined && dollar.$draft !== true) fail(cx, 'content.draftNotTrue', '$draft', '“$draft” takes only true. Leave it out for an entry that is online.')
       const draft = dollar.$draft === true
@@ -887,7 +925,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       if (isMain && fileErrors.length === 0 && publishAt !== undefined && publishAt > now) {
         notes.push({ code: 'content.publishAtToCome', file: src.rel, path: '$publishAt', message: `“$publishAt” is ${publishAt}, still to come: the entry goes online at the first build after that time. Build the site on that day, for example with a daily build.`, ...(src.csv ? { line: src.csv.row.line } : {}) })
       }
-      return fileErrors.length > 0 ? undefined : { view, tree: markdownKey !== undefined && hasBody ? parsed!.value : undefined, bodyLine, redirectFrom: redirects, planned: planned ? true : undefined, ...(dollar.$changes !== undefined ? { changes: dollar.$changes } : {}), ...(draft ? { draft: true as const } : {}), ...(publishAt !== undefined ? { publishAt } : {}), ...(outdated ? { outdated: outdated as string[] } : {}) }
+      return fileErrors.length > 0 ? undefined : { view, tree: markdownKey !== undefined && hasBody ? parsed!.value : undefined, bodyLine, redirectFrom: redirects, planned: planned ? true : undefined, ...(isMain && dollar.$changes !== undefined ? { changes: dollar.$changes } : {}), ...(names ? { names } : {}), ...(draft ? { draft: true as const } : {}), ...(publishAt !== undefined ? { publishAt } : {}), ...(outdated ? { outdated: outdated as string[] } : {}) }
     }
   }
 

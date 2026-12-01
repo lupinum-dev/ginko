@@ -6,7 +6,7 @@ import { resolveRouteLinks } from './links.ts'
 import { resolveFileRefs } from './file-refs.ts'
 import { withBundleIds, withBundleRefProps } from './entry-ids.ts'
 import { BUNDLE_FORMAT, withMarkdownTrees, type Bundle, type BundleBrick, type BundleItem, type MarkdownTrees, type Holding, type LeapDay, type Upcoming } from './bundle.ts'
-import { dataOn, holdingOn, isException, occurrence, ruleDays, valuesOn, waitingChanges, type Change } from './changes.ts'
+import { dataOn, holdingOn, isException, nameIn, occurrence, ruleDays, valuesOn, waitingChanges, type Change } from './changes.ts'
 import type { MarkdownTree } from './markdown.ts'
 import type { Brick, CollectionBrick, Field, Fields, Json, Locale, Schema } from './types.ts'
 
@@ -302,9 +302,11 @@ function onDay<T extends { data: Record<string, unknown>; upcoming?: Upcoming[];
     for (const u of came) for (const name of fields) if (Object.hasOwn(u.data, name)) out[name] = u.data[name]
     return out
   }
-  const holding: Holding[] = holdingOn(rules, today).map(({ change, time }) => ({ ...time, ...labelsOf(change), data: change.data, normal: normalOf(Object.keys(change.data)) }))
+  // The lines are already in one language: their name and its `fallback` go on as they are.
+  const shown = (c: Upcoming | Holding) => (c.name ? { text: c.name, fallback: c.fallback?.includes('name') ?? false } : undefined)
+  const holding: Holding[] = holdingOn(rules, today).map(({ change, time }) => ({ ...time, ...labelsOf(change, shown(change)), data: change.data, normal: normalOf(Object.keys(change.data)) }))
   const upcoming: Upcoming[] = waitingChanges(rules, today).filter(({ from }) => last === undefined || from <= last)
-    .map(({ change, from, until }) => ({ from, ...(until ? { until } : {}), ...labelsOf(change), data: change.data }))
+    .map(({ change, from, until }) => ({ from, ...(until ? { until } : {}), ...labelsOf(change, shown(change)), data: change.data }))
   return { ...rest, data: valuesOn(item, today).data, ...(upcoming.length ? { upcoming } : {}), ...(holding.length ? { holding } : {}) }
 }
 
@@ -474,7 +476,7 @@ export function upcomingOf(schema: Schema, key: string, entry: StoredEntry, ctx:
     const names = Object.keys(change.set).filter((name) => shown.includes(name))
     if (!names.length) continue
     if (isException(change)) {
-      out.push({ from, ...(until ? { until } : {}), ...labelsOf(change), data: publicValues(schema, key, entry.id, change.set, names, ctx) })
+      out.push({ from, ...(until ? { until } : {}), ...labelsOf(change, nameOn(schema, change, ctx)), data: publicValues(schema, key, entry.id, change.set, names, ctx) })
       continue
     }
     // A change for good under an exception shows each field only once no exception holds it (round M2): one item per
@@ -486,7 +488,7 @@ export function upcomingOf(schema: Schema, key: string, entry: StoredEntry, ctx:
       if (entry.changes.some((c) => !isException(c) && c.from > from && c.from <= day && Object.hasOwn(c.set, name))) continue
       byDay.set(day, [...(byDay.get(day) ?? []), name])
     }
-    for (const [day, fields] of byDay) out.push({ from: day, ...labelsOf(change), data: publicValues(schema, key, entry.id, change.set, fields, ctx) })
+    for (const [day, fields] of byDay) out.push({ from: day, ...labelsOf(change, nameOn(schema, change, ctx)), data: publicValues(schema, key, entry.id, change.set, fields, ctx) })
   }
   out.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
   return out.length ? out : undefined
@@ -521,20 +523,27 @@ export function holdingOf(schema: Schema, key: string, entry: StoredEntry, ctx: 
   for (const { change, time } of holdingOn(entry.changes, today)) {
     const names = Object.keys(change.set).filter((name) => shown.includes(name))
     if (!names.length) continue
-    out.push({ ...time, ...labelsOf(change), data: publicValues(schema, key, entry.id, change.set, names, ctx), normal: publicValues(schema, key, entry.id, normal, names, ctx) })
+    out.push({ ...time, ...labelsOf(change, nameOn(schema, change, ctx)), data: publicValues(schema, key, entry.id, change.set, names, ctx), normal: publicValues(schema, key, entry.id, normal, names, ctx) })
   }
   return out.length ? out : undefined
 }
 
 /**
- * The name and `yearly` of a change, each only when it has one (slice 4): a page may show "Sommer, jedes Jahr". A yearly
+ * The name and `yearly` of a change, each only when it has one (slice 4): a page may show "Sommer, jedes Jahr". The name
+ * is the one of the bundle's language, else the main language's with `fallback: ['name']`, as an item's leaves. A yearly
  * change that names 29 February says which day (`leapDay`, slice 6), so `valuesOn` reads its leap years right.
  */
-const labelsOf = (change: Pick<Change, 'from' | 'until' | 'yearly' | 'name'>): { name?: string; yearly?: true; leapDay?: LeapDay } => ({
-  ...(change.name ? { name: change.name } : {}),
+const labelsOf = (change: Pick<Change, 'from' | 'until' | 'yearly'>, name: { text: string; fallback: boolean } | undefined): { name?: string; fallback?: string[]; yearly?: true; leapDay?: LeapDay } => ({
+  ...(name ? { name: name.text, ...(name.fallback ? { fallback: ['name'] } : {}) } : {}),
   ...(change.yearly ? { yearly: true } : {}),
   ...(change.yearly && change.from.endsWith('-02-29') ? { leapDay: 'from' as const } : change.yearly && change.until?.endsWith('-02-29') ? { leapDay: 'until' as const } : {}),
 })
+
+/** The name of `change` in the bundle's language (`nameIn`); an unknown requested language marks it as a fallback too. */
+function nameOn(schema: Schema, change: Change, ctx: ResolveContext): { text: string; fallback: boolean } | undefined {
+  const name = nameIn(change.name, ctx.locale, schema.locales[0]!)
+  return name && ctx.markAllFallback ? { ...name, fallback: true } : name
+}
 
 /** An entry as visitors see it today, with its normal values kept for `holding`. */
 type Showing = StoredEntry & { normal?: Record<string, Json> }

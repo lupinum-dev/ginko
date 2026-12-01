@@ -8,7 +8,7 @@ import { addDays } from './time.ts'
 import { isDate, validate, type ValidateOptions } from './validate.ts'
 import type { Day } from './entry-status.ts'
 import type { Holding, Upcoming } from './bundle.ts'
-import type { Brick, Field, Issue, Json, Schema } from './types.ts'
+import type { Brick, Field, Issue, Json, Locale, Schema } from './types.ts'
 
 /**
  * Fields that take new values from the first minute of `from` (a day in the site's zone). Without `until` the values
@@ -18,9 +18,52 @@ import type { Brick, Field, Issue, Json, Schema } from './types.ts'
  *
  * A change with an end may carry two more keys (slice 4): `yearly: true`, its days come back every year (`from` and
  * `until` are the days of its first time, `occurrence` gives the others); `name`, a plain text of 1 to `NAME_MAX`
- * characters that labels it in the Studio, the history and for a page. It is not translated.
+ * characters that labels it in the Studio, the history and for a page (`ChangeName`: one text, or one per language).
  */
-export interface Change { from: Day; until?: Day; yearly?: true; name?: string; set: Record<string, Json> }
+export interface Change { from: Day; until?: Day; yearly?: true; name?: ChangeName; set: Record<string, Json> }
+
+/**
+ * The name of a change: a string is the main language's name; a map holds one name per language and always the main
+ * language's. Stored as a string while only the main name is given (`storedName`). Read it with `nameIn`.
+ */
+export type ChangeName = string | Readonly<Record<Locale, string>>
+
+/**
+ * The name of a change in `locale`: its own text, else the main language's, then with `fallback` (a page marks its
+ * language). Undefined without a name.
+ */
+export function nameIn(name: ChangeName | undefined, locale: Locale, main: Locale): { text: string; fallback: boolean } | undefined {
+  if (name === undefined) return undefined
+  const own = typeof name === 'string' ? (locale === main ? name : undefined) : name[locale]
+  if (own) return { text: own, fallback: false }
+  const text = typeof name === 'string' ? name : name[main]
+  return text ? { text, fallback: true } : undefined
+}
+
+/** The stored form of a name: each text trimmed, empty ones left out; a map with only the main language's text is that text. */
+export function storedName(name: ChangeName, main: Locale): ChangeName {
+  if (typeof name === 'string') return name.trim()
+  const out: Record<Locale, string> = {}
+  for (const [locale, text] of Object.entries(name)) if (typeof text === 'string' && text.trim()) out[locale] = text.trim()
+  const keys = Object.keys(out)
+  return keys.length === 1 && keys[0] === main ? out[main]! : out
+}
+
+/**
+ * Why a name (a string or a map, unchecked) is refused, or undefined: each text as `nameProblem` says; a map needs the
+ * main language's text and only languages of the site (`main`).
+ */
+export function nameIssue(name: unknown, locales: readonly Locale[]): 'length' | 'control' | 'main' | undefined {
+  if (typeof name === 'string') return nameProblem(name)
+  if (typeof name !== 'object' || name === null || Array.isArray(name)) return 'length'
+  const entries = Object.entries(name)
+  if (!entries.every(([locale]) => locales.includes(locale)) || typeof (name as Record<string, unknown>)[locales[0]!] !== 'string') return 'main'
+  for (const [, text] of entries) {
+    const problem = typeof text === 'string' ? nameProblem(text) : 'length'
+    if (problem) return problem
+  }
+  return undefined
+}
 
 /** The longest name of a change, in characters. */
 export const NAME_MAX = 60
@@ -181,7 +224,7 @@ export function dataOn(data: Record<string, Json>, changes: readonly Change[] | 
  * change with an end is the first day of the time that covers the day; of a change without an end (new values for
  * good), the day the field first shows the change.
  */
-export interface ChangeTime { from: Day; until?: Day; name?: string; yearly?: true }
+export interface ChangeTime { from: Day; until?: Day; name?: string; yearly?: true; lang?: { name: string } }
 
 /** What `valuesOn` reads: an item of a bundle (a single or an entry of a collection) as a page gets it. */
 export interface DatedItem { data: object; upcoming?: readonly Upcoming[]; holding?: readonly Holding[] }
@@ -219,7 +262,7 @@ export function valuesOn<I extends DatedItem>(item: I, day: Day): { data: I['dat
     }
   }
   for (const h of item.holding ?? []) apply(h.normal)
-  const labels = (t: { name?: string; yearly?: true }) => ({ ...(t.name ? { name: t.name } : {}), ...(t.yearly ? { yearly: true as const } : {}) })
+  const labels = (t: { name?: string; yearly?: true; lang?: { name: string } }) => ({ ...(t.name ? { name: t.name } : {}), ...(t.lang ? { lang: t.lang } : {}), ...(t.yearly ? { yearly: true as const } : {}) })
   const forGood = (item.upcoming ?? []).filter((u) => u.until === undefined && u.from <= day).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
   for (const u of forGood) apply(u.data, { from: u.from, ...labels(u) })
   const ends = [...(item.holding ?? []), ...(item.upcoming ?? []).filter((u): u is Upcoming & { until: Day } => u.until !== undefined)]
@@ -337,15 +380,16 @@ export async function changeIssues(schema: Schema, brickKey: string, data: Recor
       add(index, `${at}.${key}`, 'CHANGE', 'issues.changeKey', { key })
     }
     const ends = Object.hasOwn(raw, 'until')
-    // Both keys belong to a change with an end; a name is one plain text of 1 to NAME_MAX characters, trimmed.
+    // Both keys belong to a change with an end; a name is a plain text of 1 to NAME_MAX characters, trimmed, or one per
+    // language (`nameIssue`).
     if (Object.hasOwn(raw, 'yearly') && (raw.yearly !== true || !ends)) {
       ok = false
       add(index, `${at}.yearly`, 'CHANGE', 'issues.changeYearly')
     }
-    const nameIs = Object.hasOwn(raw, 'name') ? (!ends || typeof raw.name !== 'string' ? 'length' : nameProblem(raw.name)) : undefined
+    const nameIs = Object.hasOwn(raw, 'name') ? (!ends ? 'length' : nameIssue(raw.name, schema.locales)) : undefined
     if (nameIs) {
       ok = false
-      add(index, `${at}.name`, 'CHANGE', nameIs === 'control' ? 'issues.changeNameControl' : 'issues.changeName')
+      add(index, `${at}.name`, 'CHANGE', nameIs === 'control' ? 'issues.changeNameControl' : nameIs === 'main' ? 'issues.changeNameMain' : 'issues.changeName')
     }
     if (ends && !isDate(raw.until)) {
       ok = false
@@ -393,7 +437,7 @@ export async function changeIssues(schema: Schema, brickKey: string, data: Recor
     if (ok) {
       good.push({ index, change: {
         from: raw.from as Day, ...(ends ? { until: raw.until as Day } : {}), ...(raw.yearly === true ? { yearly: true } : {}),
-        ...(typeof raw.name === 'string' ? { name: raw.name.trim() } : {}), set: set as Record<string, Json>,
+        ...(Object.hasOwn(raw, 'name') ? { name: storedName(raw.name as ChangeName, main) } : {}), set: set as Record<string, Json>,
       } })
     }
   })

@@ -20,7 +20,7 @@ const online = (...waiting: EntryStatus['waiting']): EntryStatus => ({ now: 'onl
 const draft = (...waiting: EntryStatus['waiting']): EntryStatus => ({ now: 'draft', waiting })
 const ended = (...waiting: EntryStatus['waiting']): EntryStatus => ({ now: 'ended', waiting })
 // The site's day comes in with the viewer: the table reads no clock (F9).
-const owner: RowViewer = { approver: true, timeZone: 'Europe/Vienna', today: '2026-11-26', canEdit: true }
+const owner: RowViewer = { approver: true, timeZone: 'Europe/Vienna', today: '2026-11-26', main: 'de', canEdit: true }
 const staff: RowViewer = { ...owner, approver: false }
 const link = (to: 'publish' | 'day' | 'fix', label: string, needed = false): RowAction => ({ kind: 'open', do: to, label, needed })
 const look: RowAction = { kind: 'review', label: 'Ansehen', needed: true }

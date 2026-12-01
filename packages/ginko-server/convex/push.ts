@@ -5,7 +5,7 @@
 // the call as they are. Every write goes through the Studio's own paths (create, save, changeSlug, remove, dated save
 // and cancel), so validation, history, file refs and prints stay in one place.
 import type { CollectionBrick, Fields, Json } from '@lupinum/ginko'
-import { isEntryName, remapEntryRefs, sha256, SLUG_PATTERN, slugKeyOf, type Schema } from '@lupinum/ginko/internal'
+import { isEntryName, remapEntryRefs, sha256, SLUG_PATTERN, slugKeyOf, stableJson, storedName, type Schema } from '@lupinum/ginko/internal'
 import { v, type Infer } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server'
@@ -20,6 +20,7 @@ import { saveAs } from './lib/entries/save'
 import { createAs, removeAs, renumber } from './lib/entries/structure'
 import { msg, recorded } from './lib/history'
 import { countersOf, writeCounters } from './lib/lifecycle'
+import { changeName } from './lib/input'
 import { pendingOf } from './lib/pending'
 import { OPEN_MAX } from './lib/policy'
 
@@ -30,7 +31,7 @@ const change = v.object({
   from: v.string(),
   until: v.optional(v.string()),
   yearly: v.optional(v.literal(true)),
-  name: v.optional(v.string()),
+  name: v.optional(changeName),
   set: v.record(v.string(), v.any()),
 })
 
@@ -231,7 +232,9 @@ async function place(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, bric
 
 /** Makes the entry's coming dated changes exactly `wanted`: one that is gone is cancelled, a new one is saved. */
 async function setChanges(ctx: MutationCtx, actor: Actor, entryId: Id<'entries'>, wanted: Infer<typeof change>[], opId: string) {
-  const key = (c: Infer<typeof change>) => JSON.stringify([c.from, c.until ?? null, c.yearly ?? false, c.name ?? null, Object.entries(c.set).sort(([a], [b]) => a.localeCompare(b))])
+  // A name compares in its stored form (`storedName`, keys in order): a map of the files with only the main name is that name.
+  const main = (actor.site.schema as Schema).locales[0]!
+  const key = (c: Infer<typeof change>) => JSON.stringify([c.from, c.until ?? null, c.yearly ?? false, c.name === undefined ? null : stableJson(storedName(c.name, main)), Object.entries(c.set).sort(([a], [b]) => a.localeCompare(b))])
   const rows = (await datedOf(ctx, entryId)).filter((row) => !row.stopped)
   const now = new Map(rows.map((row, i) => [key(asChanges([row])[0]!), { row, i }]))
   const keep = new Set(wanted.map(key))

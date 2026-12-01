@@ -62,6 +62,7 @@
     "changeYearly": "«yearly» solo admite true y necesita un final (until).",
     "changeName": "El nombre de un cambio tiene de 1 a 60 caracteres y necesita un final (until).",
     "changeNameControl": "El nombre contiene caracteres que no están permitidos (caracteres de control).",
+    "changeNameMain": "Los nombres por idioma necesitan un nombre en el idioma principal y solo idiomas del sitio.",
     "changeYearlyLong": "Un cambio que vuelve cada año dura menos de un año: «until» ({until}) está demasiado lejos de «from» ({from}).",
     "changeYearlyLeapDay": "El 29 de febrero no existe todos los años: un cambio que vuelve cada año necesita más días, o quitar «yearly».",
     "changeTwice": "Dos cambios tienen el día {day}. Escríbelos como un solo cambio.",

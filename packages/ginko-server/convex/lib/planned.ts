@@ -6,7 +6,7 @@ import { addDays, dayStartIn, occurrence, shownUntil, taskShape, todayIn, type S
 import type { Doc, Id } from '../_generated/dataModel'
 import type { QueryCtx } from '../_generated/server'
 import { authorizeWriter, type Actor } from './access'
-import { changeOf, datedByBrick, datedRefusal, isHolding, type Dated } from './dated'
+import { changeOf, datedByBrick, datedRefusal, isHolding, shownName, type Dated } from './dated'
 import { entryLabel } from './list'
 import { labeler, type Who } from './names'
 import { needsProposal } from './policy'
@@ -142,7 +142,7 @@ export async function plannedRows(ctx: QueryCtx, actor: Actor, only: PlannedFilt
       if (!entry || entry.deletedAt || (stateOf(entry) === 'draft' && entry.publishAt === undefined)) continue
       for (const row of rows) {
         if (row.stopped || !passes(entry, row.by)) continue
-        const base = { entry: entry._id, brick: key, title: titleOf(entry), fields: Object.keys(row.fields), ...(row.name !== undefined ? { name: row.name } : {}), ...(row.yearly ? { yearly: row.yearly } : {}), change: row._id, ...(await who(row.by)) }
+        const base = { entry: entry._id, brick: key, title: titleOf(entry), fields: Object.keys(row.fields), ...shownName(schema, row), ...(row.yearly ? { yearly: row.yearly } : {}), change: row._id, ...(await who(row.by)) }
         const starts = async (day: string): Promise<Row> => {
           const move = await datedStep(ctx, actor, schema, entry, row, 'move')
           const cancel = await datedStep(ctx, actor, schema, entry, row, 'cancel')

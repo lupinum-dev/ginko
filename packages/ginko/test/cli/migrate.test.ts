@@ -116,6 +116,16 @@ Heiß.
     expect(again.lines).toEqual(['Nothing to change: the files already follow ginko.config.ts and migrations/.'])
   })
 
+  // Wrong behaviour caught: a removal empties a dated change in the main file and the run drops it, but the translation
+  // file keeps its row of names, so every later name moves onto the change before it (rows go by position).
+  it('drops the row of names of a change the main file loses', async () => {
+    const main = '---\nheadline: Suppe\n$changes:\n  - from: 2026-12-24\n    until: 2026-12-24\n    name: Fest\n    set:\n      note: Fest\n  - from: 2026-12-27\n    until: 2026-12-31\n    name: Ferien\n    set:\n      cost: 9\n---\n\nHeiß.\n'
+    const en = '---\nheadline: Soup\n$changes:\n  - name: Party\n  - name: Holidays\n---\n'
+    const root = siteWith({ 'content/dishes/1.suppe.md': main, 'content/dishes/1.suppe.en.md': en })
+    expect((await migrate(root)).code).toBe(0)
+    expect(read(root, 'content/dishes/1.suppe.en.md')).toBe('---\ntitle: Soup\n$changes:\n  - name: Holidays\n---\n')
+  })
+
   // Wrong behaviour caught: a file the run cannot change stopped the others, or was half changed, or the exit was 0.
   it.each([
     ['a CSV file', 'content/dishes/mehr.csv', 'slug,headline\nbrot,Brot\n', 'content/dishes/mehr.csv: change this file by hand: ginko migrate does not write CSV files (remove note, remove items.extra, rename headline to title, rename cost to price).', 'byHand'],

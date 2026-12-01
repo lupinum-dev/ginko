@@ -12,7 +12,7 @@ import { internalAction, internalMutation, internalQuery, type MutationCtx, type
 import { fail } from './lib/access'
 import type { ErrorParams } from './lib/fail'
 import { DEFAULT_LOCALE, t, type MessageKey } from './lib/i18n'
-import { badKey } from './lib/input'
+import { badKey, changeName } from './lib/input'
 import { normalizeEmail } from './members'
 import { insertSingle, newSingle } from './release'
 import { treesOf, usesOf, type Data, type Prints } from './lib/content'
@@ -265,7 +265,7 @@ export const importExport = internalMutation({
       name: v.optional(v.string()),
       nameFixed: v.optional(v.literal(true)),
       /** Its waiting dated changes (D128, `$changes` in a file); absent in older exports. */
-      changes: v.optional(v.array(v.object({ from: v.string(), until: v.optional(v.string()), yearly: v.optional(v.literal(true)), name: v.optional(v.string()), set: v.record(v.string(), v.any()) }))),
+      changes: v.optional(v.array(v.object({ from: v.string(), until: v.optional(v.string()), yearly: v.optional(v.literal(true)), name: v.optional(changeName), set: v.record(v.string(), v.any()) }))),
     })),
   },
   handler: async (ctx, args) => {

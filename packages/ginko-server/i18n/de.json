@@ -266,6 +266,7 @@
     "nameNeedsUntil": "Einen Namen bekommt nur eine befristete Änderung. Gib den letzten Tag an.",
     "nameLength": "Der Name braucht 1 bis {max} Zeichen.",
     "nameControl": "Der Name enthält unsichtbare Zeichen. Tippe ihn neu, statt ihn einzufügen.",
+    "nameMain": "Ein Name pro Sprache braucht den Namen in der Hauptsprache und nur Sprachen der Website.",
     "yearlyWhileHolding": "Diese Änderung gilt gerade und kommt jedes Jahr wieder. Das lässt sich jetzt nicht ausschalten; du kannst sie aufheben.",
     "yearlyOnWhileHolding": "Diese Änderung gilt gerade. Ob sie jedes Jahr wiederkommt, lässt sich erst ändern, wenn sie vorbei ist.",
     "taskCannotYearly": "Mit dieser Aufgabe kommt eine Änderung nicht jedes Jahr wieder.",

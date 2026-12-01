@@ -123,6 +123,8 @@ describe('todayState', () => {
     ['other hours of the day, with the reason and its field', item({ exceptions: [early] }), '2026-12-24', { kind: 'open', times: [{ from: '11:00', to: '14:00' }], reason: 'Heiligabend', field: 'exceptions.e1.reason' }],
     ['a closed holiday reports its names', item({ holidays: 'closed' }), '2026-10-26', { kind: 'holiday', holiday: { de: 'Nationalfeiertag', en: 'Austrian National Day' } }],
     ['a season', item({}, { upcoming: [winter] }), '2026-11-05', { kind: 'open', times: winterThursday }],
+    // Wrong behaviour caught: a closure's name shown in the main language on an English page loses its language tag.
+    ['closed today, the name in the main language', item({ closed: true }, { holding: [{ from: TODAY, until: TODAY, name: 'Hochzeit', lang: { name: 'de-AT' }, data: { closed: true }, normal: { closed: false } }] }), TODAY, { kind: 'closed', reason: 'Hochzeit', lang: { reason: 'de-AT' } }],
   ])('%s', (_name, hours, day, expected) => {
     expect(todayState(ctx(hours), day)).toEqual(expected)
   })
@@ -152,6 +154,7 @@ describe('upcomingClosures', () => {
     ['a closure without a name has no reason', item({}, { upcoming: [closure('2026-10-12', '2026-10-13')] }), TODAY, 14, [{ _id: 'closure-2026-10-12', when: { from: '2026-10-12', to: '2026-10-13' }, closed: true }]],
     ['a yearly closure names its next days', item({}, { upcoming: [{ ...closure('2026-12-24', '2026-12-26', 'Weihnachten'), yearly: true }] }), '2026-12-15', 14, [{ _id: 'closure-2026-12-24', when: { from: '2026-12-24', to: '2026-12-26' }, closed: true, reason: 'Weihnachten', yearly: true }]],
     ['a change of the week is not a closure', item({}, { upcoming: [winter] }), TODAY, 30, []],
+    ['a name in the main language keeps its tag', item({}, { upcoming: [{ ...tomorrow, lang: { name: 'de-AT' } }] }), TODAY, 14, [{ _id: 'closure-2026-10-09', when: { from: '2026-10-09', to: '2026-10-09' }, closed: true, reason: 'Hochzeit', lang: { reason: 'de-AT' } }]],
   ])('%s', (_name, hours, day, days, expected) => {
     expect(upcomingClosures(ctx(hours, { calendar: 'none' }), day, days)).toEqual(expected)
   })

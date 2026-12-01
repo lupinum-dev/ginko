@@ -62,6 +62,7 @@
     "changeYearly": "„yearly“ hat nur den Wert true und braucht ein Ende (until).",
     "changeName": "Der Name einer Änderung hat 1 bis 60 Zeichen und braucht ein Ende (until).",
     "changeNameControl": "Der Name enthält Zeichen, die nicht erlaubt sind (Steuerzeichen).",
+    "changeNameMain": "Namen pro Sprache brauchen einen Namen in der Hauptsprache und nur Sprachen der Website.",
     "changeYearlyLong": "Eine Änderung, die jedes Jahr wiederkommt, dauert weniger als ein Jahr: „until“ ({until}) liegt zu weit nach „from“ ({from}).",
     "changeYearlyLeapDay": "Den 29. Februar gibt es nicht jedes Jahr: Eine Änderung, die jedes Jahr wiederkommt, braucht weitere Tage dazu, oder „yearly“ fällt weg.",
     "changeTwice": "Zwei Änderungen haben den Tag {day}. Schreibe sie als eine Änderung.",

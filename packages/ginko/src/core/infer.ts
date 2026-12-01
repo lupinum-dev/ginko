@@ -74,8 +74,10 @@ export interface UpcomingOf<F extends Fields> {
   from: string
   /** The last day of an exception: its values hold from `from` to `until`, then the normal values come back. */
   until?: string
-  /** The owner's name for it ("Sommer"), as written: it is not translated. */
+  /** The owner's name for it ("Sommer"), in the page's language, else in the main language (then `lang.name` is set). */
   name?: string
+  /** Set when `name` is the main language's text: its language tag, for `:lang="c.lang?.name"`. */
+  lang?: { name: string }
   /** It comes back every year; `from` and `until` are the days of its next time. */
   yearly?: true
   /** A yearly change whose rule names 29 February as this day (see `valuesOn`). */
@@ -92,8 +94,10 @@ export interface HoldingOf<F extends Fields> {
   /** The days of the time that holds (for a yearly change: this year's). */
   from: string
   until: string
-  /** The owner's name for it, as written: it is not translated. */
+  /** The owner's name for it, in the page's language, else in the main language (then `lang.name` is set). */
   name?: string
+  /** Set when `name` is the main language's text: its language tag. */
+  lang?: { name: string }
   /** It comes back every year. */
   yearly?: true
   /** A yearly change whose rule names 29 February as this day (see `valuesOn`). */

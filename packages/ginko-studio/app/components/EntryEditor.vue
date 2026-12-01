@@ -390,7 +390,7 @@ const entryStatus = computed(() => {
 const status = computed(() => {
   const st = entryStatus.value
   if (!st) return undefined
-  const { badges } = rowView(st, { approver: false, timeZone: timeZone.value, today: today.value, repeats: !!repeats.value }, { t, format })
+  const { badges } = rowView(st, { approver: false, timeZone: timeZone.value, today: today.value, main: main.value, repeats: !!repeats.value }, { t, format })
   return st.now === 'draft' ? badges[0] : badges.find((b) => b.key !== 'now' && !b.key.startsWith('ends')) ?? badges[0]
 })
 const statusText = computed(() => status.value?.text ?? '')

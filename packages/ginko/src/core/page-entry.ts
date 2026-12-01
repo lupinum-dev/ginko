@@ -69,10 +69,22 @@ function dataOf(fields: Fields, data: Record<string, unknown>, ctx: PageEntryCon
   return out
 }
 
+/** A change line as a page reads it: its `fallback` becomes `lang` (`{ name: '<main tag>' }`). */
+function lineOf<L extends Upcoming | Holding>(line: L, ctx: PageEntryContext): L {
+  const { fallback, ...rest } = line
+  return (fallback?.length ? { ...rest, lang: { name: ctx.tag } } : rest) as L
+}
+
 function entryOf(item: BundleItem, brick: string, ctx: PageEntryContext, resolve: boolean): PageEntry {
   const def = ctx.schema.bricks[brick]
-  const { fallback, oldUrls: _oldUrls, ...rest } = item
-  const entry: PageEntry = { ...rest, data: def ? dataOf(def.fields, item.data, ctx, resolve) : item.data, lang: Object.fromEntries(fallback.map((path) => [path, ctx.tag])) }
+  const { fallback, oldUrls: _oldUrls, upcoming, holding, ...rest } = item
+  const entry: PageEntry = {
+    ...rest,
+    data: def ? dataOf(def.fields, item.data, ctx, resolve) : item.data,
+    lang: Object.fromEntries(fallback.map((path) => [path, ctx.tag])),
+    ...(upcoming ? { upcoming: upcoming.map((u) => lineOf(u, ctx)) } : {}),
+    ...(holding ? { holding: holding.map((h) => lineOf(h, ctx)) } : {}),
+  }
   if (def?.kind === 'collection' && def.route) entry.url = item.urls?.[ctx.bundle.locale] ?? item.urls?.[ctx.bundle.mainLocale]
   return entry
 }
