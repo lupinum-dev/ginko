@@ -59,7 +59,7 @@ export default defineNuxtConfig({ modules: ['@lupinum/ginko/nuxt'], ginko })
 
 ```vue
 <script setup lang="ts">
-const events = useGinko('events') // typed from ginko.config.ts
+const events = await useGinko('events') // typed from ginko.config.ts
 </script>
 ```
 
