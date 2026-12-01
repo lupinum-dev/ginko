@@ -2,7 +2,7 @@
 // a release before it is sent. The platform repeats the same work in sites.release (SPEC 5.2),
 // so both must stay in step: same migration rules, same defaults, same validation.
 import {
-  siteProblems, defaultsFor, entryBytes, migrationSteps, recheckAll, fitsBudget, isTranslatable, planDay, releaseData, SITE_BUDGET, validate, withPublishedOn,
+  siteProblems, defaultsFor, entryBytes, migrationSteps, stepValues, recheckAll, fitsBudget, isTranslatable, planDay, releaseData, SITE_BUDGET, validate, withPublishedOn,
   type Field, type Fields, type Json, type Locale, type Migration, type Schema, type SiteInput,
 } from '../core/index.ts'
 import { type Candidate, isObject, type ReleaseState, type Write } from './model.ts'
@@ -23,7 +23,9 @@ export async function buildCandidate(state: ReleaseState, site: SiteInput, schem
   const fresh = schema.migrations.filter((m) => !applied.has(m.id))
 
   const writes = new Map<string, Record<string, Json>>()
-  for (const descriptor of fresh) {
+  for (const [index, descriptor] of fresh.entries()) {
+    // A fill sees the entry after the renames and removals of the new files up to and including its own (in order).
+    const before = migrationSteps(fresh.slice(0, index + 1)).steps
     for (const target of descriptor.fill) {
       const fields = Object.hasOwn(schema.bricks, target.brick) ? schema.bricks[target.brick]!.fields : undefined
       const field = fields && Object.hasOwn(fields, target.field) ? fields[target.field] : undefined
@@ -35,7 +37,7 @@ export async function buildCandidate(state: ReleaseState, site: SiteInput, schem
         if (entry.brick !== target.brick) continue
         let value: Json
         try {
-          value = migrate(compute, field, fields, schema, entry.data)
+          value = migrate(compute, field, fields, schema, stepValues(before.get(target.brick) ?? [], entry.data, 'replace'))
         } catch (error) {
           problems.push({ code: 'candidate.migrationFailed', message: `migrations/${descriptor.id}.ts fails for entry ${entry.id} (fill “${target.brick}.${target.field}”): ${error instanceof Error ? error.message : String(error)}` })
           continue

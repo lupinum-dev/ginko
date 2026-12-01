@@ -118,6 +118,23 @@ describe('buildCandidate: the entry budget (SPEC 3)', () => {
   })
 })
 
+describe('buildCandidate: a fill after a rename in the same file', () => {
+  // Wrong behaviour caught: the fill reads the entry before the rename, so it finds nothing under the new name and its
+  // fallback lands in every entry, silently; or a translatable target gets the whole language map as one value.
+  it('reads the renamed field, per language for a translatable target', async () => {
+    const renamed = defineSite({
+      ...before,
+      bricks: {
+        menu: collection({ untranslated: 'fallback', listing: { title: 'title' }, label: 'Karte', max: 20, order: 'manual',
+          fields: { title: f.text('Titel', { max: 120 }), subtitle: f.text('Unterzeile', { max: 120 }), price: f.money('Preis') } }),
+      },
+    })
+    const file: Record<string, Migration> = { '2026-12-01-menu-title': { rename: { 'menu.headline': 'title' }, fill: { 'menu.subtitle': (entry) => entry.title ?? 'missing' } } }
+    const candidate = await candidateOf(state([live]), renamed, file)
+    expect(candidate.writes).toEqual([{ entry: 'live-soup', fields: { subtitle: { de: 'Suppe', en: 'Soup' } } }])
+  })
+})
+
 describe('buildCandidate: the entry limit (SPEC 5.2)', () => {
   it('counts live entries and a new single against the 2000 entry limit', async () => {
     const withHours = defineSite({ ...before, bricks: { ...before.bricks, hours: single({ label: 'Öffnungszeiten', fields: { text: f.text('Text', { max: 120, optional: true }) } }) } })
