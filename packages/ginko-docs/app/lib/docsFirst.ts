@@ -6,8 +6,10 @@ import { useDocs } from '../composables/useDocs'
  * because `/` leads here when the site has no start page.
  */
 export async function toFirstDoc() {
+  // The Nuxt context ends at the `await` on the server; `navigateTo` needs it, so it runs in the app taken before.
+  const nuxtApp = useNuxtApp()
   const docs = await useDocs()
   const first = docs.first.value
   if (!first) throw createError({ statusCode: 404, statusMessage: `No docs page yet: add a Markdown file to content/${docs.key}/.` })
-  return navigateTo(first, { redirectCode: 302 })
+  return nuxtApp.runWithContext(() => navigateTo(first, { redirectCode: 302 }))
 }

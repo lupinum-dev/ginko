@@ -7,7 +7,7 @@ import type { docsHome } from '@lupinum/ginko-docs/config'
 
 type Home = Pick<ItemOf<ReturnType<typeof docsHome>['fields']>, 'id' | 'data'>
 // The layer cannot know the site's bricks at compile time; index.vue renders this only when `home` exists.
-const home = (useGinko as unknown as (b: string) => ComputedRef<Home>)('home')
+const home = await (useGinko as unknown as (b: string) => Promise<ComputedRef<Home>>)('home')
 const data = computed(() => home.value.data)
 const { t } = useI18n()
 useGinkoSeo(() => ({ title: data.value.title, description: data.value.description }))
