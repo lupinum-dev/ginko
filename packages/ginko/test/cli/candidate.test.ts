@@ -136,6 +136,17 @@ describe('buildCandidate: entries the release would leave invalid (break-it 9)',
   })
 })
 
+describe('buildCandidate: problem codes', () => {
+  it('a Markdown problem of an entry carries the Markdown key, not the wrapper', async () => {
+    const news = (fields: Fields) => defineSite({ ...before, bricks: { news: collection({ untranslated: 'fallback', listing: { title: 'title' }, label: 'News', max: 10, order: 'manual', fields }) } })
+    const stored = news({ title: f.text('Titel'), body: f.markdown('Text') })
+    const site = news({ title: f.text('Titel'), body: f.markdown('Text'), teaser: f.text('Teaser', { optional: true }) })
+    const entry = { id: 'n1', brick: 'news', data: { title: { de: 'Neu' }, body: { de: 'Erste Zeile.\n\n::note\nOhne Ende.' } }, deletedAt: null }
+    const candidate = await candidateOf({ ...state([entry]), schema: serializeSchema(stored) }, site)
+    expect(candidate.problems.map((p) => p.code)).toEqual(['markdown.componentNotClosed', 'markdown.tagNotInProfile'])
+  })
+})
+
 describe('buildCandidate: site options outside the schema', () => {
   // Wrong behaviour caught: release skips the `languages` check that build and `ginko check` run, and stores the default week.
   it('an invalid language tag is a problem', async () => {
