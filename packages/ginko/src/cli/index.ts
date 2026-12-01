@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The `ginko` command: `ginko check | release | export | files-export | prepare-import | pull | connect`. Output and exit
+// The `ginko` command: `ginko check | release | export | files-export | prepare-import | pull | diff | push | connect`. Output and exit
 // codes: run.ts.
 // Reads GINKO_PLATFORM (or NUXT_PUBLIC_GINKO_PLATFORM), GINKO_KEY, GINKO_COMMIT (or GITHUB_SHA), GINKO_BRANCH and
 // GINKO_REMOTE from the environment; it does not read .env files.
@@ -15,6 +15,7 @@ import { defaultDir } from './model.ts'
 import { CliError } from './model.ts'
 import { prepareImport } from './prepare-import.ts'
 import { pullBricks } from './pull-bricks.ts'
+import { pushBricks } from './push-bricks.ts'
 import { release } from './release.ts'
 import { versionNote } from './platform.ts'
 import { connectPlatform, env, isEntryPoint, realDeps, runCli, type Args, type CliDeps, type ConnectedPlatform, type ExitCode } from './run.ts'
@@ -44,6 +45,17 @@ Commands:
                      diff and push compare with. A file changed since the last pull is refused (listed, exit 1) unless
                      --force. --dry-run lists what it would write. Needs GINKO_PLATFORM and GINKO_KEY (scope pull) and
                      @lupinum/ginko-content.
+  diff <brick…> | --all
+                     List what the files of these bricks changed since the last pull (changed, new, removed and moved
+                     entries, focus points), and what a push would refuse. Writes nothing. Exit 1 when something would
+                     be refused. Needs GINKO_PLATFORM and GINKO_KEY (scope pull) and @lupinum/ginko-content.
+  push <brick…> | --all [--yes] [--remove]
+                     Send what the files changed since the last pull to the Studio: only the changed values, new images
+                     uploaded. Without --yes it lists what it would send and sends nothing. An entry the Studio changed
+                     since the pull, or one with unpublished changes or an open proposal, is refused and stays as it is.
+                     A missing file is refused unless --remove, which removes its entry (or its language) in the
+                     Studio. Exit 1 when something was refused. Needs GINKO_PLATFORM and GINKO_KEY with the purpose
+                     “Publish, back up and write content” (scope push) and @lupinum/ginko-content.
   connect <address>  Get a publishing key for this website folder from the Studio at <address>: confirm the code it
                      shows on the page of the Studio, then it stores the key as the GitHub secret GINKO_KEY (with gh, after
                      a yes) or shows it once. Writes no file.
@@ -95,6 +107,32 @@ async function versionWarnings(platform: ConnectedPlatform, deps: CliDeps): Prom
 
 export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO = realConnectIO()): Promise<ExitCode> {
   const configPathOf = (args: Args) => resolve(args.config ?? 'ginko.config.ts')
+
+  /** `diff` and `push`: one plan from the files, the note and one GET /pull (push-bricks.ts). */
+  async function pushCommand(args: Args, mode: 'diff' | 'plan' | 'send') {
+    const all = args.flags.has('--all')
+    if (all && args.names.length) throw new CliError('Name the bricks or use --all, not both.', 'USAGE')
+    const configPath = configPathOf(args)
+    const config = await loadConfig(configPath)
+    let content: typeof import('@lupinum/ginko-content')
+    try {
+      content = await import('@lupinum/ginko-content')
+    } catch {
+      throw new CliError(`ginko ${mode === 'diff' ? 'diff' : 'push'} reads files with @lupinum/ginko-content: install it (npm install -D @lupinum/ginko-content).`, 'USAGE')
+    }
+    const platform = connectPlatform(deps)
+    const site = siteOfKey(env(deps, 'GINKO_KEY'))
+    return pushBricks({
+      config, root: dirname(configPath), site, bricks: all ? 'all' : args.names, mode, remove: args.flags.has('--remove'), log: deps.log, content,
+      platform: {
+        pull: () => platform.pull(site),
+        push: (items) => platform.push(site, items),
+        upload: (name, mime, bytes) => platform.upload(site, name, mime, bytes),
+        uploadStatus: (upload) => platform.uploadStatus(site, upload),
+        focus: (upload, focus) => platform.focus(site, upload, focus),
+      },
+    })
+  }
 
   return runCli(argv, deps, {
     prefix: 'ginko ',
@@ -190,6 +228,8 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
           })
         },
       },
+      diff: { names: true, flags: ['--all'], run: (args) => pushCommand(args, 'diff') },
+      push: { names: true, flags: ['--all', '--yes', '--remove'], run: (args) => pushCommand(args, args.flags.has('--yes') ? 'send' : 'plan') },
       // The positional argument is the Studio's address, not a folder.
       connect: {
         folder: 'optional',

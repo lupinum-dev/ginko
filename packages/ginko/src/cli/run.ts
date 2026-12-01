@@ -211,6 +211,10 @@ export function connectPlatform(deps: CliDeps): ConnectedPlatform {
     release: async (body) => (await target()).platform.release(body),
     exportSite: async (site) => (await target()).platform.exportSite(site),
     pull: async (site) => (await target()).platform.pull(site),
+    push: async (site, items) => (await target()).platform.push(site, items),
+    upload: async (site, name, mime, bytes) => (await target()).platform.upload(site, name, mime, bytes),
+    uploadStatus: async (site, upload) => (await target()).platform.uploadStatus(site, upload),
+    focus: async (site, upload, focus) => (await target()).platform.focus(site, upload, focus),
     discovery: async () => (await target()).discovery,
   }
 }

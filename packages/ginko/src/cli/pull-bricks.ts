@@ -34,7 +34,7 @@ export interface PullInput {
 }
 
 /** A file under content/ as the folder holds it: `menu/3.schnitzel.en.md`. */
-interface Existing { rel: string; name: string; number?: number; locale?: string; ext: string }
+export interface Existing { rel: string; name: string; number?: number; locale?: string; ext: string }
 
 type Op =
   | { kind: 'write'; rel: string; text: string; from?: string }
@@ -62,7 +62,7 @@ async function listFiles(dir: string): Promise<string[]> {
 }
 
 /** The files of a brick under content/: the brick's folder for a collection, `content/<brick>.*` for a single. */
-async function filesOf(contentDir: string, brickKey: string, collection: boolean, locales: readonly string[]): Promise<Existing[]> {
+export async function filesOf(contentDir: string, brickKey: string, collection: boolean, locales: readonly string[]): Promise<Existing[]> {
   const names = await listFiles(collection ? join(contentDir, brickKey) : contentDir)
   return names.map((n) => ({ rel: collection ? `${brickKey}/${n}` : n, ...partsOf(n, locales) }))
     .filter((f) => ['md', 'yml', 'yaml', 'json', 'csv'].includes(f.ext) && (collection || f.name === brickKey))

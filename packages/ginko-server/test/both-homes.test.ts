@@ -2,10 +2,9 @@
 // (Node, not edge-runtime: the files side reads the template's content/ and public/ from disk, as a site's build does.)
 // The same content in both homes gives the same bundle (checkpoint 5): a template's content/ read by the file reader,
 // against the same content exported (`ginko files-export`), imported into the platform and served by `/bundle`.
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { join } from 'node:path'
 import { makeFunctionReference } from 'convex/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { importSite } from '../../../packages/ginko/src/cli/import.ts'
@@ -13,13 +12,12 @@ import { filesExport } from '../../../packages/ginko/src/cli/files-export.ts'
 import { loadConfig } from '../../../packages/ginko/src/cli/config.ts'
 import type { Runner } from '../../../packages/ginko/src/cli/local.ts'
 import { buildFileBundles } from '../../../packages/ginko-content/src/bundle.ts'
-import { rasterizeSvgImages } from '../../../scripts/templates/platform.ts'
 import { serializeSchema, type Bundle, type Schema } from '@lupinum/ginko/internal'
 import { setup } from './setup'
+import { siteCopy, TEMPLATES } from './sites'
 
 type Setup = Awaited<ReturnType<typeof setup>>
 
-const TEMPLATES = resolve(import.meta.dirname, '../../../templates')
 const STORAGE_URL = /https:\/\/some-deployment\.convex\.cloud\/api\/storage\/[\w+/=-]+/g
 
 const dirs: string[] = []
@@ -66,20 +64,6 @@ function fileUrls(value: unknown): unknown {
   return { ...out, url: '<file>', ...variants }
 }
 
-/**
- * One copy of the template's content/ and public/ that both sides read, as an owner moves in (`siteExport`, gate 7):
- * an SVG the content names becomes a PNG, since the Files library takes no SVG. The copy's config re-exports the template's.
- */
-async function siteCopy(template: string): Promise<string> {
-  const siteDir = join(TEMPLATES, template)
-  const copy = await mkdtemp(join(tmpdir(), 'ginko-both-homes-site-'))
-  dirs.push(copy)
-  await writeFile(join(copy, 'ginko.config.ts'), `export { default } from ${JSON.stringify(pathToFileURL(join(siteDir, 'ginko.config.ts')).href)}\n`)
-  for (const folder of ['content', 'public']) await cp(join(siteDir, folder), join(copy, folder), { recursive: true })
-  await rasterizeSvgImages(copy, siteDir)
-  return copy
-}
-
 async function platformSide(s: Setup, site: string) {
   vi.stubEnv('GINKO_LOCAL', '1')
   const dir = await mkdtemp(join(tmpdir(), 'ginko-both-homes-'))
@@ -106,7 +90,7 @@ async function filesSide(site: string, template: string) {
 describe('the same content in both homes gives the same bundle', () => {
   // company holds refs (services: contact, product sheet) and SVG logos (rasterized in the copy).
   it.each(['restaurant', 'company'])('%s: content/ read by the file reader = the same content imported and served by the platform', async (template) => {
-    const site = await siteCopy(template)
+    const site = await siteCopy(template, dirs)
     const files = await filesSide(site, template)
     const platform = await platformSide(await setup(), site)
     for (const locale of files.schema.locales) {

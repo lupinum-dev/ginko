@@ -1,18 +1,26 @@
 // @vitest-environment node
-// `ginko pull` against the platform (spec 5.6, D3): the CLI's real command, GET /pull on the test backend, the files
-// read back by the file reader. (Node: the CLI writes and reads a site folder on disk.)
+// `ginko pull`, `ginko diff` and `ginko push` against the platform (spec 5.6, D3): the CLI's real commands, GET /pull and
+// POST /push on the test backend, the files read back by the file reader. (Node: the CLI writes and reads a site folder
+// on disk, and the platform processes uploaded images with sharp.)
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readdir, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
+import sharp from 'sharp'
+import { serializeSchema, type Schema } from '@lupinum/ginko/internal'
+import { readContent } from '../../../packages/ginko-content/src/read.ts'
+import { loadConfig } from '../../../packages/ginko/src/cli/config.ts'
 import { main } from '../../../packages/ginko/src/cli/index.ts'
 import type { Note } from '../../../packages/ginko/src/cli/note.ts'
+import { createPlatform } from '../../../packages/ginko/src/cli/platform.ts'
+import { release } from '../../../packages/ginko/src/cli/release.ts'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { opId, setup } from './setup'
+import { opId, people, setup } from './setup'
+import { siteCopy } from './sites'
 
 type Setup = Awaited<ReturnType<typeof setup>>
 
@@ -37,6 +45,11 @@ function fetchOf(s: Setup) {
       return bytes ? new Response(bytes) : new Response(null, { status: 404 })
     }
     const { pathname, search } = new URL(input)
+    // The platform processes an upload in a scheduled action: it has run before the CLI asks whether it is ready.
+    if (pathname === '/push/upload' && (init?.method ?? 'GET') === 'GET') {
+      await new Promise((done) => setTimeout(done, 0))
+      await s.t.finishInProgressScheduledFunctions()
+    }
     return s.t.fetch(pathname + search, init)
   }
 }
@@ -49,15 +62,19 @@ async function siteFolder() {
   return root
 }
 
-async function pull(s: Setup, root: string, ...args: string[]) {
-  const key = (await s.as.owner.mutation(api.release.createPushKey, { site: 'restaurant', label: 'Laptop', scopes: ['pull'] })).key
+/** One CLI command in the site folder `root`, with a new key of the owner (pull: scope pull only, as a laptop key may be). */
+async function cli(s: Setup, root: string, argv: string[], site = 'restaurant') {
+  const scopes: ('pull' | 'push')[] = argv[0] === 'pull' ? ['pull'] : ['pull', 'push']
+  const key = (await s.as.owner.mutation(api.release.createPushKey, { site, label: 'Laptop', scopes })).key
   const logs: string[] = []
   const stdout: string[] = []
-  const code = await main(['pull', ...args, '--config', join(root, 'ginko.config.ts')], {
+  const code = await main([...argv, '--config', join(root, 'ginko.config.ts')], {
     env: { GINKO_PLATFORM: PLATFORM, GINKO_KEY: key }, git: async () => '', stdout: (t) => stdout.push(t), log: (l) => logs.push(l), fetch: fetchOf(s),
   })
   return { code, logs, result: JSON.parse(stdout.join('')) as Record<string, unknown> }
 }
+const pull = (s: Setup, root: string, ...args: string[]) => cli(s, root, ['pull', ...args])
+const push = (s: Setup, root: string, ...args: string[]) => cli(s, root, ['push', ...args])
 
 const ls = async (root: string, dir: string) => (await readdir(join(root, dir))).sort()
 const text = (root: string, rel: string) => readFile(join(root, rel), 'utf8')
@@ -192,5 +209,194 @@ describe('ginko pull', () => {
     expect(await text(root, `content/events/${(await ls(root, 'content/events')).find((f) => f.includes(name) && !f.includes('.en.'))!}`)).toContain('title: Weinabend\n')
     expect(logs).toContain(`events/${name}: has unpublished changes in the Studio; the files show the published version. A push refuses it until that is decided.`)
     expect((await noteOf(root)).bricks.events!.entries[name]).toMatchObject({ pending: true })
+  })
+})
+
+/** A small PNG of one colour, as a camera would never make it but the platform processes like any photo. */
+const png = (color: string) => sharp({ create: { width: 8, height: 6, channels: 3, background: color } }).png().toBuffer()
+
+/** The only event of the site: one with an uploaded PNG and a focus point, pulled into `root`. */
+async function eventWithImage(s: Setup, root: string) {
+  const bytes = await png('#a53')
+  const upload = await s.t.run(async (ctx) => {
+    const storageId = await ctx.storage.store(new Blob([bytes], { type: 'image/png' }))
+    return ctx.db.insert('uploads', {
+      site: s.site, uploader: people.owner, storageId, name: 'garten.png', size: bytes.length, mime: 'image/png',
+      width: 8, height: 6, status: 'ready', attempts: 0, focus: { x: 0.25, y: 0.75 }, sha256: createHash('sha256').update(bytes).digest('hex'),
+    })
+  })
+  const made = await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'events', publish: {}, data: {
+    title: { de: 'Gartenfest' }, when: { from: '2026-12-20', to: '2026-12-20' }, description: { de: 'Im Garten.' }, image: { file: upload, alt: { de: 'Der Garten' } },
+  } }) as { entry: Id<'entries'> }
+  await s.t.run(async (ctx) => {
+    for (const e of await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'events')).collect()) if (e._id !== made.entry) await ctx.db.patch(e._id, { deletedAt: Date.now() })
+  })
+  const pulled = await pull(s, root, 'events')
+  expect(pulled.code, pulled.logs.join('\n')).toBe(0)
+  const name = (await row(s, made.entry)).name!
+  return { name, file: (await ls(root, 'content/events')).find((f) => f.includes(name) && !/\.en\./.test(f))! }
+}
+
+const COMMIT = 'a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a1b2c3d4'
+const IMAGE_PATH = /\/[A-Za-z0-9_./-]+\.(?:png|jpe?g|webp|pdf)/g
+
+/**
+ * A new site on the platform for a template whose config names every brick in `studio.bricks`, as an owner moves in:
+ * the site row with no bricks, the owner, and a release of the config (which makes the singles from their defaults).
+ */
+async function studioFor(s: Setup, root: string): Promise<Schema> {
+  const config = await loadConfig(join(root, 'ginko.config.ts'))
+  const schema = serializeSchema(config)
+  await s.t.run(async (ctx) => {
+    const site = await ctx.db.insert('sites', { url: schema.url, previewOrigins: [], schema: { ...schema, bricks: {} }, schemaRev: 1, contentRev: 1, entryCount: 0, bytes: 0, release: null, slug: schema.site, name: schema.name })
+    await ctx.db.insert('memberships', { site, user: people.owner, email: 'wirtin@example.com', role: 'owner' })
+  })
+  const { key } = await s.as.owner.mutation(api.release.createPushKey, { site: schema.site, label: 'CI', scopes: ['release'] })
+  const platform = createPlatform({ url: PLATFORM, key, fetch: fetchOf(s) })
+  await release({ config, commit: COMMIT, platform, branchHead: async () => COMMIT, sleep: async () => undefined, log: () => undefined })
+  return schema
+}
+
+/**
+ * The content of a site folder as the file reader gives it, for comparing two folders: the values (rows without ids),
+ * order, old paths, changes, state, outdated translations, and each image by its bytes with its focus point (a path is
+ * where a file lies, not what it is).
+ */
+async function contentOf(root: string, schema: Schema) {
+  const asFiles: Schema = { ...schema, bricks: Object.fromEntries(Object.entries(schema.bricks).map(([k, b]) => [k, { ...b, source: 'files' as const }])) }
+  const read = await readContent(join(root, 'content'), join(root, 'public'), asFiles, { markdown: 'text', drafts: true, now: new Date('2026-12-01T10:00:00Z') })
+  expect(read.errors.map((e) => `${e.file}: ${e.message}`)).toEqual([])
+  const strip = (value: unknown): unknown => Array.isArray(value) ? value.map(strip)
+    : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([k]) => k !== '_id').map(([k, v]) => [k, strip(v)])) : value
+  const entries = Object.fromEntries(Object.entries(read.entries).map(([brick, list]) => [brick, [...list].sort((a, b) => a.id.localeCompare(b.id)).map((e) => ({
+    id: e.id, data: strip(e.data), order: (schema.bricks[brick] as { order?: string }).order === 'manual' ? e.order : undefined,
+    redirectFrom: e.redirectFrom ?? [], changes: strip(e.changes ?? []), draft: e.draft ?? false, publishAt: e.publishAt ?? null,
+    outdated: Object.entries(e.prints ?? {}).flatMap(([leaf, byLocale]) => Object.entries(byLocale ?? {}).filter(([, p]) => p === 'outdated').map(([l]) => `${leaf}:${l}`)).sort(),
+  }))]))
+  const text = JSON.stringify(entries)
+  const shas = new Map<string, string>()
+  for (const path of new Set(text.match(IMAGE_PATH) ?? [])) {
+    const bytes = await readFile(read.images.get(path) ?? join(root, 'public', path)).catch(() => undefined)
+    if (bytes) shas.set(path, createHash('sha256').update(bytes).digest('hex').slice(0, 12))
+  }
+  const focus = Object.fromEntries([...shas].filter(([path]) => read.files[path]?.focus).map(([path, sha]) => [sha, read.files[path]!.focus]))
+  return { entries: JSON.parse(text.replace(IMAGE_PATH, (path) => shas.get(path) ?? path)) as unknown, focus }
+}
+
+describe('ginko push', () => {
+  // Wrong behaviour caught: a brick cannot move from files into the Studio and back without losing or changing content
+  // (images, refs, order, translations, dated changes, old paths), or a pull right after a push finds something to send.
+  it.each(['restaurant', 'company'])('%s: the files go into a new Studio and a pull gives back the same content', async (template) => {
+    const s = await setup()
+    // Every brick in the Studio (as `studio.bricks` naming them all gives), under a slug of its own beside the seeded site.
+    const root = await siteCopy(template, dirs, (url) => `import site from ${url}\nconst bricks = Object.fromEntries(Object.entries(site.bricks).map(([k, { source: _, ...b }]) => [k, b]))\nexport default { ...site, site: 'moving-${template}', bricks }\n`)
+    const schema = await studioFor(s, root)
+    const sent = await cli(s, root, ['push', '--all', '--yes'], schema.site)
+    expect(sent.code, sent.logs.join('\n')).toBe(0)
+    const again = await cli(s, root, ['push', '--all'], schema.site)
+    expect(again.result, again.logs.join('\n')).toMatchObject({ changed: 0, new: 0, removed: 0, focus: 0 })
+
+    const back = await mkdtemp(join(tmpdir(), 'ginko-pull-'))
+    dirs.push(back)
+    await cp(join(root, 'ginko.config.ts'), join(back, 'ginko.config.ts'))
+    await cp(join(root, 'public'), join(back, 'public'), { recursive: true })
+    const pulled = await cli(s, back, ['pull', '--all'], schema.site)
+    expect(pulled.code, pulled.logs.join('\n')).toBe(0)
+    expect(await contentOf(back, schema)).toEqual(await contentOf(root, schema))
+    const nothing = await cli(s, back, ['diff', '--all'], schema.site)
+    expect(nothing.logs).toEqual(['No differences.'])
+  }, 120_000)
+  // Wrong behaviour caught: a push overwrites what someone changed in the Studio since the pull, or one refusal stops the
+  // other entries; the plan without --yes sends something.
+  it('refuses an entry the Studio changed since the pull, sends the others, and sends nothing without --yes', async () => {
+    const s = await setup()
+    const root = await siteFolder()
+    await pull(s, root, 'menu')
+    const saibling = await nameOf(s, 'menu-saibling')
+    const frittaten = await nameOf(s, 'menu-frittaten')
+    for (const name of [saibling, frittaten]) {
+      const file = (await ls(root, 'content/menu')).find((f) => f.includes(`.${name}.`) && !/\.en\./.test(f))!
+      await writeFile(join(root, 'content/menu', file), (await text(root, `content/menu/${file}`)).replace(/^price: .*$/m, 'price: 99'))
+    }
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: s.entries['menu-frittaten']!, baseRev: 1, fields: { price: { amount: 777 } }, publish: true })
+    const refusal = `menu/${frittaten}: changed in the Studio since your last pull, so your change was not sent. Commit your files, run pull --force and make the change again.`
+    const diff = await cli(s, root, ['diff', 'menu'])
+    expect([diff.code, diff.logs]).toEqual([1, [`change menu/${saibling}: price`, `refused ${refusal}`]])
+    const plan = await push(s, root, 'menu')
+    expect(plan.logs.at(-1)).toBe('Nothing sent. push --yes sends it.')
+    expect((await row(s, s.entries['menu-saibling']!)).data.price).toEqual({ amount: 1350 })
+    const sent = await push(s, root, 'menu', '--yes')
+    expect([sent.code, sent.result.sent, sent.result.refused]).toEqual([1, 1, [refusal]])
+    expect((await row(s, s.entries['menu-saibling']!)).data.price).toEqual({ amount: 9900 })
+    expect((await row(s, s.entries['menu-frittaten']!)).data.price).toEqual({ amount: 777 })
+    // The note has the rev the push made: the sent entry is no change any more.
+    expect((await cli(s, root, ['diff', 'menu'])).logs).toEqual([`refused ${refusal}`])
+  })
+
+  // Wrong behaviour caught: a file deleted by mistake removes content in the Studio, or --remove leaves it there.
+  it('refuses a missing file without --remove; with it, the language or the entry goes in the Studio', async () => {
+    const s = await setup()
+    const root = await siteFolder()
+    await pull(s, root, 'menu')
+    const saibling = await nameOf(s, 'menu-saibling')
+    const frittaten = await nameOf(s, 'menu-frittaten')
+    const files = await ls(root, 'content/menu')
+    const english = files.find((f) => f.includes(`.${saibling}.en.`))!
+    const main = files.find((f) => f.includes(`.${frittaten}.`))!
+    await unlink(join(root, 'content/menu', english))
+    for (const f of files.filter((f) => f.includes(`.${frittaten}.`))) await unlink(join(root, 'content/menu', f))
+    const refused = await push(s, root, 'menu', '--yes')
+    expect([refused.code, refused.result.refused]).toEqual([1, [
+      `content/menu/${english} is missing. Restore the file, or push --remove to remove its language of menu/${saibling} in the Studio.`,
+      `content/menu/${main} is missing. Restore the file, or push --remove to remove menu/${frittaten} in the Studio.`,
+    ]])
+    expect([(await row(s, s.entries['menu-saibling']!)).rev, (await row(s, s.entries['menu-frittaten']!)).deletedAt]).toEqual([1, undefined])
+    const removed = await push(s, root, 'menu', '--yes', '--remove')
+    expect(removed.code, removed.logs.join('\n')).toBe(0)
+    expect((await row(s, s.entries['menu-saibling']!)).data.name).toEqual({ de: 'Gebeizter Saibling' })
+    expect((await row(s, s.entries['menu-frittaten']!)).deletedAt).toEqual(expect.any(Number))
+  })
+
+  // Wrong behaviour caught: a focus point set in a file never reaches the Studio, a value without `focus` clears a point
+  // nobody removed, or an image of a new entry arrives without its point.
+  it('sets a changed focus point, clears one removed from the file, and uploads a new image with its point', async () => {
+    const s = await setup()
+    const root = await siteFolder()
+    const { name, file } = await eventWithImage(s, root)
+    const upload = async (id: string) => (await s.t.run((ctx) => ctx.db.get(id as Id<'uploads'>)))!
+    const edit = async (from: RegExp, to: string) => writeFile(join(root, 'content/events', file), (await text(root, `content/events/${file}`)).replace(from, to))
+    const id = (await noteOf(root)).bricks.events!.uploads['/media/events/garten.png']!.upload
+
+    await edit(/focus: \{ x: 0\.25, y: 0\.75 \}/, 'focus: { x: 0.5, y: 0.4 }')
+    expect((await push(s, root, 'events')).logs).toEqual(['focus public/media/events/garten.png: { x: 0.5, y: 0.4 }', 'Nothing sent. push --yes sends it.'])
+    expect((await push(s, root, 'events', '--yes')).code).toBe(0)
+    expect((await upload(id)).focus).toEqual({ x: 0.5, y: 0.4 })
+    await edit(/\n  focus: .*/, '')
+    expect((await push(s, root, 'events', '--yes')).code).toBe(0)
+    expect((await upload(id)).focus).toBeUndefined()
+    // No point in the file and none in the note: nothing to do.
+    expect((await push(s, root, 'events')).logs).toEqual(['Nothing to send.'])
+
+    await writeFile(join(root, 'public/media/events/hof.png'), await png('#3a7'))
+    const copy = (await text(root, `content/events/${file}`)).replace(/^title: .*$/m, 'title: Hoffest').replace(/^slug: .*$/m, 'slug: hoffest')
+      .replace('/media/events/garten.png', '/media/events/hof.png').replace(/(\n  alt: .*)/, '$1\n  focus: { x: 0.1, y: 0.2 }')
+    await writeFile(join(root, 'content/events', file.replace(name, 'hoffest')), copy)
+    const sent = await push(s, root, 'events', '--yes')
+    expect(sent.code, sent.logs.join('\n')).toBe(0)
+    expect(sent.logs).toContain('uploaded public/media/events/hof.png')
+    const made = (await s.t.run((ctx) => ctx.db.query('entries').withIndex('by_site_brick_name', (q) => q.eq('site', s.site).eq('brick', 'events').eq('name', 'hoffest')).unique()))!
+    const image = (made.data as { image: { file: string } }).image
+    expect([(await upload(image.file)).focus, (await upload(image.file)).status]).toEqual([{ x: 0.1, y: 0.2 }, 'ready'])
+  })
+
+  // Wrong behaviour caught: an SVG goes up although the Studio cannot show it, or the sentence does not say what to do.
+  it('refuses an entry with an SVG image with the sentence that says what to do', async () => {
+    const s = await setup()
+    const root = await siteFolder()
+    const { name, file } = await eventWithImage(s, root)
+    await writeFile(join(root, 'public/logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>')
+    await writeFile(join(root, 'content/events', file), (await text(root, `content/events/${file}`)).replace('/media/events/garten.png', '/logo.svg').replace(/\n  focus: .*/, ''))
+    const refused = await push(s, root, 'events', '--yes')
+    expect([refused.code, refused.result.refused]).toEqual([1, [`events/${name}: logo.svg is an SVG. The Studio takes JPEG, PNG and WebP: convert the file, or keep this brick in the repository.`]])
   })
 })
