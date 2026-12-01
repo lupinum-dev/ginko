@@ -86,8 +86,8 @@ describe('ginko migrate', () => {
     const dry = await migrate(root, '--dry-run')
     expect(dry.lines).toEqual([
       'would remove content/promos/sommer.md (the brick “promos” is removed)',
-      'would rewrite content/dishes/1.suppe.en.md',
-      'would rewrite content/dishes/1.suppe.md',
+      'would rewrite content/dishes/1.suppe.en.md (migrations/2026-12-01-dishes.ts)',
+      'would rewrite content/dishes/1.suppe.md (migrations/2026-12-01-dishes.ts)',
       'Nothing was written (--dry-run).',
     ])
     expect(read(root, 'content/dishes/1.suppe.md')).toBe(SOUP)
@@ -114,6 +114,22 @@ Heiß.
     const again = await migrate(root)
     expect(again.result).toEqual({ ok: true, files: 0, removed: 0 })
     expect(again.lines).toEqual(['Nothing to change: the files already follow ginko.config.ts and migrations/.'])
+  })
+
+  // Wrong behaviour caught: the line of a rewritten file names no migration file, or every file of the run, so the
+  // developer cannot tell which file changed it.
+  it('names on each rewritten file the migration files that changed it', async () => {
+    const root = siteWith({
+      'content/dishes/1.suppe.md': '---\nheadline: Suppe\nnote: alt\n---\n\nHeiß.\n',
+      'content/dishes/2.salat.md': '---\nheadline: Salat\n---\n\nFrisch.\n',
+    }, {
+      '2026-12-01-title.ts': "export default { rename: { 'dishes.headline': 'title' } }\n",
+      '2026-12-02-note.ts': "export default { remove: ['dishes.note'] }\n",
+    })
+    expect((await migrate(root)).lines).toEqual([
+      'rewrote content/dishes/1.suppe.md (migrations/2026-12-01-title.ts, migrations/2026-12-02-note.ts)',
+      'rewrote content/dishes/2.salat.md (migrations/2026-12-01-title.ts)',
+    ])
   })
 
   // Wrong behaviour caught: a removal empties a dated change in the main file and the run drops it, but the translation

@@ -30,8 +30,8 @@ export interface MigrateInput {
   now?: Date
 }
 
-/** What is due: the steps per brick that ginko.config.ts still has, and the bricks it no longer has. */
-export interface MigratePlan { steps: Map<string, MigrationStep[]>; gone: Set<string> }
+/** What is due: the steps per brick that ginko.config.ts still has, the bricks it no longer has, and the file of each step. */
+export interface MigratePlan { steps: Map<string, MigrationStep[]>; gone: Set<string>; fileOf: Map<MigrationStep, string> }
 
 /** The rows and columns of a field: what a three-part removal (`brick.field.name`) names. */
 const innerNames = (field: Field, schema: Schema): string[] =>
@@ -52,7 +52,9 @@ export function duePlan(schema: Schema, descriptors: readonly MigrationDescripto
     return handled.get(brick)!
   }
   const reversed: { brick: string; step: MigrationStep }[] = []
+  const fileOf = new Map<MigrationStep, string>()
   for (const d of [...descriptors].reverse()) {
+    const at = reversed.length
     for (const { from, to } of [...d.rename].reverse()) {
       const [brick, field] = from.split('.') as [string, string]
       if (!schema.bricks[brick] || schema.bricks[brick].fields[field] || !handledOf(brick).has(to)) continue
@@ -76,37 +78,70 @@ export function duePlan(schema: Schema, descriptors: readonly MigrationDescripto
         reversed.push({ brick, step: { kind: 'removeInner', field, name } })
       }
     }
+    for (const { step } of reversed.slice(at)) fileOf.set(step, `migrations/${d.id}.ts`)
   }
   for (const { brick, step } of reversed.reverse()) steps.set(brick, [...(steps.get(brick) ?? []), step])
-  return { steps, gone }
+  return { steps, gone, fileOf }
+}
+
+type Touched = Set<MigrationStep>
+
+/** `stepValues`, one step at a time: each step that changes `values` is added to `touched`. */
+function stepped<V>(steps: readonly MigrationStep[], values: Record<string, V>, touched: Touched): Record<string, V> {
+  let out = values
+  for (const step of steps) {
+    const next = stepValues([step], out)
+    if (JSON.stringify(next) !== JSON.stringify(out)) touched.add(step)
+    out = next
+  }
+  return out
+}
+
+/** `stepPath`, one step at a time: each step that moves or drops `path` is added to `touched`. */
+function steppedPath(steps: readonly MigrationStep[], path: string, touched: Touched): string | undefined {
+  let out: string | undefined = path
+  for (const step of steps) {
+    if (out === undefined) break
+    const next = stepPath([step], out)
+    if (next !== out) touched.add(step)
+    out = next
+  }
+  return out
 }
 
 /**
  * The edit of one file's keys: the fields, each dated change's `set` (a change left with nothing goes, and its place
- * is given to `dropped`) and `$outdated`. A translation file's `$changes` holds names by position: it loses the rows of
- * the places its main file lost (`gone`).
+ * is given to `dropped` with the steps that emptied it) and `$outdated`. A translation file's `$changes` holds names by
+ * position: it loses the rows of the places its main file lost (`gone`). Every step that changes the file is added to
+ * `touched`, so its line can name the migration files.
  */
-function editOf(steps: readonly MigrationStep[], gone: ReadonlySet<number> = new Set(), dropped?: Set<number>) {
+function editOf(steps: readonly MigrationStep[], touched: Touched, gone: ReadonlyMap<number, Touched> = new Map(), dropped?: Map<number, Touched>) {
   return (file: Record<string, unknown>): Record<string, unknown> => {
-    const keys = stepValues(steps, file)
+    const keys = stepped(steps, file, touched)
     if (Array.isArray(keys.$changes)) {
       const changes = keys.$changes.flatMap((change: unknown, i) => {
-        if (gone.has(i)) return []
+        const lost = gone.get(i)
+        if (lost) {
+          for (const step of lost) touched.add(step)
+          return []
+        }
         if (!isObject(change) || !isObject(change.set)) return [change]
-        const set = stepValues(steps, change.set)
+        const own: Touched = new Set()
+        const set = stepped(steps, change.set, own)
+        for (const step of own) touched.add(step)
         if (Object.keys(set).length) return [{ ...change, set }]
-        dropped?.add(i)
+        dropped?.set(i, own)
         return []
       })
       if (changes.length) keys.$changes = changes
       else delete keys.$changes
     }
     if (typeof keys.$outdated === 'string') {
-      const path = stepPath(steps, keys.$outdated)
+      const path = steppedPath(steps, keys.$outdated, touched)
       if (path === undefined) delete keys.$outdated
       else keys.$outdated = path
     } else if (Array.isArray(keys.$outdated)) {
-      const paths = keys.$outdated.flatMap((p: unknown) => (typeof p === 'string' ? (stepPath(steps, p) ?? []) : [p]))
+      const paths = keys.$outdated.flatMap((p: unknown) => (typeof p === 'string' ? (steppedPath(steps, p, touched) ?? []) : [p]))
       if (paths.length) keys.$outdated = paths
       else delete keys.$outdated
     }
@@ -175,11 +210,11 @@ export async function migrateFiles(input: MigrateInput) {
     const isMain = (file: { locale?: string }) => file.locale === undefined || file.locale === main
     // The places of the changes each main file loses, by entry: its translation files lose the same rows of names.
     const entryOf = (file: { rel: string; name: string }) => `${file.rel.slice(0, file.rel.lastIndexOf('/') + 1)}${file.name}`
-    const goneOf = new Map<string, Set<number>>()
+    const goneOf = new Map<string, Map<number, Touched>>()
     for (const file of files.filter((f) => isMain(f) && f.ext !== 'csv' && f.ext !== 'json')) {
-      const dropped = new Set<number>()
+      const dropped = new Map<number, Touched>()
       try {
-        content.rewriteFile({ schema, brick: brickKey, locale: main, file: file.rel, existing: await readFile(join(contentDir, file.rel), 'utf8'), edit: editOf(steps, undefined, dropped) })
+        content.rewriteFile({ schema, brick: brickKey, locale: main, file: file.rel, existing: await readFile(join(contentDir, file.rel), 'utf8'), edit: editOf(steps, new Set(), undefined, dropped) })
       } catch (error) {
         if (!(error instanceof StepClash)) throw error
       }
@@ -195,8 +230,9 @@ export async function migrateFiles(input: MigrateInput) {
         continue
       }
       let next: string | undefined
+      const touched: Touched = new Set()
       try {
-        next = content.rewriteFile({ schema, brick: brickKey, locale: file.locale ?? main, file: file.rel, existing: text, edit: editOf(steps, isMain(file) ? undefined : goneOf.get(entryOf(file))) })
+        next = content.rewriteFile({ schema, brick: brickKey, locale: file.locale ?? main, file: file.rel, existing: text, edit: editOf(steps, touched, isMain(file) ? undefined : goneOf.get(entryOf(file))) })
       } catch (error) {
         if (!(error instanceof StepClash)) throw error
         skip.add(file.rel)
@@ -209,7 +245,7 @@ export async function migrateFiles(input: MigrateInput) {
         lines.push(`removed content/${file.rel} (nothing left in it)`)
       } else {
         ops.push({ kind: 'write', rel: file.rel, text: next })
-        lines.push(`rewrote content/${file.rel}`)
+        lines.push(`rewrote content/${file.rel} (${[...new Set(steps.filter((s) => touched.has(s)).map((s) => plan.fileOf.get(s)!))].join(', ')})`)
       }
     }
   }
