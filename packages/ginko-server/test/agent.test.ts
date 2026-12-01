@@ -432,6 +432,10 @@ describe('agent door: tool catalog', () => {
     expect(renamed.data.entry).toBe('events/erntedankfest')
     const old = await call(s, key, 'ginko_write', { brick: 'events', entry: 'events/erntedank', fields: { description: 'Mit Tanz.' } })
     expect(old).toMatchObject({ isError: true, text: 'No entry `events/erntedank`. The id of a draft follows its title until it is first published; search for it.' })
+    // Wrong behaviour caught (S3 walkthrough): a write to a draft answers "Live on the website", so the assistant tells
+    // the person the entry shows while it stays a draft.
+    const written = await call(s, key, 'ginko_write', { brick: 'events', entry: 'events/erntedankfest', fields: { description: 'Mit Tanz.' } })
+    expect(written.text).toMatch(/^Done: .*\. The entry is a draft and not on the website; the person publishes it in the platform\. To undo: ginko_undo with change /)
     expect((await call(s, key, 'ginko_search', { query: 'Erntedankfest', brick: 'events' })).data).toEqual([expect.objectContaining({ entry: 'events/erntedankfest', status: 'draft' })])
   })
 

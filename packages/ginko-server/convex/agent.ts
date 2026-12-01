@@ -551,6 +551,11 @@ const liveText = () => 'Live on the website in about a minute.'
  */
 function savedAs(result: Json, label: string, draft = false, today?: string): { text: string; result: Json } {
   if (proposed(result)) return { text: PROPOSED, result }
+  // A save of a draft keeps it a draft (no day and no unpublished changes apply to one): it is not on the website.
+  const done = result as { change?: string; pending?: boolean; from?: string }
+  if (draft && done.change && done.from === undefined && done.pending === undefined) {
+    return { text: `Done: ${label}. The entry is a draft and not on the website; the person publishes it in the platform.${lacksText(result)} To undo: ginko_undo with change ${done.change}.`, result }
+  }
   if (draft) {
     const saved = savedAs(result, label, false, today)
     return { ...saved, text: `${saved.text}${lacksText(result)}` }
