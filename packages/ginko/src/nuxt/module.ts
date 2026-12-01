@@ -192,6 +192,9 @@ export default defineNuxtModule<SiteInput>({
     // Preview hosts are not indexable for the Nuxt SEO modules either; a no-op without nuxt-site-config.
     const siteConfigPlugin = resolve(`./runtime/server/site-config.${runtimeExt}`)
     addNitroPlugin({ nitro2: siteConfigPlugin, nitro3: siteConfigPlugin })
+    // A preload link for the Latin file of each web font in the page's head; a no-op on a page without one.
+    const fontPreload = resolve(`./runtime/server/font-preload.${runtimeExt}`)
+    addNitroPlugin({ nitro2: fontPreload, nitro3: fontPreload })
     // Decided when every module is installed, also those another module brings (nuxt-ai-ready brings @nuxtjs/sitemap).
     nuxt.hook('modules:done', () => {
       // robots.txt: the site's own public/robots.txt or @nuxtjs/robots wins. Preview hosts get Disallow (robots.ts) and X-Robots-Tag (headers.ts).
