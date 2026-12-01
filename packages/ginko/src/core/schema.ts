@@ -356,7 +356,9 @@ export function migrationDescriptors(migrations: Readonly<Record<string, Migrati
       rename: Object.entries(m.rename ?? {}).map(([from, to]) => ({ from, to })),
       remove: [...(m.remove ?? [])],
       fill: Object.entries(m.fill ?? {}).map(([path, compute]) => {
-        const [brick = '', field = ''] = path.split('.')
+        // A deeper path keeps its rest in `field`, so checkSchema refuses it instead of filling the whole field.
+        const [brick = '', ...rest] = path.split('.')
+        const field = rest.join('.')
         // A fill that is no function gets no fingerprint; checkSchema names it.
         return { brick, field, fingerprint: typeof compute === 'function' ? migrationFingerprint(brick, field, compute) : '' }
       }),
@@ -690,7 +692,7 @@ function migrationProblems(migrations: unknown): ModelProblem[] {
     for (const { brick, field, fingerprint } of m.fill) {
       const path = `${brick}.${field}`
       if (!BRICK_NAME.test(brick) || !FIELD_NAME.test(field)) {
-        problems.push(mp('invalidShape', `${at}: fill “${path}”: write \`brick.field\`.`))
+        problems.push(mp('invalidShape', `${at}: fill “${path}”: write \`brick.field\`. A fill writes a root field, not a row or a column of a list.`))
         continue
       }
       once(path)
