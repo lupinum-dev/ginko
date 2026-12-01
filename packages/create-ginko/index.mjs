@@ -9,6 +9,7 @@
 import { randomBytes } from 'node:crypto'
 import { cpSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
+import { agentsText } from './agents.mjs'
 import { supportsNode } from './node-version.mjs'
 import { pruneLocales, shiftDates, weeksShift } from './template-files.mjs'
 
@@ -196,6 +197,14 @@ else {
     writeJson(path, pkg)
   }
 }
+
+writeFileSync(join(dir, 'AGENTS.md'), agentsText({
+  site,
+  pm,
+  features: existsSync(join(dir, 'ginko.features.json')),
+  platform: Boolean(template && manifest.platform),
+  i18n: existsSync(join(dir, 'i18n')),
+}))
 
 // The share cards (nuxt-og-image) sign their URLs with this secret; `nuxt dev` and `nuxt preview` read .env.
 writeFileSync(join(dir, '.env'), `# Signs the share card URLs. Set the same variable where the site runs.\nNUXT_APP_SECRET=${randomBytes(32).toString('hex')}\n`)

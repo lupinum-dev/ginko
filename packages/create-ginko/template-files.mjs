@@ -30,7 +30,8 @@ export function manifestOf(site) {
     const fields = Object.entries(brick.fields).filter(([, field]) => field.type === 'date' || field.type === 'daterange').map(([name]) => name)
     if (fields.length) shift[key] = fields
   }
-  return { locales: [...site.locales], shift }
+  // A platform site: an owner edits a brick in the Studio (AGENTS.md then names pull, diff, push and release).
+  return { locales: [...site.locales], shift, platform: (site.studio?.bricks?.length ?? 0) > 0 }
 }
 
 const day = 24 * 60 * 60 * 1000

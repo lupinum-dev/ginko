@@ -208,6 +208,22 @@ describe('create-ginko --template', () => {
     for (const feature of Object.keys(note)) expect(updateFeature({ ...input, name: feature, merged: false }), feature).toMatchObject({ nothingToDo: true })
   })
 
+  // Wrong behaviour caught: an agent in a new site is told about commands the site cannot run (add without the design
+  // base, pull without a Studio brick), or is not told about the ones it can.
+  it.each([
+    ['agents-plain', [], { add: false, pull: false }],
+    ['agents-starter', ['--template', 'starter'], { add: true, pull: false }],
+    // No template names a brick in studio.bricks today, so none is a platform site (manifestOf's test covers the flag).
+    ['agents-restaurant', ['--template', 'restaurant'], { add: true, pull: false }],
+  ] as const)('%s gets an AGENTS.md with the commands it can run', (name, args, has) => {
+    expect(run(name, ...args).status).toBe(0)
+    const agents = read(name, 'AGENTS.md')
+    expect(agents).toContain('`node_modules/@lupinum/ginko/guide/index.md`')
+    expect(agents).toContain('`npx ginko check`')
+    expect(agents.includes('`npx ginko add <feature>`')).toBe(has.add)
+    expect(agents.includes('`npx ginko pull <brick>`')).toBe(has.pull)
+  })
+
   // Wrong behaviour caught: the README of a copy with other languages still describes the template's languages and
   // file names (`about.de.md` for a site whose German files have no code) and says nothing about it.
   it('says at the top of the README which languages the copy has', () => {

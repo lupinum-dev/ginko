@@ -59,8 +59,9 @@ Commands:
                      site file where a feature file goes is never overwritten (nothing is written, exit 1). Without a
                      name, the features. --dry-run lists what it would write.
   remove [<feature>] [--dry-run]
-                     Take a feature out: the files and config lines of the note that did not change since add. What
-                     changed is kept and listed (exit 1). Without a name, the features of the note.
+                     Take a feature out: the files and config lines of the note that did not change since add. A file
+                     that changed is kept and listed: it is the site's own now. A config line that changed is listed
+                     for you to remove (exit 1). Without a name, the features of the note.
   update [<feature>] [--merged]
                      Show what changed in a feature since it was added: per file the change of the feature, and what
                      you changed too. Writes nothing. --merged notes the installed version as merged, so update compares
