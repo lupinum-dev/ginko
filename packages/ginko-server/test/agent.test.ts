@@ -142,14 +142,23 @@ describe('agent door', () => {
     expect(listed.page[0]).toMatchObject({ who: { self: true }, agent: 'Claude Code' })
   })
 
-  // Wrong behaviour caught: the door offers "Heute geschlossen", a task with an end, which the door does not take
-  // (checkpoint 5): the assistant would write a closure that never ends, or fail on the days.
-  it('does not offer "Heute geschlossen" or the other tasks with an end', async () => {
+  // Wrong behaviour caught: a task with an end is offered without its days (the assistant writes a closure that never
+  // ends), a today-only task asks a day it must not choose, a period task lacks the day of its week, or a dated task
+  // offers `publish`, which its save refuses.
+  it('offers the tasks with an end with both days required, today-only tasks without a day, and period tasks with a day', async () => {
     const s = await setup()
-    const key = await keyOf(s, 'owner')
-    const names = ((await rpc(s, key, 'tools/list')).body.result.tools as { name: string }[]).map((t) => t.name)
-    expect(names.filter((n) => ['task_hours_closedToday', 'task_hours_closure', 'task_hours_season', 'task_menu_soldOut', 'task_menu_season'].includes(n))).toEqual([])
-    expect(names).toContain('task_hours_newHours')
+    const tools = (await rpc(s, await keyOf(s, 'owner'), 'tools/list')).body.result.tools as { name: string; inputSchema: { properties: Record<string, unknown>; required: string[] } }[]
+    const input = (name: string) => {
+      const tool = tools.find((t) => t.name === name)!
+      const days = ['from', 'until', 'yearly', 'name', 'day', 'publish']
+      return { days: Object.keys(tool.inputSchema.properties).filter((k) => days.includes(k)).sort(), required: tool.inputSchema.required.filter((k) => days.includes(k)).sort() }
+    }
+    expect(input('task_hours_closure')).toEqual({ days: expect.arrayContaining(['from', 'until']), required: ['from', 'until'] })
+    expect(input('task_hours_closure').days).not.toContain('publish')
+    expect(input('task_menu_season')).toEqual({ days: ['from', 'name', 'until', 'yearly'], required: ['from', 'until'] })
+    expect(input('task_menu_soldOut')).toEqual({ days: [], required: [] })
+    expect(input('task_lunch_nextWeek')).toEqual({ days: ['day'], required: ['day'] })
+    expect(input('task_hours_newHours').days).toContain('publish')
   })
 
   // Wrong behaviour caught: an assistant sends only the day it changed ({ mo: … }), and the lunch week is stored without
@@ -932,9 +941,8 @@ describe('sites.create: site settings', () => {
   })
 })
 
-// Round L1: a task with an end (`when.until`) lies over the entry for its days only. The door cannot ask the days yet
-// (checkpoint 5), so it offers no such task. Wrong behaviour caught: an assistant calls it without days and writes its
-// values into the entry for good.
+// A task with an end (`when.until`) lies over the entry for its days only (round L1); through the door it goes through
+// the same save as the Studio's sheet, with both days, or with today for a today-only task (S3 b).
 describe('a task with an end through the door', () => {
   async function withTaskWithEnd() {
     const s = await setup()
@@ -949,18 +957,56 @@ describe('a task with an end through the door', () => {
     return s
   }
 
-  it('is not offered as a tool', async () => {
-    const s = await withTaskWithEnd()
-    const listed = await names(s, await keyOf(s, 'owner'))
-    expect([listed.includes('task_menu_offer'), listed.includes('task_menu_offToday'), listed.includes('task_menu_price')]).toEqual([false, false, true])
-  })
+  const datedOf = (s: Setup, entry: Id<'entries'>) => s.t.run((ctx) => ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', entry)).collect())
 
-  it('cannot be called; the entry stays', async () => {
+  // Wrong behaviour caught: the door writes the offer's price into the entry for good, or takes one day without the
+  // other, so the offer never ends.
+  it('takes both days, refuses one alone, and leaves the entry\'s own values as they are', async () => {
     const s = await withTaskWithEnd()
+    const key = await keyOf(s, 'owner')
     const entry = s.entries['menu-saibling']!
     const before = (await entryRow(s, entry))!.data
-    const answer = await call(s, await keyOf(s, 'owner'), 'task_menu_offer', { entry: ID['menu-saibling'], price: 9.9, publish: true })
-    expect(answer.isError).toBe(true)
+    const alone = await call(s, key, 'task_menu_offer', { entry: ID['menu-saibling'], price: 9.9, from: '2026-10-10' })
+    expect(alone).toMatchObject({ isError: true, text: expect.stringContaining('Give the first and the last day.') })
+    expect(await datedOf(s, entry)).toEqual([])
+
+    const done = await call(s, key, 'task_menu_offer', { entry: ID['menu-saibling'], price: 9.9, from: '2026-10-10', until: '2026-10-10' })
+    expect(done.isError).toBe(false)
+    expect(done.text).toContain('on 2026-10-10. After that the entry has its normal values again.')
+    expect((await datedOf(s, entry)).map((r) => [r.from, r.until, Object.keys(r.fields as object)])).toEqual([['2026-10-10', '2026-10-10', ['price']]])
     expect((await entryRow(s, entry))!.data).toEqual(before)
+  })
+
+  // Wrong behaviour caught: the today-only press needs a day from the assistant, which could pick another one, or it
+  // fails because the task asks no field (it only sets `onMenu: false`).
+  it('a today-only task takes no day: the door gives today, and the answer says it holds now', async () => {
+    const s = await withTaskWithEnd()
+    const entry = s.entries['menu-saibling']!
+    const done = await call(s, await keyOf(s, 'owner'), 'task_menu_offToday', { entry: ID['menu-saibling'] })
+    expect(done.isError).toBe(false)
+    expect(done.text).toContain('on 2026-10-08. Live on the website in about a minute.')
+    expect((await datedOf(s, entry)).map((r) => [r.from, r.until, r.fields])).toEqual([['2026-10-08', '2026-10-08', { onMenu: false }]])
+  })
+})
+
+// A period task (`repeats`) through the door: the same press as the Studio's sheet; the assistant names the week by a
+// day inside it (S3 b).
+describe('a period task through the door', () => {
+  // Wrong behaviour caught: the door writes the week of today (or of the day given) when the task writes another one,
+  // or does not say which week it wrote.
+  it('writes the week of the day it is given, names that week, and refuses a day outside it', async () => {
+    const s = await setup()
+    const key = await keyOf(s, 'owner')
+    const week = s.entries['week-2026-10-12']!
+    const before = (await entryRow(s, week))!
+    const outside = await call(s, key, 'task_lunch_nextWeek', { day: '2026-10-20', note: 'Mit Suppe' })
+    expect(outside).toMatchObject({ isError: true, text: expect.stringContaining('This task writes the week from') })
+    expect((await entryRow(s, week))!.rev).toBe(before.rev)
+
+    const done = await call(s, key, 'task_lunch_nextWeek', { day: '2026-10-14', note: 'Mit Suppe' })
+    expect(done.isError).toBe(false)
+    expect(done.text).toContain('the week from 2026-10-12 to 2026-10-18.')
+    expect(done.data.period).toEqual({ from: '2026-10-12', until: '2026-10-18' })
+    expect(((await entryRow(s, week))!.data as { note?: unknown }).note).toEqual({ de: 'Mit Suppe' })
   })
 })

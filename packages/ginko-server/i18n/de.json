@@ -222,6 +222,7 @@
     "periodEntryRemoved": "Der Eintrag dieser Woche wurde inzwischen entfernt. Trage die Woche neu ein, falls sie noch fehlt.",
     "periodOffline": "{named, select, yes {{who} hat diese Woche offline genommen.} other {Diese Woche wurde offline genommen.}}",
     "periodTurned": "Die Woche hat gewechselt. Diese Eingaben waren für eine andere Woche; öffne die Aufgabe neu.",
+    "periodDayOutside": "Diese Aufgabe schreibt die Woche vom {from, date, ::MMMd} bis {until, date, ::MMMd}. Gib einen Tag in dieser Woche an.",
     "ownForShape": "Nenne entweder einen Eintrag oder eine Aufgabe mit dem ersten Tag ihres Zeitraums.",
     "periodStartFixed": "Der erste Tag der Woche eines Eintrags bleibt fest. Lege für eine andere Woche einen neuen Eintrag an.",
     "importPeriodTaken": "Für die Woche vom {from, date, ::MMMd} bis {until, date, ::MMMd} hat der Import zwei Einträge ({first} und {second}).",

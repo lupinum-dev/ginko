@@ -12,19 +12,15 @@ export const SEARCH_MAX = 20
 /** The states `ginko_proposals` lists and filters by: its text, its input and its check use this one list. */
 export const PROPOSAL_STATUS = ['open', 'applied', 'rejected', 'stale', 'withdrawn'] as const
 
-export interface TaskTool { name: string; brick: string; task: Exclude<Task, { kind: 'period' }>; ref: string }
+export interface TaskTool { name: string; brick: string; task: Task; ref: string }
 
-/**
- * The tasks a person may run, as tool names. Admins and owners get every task; staff the tasks their role holds (SPEC 2.7). A period
- * task (`repeats`, slice 5) is left out: the agent door for it comes with checkpoint 5.
- */
+/** The tasks a person may run, as tool names. Admins and owners get every task; staff the tasks their role holds (SPEC 2.7). */
 export function taskTools(actor: Actor): TaskTool[] {
   const schema = actor.site.schema as Schema
   const out: TaskTool[] = []
   for (const [brick, def] of Object.entries(schema.bricks)) {
     if (def.retired) continue
     for (const task of def.tasks ?? []) {
-      if (task.kind === 'period') continue
       const ref = `${brick}.${task.id}`
       if (actor.role === 'staff' && !actor.held.includes(ref)) continue
       out.push({ name: `task_${brick}_${task.id}`, brick, task, ref })
@@ -33,22 +29,48 @@ export function taskTools(actor: Actor): TaskTool[] {
   return out
 }
 
-/**
- * The task tools the agent door offers and runs: a task with an end (`when.until`) is left out, because the door cannot
- * ask its days yet (checkpoint 5) and a save through it needs both days.
- */
-export const doorTools = (actor: Actor): TaskTool[] => taskTools(actor).filter((t) => !taskShape(t.task).ends)
-
 /** In every tool that makes an entry: an assistant asked to "add" what exists as a draft must not make a second one (S3). */
 const READ_FIRST = 'Read the brick first (ginko_read): an entry with this title may already exist as a draft. Change that one, do not make a second.'
 
 /** The tool description of a task: the labels are the site's own words (main language), the rest is for the model. */
 export function describeTask(brick: Brick, task: Task, main: string): string {
+  const shape = taskShape(task)
   const what = task.kind === 'create' ? `Creates a new entry. ${READ_FIRST}`
     : task.kind === 'remove' ? 'Removes an entry; its id has the form <brick>/<name> (e.g. events/summer-party) and is in ginko_read.'
+    : task.kind === 'period' ? `Writes the entry of ${task.period === 'current' ? 'the running' : 'the next'} week (one entry per week) and puts it on the website at once. Give day: any day inside that week. Fields you leave out stay as they are.`
     : 'pick' in task && task.pick ? 'Changes an entry; its id has the form <brick>/<name> (e.g. events/summer-party) and is in ginko_read. Fields you leave out stay as they are.'
     : 'Changes the brick. Fields you leave out stay as they are.'
-  return `${labelOf(task.label, main, main)} (${labelOf(brick.label, main, main)}). ${what}`
+  const when = shape.time === 'today' ? ' The values hold for today only and end by themselves; the entry keeps its normal values.'
+    : shape.ends ? ' The values hold from the first to the last day you give and end by themselves; the entry keeps its normal values. Both days are needed. For one day, give the same day twice.'
+    : ''
+  return `${labelOf(task.label, main, main)} (${labelOf(brick.label, main, main)}). ${what}${when}`
+}
+
+/** A day of a task with an end (`from`, `until`) or of a period task (`day`). */
+const day = (description: string) => ({ type: 'string', format: 'date', description }) as const
+
+/**
+ * The day inputs of a task tool, beside its fields: a planned change (`from`, optional); a task with both days asked
+ * (`from` and `until`, required; `yearly` and `name` only when the task asks them); a period task (`day`, required). A
+ * today-only task has none: the door gives today for both days. The listing and the call check read this one place.
+ */
+export function taskDays(task: Task): { properties: Record<string, Json>; required: string[] } {
+  const shape = taskShape(task)
+  if (shape.time === 'period') return { properties: { day: day('Any day (YYYY-MM-DD) inside the week you mean. The answer names the week it wrote.') }, required: ['day'] }
+  if (shape.time === 'days' && shape.ends) {
+    return {
+      properties: {
+        from: day('The first day (YYYY-MM-DD) the values hold: today or later.'),
+        until: day('The last day (YYYY-MM-DD) the values hold; the day after, the entry has its normal values again.'),
+        ...(shape.yearly ? { yearly: { type: 'boolean', description: 'true: the values come back every year on the same days.' } } : {}),
+        ...(shape.name ? { name: { type: 'string', minLength: 1, maxLength: 60, description: 'A name for these days, e.g. "Summer break". 1 to 60 characters, not translated.' } } : {}),
+      },
+      required: ['from', 'until'],
+    }
+  }
+  if (shape.time === 'days') return { properties: { from: FROM }, required: [] }
+  if (shape.time === 'today' && shape.name) return { properties: { name: { type: 'string', minLength: 1, maxLength: 60, description: 'A name for today, e.g. the reason. 1 to 60 characters, not translated.' } }, required: [] }
+  return { properties: {}, required: [] }
 }
 
 /**
@@ -130,15 +152,15 @@ export function fixedTools(actor: Actor): ToolDef[] {
     {
       name: 'ginko_overview',
       description: 'Overview: the website, its languages, its bricks (content areas) and the tasks you may run. Also says whether your changes wait for approval before they go live. '
-        + '"waiting" counts what waits: requests (changes that wait for approval: your own, and for an owner or admin also the ones they decide; ginko_proposals lists your own) and unpublished (entries with saved changes the website does not show yet). "more" names a count that stopped at 50.',
+        + '"waiting" counts what waits: requests (changes that wait for approval: your own, and for an owner or admin also those of others that they can decide; ginko_proposals lists your own) and unpublished (entries with saved changes the website does not show yet). "more" names a count that stopped at 50.',
       inputSchema: object({}),
       annotations: READS,
     },
     {
       name: 'ginko_read',
       description: 'Reads a brick: every entry as the website shows it, drafts and entries that ended (their end date passed) too. Each entry of a collection carries its id, <brick>/<name>. '
-        + 'Each entry has a status: online, draft or ended. "waiting" lists what waits for it: planned (goes online at that time), unpublished (saved changes the website does not show yet; the values here are the published ones), request (waits for approval), change (new values from a day), stopped (a plan or change that did not go online), ends (leaves the website after that day). '
-        + 'A draft has no address yet; its "notes" say what it still lacks before it can go online. Read the brick first: an entry with this title may already exist as a draft. Change that one, do not make a second. '
+        + 'Each entry has a status: online, draft or ended. "waiting" lists what will change the entry: planned (goes online at that time), unpublished (saved changes the website does not show yet; the values here are the published ones), request (waits for approval), change (new values from a day), stopped (a plan or change that did not go online), ends (leaves the website after that day). '
+        + 'A draft has no address yet; its "notes" say what it still lacks before it can go online. Before you make an entry, look here for a draft with the same title. Change that one, do not make a second. '
         + 'For another language, "fallback" lists the texts shown in the main language because their translation is missing; "stale" lists outdated translations, which the website still shows until they are translated again or confirmed. '
         + 'By default, an entry with its own page is left out of a language until its required texts are translated there; read the main language to find it.',
       inputSchema: object({ brick: { type: 'string', description: 'Key of the brick (from ginko_overview)' }, locale: { type: 'string', description: `Language; default is the main language (${main})` } }, ['brick']),

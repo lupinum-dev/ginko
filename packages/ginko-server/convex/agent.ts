@@ -2,7 +2,10 @@
 // A key acts as its person with their role and held tasks at call time. Every write runs through the
 // same operations as the platform (`saveAs`, `createAs`, ...), so rights, checks and history are one.
 import type { Fields, Json } from '@lupinum/ginko'
-import { labelOf as labelIn, checkLinks, coreMessage, remapEntryRefs, fieldsInputSchema, fromToolInput, isSafeHref, isTranslatable, sha256, taskInputSchema, taskShape, validate, withPublishedOn, type JsonSchemaObject, type Schema } from '@lupinum/ginko/internal'
+import { labelOf as labelIn, checkLinks, coreMessage, remapEntryRefs, fieldsInputSchema, fromToolInput, isDate, isSafeHref, isTranslatable, sha256, taskInputSchema, taskShape, todayIn, validate, withPublishedOn, type JsonSchemaObject, type Schema } from '@lupinum/ginko/internal'
+import { taskSet } from './lib/dated'
+import { savePeriodAs } from './lib/entries/period'
+import { periodFields, periodOfTask, periodParams, periodStartOf, periodTaskOf } from './lib/periods'
 import { lookupsFor } from './lib/write'
 import { ConvexError, v } from 'convex/values'
 import { components } from './_generated/api'
@@ -19,7 +22,7 @@ import { usageAs } from './files'
 import { ownAs } from './proposals'
 import { actorFor, entryByBundleId, entryOf, fail, idempotent, memberOf, type Actor } from './lib/access'
 import { searchEntries as searchAll, searchTexts } from './lib/search'
-import { builderTools, BUILDER_TOOLS, DRY_RUN, FROM, IMPORT_MAX, isBuilder, suggest, fixedTools, HISTORY_MAX, PROPOSE, PUBLISH, REQUEST_ID, SEARCH_MAX, linksIn, taskFor, taskHints, doorTools, describeTask, draftBricks, PROPOSAL_STATUS, type TaskTool, type ToolDef } from './lib/agentTools'
+import { builderTools, BUILDER_TOOLS, DRY_RUN, IMPORT_MAX, isBuilder, suggest, fixedTools, HISTORY_MAX, PROPOSE, PUBLISH, REQUEST_ID, SEARCH_MAX, linksIn, taskFor, taskHints, taskTools, taskDays, describeTask, draftBricks, PROPOSAL_STATUS, type TaskTool, type ToolDef } from './lib/agentTools'
 import { bundleIdOf, refIdsIn, type Data } from './lib/content'
 import { statusesOf } from './lib/doorStatus'
 import { leafStatus } from './lib/translation'
@@ -145,6 +148,13 @@ async function prefillOf(ctx: QueryCtx, actor: Actor, tool: TaskTool, entry?: Id
 
 async function inputSchemaOf(ctx: QueryCtx, actor: Actor, tool: TaskTool): Promise<JsonSchemaObject> {
   const schema = actor.site.schema as Schema
+  const brick = schema.bricks[tool.brick]!
+  // A period task writes its fields on the week's entry; the week gives the start (`day`, `taskDays`).
+  if (tool.task.kind === 'period') {
+    const { repeats } = periodTaskOf(schema, tool.ref)
+    const fields = Object.fromEntries(periodFields(brick, repeats, tool.task).map((key) => [key, brick.fields[key]!]))
+    return { ...fieldsInputSchema(fields, { mainLocale: schema.locales[0]!, currency: schema.currency, week: schema.week }), required: [] }
+  }
   // An edit of a single offers what it would write there now; a picked entry is known only at the call.
   const single = tool.task.kind === 'edit' ? await singleOf(ctx, actor, tool.brick) : undefined
   const prefill = await mappedRefs(ctx, actor, schema.bricks[tool.brick]!.fields, await prefillOf(ctx, actor, tool, single?._id), false)
@@ -158,11 +168,12 @@ export const tools = internalQuery({
     const actor = await actorOrFail(ctx, key)
     const schema = actor.site.schema as Schema
     const out: ToolDef[] = [...fixedTools(actor), ...builderTools(actor)]
-    for (const tool of doorTools(actor)) {
+    for (const tool of taskTools(actor)) {
       const input = await inputSchemaOf(ctx, actor, tool)
+      const days = taskDays(tool.task)
       out.push({
         name: tool.name, description: describeTask(schema.bricks[tool.brick]!, tool.task, schema.locales[0]!),
-        inputSchema: { ...input, properties: { ...input.properties, ...(tool.task.kind === 'remove' ? {} : { publish: PUBLISH }), ...(datesTask(tool) ? { from: FROM } : {}), propose: PROPOSE, request_id: REQUEST_ID } } as unknown as Json, annotations: taskHints(tool.task),
+        inputSchema: { ...input, properties: { ...input.properties, ...(offersPublish(tool) ? { publish: PUBLISH } : {}), ...days.properties, propose: PROPOSE, request_id: REQUEST_ID }, required: [...input.required, ...days.required] } as unknown as Json, annotations: taskHints(tool.task),
       })
     }
     return out
@@ -175,7 +186,7 @@ export const overview = internalQuery({
   handler: async (ctx, { key }) => {
     const actor = await actorOrFail(ctx, key)
     const schema = actor.site.schema as Schema
-    const allowed = doorTools(actor)
+    const allowed = taskTools(actor)
     const review = effectiveReview(await ctx.db.get(key), actor.site)
     // Values the site keeps in one place; texts quote them (`:fact{name="…"}`) instead of copying them.
     const facts = (await factsOf(ctx, actor.site)).map((fact) => ({
@@ -515,8 +526,15 @@ export const stale = internalQuery({
   },
 })
 
-/** A task tool whose form asks from which day its values hold (`when: { from: 'ask' }`, D123). */
-const datesTask = (tool: TaskTool) => taskShape(tool.task).time === 'days'
+/**
+ * Whether a task tool takes `publish`: a create or edit task whose save can go online at once. Not a remove; not a
+ * period task, whose press always goes online; not a task with an end or for today only, whose values are a dated
+ * change that is never published by hand (D125).
+ */
+const offersPublish = (tool: TaskTool) => {
+  const shape = taskShape(tool.task)
+  return tool.task.kind !== 'remove' && shape.time !== 'period' && !shape.ends
+}
 
 /** `from` of a write tool: absent or a day; the operation checks the day itself. */
 function fromArg(value: Json | undefined): string | undefined {
@@ -531,13 +549,19 @@ const liveText = () => 'Live on the website in about a minute.'
  * The sentence for the person after a save-like write: proposed, unchanged, or done with the change to undo. `draft`: the
  * entry is a draft, so the sentence names what it still lacks (`lacksText`).
  */
-function savedAs(result: Json, label: string, draft = false): { text: string; result: Json } {
+function savedAs(result: Json, label: string, draft = false, today?: string): { text: string; result: Json } {
   if (proposed(result)) return { text: PROPOSED, result }
   if (draft) {
-    const saved = savedAs(result, label)
+    const saved = savedAs(result, label, false, today)
     return { ...saved, text: `${saved.text}${lacksText(result)}` }
   }
-  const { change, pending, from, dated } = result as { change?: string; pending?: boolean; from?: string; dated?: string | null }
+  const { change, pending, from, until, dated } = result as { change?: string; pending?: boolean; from?: string; until?: string; dated?: string | null }
+  // A change with an end lies over the entry for its days only.
+  if (from !== undefined && until !== undefined && change && dated !== null) {
+    const when = from === until ? `on ${from}` : `from ${from} to ${until}`
+    const shows = today !== undefined && from <= today ? `${liveText()} ` : ''
+    return { text: `Done: ${label} ${when}. ${shows}After that the entry has its normal values again. The person can change or cancel it in the platform.`, result }
+  }
   // A dated change (D125): nothing changes on the website before its day. Values the entry has on that day anyway
   // take the change of that day away (`dated: null`).
   if (from !== undefined && change && dated === null) return { text: `Removed the planned change from ${from}: ${label} has these values on that day anyway, so nothing waits for that day any more.`, result }
@@ -618,15 +642,20 @@ async function callOnce(ctx: MutationCtx, person: Actor, name: string, args: Rec
 async function taskThroughDoor(ctx: MutationCtx, actor: Actor, name: string, input: Record<string, Json>, opId: string): Promise<{ text: string; result: Json }> {
   const schema = actor.site.schema as Schema
   const site = actor.site.slug
-  const tool = doorTools(actor).find((t) => t.name === name)
+  const tool = taskTools(actor).find((t) => t.name === name)
   if (!tool) fail('FORBIDDEN', 'errors.toolNotFoundOrNotYours', { name })
   const brick = schema.bricks[tool.brick]!
   const offered = await inputSchemaOf(ctx, actor, tool)
-  const unknown = Object.keys(input).filter((k) => !Object.hasOwn(offered.properties, k) && !(k === 'publish' && tool.task.kind !== 'remove') && !(k === 'from' && datesTask(tool)))
+  const days = taskDays(tool.task)
+  const unknown = Object.keys(input).filter((k) => !Object.hasOwn(offered.properties, k) && !(k === 'publish' && offersPublish(tool)) && !Object.hasOwn(days.properties, k))
   if (unknown.length) fail('INVALID', 'errors.unknownOption', { unknown: unknown.join(', ') })
-  const { entry: picked, confirm, publish: rawPublish, from: rawFrom, ...values } = input
-  const from = fromArg(rawFrom)
+  if (tool.task.kind === 'period') return periodThroughDoor(ctx, actor, tool, input, opId)
+  // The day inputs are only those the task offers: a brick may have a field called `name`.
+  const dayKeys = Object.keys(days.properties)
+  const { entry: picked, confirm, publish: rawPublish, ...rest } = input
+  const values = Object.fromEntries(Object.entries(rest).filter(([k]) => !dayKeys.includes(k)))
   const publish = publishArg(rawPublish)
+  const dated = datedArgs(schema, tool, rest)
   const main = schema.locales[0]!
   // Prefilled values count when the assistant leaves a field out: the tool offers them as defaults.
   if (tool.task.kind === 'create') {
@@ -661,10 +690,77 @@ async function taskThroughDoor(ctx: MutationCtx, actor: Actor, name: string, inp
     ...Object.fromEntries(Object.entries(prefill).filter(([k]) => taskFields.includes(k))),
     ...await mappedRefs(ctx, actor, brick.fields, fromToolInput(Object.fromEntries(taskFields.map((f) => [f, brick.fields[f]!])), values, { mainLocale: main, currency: schema.currency, stored, newRowId }), true),
   }
-  if (!Object.keys(fields).length) fail('INVALID', 'errors.nothingToChange')
+  // A task that only sets fixed values ("Gericht heute aus") asks no field: the save adds them (`taskSet`).
+  if (!Object.keys(fields).length && !Object.keys(taskSet(schema, tool.ref)).length) fail('INVALID', 'errors.nothingToChange')
   // The assistant acts on the state it just read, so the current revision is its base.
-  const result = await saveAs(ctx, actor, { site, opId, task: tool.ref, entry: entry._id, baseRev: entry.rev, fields, locale: main, ...(publish ? { publish: true as const } : {}), ...(from !== undefined ? { from } : {}) })
-  return notingCopies(ctx, actor, brick.fields, values, savedAs(result, labelIn(tool.task.label, main, main), entry.state === 'draft'))
+  const result = await saveAs(ctx, actor, { site, opId, task: tool.ref, entry: entry._id, baseRev: entry.rev, fields, locale: main, ...(publish ? { publish: true as const } : {}), ...dated })
+  return notingCopies(ctx, actor, brick.fields, values, savedAs(result, labelIn(tool.task.label, main, main), entry.state === 'draft', todayIn(schema.timeZone)))
+}
+
+/**
+ * The days of a task tool's save, from the inputs `taskDays` offers: a planned change (`from`); a task with an end
+ * (`from` and `until`, both required: "for one day, the same day twice"; `yearly` and `name` when asked); a today-only
+ * task gets today for both days, as the Studio's press sends. The save checks the days against the task itself
+ * (`refuseTaskWithoutDay`, `checkDay`, `checkUntil`).
+ */
+function datedArgs(schema: Schema, tool: TaskTool, input: Record<string, Json>): { from?: string; until?: string; yearly?: true; name?: string } {
+  const shape = taskShape(tool.task)
+  const name = shape.name ? textArg(input.name, 'name') : undefined
+  const named = name !== undefined ? { name } : {}
+  if (shape.time === 'today') {
+    const today = todayIn(schema.timeZone)
+    return { from: today, until: today, ...named }
+  }
+  if (shape.time !== 'days') return {}
+  if (!shape.ends) return { ...(input.from !== undefined ? { from: dayArg(input.from) } : {}) }
+  if (input.from === undefined || input.until === undefined) fail('INVALID', 'errors.taskNeedsDays')
+  if (input.yearly !== undefined && typeof input.yearly !== 'boolean') fail('INVALID', 'errors.unknownOption', { unknown: 'yearly' })
+  return { from: dayArg(input.from), until: dayArg(input.until), ...(shape.yearly && input.yearly === true ? { yearly: true as const } : {}), ...named }
+}
+
+/**
+ * A period task through the door: the same press as the Studio's sheet (`savePeriodAs`). The assistant names the week by
+ * any day inside it (`day`), so it cannot write a week it did not mean: a day outside the week the task writes now is
+ * refused with that week. What the sheet showed (`seen`) is the week's entry as this mutation reads it. The answer
+ * names the week it wrote.
+ */
+async function periodThroughDoor(ctx: MutationCtx, actor: Actor, tool: TaskTool, input: Record<string, Json>, opId: string): Promise<{ text: string; result: Json }> {
+  const schema = actor.site.schema as Schema
+  const main = schema.locales[0]!
+  const { brickKey, brick, repeats, task } = periodTaskOf(schema, tool.ref)
+  const { day: rawDay, ...values } = input
+  const day = dayArg(rawDay)
+  if (!isDate(day)) fail('INVALID', 'errors.dayInvalid')
+  const period = periodOfTask(schema, repeats, task)
+  if (day < period.start || day > period.end) fail('INVALID', 'errors.periodDayOutside', periodParams(period).params)
+  const fields = Object.fromEntries(periodFields(brick, repeats, task).map((key) => [key, brick.fields[key]!]))
+  const rows = await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', actor.site._id).eq('brick', brickKey).eq('deletedAt', undefined)).collect()
+  const week = rows.find((row) => periodStartOf(schema, repeats, row) === period.start)
+  const data = await mappedRefs(ctx, actor, brick.fields, fromToolInput(fields, values, { mainLocale: main, currency: schema.currency, ...(week ? { stored: week.data as Record<string, Json> } : {}), newRowId }), true)
+  const result = await savePeriodAs(ctx, actor, {
+    site: actor.site.slug, opId, task: tool.ref, period: period.start, fields: data,
+    seen: week ? { entry: week._id, rev: week.rev, lifeRev: week.lifeRev } : null,
+  })
+  const wrote = { from: period.start, until: period.end }
+  if (proposed(result)) return { text: `${PROPOSED} It is for the week from ${wrote.from} to ${wrote.until}.`, result: { ...(result as object), period: wrote } }
+  const id = (result as { entry?: Id<'entries'> }).entry ?? week?._id
+  const change = id ? await lastChangeOf(ctx, id) : null
+  return notingCopies(ctx, actor, brick.fields, values, {
+    text: `Done: ${labelIn(task.label, main, main)}, the week from ${wrote.from} to ${wrote.until}. ${liveText()}${change ? ` To undo: ginko_undo with change ${change._id}.` : ''}`,
+    result: { ...(result as object), period: wrote, change: change?._id ?? null },
+  })
+}
+
+/** A day input: a string; the save checks the day itself. */
+function dayArg(value: Json | undefined): string {
+  if (typeof value !== 'string') fail('INVALID', 'errors.dayInvalid')
+  return value
+}
+
+/** An optional text input of the door (a change's `name`): absent or a string. */
+function textArg(value: Json | undefined, key: string): string | undefined {
+  if (value !== undefined && typeof value !== 'string') fail('INVALID', 'errors.unknownOption', { unknown: key })
+  return value
 }
 
 /** `publish` of a write tool: absent or a boolean. */

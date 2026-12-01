@@ -222,6 +222,7 @@
     "periodEntryRemoved": "L’entrée de cette semaine a été supprimée entre-temps. Saisissez à nouveau la semaine si elle manque encore.",
     "periodOffline": "{named, select, yes {{who} a retiré cette semaine du site.} other {Cette semaine a été retirée du site.}}",
     "periodTurned": "La semaine a changé. Ces saisies concernaient une autre semaine ; rouvrez la tâche.",
+    "periodDayOutside": "Cette tâche écrit la semaine du {from, date, ::MMMd} au {until, date, ::MMMd}. Indiquez un jour de cette semaine.",
     "ownForShape": "Indiquez soit une entrée, soit une tâche avec le premier jour de sa période.",
     "periodStartFixed": "Le premier jour de la semaine d’une entrée reste fixe. Créez une nouvelle entrée pour une autre semaine.",
     "importPeriodTaken": "L’import contient deux entrées pour la semaine du {from, date, ::MMMd} au {until, date, ::MMMd} ({first} et {second}).",
