@@ -231,7 +231,7 @@ components: { ...components, /* the site's own components; same name wins */ },
   known: the docs at the `entries` line of the docs brick, the blog (with its RSS feed) at the route of
   the `posts` brick and the changelog at the route of the `changelog` brick (or `pages.changelog`), and `/` only when
   the site has no start page of its own. A page the site defines itself at one of these addresses always wins, also
-  when the page-paths module gives it that address (a page file `news.vue` that answers at `/blog`). Then the layer
+  when `@lupinum/ginko` gives it that address from `ginko.config.ts` (a page file `news.vue` that answers at `/blog`). Then the layer
   adds no page and no feed there, and its header and post links point to the site's page.
 - **The site's frame stays.** The header, footer and page background are the layer's `layouts/default.vue`. When
   the site has its own `layouts/default.vue`, that one is used and the docs (navigation, page, table of contents)

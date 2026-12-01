@@ -3,12 +3,10 @@
 // a few free pages, in English (main) and German. Every brick reads Markdown from content/, so the
 // site runs without an account. To let the team change a brick in Ginko Studio later, name it in `studio.bricks`
 // (README, "Move to the Studio").
-import { defineSite, extend, f, single } from '@lupinum/ginko'
+import { defineSite, extend, f, single, siteUrl } from '@lupinum/ginko'
 import { events, faq, gallery, legal, notices, people, sessions, site } from '@lupinum/ginko/patterns'
 import { logos } from './app/bricks/logos-quotes.ts'
 import { pages } from './app/bricks/pages.ts'
-import { locales, localized } from './app/routes.ts'
-import { siteUrl } from './site-url.ts'
 
 export default defineSite({
   name: 'Open Data Days',
@@ -24,25 +22,26 @@ export default defineSite({
   week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   // Austrian public holidays in the Studio, and `addressCountry` in the JSON-LD.
   country: 'AT',
-  locales,
+  locales: ['en', 'de'],
   languages: { en: 'en-GB', de: 'de-AT' },
   currency: 'EUR',
   // The site's id on a Ginko platform, and the bricks the team edits in Ginko Studio: none yet, every brick is in files.
   studio: { id: 'events', bricks: [] },
-  // The fixed pages. `localized` gives the path in each language with the words of app/routes.ts; Ginko adds `/de`.
+  // The fixed pages: a string is the same path in every language, a map names the path per language. Without the
+  // language prefix: Ginko adds it (`/de/ueber-uns`).
   pages: {
-    home: localized('/'),
-    programme: localized('/programme'),
-    speakers: localized('/speakers'),
-    events: localized('/events'),
-    faq: localized('/faq'),
+    home: '/',
+    programme: { en: '/programme', de: '/programm' },
+    speakers: { en: '/speakers', de: '/vortragende' },
+    events: { en: '/events', de: '/termine' },
+    faq: { en: '/faq', de: '/fragen' },
   },
   // The page of one entry, by brick.
   entries: {
-    legal: localized('/legal/[slug]'),
-    events: localized('/events/[slug]'),
-    people: localized('/speakers/[slug]'),
-    pages: localized('/[slug]'),
+    legal: { en: '/legal/[slug]', de: '/rechtliches/[slug]' },
+    events: { en: '/events/[slug]', de: '/termine/[slug]' },
+    people: { en: '/speakers/[slug]', de: '/vortragende/[slug]' },
+    pages: '/[slug]',
   },
   bricks: {
     // The first screen of the home page: title, lead and photo (content/home.md). Dates, place and the ticket link

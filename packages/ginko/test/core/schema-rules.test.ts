@@ -377,7 +377,7 @@ describe('file bricks', () => {
   // Wrong behaviour caught: the old rule "markdown only in file bricks" comes back and blocks editable Markdown in the platform.
   it.each([
     ['one markdown field in a file brick, named by body', files(md, 'files', 'body')],
-    // A Markdown field beside the body is a block text in the front matter (D167).
+    // A Markdown field beside the body is a block text in the front matter (D172).
     ['two markdown fields in a file brick', files({ ...md, intro: f.markdown('Intro') }, 'files', 'body')],
     ['a markdown field of a file brick without body', files(md, 'files')],
     ['markdown in a platform brick', files(md)],

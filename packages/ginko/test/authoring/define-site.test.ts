@@ -1,11 +1,15 @@
 // The form a site is written in ('@lupinum/ginko': defineSite, single, collection, extend, f) and the stored form it
 // produces. Wrong behaviour these tests catch is named on each test.
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { statusRules } from '@lupinum/ginko/patterns'
 import { checkSite } from '../../src/core/index.ts'
 import type { BrickValue } from '../../src/core/infer.ts'
 import { collection, defineSite, extend, f, single } from '../../src/index.ts'
 import * as stored from '../../src/internal.ts'
+import { feedRoutes, prerenderRoutes } from '../../src/nuxt/prerender.ts'
+import * as patterns from '../../src/patterns/index.ts'
 
 const base = { name: 'Halden Pumps', url: 'https://halden.example', timeZone: 'Europe/Vienna', currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] } } as const
 
@@ -374,5 +378,55 @@ describe('roles in the site file (slice 2)', () => {
     // @ts-expect-error `drinks` is no brick of this site.
     defineSite({ ...base, locales: ['de'], bricks: { services }, pages: { home: '/' }, entries: { services: '/l/[slug]' }, studio: { id: 'halden', bricks: 'all', roles: { office: { label: 'Büro', alone: ['drinks'] } } } })
     expect(checkSite(site({ office: { label: 'Büro', alone: ['drinks'] } }), statusRules)).toContain('roles.office.alone: “drinks” names no brick.')
+  })
+})
+
+describe('feeds', () => {
+  const blog = { ...base, locales: ['en', 'de'], bricks: { posts: patterns.posts({ authors: 'authors' }), authors: patterns.authors(), changelog: patterns.changelog(), services }, entries: { posts: '/news/[slug]', services: null } } as const
+
+  // Wrong behaviour caught: a feed served without the language prefix, or a feed that a static build never writes.
+  it('resolves each language’s address with its prefix, and a static build prerenders it', () => {
+    const site = defineSite({ ...blog, pages: { home: '/' }, feeds: { posts: { en: '/news/rss.xml', de: '/aktuelles/rss.xml' }, changelog: '/changelog/rss.xml' } })
+    expect(feedRoutes(site)).toEqual({
+      '/news/rss.xml': { brick: 'posts', locale: 'en', title: 'title', date: 'date', description: 'description', authors: 'authors' },
+      '/de/aktuelles/rss.xml': { brick: 'posts', locale: 'de', title: 'title', date: 'date', description: 'description', authors: 'authors' },
+      '/changelog/rss.xml': { brick: 'changelog', locale: 'en', title: 'version', date: 'date', description: 'body' },
+      '/de/changelog/rss.xml': { brick: 'changelog', locale: 'de', title: 'version', date: 'date', description: 'body' },
+    })
+    const schema = { locales: ['en', 'de'], pages: {} } as unknown as Parameters<typeof prerenderRoutes>[0]
+    const off = { robots: false, sitemap: false, llms: false, llmsFull: false, markdown: false }
+    expect(prerenderRoutes(schema, {}, [], off, Object.keys(feedRoutes(site)))).toEqual(expect.arrayContaining(['/news/rss.xml', '/de/aktuelles/rss.xml', '/changelog/rss.xml', '/de/changelog/rss.xml']))
+  })
+
+  // Wrong behaviour caught: a feed of a collection that says nothing about its items builds and serves empty titles.
+  it('refuses a feed of a collection without `feed`, as a type error and at build', () => {
+    // @ts-expect-error `services` has no `feed`
+    expect(() => defineSite({ ...blog, feeds: { services: '/services/rss.xml' } })).toThrow('feeds.services: the brick has no `feed`.')
+  })
+
+  // Wrong behaviour caught: an entry without a date is served with `<pubDate>Invalid Date</pubDate>`.
+  it('refuses a feed whose date field is optional', () => {
+    const notes = collection({ label: 'Notes', item: 'Note', listing: { title: 'title' }, fields: { title: f.text('Title'), day: f.date('Day', { optional: true }) }, feed: { title: 'title', date: 'day' } })
+    expect(() => defineSite({ ...blog, bricks: { ...blog.bricks, notes }, feeds: { notes: '/notes/rss.xml' } })).toThrow('notes.feed.date: “day” is optional, and every item of a feed needs a date.')
+  })
+
+  // Wrong behaviour caught: `feed` or `feeds` stored, so a release diff, the platform or a contract would carry them.
+  it('stores neither `feeds` nor `feed`, here or in a published contract', () => {
+    const site = defineSite({ ...blog, pages: { home: '/' }, feeds: { posts: '/news/rss.xml', changelog: '/changelog/rss.xml' } })
+    const keysOf = (value: unknown): string[] => (value && typeof value === 'object' ? Object.entries(value).flatMap(([k, v]) => [k, ...keysOf(v)]) : [])
+    expect(keysOf(stored.serializeSchema(site)).filter((k) => k === 'feed' || k === 'feeds')).toEqual([])
+    const contracts = join(import.meta.dirname, '../../../../contracts')
+    for (const name of readdirSync(contracts)) {
+      const schema = JSON.parse(readFileSync(join(contracts, name, 'schema.json'), 'utf8')) as unknown
+      expect(keysOf(schema).filter((k) => k === 'feed' || k === 'feeds'), name).toEqual([])
+    }
+  })
+
+  // Wrong behaviour caught: a site config written without defineSite that says `feeds` or `feed` loses them silently.
+  it('refuses `feeds` and `feed` in a config written without defineSite', () => {
+    const site = defineSite({ ...blog, pages: { home: '/' } })
+    expect(checkSite({ ...site, feeds: { posts: '/news/rss.xml' } } as never, statusRules)).toContain('feeds.posts: write `feeds` in defineSite of @lupinum/ginko, which resolves it; a site config without defineSite has no feeds.')
+    const posts = { ...site.bricks.posts, feed: { title: 'title', date: 'date' } }
+    expect(checkSite({ ...site, bricks: { ...site.bricks, posts } } as never, statusRules)).toContain('posts: unknown property “feed”.')
   })
 })

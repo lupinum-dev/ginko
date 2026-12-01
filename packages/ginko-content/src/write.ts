@@ -1,6 +1,6 @@
 // The writer: one entry → the text of one content file, the inverse of read.ts (CONTENT.md "Dateien").
-// A file that exists is patched: only the keys whose value changed are written again (D166). A new file is written in
-// the one form (D167). Both read back to the same entry.
+// A file that exists is patched: only the keys whose value changed are written again (D171). A new file is written in
+// the one form (D172). Both read back to the same entry.
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import type { Brick, Field, Fields, Json, Locale } from '@lupinum/ginko'
 import { isTranslatable, printOf, rowKeysOf, serializeMarkdown, slugKeyOf, type Change, type Schema, type StoredEntry } from '@lupinum/ginko/internal'

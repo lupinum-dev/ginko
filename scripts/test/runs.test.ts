@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { heavyLock, recoverCrashedRun, restoreAside, startedAt } from '../lib/runs.ts'
+import { heavyLock, recoverCrashedRun, restoreAside, startedAt, startReady, waitFor } from '../lib/runs.ts'
 
 const work = mkdtempSync(join(tmpdir(), 'runs-script-'))
 afterAll(() => rmSync(work, { recursive: true, force: true }))
@@ -139,5 +139,45 @@ describe('work folder', () => {
     expect([existsSync(path), code]).toEqual([kept, end === 'wait' ? 143 : 1])
     if (kept) expect(out).toContain(`Kept the work folder (GINKO_KEEP_WORK): ${path}`)
     rmSync(path, { recursive: true, force: true })
+  })
+})
+
+describe('waiting for a server', () => {
+  // Wrong behaviour caught: a server that ends before it is ready fails the run with "See its log" only; in CI that log is
+  // inside an artifact, so the job log names no cause.
+  it('a process that ended early: the error carries the last lines of its log', async () => {
+    const log = join(work, `server-${n++}.log`)
+    writeFileSync(log, 'starting\nError: the port is taken\n')
+    const child = spawn('false', { stdio: 'ignore' })
+    await new Promise((resolve) => child.on('close', resolve))
+    await expect(waitFor('The server', async () => false, 5, child, log)).rejects.toThrow(`The server: its process ended (exit 1) before it was ready. See its log.\nThe last lines of ${log}:\nstarting\nError: the port is taken`)
+  })
+
+  // Wrong behaviour caught: one failed download at the start of `convex dev` (it has no second try) fails the whole gate;
+  // or a server that runs but never gets ready is started again and again, three waits for one.
+  it.each([
+    ['a start that ends early is tried again, and said', ['false', 'sleep'], 3, 'ready', ['The server: start 1 of 2 failed, starting it again.']],
+    ['the last start that ends early is the failure', ['false', 'false'], 3, 'its process ended (exit 1)', ['The server: start 1 of 2 failed, starting it again.']],
+    ['a server that runs but is not ready in time is not started again', ['sleep', 'sleep'], 1, 'was not ready after 1 s', []],
+  ] as const)('%s', async (_name, commands, seconds, outcome, said) => {
+    const log = join(work, `server-${n++}.log`)
+    const lines: string[] = []
+    const children: ReturnType<typeof spawn>[] = []
+    let started = 0
+    const begin = () => {
+      const command = commands[started++]!
+      const child = spawn(command, command === 'sleep' ? ['60'] : [], { stdio: 'ignore' })
+      children.push(child)
+      // The first start that runs is ready at once, except in the row that waits for the time limit.
+      return { child, ready: () => command === 'sleep' && outcome === 'ready' }
+    }
+    try {
+      const run = startReady('The server', begin, seconds, log, { starts: 2, pauseMs: 10, say: (line) => lines.push(line.split('\n').at(-1)!) })
+      if (outcome === 'ready') expect(await run).toBe(children[1])
+      else await expect(run).rejects.toThrow(outcome)
+      expect([lines, started]).toEqual([said, said.length + 1])
+    } finally {
+      for (const child of children) child.kill('SIGKILL')
+    }
   })
 })

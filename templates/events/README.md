@@ -147,8 +147,7 @@ older notices keep theirs. At most two show at once.
   site.
 - **Organisation type.** `organization: 'Organization'` in `app/app.config.ts` tells search engines what you are;
   address and contact come from `content/site.md`, the country from `country` in `ginko.config.ts`.
-- **Addresses.** The words of the addresses per language (`programme` → `programm`, `speakers` → `vortragende`) are in
-  `app/routes.ts`. Change a word there; the pages, the menu and the links follow.
+- **Addresses.** The address of each page per language (`programme` → `programm`, `speakers` → `vortragende`) is in `pages` and `entries` of `ginko.config.ts`. Change a path there; the pages, the menu and the links follow.
 
 `DESIGN.md` explains the tokens and components. The parts in `app/components/ui/` are
 [shadcn-vue](https://www.shadcn-vue.com) components.
@@ -162,19 +161,18 @@ in `4.travel-grants.de.md` gives `/de/reisekosten`). Add `{ entry: 'pages/travel
 
 **A page with its own layout:** add a Vue file in `app/pages/`, for example `app/pages/workshops.vue`. Start it with
 `<BlockPageHeader>` and call `usePageSeo()`, like `app/pages/faq.vue`. Register it in `ginko.config.ts` under `pages`
-(`workshops: localized('/workshops')`) and add the words of its address per language to `segments` in
-`app/routes.ts` (`workshops: { en: 'workshops', de: 'workshops' }`). It then answers at `/workshops` and
+(`workshops: { en: '/workshops', de: '/workshops' }`, without the language prefix). It then answers at `/workshops` and
 `/de/workshops`, and `useGinkoPath()('workshops')` links to it.
 
 ## Add or remove a language
 
-The languages are the `locales` list in `app/routes.ts`; the first is the main language, whose addresses have no
+The languages are the `locales` list in `ginko.config.ts`; the first is the main language, whose addresses have no
 prefix.
 
 - **Remove one:** start fresh with `npm create ginko@latest my-site -- --template events --locales en`, or delete it
-  from `locales` and from the maps in `app/routes.ts` and `languages` in `ginko.config.ts`, then delete its files
+  from `locales` and from `languages` and the path maps in `pages` and `entries` of `ginko.config.ts`, then delete its files
   (`*.de.md`, `i18n/de.json`, `i18n/*/de.json`).
-- **Add one** (for example Italian): add `'it'` to `locales` and a word per address in `app/routes.ts`, its tag to
+- **Add one** (for example Italian): add `'it'` to `locales` and a path to each map in `pages` and `entries`, its tag to
   `languages` in `ginko.config.ts` (`it: 'it-IT'`), and the Italian labels of `nav`, `footer` and `tagline` in
   `app/app.config.ts` (without them they show in the main language). Add `i18n/it.json` and the texts of every
   `i18n/<feature>/en.json` translated as `i18n/<feature>/it.json`.

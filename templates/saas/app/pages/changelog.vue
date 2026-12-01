@@ -4,14 +4,15 @@ import type { Component } from 'vue'
 import { Rss } from '@lucide/vue'
 
 // The changelog: one section per release, newest first (content/changelog/), with its version, date and text. The
-// text names the kind of each change under a heading of its own (New, Improved, Fixed). Each release has an anchor
-// (`#v4-6-0`), so a post, the home page or the feed can link to it. The feed of this language is linked in the head and
+// text names the kind of each change under a heading of its own (New, Improved, Fixed). Each release has an anchor,
+// its entry's name (`#v4-6-0`), so a post, the home page or the feed can link to it. The feed of this language is linked in the head and
 // below the list. The address per language comes from `pages.changelog` in ginko.config.ts. The columns match
 // BlockSection's (4 and 8), so version and text sit where they do in the home page's section. A template may bring
 // `app/components/site/PageCta.vue`, its closing band: it shows at the end of the page.
 const cta = Object.values(import.meta.glob<Component>('../components/site/PageCta.vue', { eager: true, import: 'default' }))[0]
 const releases = useReleases()
-const feed = useChangelogFeedPath()
+const feedPath = useGinkoFeedPath()
+const feed = computed(() => feedPath('changelog'))
 const { t, format } = useI18n('changelog')
 // The lead may name the product: `{name}` is the site name from ginko.config.ts.
 const { name } = useGinkoSite()

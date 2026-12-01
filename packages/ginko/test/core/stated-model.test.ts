@@ -263,7 +263,7 @@ describe('f.rows: what the website reads', () => {
 
 describe('body: the field the text of a file fills', () => {
   // Wrong: `body` names a field that is no Markdown text. A brick without `body` is fine: its Markdown fields are block
-  // texts in the front matter (D167), and the reader refuses text below the front matter.
+  // texts in the front matter (D172), and the reader refuses text below the front matter.
   it('is stated on a file brick, and refused when it names no markdown field', () => {
     const schema = stored()
     const about: Brick = { kind: 'single', label: 'Seite', source: 'files', fields: { title: { type: 'text', label: 'Titel' }, story: { type: 'markdown', label: 'Text' } } }

@@ -21,7 +21,7 @@ describe('layerRoutes', () => {
       pages: { news: { en: '/blog', de: '/de/blog' }, changelog: { en: '/changelog', de: '/de/neuerungen' } },
       bricks: { docs: tree('/help/[slug]'), posts: { route: { en: '/blog/[slug]' } }, changelog: {} },
     }
-    // `/news` is `/blog` through the page-paths module's meta, as it is on the final page list.
+    // `/news` is `/blog` through the meta `@lupinum/ginko` sets, as it is on the final page list.
     // `home.vue` answers at `/` the same way, so the layer adds no start page either.
     const pages: PageLike[] = [{ path: '/news', meta: { i18n: { paths: { en: '/blog', de: '/de/blog' } } } }, { path: '/news/:slug()' }, { path: '/changelog' }, { path: '/home', meta: { i18n: { paths: { en: '/' } } } }]
     expect(layerRoutes(site, pages)).toEqual({

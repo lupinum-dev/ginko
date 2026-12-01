@@ -47,8 +47,8 @@ const docsPages: NuxtModule = defineNuxtModule({
       nitro.options.handlers = nitro.options.handlers.filter((h) => !ours.has(h.handler))
     })
     let announced = false
-    // `pages:resolved`, not `pages:extend`: it runs after every `pages:extend` hook (the templates' page-paths module has
-    // given each page its address by then), so "the site has a page there" is decided on the final list. Dev runs it on
+    // `pages:resolved`, not `pages:extend`: it runs after every `pages:extend` hook (`@lupinum/ginko` has given each page its
+    // address by then), so "the site has a page there" is decided on the final list. Dev runs it on
     // every page change; the pages are added each time, the feed decision and warnings once.
     nuxt.hook('pages:resolved', (pages) => {
       const r = layerRoutes(site, pages)

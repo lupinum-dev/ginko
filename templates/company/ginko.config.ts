@@ -3,13 +3,11 @@
 // fairs where it shows, in English (main) and German. Every brick reads Markdown from content/, so the site runs
 // without an account. To let the team change a brick in Ginko Studio later, name it in `studio.bricks`
 // (README, "Move to the Studio").
-import { defineSite, extend, f, single } from '@lupinum/ginko'
+import { defineSite, extend, f, single, siteUrl } from '@lupinum/ginko'
 import { downloads, events, jobs, legal, notices, people, posts, site } from '@lupinum/ginko/patterns'
 import { logos, quotes } from './app/bricks/logos-quotes.ts'
 import { pages } from './app/bricks/pages.ts'
 import { services } from './app/bricks/services.ts'
-import { locales, localized } from './app/routes.ts'
-import { siteUrl } from './site-url.ts'
 
 export default defineSite({
   name: 'Halden Pumps',
@@ -24,30 +22,36 @@ export default defineSite({
   week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   // German public holidays, and `addressCountry` in the Organization and JobPosting JSON-LD.
   country: 'DE',
-  locales,
+  locales: ['en', 'de'],
   languages: { en: 'en-GB', de: 'de-DE' },
   // Prices of products and services.
   currency: 'EUR',
   // The site's id on a Ginko platform, and the bricks the team edits in Ginko Studio: none yet, every brick is in files.
   studio: { id: 'company', bricks: [] },
-  // The fixed pages. `localized` gives the path in each language with the words of app/routes.ts; Ginko adds `/de`.
+  // The fixed pages: a string is the same path in every language, a map names the path per language. Without the
+  // language prefix: Ginko adds it (`/de/ueber-uns`).
   pages: {
-    home: localized('/'),
-    services: localized('/services'),
-    jobs: localized('/jobs'),
-    news: localized('/news'),
-    events: localized('/events'),
-    team: localized('/contact'),
-    downloads: localized('/downloads'),
+    home: '/',
+    services: { en: '/products', de: '/produkte' },
+    jobs: { en: '/jobs', de: '/karriere' },
+    news: { en: '/news', de: '/aktuelles' },
+    events: { en: '/trade-fairs', de: '/messen' },
+    team: { en: '/contact', de: '/kontakt' },
+    downloads: '/downloads',
   },
   // The page of one entry, by brick.
   entries: {
-    legal: localized('/legal/[slug]'),
-    services: localized('/services/[slug]'),
-    jobs: localized('/jobs/[slug]'),
-    posts: localized('/news/[slug]'),
-    events: localized('/events/[slug]'),
-    pages: localized('/[slug]'),
+    legal: { en: '/legal/[slug]', de: '/rechtliches/[slug]' },
+    services: { en: '/products/[slug]', de: '/produkte/[slug]' },
+    jobs: { en: '/jobs/[slug]', de: '/karriere/[slug]' },
+    posts: { en: '/news/[slug]', de: '/aktuelles/[slug]' },
+    events: { en: '/trade-fairs/[slug]', de: '/messen/[slug]' },
+    pages: '/[slug]',
+  },
+  // The RSS feeds, by collection: each item is an entry with its title, date, text and authors (`feed` of posts()
+  // and changelog()). A static build writes them too.
+  feeds: {
+    posts: { en: '/news/rss.xml', de: '/aktuelles/rss.xml' },
   },
   bricks: {
     // The first screen of the home page: what the company makes in one sentence, a lead and the photo (content/home.md).

@@ -34,45 +34,44 @@ const trilingual = {
   'app/app.config.ts': "export default defineAppConfig({\n  site: {\n    tagline: {\n      en: 'River',\n      de: 'Fluss',\n      fr: 'Rivière',\n    },\n    nav: [{ page: 'news', label: { en: 'News', de: 'Neues', fr: 'Actualités' } }],\n  },\n})\n",
   // Labels for editors: in three languages in the config, in two in a shared brick.
   'app/bricks/pages.ts': "export const pages = () => collection({ label: { de: 'Seiten', en: 'Pages' }, fields: { title: f.text({ de: 'Titel', en: 'Title' }) } })\n",
-  'app/routes.ts': "export const locales = ['en', 'de', 'fr'] as const\nexport const slugs = {\n  events: {\n    en: 'events',\n    de: 'veranstaltungen',\n    fr: 'evenements',\n  },\n  about: { en: 'about', de: 'ueber-uns', fr: 'a-propos' },\n}\n",
-  'ginko.config.ts': "export default defineSite({\n  site: 'x',\n  locales,\n  languages: { en: 'en-GB', de: 'de-AT', fr: 'fr-FR' },\n  bricks: { home: single({ label: { de: 'Startseite', en: 'Home page', fr: 'Page d\\'accueil' }, tasks: [{ id: 'edit' }] }) },\n})\n",
+  // Paths: a string is the same in every language, a map names each language's path.
+  'ginko.config.ts': "export default defineSite({\n  site: 'x',\n  locales: ['en', 'de', 'fr'],\n  languages: { en: 'en-GB', de: 'de-AT', fr: 'fr-FR' },\n  pages: { home: '/', about: { en: '/about', de: '/ueber-uns', fr: '/a-propos' } },\n  entries: { events: { en: '/events/[slug]', de: '/veranstaltungen/[slug]', fr: '/evenements/[slug]' } },\n  bricks: { home: single({ label: { de: 'Startseite', en: 'Home page', fr: 'Page d\\'accueil' }, tasks: [{ id: 'edit' }] }) },\n})\n",
 }
 
 describe('pruneLocales', () => {
   // Wrong behaviour caught: a dropped language's files stay (the build fails: "Language fr is not in the site's
-  // locales"), the old main text stays the main file after a swap, or `languages` keeps a dropped locale (checkSite).
+  // locales"), the old main text stays the main file after a swap, or `languages`, `pages` or `entries` keep a dropped
+  // locale (checkSite); a path map must stay a map with one language left.
   // And a new site in German and English that still shows French: in app/app.config.ts, in the message files of a
   // folder (i18n/site/fr.json) and in the labels of its bricks. A label keeps English when the main language has no
   // text (Ginko refuses a label without both), and an object that is no label stays (`{ id: 'edit' }`).
   it.each([
     {
       chosen: ['en'],
-      files: ['app/app.config.ts', 'app/bricks/pages.ts', 'app/routes.ts', 'content/authors/ada.yml', 'content/events/1.fair.md', 'content/home.md', 'ginko.config.ts', 'i18n/en.json', 'i18n/site/en.json'],
+      files: ['app/app.config.ts', 'app/bricks/pages.ts', 'content/authors/ada.yml', 'content/events/1.fair.md', 'content/home.md', 'ginko.config.ts', 'i18n/en.json', 'i18n/site/en.json'],
       main: { 'content/home.md': 'Home', 'content/events/1.fair.md': 'Fair' },
       texts: {
         'app/app.config.ts': ["tagline: {\n      en: 'River',\n    }", "label: { en: 'News' } }"],
         'ginko.config.ts': ["label: { en: 'Home page' }, tasks: [{ id: 'edit' }]"],
         'app/bricks/pages.ts': ["label: { en: 'Pages' }", "f.text({ en: 'Title' })"],
       },
-      routes: "export const locales = ['en'] as const\nexport const slugs = {\n  events: {\n    en: 'events',\n  },\n  about: { en: 'about' },\n}\n",
-      languages: "languages: { en: 'en-GB' }",
+      paths: "locales: ['en'],\n  languages: { en: 'en-GB' },\n  pages: { home: '/', about: { en: '/about' } },\n  entries: { events: { en: '/events/[slug]' } },",
     },
     {
       chosen: ['de', 'en'],
-      files: ['app/app.config.ts', 'app/bricks/pages.ts', 'app/routes.ts', 'content/authors/ada.yml', 'content/events/1.fair.en.md', 'content/events/1.fair.md', 'content/home.en.md', 'content/home.md', 'ginko.config.ts', 'i18n/de.json', 'i18n/en.json', 'i18n/site/de.json', 'i18n/site/en.json'],
+      files: ['app/app.config.ts', 'app/bricks/pages.ts', 'content/authors/ada.yml', 'content/events/1.fair.en.md', 'content/events/1.fair.md', 'content/home.en.md', 'content/home.md', 'ginko.config.ts', 'i18n/de.json', 'i18n/en.json', 'i18n/site/de.json', 'i18n/site/en.json'],
       main: { 'content/home.md': 'Start', 'content/home.en.md': 'Home', 'content/events/1.fair.md': 'Messe', 'content/events/1.fair.en.md': 'Fair' },
       texts: {
         'app/app.config.ts': ["tagline: {\n      en: 'River',\n      de: 'Fluss',\n    }", "label: { en: 'News', de: 'Neues' } }"],
         'ginko.config.ts': ["label: { de: 'Startseite', en: 'Home page' }, tasks: [{ id: 'edit' }]"],
         'app/bricks/pages.ts': ["label: { de: 'Seiten', en: 'Pages' }", "f.text({ de: 'Titel', en: 'Title' })"],
       },
-      routes: "export const locales = ['de', 'en'] as const\nexport const slugs = {\n  events: {\n    en: 'events',\n    de: 'veranstaltungen',\n  },\n  about: { en: 'about', de: 'ueber-uns' },\n}\n",
-      languages: "languages: { en: 'en-GB', de: 'de-AT' }",
+      paths: "locales: ['de', 'en'],\n  languages: { en: 'en-GB', de: 'de-AT' },\n  pages: { home: '/', about: { en: '/about', de: '/ueber-uns' } },\n  entries: { events: { en: '/events/[slug]', de: '/veranstaltungen/[slug]' } },",
     },
     {
       // French main without English: a file with no French translation keeps its English text as the main file.
       chosen: ['fr'],
-      files: ['app/app.config.ts', 'app/bricks/pages.ts', 'app/routes.ts', 'content/authors/ada.yml', 'content/events/1.fair.md', 'content/home.md', 'ginko.config.ts', 'i18n/fr.json', 'i18n/site/fr.json'],
+      files: ['app/app.config.ts', 'app/bricks/pages.ts', 'content/authors/ada.yml', 'content/events/1.fair.md', 'content/home.md', 'ginko.config.ts', 'i18n/fr.json', 'i18n/site/fr.json'],
       main: { 'content/home.md': 'Accueil', 'content/events/1.fair.md': 'Fair' },
       texts: {
         'app/app.config.ts': ["tagline: {\n      fr: 'Rivière',\n    }", "label: { fr: 'Actualités' } }"],
@@ -80,16 +79,14 @@ describe('pruneLocales', () => {
         // The shared brick has no French label: English stays.
         'app/bricks/pages.ts': ["label: { en: 'Pages' }", "f.text({ en: 'Title' })"],
       },
-      routes: "export const locales = ['fr'] as const\nexport const slugs = {\n  events: {\n    fr: 'evenements',\n  },\n  about: { fr: 'a-propos' },\n}\n",
-      languages: "languages: { fr: 'fr-FR' }",
+      paths: "locales: ['fr'],\n  languages: { fr: 'fr-FR' },\n  pages: { home: '/', about: { fr: '/a-propos' } },\n  entries: { events: { fr: '/evenements/[slug]' } },",
     },
-  ])('--locales $chosen', ({ chosen, files, main, routes, languages, texts }) => {
+  ])('--locales $chosen', ({ chosen, files, main, paths, texts }) => {
     const dir = folder(trilingual)
     pruneLocales(dir, ['en', 'de', 'fr'], chosen)
     expect(tree(dir)).toEqual(files)
     for (const [path, title] of Object.entries(main)) expect(read(dir, path), path).toContain(`title: ${title}`)
-    expect(read(dir, 'app/routes.ts')).toBe(routes)
-    expect(read(dir, 'ginko.config.ts')).toContain(languages)
+    expect(read(dir, 'ginko.config.ts')).toContain(paths)
     for (const [path, parts] of Object.entries(texts)) for (const part of parts) expect(read(dir, path), path).toContain(part)
   })
 
@@ -98,7 +95,7 @@ describe('pruneLocales', () => {
   // translation's address.
   it('moves the fields only the main file has to the new main file, and keeps the old address', () => {
     const dir = folder({
-      'app/routes.ts': "export const locales = ['en', 'de'] as const\n",
+      'ginko.config.ts': "export default defineSite({ locales: ['en', 'de'] })\n",
       'content/legal/1.privacy.md': '---\ntitle: Privacy\nlegalType: privacy\nupdatedAt: 2026-10-15\n---\n\nText\n',
       'content/legal/1.privacy.de.md': '---\ntitle: Datenschutz\nslug: datenschutz\n---\n\nText\n',
     })
@@ -108,7 +105,7 @@ describe('pruneLocales', () => {
     // An image both files describe: its file moves to the new main file (in the old main file's order), each keeps its
     // own alt text.
     const image = folder({
-      'app/routes.ts': "export const locales = ['en', 'de'] as const\n",
+      'ginko.config.ts': "export default defineSite({ locales: ['en', 'de'] })\n",
       'content/home.md': '---\ntitle: Home\nimage:\n  src: /media/a.jpg\n  alt: A river\n---\n',
       'content/home.de.md': '---\ntitle: Start\nimage:\n  alt: Ein Fluss\n---\n',
     })
@@ -117,7 +114,7 @@ describe('pruneLocales', () => {
     expect(read(image, 'content/home.en.md')).toBe('---\ntitle: Home\nimage:\n  alt: A river\n---\n')
     // A translation without frontmatter (only its text): the main file's fields still move to the new main file.
     const bare = folder({
-      'app/routes.ts': "export const locales = ['en', 'de'] as const\n",
+      'ginko.config.ts': "export default defineSite({ locales: ['en', 'de'] })\n",
       'content/changelog/v1-6-0.md': '---\nversion: 1.6.0\ndate: 2026-06-16\n---\n\nThe last minor.\n',
       'content/changelog/v1-6-0.de.md': 'Die letzte Nebenversion.\n',
     })
@@ -125,7 +122,7 @@ describe('pruneLocales', () => {
     expect(read(bare, 'content/changelog/v1-6-0.md')).toBe('---\nversion: 1.6.0\ndate: 2026-06-16\n---\n\nDie letzte Nebenversion.\n')
     expect(read(bare, 'content/changelog/v1-6-0.en.md')).toBe('---\n---\n\nThe last minor.\n')
     // German only: the English file goes, its date stays with the German text.
-    const only = folder({ 'app/routes.ts': "export const locales = ['en', 'de'] as const\n", 'content/notices/1.a.md': '---\ntext: Hi\nuntil: 2027-01-29\n---\n', 'content/notices/1.a.de.md': '---\ntext: Hallo\n---\n' })
+    const only = folder({ 'ginko.config.ts': "export default defineSite({ locales: ['en', 'de'] })\n", 'content/notices/1.a.md': '---\ntext: Hi\nuntil: 2027-01-29\n---\n', 'content/notices/1.a.de.md': '---\ntext: Hallo\n---\n' })
     pruneLocales(only, ['en', 'de'], ['de'])
     expect(tree(join(only, 'content'))).toEqual(['notices/1.a.md'])
     expect(read(only, 'content/notices/1.a.md')).toBe('---\ntext: Hallo\nuntil: 2027-01-29\n---\n')
@@ -135,7 +132,7 @@ describe('pruneLocales', () => {
   // main file loses the photo's `src` or the days' prices ("set in the main-language file only", "Tag is missing").
   it('merges a nested field both files have: the whole value in the new main file, only the texts in the translation', () => {
     const dir = folder({
-      'app/routes.ts': "export const locales = ['en', 'de'] as const\n",
+      'ginko.config.ts': "export default defineSite({ locales: ['en', 'de'] })\n",
       'content/lunch.md': '---\nweekOf: 2026-10-12\ndays:\n  - day: mo\n    dish: "Pasta: with cabbage"\n    price: 11.5\n    allergens: [A, C]\n  - day: tu\n    dish: Beef\nimage:\n  src: /media/a.jpg\n  alt: A table\nnote: |\n  Salad\n  included\n---\n',
       'content/lunch.de.md': '---\ndays:\n  - dish: Fleckerl\n  - dish: Rind\nimage:\n  alt: Ein Tisch\nnote: |\n  Salat\n  dabei\n---\n',
     })
@@ -148,17 +145,11 @@ describe('pruneLocales', () => {
   // the new site fails later on "set in the main-language file only" with no hint at the cause.
   it('names the file and field when it cannot read a nested field', () => {
     const dir = folder({
-      'app/routes.ts': "export const locales = ['en', 'de'] as const\n",
+      'ginko.config.ts': "export default defineSite({ locales: ['en', 'de'] })\n",
       'content/gallery.md': '---\nimages:\n  - image:\n      src: /media/a.jpg\n      ? alt\n---\n',
       'content/gallery.de.md': '---\nimages:\n  - image:\n      alt: Ein Tisch\n---\n',
     })
     expect(() => pruneLocales(dir, ['en', 'de'], ['de', 'en'])).toThrow('content/gallery.md: cannot swap the field "images"')
-  })
-
-  it('without app/routes.ts, rewrites the locales list in ginko.config.ts', () => {
-    const dir = folder({ 'ginko.config.ts': "export default defineSite({\n  locales: ['en', 'de'],\n  languages: { de: 'de-AT', en: 'en-GB' },\n})\n" })
-    pruneLocales(dir, ['en', 'de'], ['en'])
-    expect(read(dir, 'ginko.config.ts')).toBe("export default defineSite({\n  locales: ['en'],\n  languages: { en: 'en-GB' },\n})\n")
   })
 
   // Wrong behaviour caught: `pages` or a brick's `route` in ginko.config.ts keeps the address of a dropped language

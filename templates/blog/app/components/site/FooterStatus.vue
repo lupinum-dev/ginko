@@ -5,7 +5,8 @@ import { Mail, Rss } from '@lucide/vue'
 // Following the blog, at the top of the footer's contact column on every page (SiteFooter shows this file): the feed
 // of this language and, when app.config.ts names one, the sign-up page of the newsletter at its service. The site
 // itself has no form (README, "Follow: feed and newsletter").
-const feed = useFeedPath()
+const feedPath = useGinkoFeedPath()
+const feed = computed(() => feedPath('posts'))
 const newsletter = useAppConfig().blog.newsletter
 const { t } = useI18n()
 const { name } = useGinkoSite()

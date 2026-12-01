@@ -7,7 +7,7 @@ import type { RouteTemplate, SiteInput } from '../core/site.ts'
 import { NEEDS_APPROVAL_GONE } from '../core/schema.ts'
 import { trimDashes } from '../core/slug.ts'
 import type { Brick, CollectionBrick, Label, Locale, SingleBrick, Task } from '../core/types.ts'
-import { DEF, type BrickDef, type CollectionDef, type SingleDef, type StandardTask, type TaskInput } from './bricks.ts'
+import { DEF, type BrickDef, type CollectionDef, type FeedFields, type SingleDef, type StandardTask, type TaskInput, type WithFeed } from './bricks.ts'
 import { entryWord, replaceTexts, standardLabel, translateBrick, withTexts, type BrickTexts, type StudioTexts } from './labels.ts'
 
 type Path = `/${string}`
@@ -24,6 +24,9 @@ type SlugKeys<F> = { [K in keyof F]: F[K] extends { type: 'slug' } ? K : never }
 /** The bricks that can have a page per entry: collections with a slug field. */
 type WithEntryPage<B> = { [K in keyof B]: B[K] extends { kind: 'collection'; fields: infer F } ? ([SlugKeys<F>] extends [never] ? never : K) : never }[keyof B] & string
 
+/** The bricks written with `feed`, which `feeds` of the site file may give an address. */
+type FeedBricks<B> = { [K in keyof B]: B[K] extends WithFeed ? K : never }[keyof B] & string
+
 /** The stored-form brick a brick of the config becomes; `R` says that the site's `entries` has a line for it. */
 type Compiled<X, R> =
   X extends SingleDef<infer F> ? SingleBrick<F>
@@ -35,14 +38,16 @@ type CompiledBricks<B, E> = { [K in keyof B]: Compiled<B[K], K extends keyof E ?
  * What `defineSite` returns: the site in its stored form, with the types of this config. A page of `pages` is a path
  * per language (with the prefix), so `site.pages.news.de` reads as in 0.18.
  */
-type Site<B, L extends string, E, P> = Omit<SiteInput, 'bricks' | 'locales' | 'pages'> & {
+type Site<B, L extends string, E, P, FD = {}> = Omit<SiteInput, 'bricks' | 'locales' | 'pages' | 'feeds'> & {
   locales: readonly [L, ...L[]]
   pages: { [K in keyof P]: Partial<Record<L, string>> }
+  /** By collection: each language's feed address and the fields an item reads (`useGinkoFeedPath` is typed to its keys). */
+  feeds?: { [K in keyof FD]: NonNullable<SiteInput['feeds']>[string] }
   bricks: CompiledBricks<B, E>
 }
 
 /** The site keys that are written in another way than they are stored. */
-type Replaced = 'site' | 'platform' | 'pages' | 'bricks' | 'locales' | 'roles'
+type Replaced = 'site' | 'platform' | 'pages' | 'bricks' | 'locales' | 'roles' | 'feeds'
 
 export interface StudioInput<K extends string = string> {
   /** The site's id on the platform: letters, digits and `-`. */
@@ -67,6 +72,7 @@ export function defineSite<
   const L extends string,
   const E extends Partial<Record<WithEntryPage<B>, EntryAddress<NoInfer<L>>>> = {},
   const P extends Record<string, Address<NoInfer<L>, Path>> = {},
+  const FD extends Partial<Record<keyof B & string, Address<NoInfer<L>, Path>>> = {},
 >(site: Omit<SiteInput, Replaced> & {
   /** The site's languages. The first one is the main language. */
   locales: readonly [L, ...L[]]
@@ -82,11 +88,17 @@ export function defineSite<
    * collection with an address field (`f.slug`) has a line here; `null` says that its entries have no page.
    */
   entries?: E & { [K in keyof E]: K extends WithEntryPage<B> ? unknown : never }
+  /**
+   * The RSS feeds by collection, without the language prefix, with the same rules as `pages`:
+   * `{ posts: { en: '/news/rss.xml', de: '/aktuelles/rss.xml' }, changelog: '/changelog/rss.xml' }`. Only a brick
+   * written with `feed` (such as `posts()` and `changelog()`) has one. Not stored.
+   */
+  feeds?: FD & { [K in keyof FD]: K extends FeedBricks<B> ? unknown : never }
   /** Who edits what. Without it every brick lives in files. */
   studio?: StudioInput<keyof B & string>
   /** The texts of other editor languages: the content of `i18n/studio/<locale>.json`, by language. */
   texts?: Partial<Record<Locale, StudioTexts>>
-}): Site<B, L, E, P> {
+}): Site<B, L, E, P, FD> {
   const old = ['site', 'platform'].filter((key) => Object.hasOwn(site, key))
   if (old.length) {
     throw new Error([
@@ -94,7 +106,7 @@ export function defineSite<
       'Move it to the new form: write `studio: { id, url, bricks }` in place of `site` and `platform`, and see the upgrade guide in the docs.',
     ].join('\n'))
   }
-  const { bricks, pages = {}, entries = {}, studio, texts = {}, ...rest } = site
+  const { bricks, pages = {}, entries = {}, feeds = {}, studio, texts = {}, ...rest } = site
   const main: Locale = site.locales[0]
   const problems: string[] = []
   const keys = Object.keys(bricks)
@@ -133,6 +145,10 @@ export function defineSite<
     else if (entry !== undefined) problems.push(`entries.${key}: only a collection with an address field (\`f.slug\`) has a page per entry.`)
     return [key, brick]
   }))
+  const resolvedFeeds = Object.fromEntries(Object.entries(feeds as Record<string, string | Partial<Record<string, string>>>).flatMap(([key, value]) => {
+    const feed = feedOf(key, bricks[key], problems)
+    return feed ? [[key, { paths: address(`feeds.${key}`, value), ...feed }]] : []
+  }))
   const storedPages = Object.fromEntries(Object.entries(pages as Record<string, string | Partial<Record<string, string>>>).map(([key, page]) => [key, address(`pages.${key}`, page)]))
   if (problems.length) throw new Error(`ginko.config.ts:\n${problems.map((p) => `- ${p}`).join('\n')}`)
   const out = {
@@ -142,10 +158,26 @@ export function defineSite<
     ...(studio?.url ? { platform: studio.url } : {}),
     ...(studio?.roles ? { roles: studio.roles } : {}),
     pages: storedPages,
+    ...(Object.keys(resolvedFeeds).length ? { feeds: resolvedFeeds } : {}),
     bricks: compiled,
   }
   // The compiled bricks are built by key at runtime; their types are computed from `B` and `E` above.
-  return out as Site<B, L, E, P>
+  return out as Site<B, L, E, P, FD>
+}
+
+/** The item fields of the brick that `feeds.<key>` names, checked against its fields; undefined with a problem. */
+function feedOf(key: string, brick: BrickDef | undefined, problems: string[]): FeedFields | undefined {
+  if (!brick) { problems.push(`feeds: “${key}” names no brick.`); return undefined }
+  const feed = brick.kind === 'collection' ? brick.feed : undefined
+  if (!feed) { problems.push(`feeds.${key}: the brick has no \`feed\`. Write \`feed: { title, date }\` on the collection (posts() and changelog() bring one).`); return undefined }
+  const kinds: [keyof FeedFields, readonly string[], string][] = [['title', ['text'], 'a text field'], ['date', ['date'], 'a date field'], ['description', ['text', 'longtext', 'markdown'], 'a text, longtext or markdown field'], ['authors', ['ref'], 'a ref field']]
+  for (const [part, types, what] of kinds) {
+    const name = feed[part]
+    if (name !== undefined && !types.includes(brick.fields[name]?.type ?? '')) problems.push(`${key}.feed.${part}: “${name}” is not ${what} of the brick.`)
+  }
+  // An item's date (`pubDate`) is this field, so an entry without it could not be written into the feed.
+  if (brick.fields[feed.date]?.optional) problems.push(`${key}.feed.date: “${feed.date}” is optional, and every item of a feed needs a date. Remove \`optional\` from the field, or name another date field.`)
+  return feed
 }
 
 const isDef = (brick: unknown): brick is BrickDef => (brick as { [DEF]?: true })[DEF] === true

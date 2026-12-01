@@ -3,12 +3,10 @@
 // how to book and find it, in English (main) and German. Every brick reads Markdown from content/, so the site runs
 // without an account. To let the practice change a brick in Ginko Studio later, name it in `studio.bricks`
 // (README, "Move to the Studio").
-import { defineSite, extend, f, single } from '@lupinum/ginko'
+import { defineSite, extend, f, single, siteUrl } from '@lupinum/ginko'
 import { faq, gallery, hours, legal, notices, people, site } from '@lupinum/ginko/patterns'
 import { pages } from './app/bricks/pages.ts'
 import { services } from './app/bricks/services.ts'
-import { locales, localized } from './app/routes.ts'
-import { siteUrl } from './site-url.ts'
 
 export default defineSite({
   name: 'Hofer Physio',
@@ -21,7 +19,7 @@ export default defineSite({
   timeZone: 'Europe/Vienna',
   // Austrian public holidays count for the opening hours (stored as `holidays: 'AT'`), and JSON-LD names Austria.
   country: 'AT',
-  locales,
+  locales: ['en', 'de'],
   languages: { en: 'en-GB', de: 'de-AT' },
   // Prices of the treatments.
   currency: 'EUR',
@@ -30,17 +28,17 @@ export default defineSite({
   // The site's id on a Ginko platform, and the bricks the team edits in Ginko Studio: none yet, every brick is in files.
   studio: { id: 'local-business', bricks: [] },
   pages: {
-    home: localized('/'),
-    services: localized('/services'),
-    team: localized('/team'),
-    faq: localized('/faq'),
-    contact: localized('/contact'),
+    home: '/',
+    services: { en: '/treatments', de: '/behandlungen' },
+    team: '/team',
+    faq: { en: '/faq', de: '/fragen' },
+    contact: { en: '/contact', de: '/kontakt' },
   },
   // The page of one entry, by brick.
   entries: {
-    services: localized('/services/[slug]'),
-    pages: localized('/[slug]'),
-    legal: localized('/legal/[slug]'),
+    services: { en: '/treatments/[slug]', de: '/behandlungen/[slug]' },
+    pages: '/[slug]',
+    legal: { en: '/legal/[slug]', de: '/rechtliches/[slug]' },
   },
   bricks: {
     // In the order of the Studio's Today page: the hours, the notices, the treatments and the team first.

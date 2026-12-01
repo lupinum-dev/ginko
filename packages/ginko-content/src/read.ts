@@ -807,7 +807,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
           rewriteImages(parsed.value.nodes, imageCx)
           rewriteImages(parsed.value.summary, imageCx)
           // The blank line between the front matter and the text belongs to the file, not to the text: the stored text
-          // starts with its first line, and the writer puts the blank line back (D167).
+          // starts with its first line, and the writer puts the blank line back (D172).
           if (text.startsWith('---') && parsed.body !== text) parsed.body = parsed.body.replace(/^\r?\n/, '')
           parsed.body = renameInText(parsed.body, imageCx.renames)
           // The body is the end of the file (after the frontmatter); renames keep its lines.

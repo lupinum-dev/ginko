@@ -156,8 +156,8 @@ one about the courtyard parking; delete it for your site.
   with your opening hours: change `'@type'` in `app/pages/index.vue` for another kind (`Dentist`,
   `HealthAndBeautyBusiness`, `Store` …). Address and contact come from `content/site.md`, the country from `country`
   in `ginko.config.ts`.
-- **Addresses.** The words of the addresses per language (`services` → `treatments`, `behandlungen`; `faq` →
-  `faq`, `fragen`) are in `app/routes.ts`. Change a word there; the pages, the menu and the links follow.
+- **Addresses.** The address of each page per language (`services` → `treatments`, `behandlungen`; `faq` →
+  `faq`, `fragen`) is in `pages` and `entries` of `ginko.config.ts`. Change a path there; the pages, the menu and the links follow.
 
 `DESIGN.md` explains the tokens and components. The parts in `app/components/ui/` are
 [shadcn-vue](https://www.shadcn-vue.com) components.
@@ -171,19 +171,18 @@ in `2.first-visit.de.md` gives `/de/erster-besuch`). Add `{ entry: 'pages/first-
 
 **A page with its own layout:** add a Vue file in `app/pages/`, for example `app/pages/prices.vue`. Start it with
 `<BlockPageHeader>` and call `usePageSeo()`, like `app/pages/faq.vue`. Register it in `ginko.config.ts` under `pages`
-(`prices: localized('/prices')`) and add the words of its address per language to `segments` in `app/routes.ts`
-(`prices: { en: 'prices', de: 'preise' }`). It then answers at `/prices` and `/de/preise`, and
+(`prices: { en: '/prices', de: '/preise' }`, without the language prefix). It then answers at `/prices` and `/de/preise`, and
 `useGinkoPath()('prices')` links to it.
 
 ## Add or remove a language
 
-The languages are the `locales` list in `app/routes.ts`; the first is the main language, whose addresses have no
+The languages are the `locales` list in `ginko.config.ts`; the first is the main language, whose addresses have no
 prefix.
 
 - **Remove one:** start fresh with `npm create ginko@latest my-site -- --template local-business --locales en`, or
-  delete it from `locales` and from the maps in `app/routes.ts` and `languages` in `ginko.config.ts`, then delete its
+  delete it from `locales` and from `languages` and the path maps in `pages` and `entries` of `ginko.config.ts`, then delete its
   files (`*.de.md`, `i18n/de.json`, `i18n/*/de.json`).
-- **Add one** (for example Italian): add `'it'` to `locales` and a word per address in `app/routes.ts`, its tag to
+- **Add one** (for example Italian): add `'it'` to `locales` and a path to each map in `pages` and `entries`, its tag to
   `languages` in `ginko.config.ts` (`it: 'it-IT'`), and the Italian labels of `nav`, `footer` and `tagline` in
   `app/app.config.ts` (without them they show in the main language). Add `i18n/it.json` and the texts of every
   `i18n/<feature>/en.json` translated as `i18n/<feature>/it.json`.
@@ -205,9 +204,9 @@ Links in the content name pages by their key (`[how to find us]($page.contact)`)
 
 | Feature | Delete |
 |---|---|
-| Treatments | `content/services/`, the `services` brick and `pages.services` in `ginko.config.ts`, `services` in `segments` of `app/routes.ts`, its `nav` item, in `app/pages/index.vue` the "Treatments and prices" section and its script lines (`useGinko('services')` and `useServiceCards`), `app/pages/services/`, `app/components/services/`, `app/bricks/services.ts`, `app/composables/useServices.ts`, `i18n/services/`, the `services` keys in `i18n/<language>.json`, the link to `$page.services` in `content/legal/2.terms*.md`, and `"services"` in `package.json` → `ginko.features` |
-| Team page | `pages.team`, `team` in `segments` of `app/routes.ts`, its `nav` item, in `app/pages/index.vue` the "Our team" section and its `useGinko('people')` line, `app/pages/team.vue`, `app/components/people/`, `i18n/people/`, `"people"` in `ginko.features`, the link to `$page.team` in `content/pages/1.about*.md`, the "Treated by" link in `app/components/services/Actions.vue` (keep the name without the link); keep the `people` brick in `ginko.config.ts` (a treatment's optional `contact` names a person); `content/people/` may be empty |
-| Questions and answers | `content/faq/`, the `faq` brick and `pages.faq`, `faq` in `segments` of `app/routes.ts`, its `nav` item, in `app/pages/index.vue` the "Questions" section and its script lines (`useGinko('faq')` and `faqItems`), `app/pages/faq.vue`, `app/components/block/Faq.vue`, `app/components/ui/accordion/`, the `faq` keys in `i18n/<language>.json`, `"faq"` in `ginko.features` |
+| Treatments | `content/services/`, the `services` brick and `pages.services` in `ginko.config.ts`, its `nav` item, in `app/pages/index.vue` the "Treatments and prices" section and its script lines (`useGinko('services')` and `useServiceCards`), `app/pages/services/`, `app/components/services/`, `app/bricks/services.ts`, `app/composables/useServices.ts`, `i18n/services/`, the `services` keys in `i18n/<language>.json`, the link to `$page.services` in `content/legal/2.terms*.md`, and `"services"` in `package.json` → `ginko.features` |
+| Team page | `pages.team`, its `nav` item, in `app/pages/index.vue` the "Our team" section and its `useGinko('people')` line, `app/pages/team.vue`, `app/components/people/`, `i18n/people/`, `"people"` in `ginko.features`, the link to `$page.team` in `content/pages/1.about*.md`, the "Treated by" link in `app/components/services/Actions.vue` (keep the name without the link); keep the `people` brick in `ginko.config.ts` (a treatment's optional `contact` names a person); `content/people/` may be empty |
+| Questions and answers | `content/faq/`, the `faq` brick and `pages.faq`, its `nav` item, in `app/pages/index.vue` the "Questions" section and its script lines (`useGinko('faq')` and `faqItems`), `app/pages/faq.vue`, `app/components/block/Faq.vue`, `app/components/ui/accordion/`, the `faq` keys in `i18n/<language>.json`, `"faq"` in `ginko.features` |
 | Photos | `content/gallery.md` and `content/gallery.*.md`; in `ginko.config.ts` the `gallery` brick and `gallery` in the `@lupinum/ginko/patterns` import; in `app/pages/contact.vue` "The practice" section and its script lines (`useGinko('gallery')` and `images`); `app/components/block/Gallery.vue`, `app/components/site/Lightbox.vue`, `i18n/gallery/`, the `contact.practice` key in `i18n/<language>.json`, `"gallery"` in `package.json` → `ginko.features` |
 | Opening hours | not on its own: the home page, the contact page and the footer are built around them. Without fixed hours ("by appointment only"), keep the feature and mark every day `closed: true`, then remove `<HoursToday />` and the hours sections from `app/pages/index.vue` and `app/pages/contact.vue`, the `openingHoursJsonLd` part of the home page's `usePageSeo`, and `app/components/site/FooterStatus.vue` (else every footer says "Closed today") |
 | Notices | `content/notices/`, the `notices` brick, `<SiteNotice />` in `app/layouts/default.vue`, `app/components/site/Notice.vue` |

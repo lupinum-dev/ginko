@@ -8,9 +8,9 @@ import type { Locale } from '../src/index.ts'
 import type { Bundle, Schema } from '../src/internal.ts'
 import { agentRequest, withUrl } from '../src/nuxt/runtime/shared.ts'
 import { jobJsonLd, siteJsonLd } from '../src/patterns/index.ts'
-import { BUNDLE_STATE, TODAY_STATE, useGinkoLang, useGinkoBreadcrumbs, useGinkoEntry, useGinkoNeighbors, useGinkoQuery, useGinkoSeo, useGinkoPath } from '../src/nuxt/runtime/composables.ts'
+import { BUNDLE_STATE, TODAY_STATE, useGinkoLang, useGinkoBreadcrumbs, useGinkoEntry, useGinkoNeighbors, useGinkoQuery, useGinkoSeo, useGinkoPath, useGinkoFeedPath } from '../src/nuxt/runtime/composables.ts'
 import * as shim from './shims/imports.ts'
-import { i18nLocale, routePath, seoConfig, siteCountry, useState } from './shims/imports.ts'
+import { i18nLocale, routePath, seoConfig, siteCountry, siteFeeds, useState } from './shims/imports.ts'
 import { installOgImage } from './shims/og.ts'
 import { installSchemaOrg } from './shims/schema-org.ts'
 import siteSchema from './shims/schema.ts'
@@ -42,6 +42,22 @@ describe('useGinkoPath', () => {
     i18nLocale.value = current
     expect(useGinkoPath()(key as never, locale as Locale | undefined)).toBe(path)
     delete (siteSchema.pages as Record<string, unknown>).untranslated
+  })
+})
+
+// Wrong behaviour caught: a feed link of another language, or a made-up address for a collection without a feed.
+describe('useGinkoFeedPath', () => {
+  test.each([
+    ['de', 'posts', undefined, '/aktuelles/rss.xml'],
+    ['en', 'posts', undefined, '/en/news/rss.xml'],
+    ['en', 'posts', 'de', '/aktuelles/rss.xml'],
+    ['en', 'changelog', undefined, '/changelog/rss.xml'],
+    ['de', 'menu', undefined, undefined],
+  ])('in %s, %s as %s is %s', (current, brick, locale, path) => {
+    // `changelog` has only a German address: English falls back to it, as a page does.
+    Object.assign(siteFeeds, { posts: { de: '/aktuelles/rss.xml', en: '/en/news/rss.xml' }, changelog: { de: '/changelog/rss.xml' } })
+    i18nLocale.value = current
+    expect(useGinkoFeedPath()(brick as never, locale as Locale | undefined)).toBe(path)
   })
 })
 

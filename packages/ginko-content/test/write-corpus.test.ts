@@ -1,4 +1,4 @@
-// The writer over every content file of the templates and sites/docs (D166, D167): unchanged data gives the file's
+// The writer over every content file of the templates and sites/docs (D171, D172): unchanged data gives the file's
 // own bytes back, and the new-file form reads back to the same entries and is stable.
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

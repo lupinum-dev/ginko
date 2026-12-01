@@ -66,9 +66,11 @@ export function useHead(input: unknown) {
 export const seoConfig: Record<string, unknown> = {}
 /** `country` of the site config ('' when unset); tests set it. */
 export const siteCountry = { value: '' }
+/** The resolved feed addresses (`feeds` of the runtime config); tests set them. */
+export const siteFeeds: Record<string, Partial<Record<string, string>>> = {}
 
 export function useRuntimeConfig() {
-  return { public: { ginko: { site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', seo: seoConfig, platform: 'https://platform.test', locales: ['de', 'en'], languages: { de: 'de-AT' } as Record<string, string>, mainLocale: 'de', timeZone: 'Europe/Vienna', country: siteCountry.value } } }
+  return { public: { ginko: { site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', seo: seoConfig, platform: 'https://platform.test', locales: ['de', 'en'], languages: { de: 'de-AT' } as Record<string, string>, mainLocale: 'de', timeZone: 'Europe/Vienna', country: siteCountry.value, feeds: siteFeeds } } }
 }
 
 export function createError(options: { statusCode: number; statusMessage: string; fatal?: boolean }) {
