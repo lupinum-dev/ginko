@@ -1,6 +1,7 @@
 // Shared shapes of the CLI: what the platform's release state looks like, what the CLI sends
 // back, and the error type that ends a command with an English message and a coded failure.
 import type { Change, Json, MigrationDescriptor, Schema } from '../core/index.ts'
+import type { ModelProblem } from '../core/model-problems.ts'
 
 /** GET /release/state (SPEC 5.1 step 2): the stored schema and the data of every entry, deleted ones too. */
 export interface ReleaseState {
@@ -29,8 +30,8 @@ export interface Candidate {
   changed: { id: string; brick: string; data: Record<string, Json> }[]
   /** New singles, created from their defaults. */
   created: { brick: string; data: Record<string, Json> }[]
-  /** Messages in English. Empty when the candidate may be sent. */
-  problems: string[]
+  /** Messages in English with their code (`candidate.…`, `model.…` or an `issues.…` key). Empty when the candidate may be sent. */
+  problems: { code: string; message: string }[]
   bytes: { site: number; largest: number }
 }
 
@@ -41,13 +42,28 @@ export interface Candidate {
  */
 export type CliCode = 'INVALID' | 'USAGE' | 'UNAVAILABLE' | 'FORBIDDEN'
 
-/** A command that stops here. The message is shown as it is. */
+/**
+ * A command that stops here. The message is shown as it is. `fields` go into the JSON line beside `error`
+ * (`ginko check`'s `problems`).
+ */
 export class CliError extends Error {
   readonly code: CliCode
+  readonly fields: Record<string, unknown>
 
-  constructor(message: string, code: CliCode = 'INVALID') {
+  constructor(message: string, code: CliCode = 'INVALID', fields: Record<string, unknown> = {}) {
     super(message)
     this.code = code
+    this.fields = fields
+  }
+}
+
+/** The problems of a config that `defineSite` refused while it was loaded (`ConfigProblems` of authoring/site.ts). */
+export class ConfigLoadError extends CliError {
+  readonly problems: ModelProblem[]
+
+  constructor(message: string, problems: ModelProblem[]) {
+    super(message)
+    this.problems = problems
   }
 }
 

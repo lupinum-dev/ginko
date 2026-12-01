@@ -49,6 +49,12 @@ export default defineSchema({
     trashBytes: v.optional(v.number()),
     /** Bytes of the live entries' Markdown trees (`entryTrees`); bounded by SITE_BUDGET.treeBytes so the bundle read stays in Convex's limits. */
     treeBytes: v.optional(v.number()),
+    /**
+     * Budget bytes of what waits beside the entries: every dated change (waiting and stopped) and every unpublished
+     * change of the site; capped (SITE_BUDGET.waitingBytes). Changed only through `countWaiting` (lib/waiting.ts).
+     * Optional until `2026-12-01-recount-waiting` ran everywhere (internals/migrations.md).
+     */
+    waitingBytes: v.optional(v.number()),
     release: v.union(v.null(), v.object({ commit: v.string(), schemaRev: v.number(), contentRev: v.number(), at: v.number() })),
     /** Vercel bypass token of the site; never returned by a query. */
     refreshToken: v.optional(v.string()),

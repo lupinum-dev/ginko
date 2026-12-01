@@ -59,7 +59,7 @@ describe('YAML and JSON entries', () => {
   it('a brick with a markdown field cannot use data files', async () => {
     const r = await read({ 'content/docs/a.yml': 'title: A' })
     expect(r.entries.docs).toEqual([])
-    expect(r.errors).toEqual([{ file: 'docs/a.yml', path: 'body', message: expect.stringContaining('markdown field') }])
+    expect(r.errors).toMatchObject([{ file: 'docs/a.yml', path: 'body', message: expect.stringContaining('markdown field') }])
   })
 })
 
@@ -98,14 +98,14 @@ describe('CSV entries', () => {
     ['list column', 'slug,title,steps\nkaffee,Kaffee,mahlen', 2, 'steps', 'cannot be written in CSV'],
   ])('%s: the error names the column and the row line', async (_, text, line, path, message) => {
     const r = await read({ 'content/angebote/liste.csv': text })
-    expect(r.errors).toEqual([{ file: 'angebote/liste.csv', path, line, message: expect.stringContaining(message) }])
+    expect(r.errors).toMatchObject([{ file: 'angebote/liste.csv', path, line, message: expect.stringContaining(message) }])
     // The good row is still read.
     expect(r.entries.angebote!.map((e) => e.id)).toEqual(line === 3 ? ['angebote/kaffee'] : [])
   })
 
   it('needs a slug column', async () => {
     const r = await read({ 'content/angebote/liste.csv': 'title\nKaffee' })
-    expect(r.errors).toEqual([{ file: 'angebote/liste.csv', line: 1, message: expect.stringContaining('“slug”') }])
+    expect(r.errors).toMatchObject([{ file: 'angebote/liste.csv', line: 1, message: expect.stringContaining('“slug”') }])
   })
 })
 
@@ -146,7 +146,7 @@ describe('drafts', () => {
     ['redirectFrom: /alt', 'redirectFrom', '`$redirectFrom: /old-path`'],
   ])('refuses %s on a brick without such a field, naming the $ key', async (line, path, key) => {
     const r = await read({ 'content/docs/a.md': `---\ntitle: A\n${line}\n---\n\nText.\n` }, { drafts: false })
-    expect(r.errors).toEqual([{ file: 'docs/a.md', path, message: `“${path}” is no field of this brick. Write ${key}: keys that are no fields start with $.` }])
+    expect(r.errors).toMatchObject([{ file: 'docs/a.md', path, message: `“${path}” is no field of this brick. Write ${key}: keys that are no fields start with $.` }])
   })
 
   // Wrong behaviour caught: `draft` stays a reserved name, so a brick cannot have a field of that name.
@@ -166,7 +166,7 @@ describe('drafts', () => {
   // Wrong behaviour caught: a misspelt or future `$` key ($until) is dropped in silence, or read as a field.
   it('refuses a $ key Ginko does not know', async () => {
     const r = await read({ 'content/angebote/a.yml': 'title: A\n$until: ja' })
-    expect(r.errors).toEqual([{ file: 'angebote/a.yml', path: '$until', message: '“$until” is not a key Ginko knows. Keys that start with $ are $draft, $publishAt, $redirectFrom, $changes, $outdated; every other key is a field of the brick.' }])
+    expect(r.errors).toMatchObject([{ file: 'angebote/a.yml', path: '$until', message: '“$until” is not a key Ginko knows. Keys that start with $ are $draft, $publishAt, $redirectFrom, $changes, $outdated; every other key is a field of the brick.' }])
   })
 
   // Wrong behaviour caught: `$draft: false` or `$draft: yes` is taken as a second written form, or a translation
@@ -176,7 +176,7 @@ describe('drafts', () => {
     [{ 'content/angebote/a.yml': 'title: A', 'content/angebote/a.en.yml': 'title: A\n$draft: true' }, 'angebote/a.en.yml', '“$draft” belongs in the main-language file.'],
   ])('refuses a $draft that is not true in the main file (%#)', async (files, file, message) => {
     const r = await read(files)
-    expect(r.errors).toEqual([{ file, path: '$draft', message }])
+    expect(r.errors).toMatchObject([{ file, path: '$draft', message }])
   })
 })
 
@@ -247,7 +247,7 @@ describe('$publishAt', () => {
     const r = await readContent(join(root, 'content'), join(root, 'public'), stated, { drafts: false, now })
     expect(r.errors).toEqual([])
     expect(r.entries.posts!.map((e) => e.id).sort()).toEqual(['posts/dated', 'posts/day', 'posts/today'])
-    expect(r.notes).toEqual([
+    expect(r.notes).toMatchObject([
       { file: 'posts/dated.yml', path: 'date', message: '“date” (publishedOn) is 2027-01-01, after today, and the entry has no $publishAt: it is online now. Add `$publishAt: 2027-01-01` to hold it back until that day.' },
       { file: 'posts/early.yml', path: 'date', message: '“date” (publishedOn) is 2026-11-20, before the day of $publishAt (2026-12-02): the entry shows a day before it goes online.' },
       { file: 'posts/early.yml', path: '$publishAt', message: '“$publishAt” is 2026-12-02T10:00, still to come: the entry goes online at the first build after that time. Build the site on that day, for example with a daily build.' },
@@ -260,7 +260,7 @@ describe('$publishAt', () => {
   // that file content goes online only with a build; or a time that has passed is noted too.
   it('notes each entry whose $publishAt is still to come, once', async () => {
     const r = await readAt(files, false)
-    expect(r.notes).toEqual([
+    expect(r.notes).toMatchObject([
       { file: 'posts/later.yml', path: '$publishAt', message: '“$publishAt” is 2026-12-01T09:00, still to come: the entry goes online at the first build after that time. Build the site on that day, for example with a daily build.' },
     ])
   })
@@ -268,7 +268,7 @@ describe('$publishAt', () => {
   // Wrong behaviour caught: a file that is both a draft and planned goes online at the time, or never, without a word.
   it('refuses $draft together with $publishAt', async () => {
     const r = await readAt({ 'content/posts/a.yml': 'title: A\ndate: 2026-12-01\n$draft: true\n$publishAt: 2026-12-01T09:00' }, false)
-    expect(r.errors).toEqual([{ file: 'posts/a.yml', path: '$publishAt', message: '“$draft” and “$publishAt” together: a draft with a time is `$publishAt` alone. Remove `$draft: true`.' }])
+    expect(r.errors).toMatchObject([{ file: 'posts/a.yml', path: '$publishAt', message: '“$draft” and “$publishAt” together: a draft with a time is `$publishAt` alone. Remove `$draft: true`.' }])
   })
 })
 
@@ -290,7 +290,7 @@ describe('$redirectFrom', () => {
     ['protocol-relative', '$redirectFrom: //evil.example', 'docs/a.md'],
   ])('reports a bad value (%s) with the file', async (_name, line, file) => {
     const r = await read({ 'content/docs/a.md': `---\ntitle: A\n${line}\n---\n\nText.\n` })
-    expect(r.errors).toEqual([{ file, path: '$redirectFrom', message: '“$redirectFrom” must be a path or a list of paths, each starting with “/”.' }])
+    expect(r.errors).toMatchObject([{ file, path: '$redirectFrom', message: '“$redirectFrom” must be a path or a list of paths, each starting with “/”.' }])
   })
 
   it('is rejected in a translation file', async () => {

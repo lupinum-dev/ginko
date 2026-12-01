@@ -79,18 +79,15 @@ async function callTool(ctx: ActionCtx, key: Id<'agentKeys'>, name: string, args
       return toolText('The latest changes, newest first.', await ctx.runQuery(internal.agent.history, { key, limit }))
     }
     if (name === 'ginko_read') {
-      // Any member may read the whole site (SPEC 2.7); the content is the public bundle, so drafts are not in it.
-      const { site } = await ctx.runQuery(internal.agent.overview, { key })
-      const bundle = await ctx.runQuery(internal.bundle.build, { slug: site, locale: typeof args.locale === 'string' ? args.locale : '' })
-      if (typeof bundle === 'string') return toolText('The website cannot be read right now.', undefined, true)
-      const brick = typeof args.brick === 'string' && Object.hasOwn(bundle.bricks, args.brick) ? bundle.bricks[args.brick] : undefined
-      if (!brick) return toolText(`There is no brick “${String(args.brick)}”. The brick keys are in ginko_overview.`, undefined, true)
+      // Any member may read the whole site with its drafts (SPEC 2.7), as in the Studio's list.
+      const read = typeof args.brick === 'string' ? await ctx.runQuery(internal.agent.read, { key, brick: args.brick, locale: typeof args.locale === 'string' ? args.locale : '' }) : null
+      if (!read) return toolText(`There is no brick “${String(args.brick)}”. The brick keys are in ginko_overview.`, undefined, true)
       // In another language, `fallback` names the missing translations and `stale` the outdated ones, which the website still shows.
-      if (bundle.locale !== bundle.mainLocale) {
-        const stale = await ctx.runQuery(internal.agent.stale, { key, brick: String(args.brick), locale: bundle.locale })
-        if (Object.keys(stale).length) return toolText(`Content of “${String(args.brick)}” (${bundle.locale}).`, { ...brick, stale })
+      if (read.locale !== read.mainLocale) {
+        const stale = await ctx.runQuery(internal.agent.stale, { key, brick: String(args.brick), locale: read.locale })
+        if (Object.keys(stale).length) return toolText(`Content of “${String(args.brick)}” (${read.locale}).`, { ...(read.brick as object), stale })
       }
-      return toolText(`Content of “${String(args.brick)}” (${bundle.locale}).`, brick)
+      return toolText(`Content of “${String(args.brick)}” (${read.locale}).`, read.brick)
     }
     if (name === 'ginko_upload') return await uploadThroughDoor(ctx, key, args)
     if (READ_TOOLS.has(name)) {

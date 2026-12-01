@@ -411,6 +411,25 @@ async function run(cmd: string, args: string[], cwd: string, env: Record<string,
 }
 
 /**
+ * Gate 2's `ginko check`: it must exit 0 and print its JSON line on stdout with no record of severity `error`
+ * (warnings and notes may stay). Checks the line, not only the exit code, so a check that stops reporting its
+ * problems in `problems` fails here too.
+ */
+async function ginkoCheck(dir: string): Promise<void> {
+  const { stdout, stderr } = await execFile('npx', ['ginko', 'check'], { cwd: dir, env: process.env, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' })
+  const line = stdout.trim().split('\n').at(-1) ?? ''
+  let result: { ok?: unknown; problems?: { severity?: unknown; message?: unknown }[] }
+  try {
+    result = JSON.parse(line)
+  } catch {
+    throw new Error(`ginko check printed no JSON line on stdout: ${line.slice(0, 300)}\n${stderr}`)
+  }
+  if (result.ok !== true || !Array.isArray(result.problems)) throw new Error(`ginko check printed ${line.slice(0, 300)}\n${stderr}`)
+  const errors = result.problems.filter((problem) => problem.severity === 'error')
+  if (errors.length) throw new Error(`ginko check printed ${errors.length} error records:\n${errors.map((problem) => String(problem.message)).join('\n')}`)
+}
+
+/**
  * Proves the unknown-class lint is live in a template, not only imported: one probe file has a class the theme does not
  * have (`dark:bg-red-500`, which an unanchored `dark` ignore entry would let through) next to the classes that are
  * allowed on purpose. The lint must report the first and none of the others.
@@ -540,7 +559,7 @@ async function runGates(name: string, gates: number[], modes: Mode[], results: R
         cloneDir(join(multi, 'node_modules'), join(dir, 'node_modules'))
         await npmInstall(dir)
         await run('npx', ['nuxt', 'build'], dir, clockEnv)
-        await run('npx', ['ginko', 'check'], dir)
+        await ginkoCheck(dir)
       })
     }
 
@@ -558,7 +577,7 @@ async function runGates(name: string, gates: number[], modes: Mode[], results: R
       if (gates.includes(2)) await step(2, mode, 'eslint', () => run('npx', ['eslint', '.'], dir))
       if (gates.includes(2) && pkg.ginko?.features?.includes('ui')) await step(2, mode, 'unknown-class lint catches a probe class', () => unknownClassProbe(dir))
       const built = (gates.includes(2) || browserGates.length > 0) && await step(2, mode, 'nuxt build', () => run('npx', ['nuxt', 'build'], dir, clockEnv), browserGates.length > 0)
-      if (gates.includes(2)) await step(2, mode, 'ginko check', () => run('npx', ['ginko', 'check'], dir))
+      if (gates.includes(2)) await step(2, mode, 'ginko check (JSON line, no error records)', () => ginkoCheck(dir))
       if (gates.includes(2)) await step(2, mode, 'platform-ready (checkSite with source removed from every brick)', () => platformReady(dir))
       if (mode === 'multi' && gates.includes(2)) {
         await step(2, 'both', 'sync --check', async () => {

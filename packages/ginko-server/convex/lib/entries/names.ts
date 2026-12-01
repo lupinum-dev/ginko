@@ -8,7 +8,7 @@ import type { MutationCtx } from '../../_generated/server'
 import { actorFor, entryOf, fail, idempotent, type Actor } from '../access'
 import type { Data, Prints } from '../content'
 import { msg, recorded } from '../history'
-import { pendingOf } from '../pending'
+import { patchPendingFields, pendingOf } from '../pending'
 import { commitEntry } from '../write'
 import { entryLabel as labelOf } from '../list'
 import { brickOf, current, stateOf } from './checks'
@@ -55,7 +55,7 @@ export async function changeSlugAs(ctx: MutationCtx, actor: Actor, args: ObjectT
     const written = await commitEntry(ctx, { actor, entry, fields: brick.fields, roots: [key], data, prints: entry.prints as Prints, kind: 'save', history, opId: args.opId })
     // Unpublished changes that hold the address would put the old one back when they are published.
     const held = await pendingOf(ctx, entry._id)
-    if (held && Object.hasOwn(held.fields, key)) await ctx.db.patch(held._id, { fields: { ...held.fields, [key]: { ...plainObject(held.fields[key] as Json), [locale]: slug } } })
+    if (held && Object.hasOwn(held.fields, key)) await patchPendingFields(ctx, held, { ...held.fields, [key]: { ...plainObject(held.fields[key] as Json), [locale]: slug } })
     return { entry: entry._id, rev: written.rev, slug }
   })
 }
@@ -98,7 +98,7 @@ export async function undoSlugs(ctx: MutationCtx, actor: Actor, entry: Doc<'entr
   }
   for (const { locale, slug } of moves) await moveSlugRow(ctx, actor, entry, brick, locale, slug)
   const held = moves.length ? await pendingOf(ctx, entry._id) : null
-  if (held && Object.hasOwn(held.fields, key)) await ctx.db.patch(held._id, { fields: { ...held.fields, [key]: { ...plainObject(held.fields[key] as Json), ...Object.fromEntries(moves.map((m) => [m.locale, m.slug])) } } })
+  if (held && Object.hasOwn(held.fields, key)) await patchPendingFields(ctx, held, { ...held.fields, [key]: { ...plainObject(held.fields[key] as Json), ...Object.fromEntries(moves.map((m) => [m.locale, m.slug])) } })
 }
 
 // ---- Structural operations (SPEC 4.2): create, remove, restore, move. ----

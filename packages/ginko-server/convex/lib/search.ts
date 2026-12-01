@@ -103,9 +103,9 @@ export async function searchEntries(ctx: QueryCtx, actor: Actor, input: { query:
   const records: SearchRecord[] = []
   for (const [key, def] of Object.entries(schema.bricks)) {
     if (def.retired || (only && key !== only) || (within && !within.has(key))) continue
-    const rows = await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', actor.site._id).eq('brick', key)).collect()
+    // Removed entries are never searched, so the trash is not read either; the brick's order still decides among equal hits.
+    const rows = (await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', actor.site._id).eq('brick', key).eq('deletedAt', undefined)).collect()).sort((a, b) => a.order - b.order)
     for (const row of rows) {
-      if (row.deletedAt) continue
       const label = labelOf(schema, key, row.data as Data)
       const body = searchText(def, row.data as Data)
       found.set(row._id, { brick: key, label, text: body, state: entryState(row) })

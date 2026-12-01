@@ -44,7 +44,7 @@ describe('migrations.runPending', () => {
       await ctx.db.patch(entry, { trees: '{}', bytes: 99_999, treeBytes: undefined, contentAt: undefined })
       await ctx.db.patch(s.site, { bytes: 1, trashBytes: undefined, treeBytes: undefined, orderRevs: { menu: 3 } })
     })
-    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe(`Migrations: started ${MIGRATIONS[0]!.name} (8 pending). Progress: npx convex run ops:status`)
+    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe(`Migrations: started ${MIGRATIONS[0]!.name} (9 pending). Progress: npx convex run ops:status`)
     await s.t.finishAllScheduledFunctions(vi.runAllTimers)
 
     expect((await runs(s.t)).map((r) => [r.name, r.state])).toEqual(MIGRATIONS.map((m) => [m.name, 'done']))
@@ -54,7 +54,7 @@ describe('migrations.runPending', () => {
     // The recount ran after the entry migration: the counters are the sums over the migrated entries.
     const status = await s.t.query(internal.entries.storageStatus, { cursor: null })
     expect(status.sites).toMatchObject([{ site: 'restaurant', legacyRows: 0, countersMatch: true }])
-    expect((await s.t.query(internal.ops.status, {}))!.migrations).toEqual({ done: 8, pending: [], running: null, stopped: null, skipped: [] })
+    expect((await s.t.query(internal.ops.status, {}))!.migrations).toEqual({ done: 9, pending: [], running: null, stopped: null, skipped: [] })
   })
 
   // Wrong behaviour caught: every deploy runs the finished migrations again.
@@ -64,7 +64,7 @@ describe('migrations.runPending', () => {
     await s.t.mutation(internal.migrations.runPending, {})
     await s.t.finishAllScheduledFunctions(vi.runAllTimers)
     const before = (await jobs(s.t)).length
-    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe('Migrations: all 8 done.')
+    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe('Migrations: all 9 done.')
     expect(await jobs(s.t)).toHaveLength(before)
   })
 
@@ -81,7 +81,7 @@ describe('migrations.runPending', () => {
   // Wrong behaviour caught: a fresh install starts the chain over empty tables or reports work that does not exist.
   it('records every migration as done on a fresh deployment without running any', async () => {
     const t = convexTest(schema, modules)
-    expect(await t.mutation(internal.migrations.runPending, {})).toBe('Migrations: fresh deployment, 8 recorded as done.')
+    expect(await t.mutation(internal.migrations.runPending, {})).toBe('Migrations: fresh deployment, 9 recorded as done.')
     expect((await runs(t)).map((r) => [r.name, r.state, r.baseline])).toEqual(MIGRATIONS.map((m) => [m.name, 'done', true]))
     expect(await jobs(t)).toEqual([])
   })
@@ -107,7 +107,7 @@ describe('migrations.runPending', () => {
     expect(row!.cursor).not.toBeNull()
     expect((await runs(s.t))[0]).toMatchObject({ attempts: 2 })
     await s.t.finishAllScheduledFunctions(vi.runAllTimers)
-    expect((await s.t.query(internal.ops.status, {}))!.migrations).toMatchObject({ done: 8, stopped: null })
+    expect((await s.t.query(internal.ops.status, {}))!.migrations).toMatchObject({ done: 9, stopped: null })
   })
 })
 

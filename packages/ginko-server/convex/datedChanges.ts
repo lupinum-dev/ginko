@@ -13,6 +13,8 @@ import { entryLabel } from './lib/list'
 import { labeler } from './lib/names'
 import { dropPending, dropPendingRoots, overlay, pendingOf, underRoot } from './lib/pending'
 import { errorKind, mailStoppedChange, stoppedBecause, writeStop } from './lib/stopped'
+import { countWaiting, waitingBytes } from './lib/waiting'
+import { trimStopped } from './lib/dated'
 import { brokenNewLinks, commitEntry, lookupsFor } from './lib/write'
 import type { StopReason } from './schema'
 import { internal } from './_generated/api'
@@ -60,7 +62,7 @@ export const setDay = mutation({
       const result: Json = { change: row._id, from: args.from, contentRev: actor.site.contentRev }
       if (args.from === row.from && !row.stopped) return result
       const rows = (await datedOf(ctx, entry._id)).filter((r) => r._id !== row._id)
-      const plan = await planDated(ctx, actor.site, entry, args.from, row.fields as Record<string, Json>, rows)
+      const plan = await planDated(ctx, actor.site, entry, args.from, row.fields as Record<string, Json>, rows, { freed: waitingBytes(row) })
       const title = entryLabel(schema, entry.brick, entry.data as Data)
       const history = recorded(msg('history.datedMoved', { title, fields: fieldNames(schema, entry.brick, Object.keys(row.fields)), was: dayStart(row.from, schema.timeZone), day: dayStart(args.from, schema.timeZone) }), schema)
       if (plan.same || !Object.keys(plan.fields).length) {
@@ -73,6 +75,7 @@ export const setDay = mutation({
       }
       if (row.job) await ctx.scheduler.cancel(row.job)
       await ctx.db.patch(row._id, { from: args.from, fields: plan.fields, prints: plan.prints, stopped: undefined, job: undefined })
+      await countWaiting(ctx, row.site, waitingBytes({ fields: plan.fields, prints: plan.prints }) - waitingBytes(row))
       await ctx.db.patch(row._id, { job: await ctx.scheduler.runAt(dayStart(args.from, schema.timeZone), internal.datedChanges.applyDue, { change: row._id, from: args.from }) })
       // A field that holds its online value on the new day left the change, and with it the hold on its files.
       await syncDatedRefs(ctx, schema, { _id: row._id, site: row.site, brick: row.brick, fields: plan.fields })
@@ -104,7 +107,7 @@ async function moveException(ctx: MutationCtx, actor: Actor, schema: Schema, ent
   if (from === time.from && until === time.until && !row.stopped) return result
   const rows = (await datedOf(ctx, entry._id)).filter((r) => r._id !== row._id)
   const into = holding ? undefined : rows.find((r) => isRowOf(r, from, until))
-  const plan = await planDated(ctx, actor.site, entry, from, row.fields as Record<string, Json>, rows, { until, same: into ?? row, ...labelsOf(row) })
+  const plan = await planDated(ctx, actor.site, entry, from, row.fields as Record<string, Json>, rows, { until, same: into ?? row, ...labelsOf(row), ...(into ? { freed: waitingBytes(row) } : {}) })
   const title = entryLabel(schema, entry.brick, entry.data as Data)
   // A yearly change says "jedes Jahr"; a named one is named by its name (round O2). The one-off key keeps `fields`.
   const what = row.name ?? fieldNames(schema, entry.brick, Object.keys(row.fields))
@@ -404,6 +407,7 @@ async function stop(ctx: MutationCtx, site: Doc<'sites'>, entry: Doc<'entries'>,
   const day = dayStart(from, schema.timeZone)
   const roots = Object.keys(row.fields)
   await ctx.db.patch(row._id, { stopped: { at: day, reason }, job: undefined })
+  await trimStopped(ctx, entry._id, row._id)
   try {
     await mailStoppedChange(ctx, site, entry, row.by, { brick: entry.brick, title, day, fields: roots, reason })
   } catch (error) {

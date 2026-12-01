@@ -3,6 +3,7 @@
 // the stored label records here. The labels of the standard tasks are made from the word for one entry.
 import type { Brick, Field, Fields, Label, Locale } from '../core/types.ts'
 import type { StandardTask } from './bricks.ts'
+import { mp, type ModelProblem } from '../core/model-problems.ts'
 
 /** The texts of one field in one language: its label alone, or label and more. */
 export interface FieldTexts {
@@ -56,13 +57,13 @@ const sub = <T, U>(texts: ByLocale<T>, pick: (t: T) => U | undefined): ByLocale<
 const asTexts = (t: string | FieldTexts | undefined): FieldTexts | undefined => (typeof t === 'string' ? { label: t } : t)
 
 /** Keys of the texts that name nothing in `known`, as problems. */
-function unknownKeys(texts: ByLocale<Record<string, unknown>>, known: readonly string[], path: string, what: string, problems: string[]) {
+function unknownKeys(texts: ByLocale<Record<string, unknown>>, known: readonly string[], path: string, what: string, problems: ModelProblem[]) {
   for (const [locale, record] of Object.entries(texts)) {
-    for (const key of Object.keys(record ?? {})) if (!known.includes(key)) problems.push(`i18n/studio/${locale}.json: ${path}.${key} names no ${what}.`)
+    for (const key of Object.keys(record ?? {})) if (!known.includes(key)) problems.push(mp('unknownName', `i18n/studio/${locale}.json: ${path}.${key} names no ${what}.`))
   }
 }
 
-interface Context { main: Locale; groups: ByLocale<Record<string, string>>; usedGroups: Set<string>; problems: string[] }
+interface Context { main: Locale; groups: ByLocale<Record<string, string>>; usedGroups: Set<string>; problems: ModelProblem[] }
 
 function translateFields(fields: Fields, texts: ByLocale<Record<string, string | FieldTexts>>, path: string, ctx: Context): Fields {
   unknownKeys(texts, Object.keys(fields), path, 'field', ctx.problems)
@@ -74,7 +75,7 @@ function translateField(field: Field, texts: ByLocale<FieldTexts>, path: string,
   const out = { ...field, label: withTexts(field.label, main, each(texts, (t) => t.label)) } as Field
   const hint = each(texts, (t) => t.hint)
   if (field.hint !== undefined) out.hint = withTexts(field.hint, main, hint)
-  else for (const [locale, text] of Object.entries(hint)) if (text !== undefined) problems.push(`i18n/studio/${locale}.json: ${path}.hint, but the field has no hint.`)
+  else for (const [locale, text] of Object.entries(hint)) if (text !== undefined) problems.push(mp('unknownName', `i18n/studio/${locale}.json: ${path}.hint, but the field has no hint.`))
   if (field.group !== undefined) {
     // One table of group headings per brick, by the heading in the main language.
     const heading = typeof field.group === 'string' ? field.group : field.group[main]
@@ -94,7 +95,7 @@ function translateField(field: Field, texts: ByLocale<FieldTexts>, path: string,
 }
 
 /** `brick` with the texts of other languages on its describe text, its fields, its group headings and its tasks. The label is done by the caller. */
-export function translateBrick(key: string, brick: Brick, main: Locale, texts: ByLocale<BrickTexts>, problems: string[]): Brick {
+export function translateBrick(key: string, brick: Brick, main: Locale, texts: ByLocale<BrickTexts>, problems: ModelProblem[]): Brick {
   const tasks = sub(texts, (t) => t.tasks)
   unknownKeys(tasks, (brick.tasks ?? []).map((task) => task.id), `${key}.tasks`, 'task', problems)
   const ctx: Context = { main, groups: sub(texts, (t) => t.groups), usedGroups: new Set(), problems }

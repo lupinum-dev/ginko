@@ -7,6 +7,7 @@ import { check } from '../../../packages/ginko/src/cli/check.ts'
 import { createPlatform, type Platform } from '../../../packages/ginko/src/cli/platform.ts'
 import { release, type ReleaseInput } from '../../../packages/ginko/src/cli/release.ts'
 import { CliError } from '../../../packages/ginko/src/cli/model.ts'
+import type { Problem } from '../../../packages/ginko/src/cli/problems.ts'
 import { f, type Migration, type SiteInput } from '../../../packages/ginko/src/core/index.ts'
 import { api, internal } from '../convex/_generated/api'
 import { setup } from './setup'
@@ -161,7 +162,7 @@ describe('ginko release and check against the platform (SPEC 5.1, 5.3)', () => {
     const lines: string[] = []
     const root = fileURLToPath(new URL('../../../sites/restaurant/', import.meta.url))
     const noFetch = async () => { throw new Error('no external link check expected') }
-    expect(await check({ config: withTitle, migrations: TITLE_FILES, connect: () => platform, root, fetch: noFetch, log: (line) => lines.push(line) })).toBe(true)
+    expect(await check({ config: withTitle, migrations: TITLE_FILES, connect: () => platform, root, configFile: 'ginko.config.ts', fetch: noFetch, log: (line) => lines.push(line), problems: [] })).toBe(true)
     expect(lines.join('\n')).toContain('OK: A release with this schema would be accepted.')
     expect(posts()).toBe(0)
     const site = await storedSite(s)
@@ -179,7 +180,7 @@ describe('ginko release and check against the platform (SPEC 5.1, 5.3)', () => {
     const lines: string[] = []
     const root = fileURLToPath(new URL('../../../sites/restaurant/', import.meta.url))
     const noFetch = async () => { throw new Error('no external link check expected') }
-    await check({ config, migrations: { '2026-12-01-no-notices': { remove: ['notices'] } }, connect: () => platform, root, fetch: noFetch, log: (line) => lines.push(line) })
+    await check({ config, migrations: { '2026-12-01-no-notices': { remove: ['notices'] } }, connect: () => platform, root, configFile: 'ginko.config.ts', fetch: noFetch, log: (line) => lines.push(line), problems: [] })
     expect(lines[1]).toMatch(new RegExp(`^Removing the brick “notices” deletes its ${count} entries for good`))
   })
 })
@@ -199,7 +200,9 @@ it('check and release refuse a new field with a still-answered old name in the s
   const lines: string[] = []
   const root = fileURLToPath(new URL('../../../sites/restaurant/', import.meta.url))
   const noFetch = async () => { throw new Error('no external link check expected') }
-  expect(await check({ config: again, migrations, connect: () => platform, root, fetch: noFetch, log: (line) => lines.push(line) })).toBe(false)
+  const problems: Problem[] = []
+  expect(await check({ config: again, migrations, connect: () => platform, root, configFile: 'ginko.config.ts', fetch: noFetch, log: (line) => lines.push(line), problems })).toBe(false)
+  expect(problems.map((p) => [p.code, p.path])).toEqual([['diff.oldNameStillAnswered', 'contact.phone']])
   const refusal = lines.find((line) => line.includes('is still answered'))!
   expect(refusal).toMatch(/^  ✗ contact\.phone: “contact\.phone” is still answered with the value of “telephone” for websites built before the rename\. The name is free again on \d{4}-\d{2}-\d{2}\.$/)
   const refused = await release({ ...inputFor(platform, again, 'b'.repeat(40), 'b'.repeat(40)), migrations }).then(() => undefined, (error: unknown) => error)

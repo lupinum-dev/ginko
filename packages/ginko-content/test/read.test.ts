@@ -146,7 +146,7 @@ describe('```md preview fences', () => {
     ['an on* attribute', ':img{src="/a.svg" onerror="alert(1)"}', /onerror/],
   ])('reports %s in the preview and leaves the file out', async (_, code, message) => {
     const r = await read({ 'content/pages/1.a.md': md('title: A', fence(code)) })
-    expect(r.errors).toEqual([{ file: 'pages/1.a.md', path: 'body', message: expect.stringMatching(message) }])
+    expect(r.errors).toMatchObject([{ file: 'pages/1.a.md', path: 'body', message: expect.stringMatching(message) }])
     expect(r.entries.pages).toEqual([])
   })
 
@@ -379,7 +379,7 @@ describe('checks that never hide a broken entry', () => {
   // goes online at once.
   it('reports a $publishAt that is not a day or a day and time', async () => {
     const r = await readBlog({ ...author, 'content/posts/a.yml': "title: A\ndate: 2026-10-24\nauthor: authors/ann\n$publishAt: '2026-10-24T09:00:00+02:00'" })
-    expect(r.errors).toEqual([{ file: 'posts/a.yml', path: '$publishAt', message: '“$publishAt” must be a day or a day and time in the site\'s time zone, such as 2026-12-01 or 2026-12-01T09:00 (no offset, no seconds).' }])
+    expect(r.errors).toMatchObject([{ file: 'posts/a.yml', path: '$publishAt', message: '“$publishAt” must be a day or a day and time in the site\'s time zone, such as 2026-12-01 or 2026-12-01T09:00 (no offset, no seconds).' }])
   })
 
   // Wrong behaviour caught: a planned post with a broken reference passes every check and fails at the later build that publishes it.
@@ -400,7 +400,7 @@ describe('checks that never hide a broken entry', () => {
   // entry changes its name, and so every link by name, when the site moves its content to the platform.
   it('refuses a file name that is no entry name', async () => {
     const r = await readBlog({ 'content/authors/Ann_Smith.yml': 'name: Ann' })
-    expect(r.errors).toEqual([{ file: 'authors/Ann_Smith.yml', message: 'The file name gives the entry name “Ann_Smith”. An entry name is 1 to 100 lower-case letters (a to z), digits and single hyphens between them, such as “summer-party”. Rename the file.' }])
+    expect(r.errors).toMatchObject([{ file: 'authors/Ann_Smith.yml', message: 'The file name gives the entry name “Ann_Smith”. An entry name is 1 to 100 lower-case letters (a to z), digits and single hyphens between them, such as “summer-party”. Rename the file.' }])
   })
 
   // Wrong behaviour caught: rows are matched by position, so an extra main row shifts every translated reason by one.

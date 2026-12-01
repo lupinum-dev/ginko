@@ -2,13 +2,15 @@
 // It reads the state and never writes.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { calendarOfCountry, checkSite, effectiveMax, isTranslatable, largestEntryBytes, largestFieldBytes, platformSchema, serializeSchema, SITE_BUDGET, type Migration, type SiteInput } from '../core/index.ts'
+import { calendarOfCountry, siteProblems, effectiveMax, isTranslatable, largestEntryBytes, largestFieldBytes, platformSchema, serializeSchema, SITE_BUDGET, type Migration, type SiteInput } from '../core/index.ts'
 import type { Fetch } from '../nuxt/external-links.ts'
 import { checkFileLinks } from './content-links.ts'
 import { CliError } from './model.ts'
 import { plan } from './plan.ts'
 import type { Platform } from './platform.ts'
-import { explainChanges, explainProblems, explainRejected, kib } from './report.ts'
+import type { ModelProblem } from '../core/model-problems.ts'
+import { modelProblem, type Problem } from './problems.ts'
+import { english, explainChanges, explainProblems, explainRejected, kib } from './report.ts'
 import { statusRules } from '../patterns/rules.ts'
 
 /**
@@ -16,7 +18,9 @@ import { statusRules } from '../patterns/rules.ts'
  * release with this schema and content would go through. Without `connect` (a site of file bricks only, or
  * --offline) the release part is skipped. `connect` runs only after the local checks, and when those failed a platform
  * failure (a missing GINKO_PLATFORM, an unreachable platform) is only logged: the result stays a code problem. `root` is the folder of ginko.config.ts (content/ and public/ are below it).
- * `fetch` sends the external-link checks.
+ * `fetch` sends the external-link checks. Every message it prints is also one record in `problems` (cli/problems.ts);
+ * the lines that only say what was checked (OK, sizes, allowed changes) are none. `configFile` is the config's path
+ * relative to `root`, the `file` of its records.
  */
 export async function check(input: {
   config: SiteInput
@@ -24,43 +28,60 @@ export async function check(input: {
   migrations?: Readonly<Record<string, Migration>>
   connect: (() => Platform) | undefined
   root: string
+  configFile: string
   fetch: Fetch
   log: (line: string) => void
+  problems: Problem[]
 }): Promise<boolean> {
   // The same check as the Nuxt build, first: an invalid config fails here in CI, not later in `nuxt build`.
   const migrations = input.migrations ?? {}
-  const problems = checkSite(input.config, statusRules, serializeSchema(input.config, migrations))
+  const problems = siteProblems(input.config, statusRules, serializeSchema(input.config, migrations))
   if (problems.length > 0) {
-    input.log('ginko.config.ts is invalid:')
-    for (const problem of problems) input.log(`  ✗ ${problem}`)
+    logConfigProblems(problems, input.configFile, input.log, input.problems)
     return false
   }
-  warnEntrySize(input.config, input.log)
-  warnNoCalendar(input.config, input.log)
-  noteNoMarks(input.config, input.root, input.log)
-  const image = checkSeoImage(input.config, input.root, input.log)
-  const links = await checkFileLinks({ config: input.config, root: input.root, log: input.log, fetch: input.fetch }) && image
+  const say = (problem: Problem, line: string) => {
+    input.log(line)
+    input.problems.push(problem)
+  }
+  warnEntrySize(input.config, say)
+  warnNoCalendar(input.config, say)
+  noteNoMarks(input.config, input.root, say)
+  const image = checkSeoImage(input.config, input.root, input.configFile, say)
+  const links = await checkFileLinks({ config: input.config, root: input.root, log: input.log, fetch: input.fetch, problems: input.problems }) && image
   if (!input.connect) {
     if (links) input.log('OK: schema and links are fine.')
     return links
   }
   try {
-    return await checkRelease({ config: input.config, migrations, platform: input.connect(), log: input.log }) && links
+    return await checkRelease({ config: input.config, migrations, platform: input.connect(), log: input.log, say, problems: input.problems }) && links
   } catch (error) {
     // A local problem needs a code fix (exit 1). A platform failure must not replace it with an exit code that says
     // a rerun helps.
     if (links) throw error
-    input.log(`Skipped the comparison with production: ${error instanceof Error ? error.message : String(error)}`)
+    const message = `Skipped the comparison with production: ${error instanceof Error ? error.message : String(error)}`
+    say({ code: 'check.comparisonFailed', severity: 'note', message }, message)
     return false
   }
 }
+
+/** The problems of the config as `ginko check` prints them, one record each (file: the config, or the texts file a message names). */
+export function logConfigProblems(problems: ModelProblem[], configFile: string, log: (line: string) => void, records: Problem[]) {
+  log(`${configFile} is invalid:`)
+  for (const problem of problems) {
+    log(`  ✗ ${problem.message}`)
+    records.push(modelProblem(problem, configFile))
+  }
+}
+
+type Say = (problem: Problem, line: string) => void
 
 /**
  * A brick whose maxima add up past the entry limit allows values the platform refuses at Save. Only a warning: it is an
  * estimate (largestEntryBytes), and existing configs must not fail CI for it. File bricks are skipped: they never reach the
  * platform.
  */
-function warnEntrySize(config: SiteInput, log: (line: string) => void) {
+function warnEntrySize(config: SiteInput, say: Say) {
   const { bricks, locales } = platformSchema(serializeSchema(config))
   for (const [key, brick] of Object.entries(bricks)) {
     const max = largestEntryBytes(brick.fields, locales)
@@ -74,14 +95,18 @@ function warnEntrySize(config: SiteInput, log: (line: string) => void) {
       return `${name} ${effectiveMax(field).toLocaleString('en-US')}${languages}`
     })
     const uncounted = fields.filter(({ field }) => field.type === 'ref' && field.multiple && field.max === undefined).map((f) => f.name)
-    log(`Warning: brick “${key}” can hold about ${kib(max)} per entry (largest: ${largest.join(', ')}); the entry limit is ${kib(SITE_BUDGET.entryBytes)}. Lower a max so a full entry fits.${uncounted.length ? ` Not counted: ${uncounted.join(', ')} (entries without a max).` : ''}`)
+    const message = `Brick “${key}” can hold about ${kib(max)} per entry (largest: ${largest.join(', ')}); the entry limit is ${kib(SITE_BUDGET.entryBytes)}.${uncounted.length ? ` Not counted: ${uncounted.join(', ')} (entries without a max).` : ''}`
+    const fix = 'Lower a max so a full entry fits.'
+    say({ code: 'check.entrySize', severity: 'warning', path: `bricks.${key}`, message, fix }, `Warning: brick “${key}” can hold about ${kib(max)} per entry (largest: ${largest.join(', ')}); the entry limit is ${kib(SITE_BUDGET.entryBytes)}. ${fix}${uncounted.length ? ` Not counted: ${uncounted.join(', ')} (entries without a max).` : ''}`)
   }
 }
 
 /** A country without a built-in calendar keeps no public holidays (`holidays: 'none'`): a warning, so the owner is not surprised. */
-function warnNoCalendar(config: SiteInput, log: (line: string) => void) {
+function warnNoCalendar(config: SiteInput, say: Say) {
   if (config.country === undefined || config.calendar !== undefined || calendarOfCountry(config.country)) return
-  log(`Warning: Ginko has no public-holiday calendar for country “${config.country}”, so opening hours count no public holidays (stored as holidays: 'none'). Set \`calendar\` in ginko.config.ts to your own function (year) => holidays, or to 'none' to keep it so.`)
+  const message = `Ginko has no public-holiday calendar for country “${config.country}”, so opening hours count no public holidays (stored as holidays: 'none').`
+  const fix = "Set `calendar` in ginko.config.ts to your own function (year) => holidays, or to 'none' to keep it so."
+  say({ code: 'check.noCalendar', severity: 'warning', path: 'country', message, fix }, `Warning: ${message} ${fix}`)
 }
 
 /**
@@ -89,10 +114,11 @@ function warnNoCalendar(config: SiteInput, log: (line: string) => void) {
  * never a failure. Per page it cannot be decided (cards and blocks draw an entry in another file), so it is one note for
  * the site; the view's own line covers a single page without marks.
  */
-function noteNoMarks(config: SiteInput, root: string, log: (line: string) => void) {
+function noteNoMarks(config: SiteInput, root: string, say: Say) {
   if (!Object.values(config.bricks).some((b) => b.source !== 'files')) return
   if (vueFiles(join(root, 'app')).some((file) => readFileSync(file, 'utf8').includes('v-ginko'))) return
-  log("Note: No page marks its content with v-ginko: the Studio's website view will have nothing to click.")
+  const message = "No page marks its content with v-ginko: the Studio's website view will have nothing to click."
+  say({ code: 'check.noMarks', severity: 'note', message }, `Note: ${message}`)
 }
 
 /** Every `.vue` file below `dir` (none when it is missing), without node_modules and dot folders. */
@@ -107,16 +133,18 @@ function vueFiles(dir: string): string[] {
 }
 
 /** `seo.image` as a path (`/og.png`) must exist in public/: otherwise every page points its share image at a 404. Absolute URLs are not fetched. */
-function checkSeoImage(config: SiteInput, root: string, log: (line: string) => void): boolean {
+function checkSeoImage(config: SiteInput, root: string, configFile: string, say: Say): boolean {
   const image = config.seo?.image
   if (!image || !image.startsWith('/') || image.startsWith('//')) return true
   const file = image.split(/[?#]/)[0]!
   if (existsSync(join(root, 'public', file))) return true
-  log(`ginko.config.ts: seo.image "${image}" is missing. Fix: add the file public${file}, or change seo.image.`)
+  const message = `seo.image "${image}" is missing.`
+  const fix = `Add the file public${file}, or change seo.image.`
+  say({ code: 'check.seoImageMissing', severity: 'error', file: configFile, path: 'seo.image', message, fix }, `${configFile}: ${message} Fix: ${fix.charAt(0).toLowerCase()}${fix.slice(1)}`)
   return false
 }
 
-async function checkRelease(input: { config: SiteInput; migrations: Readonly<Record<string, Migration>>; platform: Platform; log: (line: string) => void }): Promise<boolean> {
+async function checkRelease(input: { config: SiteInput; migrations: Readonly<Record<string, Migration>>; platform: Platform; log: (line: string) => void; say: Say; problems: Problem[] }): Promise<boolean> {
   const state = await input.platform.state(input.config.site)
   if (state.site !== input.config.site) throw new CliError(`The key belongs to the site “${state.site}”, not to “${input.config.site}”.`, 'FORBIDDEN')
   const result = await plan(state, input.config, input.migrations)
@@ -124,6 +152,10 @@ async function checkRelease(input: { config: SiteInput; migrations: Readonly<Rec
   for (const line of result.removals) input.log(line)
   if (result.rejected.length > 0) {
     for (const line of explainRejected(result.rejected)) input.log(line)
+    for (const r of result.rejected) {
+      const fix = r.fixMsg ? english(r.fixMsg) : r.fix
+      input.problems.push({ code: r.key, severity: 'error', path: r.path, message: english(r), ...(fix ? { fix } : {}) })
+    }
     return false
   }
   if (result.changes.length > 0) {
@@ -139,6 +171,7 @@ async function checkRelease(input: { config: SiteInput; migrations: Readonly<Rec
   input.log(`Size: site ${kib(candidate.bytes.site)} of ${kib(SITE_BUDGET.siteBytes)}, largest entry ${kib(candidate.bytes.largest)} (limit ${kib(SITE_BUDGET.entryBytes)}).`)
   if (candidate.problems.length > 0) {
     for (const line of explainProblems(candidate.problems)) input.log(line)
+    for (const { code, message } of candidate.problems) input.problems.push({ code, severity: 'error', message })
     return false
   }
   input.log('OK: A release with this schema would be accepted.')

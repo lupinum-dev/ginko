@@ -79,8 +79,8 @@ describe('$changes in a file', () => {
 
   it('warns for each field of a change whose day has come and notes once that a change waits for a build', async () => {
     const r = await read({ 'content/menu/suppe.yml': soup, 'content/practice.yml': 'price: 90\nroom: A\n$changes:\n  - from: 2027-01-01\n    set: { price: 95 }\n' })
-    expect(r.warnings).toEqual([{ file: 'menu/suppe.yml', path: '$changes.0.set.price', message: 'The day of this change (2026-10-01) has come: write 9.5 into “price” and remove the change. While it stays, it wins over the field.' }])
-    expect(r.notes).toEqual([{ file: 'menu/suppe.yml', path: '$changes.1', message: 'A change from 2026-11-01 is still to come: a page shows the fields its brick names in timeline.public on that day without a build; other fields change with the first build on or after it. A host\'s HTML cache can hold the old page until it is rebuilt or revalidated.' }])
+    expect(r.warnings).toMatchObject([{ file: 'menu/suppe.yml', path: '$changes.0.set.price', message: 'The day of this change (2026-10-01) has come: write 9.5 into “price” and remove the change. While it stays, it wins over the field.' }])
+    expect(r.notes).toMatchObject([{ file: 'menu/suppe.yml', path: '$changes.1', message: 'A change from 2026-11-01 is still to come: a page shows the fields its brick names in timeline.public on that day without a build; other fields change with the first build on or after it. A host\'s HTML cache can hold the old page until it is rebuilt or revalidated.' }])
   })
 
   // Wrong behaviour caught: an entry held back by its $publishAt still tells the owner to write a change's value into
@@ -90,7 +90,7 @@ describe('$changes in a file', () => {
     ['a cleared field', { 'content/menu/suppe.yml': 'name: Suppe\nprice: 9\nnote: heiß\n$changes:\n  - from: 2026-10-01\n    set: { note: null }\n' },
       [{ file: 'menu/suppe.yml', path: '$changes.0.set.note', message: 'The day of this change (2026-10-01) has come: remove “note” from the entry and remove the change. While it stays, it wins over the field.' }]],
   ])('the warning for a change whose day has come: %s', async (_, files, expected) => {
-    expect((await read(files)).warnings).toEqual(expected)
+    expect((await read(files)).warnings).toMatchObject(expected)
   })
 
   it('reads an image in a change as the field reads it', async () => {
@@ -102,14 +102,14 @@ describe('$changes in a file', () => {
   })
 
   it.each([
-    ['a field a change may not set', 'set: { slug: neu }', '$changes.0.set.slug', '“Adresse” cannot start on a day: it decides when or where the entry shows.'],
-    ['a value the field refuses', 'set: { note: dieser Hinweis ist viel zu lang für das Feld Hinweis }', '$changes.0.set.note.de', 'Change from 2026-11-01: “Hinweis” is too long (at most 40 characters).'],
-    ['an end before its start', 'until: 2026-10-31\n    set: { price: 10 }', '$changes.0.until', 'The end of a change (2026-10-31) is before its start (2026-11-01).'],
+    ['a field a change may not set', 'set: { slug: neu }', '$changes.0.set.slug', '“Adresse” cannot start on a day: it decides when or where the entry shows.', 'issues.changeFixed'],
+    ['a value the field refuses', 'set: { note: dieser Hinweis ist viel zu lang für das Feld Hinweis }', '$changes.0.set.note.de', 'Change from 2026-11-01: “Hinweis” is too long (at most 40 characters).', 'issues.changeValue'],
+    ['an end before its start', 'until: 2026-10-31\n    set: { price: 10 }', '$changes.0.until', 'The end of a change (2026-10-31) is before its start (2026-11-01).', 'issues.changeUntilBefore'],
     // Wrong behaviour caught: a Markdown text in a change of a file is stored as text beside the entry's trees.
-    ['a Markdown text', 'set: { story: Neu mit **Kräutern** }', '$changes.0.set.story', '“story” is a Markdown text, and a Markdown text cannot be in a change in a file. Change the text in the file on its day.'],
-  ])('refuses the entry for %s and names the change', async (_, change, path, message) => {
+    ['a Markdown text', 'set: { story: Neu mit **Kräutern** }', '$changes.0.set.story', '“story” is a Markdown text, and a Markdown text cannot be in a change in a file. Change the text in the file on its day.', 'content.markdownInChange'],
+  ])('refuses the entry for %s and names the change', async (_, change, path, message, code) => {
     const r = await read({ 'content/menu/suppe.yml': `name: Suppe\nprice: 9\n$changes:\n  - from: 2026-11-01\n    ${change}\n` })
-    expect(r.errors).toEqual([{ file: 'menu/suppe.yml', path, message }])
+    expect(r.errors).toEqual([{ file: 'menu/suppe.yml', path, message, code }])
     expect(r.entries.menu).toEqual([])
   })
 
@@ -117,12 +117,12 @@ describe('$changes in a file', () => {
   // and no export rewrites the images it shows.
   it('refuses a list that holds a Markdown text in a change', async () => {
     const r = await read({ 'content/guide.yml': '$changes:\n  - from: 2026-11-01\n    set: { steps: [{ text: Neu mit **Kräutern** }] }\n' })
-    expect(r.errors).toEqual([{ file: 'guide.yml', path: '$changes.0.set.steps', message: '“steps” holds a Markdown text, and a Markdown text cannot be in a change in a file. Change the text in the file on its day.' }])
+    expect(r.errors).toMatchObject([{ file: 'guide.yml', path: '$changes.0.set.steps', message: '“steps” holds a Markdown text, and a Markdown text cannot be in a change in a file. Change the text in the file on its day.' }])
   })
 
   it('refuses $changes in a CSV row', async () => {
     const r = await read({ 'content/menu/karte.csv': 'slug,name,price,$changes\nsuppe,Suppe,9,x\n' })
-    expect(r.errors).toEqual([{ file: 'menu/karte.csv', path: '$changes', line: 2, message: '“$changes” is a list of changes, which a CSV cell cannot hold. Write the entry as a YAML, JSON or Markdown file.' }])
+    expect(r.errors).toMatchObject([{ file: 'menu/karte.csv', path: '$changes', line: 2, message: '“$changes” is a list of changes, which a CSV cell cannot hold. Write the entry as a YAML, JSON or Markdown file.' }])
   })
 })
 
@@ -157,8 +157,8 @@ $changes:
   it('notes one still to come, warns about one that has ended, and says nothing to write for one that holds', async () => {
     const ended = 'name: Suppe\nprice: 9\n$changes:\n  - from: 2026-09-01\n    until: 2026-09-30\n    set: { price: 7 }\n'
     expect((await read({ 'content/menu/suppe.yml': offer })).warnings).toEqual([])
-    expect((await read({ 'content/menu/suppe.yml': offer })).notes).toEqual([{ file: 'menu/suppe.yml', path: '$changes.1', message: 'A change from 2026-11-15 is still to come: a page shows the fields its brick names in timeline.public on that day without a build; other fields change with the first build on or after it. A host\'s HTML cache can hold the old page until it is rebuilt or revalidated.' }])
-    expect((await read({ 'content/menu/suppe.yml': ended })).warnings).toEqual([{ file: 'menu/suppe.yml', path: '$changes.0', message: 'This change ended on 2026-09-30 and changes nothing any more: it can be deleted.' }])
+    expect((await read({ 'content/menu/suppe.yml': offer })).notes).toMatchObject([{ file: 'menu/suppe.yml', path: '$changes.1', message: 'A change from 2026-11-15 is still to come: a page shows the fields its brick names in timeline.public on that day without a build; other fields change with the first build on or after it. A host\'s HTML cache can hold the old page until it is rebuilt or revalidated.' }])
+    expect((await read({ 'content/menu/suppe.yml': ended })).warnings).toMatchObject([{ file: 'menu/suppe.yml', path: '$changes.0', message: 'This change ended on 2026-09-30 and changes nothing any more: it can be deleted.' }])
   })
 
   it('the page gets the offer while it holds, with the normal value it covers', async () => {

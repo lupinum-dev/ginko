@@ -4,7 +4,7 @@ import { isSafeHref } from './href.ts'
 import { iconName, isIconValue } from './icons.ts'
 import { parseMarkdown } from './markdown.ts'
 import { labelOf } from './labels.ts'
-import { bare, DEFAULT_LOCALE, msg, type CoreKey, type Described, type Msg } from './messages.ts'
+import { bare, commaList, DEFAULT_LOCALE, msg, shortList, type CoreKey, type Described, type Msg } from './messages.ts'
 import { roundedMb, type UploadType } from './uploads.ts'
 import { SLUG_PATTERN } from './slug.ts'
 import { isPeriodStart } from './periods.ts'
@@ -91,9 +91,10 @@ export async function validate(schema: Schema, brickKey: string, data: unknown, 
     const { problemMessages: problems, value } = await parseMarkdown(text, { profile: effectiveProfile(field), components: schema.components })
     const label = shown(field, schema.locales[0]!)
     for (const problem of problems) {
-      issues.push(problem.line === undefined
+      const found = problem.line === undefined
         ? issue(path, 'MARKDOWN', 'markdown', { label, problem: bare(problem) })
-        : issue(path, 'MARKDOWN', 'markdownAt', { label, line: problem.line, problem: bare(problem) }))
+        : issue(path, 'MARKDOWN', 'markdownAt', { label, line: problem.line, problem: bare(problem) })
+      issues.push({ ...found, detail: problem.key })
     }
     if (opts.uploads) issues.push(...fileRefIssues(value.nodes, path, label, locale, schema, opts.uploads, opts.fileAlt))
   }
@@ -227,6 +228,11 @@ function checkField(field: Field, value: unknown, path: string, ctx: Ctx): Issue
   return checkScalar(field, value, path, undefined, ctx)
 }
 
+/** A value as a choice message names it: a text as it is, anything else as JSON (a number, a list). */
+const shownValue = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value) ?? String(value))
+/** The values a choice field allows, as files write them (not their labels). */
+const allowedValues = (field: { options: readonly { value: string | number }[] }) => shortList(field.options.map((o) => String(o.value)))
+
 /** Control characters other than tab and line breaks: pasted junk that breaks XML, mail and search. */
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/
 
@@ -291,10 +297,13 @@ function checkScalar(field: Field, value: unknown, path: string, locale: Locale 
       if (value.to === undefined) return fail('REQUIRED', 'dateRangeToMissing')
       return (value.from as string) <= (value.to as string) ? [] : fail('DATE_ORDER', 'dateRangeOrder')
     }
-    case 'choice':
-      return typeof value === 'string' && field.options.some((o) => o.value === value) ? [] : fail('CHOICE', 'badChoice')
+    case 'choice': {
+      if (typeof value === 'string' && field.options.some((o) => o.value === value)) return []
+      return fail('CHOICE', 'badChoice', { value: shownValue(value), allowed: allowedValues(field) })
+    }
     case 'choices': {
-      if (!Array.isArray(value) || value.some((v) => typeof v !== 'string' || !field.options.some((o) => o.value === v))) return fail('CHOICE', 'badChoices')
+      const wrong = Array.isArray(value) ? value.filter((v) => typeof v !== 'string' || !field.options.some((o) => o.value === v)) : [value]
+      if (!Array.isArray(value) || wrong.length) return fail('CHOICE', 'badChoices', { values: commaList(wrong.map(shownValue)), allowed: allowedValues(field) })
       if (new Set(value).size !== value.length) return fail('DUPLICATE', 'duplicateValues')
       if (field.max !== undefined && value.length > field.max) return fail('TOO_MANY', 'tooManyChosen', { max: field.max })
       return []

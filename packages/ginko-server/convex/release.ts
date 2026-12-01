@@ -436,7 +436,7 @@ export const devPush = internalMutation({
     if (!site) {
       const id = await ctx.db.insert('sites', {
         slug: args.site, name: next.name, url: next.url, previewOrigins: ['http://localhost:3000'], schema: next as unknown as Json,
-        schemaRev: 1, contentRev: 1, entryCount: 0, bytes: 0, trashBytes: 0, treeBytes: 0, release: null,
+        schemaRev: 1, contentRev: 1, entryCount: 0, bytes: 0, trashBytes: 0, treeBytes: 0, waitingBytes: 0, release: null,
       })
       await createMissingSingles(ctx, (await ctx.db.get(id))!, next)
       return { schemaRev: 1, changes: [], warnings: [] }
