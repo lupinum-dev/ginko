@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path'
 import { addressLine, canonicalLine, importLine, placeLines, removeLines, type Block, type ConfigLines } from './config-lines.ts'
 import { contentLocale, type FeatureManifest } from './features.ts'
+import { pruneLabels } from '../../../create-ginko/locale-labels.mjs'
 import { CliError } from './model.ts'
 
 export const NOTE = 'ginko.features.json'
@@ -46,6 +47,15 @@ export function noteText(note: FeatureNote): string {
     return [name, { version: f.version, files: Object.fromEntries(Object.keys(f.files).sort().map((path) => [path, f.files[path]!])), config: f.config }]
   }))
   return `${JSON.stringify(sorted, null, 2)}\n`
+}
+
+/**
+ * A feature file as a site with these locales gets it: npm create ginko cuts the labels of app/bricks to the site's
+ * languages, so add writes and update compares the same cut bytes (one function, bundled from create-ginko).
+ */
+function featureBytes(featuresDir: string, name: string, file: string, locales: readonly string[]): Buffer {
+  const bytes = readFileSync(join(featuresDir, name, file))
+  return /^app\/bricks\/.*\.ts$/.test(file) ? Buffer.from(pruneLabels(bytes.toString('utf8'), locales)) : bytes
 }
 
 /** The files of a feature a site with these locales gets: texts and content only in its languages. */
@@ -165,7 +175,7 @@ export function addFeatures(input: SiteInput & { names: string[]; dryRun: boolea
   const plans = order.map((name) => {
     const manifest = manifestOf(input, name)
     const files = filesFor(manifest, input.locales).map((file) => {
-      const bytes = readFileSync(join(input.featuresDir, name, file))
+      const bytes = featureBytes(input.featuresDir, name, file, input.locales)
       const target = join(root, file)
       const same = existsSync(target) && sha256(readFileSync(target)) === sha256(bytes)
       if (existsSync(target) && !same) clashes.push(file)
@@ -338,7 +348,7 @@ export function updateFeature(input: SiteInput & { name: string; merged: boolean
   const noted = note[name]
   if (!noted) throw new CliError(`The feature “${name}” is not in ${NOTE}: ginko add ${name} adds it.`, 'USAGE')
   const manifest = manifestOf(input, name)
-  const installed = new Map(filesFor(manifest, input.locales).map((file) => [file, readFileSync(join(input.featuresDir, name, file))]))
+  const installed = new Map(filesFor(manifest, input.locales).map((file) => [file, featureBytes(input.featuresDir, name, file, input.locales)]))
   if (input.merged) {
     const files = Object.fromEntries([...installed].filter(([file]) => existsSync(join(root, file))).map(([file, bytes]) => [file, sha256(bytes)]))
     note[name] = { ...noted, version: input.version, files }

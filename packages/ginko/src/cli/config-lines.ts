@@ -32,13 +32,18 @@ export function addressLine(key: string, address: Address, locales: readonly str
 
 /**
  * A config line in one form for comparing: an address map whose paths are all the same is that one path
- * (`menu: { en: '/menu' },` is `menu: '/menu',`). create-ginko's language pruning leaves such maps; `add` writes the path.
+ * (`menu: { en: '/menu' },` is `menu: '/menu',`), and a map's entries are in the order of their language codes.
+ * create-ginko's language pruning leaves such maps in the template's order; `add` writes the site's order.
  */
 export function canonicalLine(line: string): string {
   const map = /^([\w$]+): \{ (.*) \},$/.exec(line)
   if (!map) return line
-  const paths = [...map[2]!.matchAll(/(?:^|, )(?:[a-z]+|'[^']+'): ('(?:[^'\\]|\\.)*')/g)].map((entry) => entry[1])
-  return paths.length && paths.every((path) => path === paths[0]) ? `${map[1]}: ${paths[0]},` : line
+  const found = [...map[2]!.matchAll(/(?:^|, )([a-z]+|'[^']+'): ('(?:[^'\\]|\\.)*')/g)]
+  // Only a map of plain `locale: 'path'` entries; anything else is compared as written.
+  if (!found.length || found.map((entry) => entry[0]).join('') !== map[2]) return line
+  const entries = found.map((entry) => [entry[1]!, entry[2]!] as const)
+  if (entries.every(([, path]) => path === entries[0]![1])) return `${map[1]}: ${entries[0]![1]},`
+  return `${map[1]}: { ${entries.sort(([a], [b]) => (a < b ? -1 : 1)).map(([locale, path]) => `${locale}: ${path}`).join(', ')} },`
 }
 
 /** The import line `add` notes for these names; `remove` takes the names out of the module's import again. */

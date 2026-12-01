@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -191,9 +192,10 @@ describe('create-ginko --template', () => {
     expect(existsSync(join(work, 'tpl-site/gitignore'))).toBe(false)
   })
 
-  // Wrong behaviour caught: a site made from a template cannot `ginko remove | update` its features (no note), or update
-  // reports changes on day one because the note does not match the copy (or its languages after --locales).
-  it.each([['tpl-restaurant', []], ['tpl-restaurant-de', ['--locales', 'de']]] as const)('%s has the note of its features, and update has nothing to do', async (name, extra) => {
+  // Wrong behaviour caught: a site made from a template cannot `ginko remove | update` its features (no note), update
+  // reports changes on day one because the note does not match the copy (or its languages after --locales, also with a
+  // new main language), or remove keeps a file create rewrote (the labels of app/bricks) as "changed since add".
+  it.each([['tpl-restaurant', []], ['tpl-restaurant-de', ['--locales', 'de']], ['tpl-restaurant-de-en', ['--locales', 'de,en']]] as const)('%s has the note of its features, and update has nothing to do', async (name, extra) => {
     expect(run(name, '--template', 'restaurant', ...extra).status).toBe(0)
     const { readNote, updateFeature } = await import('../../ginko/src/cli/feature-commands.ts')
     const { readFeatures } = await import('../../ginko/src/cli/features.ts')
@@ -203,9 +205,12 @@ describe('create-ginko --template', () => {
     const restaurant = JSON.parse(readFileSync(fileURLToPath(new URL('../../../templates/restaurant/package.json', import.meta.url)), 'utf8'))
     expect(Object.keys(note)).toEqual([...restaurant.ginko.features].sort())
     expect(JSON.parse(read(name, 'package.json')).ginko.features).toBeUndefined()
-    const locales = extra.length ? ['de'] : JSON.parse(readFileSync(fileURLToPath(new URL('../templates/restaurant.json', import.meta.url)), 'utf8')).locales
+    const locales = extra.length ? extra[1].split(',') : JSON.parse(readFileSync(fileURLToPath(new URL('../templates/restaurant.json', import.meta.url)), 'utf8')).locales
     const input = { root, configPath: join(root, 'ginko.config.ts'), locales, features: readFeatures(featuresDir), featuresDir, version, log: () => {} }
     for (const feature of Object.keys(note)) expect(updateFeature({ ...input, name: feature, merged: false }), feature).toMatchObject({ nothingToDo: true })
+    // remove deletes a file only when its bytes still hash to the note.
+    const changed = Object.values(note).flatMap(({ files }) => Object.entries(files).filter(([file, hash]) => createHash('sha256').update(readFileSync(join(root, file))).digest('hex') !== hash).map(([file]) => file))
+    expect(changed).toEqual([])
   })
 
   // Wrong behaviour caught: an agent in a new site is told about commands the site cannot run (add without the design
