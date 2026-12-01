@@ -42,10 +42,10 @@ describe('pageEntry', () => {
     expect(read(pageEntry(post(data), 'posts', ctx).data)).toEqual(expected)
   })
 
-  it('names the texts shown in the main language in lang, gives url in the page language, drops fallback, source and oldUrls', () => {
+  it('names the texts shown in the main language in lang, gives url in the page language, keeps source, drops fallback and oldUrls', () => {
     const entry = pageEntry(post({}, ['title', 'credits.r1.role']), 'posts', ctx)
     // The post has no English page: it links to its main-language page, as `withUrl` did.
-    expect(entry).toEqual({ id: 'posts/p', data: { title: 'T', required: '' }, lang: { title: 'de-AT', 'credits.r1.role': 'de-AT' }, urls: { de: '/news/p' }, url: '/news/p' })
+    expect(entry).toEqual({ id: 'posts/p', data: { title: 'T', required: '' }, lang: { title: 'de-AT', 'credits.r1.role': 'de-AT' }, urls: { de: '/news/p' }, url: '/news/p', source: 'content/posts/p.md' })
   })
 
   it('makes a single without kind, its brick key as id, and resolves its references', () => {

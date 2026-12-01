@@ -15,6 +15,8 @@ export interface PageEntry {
   upcoming?: Upcoming[]
   holding?: Holding[]
   updatedAt?: string
+  /** The entry's file in the repository, only when a layer asks for it (hook `ginko:files`): the docs edit link. */
+  source?: string
 }
 
 export interface PageEntryContext {
@@ -69,7 +71,7 @@ function dataOf(fields: Fields, data: Record<string, unknown>, ctx: PageEntryCon
 
 function entryOf(item: BundleItem, brick: string, ctx: PageEntryContext, resolve: boolean): PageEntry {
   const def = ctx.schema.bricks[brick]
-  const { fallback, oldUrls: _oldUrls, source: _source, ...rest } = item
+  const { fallback, oldUrls: _oldUrls, ...rest } = item
   const entry: PageEntry = { ...rest, data: def ? dataOf(def.fields, item.data, ctx, resolve) : item.data, lang: Object.fromEntries(fallback.map((path) => [path, ctx.tag])) }
   if (def?.kind === 'collection' && def.route) entry.url = item.urls?.[ctx.bundle.locale] ?? item.urls?.[ctx.bundle.mainLocale]
   return entry
