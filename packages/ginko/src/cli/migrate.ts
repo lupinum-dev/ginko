@@ -10,7 +10,7 @@
 import { cp, mkdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { Field, Fields, MigrationDescriptor } from '../core/types.ts'
-import { checkSite, migrationDescriptors, rowKeysOf, serializeSchema, type Migration, type Schema, type SiteInput } from '../core/index.ts'
+import { checkSite, migrationDescriptors, rowKeysOf, serializeSchema, StepClash, stepPath, stepRoots, stepValues, type Migration, type MigrationStep, type Schema, type SiteInput } from '../core/index.ts'
 import { CliError, isObject } from './model.ts'
 import { NOTE_DIR, readNote, rootsOf, sha256Of, writeNote } from './note.ts'
 import { filesOf, outdatedOf } from './pull-bricks.ts'
@@ -30,14 +30,8 @@ export interface MigrateInput {
   now?: Date
 }
 
-/** One step for the files of a brick, in the order the migration files give. */
-type Step =
-  | { kind: 'rename'; from: string; to: string }
-  | { kind: 'remove'; field: string }
-  | { kind: 'removeInner'; field: string; name: string }
-
 /** What is due: the steps per brick that ginko.config.ts still has, and the bricks it no longer has. */
-export interface MigratePlan { steps: Map<string, Step[]>; gone: Set<string> }
+export interface MigratePlan { steps: Map<string, MigrationStep[]>; gone: Set<string> }
 
 /** The rows and columns of a field: what a three-part removal (`brick.field.name`) names. */
 const innerNames = (field: Field, schema: Schema): string[] =>
@@ -50,14 +44,14 @@ const innerNames = (field: Field, schema: Schema): string[] =>
  */
 export function duePlan(schema: Schema, descriptors: readonly MigrationDescriptor[]): MigratePlan {
   const gone = new Set<string>()
-  const steps = new Map<string, Step[]>()
+  const steps = new Map<string, MigrationStep[]>()
   // Per brick: the names a file may hold because the config has them or a later step handles them.
   const handled = new Map<string, Set<string>>()
   const handledOf = (brick: string) => {
     if (!handled.has(brick)) handled.set(brick, new Set(Object.keys(schema.bricks[brick]!.fields)))
     return handled.get(brick)!
   }
-  const reversed: { brick: string; step: Step }[] = []
+  const reversed: { brick: string; step: MigrationStep }[] = []
   for (const d of [...descriptors].reverse()) {
     for (const { from, to } of [...d.rename].reverse()) {
       const [brick, field] = from.split('.') as [string, string]
@@ -87,60 +81,25 @@ export function duePlan(schema: Schema, descriptors: readonly MigrationDescripto
   return { steps, gone }
 }
 
-/** Refuses a file the steps cannot change on their own. */
-class Refusal extends Error {}
-
-/** The steps applied to one set of field values: a file's keys, or one `$changes[].set`. */
-function applySteps(steps: readonly Step[], values: Record<string, unknown>): void {
-  for (const step of steps) {
-    if (step.kind === 'rename') {
-      if (!(step.from in values)) continue
-      if (step.to in values) throw new Refusal(`holds both “${step.from}” and “${step.to}”, which ${step.from} is renamed to. Keep one of them and run ginko migrate again.`)
-      values[step.to] = values[step.from]
-      delete values[step.from]
-    } else if (step.kind === 'remove') {
-      delete values[step.field]
-    } else {
-      const value = values[step.field]
-      // A list: the column in each row. Rows: the row, and the column in each row.
-      if (Array.isArray(value)) for (const row of value) { if (isObject(row)) delete row[step.name] }
-      else if (isObject(value)) {
-        delete value[step.name]
-        for (const row of Object.values(value)) if (isObject(row)) delete row[step.name]
-      }
-    }
-  }
-}
-
-/** A `$outdated` path (`items.2.text`, `week.mo.open`) after the steps, or undefined when its text is gone. */
-function outdatedPath(steps: readonly Step[], path: string): string | undefined {
-  const parts = path.split('.')
-  for (const step of steps) {
-    if (step.kind === 'rename') { if (parts[0] === step.from) parts[0] = step.to }
-    else if (parts[0] === step.field && (step.kind === 'remove' || parts[1] === step.name || parts[2] === step.name)) return undefined
-  }
-  return parts.join('.')
-}
-
 /** The edit of one file's keys: the fields, each dated change's `set` (a change left with nothing goes) and `$outdated`. */
-function editOf(steps: readonly Step[]) {
-  return (keys: Record<string, unknown>): Record<string, unknown> => {
-    applySteps(steps, keys)
+function editOf(steps: readonly MigrationStep[]) {
+  return (file: Record<string, unknown>): Record<string, unknown> => {
+    const keys = stepValues(steps, file)
     if (Array.isArray(keys.$changes)) {
-      const changes = keys.$changes.filter((change: unknown) => {
-        if (!isObject(change) || !isObject(change.set)) return true
-        applySteps(steps, change.set)
-        return Object.keys(change.set).length > 0
+      const changes = keys.$changes.flatMap((change: unknown) => {
+        if (!isObject(change) || !isObject(change.set)) return [change]
+        const set = stepValues(steps, change.set)
+        return Object.keys(set).length ? [{ ...change, set }] : []
       })
       if (changes.length) keys.$changes = changes
       else delete keys.$changes
     }
     if (typeof keys.$outdated === 'string') {
-      const path = outdatedPath(steps, keys.$outdated)
+      const path = stepPath(steps, keys.$outdated)
       if (path === undefined) delete keys.$outdated
       else keys.$outdated = path
     } else if (Array.isArray(keys.$outdated)) {
-      const paths = keys.$outdated.flatMap((p: unknown) => (typeof p === 'string' ? (outdatedPath(steps, p) ?? []) : [p]))
+      const paths = keys.$outdated.flatMap((p: unknown) => (typeof p === 'string' ? (stepPath(steps, p) ?? []) : [p]))
       if (paths.length) keys.$outdated = paths
       else delete keys.$outdated
     }
@@ -149,7 +108,7 @@ function editOf(steps: readonly Step[]) {
 }
 
 /** The names the steps look for: an old name, a removed field or row or column. */
-const namesOf = (steps: readonly Step[]) => new Set(steps.map((s) => (s.kind === 'rename' ? s.from : s.kind === 'remove' ? s.field : s.name)))
+const namesOf = (steps: readonly MigrationStep[]) => new Set(steps.map((s) => (s.kind === 'rename' ? s.from : s.kind === 'remove' ? s.field : s.name)))
 
 /** Whether a CSV or JSON file holds a name the steps change: a header cell, or a key anywhere in the JSON. */
 function needsHand(ext: string, text: string, names: ReadonlySet<string>): boolean {
@@ -218,9 +177,9 @@ export async function migrateFiles(input: MigrateInput) {
       try {
         next = content.rewriteFile({ schema, brick: brickKey, locale: file.locale ?? main, file: file.rel, existing: text, edit: editOf(steps) })
       } catch (error) {
-        if (!(error instanceof Refusal)) throw error
+        if (!(error instanceof StepClash)) throw error
         skip.add(file.rel)
-        refused.push(`content/${file.rel} ${error.message}`)
+        refused.push(`content/${file.rel} ${error.message}. Keep one of them and run ginko migrate again.`)
         continue
       }
       if (next === text) continue
@@ -300,10 +259,7 @@ export async function migrateFiles(input: MigrateInput) {
           }
           entry.roots = rootsOf(brick.fields as Fields, got.data, { redirectFrom: got.redirectFrom, changes: got.changes, draft: got.draft, publishAt: got.publishAt, outdated: outdatedOf(got.prints, 'outdated') })
         } else {
-          for (const step of steps) {
-            if (step.kind === 'rename' && step.from in entry.roots) { entry.roots[step.to] = entry.roots[step.from]!; delete entry.roots[step.from] }
-            else if (step.kind === 'remove') delete entry.roots[step.field]
-          }
+          entry.roots = stepRoots(steps, entry.roots)
         }
       }
     }
@@ -313,6 +269,6 @@ export async function migrateFiles(input: MigrateInput) {
 }
 
 /** The steps as the "change by hand" line names them: `rename headline to title, remove note`. */
-function describe(steps: readonly Step[]): string {
+function describe(steps: readonly MigrationStep[]): string {
   return steps.map((s) => (s.kind === 'rename' ? `rename ${s.from} to ${s.to}` : s.kind === 'remove' ? `remove ${s.field}` : `remove ${s.field}.${s.name}`)).join(', ')
 }

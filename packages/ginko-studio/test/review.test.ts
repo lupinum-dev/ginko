@@ -29,6 +29,15 @@ const diff: DiffField[] = [
 ]
 
 describe('ChangeDiff', () => {
+  // Wrong behaviour caught: a change from before a release that renamed or removed a field breaks the page, or shows
+  // nothing for that field.
+  test('a field the schema no longer has shows its stored name with plain values', () => {
+    const old: DiffField[] = [{ field: 'booking', label: 'booking', kind: 'unknown', before: null, after: 'https://alt.example' }]
+    const text = mount(ChangeDiff, { props: { diff: old, fields, locale: 'de' } }).text()
+    expect(text).toContain('booking')
+    expect(text).toContain('https://alt.example')
+  })
+
   test('a price shows Vorher and Nachher; a long text shows only the changed paragraphs with − and +', () => {
     const text = mount(ChangeDiff, { props: { diff, fields, locale: 'de' } }).text()
     expect(text).toMatch(/Vorher\s*€\s*8,50/)

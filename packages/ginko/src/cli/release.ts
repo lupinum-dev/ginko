@@ -40,6 +40,7 @@ export async function release(input: ReleaseInput): Promise<ReleaseOutcome> {
     if (result.rejected.length > 0) throw new CliError(explainRejected(result.rejected).join('\n'))
     if (!result.candidate) throw new Error('Internal error: candidate is missing.')
     if (result.candidate.problems.length > 0) throw new CliError(explainProblems(result.candidate.problems).join('\n'))
+    if (attempt === 0) for (const line of result.removals) input.log(line)
 
     // 5. The platform checks again and writes in one transaction.
     try {

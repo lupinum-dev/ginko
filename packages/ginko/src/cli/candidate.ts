@@ -2,7 +2,7 @@
 // a release before it is sent. The platform repeats the same work in sites.release (SPEC 5.2),
 // so both must stay in step: same migration rules, same defaults, same validation.
 import {
-  checkSite, defaultsFor, entryBytes, recheckAll, fitsBudget, isTranslatable, planDay, releaseData, SITE_BUDGET, validate, withPublishedOn,
+  checkSite, defaultsFor, entryBytes, migrationSteps, recheckAll, fitsBudget, isTranslatable, planDay, releaseData, SITE_BUDGET, validate, withPublishedOn,
   type Field, type Fields, type Json, type Locale, type Migration, type Schema, type SiteInput,
 } from '../core/index.ts'
 import { type Candidate, isObject, type ReleaseState, type Write } from './model.ts'
@@ -45,6 +45,7 @@ export async function buildCandidate(state: ReleaseState, site: SiteInput, schem
     }
   }
 
+  const { steps, gone } = migrationSteps(fresh)
   const changed: Candidate['changed'] = []
   const created: Candidate['created'] = []
   const checked: { id: string; brick: string; data: Record<string, Json>; draft: boolean; planned?: number }[] = []
@@ -56,7 +57,7 @@ export async function buildCandidate(state: ReleaseState, site: SiteInput, schem
     const all = recheckAll(state.schema, schema, key)
     for (const entry of state.entries) {
       if (entry.brick !== key) continue
-      const next = releaseData(state.schema.bricks[key]!.fields, brick.fields, entry.data, writes.get(entry.id) ?? {}, [state.schema.week, schema.week])
+      const next = releaseData(state.schema.bricks[key]!.fields, brick.fields, entry.data, writes.get(entry.id) ?? {}, [state.schema.week, schema.week], steps.get(key))
       if (next.roots.length) changed.push({ id: entry.id, brick: key, data: next.data })
       // A draft without a time may be incomplete, not badly formed (D115, mode `draft`); a planned one is checked with its
       // empty `publishedOn` filled by the plan's day (rule 9, D108). As sites.release does.
@@ -88,7 +89,8 @@ export async function buildCandidate(state: ReleaseState, site: SiteInput, schem
   let siteBefore = 0
   const limit = `the limit is ${kib(SITE_BUDGET.entryBytes)}`
   for (const entry of state.entries) {
-    if (entry.deletedAt !== null) continue
+    // The entries of a removed brick are deleted for good by the release.
+    if (entry.deletedAt !== null || gone.has(entry.brick)) continue
     const before = entryBytes(entry.data)
     const next = changedData.get(entry.id)
     const after = next ? entryBytes(next) : before
@@ -106,7 +108,7 @@ export async function buildCandidate(state: ReleaseState, site: SiteInput, schem
   if (!fitsBudget(bytes.site, siteBefore, SITE_BUDGET.siteBytes)) problems.push(`The site would use ${kib(bytes.site)} of its ${kib(SITE_BUDGET.siteBytes)} of storage.`)
 
   // The limit counts live entries only, plus the singles this release creates (the platform checks the same in sites.release).
-  const liveEntries = state.entries.filter((entry) => entry.deletedAt === null).length
+  const liveEntries = state.entries.filter((entry) => entry.deletedAt === null && !gone.has(entry.brick)).length
   if (liveEntries + created.length > SITE_BUDGET.entries) problems.push(`The site has reached its limit of ${SITE_BUDGET.entries} entries.`)
 
   return {

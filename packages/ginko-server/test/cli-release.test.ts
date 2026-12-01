@@ -168,6 +168,20 @@ describe('ginko release and check against the platform (SPEC 5.1, 5.3)', () => {
     expect({ schemaRev: site.schemaRev, contentRev: site.contentRev }).toEqual({ schemaRev: 1, contentRev: 1 })
     expect((await menuRows(s)).every((e) => e.data.title === undefined)).toBe(true)
   })
+
+  // Wrong behaviour caught: a release that deletes entries for good says so only after it ran, or not at all.
+  it('check names the entries a removed brick deletes before anything else', async () => {
+    const s = await setup()
+    const { platform } = await platformFor(s)
+    const { notices: _, ...bricks } = restaurant.bricks
+    const config: SiteInput = { ...restaurant, bricks }
+    const count = (await s.t.run((ctx) => ctx.db.query('entries').collect())).filter((e) => e.brick === 'notices').length
+    const lines: string[] = []
+    const root = fileURLToPath(new URL('../../../sites/restaurant/', import.meta.url))
+    const noFetch = async () => { throw new Error('no external link check expected') }
+    await check({ config, migrations: { '2026-12-01-no-notices': { remove: ['notices'] } }, connect: () => platform, root, fetch: noFetch, log: (line) => lines.push(line) })
+    expect(lines[1]).toMatch(new RegExp(`^Removing the brick “notices” deletes its ${count} entries for good`))
+  })
 })
 
 // Phase 10: a new deployment starts with sites:bootstrap and release:bootstrapKey (deploy key only);
