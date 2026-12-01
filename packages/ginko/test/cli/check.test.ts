@@ -6,7 +6,7 @@ import { main } from '../../src/cli/index.ts'
 import type { CliDeps } from '../../src/cli/run.ts'
 import { CHECK_CODES } from '../../src/cli/codes.ts'
 import { DISCOVERY_PATH } from '../../src/cli/platform.ts'
-import { collection, defineSite, f, serializeSchema, single } from '../../src/core/index.ts'
+import { collection, defineSite, f, MIGRATIONS_GONE, RETIRED_GONE, serializeSchema, single } from '../../src/core/index.ts'
 
 // One file brick (docs/<name>.md) with a route, and a home page that a link can point to.
 const config = defineSite({
@@ -115,6 +115,38 @@ describe('ginko check and links in content files', () => {
     const { code, lines } = await runCheck(siteWith('Text.', { ...config, redirect: [] }))
     expect(lines.slice(0, 2)).toEqual(['ginko.config.ts is invalid:', expect.stringContaining('Unknown key “redirect”')])
     expect(code).toBe(1)
+  })
+
+  // Wrong behaviour caught: a site file that still states retired or migrations passes and its model changes do nothing.
+  it.each([
+    ['retired', { retired: { 'docs.title': { drop: true } } }, RETIRED_GONE],
+    ['migrations', { migrations: {} }, MIGRATIONS_GONE],
+  ])('refuses %s in the site file with the sentence that names the way now', async (_, extra, sentence) => {
+    const { code, lines } = await runCheck(siteWith('Text.', { ...config, ...extra }))
+    expect(lines.slice(0, 2)).toEqual(['ginko.config.ts is invalid:', `  ✗ ${sentence}`])
+    expect(code).toBe(1)
+  })
+
+  // Wrong behaviour caught: --offline (a pull request from a fork) never reads migrations/, so a file whose form is
+  // wrong passes the check and fails only at the release.
+  it.each([
+    ['a key of the old form', { '2026-12-01-old.ts': "export default { brick: 'docs', fills: 'title' }\n" }, ['migrations/ is invalid:', '  ✗ migrations/2026-12-01-old.ts: unknown key “brick”. Known keys: rename, remove, fill, keepOld.', '  ✗ migrations/2026-12-01-old.ts: unknown key “fills”. Known keys: rename, remove, fill, keepOld.']],
+    ['a file name without a day', { 'remove-note.ts': "export default { remove: ['docs.note'] }\n" }, ['ginko.config.ts is invalid:', '  ✗ Migration “remove-note”: the file name must look like “2026-11-30-rename-headline.ts”.']],
+  ])('reads migrations/ beside the site file, also offline: %s', async (_, files, expected) => {
+    const path = siteWith('Text.')
+    mkdirSync(join(dirname(path), 'migrations'))
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(dirname(path), 'migrations', name), text)
+    // A declaration file beside them is not a migration.
+    writeFileSync(join(dirname(path), 'migrations', 'types.d.ts'), 'export {}\n')
+    const { code, lines, result } = await runCheck(path, ['--offline'])
+    const said = [...lines, ...('error' in result ? (result.error as { message: string }).message.split('\n') : [])]
+    expect(said.filter((l) => expected.includes(l))).toEqual(expected)
+    expect(said.filter((l) => l.includes('types.d.ts'))).toEqual([])
+    expect(code).toBe(1)
+    // Each problem is also a record of the JSON line, with a code the list names.
+    const records = (result as { problems?: { code: string; message: string }[] }).problems ?? []
+    expect(records.map((r) => r.message)).toEqual(expected.filter((l) => l.startsWith('  ✗ ')).map((l) => l.slice(4).replace(/^migrations\/[^:]+: /, '')))
+    expect(records.filter((r) => !CHECK_CODES.includes(r.code))).toEqual([])
   })
 
   // Wrong behaviour caught: with a platform brick and no GINKO_PLATFORM, check stopped at the missing variable (exit 2)

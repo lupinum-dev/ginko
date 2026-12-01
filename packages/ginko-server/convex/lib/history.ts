@@ -4,6 +4,7 @@
 import type { Label } from '@lupinum/ginko'
 import { labelOf, stableJson, type Schema } from '@lupinum/ginko/internal'
 import type { Doc } from '../_generated/dataModel'
+import { ledgerBricks } from './ledger'
 import { storedSentence } from './input'
 import { t, type MessageKey } from './i18n'
 
@@ -94,11 +95,11 @@ function asSaved(change: Pick<Doc<'changes'>, 'entryRev' | 'after' | 'printsAfte
 export function undoBlockOf(
   change: Pick<Doc<'changes'>, 'undoneBy' | 'fields' | 'entryRev' | 'at' | 'after' | 'printsAfter'>,
   entry: Pick<Doc<'entries'>, 'deletedAt' | 'fieldRevs' | 'brick' | 'data' | 'prints'> | null,
-  migrated: Pick<Doc<'migrationsApplied'>, 'brick' | '_creationTime'>[],
+  migrated: Doc<'migrationsApplied'>[],
 ): UndoBlock | undefined {
   if (change.undoneBy) return 'undone'
   if (!entry || entry.deletedAt) return 'removed'
   if ((change.fields ?? []).some((root) => !asSaved(change, entry, root))) return 'changed'
-  if (migrated.some((m) => m.brick === entry.brick && m._creationTime > change.at)) return 'schema'
+  if (migrated.some((m) => m._creationTime > change.at && ledgerBricks(m).includes(entry.brick))) return 'schema'
   return undefined
 }

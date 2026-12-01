@@ -18,18 +18,6 @@ describe('authoring types', () => {
     expect(true).toBe(true)
   })
 
-  it('retired takes only bricks and fields of the config', () => {
-    const bricks = { menu: collection({ listing: { title: 'name' }, label: 'Karte', fields: { name: f.text('Name'), old: f.text('Alt', { optional: true }) }, max: 5, order: 'manual' }), hours: single({ label: 'Zeiten', fields: { note: f.text('Hinweis') } }) }
-    defineSite({ ...base, bricks, retired: { 'menu.old': { drop: true }, hours: { drop: true } } })
-    // @ts-expect-error a field that does not exist
-    defineSite({ ...base, bricks, retired: { 'menu.gone': { drop: true } } })
-    // @ts-expect-error the empty rule from before 0.4
-    defineSite({ ...base, bricks, retired: { 'menu.old': {} } })
-    // @ts-expect-error a retired brick takes { drop: true }
-    defineSite({ ...base, bricks, retired: { hours: { from: 'note' } } })
-    expect(true).toBe(true)
-  })
-
   it('builders take no platform keys and only the options their type uses', () => {
     // @ts-expect-error `pos` is set by the platform
     f.text('Name', { pos: 3 })

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SITE_BUDGET as BUDGET, type Schema } from '@lupinum/ginko/internal'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
+import { pushItems } from '../convex/routes/push'
 import { kitchen, opId, setRoles, setup } from './setup'
 
 type Setup = Awaited<ReturnType<typeof setup>>
@@ -39,6 +40,25 @@ describe('the key', () => {
     expect(status).toBe(403)
     expect(body.message).toContain('Publish, back up and write content')
     expect((await row(s, saibling._id)).data).toEqual(saibling.data)
+  })
+
+  // Wrong behaviour caught: the key's person loses the right to push in the middle of a call, and the answer drops the
+  // results of the entries already written, so the CLI cannot say which went through (its note stays behind the Studio).
+  it('keeps the results of the entries written before a refusal of the key, and refuses the rest', async () => {
+    const forbidden = Object.assign(new Error('forbidden'), { data: { code: 'FORBIDDEN', key: 'errors.noAccess' } })
+    const items = ['a', 'b', 'c'].map((name) => ({ brick: 'menu', name }))
+    const run = async (item: { name: string }) => {
+      if (item.name !== 'a') throw forbidden
+      return { status: 'sent' as const, id: 'id-a' as Id<'entries'>, rev: 2 }
+    }
+    const results = await pushItems(items, run)
+    expect(results).toEqual([
+      { brick: 'menu', name: 'a', status: 'sent', id: 'id-a', rev: 2 },
+      { brick: 'menu', name: 'b', status: 'failed', code: 'FORBIDDEN', message: expect.any(String) },
+      { brick: 'menu', name: 'c', status: 'failed', code: 'FORBIDDEN', message: expect.any(String) },
+    ])
+    // Before any entry was written, the refusal is the answer of the whole call.
+    expect(await pushItems(items.slice(1), run)).toEqual({ error: forbidden })
   })
 })
 

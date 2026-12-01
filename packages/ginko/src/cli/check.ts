@@ -2,7 +2,7 @@
 // It reads the state and never writes.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { calendarOfCountry, siteProblems, effectiveMax, isTranslatable, largestEntryBytes, largestFieldBytes, platformSchema, serializeSchema, SITE_BUDGET, type SiteInput } from '../core/index.ts'
+import { calendarOfCountry, siteProblems, effectiveMax, isTranslatable, largestEntryBytes, largestFieldBytes, platformSchema, serializeSchema, SITE_BUDGET, type Migration, type SiteInput } from '../core/index.ts'
 import type { Fetch } from '../nuxt/external-links.ts'
 import { checkFileLinks } from './content-links.ts'
 import { CliError } from './model.ts'
@@ -24,6 +24,8 @@ import { statusRules } from '../patterns/rules.ts'
  */
 export async function check(input: {
   config: SiteInput
+  /** The files of migrations/ by id (loadMigrations). */
+  migrations?: Readonly<Record<string, Migration>>
   connect: (() => Platform) | undefined
   root: string
   configFile: string
@@ -32,7 +34,8 @@ export async function check(input: {
   problems: Problem[]
 }): Promise<boolean> {
   // The same check as the Nuxt build, first: an invalid config fails here in CI, not later in `nuxt build`.
-  const problems = siteProblems(input.config, statusRules)
+  const migrations = input.migrations ?? {}
+  const problems = siteProblems(input.config, statusRules, serializeSchema(input.config, migrations))
   if (problems.length > 0) {
     logConfigProblems(problems, input.configFile, input.log, input.problems)
     return false
@@ -51,7 +54,7 @@ export async function check(input: {
     return links
   }
   try {
-    return await checkRelease({ config: input.config, platform: input.connect(), log: input.log, say, problems: input.problems }) && links
+    return await checkRelease({ config: input.config, migrations, platform: input.connect(), log: input.log, say, problems: input.problems }) && links
   } catch (error) {
     // A local problem needs a code fix (exit 1). A platform failure must not replace it with an exit code that says
     // a rerun helps.
@@ -141,11 +144,12 @@ function checkSeoImage(config: SiteInput, root: string, configFile: string, say:
   return false
 }
 
-async function checkRelease(input: { config: SiteInput; platform: Platform; log: (line: string) => void; say: Say; problems: Problem[] }): Promise<boolean> {
+async function checkRelease(input: { config: SiteInput; migrations: Readonly<Record<string, Migration>>; platform: Platform; log: (line: string) => void; say: Say; problems: Problem[] }): Promise<boolean> {
   const state = await input.platform.state(input.config.site)
   if (state.site !== input.config.site) throw new CliError(`The key belongs to the site “${state.site}”, not to “${input.config.site}”.`, 'FORBIDDEN')
-  const result = await plan(state, input.config)
+  const result = await plan(state, input.config, input.migrations)
   input.log(`Site “${state.site}”: schema version ${state.schemaRev}, content ${state.contentRev}.`)
+  for (const line of result.removals) input.log(line)
   if (result.rejected.length > 0) {
     for (const line of explainRejected(result.rejected)) input.log(line)
     for (const r of result.rejected) {

@@ -3,6 +3,7 @@
 import { effectiveProfile, isTable, mapRows, rowDefaults, rowKeysOf, startValue } from './fields.ts'
 import { stableJson } from './sha256.ts'
 import { todayIn, type SiteWeek } from './time.ts'
+import { renamedFrom, stepValues, type MigrationStep } from './migrate.ts'
 import type { Fields, Json, Schema } from './types.ts'
 
 /**
@@ -26,16 +27,20 @@ export function planDay(schema: Schema, at: number | undefined): string {
 const isRecord = (value: unknown): value is Record<string, Json> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
- * The data an existing entry gets in a release: the start values of new required fields, the defaults of new required
- * columns in every row that lacks them, the rows a rows field gains filled from its columns' defaults (diffSchema
- * refuses a gained row they cannot fill), without the rows it lost (stated in `retired`), then the migration writes. `roots` names the root fields whose value changed.
+ * The data an existing entry gets in a release: first the renames and removals of the new migrations (`steps`), then
+ * the start values of new required fields, the defaults of new required columns in every row that lacks them, the rows
+ * a rows field gains filled from its columns' defaults (diffSchema refuses a gained row they cannot fill), without the
+ * rows it lost (named in a migration), then the migration writes. A renamed field keeps its value and counts as the
+ * field it was. `roots` names the root fields whose value changed, the renamed and removed ones included.
  * `weeks`: the site's week before and in the release, for the rows of a rows field of days.
  */
-export function releaseData(stored: Fields, next: Fields, data: Record<string, Json>, written: Record<string, Json>, weeks: readonly [SiteWeek, SiteWeek]): { data: Record<string, Json>; roots: string[] } {
-  const out: Record<string, Json> = { ...data }
+export function releaseData(stored: Fields, next: Fields, data: Record<string, Json>, written: Record<string, Json>, weeks: readonly [SiteWeek, SiteWeek], steps: readonly MigrationStep[] = []): { data: Record<string, Json>; roots: string[] } {
+  const out: Record<string, Json> = stepValues(steps, data, 'replace')
+  const was = renamedFrom(steps)
   for (const [name, field] of Object.entries(next)) {
     if (field.retired) continue
-    const old = Object.hasOwn(stored, name) ? stored[name] : undefined
+    const before = was.get(name) ?? name
+    const old = Object.hasOwn(stored, before) ? stored[before] : undefined
     if (!old) {
       const start = field.optional ? undefined : startValue(field, weeks[1])
       if (start !== undefined) out[name] = start
@@ -55,14 +60,14 @@ export function releaseData(stored: Fields, next: Fields, data: Record<string, J
       const row = rowDefaults(field.of)
       const kept = Object.entries(out[name] as Record<string, Json>).filter(([key]) => !had.includes(key) || now.includes(key))
       const gained = now.filter((key) => !had.includes(key) && (out[name] as Record<string, Json>)[key] === undefined)
-      // A row the field lost is stated in `retired` (diffSchema refuses it otherwise): the release removes it.
+      // A row the field lost is named in a migration (diffSchema refuses it otherwise): the release removes it.
       if (kept.length !== Object.keys(out[name] as Record<string, Json>).length || (row && gained.length)) {
         out[name] = { ...Object.fromEntries(kept), ...(row ? Object.fromEntries(gained.map((key) => [key, row])) : {}) }
       }
     }
   }
   Object.assign(out, written)
-  const roots = Object.keys(out).filter((root) => stableJson(out[root] ?? null) !== stableJson(data[root] ?? null))
+  const roots = [...new Set([...Object.keys(out), ...Object.keys(data)])].filter((root) => stableJson(out[root] ?? null) !== stableJson(data[root] ?? null))
   return { data: out, roots }
 }
 

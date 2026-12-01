@@ -53,21 +53,35 @@ const push = httpAction(async (ctx, request) => {
   if (key instanceof Response) return key
   if (!isBody(body)) return failure('INVALID', 'The body must be { site, opId, items }.')
   if (body.items.length > PUSH_MAX) return failure('INVALID', `A push sends at most ${PUSH_MAX} entries per call.`)
+  const opId = body.opId
+  const results = await pushItems(body.items, (item) => ctx.runMutation(internal.push.entry, { key: key.keyId, opId, item }))
+  return Array.isArray(results) ? json(200, { results }) : errorResponse(results.error)
+})
+
+/**
+ * One mutation per entry: a refusal or an invalid value of one entry leaves the others written. A FORBIDDEN (the key's
+ * person lost the right to push) stops the call: before any entry was written it is the call's answer; after some were,
+ * the answer keeps their results and gives each entry not sent the refusal, so the CLI can say which went through.
+ */
+export async function pushItems(items: Item[], run: (item: Item) => Promise<PushResult>): Promise<Result[] | { error: unknown }> {
   const results: Result[] = []
-  // One mutation per entry: a refusal or an invalid value of one entry leaves the others written.
-  for (const item of body.items) {
+  for (const [i, item] of items.entries()) {
     const named = { brick: String((item as { brick?: unknown })?.brick ?? ''), name: String((item as { name?: unknown })?.name ?? '') }
     try {
-      results.push({ ...named, ...await ctx.runMutation(internal.push.entry, { key: key.keyId, opId: body.opId, item }) })
+      results.push({ ...named, ...await run(item) })
     } catch (error) {
       const data = (error as { data?: { code?: string; key?: string; params?: Record<string, string | number> } }).data
-      if (data?.code === 'FORBIDDEN') return errorResponse(error)
       const message = data?.key ? t('en', data.key as Parameters<typeof t>[1], data.params) : error instanceof Error && /Validator|ArgumentValidationError/.test(error.message) ? 'The entry is not in the form a push sends.' : 'The entry could not be written.'
+      if (data?.code === 'FORBIDDEN') {
+        if (!results.length) return { error }
+        for (const rest of items.slice(i)) results.push({ brick: String((rest as { brick?: unknown })?.brick ?? ''), name: String((rest as { name?: unknown })?.name ?? ''), status: 'failed', message, code: 'FORBIDDEN' })
+        return results
+      }
       results.push({ ...named, status: 'failed', message, ...(data?.code ? { code: data.code } : {}) })
     }
   }
-  return json(200, { results })
-})
+  return results
+}
 
 const upload = httpAction(async (ctx, request) => {
   const url = new URL(request.url)

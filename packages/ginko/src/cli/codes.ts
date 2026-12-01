@@ -18,7 +18,7 @@ const CONTENT_CODES = [
 ] as const
 
 /** What a release would refuse beyond the schema and the entries (cli/candidate.ts). */
-const CANDIDATE_CODES = ['entryLimit', 'entryTooLarge', 'migrationFailed', 'migrationSetsSlug', 'migrationTargetMissing', 'migrationsConflict', 'singleTooLarge', 'siteStorageFull'] as const
+const CANDIDATE_CODES = ['entryLimit', 'entryTooLarge', 'migrationFailed', 'singleTooLarge', 'siteStorageFull'] as const
 
 /** The checks of `ginko check` itself (cli/check.ts, cli/index.ts, cli/content-links.ts). */
 const CHECK_OWN_CODES = ['comparisonFailed', 'comparisonSkipped', 'contentPackageMissing', 'entrySize', 'noCalendar', 'noMarks', 'seoImageMissing', 'versionDiffers'] as const

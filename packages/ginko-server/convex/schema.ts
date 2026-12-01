@@ -394,14 +394,22 @@ export default defineSchema({
     decidedAt: v.optional(v.number()),
   }).index('by_site_status', ['site', 'status']).index('by_decided', ['decidedAt']),
 
-  /** Content migrations that a site's own config sent with a release (SPEC 5.1), per site. Not the server's own data migrations: those are `serverMigrations`. */
+  /**
+   * The migration files a release applied (SPEC 5.1), per site, as stored descriptors (lib/ledger.ts); `_creationTime`
+   * is the release's time, from which `keepOld` counts. Not the server's own data migrations: those are `serverMigrations`.
+   * A row from before migration files holds one filled field in `brick`, `fills` and `fingerprint` (internals/migrations.md).
+   */
   migrationsApplied: defineTable({
     site: v.id('sites'),
     id: v.string(),
-    brick: v.string(),
-    fills: v.string(),
-    fingerprint: v.string(),
     schemaRev: v.number(),
+    rename: v.optional(v.array(v.object({ from: v.string(), to: v.string() }))),
+    remove: v.optional(v.array(v.string())),
+    fill: v.optional(v.array(v.object({ brick: v.string(), field: v.string(), fingerprint: v.string() }))),
+    keepOld: v.optional(v.number()),
+    brick: v.optional(v.string()),
+    fills: v.optional(v.string()),
+    fingerprint: v.optional(v.string()),
   }).index('by_site_id', ['site', 'id']),
 
   /**

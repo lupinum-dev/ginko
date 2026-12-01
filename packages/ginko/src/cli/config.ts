@@ -1,9 +1,11 @@
 // Loads ginko.config.ts with Node's built-in type stripping (Node 22.19+ and 24, the engines of
 // this repo), so no build step and no loader dependency. A changed file is read again with a
 // new query string, which gives Node a fresh module instance.
+import { existsSync, readdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { siteForContent, type SiteInput } from '../core/index.ts'
-import type { ModelProblem } from '../core/model-problems.ts'
+import { siteForContent, type Migration, type SiteInput } from '../core/index.ts'
+import { mp, type ModelProblem } from '../core/model-problems.ts'
 import { CliError, ConfigLoadError, isObject } from './model.ts'
 
 /** `{ code, message }` with two texts: the shape of defineSite's problems. */
@@ -31,4 +33,47 @@ export async function loadConfig(path: string, revision = 0): Promise<SiteInput>
   } catch (error) {
     throw new CliError((error as Error).message)
   }
+}
+
+/**
+ * The migration files beside the site file: `migrations/<id>.ts`, each with a default export of defineMigration. The
+ * file name without `.ts` is the id. Other files in the folder are not read. Problems of their form end the command;
+ * what they name is checked against the model by checkSchema and against production by diffSchema.
+ */
+export async function loadMigrations(configPath: string, revision = 0): Promise<Record<string, Migration>> {
+  const dir = join(dirname(configPath), 'migrations')
+  if (!existsSync(dir)) return {}
+  const migrations: Record<string, Migration> = {}
+  const problems: ModelProblem[] = []
+  for (const name of readdirSync(dir).filter((file) => file.endsWith('.ts') && !file.endsWith('.d.ts')).sort()) {
+    let module: unknown
+    try {
+      module = await import(pathToFileURL(join(dir, name)).href + (revision > 0 ? `?rev=${revision}` : ''))
+    } catch (error) {
+      throw new CliError(`migrations/${name} could not be loaded: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    const migration = isObject(module) ? module.default : undefined
+    const found = migrationProblems(`migrations/${name}`, migration)
+    problems.push(...found)
+    if (!found.length) migrations[name.slice(0, -3)] = migration as Migration
+  }
+  // `ginko check` turns each one into a record, as the problems of the site file.
+  if (problems.length) throw new ConfigLoadError(problems.map((p) => p.message).join('\n'), problems)
+  return migrations
+}
+
+const MIGRATION_KEYS = ['rename', 'remove', 'fill', 'keepOld']
+
+/** The form of one migration file's default export, before it is stored (migrationDescriptors). */
+function migrationProblems(file: string, value: unknown): ModelProblem[] {
+  if (!isObject(value)) return [mp('missing', `${file}: there is no default export. Write export default defineMigration({ … }).`)]
+  const problems = Object.keys(value).filter((key) => !MIGRATION_KEYS.includes(key)).map((key) => mp('unknownKey', `${file}: unknown key “${key}”. Known keys: ${MIGRATION_KEYS.join(', ')}.`))
+  const { rename, remove, fill, keepOld } = value
+  if (rename !== undefined && (!isObject(rename) || Object.values(rename).some((to) => typeof to !== 'string'))) problems.push(mp('invalidShape', `${file}: rename maps 'brick.field' to the new key, such as { 'menu.headline': 'title' }.`))
+  if (remove !== undefined && (!Array.isArray(remove) || remove.some((path) => typeof path !== 'string'))) problems.push(mp('invalidShape', `${file}: remove is a list such as ['menu.note'].`))
+  if (fill !== undefined && (!isObject(fill) || Object.values(fill).some((compute) => typeof compute !== 'function'))) problems.push(mp('invalidShape', `${file}: fill maps 'brick.field' to a function, such as { 'menu.title': (entry) => entry.headline }.`))
+  if (keepOld !== undefined && typeof keepOld !== 'number') problems.push(mp('invalidValue', `${file}: keepOld is a number of days.`))
+  const size = (part: unknown) => (Array.isArray(part) ? part.length : isObject(part) ? Object.keys(part).length : 0)
+  if (!problems.length && size(rename) + size(remove) + size(fill) === 0) problems.push(mp('missing', `${file}: there is nothing to rename, remove or fill.`))
+  return problems
 }

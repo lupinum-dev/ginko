@@ -72,7 +72,6 @@ const germanDocs: Record<string, string> = {
   'restaurant-referenz': 'restaurant-reference',
   'restaurant-seite': 'restaurant-site',
   'schema-aenderung-freigeben': 'release-a-schema-change',
-  'schemas-wachsen-nur': 'schemas-only-grow',
   'seite-umziehen': 'move-a-page',
   'seite-von-hand-bauen': 'tutorial',
   'seiten-fuer-agenten': 'pages-for-agents',
@@ -108,6 +107,8 @@ const movedDocs: [from: string, to: string, fromDe: string][] = [
   ['docs-exports', 'docs-site-reference', 'doku-exporte'],
   // "Build a site by hand" became chapter 1 of the tutorial (23 November 2026).
   ['build-a-site-by-hand', 'tutorial', 'seite-von-hand-bauen'],
+  // "Schemas only grow" became "Change the model" with migration files (1 December 2026).
+  ['schemas-only-grow', 'change-the-model', 'schemas-wachsen-nur'],
 ]
 
 /** Every German slug the docs ever had, with the slug of its English page. */

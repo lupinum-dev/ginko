@@ -127,7 +127,7 @@ function fileEntryOf(schema: Schema, brickKey: string, entry: PullEntry, rank: n
 }
 
 /** The `$outdated` leaves of a read entry, as `leaf:locale`. */
-const outdatedOf = (prints: FileEntry['prints'], mark: string) => Object.entries(prints ?? {}).flatMap(([leaf, byLocale]) => Object.entries(byLocale ?? {}).filter(([, p]) => p === mark).map(([locale]) => `${leaf}:${locale}`))
+export const outdatedOf = (prints: FileEntry['prints'], mark: string) => Object.entries(prints ?? {}).flatMap(([leaf, byLocale]) => Object.entries(byLocale ?? {}).filter(([, p]) => p === mark).map(([locale]) => `${leaf}:${locale}`))
 
 /** What the read-back must give again: the values (rows without ids), order, old paths, changes and state. */
 function comparable(entry: FileEntry, manual: boolean, paths: Record<string, string>): string {
