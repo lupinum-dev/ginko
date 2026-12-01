@@ -37,13 +37,15 @@ Commands:
                      List what the files of these bricks changed since the last pull (changed, new, removed and moved
                      entries, focus points), and what a push would refuse. Writes nothing. Exit 1 when something would
                      be refused. Needs GINKO_PLATFORM and GINKO_KEY (scope pull) and @lupinum/ginko-content.
-  push <brick…> | --all [--yes] [--remove]
+  push <brick…> | --all [--yes] [--remove] [--propose]
                      Send what the files changed since the last pull to the Studio: only the changed values, new images
                      uploaded. Without --yes it lists what it would send and sends nothing. An entry the Studio changed
                      since the pull, or one with unpublished changes or an open proposal, is refused and stays as it is.
                      A missing file is refused unless --remove, which removes its entry (or its language) in the
-                     Studio. Exit 1 when something was refused. Needs GINKO_PLATFORM and GINKO_KEY with the purpose
-                     “Publish, back up and write content” (scope push) and @lupinum/ginko-content.
+                     Studio. --propose sends the changes as proposals that wait for a yes in the Studio (one per entry
+                     and language); an entry that also changes its slug, its place, its old paths, its dated changes or
+                     a focus point is refused. Exit 1 when something was refused. Needs GINKO_PLATFORM and GINKO_KEY
+                     with the purpose “Publish, back up and write content” (scope push) and @lupinum/ginko-content.
   connect <address>  Get a publishing key for this website folder from the Studio at <address>: confirm the code it
                      shows on the page of the Studio, then it stores the key as the GitHub secret GINKO_KEY (with gh, after
                      a yes) or shows it once. Writes no file.
@@ -109,7 +111,7 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
     const platform = connectPlatform(deps)
     const site = siteOfKey(env(deps, 'GINKO_KEY'))
     return pushBricks({
-      config, root: dirname(configPath), site, bricks: all ? 'all' : args.names, mode, remove: args.flags.has('--remove'), log: deps.log, content,
+      config, root: dirname(configPath), site, bricks: all ? 'all' : args.names, mode, remove: args.flags.has('--remove'), propose: args.flags.has('--propose'), log: deps.log, content,
       platform: {
         pull: () => platform.pull(site),
         push: (items) => platform.push(site, items),
@@ -194,7 +196,7 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
         },
       },
       diff: { names: true, flags: ['--all'], run: (args) => pushCommand(args, 'diff') },
-      push: { names: true, flags: ['--all', '--yes', '--remove'], run: (args) => pushCommand(args, args.flags.has('--yes') ? 'send' : 'plan') },
+      push: { names: true, flags: ['--all', '--yes', '--remove', '--propose'], run: (args) => pushCommand(args, args.flags.has('--yes') ? 'send' : 'plan') },
       // The positional argument is the Studio's address, not a folder.
       connect: {
         folder: 'optional',

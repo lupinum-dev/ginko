@@ -6,13 +6,15 @@
 // files it has). An entry is sent only with the roots that changed; an entry the Studio changed since the pull is
 // refused, not overwritten. `diff` lists the plan; `push` without `--yes` lists it and sends nothing; `push --yes` uploads
 // the new images, sets changed focus points, sends the entries (25 per call, one write per entry on the platform) and
-// notes what the Studio has now, so the next push and pull start from there.
+// notes what the Studio has now, so the next push and pull start from there. `push --propose` sends the same as
+// proposals of the key's person: values, new entries, removals and confirms ask for a yes in the Studio; what has no
+// proposal form (a slug, an order change, old paths, dated changes, a focus point) holds back its entry.
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { basename, join, resolve, sep } from 'node:path'
 import type { Field, Fields, Json } from '../core/types.ts'
 import {
-  entryLinkRefs, imageInfo, imagePropsOf, mapMarkdownTexts, remapFileIds, rewriteEntryLinks, serializeSchema, zonedDateTime,
+  entryLinkRefs, imageInfo, imagePropsOf, mapMarkdownTexts, remapFileIds, rewriteEntryLinks, serializeSchema, slugKeyOf, zonedDateTime,
   type Change, type Schema, type SiteInput,
 } from '../core/index.ts'
 import { localSources, toFileRefs } from './files-export.ts'
@@ -44,6 +46,8 @@ export interface PushInput {
   mode: 'diff' | 'plan' | 'send'
   /** `--remove`: a missing file removes its entry (or its language) in the Studio. */
   remove: boolean
+  /** `--propose`: the entries go to the Studio as proposals; an entry with a change a proposal cannot carry is refused. */
+  propose?: boolean
   platform: PushPlatform
   log: (line: string) => void
   content: Content
@@ -90,6 +94,8 @@ const SENTENCES: Record<PushRefusal, (key: string, brick: string) => string> = {
   repository: (_key, brick) => `${brick} lives in the repository on the platform (studio.bricks did not list it at the last release). Release the site with ${brick} in studio.bricks, then push.`,
   unknownBrick: (_key, brick) => `${brick}: the Studio has no such brick. Release the site with it first.`,
 }
+
+const CANNOT = (key: string, what: string[]) => `${key}: A proposal cannot carry ${what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what.at(-1)}` : what[0]}: push it without --propose, or change it in the Studio.`
 
 const SVG = (file: string) => `${file} is an SVG. The Studio takes JPEG, PNG and WebP: convert the file, or keep this brick in the repository.`
 
@@ -374,6 +380,34 @@ export async function pushBricks(input: PushInput) {
     if (want && !same(want, studio?.focus)) focusPlan.push({ path, focus: want, ...(studio ? { known: studio.id } : {}) })
   }
 
+  // `--propose`: what has no proposal form holds back its entry; a focus point of a file the Studio has is one of them.
+  // An upload new to the Studio still takes its point (uploads go directly; no value uses it before a yes).
+  /** How many proposals the push of an entry opens: values and confirms one per language, a new entry its request. */
+  const proposalsOf = (plan: Planned) => plan.kind === 'remove' ? 1 : plan.kind === 'new' ? (plan.read!.draft ? 0 : 1)
+    : (plan.roots.some((r) => !r.startsWith('$')) ? 1 : 0) + (plan.confirm?.length ?? 0)
+  if (input.propose) {
+    const focusRefused = new Set(focusPlan.filter((f) => f.known).map((f) => f.path))
+    for (const path of focusRefused) refused.push(CANNOT(`public${path}`, ['a focus change']))
+    focusPlan.splice(0, focusPlan.length, ...focusPlan.filter((f) => !focusRefused.has(f.path)))
+    const kept = sending.filter((plan) => {
+      if (plan.kind === 'remove') return true
+      const brick = schema.bricks[plan.brick]!
+      const slugKey = brick.kind === 'collection' ? slugKeyOf(brick) : undefined
+      const has = (root: string, list?: unknown[]) => plan.kind === 'new' ? !!list?.length : plan.roots.includes(root)
+      const what = [
+        ...(plan.kind === 'change' && slugKey !== undefined && plan.roots.includes(slugKey) ? ['a slug change'] : []),
+        ...(plan.kind === 'change' && plan.after !== undefined ? ['an order change'] : []),
+        ...(has('$redirectFrom', plan.read!.redirectFrom) ? ['new old paths'] : []),
+        ...(has('$changes', plan.read!.changes) ? ['dated changes'] : []),
+        ...(plan.paths.some((p) => focusRefused.has(p)) ? ['a focus change'] : []),
+      ]
+      if (!what.length) return true
+      refused.push(CANNOT(plan.key, what)); held.add(plan.key)
+      return false
+    })
+    sending.splice(0, sending.length, ...kept)
+  }
+
   // The list.
   const lines: string[] = []
   for (const plan of sending) {
@@ -385,12 +419,14 @@ export async function pushBricks(input: PushInput) {
   const summary = {
     bricks: keys, changed: sending.filter((p) => p.kind === 'change').length, new: sending.filter((p) => p.kind === 'new').length,
     removed: sending.filter((p) => p.kind === 'remove').length, focus: focusPlan.length, unchanged,
+    ...(input.propose ? { proposals: sending.reduce((n, p) => n + proposalsOf(p), 0) } : {}),
     ...(refused.length ? { refused, ok: false } : {}),
   }
   if (input.mode !== 'send') {
     for (const line of lines) log(line)
     for (const line of refused) log(`refused ${line}`)
-    if (input.mode === 'plan') log(sending.length || focusPlan.length ? 'Nothing sent. push --yes sends it.' : 'Nothing to send.')
+    if (input.mode === 'plan' && input.propose && sending.length) log(`Nothing sent. push --propose --yes opens ${summary.proposals} ${summary.proposals === 1 ? 'proposal' : 'proposals'}${focusPlan.length || sending.some((p) => !proposalsOf(p)) ? ' and sends the rest' : ''}.`)
+    else if (input.mode === 'plan') log(sending.length || focusPlan.length ? 'Nothing sent. push --yes sends it.' : 'Nothing to send.')
     else if (!sending.length && !focusPlan.length && !refused.length) log('No differences.')
     return summary
   }
@@ -423,6 +459,9 @@ export async function pushBricks(input: PushInput) {
   }
 
   const results = new Map<string, { id: string; rev: number }>()
+  let proposed = 0
+  /** New entries a proposal made as drafts: noted like sent ones, counted as proposed. */
+  const proposedNew = new Set<string>()
   const focusDone = new Map<string, Focus | null>()
   try {
     for (const plan of sending) for (const path of plan.paths) await resolveUpload(path)
@@ -465,6 +504,7 @@ export async function pushBricks(input: PushInput) {
       }
       if (plan.after !== undefined) item.after = plan.after
       if (plan.confirm) item.confirm = plan.confirm
+      if (input.propose) item.propose = true
       if (plan.kind === 'change') item.rev = plan.noted!.rev
       else {
         const [date, time] = entry.publishAt?.split('T') ?? []
@@ -496,6 +536,13 @@ export async function pushBricks(input: PushInput) {
             results.set(plan.key, { id: outcome.id, rev: outcome.rev })
             if (plan.kind === 'new') linkIds.set(plan.key, outcome.id)
             log(`${plan.kind === 'remove' ? 'removed' : plan.kind === 'new' ? 'created' : 'sent'} ${plan.key}`)
+          } else if (outcome.status === 'proposed') {
+            progress = true
+            proposed += outcome.proposals
+            // A new entry is a draft in the Studio now (noted, so the next push does not make it again); a change or a
+            // removal changed nothing yet, so its note stays and the next diff still lists it.
+            if (plan.kind === 'new') { results.set(plan.key, { id: outcome.id, rev: outcome.rev }); linkIds.set(plan.key, outcome.id); proposedNew.add(plan.key) } else held.add(plan.key)
+            log(`proposed ${plan.key}${outcome.proposals > 1 ? ` (${outcome.proposals} proposals)` : ''}`)
           } else if (outcome.status === 'refused') {
             refused.push(SENTENCES[outcome.reason](plan.key, plan.brick)); held.add(plan.key)
           } else if (outcome.code === 'NOT_FOUND') {
@@ -558,11 +605,11 @@ export async function pushBricks(input: PushInput) {
     await writeNote(root, note)
   }
 
-  const sentCount = results.size
+  const sentCount = results.size - proposedNew.size
   for (const line of refused) log(`refused ${line}`)
   for (const line of failed) log(`failed ${line}`)
   return {
-    bricks: keys, sent: sentCount, focus: focusDone.size, unchanged,
+    bricks: keys, sent: sentCount, ...(input.propose ? { proposed } : {}), focus: focusDone.size, unchanged,
     ...(refused.length ? { refused } : {}), ...(failed.length ? { failed } : {}),
     ...(refused.length || failed.length ? { ok: false } : {}),
   }

@@ -41,6 +41,10 @@ const change = v.object({
  * old paths), `changes` (the whole list of coming dated changes), `confirm` (per language the leaves whose outdated
  * translation a file's removed `$outdated` mark says is still right, by their print paths). `state` is for a new entry
  * only: an existing entry's life state stays with the Studio (the CLI refuses a changed `$draft`/`$publishAt`).
+ * `propose`: the values, a new entry (a draft plus the request to publish it), a removal and the confirms become
+ * proposals of the key's person, one per entry and language, through the policy's `forceProposal` (as the agent's
+ * `propose: true`). A proposal cannot carry a slug, an existing entry's place, old paths or dated changes: such an item
+ * is refused whole (the CLI never sends one).
  */
 export const pushItem = v.object({
   brick: v.string(),
@@ -53,12 +57,16 @@ export const pushItem = v.object({
   changes: v.optional(v.array(change)),
   confirm: v.optional(v.array(v.object({ locale: v.string(), leaves: v.array(v.string()) }))),
   remove: v.optional(v.literal(true)),
+  propose: v.optional(v.literal(true)),
 })
 export type PushItem = Infer<typeof pushItem>
 
 /** Why an entry was not written; the CLI turns each into its sentence. */
 export type Refusal = 'changed' | 'pending' | 'proposal' | 'gone' | 'exists' | 'inTrash' | 'repository' | 'unknownBrick'
-export type PushResult = { status: 'sent'; id: Id<'entries'>; rev: number } | { status: 'refused'; reason: Refusal }
+export type PushResult =
+  | { status: 'sent'; id: Id<'entries'>; rev: number }
+  | { status: 'proposed'; id: Id<'entries'>; rev: number; proposals: number }
+  | { status: 'refused'; reason: Refusal }
 
 /**
  * The person a push key acts for: who made the key, with the role they hold now. A push writes live content, which
@@ -239,9 +247,15 @@ async function setChanges(ctx: MutationCtx, actor: Actor, entryId: Id<'entries'>
   }
 }
 
-/** A push key's person must never make a proposal by accident: a push writes live, or it fails and rolls back. */
-function written(result: unknown): void {
-  if (result && typeof result === 'object' && 'proposal' in result && result.proposal) throw new Error('A push made a proposal instead of a write.')
+const isProposal = (result: unknown) => !!result && typeof result === 'object' && 'proposal' in result && !!result.proposal
+
+/** What a proposal cannot carry (a write with no proposal form): such an item is refused whole, before anything is written. */
+function unproposable(item: PushItem, slugKey: string | undefined): string | undefined {
+  if (item.rev !== undefined && item.after !== undefined) return 'an order change'
+  if (item.redirectFrom !== undefined) return 'old paths'
+  if (item.changes !== undefined) return 'dated changes'
+  if (slugKey !== undefined && item.rev !== undefined && item.fields && Object.hasOwn(item.fields, slugKey)) return 'a slug change'
+  return undefined
 }
 
 /** One entry of `POST /push`: refused (nothing written), or written whole. An invalid value throws and rolls it back. */
@@ -258,6 +272,17 @@ export const entry = internalMutation({
     const site = actor.site.slug
     const id = `${opId}:${item.brick}/${item.name}`
     const row = await entryByBundleId(ctx, actor.site, brick.kind === 'single' ? item.brick : `${item.brick}/${item.name}`)
+    const cannot = item.propose ? unproposable(item, brick.kind === 'collection' ? slugKeyOf(brick) : undefined) : undefined
+    if (cannot) throw new Error(`A proposal cannot carry ${cannot}.`)
+    // Under `propose` the writes that have a proposal form ask for a yes; without it a push writes live, and a proposal
+    // made by accident (a review the person's role does not have) fails and rolls the entry back.
+    const asking: Actor = item.propose ? { ...actor, forceProposal: true } : actor
+    let proposals = 0
+    const written = (result: unknown): void => {
+      if (!isProposal(result)) return
+      if (!item.propose) throw new Error('A push made a proposal instead of a write.')
+      proposals += 1
+    }
 
     let target: Id<'entries'>
     if (item.rev === undefined) {
@@ -266,7 +291,8 @@ export const entry = internalMutation({
       if (!isEntryName(item.name)) fail('INVALID', 'errors.addressFormat')
       const data = await storedRefs(ctx, actor, brick.fields, (item.fields ?? {}) as Data)
       const publish = item.state?.draft ? undefined : item.state?.publishAt !== undefined ? { at: item.state.publishAt } : {}
-      const made = await createAs(ctx, actor, { site, opId: op(id, 'create'), brick: item.brick, data, ...(publish ? { publish } : {}) }, { name: item.name }) as { entry: Id<'entries'>; proposal?: string }
+      // A new draft needs no yes (it is not online): it is created as it is, also under `propose`.
+      const made = await createAs(ctx, item.state?.draft ? actor : asking, { site, opId: op(id, 'create'), brick: item.brick, data, ...(publish ? { publish } : {}) }, { name: item.name }) as { entry: Id<'entries'>; proposal?: string }
       written(made)
       target = made.entry
     } else {
@@ -276,8 +302,8 @@ export const entry = internalMutation({
       if (await openProposalFor(ctx, row)) return { status: 'refused', reason: 'proposal' }
       target = row._id
       if (item.remove) {
-        written(await removeAs(ctx, actor, { site, opId: op(id, 'remove'), entry: row._id, lifeRev: row.lifeRev }))
-        return { status: 'sent', id: row._id, rev: (await ctx.db.get(row._id))!.rev }
+        written(await removeAs(ctx, asking, { site, opId: op(id, 'remove'), entry: row._id, lifeRev: row.lifeRev }))
+        return done(row._id)
       }
       // Old paths first: a slug changed below then adds its own forward to the list the file gives.
       if (brick.kind === 'collection' && item.redirectFrom !== undefined) await setRedirects(ctx, row, brick, item.redirectFrom)
@@ -287,7 +313,7 @@ export const entry = internalMutation({
         const fields = await storedRefs(ctx, actor, brick.fields, slugKey === undefined ? item.fields as Data : rest)
         if (Object.keys(fields).length) {
           const now = (await ctx.db.get(target))!
-          written(await saveAs(ctx, await fresh(ctx, actor), { site, opId: op(id, 'save'), entry: target, baseRev: now.rev, fields, ...((now.state ?? 'live') === 'live' ? { publish: true as const } : {}) }))
+          written(await saveAs(ctx, await fresh(ctx, asking), { site, opId: op(id, 'save'), entry: target, baseRev: now.rev, fields, ...((now.state ?? 'live') === 'live' ? { publish: true as const } : {}) }))
         }
         // An address changes as in the Studio (`changeSlug`): an online page keeps its old one as a forward.
         if (slugKey !== undefined && slugs !== undefined) {
@@ -300,7 +326,7 @@ export const entry = internalMutation({
       for (const { locale, leaves } of item.confirm ?? []) {
         if (!leaves.length) continue
         const now = (await ctx.db.get(target))!
-        written(await saveAs(ctx, await fresh(ctx, actor), { site, opId: op(id, 'confirm', locale), entry: target, baseRev: now.rev, fields: {}, locale, confirm: leaves, ...((now.state ?? 'live') === 'live' ? { publish: true as const } : {}) }))
+        written(await saveAs(ctx, await fresh(ctx, asking), { site, opId: op(id, 'confirm', locale), entry: target, baseRev: now.rev, fields: {}, locale, confirm: leaves, ...((now.state ?? 'live') === 'live' ? { publish: true as const } : {}) }))
       }
     }
     if (brick.kind === 'collection') {
@@ -309,7 +335,12 @@ export const entry = internalMutation({
       if (item.rev === undefined && item.redirectFrom !== undefined) await setRedirects(ctx, now, brick, item.redirectFrom)
     }
     if (item.changes !== undefined) await setChanges(ctx, actor, target, item.changes, id)
-    return { status: 'sent', id: target, rev: (await ctx.db.get(target))!.rev }
+    return done(target)
+
+    async function done(entry: Id<'entries'>): Promise<PushResult> {
+      const rev = (await ctx.db.get(entry))!.rev
+      return proposals ? { status: 'proposed', id: entry, rev, proposals } : { status: 'sent', id: entry, rev }
+    }
   },
 })
 

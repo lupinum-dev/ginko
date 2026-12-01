@@ -59,11 +59,14 @@ export interface PushItem {
   /** Per language the leaves (print paths) whose outdated translation a file's removed `$outdated` mark confirms. */
   confirm?: { locale: string; leaves: string[] }[]
   remove?: true
+  /** `--propose`: the writes ask for a yes in the Studio (one proposal per entry and language). */
+  propose?: true
 }
 
 export type PushRefusal = 'changed' | 'pending' | 'proposal' | 'gone' | 'exists' | 'inTrash' | 'repository' | 'unknownBrick'
 export type PushOutcome = { brick: string; name: string } & (
   | { status: 'sent'; id: string; rev: number }
+  | { status: 'proposed'; id: string; rev: number; proposals: number }
   | { status: 'refused'; reason: PushRefusal }
   | { status: 'failed'; message: string; code?: string })
 

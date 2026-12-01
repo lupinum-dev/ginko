@@ -4,7 +4,7 @@
 // on disk, and the platform processes uploaded images with sharp.)
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { cp, mkdtemp, readdir, readFile, rm, unlink, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -419,5 +419,66 @@ describe('ginko push', () => {
     expect((after.prints as Record<string, Record<string, string>>).name!.en).toBe(createHash('sha256').update(JSON.stringify('Schnitzel vom Kalb')).digest('hex'))
     expect((await pull(s, root, 'menu')).result).toMatchObject({ files: 0 })
     expect(await text(root, `content/menu/${english}`)).not.toMatch(/\$outdated/)
+  })
+
+  // Wrong behaviour caught: `push --propose` writes the value at once instead of asking for a yes, notes it as sent (so the
+  // next diff forgets it), or the yes does not write it.
+  it('proposes a changed value: the entry stays, the Studio has an open proposal, and the yes writes it', async () => {
+    const s = await setup()
+    const root = await siteFolder()
+    await pull(s, root, 'menu')
+    const saibling = await nameOf(s, 'menu-saibling')
+    const file = (await ls(root, 'content/menu')).find((f) => f.includes(`.${saibling}.`) && !/\.en\./.test(f))!
+    await writeFile(join(root, 'content/menu', file), (await text(root, `content/menu/${file}`)).replace(/^price: .*$/m, 'price: 99'))
+    const plan = await push(s, root, 'menu', '--propose')
+    expect([plan.logs, plan.result.proposals]).toEqual([[`change menu/${saibling}: price`, 'Nothing sent. push --propose --yes opens 1 proposal.'], 1])
+    const sent = await push(s, root, 'menu', '--propose', '--yes')
+    expect([sent.code, sent.logs, sent.result.sent, sent.result.proposed]).toEqual([0, [`proposed menu/${saibling}`], 0, 1])
+    const entry = s.entries['menu-saibling']!
+    expect([(await row(s, entry)).rev, (await row(s, entry)).data.price]).toEqual([1, { amount: 1350 }])
+    const open = await s.t.run((ctx) => ctx.db.query('proposals').withIndex('by_site_status', (q) => q.eq('site', s.site).eq('status', 'open')).collect())
+    expect(open.map((p) => [p.op, p.entry, p.author])).toEqual([['save', entry, people.owner]])
+    // The note stays: the change waits for the yes, and a second push is refused until someone decides.
+    expect((await cli(s, root, ['diff', 'menu'])).logs).toEqual([`refused menu/${saibling}: has an open proposal in the Studio. Accept or decline it there, then pull and push again.`])
+    await s.as.admin.mutation(api.proposals.approve, { proposal: open[0]!._id })
+    expect((await row(s, entry)).data.price).toEqual({ amount: 9900 })
+  })
+
+  // Wrong behaviour caught: a change with no proposal form (a slug, a place, old paths, dated changes, a focus point) is
+  // written at once under --propose, or splits the entry into a proposal and a direct write.
+  it.each([
+    ['a slug change', 'events'],
+    ['an order change', 'menu'],
+    ['new old paths', 'events'],
+    ['dated changes', 'menu'],
+    ['a focus change', 'events'],
+  ] as const)('refuses an entry that needs %s under --propose and opens no proposal', async (what, brick) => {
+    const s = await setup()
+    const root = await siteFolder()
+    let key: string
+    const frontMatter = async (rel: string, lines: string) => {
+      const before = await text(root, rel)
+      await writeFile(join(root, rel), before.startsWith('---\n') ? before.replace('---\n', `---\n${lines}`) : lines + before)
+    }
+    if (brick === 'events') {
+      const { name, file } = await eventWithImage(s, root)
+      const rel = `content/events/${file}`
+      key = what === 'a focus change' ? 'public/media/events/garten.png' : `events/${name}`
+      // The file name is the slug while they match; a `slug` line gives the page another address.
+      if (what === 'a slug change') await frontMatter(rel, 'slug: neues-fest\n')
+      if (what === 'new old paths') await frontMatter(rel, '$redirectFrom:\n  - /veranstaltungen/altes-fest\n')
+      if (what === 'a focus change') await writeFile(join(root, rel), (await text(root, rel)).replace(/focus: \{ x: 0\.25, y: 0\.75 \}/, 'focus: { x: 0.5, y: 0.4 }'))
+    } else {
+      await pull(s, root, 'menu')
+      const files = (await ls(root, 'content/menu')).filter((f) => !/\.en\./.test(f))
+      const first = files[0]!
+      const name = first.split('.')[1]!
+      key = `menu/${name}`
+      if (what === 'dated changes') await frontMatter(`content/menu/${first}`, '$changes:\n  - from: 2027-01-05\n    set:\n      price: 12\n')
+      else for (const f of await ls(root, 'content/menu')) if (f.startsWith(`${first.split('.')[0]}.`)) await rename(join(root, 'content/menu', f), join(root, 'content/menu', f.replace(/^\d+/, '9999')))
+    }
+    const sent = await push(s, root, brick, '--propose', '--yes')
+    expect([sent.code, sent.result.refused, sent.result.proposed]).toEqual([1, [`${key}: A proposal cannot carry ${what}: push it without --propose, or change it in the Studio.`], 0])
+    expect(await s.t.run(async (ctx) => (await ctx.db.query('proposals').collect()).length)).toBe(0)
   })
 })
