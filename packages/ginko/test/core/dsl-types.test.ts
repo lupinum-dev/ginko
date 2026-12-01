@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { collection, defineSite, f, single, type DataOf, type ItemOf, type Money, type Query } from '../../src/internal.ts'
+import { posts, sessions } from '../../src/patterns/index.ts'
 
 // The authoring types reject input the validator would only reject at `ginko release`. `pnpm typecheck`
 // runs this file: each `@ts-expect-error` fails the check when a type is widened again.
@@ -113,6 +114,9 @@ describe('authoring types', () => {
       return [name, mentor, row, always, deeper]
     }
     expect(typeof read).toBe('function')
+    // A pattern keeps the key it is given, so the same holds for `posts({ authors: 'people' })` and `sessions()`.
+    const to: ['people', 'events', 'people'] = [posts({ authors: 'people' }).fields.authors.to, sessions({ events: 'events', people: 'people' }).fields.event.to, sessions({ events: 'events', people: 'people' }).fields.speakers.to]
+    expect(to).toHaveLength(3)
   })
 
   it('tasks, visible and route name what the brick has', () => {

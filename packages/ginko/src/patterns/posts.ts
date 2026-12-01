@@ -6,14 +6,14 @@ import { collection } from '../core/site.ts'
 import { articleLd } from '../core/seo.ts'
 import { t, type BasicsOptions } from './shared.ts'
 
-export interface PostsOptions extends BasicsOptions {
+export interface PostsOptions<A extends string = string> extends BasicsOptions {
   /** Most posts (default 500). */
   max?: number
   /**
    * The brick the post's `authors` name (default `'authors'`, the shape of `@lupinum/ginko-docs`). A site with a
    * `people()` brick passes `'people'`, so a writer is one entry for the team page and the byline.
    */
-  authors?: string
+  authors?: A
 }
 
 /**
@@ -21,7 +21,8 @@ export interface PostsOptions extends BasicsOptions {
  * the brick given as the `authors` option (for example `people`).
  * Files: `content/posts/<name>[.<locale>].md`.
  */
-export function posts(o: PostsOptions = {}) {
+// `A` keeps the key of the authors brick as a literal, so a page reads `post.data.authors` as entries of that brick.
+export function posts<A extends string = 'authors'>(o: PostsOptions<A> = {}) {
   const tag = t('Schlagwort', 'Tag', 'Etiqueta', 'Mot-clé')
   return collection({
     label: o.label ?? t('Beiträge', 'Posts', 'Artículos', 'Articles'),
@@ -36,7 +37,7 @@ export function posts(o: PostsOptions = {}) {
       title: f.text(t('Titel', 'Title', 'Título', 'Titre')),
       description: f.longtext(t('Beschreibung', 'Description', 'Descripción', 'Description'), { optional: true }),
       date: f.date(t('Datum', 'Date', 'Fecha', 'Date')),
-      authors: f.refs(t('Autorinnen und Autoren', 'Authors', 'Autores', 'Auteurs'), { to: o.authors ?? 'authors', optional: true }),
+      authors: f.refs(t('Autorinnen und Autoren', 'Authors', 'Autores', 'Auteurs'), { to: (o.authors ?? 'authors') as A, optional: true }),
       image: f.image(t('Bild', 'Image', 'Imagen', 'Image'), { optional: true }),
       tags: f.list(t('Schlagwörter', 'Tags', 'Etiquetas', 'Mots-clés'), { itemLabel: tag, fields: { tag: f.text(tag, { max: 40 }) }, max: 10, optional: true }),
       slug: f.slug(t('Adresse', 'Address', 'Dirección', 'Adresse'), { from: 'title' }),
