@@ -1,7 +1,7 @@
 // HTTP client for the platform's release routes (SPEC 5.1 step 2 and 5). The fetch is injected,
 // so tests route it into convex-test. The push key is sent only as a bearer header, never printed.
 import type { Schema } from '../core/index.ts'
-import { CliError, isObject, parseExport, parseReleaseState, type ExportAnswer, type ReleaseState, type Write } from './model.ts'
+import { CliError, isObject, parseExport, parseReleaseState, type ExportAnswer, type ExportEntry, type ReleaseState, type Write } from './model.ts'
 
 /** A platform answer with an error: code and German message from the platform (SPEC 11). */
 export class PlatformError extends Error {
@@ -31,6 +31,24 @@ export interface Platform {
   release(body: ReleaseBody): Promise<{ schemaRev: number; contentRev: number }>
   /** GET /export (SPEC 9, 12): everything of the site, with signed file URLs. Needs scope export or pull. */
   exportSite(site: string): Promise<ExportAnswer>
+  /** GET /pull (spec 5.6). Needs scope pull. */
+  pull(site: string): Promise<PullAnswer>
+}
+
+/** One entry of GET /pull: the export's, with its state and what files carry beyond the export. */
+export interface PullEntry extends ExportEntry {
+  state?: 'draft' | 'live'
+  publishAt?: number
+  /** Old paths (`$redirectFrom`). */
+  redirectFrom?: string[]
+  /** A push would be refused: unpublished changes, an open proposal. */
+  pending?: true
+  proposal?: true
+}
+
+/** GET /pull (`ginko pull`): the export with the original bytes of each file, and per entry the marks above. */
+export interface PullAnswer extends Omit<ExportAnswer, 'entries'> {
+  entries: PullEntry[]
 }
 
 export interface PlatformOptions {
@@ -188,6 +206,9 @@ export function createPlatform(options: PlatformOptions): Platform {
     },
     async exportSite(site) {
       return parseExport(await call(`/export?site=${encodeURIComponent(site)}`), 'url', 'The platform did not return a valid export.')
+    },
+    async pull(site) {
+      return parseExport(await call(`/pull?site=${encodeURIComponent(site)}`), 'url', 'The platform did not return a valid pull.') as PullAnswer
     },
   }
 }

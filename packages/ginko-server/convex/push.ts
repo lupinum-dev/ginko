@@ -90,7 +90,7 @@ export const uploadStatus = internalQuery({
 })
 
 /**
- * `GET /pull`: the export (backup.ts `snapshotOf`), and per entry what files carry beyond it: its old paths
+ * `GET /pull`: the export (backup.ts `snapshotOf`) with each file's original bytes, and per entry what files carry beyond it: its old paths
  * (`redirectFrom`, as `$redirectFrom`), and whether a push would be refused for unpublished changes (`pending`) or an
  * open proposal (`proposal`). One query, so the revs and the refusals are of the same moment.
  */
@@ -110,7 +110,15 @@ export const pull = internalQuery({
     for (const row of await ctx.db.query('proposals').withIndex('by_site_status', (q) => q.eq('site', siteId).eq('status', 'open')).collect()) {
       if (row.entry) add(row.entry, { proposal: true })
     }
-    return { ...snapshot, entries: snapshot.entries.map((entry) => ({ ...entry, ...extra.get(entry.id) })) }
+    // A pull writes the photo as it was uploaded, not the site's processed copy: same quality, and its sha256 (of the
+    // original bytes) names the same file next time.
+    const files = []
+    for (const file of snapshot.files) {
+      const row = await ctx.db.get(file.id)
+      const url = row?.processedId ? await ctx.storage.getUrl(row.storageId) : null
+      files.push(row && url ? { ...file, url, mime: row.mime, size: row.size, original: true as const } : file)
+    }
+    return { ...snapshot, files, entries: snapshot.entries.map((entry) => ({ ...entry, ...extra.get(entry.id) })) }
   },
 })
 
