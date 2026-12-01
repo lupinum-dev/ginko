@@ -5,11 +5,10 @@ import { Mail, Phone } from '@lucide/vue'
 // How to reserve: one call button (the primary action) and an email button with the number and address of
 // content/site.md, whether anyone answers right now, the text of content/reservations.md, and the opening hours, since
 // a table is booked by phone during them. Each `##` of the text becomes a BlockSection (heading left, text right), like the hours. No form: nothing is sent to other companies.
-const page = useGinko('reservations')
-const site = useGinko('site')
+const page = await useGinko('reservations')
+const site = await useGinko('site')
 const { t } = useI18n('reservations')
 const { t: th } = useI18n('hours')
-const langOf = useGinkoLang()
 const contact = computed(() => site.value.data)
 const body = await useGinkoMarkdown(() => page.value.data.body)
 // The text split at its `##` headings: what comes before the first one, then one section per heading.
@@ -22,7 +21,7 @@ const parts = computed(() => {
   }
   return { intro, sections }
 })
-usePageSeo(() => ({ title: page.value.data.title, description: page.value.data.lead ?? undefined }))
+await usePageSeo(() => ({ title: page.value.data.title, description: page.value.data.lead ?? undefined }))
 </script>
 
 <template>
@@ -39,10 +38,10 @@ usePageSeo(() => ({ title: page.value.data.title, description: page.value.data.l
       </div>
       <HoursToday />
     </div>
-    <div v-if="parts.intro.length" v-ginko="page" :lang="langOf(page, 'body')">
+    <div v-if="parts.intro.length" v-ginko="page" :lang="page.lang.body">
       <ProseBody :value="{ nodes: parts.intro }" />
     </div>
-    <BlockSection v-for="section in parts.sections" :key="section.title" v-ginko="page" :title="section.title" :lang="langOf(page, 'body')">
+    <BlockSection v-for="section in parts.sections" :key="section.title" v-ginko="page" :title="section.title" :lang="page.lang.body">
       <GinkoMarkdown :value="{ nodes: section.nodes }" class="prose" />
     </BlockSection>
     <BlockSection :title="th('title')">

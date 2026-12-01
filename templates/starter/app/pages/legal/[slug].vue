@@ -5,8 +5,8 @@
 // owner writes them once; the text below adds what site.md cannot hold. A detail site.md does not have is left out.
 // Email and phone are links (mailto:, tel:), like on the contact page.
 const route = useRoute()
-const entry = useGinkoEntry('legal', () => route.params.slug)
-const site = useGinko('site')
+const entry = await useGinkoEntry('legal', () => route.params.slug)
+const site = await useGinko('site')
 const { t, format } = useI18n('site')
 const details = computed(() => {
   const d = site.value.data
@@ -20,7 +20,7 @@ const details = computed(() => {
   ]
   return rows.filter((row) => row.value)
 })
-usePageSeo(() => ({ title: entry.value.data.title, description: entry.value.data.description }))
+await usePageSeo(() => ({ title: entry.value.data.title, description: entry.value.data.description }))
 </script>
 
 <template>

@@ -27,11 +27,11 @@ const daysAfter = (day: string, days: number) => new Date(Date.parse(`${day}T12:
 /**
  * The menu as guests see it today (`dishesOn`): a dish sold out today stays with `soldOut`, and a new price that starts
  * within 14 days is announced (`next`, from the dish's `upcoming`: the price task can plan a price for a day). The
- * categories and allergens come from the gastro preset, so the menu, the allergen key and the JSON-LD agree.
+ * categories and allergens come from the gastro preset, so the menu, the allergen key and the JSON-LD agree. Awaited.
  */
-export function useMenu() {
-  const menu = useGinko('menu')
+export async function useMenu() {
   const today = useGinkoToday()
+  const menu = await useGinko('menu')
   const dishes = computed(() => dishesOn(menu.value.items).map(({ item, data }) => {
     const coming = item.upcoming?.find((change) => change.data.price && change.from > today.value && change.from <= daysAfter(today.value, 14))
     const next = coming?.data.price ? { from: coming.from, price: coming.data.price } : undefined
@@ -48,12 +48,12 @@ export function useMenu() {
 
 /**
  * The lunch week to show today (`current` of the lunch collection: this week; after the last workday the coming one), each day with its date
- * and whether the place is closed that day (by the opening hours, so a rest day never shows a dish), or nothing.
+ * and whether the place is closed that day (by the opening hours, so a rest day never shows a dish), or nothing. Awaited.
  */
-export function useLunch() {
-  const lunch = useGinko('lunch')
+export async function useLunch() {
   const today = useGinkoToday()
-  const { ctx } = useHours()
+  // Both reads together: after an `await`, a plain composable has no Nuxt context on the server.
+  const [lunch, { ctx }] = await Promise.all([useGinko('lunch'), useHours()])
   const week = computed(() => lunch.value.current)
   const days = computed(() => {
     const current = week.value

@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import type { GinkoPublicConfig } from '../src/nuxt/runtime/shared.ts'
 
-const config = { site: 'restaurant', locales: ['de', 'en'], mainLocale: 'de', timeZone: 'Europe/Vienna' } as GinkoPublicConfig
+const config = { site: 'restaurant', locales: ['de', 'en'], mainLocale: 'de', languages: { de: 'de-AT', en: 'en' }, timeZone: 'Europe/Vienna' } as unknown as GinkoPublicConfig
 const event = (slug: string, from: string, to: string) => ({ id: `events/${slug}`, fallback: [], urls: { de: `/veranstaltungen/${slug}` }, data: { title: slug, slug, when: { from, to } } })
 
 vi.mock('nuxt/server', () => ({

@@ -3,7 +3,7 @@
 // the range of dates, as on the cards) and the place. Events leave the site after their last day, so the first one is
 // the next. Renders nothing when no date is planned. Shown in the home hero and at the top of the Get involved page;
 // the title links to the event's page. The time sits in <bdi> so a range keeps its order in Arabic.
-const events = useGinko('events')
+const events = await useGinko('events')
 const { t } = useI18n()
 const { dates, times } = useEventText()
 const next = computed(() => events.value.items[0])

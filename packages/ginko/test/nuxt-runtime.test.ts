@@ -6,9 +6,9 @@ import { describe, expect, test } from 'vitest'
 import { ref } from 'vue'
 import type { Locale } from '../src/index.ts'
 import type { Bundle, Schema } from '../src/internal.ts'
-import { agentRequest, withUrl } from '../src/nuxt/runtime/shared.ts'
+import { agentRequest } from '../src/nuxt/runtime/shared.ts'
 import { jobJsonLd, siteJsonLd } from '../src/patterns/index.ts'
-import { BUNDLE_STATE, TODAY_STATE, useGinkoLang, useGinkoBreadcrumbs, useGinkoEntry, useGinkoNeighbors, useGinkoQuery, useGinkoSeo, useGinkoPath, useGinkoFeedPath } from '../src/nuxt/runtime/composables.ts'
+import { BUNDLE_STATE, TODAY_STATE, useGinko, useGinkoBreadcrumbs, useGinkoEntry, useGinkoNeighbors, useGinkoQuery, useGinkoSeo, useGinkoPath, useGinkoFeedPath } from '../src/nuxt/runtime/composables.ts'
 import * as shim from './shims/imports.ts'
 import { i18nLocale, routePath, seoConfig, siteCountry, siteFeeds, useState } from './shims/imports.ts'
 import { installOgImage } from './shims/og.ts'
@@ -159,24 +159,6 @@ describe('useGinkoSeo', () => {
   })
 })
 
-describe('entry helpers', () => {
-  // Wrong behaviour caught: an entry listed in English under `untranslated: 'fallback'` has no English page, and its link goes nowhere.
-  test.each([
-    ['its own page in the current locale', { de: '/veranstaltungen/a', en: '/en/events/a' }, '/en/events/a'],
-    ['the main-language page when it has none there', { de: '/veranstaltungen/a' }, '/veranstaltungen/a'],
-  ])('a routed item links to %s', (_name, urls, url) => {
-    const [item] = withUrl([{ id: 'x', fallback: ['title'], urls }], 'en', 'de')
-    expect(item!.url).toBe(url)
-  })
-
-  test('useGinkoLang gives the language tag of the main locale (de-AT) only for a fallen-back field', () => {
-    const langOf = useGinkoLang()
-    const item = { fallback: ['title'] }
-    expect(langOf(item, 'title')).toBe('de-AT')
-    expect(langOf(item, 'description')).toBeUndefined()
-  })
-})
-
 // Events of the corpus on 2026-10-08: weinabend (16 Oct) and martinigans (11 Nov); sommerfest had ended, so the bundle
 // does not hold it (D111).
 function today(date: string) {
@@ -191,9 +173,9 @@ describe('collection composables', () => {
     ['order newest first', { order: 'when desc' }, ['events/martini-gansl', 'events/weinabend-ebner'], 2, 1],
     ['where on money', { where: { price: { gt: 4000 } } }, ['events/martini-gansl'], 1, 1],
     ['limit with page 2', { limit: 1, page: 2 }, ['events/martini-gansl'], 2, 2],
-  ])('useGinkoQuery: %s', (_name, q, ids, total, pages) => {
+  ])('useGinkoQuery: %s', async (_name, q, ids, total, pages) => {
     today('2026-10-08')
-    const result = useGinkoQuery('events' as never, q as never).value
+    const result = (await useGinkoQuery('events' as never, q as never)).value
     expect(result.items.map((i: { id: string }) => i.id)).toEqual(ids)
     expect([result.total, result.pages]).toEqual([total, pages])
     // A routed entry carries its url of the current locale.
@@ -201,10 +183,10 @@ describe('collection composables', () => {
   })
 
   // Wrong behaviour caught: a page from a cache still lists an entry after its last day (the reader's day decides).
-  test('useGinkoQuery follows a reactive query and drops an entry that ended by the reader\'s day', () => {
+  test('useGinkoQuery follows a reactive query and drops an entry that ended by the reader\'s day', async () => {
     today('2026-10-08')
     const page = ref(1)
-    const result = useGinkoQuery('events' as never, () => ({ limit: 1, page: page.value }))
+    const result = await useGinkoQuery('events' as never, () => ({ limit: 1, page: page.value }))
     expect(result.value.items.map((i: { id: string }) => i.id)).toEqual(['events/weinabend-ebner'])
     page.value = 2
     expect(result.value.items.map((i: { id: string }) => i.id)).toEqual(['events/martini-gansl'])
@@ -213,57 +195,71 @@ describe('collection composables', () => {
     expect(result.value.items.map((i: { id: string }) => i.id)).toEqual(['events/martini-gansl'])
   })
 
-  // Wrong behaviour caught: a page from a cache, read after the target's last day, still includes the target of a
-  // reference (only the queried collection was filtered). The restaurant has no reference, so the test adds one.
-  test('useGinkoQuery include leaves out a target that ended by the reader\'s day', () => {
+  // Wrong behaviour caught: a page from a cache, read after the target's last day, still shows the target of a
+  // reference (only the read collection was filtered). The restaurant has no reference, so the test adds one.
+  test('useGinko reads a reference as its entry, and as absent once that entry ended by the reader\'s day', async () => {
     const fields = siteSchema.bricks.notices!.fields
     fields.event = { type: 'ref', to: 'events', label: 'Event' }
     try {
       const de = bundles.de!
       const notices = { kind: 'collection' as const, items: [{ id: 'n', data: { text: 'Weinabend', event: 'events/weinabend-ebner' }, fallback: [] }] }
-      const run = (date: string) => {
-        useState<Partial<Record<Locale, Bundle>>>(BUNDLE_STATE).value = { de: { ...de, bricks: { ...de.bricks, notices } } }
-        useState<string>(TODAY_STATE).value = date
-        i18nLocale.value = 'de'
-        const [item] = useGinkoQuery('notices' as never, { include: ['event'] } as never).value.items as { data: { event: unknown } }[]
-        return item!.data.event
-      }
-      expect(run('2026-10-16')).toMatchObject({ id: 'events/weinabend-ebner' })
-      // The day after the event: the reference is not resolved, as for a target that is not there.
-      expect(run('2026-10-17')).toBe('events/weinabend-ebner')
+      useState<Partial<Record<Locale, Bundle>>>(BUNDLE_STATE).value = { de: { ...de, bricks: { ...de.bricks, notices } } }
+      useState<string>(TODAY_STATE).value = '2026-10-16'
+      i18nLocale.value = 'de'
+      const read = await useGinko('notices' as never)
+      const event = () => (read.value as unknown as { items: { data: { event?: { id: string; url: string } } }[] }).items[0]!.data.event
+      expect(event()).toMatchObject({ id: 'events/weinabend-ebner', url: '/veranstaltungen/weinabend-ebner' })
+      // The day after the event, in the same open page: the reference reads as absent, as for a target that is not there.
+      useState<string>(TODAY_STATE).value = '2026-10-17'
+      expect(event()).toBeUndefined()
     } finally {
       delete fields.event
     }
   })
 
-  test('useGinkoNeighbors: the first entry has no prev', () => {
+  // Wrong behaviour caught: a reader that reads the Nuxt context after its promise is made fails in a site's plain
+  // composable that starts several reads and awaits them together; the shim, like Nuxt, has no context after the call.
+  test('every reader takes the Nuxt context at its call, so reads started together can be awaited together', async () => {
     today('2026-10-08')
-    const { prev, next } = useGinkoNeighbors('events' as never, 'events/weinabend-ebner').value as { prev?: unknown; next?: { id: string } }
+    const reads = [useGinko('events' as never), useGinkoEntry('events' as never, 'weinabend-ebner'), useGinkoQuery('events' as never, { limit: 1 }), useGinkoNeighbors('events' as never, 'events/weinabend-ebner')] as const
+    shim.nuxtContext.active = false
+    try {
+      const [events, entry, page, around] = await Promise.all(reads)
+      expect([(events.value as unknown as { items: unknown[] }).items.length, (entry.value as { id: string }).id, page.value.total, (around.value as { next?: { id: string } }).next?.id])
+        .toEqual([2, 'events/weinabend-ebner', 2, 'events/martini-gansl'])
+    } finally {
+      shim.nuxtContext.active = true
+    }
+  })
+
+  test('useGinkoNeighbors: the first entry has no prev', async () => {
+    today('2026-10-08')
+    const { prev, next } = (await useGinkoNeighbors('events' as never, 'events/weinabend-ebner')).value as { prev?: unknown; next?: { id: string } }
     expect(prev).toBeUndefined()
     expect(next?.id).toBe('events/martini-gansl')
   })
 
   // Wrong behaviour caught: a page from a cache, read after weinabend's day, still links to it as the previous entry.
-  test('useGinkoNeighbors leaves out an entry that ended by the reader\'s day', () => {
+  test('useGinkoNeighbors leaves out an entry that ended by the reader\'s day', async () => {
     today('2026-10-08')
-    const around = useGinkoNeighbors('events' as never, 'events/martini-gansl')
+    const around = await useGinkoNeighbors('events' as never, 'events/martini-gansl')
     expect((around.value as { prev?: { id: string } }).prev?.id).toBe('events/weinabend-ebner')
     today('2026-10-17')
     expect(around.value).toEqual({ prev: undefined, next: undefined })
   })
 
-  test('useGinkoNeighbors takes the order as { order }', () => {
+  test('useGinkoNeighbors takes the order as { order }', async () => {
     today('2026-10-08')
-    const { prev, next } = useGinkoNeighbors('events' as never, 'events/weinabend-ebner', { order: 'price desc' }).value as { prev?: { id: string }; next?: unknown }
+    const { prev, next } = (await useGinkoNeighbors('events' as never, 'events/weinabend-ebner', { order: 'price desc' })).value as { prev?: { id: string }; next?: unknown }
     expect(prev?.id).toBe('events/martini-gansl')
     expect(next).toBeUndefined()
   })
 
   // Wrong behaviour caught: a page reused for another slug (client navigation) keeps showing the first entry.
-  test('useGinkoEntry follows a slug getter and answers 404 for a missing slug', () => {
+  test('useGinkoEntry follows a slug getter and answers 404 for a missing slug', async () => {
     today('2026-10-08')
     const slug = ref<string | undefined>('weinabend-ebner')
-    const entry = useGinkoEntry('events' as never, () => slug.value)
+    const entry = await useGinkoEntry('events' as never, () => slug.value)
     expect((entry.value as { id: string }).id).toBe('events/weinabend-ebner')
     slug.value = 'martini-gansl'
     expect((entry.value as { id: string }).id).toBe('events/martini-gansl')
@@ -274,10 +270,10 @@ describe('collection composables', () => {
   // Wrong behaviour caught: a Vue computed throws only on the first read after a change, then returns its last value.
   // When other code read the missing entry first (the useAsyncData key of useGinkoMarkdown), the template got the
   // old entry and the page kept showing it instead of the 404.
-  test('useGinkoEntry answers 404 on every read of a missing slug', () => {
+  test('useGinkoEntry answers 404 on every read of a missing slug', async () => {
     today('2026-10-08')
     const slug = ref('weinabend-ebner')
-    const entry = useGinkoEntry('events' as never, () => slug.value)
+    const entry = await useGinkoEntry('events' as never, () => slug.value)
     expect((entry.value as { id: string }).id).toBe('events/weinabend-ebner')
     slug.value = 'gibt-es-nicht'
     expect(() => entry.value).toThrow(expect.objectContaining({ statusCode: 404 }))

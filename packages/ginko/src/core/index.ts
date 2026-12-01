@@ -36,6 +36,7 @@ export type { DataOf, ValueOf, BrickValue, ItemOf, Money, ImageValue, FileValue,
 export * from './tool-schema.ts'
 export { UPLOAD_TYPES, acceptOf, limitOf, formatMb, type UploadType } from './uploads.ts'
 export { query, neighbors, type Query, type QueryOrder, type QueryResult, type QuerySchema, type Condition } from './query.ts'
+export { pageEntry, pageSingle, type PageEntry, type PageEntryContext } from './page-entry.ts'
 export { navTree, breadcrumbs, type NavNode } from './navigation.ts'
 export { treeOf, treeFields, navGroups, navTabs, outline, walkOutline, placePlan, applyPlace, type GroupFields, type Grouped, type NavSection, type NavTab, type OutlineRow, type OutlineNode, type Place, type PlacePatch, type PlacePlan, type PlaceRefusal } from './outline.ts'
 export { FILE_REF, fileRefOf, fileRefsIn, fileImagesWithoutAlt, rewriteFileRefs, entryLinkRefs, rewriteEntryLinks, remapFileIds, mapMarkdownTexts, resolveFileRefs, brokenFileRefs, fileRefUses, imagePropsOf, imageSizeProps, type FileRefUse } from './file-refs.ts'

@@ -6,7 +6,7 @@ import { ArrowRight } from '@lucide/vue'
  *  when no event is coming up, so a quiet month leaves no empty box on the home page. `skip` leaves out the first
  *  events, for a page that already shows the next one on its own (the nonprofit's Get involved). */
 const props = withDefaults(defineProps<{ title?: string, limit?: number, skip?: number }>(), { limit: 3, skip: 0 })
-const upcoming = useUpcomingEvents(() => props.skip + props.limit)
+const upcoming = await useUpcomingEvents(() => props.skip + props.limit)
 const cards = computed(() => upcoming.value.slice(props.skip))
 const { t } = useI18n('events')
 const path = useGinkoPath()

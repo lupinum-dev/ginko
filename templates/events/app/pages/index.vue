@@ -7,14 +7,14 @@ import { ArrowRight, CalendarDays, MapPin } from '@lucide/vue'
 // screen is for "what is on now": the hero drops its lead and photo, "now and next" follows it, and the programme is
 // the main action. Then a few sessions, speakers, sponsors, three questions, last year's photos and, while tickets
 // are on sale, a closing band with the price. A section whose list is empty is left out.
-const home = useGinko('home')
-const events = useGinko('events')
-const people = useGinko('people')
-const logos = useGinko('logos')
-const questions = useGinko('faq')
-const gallery = useGinko('gallery')
-const rows = useSessions()
-const { state } = useNowAndNext()
+const home = await useGinko('home')
+const events = await useGinko('events')
+const people = await useGinko('people')
+const logos = await useGinko('logos')
+const questions = await useGinko('faq')
+const gallery = await useGinko('gallery')
+const rows = await useSessions()
+const { state } = await useNowAndNext()
 const { dates, price } = useEventText()
 const booking = useEventBooking()
 const closedOf = useBookingClosed()
@@ -47,7 +47,7 @@ const highlights = computed(() => {
   const after = state.value.next[0]?.from ?? at.value.clock
   return rows.value.filter((row) => row.summary && row.status !== 'cancelled' && (row.date > at.value.date || (row.date === at.value.date && row.from > after))).slice(0, 4)
 })
-usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.data.lead, image: home.value.data.image ?? undefined }))
+await usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.data.lead, image: home.value.data.image ?? undefined }))
 </script>
 
 <template>

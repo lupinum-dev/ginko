@@ -8,7 +8,7 @@ import { collection, f } from '@lupinum/ginko'
 // ("Warranty", "two years"). `contact` names the person in the site's `people` brick who answers enquiries about the
 // entry (the service desk for a repair, sales for a product). `services({ downloads: 'downloads' })` names the site's
 // downloads brick by its key: an entry can then point to its product sheet there.
-const sheetIn = (downloads: string) => f.ref({ de: 'Produktblatt', en: 'Product sheet', fr: 'Fiche produit' }, { to: downloads, optional: true })
+const sheetIn = <D extends string>(downloads: D) => f.ref({ de: 'Produktblatt', en: 'Product sheet', fr: 'Fiche produit' }, { to: downloads, optional: true })
 
 /** The fields before the text; with `downloads` the product sheet stands between them and the text. */
 const head = {
@@ -64,13 +64,13 @@ const common = {
 } as const
 
 const plain = () => collection({ ...common, body: 'body', fields: { ...head, body } })
-const withSheets = (downloads: string) => collection({ ...common, body: 'body', fields: { ...head, sheet: sheetIn(downloads), body } })
+const withSheets = <D extends string>(downloads: D) => collection({ ...common, body: 'body', fields: { ...head, sheet: sheetIn(downloads), body } })
 
 /**
  * The services brick. `downloads` is the key of the site's downloads brick; with it an entry has a `sheet` field.
  * The address of a service is a line in `entries` of ginko.config.ts: `services: '/services/[slug]'`.
  */
-export function services(o: { downloads: string }): ReturnType<typeof withSheets>
+export function services<D extends string>(o: { downloads: D }): ReturnType<typeof withSheets<D>>
 export function services(o?: { downloads?: undefined }): ReturnType<typeof plain>
 export function services(o: { downloads?: string } = {}) {
   return o.downloads !== undefined ? withSheets(o.downloads) : plain()

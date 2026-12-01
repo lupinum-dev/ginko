@@ -4,7 +4,7 @@ import { legalPages, siteName, telHref, type LegalKey } from '../utils/site'
 const { labels } = useSite()
 const path = useGinkoPath()
 const { t } = useI18n()
-const company = useGinko('company')
+const company = await useGinko('company')
 const legal: LegalKey[] = ['terms', 'avv', 'privacy', 'imprint']
 const nav = ['pricing', 'changelog', 'blog', 'faq'] as const
 </script>

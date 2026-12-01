@@ -4,19 +4,18 @@ import { docsIssueUrl, docsPageEditUrl } from '../lib/docsPage'
 import { markdownComponents } from '../lib/markdownComponents'
 // One doc: breadcrumbs, title, lead and page actions, the text with the layer's Markdown components, the edit
 // link and date, previous/next; the table of contents beside it (or in the docs bar, see doc.vue).
-import { breadcrumbJsonLd, type ItemOf } from '@lupinum/ginko'
+import { breadcrumbJsonLd } from '@lupinum/ginko'
 import { articleLd } from '@lupinum/ginko/internal'
-import type { docsCollection } from '@lupinum/ginko-docs/config'
+import type { DocEntry } from '../lib/blogTypes'
 
-// `source` (the page's repository path) is in the bundle because this layer asks for it (hook `ginko:files`, nuxt.config.ts).
-const props = defineProps<{ doc: ItemOf<ReturnType<typeof docsCollection>['fields']> & { source?: string } }>()
+// `source` (the page's repository path) is on the entry because this layer asks for it (hook `ginko:files`, nuxt.config.ts).
+const props = defineProps<{ doc: DocEntry }>()
 const { t, format, language } = useI18n()
-const { crumbs, key: brick, names } = useDocs()
+const { crumbs, key: brick, names } = await useDocs()
 // The entry read through the names of its collection's model, so a tree collection made by hand shows the same way.
 const view = computed(() => docView(names, props.doc.data))
 const body = computed(() => props.doc.data[names.body as 'body'])
-const langOf = useGinkoLang()
-const neighbors = useGinkoNeighbors(brick, () => props.doc.id)
+const neighbors = await useGinkoNeighbors(brick, () => props.doc.id)
 const short = (item: { data: Readonly<Record<string, unknown>> }) => {
   const v = docView(names, item.data)
   return v.navTitle || v.title
@@ -64,7 +63,7 @@ const top = () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduc
       </nav>
       <header class="docs-page-head">
         <h1>{{ view.title }}</h1>
-        <p v-if="view.description" class="docs-lead" :lang="langOf(doc, 'description')">{{ view.description }}</p>
+        <p v-if="view.description" class="docs-lead" :lang="doc.lang.description">{{ view.description }}</p>
         <DocsPageActions :path="route.path" :origin="site.url" />
       </header>
       <GinkoMarkdown :value="body" :components="markdownComponents" class="docs-prose" />

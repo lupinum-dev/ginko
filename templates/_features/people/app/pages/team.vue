@@ -7,11 +7,11 @@ import { personJsonLd } from '@lupinum/ginko/patterns'
 // company: its service line and office); the page then shows it between the header and the people, without a copy
 // of this page per template.
 const contact = Object.values(import.meta.glob<Component>('../components/people/TeamContact.vue', { eager: true, import: 'default' }))[0]
-const people = useGinko('people')
+const people = await useGinko('people')
 const locale = useGinkoLocale()
 const { name, url } = useGinkoSite()
 const { t } = useI18n('people')
-usePageSeo(() => ({
+await usePageSeo(() => ({
   title: t('title'),
   description: t('lead'),
   jsonLd: people.value.items.map((person) => personJsonLd({

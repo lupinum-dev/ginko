@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // The services or products in their order (content/services/), each with its price or "On request" and its
 // duration. The address per language comes from `pages.services` in ginko.config.ts.
-const cards = useServiceCards()
+const cards = await useServiceCards()
 const { t } = useI18n('services')
-usePageSeo(() => ({ title: t('title'), description: t('lead') }))
+await usePageSeo(() => ({ title: t('title'), description: t('lead') }))
 </script>
 
 <template>

@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { safeHref } from '@lupinum/ginko'
 
-const langOf = useGinkoLang()
 
 const { lang, labels } = useSite()
 const { t, format } = useI18n()
 usePageSeo('blog')
-const blog = useGinko('blog')
+const blog = await useGinko('blog')
 </script>
 
 <template>
@@ -20,8 +19,8 @@ const blog = useGinko('blog')
         </NuxtLink>
         <div class="text">
           <p class="meta mono"><time :datetime="post.data.date">{{ format.date(post.data.date) }}</time></p>
-          <h2><NuxtLink :to="post.url" :lang="langOf(post, 'title')">{{ post.data.title }}</NuxtLink></h2>
-          <p class="description" :lang="langOf(post, 'description')">{{ post.data.description }}</p>
+          <h2><NuxtLink :to="post.url" :lang="post.lang.title">{{ post.data.title }}</NuxtLink></h2>
+          <p class="description" :lang="post.lang.description">{{ post.data.description }}</p>
           <p class="author">{{ t('by') }} {{ post.data.author }}</p>
         </div>
       </li>

@@ -6,7 +6,7 @@ import { docsMainLanguagePath } from './lib/docsPage'
 
 const props = defineProps<{ error: NuxtError }>()
 const { t, localePath, locales, locale } = useI18n()
-const docs = useDocs()
+const docs = await useDocs()
 const route = useRoute()
 const { mainLocale } = useGinkoSite()
 const notFound = computed(() => props.error.statusCode === 404)

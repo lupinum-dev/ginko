@@ -3,16 +3,17 @@
 // server, for file bricks and platform bricks alike.
 import { createError, useRuntimeConfig, type RequestEvent } from 'nuxt/server'
 import schema from '#ginko/schema'
-import type { Brick, BundleItem, Locale } from '../../../internal.ts'
-import { withUrl, type GinkoPublicConfig } from '../shared.ts'
+import { pageEntry, type Brick, type Locale, type PageEntry } from '../../../internal.ts'
+import type { GinkoPublicConfig } from '../shared.ts'
 import { loadServerBundles } from './bundles.ts'
 
-/** An entry as `getGinkoItems` returns it: `url` is its path in the requested language (collections with a route). */
-export type GinkoServerItem = BundleItem & { url?: string }
+/** An entry as `getGinkoItems` returns it, the shape a page reads: `url` is its path in the requested language (collections with a route). */
+export type GinkoServerItem = PageEntry
 
 /**
  * The visible entries of collection `brick` in `locale` (default: the main language), in the collection's order, as
- * `useGinko(brick).items` has them on a page: drafts and entries that ended are left out. Throws a 404
+ * `useGinko(brick).items` has them on a page: drafts and entries that ended are left out, references are the entries
+ * they point to (one level deep), `lang` names the texts in the main language. Throws a 404
  * for a language the site does not have or a key that is no collection, and a 503 when the platform cannot be reached.
  */
 export async function getGinkoItems(event: RequestEvent, brick: string, locale?: string): Promise<GinkoServerItem[]> {
@@ -23,5 +24,6 @@ export async function getGinkoItems(event: RequestEvent, brick: string, locale?:
   const bundle = (await loadServerBundles(event, config, [code]))[code]
   const value = bundle?.bricks[brick]
   if (!bundle || value?.kind !== 'collection') return []
-  return def.route ? withUrl(value.items, bundle.locale, bundle.mainLocale) : value.items
+  const ctx = { bundle, schema, tag: config.languages[config.mainLocale] ?? config.mainLocale }
+  return value.items.map((item) => pageEntry(item, brick, ctx))
 }

@@ -52,7 +52,7 @@ const peopleWithPages = (o: PatternOptions) => defOf(stored.people({ label: o.la
  * Posts, newest first. `authors` is the key of the brick whose entries write the posts, such as a `people()` brick.
  * `max`: most posts (default 500).
  */
-export const posts = (o: PatternOptions & { authors: string; max?: number }) => withFeed(defOf(stored.posts(o), { item: t('Beitrag', 'a post', 'un artículo', 'un article') }), { title: 'title', date: 'date', description: 'description', authors: 'authors' })
+export const posts = <A extends string>(o: PatternOptions & { authors: A; max?: number }) => withFeed(defOf(stored.posts(o), { item: t('Beitrag', 'a post', 'un artículo', 'un article') }), { title: 'title', date: 'date', description: 'description', authors: 'authors' })
 
 /** The people who write posts, without a page of their own: name, role, picture and a link. `posts({ authors: 'authors' })` names it. */
 export const authors = (o: PatternOptions = {}) => defOf(stored.authors(o), { item: t('Autorin oder Autor', 'an author', 'un autor', 'un auteur') })
@@ -71,13 +71,13 @@ const session = t('Programmpunkt', 'a session', 'una sesión', 'une session')
  * The programme of an event: one entry per session. `events` is the key of the events brick a session belongs to.
  * `people` is the key of the brick with the speakers; without it the speakers are a text.
  */
-export function sessions(o: PatternOptions & { events: string; people: string }): ReturnType<typeof sessionsWithPeople>
-export function sessions(o: PatternOptions & { events: string; people?: undefined }): ReturnType<typeof sessionsWithText>
+export function sessions<E extends string, P extends string>(o: PatternOptions & { events: E; people: P }): ReturnType<typeof sessionsWithPeople<E, P>>
+export function sessions<E extends string>(o: PatternOptions & { events: E; people?: undefined }): ReturnType<typeof sessionsWithText<E>>
 export function sessions(o: PatternOptions & { events: string; people?: string }) {
   return o.people !== undefined ? sessionsWithPeople({ ...o, people: o.people }) : sessionsWithText(o)
 }
-const sessionsWithPeople = (o: PatternOptions & { events: string; people: string }) => defOf(stored.sessions(o), { item: session })
-const sessionsWithText = (o: PatternOptions & { events: string }) => defOf(stored.sessions({ label: o.label, events: o.events }), { item: session })
+const sessionsWithPeople = <E extends string, P extends string>(o: PatternOptions & { events: E; people: P }) => defOf(stored.sessions(o), { item: session })
+const sessionsWithText = <E extends string>(o: PatternOptions & { events: E }) => defOf(stored.sessions({ label: o.label, events: o.events }), { item: session })
 
 /** Files for download, in the owner's order. */
 export const downloads = (o: PatternOptions = {}) => defOf(stored.downloads(o), { item: t('Datei', 'a file', 'un archivo', 'un fichier') })

@@ -2,8 +2,9 @@
 // for the preset's `hoursOn` rule. One place, so the Heute board, the hours table and the JSON-LD read the same context.
 import type { HoursContext, HoursData, HoursItem } from '../utils/site'
 
-export function useHours() {
-  const hours = useGinko('hours')
+/** Awaited. */
+export async function useHours() {
+  const hours = await useGinko('hours')
   const data = computed(() => hours.value.data as unknown as HoursData & { holidayNoticeDays: number })
   const item = computed<HoursItem>(() => ({ data: data.value, upcoming: hours.value.upcoming, holding: hours.value.holding }))
   const ctx = computed<HoursContext>(() => ({ hours: item.value }))

@@ -10,7 +10,7 @@ import { ChevronDown } from '@lucide/vue'
  * the heading ("Opening hours"); `level` is the heading level of "Closures" inside it (default 3, under an h2).
  */
 const props = withDefaults(defineProps<{ level?: 3 | 4 }>(), { level: 3 })
-const { hours, week, today, todayRule, comingWeeks, closures, ctx } = useHours()
+const { hours, week, today, todayRule, comingWeeks, closures, ctx } = await useHours()
 const { t, format, locale } = useI18n('hours')
 // The name of a closure or a season is written once, in the site's main language.
 const { mainLocale } = useGinkoSite()

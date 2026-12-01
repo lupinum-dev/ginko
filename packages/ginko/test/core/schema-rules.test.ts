@@ -644,7 +644,7 @@ describe('ref fields (SPEC 2.2)', () => {
   it.each([
     ['a collection brick', { to: 'menu' }, []],
     ['an unknown brick', { to: 'nope' }, ['menu.side: to must name a collection (“nope” does not exist).']],
-    ['a single brick', { to: 'contact' }, ['menu.side: to must name a collection (“contact” does not exist).']],
+    ['a single brick', { to: 'contact' }, ['menu.side: to must name a collection (“contact” is a single).']],
     ['max without multiple', { to: 'menu', max: 2 }, ['menu.side: max needs multiple.']],
     ['max 0', { to: 'menu', multiple: true, max: 0 }, ['menu.side: max must be greater than 0.']],
     ['multiple with max', { to: 'menu', multiple: true, max: 2 }, []],

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { collection, defineSite, f, single, type DataOf, type Money, type Query } from '../../src/internal.ts'
+import { collection, defineSite, f, single, type DataOf, type ItemOf, type Money, type Query } from '../../src/internal.ts'
+import { posts, sessions } from '../../src/patterns/index.ts'
 
 // The authoring types reject input the validator would only reject at `ginko release`. `pnpm typecheck`
 // runs this file: each `@ts-expect-error` fails the check when a type is widened again.
@@ -94,6 +95,28 @@ describe('authoring types', () => {
     // @ts-expect-error not a list
     const wrong: string[] = data.author
     expect([one, many, wrong]).toHaveLength(3)
+  })
+
+  // Wrong behaviour caught: a page reads a reference as an id where it gets the entry, a single reference typed as
+  // always there (it is absent when the target is not shown), or a target's own reference typed as an entry.
+  it('a page reads a reference as the entry it points to, one level deep', () => {
+    const people = { name: f.text('Name'), mentor: f.ref('Mentor', { to: 'people' }) }
+    const fields = { author: f.ref('Autor', { to: 'people' }), crew: f.refs('Crew', { to: 'people', max: 3 }), credits: f.list('Mitwirkende', { itemLabel: 'Zeile', max: 5, fields: { who: f.ref('Wer', { to: 'people' }) } }) }
+    type Person = ItemOf<typeof people>
+    const read = (data: DataOf<typeof fields, { people: Person }>) => {
+      const name: string | undefined = data.author?.data.name
+      const mentor: string = data.crew[0]!.data.mentor
+      const row: string | undefined = data.credits[0]!.who?.data.name
+      // @ts-expect-error a single reference may be absent
+      const always: string = data.author.data.name
+      // @ts-expect-error the target's own reference stays an id
+      const deeper: string = data.author?.data.mentor.data.name
+      return [name, mentor, row, always, deeper]
+    }
+    expect(typeof read).toBe('function')
+    // A pattern keeps the key it is given, so the same holds for `posts({ authors: 'people' })` and `sessions()`.
+    const to: ['people', 'events', 'people'] = [posts({ authors: 'people' }).fields.authors.to, sessions({ events: 'events', people: 'people' }).fields.event.to, sessions({ events: 'events', people: 'people' }).fields.speakers.to]
+    expect(to).toHaveLength(3)
   })
 
   it('tasks, visible and route name what the brick has', () => {

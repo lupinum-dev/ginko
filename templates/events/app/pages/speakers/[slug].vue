@@ -6,17 +6,17 @@ import { ArrowLeft } from '@lucide/vue'
 // One speaker: photo or initials, name, role, short bio, and their sessions with day, time and room, read from the
 // programme (useSessions), so a moved session is right here too. Person JSON-LD. An unknown speaker is a 404.
 const route = useRoute()
-const person = useGinkoEntry('people', () => route.params.slug)
-const rows = useSessions()
+const person = await useGinkoEntry('people', () => route.params.slug)
+const rows = await useSessions()
 const { t } = useI18n('sessions')
 const { url } = useGinkoSite()
 const path = useGinkoPath()
 const talks = computed(() => rows.value.filter((row) => row.speakers.some((speaker) => speaker.id === person.value.id)))
 const absolute = (p: string) => new URL(p, url).href
-usePageSeo(() => ({
+await usePageSeo(() => ({
   title: person.value.data.name,
-  description: person.value.data.role ?? person.value.data.bio ?? undefined,
-  image: person.value.data.photo ?? undefined,
+  description: person.value.data.role ?? person.value.data.bio,
+  image: person.value.data.photo,
   jsonLd: [personJsonLd({
     name: person.value.data.name,
     role: person.value.data.role,

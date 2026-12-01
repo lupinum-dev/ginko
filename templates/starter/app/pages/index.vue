@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // The home page: the hero from content/home.md, its text, and the pages of content/pages/ as cards.
-const home = useGinko('home')
-const pages = useGinko('pages')
+const home = await useGinko('home')
+const pages = await useGinko('pages')
 const locale = useGinkoLocale()
 const { t } = useI18n()
 const links = useSiteLinks(() => [{ entry: 'pages/contact' }, { entry: 'pages/about' }])
 const link = (key: string) => links.value.find((l) => l.key === key)
 const cards = computed(() => pages.value.items.map((page) => ({ key: page.id, id: page.id, title: page.data.title, text: page.data.summary, to: page.urls?.[locale.value] ?? '' })))
-usePageSeo(() => ({ home: true, description: home.value.data.lead }))
+await usePageSeo(() => ({ home: true, description: home.value.data.lead }))
 </script>
 
 <template>

@@ -4,7 +4,7 @@
 import { createError, defineEventHandler, getRequestURL, serverFetch, useRuntimeConfig } from 'nuxt/server'
 import feeds from '#ginko/feeds'
 import schema from '#ginko/schema'
-import { labelOf, plainText, rssXml, type Brick, type CollectionBrick, type Locale, type MarkdownTree, type MarkdownValue } from '../../../internal.ts'
+import { labelOf, plainText, rssXml, type Brick, type CollectionBrick, type Locale, type MarkdownTree, type MarkdownValue, type PageEntry } from '../../../internal.ts'
 import type { GinkoPublicConfig } from '../shared.ts'
 import { getGinkoItems } from './items.ts'
 
@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
   // The feed's folder: `/news/rss.xml` belongs to `/news`. An entry without its own page links there, to its name.
   const folder = path.slice(0, path.lastIndexOf('/')) || '/'
   const entries = await getGinkoItems(event, feed.brick, feed.locale)
-  const authorName = await authorNames(event, brick, feed)
+  const authorName = authorNameOf(brick, feed)
   // Markdown gives its summary (the text before `<!-- more -->`); a platform text arrives as a reference and is loaded
   // from the site, in-process, as a page loads it.
   const descriptionOf = async (value: unknown) => {
@@ -38,7 +38,7 @@ export default defineEventHandler(async (event) => {
     link: entry.url ? `${origin}${entry.url}` : `${origin}${folder === '/' ? '' : folder}#${entry.id.slice(entry.id.indexOf('/') + 1)}`,
     description: (feed.description && await descriptionOf(entry.data[feed.description])) || undefined,
     date: String(entry.data[feed.date]),
-    authors: feed.authors ? refIds(entry.data[feed.authors]).flatMap((id) => authorName.get(id) ?? []) : [],
+    authors: feed.authors ? targets(entry.data[feed.authors]).flatMap((person) => authorName(person) || []) : [],
   })))
   const title = `${config.name}: ${labelOf(brick.label, feed.locale, config.mainLocale)}`
   event.res.headers.set('content-type', 'application/rss+xml; charset=utf-8')
@@ -53,14 +53,13 @@ export default defineEventHandler(async (event) => {
   })
 })
 
-const refIds = (value: unknown): string[] => (Array.isArray(value) ? value : value ? [value] : []).filter((id): id is string => typeof id === 'string')
+/** The entries of a resolved reference field: one entry, a list of them, or none (a target not shown is absent). */
+const targets = (value: unknown): PageEntry[] => (Array.isArray(value) ? value : value ? [value] : []).filter((target): target is PageEntry => typeof target === 'object' && target !== null)
 
-/** The name of each entry the `authors` ref field can name: its brick's `listing.title`. */
-async function authorNames(event: Parameters<typeof getGinkoItems>[0], brick: CollectionBrick, feed: FeedRoute): Promise<Map<string, string>> {
+/** The name of an entry the `authors` ref field names: the value of its brick's `listing.title`. */
+function authorNameOf(brick: CollectionBrick, feed: FeedRoute): (person: PageEntry) => string {
   const field = feed.authors ? brick.fields[feed.authors] : undefined
-  if (field?.type !== 'ref') return new Map()
-  const target = schema.bricks[field.to] as Brick | undefined
-  if (target?.kind !== 'collection') return new Map()
-  const people = await getGinkoItems(event, field.to, feed.locale)
-  return new Map(people.map((person) => [person.id, String(person.data[target.listing.title] ?? '')]))
+  const target = field?.type === 'ref' ? schema.bricks[field.to] as Brick | undefined : undefined
+  if (target?.kind !== 'collection') return () => ''
+  return (person) => String(person.data[target.listing.title] ?? '')
 }

@@ -23,14 +23,14 @@ vi.mock('#ginko/schema', () => ({ default: { bricks: {
   people: { kind: 'collection', label: { en: 'People' }, listing: { title: 'name' }, fields: { name: { type: 'text' } } },
   changelog: { kind: 'collection', label: { en: 'Changelog' }, listing: { title: 'version' }, fields: {} },
 } } }))
+// As getGinkoItems gives them: a reference is its entry, and a target that is not shown (people/gone) is left out.
+const ada = { id: 'people/ada', data: { name: 'Ada' }, lang: {} }
 const items: Record<string, unknown[]> = {
   'posts:en': [
-    { id: 'posts/hello', url: '/news/hello', data: { title: 'Hello', date: '2026-11-02', description: 'A first\npost.', authors: ['people/ada', 'people/gone'] } },
+    { id: 'posts/hello', url: '/news/hello', data: { title: 'Hello', date: '2026-11-02', description: 'A first\npost.', authors: [ada] } },
     { id: 'posts/note', data: { title: 'A note', date: '2026-11-01' } },
   ],
-  'posts:de': [{ id: 'posts/hello', url: '/de/aktuelles/hallo', data: { title: 'Hallo', date: '2026-11-02', authors: ['people/ada'] } }],
-  'people:en': [{ id: 'people/ada', data: { name: 'Ada' } }],
-  'people:de': [{ id: 'people/ada', data: { name: 'Ada' } }],
+  'posts:de': [{ id: 'posts/hello', url: '/de/aktuelles/hallo', data: { title: 'Hallo', date: '2026-11-02', authors: [ada] } }],
   'changelog:en': [
     { id: 'changelog/v2-0-0', data: { version: '2.0.0', date: '2026-10-20', body: { ref: '/md/v2' } } },
     { id: 'changelog/v1-0-0', data: { version: '1.0.0', date: '2026-01-05', body: tree('First release.') } },
@@ -57,7 +57,6 @@ test('a posts feed: own page or the folder with the entry name, the text as desc
   expect(xml).toContain('<link>https://example.org/news/hello</link>')
   expect(xml).toContain('<description>A first post.</description>')
   expect(xml).toContain('<dc:creator>Ada</dc:creator>')
-  expect(xml).not.toContain('people/gone')
   expect(xml).toContain('<link>https://example.org/news#note</link>')
   const de = await get('/de/aktuelles/rss.xml')
   expect(de.xml).toContain('<title>Example: Aktuelles</title>')

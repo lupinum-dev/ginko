@@ -7,14 +7,14 @@ import type { Card } from '~/components/block/Cards.vue'
 // stopped. Then the products and services, the references (customer logos and one quote), the latest news, the open
 // jobs and the next trade fair, and a closing band with the way to sales and the office's phone. A section whose list
 // is empty is left out.
-const home = useGinko('home')
-const site = useGinko('site')
-const quotes = useGinko('quotes')
-const logos = useGinko('logos')
-const fairs = useGinko('events')
-const services = useServiceCards(() => 3)
-const posts = useBlogPosts()
-const jobs = useOpenJobs()
+const home = await useGinko('home')
+const site = await useGinko('site')
+const quotes = await useGinko('quotes')
+const logos = await useGinko('logos')
+const fairs = await useGinko('events')
+const services = await useServiceCards(() => 3)
+const posts = await useBlogPosts()
+const jobs = await useOpenJobs()
 const { when } = useEventText()
 const path = useGinkoPath()
 const { t } = useI18n()
@@ -34,7 +34,7 @@ const next = computed<Card[]>(() => {
   ]
 })
 // The tab and search result say what the company makes; the share card keeps the sentence of the first screen.
-usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.data.lead, image: home.value.data.image }))
+await usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.data.lead, image: home.value.data.image }))
 </script>
 
 <template>

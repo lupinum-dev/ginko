@@ -6,8 +6,8 @@ import type { BlogPost } from '~/composables/useBlog'
 // The news: every post, newest first (content/posts/), grouped by year once they span more than one, with the tags
 // as links to their pages above them. The feed of this language is linked in the head and below the list. The address
 // per language comes from `pages.news` in ginko.config.ts.
-const posts = useBlogPosts()
-const tags = useBlogTags()
+const posts = await useBlogPosts()
+const tags = await useBlogTags()
 const feedPath = useGinkoFeedPath()
 const feed = computed(() => feedPath('posts'))
 const route = useRoute()
@@ -23,7 +23,7 @@ const years = computed(() => {
   return groups
 })
 useHead(() => ({ link: [{ rel: 'alternate', type: 'application/rss+xml', title: t('feed'), href: feed.value }] }))
-usePageSeo(() => ({
+await usePageSeo(() => ({
   title: t('title'),
   description: t('lead'),
   jsonLd: [{ '@context': 'https://schema.org', '@type': 'Blog', name: `${name}: ${t('title')}`, description: t('lead'), url: new URL(route.path, url).href, inLanguage: language.value }],

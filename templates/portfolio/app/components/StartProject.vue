@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The one way to start a project, with the details of content/site.md: the email (subject filled in) as the page's
 // primary action, then email, phone and address as links for a visitor who prefers to call or come by.
-const start = useStartProject()
+const start = await useStartProject()
 const { t } = useI18n()
 </script>
 

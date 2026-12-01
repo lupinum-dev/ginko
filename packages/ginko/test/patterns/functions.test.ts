@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { statusRules } from '@lupinum/ginko/patterns'
 import { buildFileBundles, publicBundle } from '@lupinum/ginko-content'
 import { checkSite, collection, defineSite, f, serializeSchema, siteForContent, withoutFiles, type Brick, type Field, type Label } from '@lupinum/ginko/internal'
-import { faqJsonLd, jobJsonLd, offerJsonLd, personJsonLd, postJsonLd, releaseAnchor, siteJsonLd } from '@lupinum/ginko/patterns'
+import { faqJsonLd, jobJsonLd, offerJsonLd, personJsonLd, postJsonLd, siteJsonLd } from '@lupinum/ginko/patterns'
 import { authors, changelog, downloads, faq, jobs, legal, people, posts, site } from '../../src/patterns/functions.ts'
 
 const route = (path: string) => ({ en: `/${path}/[slug]`, de: `/de/${path}/[slug]` }) as const
@@ -98,15 +98,6 @@ describe('the functions behind the patterns', () => {
   })
 })
 
-describe('releaseAnchor', () => {
-  // Wrong behaviour caught: a changed anchor breaks every public link to a release (`/changelog#v4-6-0`).
-  it.each([
-    ['4.6.0', 'v4-6-0'],
-    ['2.0.0-Beta.1', 'v2-0-0-beta-1'],
-  ])('%s → %s', (version, anchor) => {
-    expect(releaseAnchor(version)).toBe(anchor)
-  })
-})
 
 describe('the JSON-LD of the patterns', () => {
   // Wrong behaviour caught: a net price that search engines read as the full price, cents as the price, or a price

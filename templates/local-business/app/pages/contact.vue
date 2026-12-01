@@ -5,11 +5,10 @@ import { Accessibility, CircleParking, MapPin, TramFront } from '@lucide/vue'
 // phone hours, email, the online booking page when content/visit.md names one); then the address with "Open in maps",
 // access, parking and public transport, the opening hours, and photos of the practice. No form: nothing is sent to
 // other companies. The address per language comes from `pages.contact` in ginko.config.ts.
-const gallery = useGinko('gallery')
-const { site, visit, address, maps } = useVisit()
+const gallery = await useGinko('gallery')
+const { site, visit, address, maps } = await useVisit()
 const { name } = useGinkoSite()
 const { t } = useI18n()
-const langOf = useGinkoLang()
 
 const directions = computed(() => [
   { key: 'access', icon: Accessibility, label: t('visit.access'), text: visit.value.data.access },
@@ -17,7 +16,7 @@ const directions = computed(() => [
   { key: 'transit', icon: TramFront, label: t('visit.transit'), text: visit.value.data.transit },
 ].filter((row) => row.text))
 const images = computed(() => gallery.value.data.images.map((entry) => entry.image))
-usePageSeo(() => ({ title: t('contact.title'), description: t('contact.lead') }))
+await usePageSeo(() => ({ title: t('contact.title'), description: t('contact.lead') }))
 </script>
 
 <template>
@@ -45,7 +44,7 @@ usePageSeo(() => ({ title: t('contact.title'), description: t('contact.lead') })
             <dt class="flex items-center gap-2 font-semibold">
               <component :is="row.icon" class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />{{ row.label }}
             </dt>
-            <dd :lang="langOf(visit, row.key)">{{ row.text }}</dd>
+            <dd :lang="visit.lang[row.key]">{{ row.text }}</dd>
           </div>
         </dl>
       </div>

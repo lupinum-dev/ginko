@@ -5,11 +5,11 @@
 import * as vue from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
-const { computed, createApp, ref } = vue
+const { computed, createApp, h, ref, Suspense } = vue
 const TODAY = '2026-11-26'
 const hours = ref<object>({})
 vi.stubGlobal('computed', computed)
-vi.stubGlobal('useGinko', (key: string) => (key === 'hours' ? hours : ref({ items: [] })))
+vi.stubGlobal('useGinko', async (key: string) => (key === 'hours' ? hours : ref({ items: [] })))
 vi.stubGlobal('useGinkoToday', () => ref(TODAY))
 vi.stubGlobal('useI18n', () => ({ language: ref('en') }))
 vi.stubGlobal('useGinkoSeo', () => {})
@@ -27,11 +27,13 @@ describe.each([
     ['closed today with a reason', closure('Burst pipe'), named],
     ['closed today without one', closure(), plain],
     ['a normal day', { data: { week, closed: false } }, null],
-  ])('%s', (_name, item, line) => {
+  ])('%s', async (_name, item, line) => {
     hours.value = item
-    const app = createApp(Page)
+    // The page awaits its readers, so it renders under <Suspense>, as in Nuxt.
+    const app = createApp({ render: () => h(Suspense, null, { default: () => h(Page) }) })
     const el = document.createElement('div')
     app.mount(el)
+    await new Promise((resolve) => setTimeout(resolve))
     const above = el.querySelector('table')!.previousElementSibling!
     expect(above.tagName === 'P' ? above.textContent : null).toBe(line)
     app.unmount()

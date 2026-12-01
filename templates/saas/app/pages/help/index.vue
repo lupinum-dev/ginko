@@ -2,9 +2,9 @@
 // The help center's start page (/help): the docs frame of @lupinum/ginko-docs (navigation, search, the phone bar) with
 // every help page as a card. A new file in content/docs/ shows up here and in the navigation by itself.
 const { t } = useI18n()
-const docs = useGinko('docs')
+const docs = await useGinko('docs')
 const cards = computed(() => docs.value.items.map((item) => ({ key: item.id, id: item.id, title: item.data.title, text: item.data.description ?? undefined, to: item.url })))
-usePageSeo(() => ({ title: t('help.title'), description: t('help.lead') }))
+await usePageSeo(() => ({ title: t('help.title'), description: t('help.lead') }))
 </script>
 
 <template>
