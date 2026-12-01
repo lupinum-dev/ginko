@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { loadConfig } from './config.ts'
+import { siteModel } from './site-model.ts'
 import { check, logConfigProblems } from './check.ts'
 import { connect, realConnectIO, type ConnectIO } from './connect.ts'
 import { exportSite, siteOfKey } from './export.ts'
@@ -25,6 +26,9 @@ Commands:
   check [--offline]  Check ginko.config.ts and the links in content/, and for platform bricks the schema against
                      production. Writes nothing. Platform bricks need GINKO_PLATFORM and GINKO_KEY, unless --offline
                      skips the comparison with production.
+  model [--json]     Show what the site is made of: the bricks with their home, address, fields, time rules and
+                     tasks, the files that read each brick, and the address of each page. The JSON line holds it
+                     all as data; --json leaves out the text. Writes nothing.
   release            Deploy the schema and content to production (CI). Needs GINKO_PLATFORM, GINKO_KEY and
                      GINKO_COMMIT (or GITHUB_SHA). Deploy the site only when it prints "deploy":true.
   export [folder]    Save the schema, entries and files from production to a new or empty folder
@@ -137,6 +141,15 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
           for (const message of warnings) problems.push({ code: 'check.versionDiffers', severity: 'note', message })
           if (!ok) throw found()
           return { compared, ...(warnings.length ? { warnings } : {}), problems }
+        },
+      },
+      // Text for a person on stderr, the model as data in the JSON line; --json leaves the text out.
+      model: {
+        async run(args) {
+          const configPath = configPathOf(args)
+          const { model, text } = await siteModel(dirname(configPath), await loadConfig(configPath))
+          if (!args.flags.has('--json')) deps.log(text.trimEnd())
+          return { ...model }
         },
       },
       release: {
