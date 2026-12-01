@@ -404,6 +404,12 @@ describe('feeds', () => {
     expect(() => defineSite({ ...blog, feeds: { services: '/services/rss.xml' } })).toThrow('feeds.services: the brick has no `feed`.')
   })
 
+  // Wrong behaviour caught: an entry without a date is served with `<pubDate>Invalid Date</pubDate>`.
+  it('refuses a feed whose date field is optional', () => {
+    const notes = collection({ label: 'Notes', item: 'Note', listing: { title: 'title' }, fields: { title: f.text('Title'), day: f.date('Day', { optional: true }) }, feed: { title: 'title', date: 'day' } })
+    expect(() => defineSite({ ...blog, bricks: { ...blog.bricks, notes }, feeds: { notes: '/notes/rss.xml' } })).toThrow('notes.feed.date: “day” is optional, and every item of a feed needs a date.')
+  })
+
   // Wrong behaviour caught: `feed` or `feeds` stored, so a release diff, the platform or a contract would carry them.
   it('stores neither `feeds` nor `feed`, here or in a published contract', () => {
     const site = defineSite({ ...blog, pages: { home: '/' }, feeds: { posts: '/news/rss.xml', changelog: '/changelog/rss.xml' } })

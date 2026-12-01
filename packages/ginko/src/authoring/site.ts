@@ -175,6 +175,8 @@ function feedOf(key: string, brick: BrickDef | undefined, problems: string[]): F
     const name = feed[part]
     if (name !== undefined && !types.includes(brick.fields[name]?.type ?? '')) problems.push(`${key}.feed.${part}: “${name}” is not ${what} of the brick.`)
   }
+  // An item's date (`pubDate`) is this field, so an entry without it could not be written into the feed.
+  if (brick.fields[feed.date]?.optional) problems.push(`${key}.feed.date: “${feed.date}” is optional, and every item of a feed needs a date. Remove \`optional\` from the field, or name another date field.`)
   return feed
 }
 
