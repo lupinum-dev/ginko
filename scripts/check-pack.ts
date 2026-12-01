@@ -256,9 +256,9 @@ const docsPkg = JSON.parse(readFileSync(join(root, 'sites/docs/package.json'), '
 writeFileSync(join(docs, 'package.json'), JSON.stringify({ name: 'docs', private: true, type: 'module', dependencies: docsPkg.dependencies, devDependencies: docsPkg.devDependencies }))
 // The shipped declarations must type the composables: if useGinko is `any`, the expect-error below is unused and typecheck fails.
 mkdirSync(join(docs, 'app/utils'), { recursive: true })
-writeFileSync(join(docs, 'app/utils/ginko-types.ts'), `export function probe() {
+writeFileSync(join(docs, 'app/utils/ginko-types.ts'), `export async function probe() {
   // @ts-expect-error a docs entry is not a number
-  const n: number = useGinko('docs').value.items[0]
+  const n: number = (await useGinko('docs')).value.items[0]
   return n
 }
 `)

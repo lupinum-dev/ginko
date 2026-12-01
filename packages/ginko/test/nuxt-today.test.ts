@@ -9,10 +9,10 @@ const bundle = JSON.parse(readFileSync(new URL('../../../contracts/restaurant/bu
 beforeEach(() => resetStates())
 
 // Break-it 9: a tab open across midnight kept "Heute sind wir ausgebucht." of the day before.
-test('a list already shown drops a notice once today moves past its last day', () => {
+test('a list already shown drops a notice once today moves past its last day', async () => {
   useState(BUNDLE_STATE).value = { de: bundle }
   useState(TODAY_STATE).value = '2026-10-08'
-  const notices = useGinko('notices')
+  const notices = await useGinko('notices')
   const texts = () => (notices.value as unknown as { items: { data: { text: string } }[] }).items.map((i) => i.data.text)
   expect(texts()).toContain('Heute sind wir ausgebucht.')
   useState(TODAY_STATE).value = '2026-10-09'

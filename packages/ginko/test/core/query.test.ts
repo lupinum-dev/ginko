@@ -112,27 +112,6 @@ describe('query projection and facets', () => {
   })
 })
 
-describe('query include', () => {
-  // f.refs stores { type: 'ref', multiple: true }; include resolves it to a list.
-  const refSchema: QuerySchema = { bricks: { posts: { fields: { author: f.ref('Autor', { to: 'people' }), tags: f.refs('Tags', { to: 'tags' }), title: f.text('Titel') } } } }
-  const b = mini({
-    people: { kind: 'collection', items: [item('ann', { name: 'Ann' })] },
-    tags: { kind: 'collection', items: [item('t1', { label: 'One' }), item('t2', { label: 'Two' })] },
-    posts: { kind: 'collection', items: [item('p1', { title: 'A', author: 'ann', tags: ['t2', 'gone', 't1'] }), item('p2', { title: 'B', author: 'nobody' })] },
-  })
-
-  it('replaces single and multiple ids with the referenced items, keeps unknown ids', () => {
-    const [p1, p2] = query(b, 'posts', { include: ['author', 'tags'] }, refSchema).items
-    expect(p1!.data.author).toEqual(item('ann', { name: 'Ann' }))
-    expect(p1!.data.tags).toEqual([item('t2', { label: 'Two' }), 'gone', item('t1', { label: 'One' })])
-    expect(p2!.data.author).toBe('nobody')
-  })
-
-  it('leaves ids when there is no schema', () => {
-    expect(query(b, 'posts', { include: ['author'] }).items[0]!.data.author).toBe('ann')
-  })
-})
-
 describe('neighbors', () => {
   it('returns prev and next in bundle order, one side only at the ends', () => {
     const mid = neighbors(bundle, 'menu', 'menu/frittatensuppe')

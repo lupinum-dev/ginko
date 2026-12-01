@@ -53,10 +53,10 @@ test('the server\'s HTML holds no mark, even with the frame\'s state set', async
 })
 
 // The tests run from the repository root (vitest.config.ts); happy-dom's import.meta.url is not a file URL.
-test('useGinko gives a single its brick key as id', () => {
+test('useGinko gives a single its brick key as id', async () => {
   const bundle = JSON.parse(readFileSync(join(process.cwd(), 'contracts/restaurant/bundle.format4.de.json'), 'utf8')) as Bundle
   useState<Partial<Record<Locale, Bundle>>>(BUNDLE_STATE).value = { de: bundle }
   useState<string>(TODAY_STATE).value = '2026-10-08'
   i18nLocale.value = 'de'
-  expect(useGinko('hours' as never).value).toMatchObject({ id: 'hours' })
+  expect((await useGinko('hours' as never)).value).toMatchObject({ id: 'hours' })
 })
