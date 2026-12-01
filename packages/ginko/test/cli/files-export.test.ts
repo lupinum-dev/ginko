@@ -115,17 +115,18 @@ describe('local:files-export', () => {
 
   // Wrong behaviour caught: the export wrote no files and kept public/ paths, so on the platform every image of the
   // content vanished without an error; a type the Files library cannot hold went through unnoticed; or the English text
-  // showed as outdated because the German one got the file ID after its translation print was taken.
-  it('exports a frontmatter image as a file and points the entry at it', async () => {
+  // showed as outdated because the German one got the file ID after its translation print was taken; or the file's
+  // focus point stayed behind.
+  it('exports a frontmatter image as a file with its focus point and points the entry at it', async () => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEElEQVQImWPQr/WCIAY4CwA5GgXF89GPfAAAAABJRU5ErkJggg==', 'base64')
     const H = createHash('sha256').update(png).digest('hex')
-    const anna = '---\nname: Anna\navatar:\n  src: /images/a.png\n  alt: Ein Bild\n---\n\n![Anna im Garten](/images/team/a-copy.png)\n'
+    const anna = '---\nname: Anna\navatar:\n  src: /images/a.png\n  alt: Ein Bild\n  focus: { x: 0.25, y: 0.75 }\n---\n\n![Anna im Garten](/images/team/a-copy.png)\n'
     const annaEn = '---\nname: Anna\n---\n\n![Anna in the garden](/images/team/a-copy.png)\n'
     const s = site({ 'public/images/a.png': png, 'public/images/team/a-copy.png': png, 'content/authors/1.anna.md': anna, 'content/authors/1.anna.en.md': annaEn })
     const { code, json } = await run(['files-export', '--config', s.config, s.out])
     expect([code, json.files]).toEqual([0, 1])
     const exported = parseExport(JSON.parse(readFileSync(join(s.out, 'export.json'), 'utf8')), 'path', 'invalid')
-    expect(exported.files).toEqual([{ id: H, name: 'a.png', mime: 'image/png', size: png.byteLength, width: 3, height: 2, sha256: H, original: true, path: `files/${H}.png`, folder: 'images' }])
+    expect(exported.files).toEqual([{ id: H, name: 'a.png', mime: 'image/png', size: png.byteLength, width: 3, height: 2, sha256: H, original: true, path: `files/${H}.png`, folder: 'images', focus: { x: 0.25, y: 0.75 } }])
     // The copy under images/team is the same picture: one file, and no empty folder for it.
     expect(exported.folders).toEqual([{ id: 'images', name: 'images' }])
     expect(readFileSync(join(s.out, `files/${H}.png`))).toEqual(png)
