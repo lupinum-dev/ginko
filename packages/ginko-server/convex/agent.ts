@@ -842,9 +842,11 @@ async function importThroughDoor(ctx: MutationCtx, actor: Actor, input: Record<s
       const { entry, publish, ...rest } = item
       const writes = entry !== undefined || (typeof item.brick === 'string' && schema.bricks[item.brick]?.kind === 'single')
       const batch: CopyBatch = { copies: [], facts: batchFacts }
+      // Each item counts from the site as the item before left it (contentRev, bytes, entryCount), not from the start.
+      const now: Actor = { ...actor, site: (await ctx.db.get(actor.site._id))! }
       const done = writes
-        ? await writeThroughDoor(ctx, actor, { ...rest, ...(entry === undefined ? {} : { entry }), ...(publish === undefined ? {} : { publish }) }, `${opId}-${i}`, batch)
-        : await createThroughDoor(ctx, actor, { ...rest, ...(publish === undefined ? {} : { publish }) }, `${opId}-${i}`, batch)
+        ? await writeThroughDoor(ctx, now, { ...rest, ...(entry === undefined ? {} : { entry }), ...(publish === undefined ? {} : { publish }) }, `${opId}-${i}`, batch)
+        : await createThroughDoor(ctx, now, { ...rest, ...(publish === undefined ? {} : { publish }) }, `${opId}-${i}`, batch)
       copies.push(...batch.copies.map((copy) => ({ ...copy, item: i })))
       const r = done.result as Record<string, Json>
       // A draft or an unpublished change is saved but not online (SPEC 15): the answer must not promise the website. An
