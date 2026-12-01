@@ -2,7 +2,7 @@
 // A push writes one entry per mutation through the Studio's own paths, and refuses an entry that changed since the
 // pull, has unpublished changes or an open proposal, without writing it.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Schema } from '@lupinum/ginko/internal'
+import { SITE_BUDGET as BUDGET, type Schema } from '@lupinum/ginko/internal'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { kitchen, opId, setRoles, setup } from './setup'
@@ -166,6 +166,29 @@ describe('an entry the pull saw', () => {
     expect(body.results[0]).toMatchObject({ status: 'sent' })
     const dated = await s.t.run((ctx) => ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', saibling)).collect())
     expect(dated.filter((d) => !d.cancelled).map((d) => [d.from, d.fields])).toEqual([['2026-11-01', { price: { amount: 1500 } }]])
+  })
+
+  // Wrong behaviour caught: a push passes the site's cap for waiting changes (D179), or one item at the cap stops the others.
+  it('fails an item whose dated change would pass the waiting cap, writes nothing for it, and writes the others', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(Date.parse('2026-10-01T10:00:00Z'))
+    const s = await setup()
+    await s.t.run(async (ctx) => {
+      const schema = (await ctx.db.get(s.site))!.schema as Schema
+      ;(schema.bricks.menu as { timeline?: { public: string[] } }).timeline = { public: ['price'] }
+      await ctx.db.patch(s.site, { schema, waitingBytes: BUDGET.waitingBytes - 10 })
+    })
+    const key = await keyOf(s, ['push'])
+    const saibling = await row(s, s.entries['menu-saibling']!)
+    const frittaten = await row(s, s.entries['menu-frittaten']!)
+    const { body } = await push(s, key, [
+      { brick: 'menu', name: saibling.name!, rev: saibling.rev, fields: { price: { amount: 1400 } }, changes: [{ from: '2026-11-01', set: { price: { amount: 1500 } } }] },
+      { brick: 'menu', name: frittaten.name!, rev: frittaten.rev, fields: { price: { amount: 700 } } },
+    ])
+    expect(body.results.map((r) => [r.status, r.message])).toEqual([['failed', 'Too many changes wait on this site. Publish or discard some of them first.'], ['sent', undefined]])
+    expect(await row(s, saibling._id)).toMatchObject({ rev: saibling.rev, data: saibling.data })
+    expect(await s.t.run((ctx) => ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', saibling._id)).collect())).toEqual([])
+    expect((await row(s, frittaten._id)).data).toMatchObject({ price: { amount: 700 } })
   })
 })
 

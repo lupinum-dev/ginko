@@ -894,6 +894,17 @@ describe('waiting bytes', () => {
     expect(await s.dated(s.saibling)).toEqual([])
   })
 
+  // Wrong behaviour caught: an import (`pnpm ops:import`) stores waiting changes past the cap that a save would refuse.
+  it('an import refuses waiting changes past the cap and stores nothing', async () => {
+    const s = await datedSetup()
+    vi.stubEnv('GINKO_LOCAL', '1')
+    await s.t.run((ctx) => ctx.db.patch(s.site, { waitingBytes: BUDGET.waitingBytes - 10 }))
+    const dish = { category: 'starters', name: { de: 'Forelle' }, price: { amount: 1200 }, allergens: ['D'], veg: 'none' }
+    const refused = await errorOf(s.t.mutation(internal.seed.importExport, { site: 'restaurant', files: [], entries: [{ id: 'm3', brick: 'menu', kind: 'item', order: 99, prints: {}, rev: 1, data: dish, changes: [{ from: '2026-12-01', set: { price: { amount: 1300 } } }] }] }))
+    expect(refused.details).toMatchObject({ problems: [{ key: 'errors.tooManyWaiting' }] })
+    expect(await counter(s)).toBe(BUDGET.waitingBytes - 10)
+  })
+
   // Wrong behaviour caught: a site at the cap cannot get out of it, because cancelling or discarding is refused too.
   it('at the cap, cancelling a change and discarding unpublished changes still work', async () => {
     const s = await datedSetup()

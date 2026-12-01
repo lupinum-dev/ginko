@@ -487,6 +487,9 @@ export const importExport = internalMutation({
     if (trashAfter > BUDGET.trashBytes) problems.push({ code: 'TOO_LARGE', key: 'errors.importTrashTooLarge', params: { used: sizeText(trashAfter), limit: sizeText(BUDGET.trashBytes) } })
     // The bundle reads every live entry's trees: past the hidden guard, every public page would fail.
     if ((site.treeBytes ?? 0) + treeBytes > BUDGET.treeBytes) problems.push({ code: 'TOO_LARGE', key: 'errors.entryTooComplex', params: {} })
+    // What waits beside the entries has its own cap (D179): each waiting change counts as a save would count it.
+    const waiting = rows.reduce((sum, { changes }) => sum + changes.reduce((part, change) => part + waitingBytes({ fields: change.set }), 0), 0)
+    if (waiting > 0 && (site.waitingBytes ?? 0) + waiting > BUDGET.waitingBytes) problems.push({ code: 'TOO_LARGE', key: 'errors.tooManyWaiting', params: {} })
     const first = problems[0]
     if (first) fail(first.code, first.key, first.params, { problems: problems.map((p) => ({ ...p, message: t(DEFAULT_LOCALE, p.key, p.params) })) })
 
