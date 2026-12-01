@@ -1,0 +1,183 @@
+// The writer's one form, the patcher and what the reader takes back (CONTENT.md "Dateien", D166, D167).
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { collection, defineSite, f, serializeSchema, single } from '@lupinum/ginko/internal'
+import { readContent } from '../src/read.ts'
+import { OUTDATED_PRINT, newEntryFile, writeEntryFile, type FileEntry } from '../src/write.ts'
+
+const schema = serializeSchema(defineSite({
+  site: 'form', name: 'Form', url: 'https://form.example', timeZone: 'Europe/Vienna',
+  locales: ['de', 'en'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu'] }, pages: { home: { de: '/', en: '/en' } },
+  bricks: {
+    people: collection({ listing: { title: 'name' }, label: 'Leute', source: 'files', max: 5, order: 'manual', fields: { name: f.text('Name') } }),
+    items: collection({
+      body: 'body', listing: { title: 'title' }, label: 'Dinge', source: 'files', max: 20, order: 'manual',
+      route: { de: '/dinge/[slug]', en: '/en/things/[slug]' },
+      fields: {
+        title: f.text('Titel'),
+        teaser: f.text('Satz', { optional: true }),
+        about: f.longtext('Über', { optional: true }),
+        intro: f.markdown('Einleitung', { optional: true }),
+        size: f.number('Größe', { min: 0, max: 100, step: 1, optional: true }),
+        price: f.money('Preis', { optional: true }),
+        open: f.boolean('Offen', { optional: true }),
+        day: f.date('Tag', { optional: true }),
+        start: f.time('Beginn', { optional: true }),
+        when: f.daterange('Zeitraum', { optional: true }),
+        kind: f.choice('Art', { options: ['small', 'large'], optional: true }),
+        tags: f.choices('Schlagworte', { options: ['red', 'green'], optional: true }),
+        diet: f.choices('Ernährung', { options: ['vegan', 'vegetarian'] }),
+        owner: f.ref('Besitzer', { to: 'people', optional: true }),
+        team: f.refs('Team', { to: 'people', max: 5, optional: true }),
+        steps: f.list('Schritte', { itemLabel: 'Schritt', fields: { label: f.text('Name'), note: f.text('Notiz', { optional: true }) }, max: 5, optional: true }),
+        words: f.list('Wörter', { itemLabel: 'Wort', fields: { word: f.text('Wort') }, max: 5, optional: true }),
+        week: f.rows('Woche', { rows: 'workdays', fields: { from: f.time('Ab', { optional: true }) }, optional: true }),
+        hero: f.image('Bild', { optional: true }),
+        sheet: f.file('Blatt', { accept: ['pdf'], maxBytes: 1024 * 1024, optional: true }),
+        site: f.text('Website', { format: 'url', optional: true }),
+        slug: f.slug('Adresse', { from: 'title' }),
+        body: f.markdown('Text', { optional: true }),
+      },
+    }),
+    about: single({ label: 'Über uns', source: 'files', fields: { title: f.text('Titel'), story: f.markdown('Geschichte'), team: f.markdown('Team', { optional: true }) } }),
+  },
+}))
+
+const base = { title: { de: 'Ding' }, diet: ['vegan'], slug: { de: 'ding' } }
+const entry = (data: Record<string, unknown>, extra: Partial<FileEntry> = {}): FileEntry => ({ id: 'items/ding', data: { ...base, ...data } as FileEntry['data'], ...extra })
+const write = (e: FileEntry, locale = 'de', existing?: string) => writeEntryFile({ schema, brick: 'items', entry: e, locale, file: locale === 'de' ? 'items/1.ding.md' : `items/1.ding.${locale}.md`, existing })
+
+describe('the one form of a new file', () => {
+  // Wrong behaviour caught: a value written in a form the files do not use (quotes, flow or block, money with cents, a
+  // time without quotes), or in a form the reader reads as something else.
+  it.each<[string, Record<string, unknown>, string]>([
+    ['text: plain, quoted only where YAML needs it', { teaser: { de: 'Ein Satz: mit Doppelpunkt' } }, 'teaser: "Ein Satz: mit Doppelpunkt"'],
+    ['text: a no-break space stays the character', { teaser: { de: 'Prix : 12' } }, 'teaser: "Prix : 12"'],
+    ['text: a word YAML would read as null is quoted', { teaser: { de: '~' } }, 'teaser: "~"'],
+    ['longtext with lines: a literal block', { about: { de: 'Zeile eins\nZeile zwei' } }, 'about: |-\n  Zeile eins\n  Zeile zwei'],
+    ['markdown beside the body: a literal block', { intro: { de: 'Ein **fetter** Satz.\n\nZweiter Absatz.\n' } }, 'intro: |\n  Ein **fetter** Satz.\n\n  Zweiter Absatz.'],
+    ['slug: after its field, only when it is not the name', { slug: { de: 'anders' } }, 'slug: anders'],
+    ['number', { size: 3 }, 'size: 3'],
+    ['money with cents: the shortest number', { price: { amount: 1250 } }, 'price: 12.5'],
+    ['money without cents', { price: { amount: 900 } }, 'price: 9'],
+    ['boolean', { open: true }, 'open: true'],
+    ['date: plain', { day: '2026-10-24' }, 'day: 2026-10-24'],
+    ['time: single quotes', { start: '19:00' }, "start: '19:00'"],
+    ['daterange: a block map', { when: { from: '2026-11-14', to: '2026-11-15' } }, 'when:\n  from: 2026-11-14\n  to: 2026-11-15'],
+    ['choice', { kind: 'small' }, 'kind: small'],
+    ['choices: flow', { diet: ['vegan', 'vegetarian'] }, 'diet: [vegan, vegetarian]'],
+    ['choices empty on an optional field: []', { tags: [] }, 'tags: []'],
+    ['choices empty on a required field: none', { diet: [] }, 'diet: none'],
+    ['ref', { owner: 'people/anna' }, 'owner: people/anna'],
+    ['refs: flow', { team: ['people/anna', 'people/ben'] }, 'team: [people/anna, people/ben]'],
+    ['list: rows in block form without their ids', { steps: [{ _id: 'r123456789', label: { de: 'Eins' }, note: { de: 'mit, Komma' } }] }, 'steps:\n  - label: Eins\n    note: mit, Komma'],
+    ['list of one subfield: plain values in flow form', { words: [{ _id: 'r1', word: { de: 'a' } }, { _id: 'r2', word: { de: 'b, c' } }] }, 'words: [a, "b, c"]'],
+    ['rows: a block map, times quoted inside', { week: { mo: { from: '09:00' }, tu: { from: '10:30' } } }, "week:\n  mo:\n    from: '09:00'\n  tu:\n    from: '10:30'"],
+    ['image: src and alt, no focus', { hero: { file: '/img/a.jpg', alt: { de: 'Ein Bild' } } }, 'hero:\n  src: /img/a.jpg\n  alt: Ein Bild'],
+    ['file: its path', { sheet: { file: '/docs/a.pdf' } }, 'sheet: /docs/a.pdf'],
+    ['text with a format: once, in the main file', { site: 'https://form.example/a' }, 'site: https://form.example/a'],
+  ])('%s', async (_, data, expected) => {
+    const lines = (await write(entry(data)))!.split('\n')
+    const key = expected.split(':')[0]!
+    const at = lines.findIndex((l) => l.startsWith(`${key}:`))
+    expect(lines.slice(at, at + expected.split('\n').length).join('\n')).toBe(expected)
+  })
+
+  it.each<[string, Partial<FileEntry>, string]>([
+    ['$draft', { draft: true }, '$draft: true'],
+    ['$publishAt with minutes', { publishAt: '2026-12-01T09:00' }, '$publishAt: 2026-12-01T09:00'],
+    ['$redirectFrom with one path', { redirectFrom: ['/alt'] }, '$redirectFrom: /alt'],
+    ['$redirectFrom with two paths', { redirectFrom: ['/a', '/b'] }, '$redirectFrom: [/a, /b]'],
+    ['$changes: block rows, set as a block map, money in units', { changes: [{ from: '2026-12-24', until: '2026-12-26', name: 'Feiertage', set: { open: false, price: { amount: 1500 } } }] }, '$changes:\n  - from: 2026-12-24\n    until: 2026-12-26\n    name: Feiertage\n    set:\n      price: 15\n      open: false'],
+  ])('%s after the fields', async (_, extra, expected) => {
+    expect(await write(entry({ size: 3 }, extra))).toBe(`---\ntitle: Ding\nsize: 3\ndiet: [vegan]\n${expected}\n---\n`)
+  })
+
+  it('writes a translation with only what it translates, and $outdated for a text older than the main text', async () => {
+    const e = entry({ teaser: { de: 'Neu', en: 'Old' }, size: 3, hero: { file: '/img/a.jpg', alt: { de: 'Bild', en: 'Picture' } }, steps: [{ _id: 'r1', label: { de: 'Eins' } }, { _id: 'r2', label: { de: 'Zwei', en: 'Two' } }] }, {
+      prints: { teaser: { en: 'print of an older main text' }, 'steps.r2.label': { en: 'also older' }, 'hero.alt': { en: '' } },
+    })
+    e.prints!['hero.alt']!.en = (await import('@lupinum/ginko/internal')).printOf('Bild')
+    expect(await write(e, 'en')).toBe('---\nteaser: Old\nsteps:\n  - {}\n  - label: Two\nhero:\n  alt: Picture\n$outdated: [teaser, steps.1.label]\n---\n')
+  })
+
+  it('writes the body after one blank line, and no front matter lines when there are no keys', async () => {
+    expect(await write(entry({ body: { de: 'Hallo.\n' } }))).toBe('---\ntitle: Ding\ndiet: [vegan]\n---\n\nHallo.\n')
+    expect(await write(entry({ body: { de: 'Hallo.\n', en: 'Hello.\n' } }), 'en')).toBe('Hello.\n')
+    expect(await write(entry({}), 'en')).toBeUndefined()
+  })
+
+  it('proposes the path of a new file from the folder', () => {
+    const e = { id: 'items/neu', order: 4 }
+    expect(newEntryFile(schema, 'items', e, 'de', ['1.ding.md'])).toBe('items/4.neu.md')
+    expect(newEntryFile(schema, 'items', e, 'en', ['1.ding.md', '4.neu.md'])).toBe('items/4.neu.en.md')
+    expect(newEntryFile(schema, 'people', { id: 'people/anna' }, 'de', ['ben.yml', 'carl.yml', 'dora.md'])).toBe('people/1.anna.yml')
+    expect(newEntryFile(schema, 'about', { id: 'about' }, 'en', ['about.md'])).toBe('about.en.md')
+  })
+})
+
+describe('the patcher', () => {
+  const existing = '---\n# The name on the sign\ntitle: Ding\n# Short, for the list\nteaser:   "Kurz"\nprice: 12.50\ndiet:\n  - vegan\n---\nText.\n'
+  const data = { teaser: { de: 'Kurz' }, price: { amount: 1250 }, body: { de: 'Text.\n' } }
+
+  // Wrong behaviour caught: a change to one value rewrites other keys, drops the comments, reshuffles the keys or
+  // rewrites the body.
+  it.each<[string, Record<string, unknown>, string]>([
+    ['nothing changed: the same bytes', data, existing],
+    ['one key changed: only its lines, the comment above stays', { ...data, teaser: { de: 'Neu' } }, existing.replace('teaser:   "Kurz"', 'teaser: Neu')],
+    ['a new key: at its place in the key order, the others stay', { ...data, size: 3 }, existing.replace('price: 12.50', 'size: 3\nprice: 12.50')],
+    ['a new key before every key: above the first key and its comment', { ...data, slug: { de: 'neu' } }, existing.replace('# Short, for the list', 'slug: neu\n# Short, for the list')],
+    ['a removed key: with its comment', { price: data.price, body: data.body }, existing.replace('# Short, for the list\nteaser:   "Kurz"\n', '')],
+    ['the body changed: the front matter stays', { ...data, body: { de: 'Neuer Text.\n' } }, existing.replace('---\nText.\n', '---\n\nNeuer Text.\n')],
+  ])('%s', async (_, changed, expected) => {
+    expect(await write(entry(changed), 'de', existing)).toBe(expected)
+  })
+})
+
+/** A site folder with `content/` and `public/` from a map of relative paths to file contents. */
+function site(files: Record<string, string>) {
+  const root = mkdtempSync(join(tmpdir(), 'ginko-write-'))
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), text)
+  }
+  return { content: join(root, 'content'), public: join(root, 'public') }
+}
+const read = async (files: Record<string, string>) => { const s = site(files); return readContent(s.content, s.public, schema, { markdown: 'text' }) }
+
+describe('what the reader takes back', () => {
+  // Wrong behaviour caught: a brick with Markdown beside the body cannot be a file brick, `$outdated` is lost (every
+  // translation reads as current), or a round trip adds a blank line to the text each time.
+  it('reads Markdown fields beside the body from front matter blocks', async () => {
+    const r = await read({ 'content/about.md': '---\ntitle: Über uns\nstory: |\n  Wir **kochen**.\nteam: |-\n  Zwei Leute.\n---\n' })
+    expect(r.errors).toEqual([])
+    expect(r.entries.about![0]!.data).toEqual({ title: { de: 'Über uns' }, story: { de: 'Wir **kochen**.\n' }, team: { de: 'Zwei Leute.' } })
+  })
+
+  it('stores the text without the blank line after the front matter', async () => {
+    const r = await read({ 'content/items/1.ding.md': '---\ntitle: Ding\ndiet: [vegan]\n---\n\nText.\n' })
+    expect(r.entries.items![0]!.data.body).toEqual({ de: 'Text.\n' })
+  })
+
+  it('gives each leaf named in $outdated a print no main text has', async () => {
+    const r = await read({
+      'content/items/1.ding.md': '---\ntitle: Ding\nteaser: Neu\ndiet: [vegan]\nsteps:\n  - label: Eins\n  - label: Zwei\n---\n',
+      'content/items/1.ding.en.md': '---\ntitle: Thing\nteaser: Old\nsteps:\n  - label: One\n  - label: Two\n$outdated: [teaser, steps.1.label]\n---\n',
+    })
+    expect(r.errors).toEqual([])
+    const e = r.entries.items![0]!
+    const second = (e.data.steps as { _id: string }[])[1]!._id
+    expect(e.prints?.teaser?.en).toBe(OUTDATED_PRINT)
+    expect(e.prints?.[`steps.${second}.label`]?.en).toBe(OUTDATED_PRINT)
+    expect(e.prints?.title?.en).not.toBe(OUTDATED_PRINT)
+  })
+
+  it.each([
+    ['in the main file', { 'content/items/1.ding.md': '---\ntitle: Ding\ndiet: [vegan]\n$outdated: [title]\n---\n' }, '“$outdated” belongs in a translation file: it names the texts of that language that are older than the main text.'],
+    ['naming no text of the translation', { 'content/items/1.ding.md': '---\ntitle: Ding\ndiet: [vegan]\n---\n', 'content/items/1.ding.en.md': '---\ntitle: Thing\n$outdated: [teaser]\n---\n' }, '“$outdated” names “teaser”, which is no translated text of this file.'],
+  ])('refuses $outdated %s', async (_, files, message) => {
+    expect((await read(files)).errors.map((e) => e.message)).toContain(message)
+  })
+})

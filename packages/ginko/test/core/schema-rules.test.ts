@@ -368,8 +368,6 @@ describe('file bricks', () => {
   const list = (cell: Fields[string]) => ({ rows: f.list('Zeilen', { itemLabel: 'Zeile', fields: { cell }, max: 5 }) })
 
   it.each([
-    ['two markdown fields in a file brick', files({ ...md, intro: f.markdown('Intro') }, 'files', 'body'), "docs.intro: in a file brick, a markdown field is the text of the file. Write `body: 'intro'` (one markdown field per file brick)."],
-    ['a markdown field of a file brick without body', files(md, 'files'), "docs.body: in a file brick, a markdown field is the text of the file. Write `body: 'body'` (one markdown field per file brick)."],
     ['body naming a text field', files(md, 'files', 'title'), 'docs.body: “title” is not a markdown field of this brick.'],
     ['markdown in a list of a file brick', files(list(f.markdown('Zelle')), 'files'), 'docs: in file bricks, markdown is only allowed as the text of the file, not in a list or a rows field.'],
   ])('%s is refused', (_, input, problem) => {
@@ -379,6 +377,9 @@ describe('file bricks', () => {
   // Wrong behaviour caught: the old rule "markdown only in file bricks" comes back and blocks editable Markdown in the platform.
   it.each([
     ['one markdown field in a file brick, named by body', files(md, 'files', 'body')],
+    // A Markdown field beside the body is a block text in the front matter (D167).
+    ['two markdown fields in a file brick', files({ ...md, intro: f.markdown('Intro') }, 'files', 'body')],
+    ['a markdown field of a file brick without body', files(md, 'files')],
     ['markdown in a platform brick', files(md)],
     ['markdown in a list of a platform brick', files(list(f.markdown('Zelle')))],
   ])('%s is fine', (_, input) => {
