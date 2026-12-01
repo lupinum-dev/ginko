@@ -97,11 +97,12 @@ export function resolveEntry(schema: Schema, brickKey: string, entry: StoredEntr
   const blocking: string[] = []
   const state: State = { schema, brickKey, entry, ctx, main, fallback, outdated, blocking }
   const data = resolveFields(brick.fields, entry.data, '', state)
-  // Retired fields (SPEC 2.5) are projected after the live fields are resolved.
+  // Retired fields of a model stored before migration files are projected after the live fields are resolved; a new
+  // model has none (internals/migrations.md).
   for (const [name, field] of Object.entries(brick.fields)) {
     if (!field.retired) continue
-    // checkSchema requires a rule for every retired field.
-    const rule = schema.retired[`${brickKey}.${name}`]!
+    // The old checkSchema required a rule for every retired field.
+    const rule = schema.retired?.[`${brickKey}.${name}`] ?? { drop: true }
     if ('from' in rule) {
       if (rule.from in data) data[name] = data[rule.from]
       for (const leaf of [...fallback]) {

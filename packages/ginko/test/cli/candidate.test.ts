@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { buildCandidate } from '../../src/cli/candidate.ts'
 import type { ReleaseState } from '../../src/cli/model.ts'
-import { collection, defineSite, f, migrationFingerprint, platformSchema, serializeSchema, single, type Fields, type SiteInput } from '../../src/core/index.ts'
+import { collection, defineSite, f, migrationDescriptors, platformSchema, serializeSchema, single, type Fields, type Migration, type SiteInput } from '../../src/core/index.ts'
 
-/** The candidate as `plan()` builds it: with the platform schema of `site`. */
-const candidateOf = (release: ReleaseState, site: SiteInput) => buildCandidate(release, site, platformSchema(serializeSchema(site)))
+/** The candidate as `plan()` builds it: with the platform schema of `site` and its migration files. */
+const candidateOf = (release: ReleaseState, site: SiteInput, files: Record<string, Migration> = {}) =>
+  buildCandidate(release, site, platformSchema(serializeSchema(site, files)), files)
 
-// Production has `menu.headline`. The new config adds `menu.title` (translatable) filled from it,
-// retires `headline` in favour of `title`, and adds a plain `code` filled from the price.
+// Production has `menu.headline`. The new config adds `menu.title` (translatable) filled from it, and a plain `code`
+// filled from the price, each in its own migration file.
 const before = defineSite({
   site: 'cafe', name: 'Café', url: 'https://cafe.example', timeZone: 'Europe/Vienna',
   locales: ['de', 'en'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: {},
@@ -25,19 +26,18 @@ const after = defineSite({
       fields: {
         title: f.text('Titel', { max: 120 }),
         code: f.text('Code', { max: 40, translate: false }),
-        headline: f.text('Überschrift', { max: 120 }),
+        headline: f.text('Überschrift', { max: 120, optional: true }),
         price: f.money('Preis'),
       },
       max: 20,
       order: 'manual',
     }),
   },
-  retired: { 'menu.headline': { from: 'title' } },
-  migrations: {
-    '2026-11-menu-title': { brick: 'menu', fills: 'title', compute: (entry) => entry.headline },
-    '2026-11-menu-code': { brick: 'menu', fills: 'code', compute: (entry) => `K${String((entry.price as { amount: number }).amount)}` },
-  },
 })
+const files: Record<string, Migration> = {
+  '2026-11-01-menu-title': { fill: { 'menu.title': (entry) => entry.headline } },
+  '2026-11-02-menu-code': { fill: { 'menu.code': (entry) => `K${String((entry.price as { amount: number }).amount)}` } },
+}
 
 const state = (entries: ReleaseState['entries'], migrations: ReleaseState['migrations'] = []): ReleaseState => ({
   site: 'cafe',
@@ -53,7 +53,7 @@ const deleted = { id: 'old-cake', brick: 'menu', data: { headline: { de: 'Kuchen
 
 describe('buildCandidate: migrations over live and deleted entries (SPEC 5.1 step 4)', () => {
   it('writes the translatable target per locale and the plain target once, for live and deleted entries', async () => {
-    const candidate = await candidateOf(state([live, deleted]), after)
+    const candidate = await candidateOf(state([live, deleted]), after, files)
     expect(candidate.writes).toEqual([
       { entry: 'live-soup', fields: { title: { de: 'Suppe', en: 'Soup' }, code: 'K500' } },
       { entry: 'old-cake', fields: { title: { de: 'Kuchen' }, code: 'K300' } },
@@ -64,7 +64,7 @@ describe('buildCandidate: migrations over live and deleted entries (SPEC 5.1 ste
 
   it('a required target without a main-language value is a problem, not a silent empty field', async () => {
     const onlyEnglish = { id: 'en-only', brick: 'menu', data: { headline: { en: 'Salad' }, price: { amount: 700 } }, deletedAt: null }
-    const candidate = await candidateOf(state([onlyEnglish]), after)
+    const candidate = await candidateOf(state([onlyEnglish]), after, files)
     expect(candidate.problems).toContainEqual(expect.stringContaining('title.de'))
   })
 
@@ -75,7 +75,7 @@ describe('buildCandidate: migrations over live and deleted entries (SPEC 5.1 ste
     ['a planned draft is checked in full', { state: 'draft' as const, publishAt: 1_800_000_000_000 }, [expect.stringContaining('title.de')]],
   ])('%s', async (_, status, problems) => {
     const onlyEnglish = { id: 'en-only', brick: 'menu', data: { headline: { en: 'Salad' }, price: { amount: 700 } }, deletedAt: null, ...status }
-    expect((await candidateOf(state([onlyEnglish]), after)).problems).toEqual(problems)
+    expect((await candidateOf(state([onlyEnglish]), after, files)).problems).toEqual(problems)
   })
 
   // Wrong behaviour caught (D108 rule 9): a planned draft whose `publishedOn` waits for its day blocks the release,
@@ -92,8 +92,8 @@ describe('buildCandidate: migrations over live and deleted entries (SPEC 5.1 ste
   })
 
   it('a migration the platform already applied is not run again', async () => {
-    const applied = { id: '2026-11-menu-title', brick: 'menu', fills: 'title', fingerprint: migrationFingerprint('menu', 'title', after.migrations['2026-11-menu-title']!.compute), schemaRev: 2 }
-    const candidate = await candidateOf(state([live, deleted], [applied]), after)
+    const applied = { ...migrationDescriptors(files)[0]!, schemaRev: 2 }
+    const candidate = await candidateOf(state([live, deleted], [applied]), after, files)
     expect(candidate.writes).toEqual([{ entry: 'live-soup', fields: { code: 'K500' } }, { entry: 'old-cake', fields: { code: 'K300' } }])
   })
 
@@ -130,8 +130,8 @@ describe('buildCandidate: the entry limit (SPEC 5.2)', () => {
 
 describe('buildCandidate: entries the release would leave invalid (break-it 9)', () => {
   it('a plain required target that the migration leaves empty is a problem', async () => {
-    const empty = defineSite({ ...after, migrations: { ...after.migrations, '2026-11-menu-code': { brick: 'menu', fills: 'code', compute: () => undefined } } })
-    const candidate = await candidateOf(state([{ id: 'e1', brick: 'menu', data: { headline: { de: 'Suppe' }, price: { amount: 450 } }, deletedAt: null }]), empty)
+    const empty = { ...files, '2026-11-02-menu-code': { fill: { 'menu.code': () => undefined } } }
+    const candidate = await candidateOf(state([{ id: 'e1', brick: 'menu', data: { headline: { de: 'Suppe' }, price: { amount: 450 } }, deletedAt: null }]), after, empty)
     expect(candidate.problems.some((p) => p.includes('e1') && p.includes('Code'))).toBe(true)
   })
 })

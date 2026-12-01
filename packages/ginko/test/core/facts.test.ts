@@ -100,10 +100,6 @@ describe('facts in the site config', () => {
     expect(checkSite(site({ facts: [path] }), statusRules).join('\n')).toContain(problem)
   })
 
-  it('reports a retired field', () => {
-    expect(checkSite(site({ retired: { 'practice.minutes': { drop: true } } }), statusRules).join('\n')).toContain('“practice.minutes” is retired')
-  })
-
   // Wrong behaviour caught: turning on facts made every text strict, so a site without components of its own could no
   // longer save texts with `::callout` or other tags it used before.
   it.each([

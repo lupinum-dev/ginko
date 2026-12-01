@@ -19,43 +19,56 @@ describe('ginko check report', () => {
       [
         "The schema changes in a way that is not allowed:",
         "  ✗ menu.b: Field “menu.b” is missing.",
-        "    → Add a new field, fill it with a migration and list the old field under \`retired\`.",
-        "      // Keep “b” in bricks.menu.fields as it is in production; retired, it leaves the Studio.",
-        "      retired: { 'menu.b': { value: … } }, // required: a valid value that old site code reads",
+        "    → Keep the field, or name it under remove or rename in a migration file.",
+        "      // Keep “b” in bricks.menu.fields as it is in production, or remove it (or rename it) in a migration file:",
+        "      // migrations/YYYY-MM-DD-remove-menu-b.ts",
+        "      import { defineMigration } from '@lupinum/ginko'",
+        "      ",
+        "      export default defineMigration({",
+        "        remove: ['menu.b'], // or rename: { 'menu.b': '<new key>' }",
+        "      })",
         "  + New field “menu.c”.",
       ]
     `)
   })
 
-  // Wrong behaviour caught: the fix said only "add a new field…", or the snippet mirrored a field whose values the old
-  // definition cannot hold, which the next check refuses.
-  it('spells out the allowed way with the site’s names: a mirror only where the old definition holds every new value', () => {
+  // Wrong behaviour caught: the fix said only "add a new field…", or the snippet wrote a file the next check refuses.
+  it('spells out the allowed way with the site’s names, as a migration file', () => {
     const prod = site({ price: f.text('Preis'), note: f.text('Notiz', { max: 300 }), tag: f.text('Tag', { optional: true }) })
     const next = site({ price: f.number('Preis', { min: 0, max: 1000, step: 1 }), note: f.text('Notiz', { max: 100 }), tag: f.number('Tag', { min: 0, max: 100, step: 1, optional: true }) })
     expect(explainRejected(diffSchema(prod, next).rejected)).toMatchInlineSnapshot(`
       [
         "The schema changes in a way that is not allowed:",
         "  ✗ menu.price: “menu.price”: type text → number.",
-        "    → Add a new field, fill it with a migration and list the old field under \`retired\`.",
-        "      // To change it: keep “price” in bricks.menu.fields as it is in production and add the new definition as “price2” (any new name).",
-        "      migrations: {",
-        "        'YYYY-MM-menu-price2': { brick: 'menu', fills: 'price2', compute: (entry) => entry.price }, // convert text to number",
-        "      },",
-        "      retired: { 'menu.price': { value: … } }, // required: a valid value that old site code reads",
+        "    → Add a new field and fill it in a migration file; once the pages read it, remove the old field in a later one.",
+        "      // To change it: keep “price” in bricks.menu.fields as it is in production, add the new definition as “price2” (any new key)",
+        "      // and fill it in a migration file. Once the pages read “price2”, remove “price” in a later one.",
+        "      // migrations/YYYY-MM-DD-fill-menu-price2.ts",
+        "      import { defineMigration } from '@lupinum/ginko'",
+        "      ",
+        "      export default defineMigration({",
+        "        fill: { 'menu.price2': (entry) => entry.price }, // convert text to number",
+        "      })",
         "  ✗ menu.note: “menu.note”: max cannot be lowered.",
         "    → Keep max.",
-        "      // To change it: keep “note” in bricks.menu.fields as it is in production and add the new definition as “note2” (any new name).",
-        "      migrations: {",
-        "        'YYYY-MM-menu-note2': { brick: 'menu', fills: 'note2', compute: (entry) => entry.note },",
-        "      },",
-        "      retired: { 'menu.note': { from: 'note2' } },",
+        "      // To change it: keep “note” in bricks.menu.fields as it is in production, add the new definition as “note2” (any new key)",
+        "      // and fill it in a migration file. Once the pages read “note2”, remove “note” in a later one.",
+        "      // migrations/YYYY-MM-DD-fill-menu-note2.ts",
+        "      import { defineMigration } from '@lupinum/ginko'",
+        "      ",
+        "      export default defineMigration({",
+        "        fill: { 'menu.note2': (entry) => entry.note },",
+        "      })",
         "  ✗ menu.tag: “menu.tag”: type text → number.",
-        "    → Add a new field, fill it with a migration and list the old field under \`retired\`.",
-        "      // To change it: keep “tag” in bricks.menu.fields as it is in production and add the new definition as “tag2” (any new name).",
-        "      migrations: {",
-        "        'YYYY-MM-menu-tag2': { brick: 'menu', fills: 'tag2', compute: (entry) => entry.tag }, // convert text to number",
-        "      },",
-        "      retired: { 'menu.tag': { drop: true } },",
+        "    → Add a new field and fill it in a migration file; once the pages read it, remove the old field in a later one.",
+        "      // To change it: keep “tag” in bricks.menu.fields as it is in production, add the new definition as “tag2” (any new key)",
+        "      // and fill it in a migration file. Once the pages read “tag2”, remove “tag” in a later one.",
+        "      // migrations/YYYY-MM-DD-fill-menu-tag2.ts",
+        "      import { defineMigration } from '@lupinum/ginko'",
+        "      ",
+        "      export default defineMigration({",
+        "        fill: { 'menu.tag2': (entry) => entry.tag }, // convert text to number",
+        "      })",
       ]
     `)
   })
@@ -66,12 +79,10 @@ describe('ginko check report', () => {
     const next = serializeSchema(defineSite({
       site: 'linde', name: 'Linde', url: 'https://linde.example', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: { home: '/' },
       bricks: { menu: collection({ listing: { title: 'note2' }, label: 'Karte', max: 50, order: 'manual', fields: { price: f.text('Preis'), note: f.text('Notiz', { max: 300 }), price2: f.number('Preis', { min: 0, max: 1000, step: 1 }), note2: f.text('Notiz', { max: 100 }) } }) },
-      migrations: {
-        '2026-11-menu-price2': { brick: 'menu', fills: 'price2', compute: (entry) => Number(entry.price) },
-        '2026-11-menu-note2': { brick: 'menu', fills: 'note2', compute: (entry) => entry.note },
-      },
-      retired: { 'menu.price': { value: { de: 'auf Anfrage' } }, 'menu.note': { from: 'note2' } },
-    }))
+    }), {
+      '2026-11-01-fill-menu-price2': { fill: { 'menu.price2': (entry) => Number(entry.price) } },
+      '2026-11-02-fill-menu-note2': { fill: { 'menu.note2': (entry) => entry.note } },
+    })
     expect(checkSchema(next, statusRules)).toEqual([])
     expect(diffSchema(prod, next).rejected).toEqual([])
   })

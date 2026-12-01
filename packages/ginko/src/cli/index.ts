@@ -5,7 +5,7 @@
 // GINKO_REMOTE from the environment; it does not read .env files.
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { loadConfig } from './config.ts'
+import { loadConfig, loadMigrations } from './config.ts'
 import { check } from './check.ts'
 import { connect, realConnectIO, type ConnectIO } from './connect.ts'
 import { exportSite, siteOfKey } from './export.ts'
@@ -140,6 +140,7 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
           const connected: ConnectedPlatform[] = []
           const ok = await check({
             config,
+            migrations: await loadMigrations(configPath),
             connect: compared ? () => { connected.push(connectPlatform(deps)); return connected[0]! } : undefined,
             root: dirname(configPath),
             fetch: deps.fetch,
@@ -156,11 +157,13 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
           // SPEC 5.1 step 1 comes first: a superseded run needs neither the config nor the platform credentials.
           const commit = env(deps, ...COMMIT_ENV)
           if ((await branchHead(deps)) !== commit) return { deploy: false, reason: 'superseded' }
-          const config = await loadConfig(configPathOf(args))
+          const configPath = configPathOf(args)
+          const config = await loadConfig(configPath)
+          const migrations = await loadMigrations(configPath)
           const platform = connectPlatform(deps)
           // Before the release: when an older platform rejects it, the sentence is already on stderr.
           const warnings = await versionWarnings(platform, deps)
-          const result = await release({ config, commit, platform, branchHead: () => branchHead(deps), sleep, log: deps.log })
+          const result = await release({ config, migrations, commit, platform, branchHead: () => branchHead(deps), sleep, log: deps.log })
           return { ...result, ...(warnings.length ? { warnings } : {}) }
         },
       },

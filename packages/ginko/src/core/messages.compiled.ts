@@ -1155,14 +1155,6 @@ export const compiled: Record<string, MessageTree> = {
     "“ geändert."
    ],
    "tasksChanged": "Aufgaben geändert.",
-   "retiredBack": [
-    "„",
-    [
-     "a",
-     "path"
-    ],
-    "“ war zurückgezogen und kann nicht zurückkommen."
-   ],
    "unretired": [
     "„",
     [
@@ -1170,22 +1162,6 @@ export const compiled: Record<string, MessageTree> = {
      "path"
     ],
     "“ war zurückgezogen."
-   ],
-   "retiredRuleChanged": [
-    "Die Regel für „",
-    [
-     "a",
-     "path"
-    ],
-    "“ kann nicht geändert werden."
-   ],
-   "retiredNow": [
-    "„",
-    [
-     "a",
-     "path"
-    ],
-    "“ wird zurückgezogen."
    ],
    "migrationChanged": [
     "Migration „",
@@ -1222,7 +1198,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "“ ist nicht mehr in der Config."
+    "“ ist nicht mehr in migrations/; die Plattform merkt sie sich."
    ],
    "brickRemoved": [
     "Baustein „",
@@ -1523,32 +1499,200 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "“ fehlt."
    ],
-   "rowRetired": [
+   "brickRemovedNamed": [
+    "Baustein „",
+    [
+     "a",
+     "key"
+    ],
+    "“ und seine Einträge werden endgültig entfernt (Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“)."
+   ],
+   "renamed": [
     "„",
     [
      "a",
-     "at"
+     "from"
     ],
-    "“: Zeile „",
+    "“ heißt jetzt „",
     [
      "a",
-     "row"
+     "to"
     ],
-    "“ ist stillgelegt; das Release entfernt sie aus allen gespeicherten Einträgen."
+    "“ (Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“)."
+   ],
+   "removed": [
+    "„",
+    [
+     "a",
+     "path"
+    ],
+    "“ und seine Werte werden endgültig entfernt (Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“)."
+   ],
+   "renameUnknown": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ benennt „",
+    [
+     "a",
+     "from"
+    ],
+    "“ um, das es in Produktion nicht gibt."
+   ],
+   "renameSourceKept": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ benennt „",
+    [
+     "a",
+     "from"
+    ],
+    "“ um, aber die Website-Datei hat es noch."
+   ],
+   "renameTargetMissing": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ benennt „",
+    [
+     "a",
+     "from"
+    ],
+    "“ in „",
+    [
+     "a",
+     "to"
+    ],
+    "“ um, das die Website-Datei nicht festlegt."
+   ],
+   "renameIntoExisting": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ benennt „",
+    [
+     "a",
+     "from"
+    ],
+    "“ in „",
+    [
+     "a",
+     "to"
+    ],
+    "“ um, das es in Produktion schon gibt."
+   ],
+   "renameSlug": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“: Das Adressfeld „",
+    [
+     "a",
+     "from"
+    ],
+    "“ kann nicht umbenannt werden."
+   ],
+   "removeKept": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ entfernt „",
+    [
+     "a",
+     "path"
+    ],
+    "“, aber die Website-Datei hat es noch."
+   ],
+   "removeSlug": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“: Das Adressfeld „",
+    [
+     "a",
+     "path"
+    ],
+    "“ kann nicht entfernt werden."
+   ],
+   "fillTargetMissing": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ füllt „",
+    [
+     "a",
+     "target"
+    ],
+    "“, das die Website-Datei nicht festlegt."
+   ],
+   "fillSlug": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“: Die Adresse „",
+    [
+     "a",
+     "target"
+    ],
+    "“ entsteht aus dem Titel und kann nicht gefüllt werden."
+   ],
+   "namedTwice": [
+    "„",
+    [
+     "a",
+     "path"
+    ],
+    "“ steht mehr als einmal in den neuen Migrationen (",
+    [
+     "a",
+     "ids"
+    ],
+    ")."
    ],
    "fix": {
-    "newField": "Neues Feld anlegen, mit einer Migration füllen und das alte Feld unter `retired` eintragen.",
-    "newFieldOnly": "Ein neues Feld anlegen.",
+    "newField": "Neues Feld anlegen und in einer Migrationsdatei füllen; sobald die Seiten es lesen, das alte Feld in einer späteren entfernen.",
     "newSite": "Eine neue Seite anlegen.",
     "moneyFields": "money-Felder mit fester `currency` neu anlegen.",
     "planMigration": "Mit eurer Entwicklerin oder eurem Entwickler eine Migration planen.",
     "keepLocale": "Sprache behalten; Seiten in dieser Sprache können ausgeblendet werden.",
     "keepLocaleOrder": "Reihenfolge der bestehenden Sprachen beibehalten.",
     "keepTimezone": "Zeitzone beibehalten.",
-    "keepRule": "Regel unverändert lassen.",
     "newMigrationId": "Eine Reparatur bekommt eine neue ID.",
     "fillNewFieldsOnly": "Nur neue Felder füllen; für bestehende ein neues Feld anlegen.",
-    "retireBrick": "Baustein unter `retired` eintragen statt ihn zu löschen.",
     "defaultOrOptional": "`default` angeben oder das Feld optional machen.",
     "keepProperty": "Eigenschaft beibehalten.",
     "keepMax": "max beibehalten.",
@@ -1561,17 +1705,25 @@ export const compiled: Record<string, MessageTree> = {
     "minOnGrid": "min so senken, dass der Unterschied ein Vielfaches von step ist.",
     "keepOption": "Option behalten; sie kann umbenannt (label) werden.",
     "newList": "Neue Liste anlegen und mit einer Migration füllen.",
-    "retireRow": [
+    "rowDefaults": "Gib jeder Pflichtspalte ein default oder mach sie optional.",
+    "factInUse": "Nimm die Angabe zuerst aus diesen Texten oder lass sie in `facts`.",
+    "roleInUse": "Gib diesen Personen im Studio zuerst eine andere Rolle und nimm diese Einladungen zurück, oder lass die Rolle in `studio.roles`.",
+    "removeOrRename": "Feld behalten, oder es in einer Migrationsdatei unter remove oder rename nennen.",
+    "removeBrick": "Baustein behalten, oder ihn in einer Migrationsdatei unter remove nennen: Seine Einträge gehen endgültig.",
+    "removeRow": [
      "Zeile behalten, oder ",
      [
       "a",
       "line"
      ],
-     " schreiben: Dann entfernt das Release sie aus allen gespeicherten Einträgen."
+     " in eine Migrationsdatei schreiben: Dann entfernt das Release sie aus allen gespeicherten Einträgen."
     ],
-    "rowDefaults": "Gib jeder Pflichtspalte ein default oder mach sie optional.",
-    "factInUse": "Nimm die Angabe zuerst aus diesen Texten oder lass sie in `facts`.",
-    "roleInUse": "Gib diesen Personen im Studio zuerst eine andere Rolle und nimm diese Einladungen zurück, oder lass die Rolle in `studio.roles`."
+    "renameExisting": "Ein Feld umbenennen, das es in Produktion gibt.",
+    "takeOut": "Aus der Website-Datei nehmen, oder aus der Migration.",
+    "defineTarget": "Das neue Feld in der Website-Datei festlegen.",
+    "renameNew": "In einen Namen umbenennen, der in diesem Baustein neu ist.",
+    "keepSlug": "Adressfeld so lassen, wie es ist.",
+    "nameOnce": "Jeden Pfad einmal nennen, in einer Migrationsdatei."
    },
    "factInUse": [
     "Die Angabe „",
@@ -2790,14 +2942,6 @@ export const compiled: Record<string, MessageTree> = {
     "” changed."
    ],
    "tasksChanged": "Tasks changed.",
-   "retiredBack": [
-    "“",
-    [
-     "a",
-     "path"
-    ],
-    "” was retired and cannot come back."
-   ],
    "unretired": [
     "“",
     [
@@ -2805,22 +2949,6 @@ export const compiled: Record<string, MessageTree> = {
      "path"
     ],
     "” was retired."
-   ],
-   "retiredRuleChanged": [
-    "The rule for “",
-    [
-     "a",
-     "path"
-    ],
-    "” cannot be changed."
-   ],
-   "retiredNow": [
-    "“",
-    [
-     "a",
-     "path"
-    ],
-    "” is being retired."
    ],
    "migrationChanged": [
     "Migration “",
@@ -2857,7 +2985,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "” is no longer in the config."
+    "” is no longer in migrations/; the platform remembers it."
    ],
    "brickRemoved": [
     "Brick “",
@@ -3158,32 +3286,200 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” is missing."
    ],
-   "rowRetired": [
+   "brickRemovedNamed": [
+    "Brick “",
+    [
+     "a",
+     "key"
+    ],
+    "” and its entries are removed for good (migration “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "renamed": [
     "“",
     [
      "a",
-     "at"
+     "from"
     ],
-    "”: row “",
+    "” becomes “",
     [
      "a",
-     "row"
+     "to"
     ],
-    "” is retired; the release removes it from every stored entry."
+    "” (migration “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "removed": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” and its values are removed for good (migration “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "renameUnknown": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” renames “",
+    [
+     "a",
+     "from"
+    ],
+    "”, which production does not have."
+   ],
+   "renameSourceKept": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” renames “",
+    [
+     "a",
+     "from"
+    ],
+    "”, but the site file still has it."
+   ],
+   "renameTargetMissing": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” renames “",
+    [
+     "a",
+     "from"
+    ],
+    "” to “",
+    [
+     "a",
+     "to"
+    ],
+    "”, which the site file does not define."
+   ],
+   "renameIntoExisting": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” renames “",
+    [
+     "a",
+     "from"
+    ],
+    "” to “",
+    [
+     "a",
+     "to"
+    ],
+    "”, which production already has."
+   ],
+   "renameSlug": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "”: the address field “",
+    [
+     "a",
+     "from"
+    ],
+    "” cannot be renamed."
+   ],
+   "removeKept": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” removes “",
+    [
+     "a",
+     "path"
+    ],
+    "”, but the site file still has it."
+   ],
+   "removeSlug": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "”: the address field “",
+    [
+     "a",
+     "path"
+    ],
+    "” cannot be removed."
+   ],
+   "fillTargetMissing": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” fills “",
+    [
+     "a",
+     "target"
+    ],
+    "”, which the site file does not define."
+   ],
+   "fillSlug": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "”: the address “",
+    [
+     "a",
+     "target"
+    ],
+    "” is made from the title and cannot be filled."
+   ],
+   "namedTwice": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” is named more than once by the new migrations (",
+    [
+     "a",
+     "ids"
+    ],
+    ")."
    ],
    "fix": {
-    "newField": "Add a new field, fill it with a migration and list the old field under `retired`.",
-    "newFieldOnly": "Add a new field.",
+    "newField": "Add a new field and fill it in a migration file; once the pages read it, remove the old field in a later one.",
     "newSite": "Create a new site.",
     "moneyFields": "Add new money fields with a fixed `currency`.",
     "planMigration": "Plan a migration with your developer.",
     "keepLocale": "Keep the language; pages in it can be hidden.",
     "keepLocaleOrder": "Keep the order of the existing languages.",
     "keepTimezone": "Keep the time zone.",
-    "keepRule": "Leave the rule as it is.",
     "newMigrationId": "A repair gets a new ID.",
     "fillNewFieldsOnly": "Fill only new fields; for an existing one, add a new field.",
-    "retireBrick": "List the brick under `retired` instead of deleting it.",
     "defaultOrOptional": "Set a `default` or make the field optional.",
     "keepProperty": "Keep the property.",
     "keepMax": "Keep max.",
@@ -3196,17 +3492,25 @@ export const compiled: Record<string, MessageTree> = {
     "minOnGrid": "Lower min so that the difference is a multiple of step.",
     "keepOption": "Keep the option; it can be renamed (label).",
     "newList": "Add a new list and fill it with a migration.",
-    "retireRow": [
+    "rowDefaults": "Give every required column a default, or make it optional.",
+    "factInUse": "Take the fact out of these texts first, or keep it in `facts`.",
+    "roleInUse": "First give these people another role in the Studio and take back these invitations, or keep the role in `studio.roles`.",
+    "removeOrRename": "Keep the field, or name it under remove or rename in a migration file.",
+    "removeBrick": "Keep the brick, or name it under remove in a migration file: its entries go for good.",
+    "removeRow": [
      "Keep the row, or write ",
      [
       "a",
       "line"
      ],
-     ": the release then removes it from every stored entry."
+     " in a migration file: the release then removes it from every stored entry."
     ],
-    "rowDefaults": "Give every required column a default, or make it optional.",
-    "factInUse": "Take the fact out of these texts first, or keep it in `facts`.",
-    "roleInUse": "First give these people another role in the Studio and take back these invitations, or keep the role in `studio.roles`."
+    "renameExisting": "Rename a field that production has.",
+    "takeOut": "Take it out of the site file, or out of the migration.",
+    "defineTarget": "Define the new field in the site file.",
+    "renameNew": "Rename into a key that is new in this brick.",
+    "keepSlug": "Keep the address field as it is.",
+    "nameOnce": "Name each path once, in one migration file."
    },
    "factInUse": [
     "The fact “",
@@ -4427,14 +4731,6 @@ export const compiled: Record<string, MessageTree> = {
     "» cambiado."
    ],
    "tasksChanged": "Las tareas han cambiado.",
-   "retiredBack": [
-    "“",
-    [
-     "a",
-     "path"
-    ],
-    "” se retiró y no puede volver."
-   ],
    "unretired": [
     "“",
     [
@@ -4442,22 +4738,6 @@ export const compiled: Record<string, MessageTree> = {
      "path"
     ],
     "” se retiró."
-   ],
-   "retiredRuleChanged": [
-    "La regla de “",
-    [
-     "a",
-     "path"
-    ],
-    "” no se puede cambiar."
-   ],
-   "retiredNow": [
-    "“",
-    [
-     "a",
-     "path"
-    ],
-    "” se está retirando."
    ],
    "migrationChanged": [
     "La migración “",
@@ -4494,7 +4774,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "” ya no está en la configuración."
+    "” ya no está en migrations/; la plataforma la recuerda."
    ],
    "brickRemoved": [
     "Falta el bloque “",
@@ -4795,32 +5075,200 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "”."
    ],
-   "rowRetired": [
+   "brickRemovedNamed": [
+    "El bloque “",
+    [
+     "a",
+     "key"
+    ],
+    "” y sus entradas se eliminan para siempre (migración “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "renamed": [
     "“",
     [
      "a",
-     "at"
+     "from"
     ],
-    "”: la fila “",
+    "” pasa a llamarse “",
     [
      "a",
-     "row"
+     "to"
     ],
-    "” está retirada; la publicación la quita de todas las entradas guardadas."
+    "” (migración “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "removed": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” y sus valores se eliminan para siempre (migración “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "renameUnknown": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” renombra “",
+    [
+     "a",
+     "from"
+    ],
+    "”, que no existe en producción."
+   ],
+   "renameSourceKept": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” renombra “",
+    [
+     "a",
+     "from"
+    ],
+    "”, pero el archivo del sitio aún lo tiene."
+   ],
+   "renameTargetMissing": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” renombra “",
+    [
+     "a",
+     "from"
+    ],
+    "” a “",
+    [
+     "a",
+     "to"
+    ],
+    "”, que el archivo del sitio no define."
+   ],
+   "renameIntoExisting": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” renombra “",
+    [
+     "a",
+     "from"
+    ],
+    "” a “",
+    [
+     "a",
+     "to"
+    ],
+    "”, que ya existe en producción."
+   ],
+   "renameSlug": [
+    "Migración “",
+    [
+     "a",
+     "id"
+    ],
+    "”: el campo de dirección “",
+    [
+     "a",
+     "from"
+    ],
+    "” no se puede renombrar."
+   ],
+   "removeKept": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” elimina “",
+    [
+     "a",
+     "path"
+    ],
+    "”, pero el archivo del sitio aún lo tiene."
+   ],
+   "removeSlug": [
+    "Migración “",
+    [
+     "a",
+     "id"
+    ],
+    "”: el campo de dirección “",
+    [
+     "a",
+     "path"
+    ],
+    "” no se puede eliminar."
+   ],
+   "fillTargetMissing": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” rellena “",
+    [
+     "a",
+     "target"
+    ],
+    "”, que el archivo del sitio no define."
+   ],
+   "fillSlug": [
+    "Migración “",
+    [
+     "a",
+     "id"
+    ],
+    "”: la dirección “",
+    [
+     "a",
+     "target"
+    ],
+    "” se crea a partir del título y no se puede rellenar."
+   ],
+   "namedTwice": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” aparece más de una vez en las migraciones nuevas (",
+    [
+     "a",
+     "ids"
+    ],
+    ")."
    ],
    "fix": {
-    "newField": "Añade un campo nuevo, rellénalo con una migración y lista el campo anterior en `retired`.",
-    "newFieldOnly": "Añade un campo nuevo.",
+    "newField": "Añade un campo nuevo y rellénalo en un archivo de migración; cuando las páginas lo lean, elimina el campo anterior en otro posterior.",
     "newSite": "Crea un sitio nuevo.",
     "moneyFields": "Añade campos de dinero nuevos con una `currency` fija.",
     "planMigration": "Planifica una migración con tu equipo de desarrollo.",
     "keepLocale": "Conserva el idioma; las páginas en ese idioma se pueden ocultar.",
     "keepLocaleOrder": "Conserva el orden de los idiomas existentes.",
     "keepTimezone": "Conserva la zona horaria.",
-    "keepRule": "Deja la regla como está.",
     "newMigrationId": "Una reparación recibe un ID nuevo.",
     "fillNewFieldsOnly": "Rellena solo campos nuevos; para uno existente, añade un campo nuevo.",
-    "retireBrick": "Lista el bloque en `retired` en lugar de eliminarlo.",
     "defaultOrOptional": "Define un valor `default` o haz el campo opcional.",
     "keepProperty": "Conserva la propiedad.",
     "keepMax": "Conserva max.",
@@ -4833,17 +5281,25 @@ export const compiled: Record<string, MessageTree> = {
     "minOnGrid": "Reduce min para que la diferencia sea un múltiplo de step.",
     "keepOption": "Conserva la opción; se puede renombrar (label).",
     "newList": "Añade una lista nueva y rellénala con una migración.",
-    "retireRow": [
+    "rowDefaults": "Da a cada columna obligatoria un valor predeterminado o hazla opcional.",
+    "factInUse": "Quita primero el dato de esos textos o déjalo en `facts`.",
+    "roleInUse": "Primero da a esas personas otro rol en el Studio y retira esas invitaciones, o deja el rol en `studio.roles`.",
+    "removeOrRename": "Conserva el campo, o nómbralo en remove o rename en un archivo de migración.",
+    "removeBrick": "Conserva el bloque, o nómbralo en remove en un archivo de migración: sus entradas se eliminan para siempre.",
+    "removeRow": [
      "Conserva la fila, o escribe ",
      [
       "a",
       "line"
      ],
-     ": la publicación la quita entonces de todas las entradas guardadas."
+     " en un archivo de migración: la publicación la quita entonces de todas las entradas guardadas."
     ],
-    "rowDefaults": "Da a cada columna obligatoria un valor predeterminado o hazla opcional.",
-    "factInUse": "Quita primero el dato de esos textos o déjalo en `facts`.",
-    "roleInUse": "Primero da a esas personas otro rol en el Studio y retira esas invitaciones, o deja el rol en `studio.roles`."
+    "renameExisting": "Renombra un campo que existe en producción.",
+    "takeOut": "Quítalo del archivo del sitio, o de la migración.",
+    "defineTarget": "Define el campo nuevo en el archivo del sitio.",
+    "renameNew": "Renombra a una clave nueva en este bloque.",
+    "keepSlug": "Deja el campo de dirección como está.",
+    "nameOnce": "Nombra cada ruta una sola vez, en un archivo de migración."
    },
    "factInUse": [
     "El dato «",
@@ -6063,14 +6519,6 @@ export const compiled: Record<string, MessageTree> = {
     " » modifié."
    ],
    "tasksChanged": "Les tâches ont changé.",
-   "retiredBack": [
-    "« ",
-    [
-     "a",
-     "path"
-    ],
-    " » a été retiré et ne peut pas revenir."
-   ],
    "unretired": [
     "« ",
     [
@@ -6078,22 +6526,6 @@ export const compiled: Record<string, MessageTree> = {
      "path"
     ],
     " » a été retiré."
-   ],
-   "retiredRuleChanged": [
-    "La règle de « ",
-    [
-     "a",
-     "path"
-    ],
-    " » ne peut pas être modifiée."
-   ],
-   "retiredNow": [
-    "« ",
-    [
-     "a",
-     "path"
-    ],
-    " » est en cours de retrait."
    ],
    "migrationChanged": [
     "La migration « ",
@@ -6125,12 +6557,12 @@ export const compiled: Record<string, MessageTree> = {
     " »."
    ],
    "migrationDropped": [
-    "La migration « ",
+    "La migration « ",
     [
      "a",
      "id"
     ],
-    " » n’est plus dans la configuration."
+    " » n’est plus dans migrations/ ; la plateforme s’en souvient."
    ],
    "brickRemoved": [
     "Le bloc « ",
@@ -6431,32 +6863,200 @@ export const compiled: Record<string, MessageTree> = {
     ],
     " » est manquante."
    ],
-   "rowRetired": [
+   "brickRemovedNamed": [
+    "Le bloc « ",
+    [
+     "a",
+     "key"
+    ],
+    " » et ses entrées sont supprimés définitivement (migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " »)."
+   ],
+   "renamed": [
     "« ",
     [
      "a",
-     "at"
+     "from"
     ],
-    " » : la ligne « ",
+    " » devient « ",
     [
      "a",
-     "row"
+     "to"
     ],
-    " » est retirée ; la publication la supprime de toutes les entrées enregistrées."
+    " » (migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " »)."
+   ],
+   "removed": [
+    "« ",
+    [
+     "a",
+     "path"
+    ],
+    " » et ses valeurs sont supprimés définitivement (migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " »)."
+   ],
+   "renameUnknown": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » renomme « ",
+    [
+     "a",
+     "from"
+    ],
+    " », qui n’existe pas en production."
+   ],
+   "renameSourceKept": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » renomme « ",
+    [
+     "a",
+     "from"
+    ],
+    " », mais le fichier du site le contient encore."
+   ],
+   "renameTargetMissing": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » renomme « ",
+    [
+     "a",
+     "from"
+    ],
+    " » en « ",
+    [
+     "a",
+     "to"
+    ],
+    " », que le fichier du site ne définit pas."
+   ],
+   "renameIntoExisting": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » renomme « ",
+    [
+     "a",
+     "from"
+    ],
+    " » en « ",
+    [
+     "a",
+     "to"
+    ],
+    " », qui existe déjà en production."
+   ],
+   "renameSlug": [
+    "Migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » : le champ d’adresse « ",
+    [
+     "a",
+     "from"
+    ],
+    " » ne peut pas être renommé."
+   ],
+   "removeKept": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » supprime « ",
+    [
+     "a",
+     "path"
+    ],
+    " », mais le fichier du site le contient encore."
+   ],
+   "removeSlug": [
+    "Migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » : le champ d’adresse « ",
+    [
+     "a",
+     "path"
+    ],
+    " » ne peut pas être supprimé."
+   ],
+   "fillTargetMissing": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » remplit « ",
+    [
+     "a",
+     "target"
+    ],
+    " », que le fichier du site ne définit pas."
+   ],
+   "fillSlug": [
+    "Migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » : l’adresse « ",
+    [
+     "a",
+     "target"
+    ],
+    " » est créée à partir du titre et ne peut pas être remplie."
+   ],
+   "namedTwice": [
+    "« ",
+    [
+     "a",
+     "path"
+    ],
+    " » est nommé plus d’une fois par les nouvelles migrations (",
+    [
+     "a",
+     "ids"
+    ],
+    ")."
    ],
    "fix": {
-    "newField": "Ajoutez un nouveau champ, remplissez-le avec une migration et listez l’ancien champ sous `retired`.",
-    "newFieldOnly": "Ajoutez un nouveau champ.",
+    "newField": "Ajoutez un nouveau champ et remplissez-le dans un fichier de migration ; quand les pages le lisent, supprimez l’ancien champ dans un fichier ultérieur.",
     "newSite": "Créez un nouveau site.",
     "moneyFields": "Ajoutez de nouveaux champs monétaires avec une `currency` fixe.",
     "planMigration": "Prévoyez une migration avec votre équipe de développement.",
     "keepLocale": "Conservez la langue ; les pages dans cette langue peuvent être masquées.",
     "keepLocaleOrder": "Conservez l’ordre des langues existantes.",
     "keepTimezone": "Conservez le fuseau horaire.",
-    "keepRule": "Laissez la règle telle quelle.",
     "newMigrationId": "Une correction reçoit un nouvel identifiant.",
     "fillNewFieldsOnly": "Remplissez uniquement de nouveaux champs ; pour un champ existant, ajoutez un nouveau champ.",
-    "retireBrick": "Listez le bloc sous `retired` au lieu de le supprimer.",
     "defaultOrOptional": "Définissez une valeur `default` ou rendez le champ facultatif.",
     "keepProperty": "Conservez la propriété.",
     "keepMax": "Conservez max.",
@@ -6469,17 +7069,25 @@ export const compiled: Record<string, MessageTree> = {
     "minOnGrid": "Abaissez min pour que la différence soit un multiple de step.",
     "keepOption": "Conservez l’option ; elle peut être renommée (label).",
     "newList": "Ajoutez une nouvelle liste et remplissez-la avec une migration.",
-    "retireRow": [
+    "rowDefaults": "Donnez une valeur par défaut à chaque colonne obligatoire, ou rendez-la facultative.",
+    "factInUse": "Retirez d’abord la donnée de ces textes ou gardez-la dans `facts`.",
+    "roleInUse": "Donnez d’abord un autre rôle à ces personnes dans le Studio et retirez ces invitations, ou gardez le rôle dans `studio.roles`.",
+    "removeOrRename": "Conservez le champ, ou nommez-le sous remove ou rename dans un fichier de migration.",
+    "removeBrick": "Conservez le bloc, ou nommez-le sous remove dans un fichier de migration : ses entrées sont supprimées définitivement.",
+    "removeRow": [
      "Conservez la ligne, ou écrivez ",
      [
       "a",
       "line"
      ],
-     " : la publication la supprime alors de toutes les entrées enregistrées."
+     " dans un fichier de migration : la publication la supprime alors de toutes les entrées enregistrées."
     ],
-    "rowDefaults": "Donnez une valeur par défaut à chaque colonne obligatoire, ou rendez-la facultative.",
-    "factInUse": "Retirez d’abord la donnée de ces textes ou gardez-la dans `facts`.",
-    "roleInUse": "Donnez d’abord un autre rôle à ces personnes dans le Studio et retirez ces invitations, ou gardez le rôle dans `studio.roles`."
+    "renameExisting": "Renommez un champ qui existe en production.",
+    "takeOut": "Retirez-le du fichier du site, ou de la migration.",
+    "defineTarget": "Définissez le nouveau champ dans le fichier du site.",
+    "renameNew": "Renommez vers une clé nouvelle dans ce bloc.",
+    "keepSlug": "Laissez le champ d’adresse tel quel.",
+    "nameOnce": "Nommez chaque chemin une seule fois, dans un seul fichier de migration."
    },
    "factInUse": [
     "La donnée « ",
@@ -7700,14 +8308,6 @@ export const compiled: Record<string, MessageTree> = {
     "» modificato."
    ],
    "tasksChanged": "Le attività sono cambiate.",
-   "retiredBack": [
-    "“",
-    [
-     "a",
-     "path"
-    ],
-    "” è stato ritirato e non può tornare."
-   ],
    "unretired": [
     "“",
     [
@@ -7715,22 +8315,6 @@ export const compiled: Record<string, MessageTree> = {
      "path"
     ],
     "” è stato ritirato."
-   ],
-   "retiredRuleChanged": [
-    "La regola di “",
-    [
-     "a",
-     "path"
-    ],
-    "” non può essere modificata."
-   ],
-   "retiredNow": [
-    "“",
-    [
-     "a",
-     "path"
-    ],
-    "” sta per essere ritirato."
    ],
    "migrationChanged": [
     "La migrazione “",
@@ -7767,7 +8351,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "” non è più nella configurazione."
+    "” non è più in migrations/; la piattaforma la ricorda."
    ],
    "brickRemoved": [
     "Manca il blocco “",
@@ -8068,32 +8652,200 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "”."
    ],
-   "rowRetired": [
+   "brickRemovedNamed": [
+    "Il blocco “",
+    [
+     "a",
+     "key"
+    ],
+    "” e le sue voci vengono rimossi per sempre (migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "renamed": [
     "“",
     [
      "a",
-     "at"
+     "from"
     ],
-    "”: la riga “",
+    "” diventa “",
     [
      "a",
-     "row"
+     "to"
     ],
-    "” è ritirata; la pubblicazione la rimuove da tutte le voci salvate."
+    "” (migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "removed": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” e i suoi valori vengono rimossi per sempre (migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "renameUnknown": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” rinomina “",
+    [
+     "a",
+     "from"
+    ],
+    "”, che in produzione non esiste."
+   ],
+   "renameSourceKept": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” rinomina “",
+    [
+     "a",
+     "from"
+    ],
+    "”, ma il file del sito lo contiene ancora."
+   ],
+   "renameTargetMissing": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” rinomina “",
+    [
+     "a",
+     "from"
+    ],
+    "” in “",
+    [
+     "a",
+     "to"
+    ],
+    "”, che il file del sito non definisce."
+   ],
+   "renameIntoExisting": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” rinomina “",
+    [
+     "a",
+     "from"
+    ],
+    "” in “",
+    [
+     "a",
+     "to"
+    ],
+    "”, che in produzione esiste già."
+   ],
+   "renameSlug": [
+    "Migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "”: il campo indirizzo “",
+    [
+     "a",
+     "from"
+    ],
+    "” non si può rinominare."
+   ],
+   "removeKept": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” rimuove “",
+    [
+     "a",
+     "path"
+    ],
+    "”, ma il file del sito lo contiene ancora."
+   ],
+   "removeSlug": [
+    "Migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "”: il campo indirizzo “",
+    [
+     "a",
+     "path"
+    ],
+    "” non si può rimuovere."
+   ],
+   "fillTargetMissing": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” riempie “",
+    [
+     "a",
+     "target"
+    ],
+    "”, che il file del sito non definisce."
+   ],
+   "fillSlug": [
+    "Migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "”: l’indirizzo “",
+    [
+     "a",
+     "target"
+    ],
+    "” nasce dal titolo e non si può riempire."
+   ],
+   "namedTwice": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” compare più di una volta nelle nuove migrazioni (",
+    [
+     "a",
+     "ids"
+    ],
+    ")."
    ],
    "fix": {
-    "newField": "Aggiungi un nuovo campo, riempilo con una migrazione ed elenca il vecchio campo sotto `retired`.",
-    "newFieldOnly": "Aggiungi un nuovo campo.",
+    "newField": "Aggiungi un nuovo campo e riempilo in un file di migrazione; quando le pagine lo leggono, rimuovi il vecchio campo in uno successivo.",
     "newSite": "Crea un nuovo sito.",
     "moneyFields": "Aggiungi nuovi campi di denaro con una `currency` fissa.",
     "planMigration": "Pianifica una migrazione con il tuo team di sviluppo.",
     "keepLocale": "Mantieni la lingua; le pagine in quella lingua possono essere nascoste.",
     "keepLocaleOrder": "Mantieni l’ordine delle lingue esistenti.",
     "keepTimezone": "Mantieni il fuso orario.",
-    "keepRule": "Lascia la regola com’è.",
     "newMigrationId": "Una correzione riceve un nuovo ID.",
     "fillNewFieldsOnly": "Riempi solo campi nuovi; per un campo esistente, aggiungi un nuovo campo.",
-    "retireBrick": "Elenca il blocco sotto `retired` invece di eliminarlo.",
     "defaultOrOptional": "Imposta un valore `default` o rendi il campo facoltativo.",
     "keepProperty": "Mantieni la proprietà.",
     "keepMax": "Mantieni max.",
@@ -8106,17 +8858,25 @@ export const compiled: Record<string, MessageTree> = {
     "minOnGrid": "Abbassa min in modo che la differenza sia un multiplo di step.",
     "keepOption": "Mantieni l’opzione; può essere rinominata (label).",
     "newList": "Aggiungi un nuovo elenco e riempilo con una migrazione.",
-    "retireRow": [
+    "rowDefaults": "Dai a ogni colonna obbligatoria un valore predefinito o rendila facoltativa.",
+    "factInUse": "Togli prima il dato da questi testi o lascialo in `facts`.",
+    "roleInUse": "Prima dai a queste persone un altro ruolo nello Studio e ritira questi inviti, oppure lascia il ruolo in `studio.roles`.",
+    "removeOrRename": "Mantieni il campo, oppure nominalo sotto remove o rename in un file di migrazione.",
+    "removeBrick": "Mantieni il blocco, oppure nominalo sotto remove in un file di migrazione: le sue voci vanno via per sempre.",
+    "removeRow": [
      "Mantieni la riga, oppure scrivi ",
      [
       "a",
       "line"
      ],
-     ": la pubblicazione la rimuove allora da tutte le voci salvate."
+     " in un file di migrazione: la pubblicazione la rimuove allora da tutte le voci salvate."
     ],
-    "rowDefaults": "Dai a ogni colonna obbligatoria un valore predefinito o rendila facoltativa.",
-    "factInUse": "Togli prima il dato da questi testi o lascialo in `facts`.",
-    "roleInUse": "Prima dai a queste persone un altro ruolo nello Studio e ritira questi inviti, oppure lascia il ruolo in `studio.roles`."
+    "renameExisting": "Rinomina un campo che esiste in produzione.",
+    "takeOut": "Toglilo dal file del sito, oppure dalla migrazione.",
+    "defineTarget": "Definisci il nuovo campo nel file del sito.",
+    "renameNew": "Rinomina in una chiave nuova in questo blocco.",
+    "keepSlug": "Lascia il campo indirizzo com’è.",
+    "nameOnce": "Nomina ogni percorso una sola volta, in un solo file di migrazione."
    },
    "factInUse": [
     "Il dato «",
@@ -9522,32 +10282,8 @@ export const compiled: Record<string, MessageTree> = {
     "“."
    ],
    "tasksChanged": "تغيّرت المهام.",
-   "retiredBack": [
-    "تم إيقاف «",
-    [
-     "a",
-     "path"
-    ],
-    "» ولا يمكن إعادته."
-   ],
    "unretired": [
     "تم إيقاف «",
-    [
-     "a",
-     "path"
-    ],
-    "»."
-   ],
-   "retiredRuleChanged": [
-    "لا يمكن تغيير قاعدة «",
-    [
-     "a",
-     "path"
-    ],
-    "»."
-   ],
-   "retiredNow": [
-    "يجري إيقاف «",
     [
      "a",
      "path"
@@ -9589,7 +10325,7 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "» لم يعد في الإعدادات."
+    "» لم يعد في migrations/؛ والمنصة تتذكره."
    ],
    "brickRemoved": [
     "الكتلة «",
@@ -9890,32 +10626,200 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "» مفقود."
    ],
-   "rowRetired": [
+   "brickRemovedNamed": [
+    "تُزال الكتلة «",
+    [
+     "a",
+     "key"
+    ],
+    "» وإدخالاتها نهائيًا (الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "»)."
+   ],
+   "renamed": [
+    "يصبح «",
+    [
+     "a",
+     "from"
+    ],
+    "» باسم «",
+    [
+     "a",
+     "to"
+    ],
+    "» (الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "»)."
+   ],
+   "removed": [
+    "يُزال «",
+    [
+     "a",
+     "path"
+    ],
+    "» وقيمه نهائيًا (الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "»)."
+   ],
+   "renameUnknown": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يعيد تسمية «",
+    [
+     "a",
+     "from"
+    ],
+    "» وهو غير موجود في الإنتاج."
+   ],
+   "renameSourceKept": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يعيد تسمية «",
+    [
+     "a",
+     "from"
+    ],
+    "» لكن ملف الموقع ما زال يحتويه."
+   ],
+   "renameTargetMissing": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يعيد تسمية «",
+    [
+     "a",
+     "from"
+    ],
+    "» إلى «",
+    [
+     "a",
+     "to"
+    ],
+    "» وملف الموقع لا يعرّفه."
+   ],
+   "renameIntoExisting": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يعيد تسمية «",
+    [
+     "a",
+     "from"
+    ],
+    "» إلى «",
+    [
+     "a",
+     "to"
+    ],
+    "» وهو موجود بالفعل في الإنتاج."
+   ],
+   "renameSlug": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "»: لا يمكن إعادة تسمية حقل العنوان «",
+    [
+     "a",
+     "from"
+    ],
+    "»."
+   ],
+   "removeKept": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يزيل «",
+    [
+     "a",
+     "path"
+    ],
+    "» لكن ملف الموقع ما زال يحتويه."
+   ],
+   "removeSlug": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "»: لا يمكن إزالة حقل العنوان «",
+    [
+     "a",
+     "path"
+    ],
+    "»."
+   ],
+   "fillTargetMissing": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يملأ «",
+    [
+     "a",
+     "target"
+    ],
+    "» وملف الموقع لا يعرّفه."
+   ],
+   "fillSlug": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "»: العنوان «",
+    [
+     "a",
+     "target"
+    ],
+    "» يُنشأ من العنوان الرئيسي ولا يمكن ملؤه."
+   ],
+   "namedTwice": [
     "«",
     [
      "a",
-     "at"
+     "path"
     ],
-    "»: الصف «",
+    "» مذكور أكثر من مرة في الترحيلات الجديدة (",
     [
      "a",
-     "row"
+     "ids"
     ],
-    "» متقاعد؛ يزيله الإصدار من كل الإدخالات المحفوظة."
+    ")."
    ],
    "fix": {
-    "newField": "أضِف حقلًا جديدًا، واملأه بترحيل، وأدرج الحقل القديم تحت `retired`.",
-    "newFieldOnly": "أضِف حقلًا جديدًا.",
+    "newField": "أضِف حقلًا جديدًا واملأه في ملف ترحيل؛ وعندما تقرؤه الصفحات أزِل الحقل القديم في ملف لاحق.",
     "newSite": "أنشئ موقعًا جديدًا.",
     "moneyFields": "أضِف حقول مال جديدة بعملة `currency` ثابتة.",
     "planMigration": "خطّط لترحيل مع فريق التطوير لديك.",
     "keepLocale": "أبقِ اللغة؛ يمكن إخفاء الصفحات بهذه اللغة.",
     "keepLocaleOrder": "أبقِ ترتيب اللغات الحالية.",
     "keepTimezone": "أبقِ المنطقة الزمنية.",
-    "keepRule": "اترك القاعدة كما هي.",
     "newMigrationId": "يحصل الإصلاح على معرّف جديد.",
     "fillNewFieldsOnly": "املأ الحقول الجديدة فقط؛ وللحقل الموجود أضِف حقلًا جديدًا.",
-    "retireBrick": "أدرج الكتلة تحت `retired` بدلًا من حذفها.",
     "defaultOrOptional": "عيّن قيمة `default` أو اجعل الحقل اختياريًّا.",
     "keepProperty": "أبقِ الخاصية.",
     "keepMax": "أبقِ max.",
@@ -9928,17 +10832,25 @@ export const compiled: Record<string, MessageTree> = {
     "minOnGrid": "اخفض min بحيث يكون الفرق مضاعفًا لـ step.",
     "keepOption": "أبقِ الخيار؛ يمكن إعادة تسميته (label).",
     "newList": "أضِف قائمة جديدة واملأها بترحيل.",
-    "retireRow": [
+    "rowDefaults": "أعطِ كل عمود مطلوب قيمة افتراضية أو اجعله اختياريًا.",
+    "factInUse": "احذف المعلومة من هذه النصوص أولًا، أو أبقِها في `facts`.",
+    "roleInUse": "امنح هؤلاء الأشخاص دورًا آخر في الاستوديو أولًا واسحب هذه الدعوات، أو أبقِ الدور في `studio.roles`.",
+    "removeOrRename": "أبقِ الحقل، أو اذكره تحت remove أو rename في ملف ترحيل.",
+    "removeBrick": "أبقِ الكتلة، أو اذكرها تحت remove في ملف ترحيل: تُزال إدخالاتها نهائيًا.",
+    "removeRow": [
      "أبقِ الصف، أو اكتب ",
      [
       "a",
       "line"
      ],
-     ": عندها يزيله الإصدار من كل الإدخالات المحفوظة."
+     " في ملف ترحيل: عندها يزيله الإصدار من كل الإدخالات المحفوظة."
     ],
-    "rowDefaults": "أعطِ كل عمود مطلوب قيمة افتراضية أو اجعله اختياريًا.",
-    "factInUse": "احذف المعلومة من هذه النصوص أولًا، أو أبقِها في `facts`.",
-    "roleInUse": "امنح هؤلاء الأشخاص دورًا آخر في الاستوديو أولًا واسحب هذه الدعوات، أو أبقِ الدور في `studio.roles`."
+    "renameExisting": "أعد تسمية حقل موجود في الإنتاج.",
+    "takeOut": "أزِله من ملف الموقع، أو من الترحيل.",
+    "defineTarget": "عرّف الحقل الجديد في ملف الموقع.",
+    "renameNew": "أعد التسمية إلى مفتاح جديد في هذه الكتلة.",
+    "keepSlug": "اترك حقل العنوان كما هو.",
+    "nameOnce": "اذكر كل مسار مرة واحدة، في ملف ترحيل واحد."
    },
    "factInUse": [
     "المعلومة «",

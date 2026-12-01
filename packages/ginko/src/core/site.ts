@@ -4,7 +4,7 @@ import type { LinkConfig } from './links.ts'
 import type { Redirect } from './redirects.ts'
 import type { SiteWeek } from './time.ts'
 import type {
-  Brick, BrickSource, BrickTimeline, CollectionBrick, CollectionListing, CollectionStatus, CollectionTree, Currency, Fields, Json, Label, Locale, PeriodTask, RetiredRule, ShowUntilRule, SingleBrick, SingleStatus, Task,
+  Brick, BrickSource, BrickTimeline, CollectionBrick, CollectionListing, CollectionStatus, CollectionTree, Currency, Fields, Json, Label, Locale, PeriodTask, ShowUntilRule, SingleBrick, SingleStatus, Task,
 } from './types.ts'
 import type { Repeats } from './periods.ts'
 
@@ -15,11 +15,27 @@ export interface MigrationContext {
   locale?: Locale
 }
 
+/**
+ * One file in `migrations/` beside ginko.config.ts, `YYYY-MM-DD-<name>.ts` (the file name is its id). The release that
+ * first sees it applies it once; files apply in id order. See "Change the model" in the docs.
+ */
 export interface Migration {
-  brick: string
-  fills: string
-  /** Pure: no network, no clock, no randomness. Runs locally or in CI, never on the platform. */
-  compute: (entry: Record<string, Json>, ctx: MigrationContext) => Json | undefined
+  /** `'brick.field': 'newKey'`: the values move to `newKey` of the same brick, which the site file defines instead. Root fields only. */
+  rename?: Record<string, string>
+  /** `brick.field`, `brick.field.row` (a row a rows field no longer has) or `brick`: the values (or entries) go for good. */
+  remove?: readonly string[]
+  /**
+   * `'brick.field': (entry, ctx) => value`, for a field that is new in this release: called once per stored entry (per
+   * language for a translatable field). Pure: no network, no clock, no randomness. Runs locally or in CI, never on the platform.
+   */
+  fill?: Record<string, (entry: Record<string, Json>, ctx: MigrationContext) => Json | undefined>
+  /** Days after the release in which the site's bundle still answers a renamed field's old name. Default 30, 0 to 365. */
+  keepOld?: number
+}
+
+/** A migration file's default export: `export default defineMigration({ rename: { 'menu.headline': 'title' } })`. */
+export function defineMigration<const M extends Migration>(migration: M): M {
+  return migration
 }
 
 /** A role as a site states it: lists left out are empty. */
@@ -113,12 +129,7 @@ export interface SiteInput {
   facts?: readonly string[]
   /** What a person with a role may do (the site file's `studio.roles`). Items: `brick` or `brick.task`. */
   roles?: Record<string, RoleInput>
-  migrations?: Record<string, Migration>
-  retired?: Record<string, RetiredRule>
 }
-
-/** The field keys `retired` takes: `menu.headline` for the field `headline` of the brick `menu`. */
-type RetiredFieldPath<B> = { [K in keyof B & string]: `${K}.${B[K] extends { fields: infer F } ? keyof F & string : never}` }[keyof B & string]
 
 /** The field paths of the single bricks of a config: `practice.price`. */
 type SingleFieldPath<B> = { [K in keyof B & string]: B[K] extends { kind: 'single'; fields: infer F } ? `${K}.${keyof F & string}` : never }[keyof B & string]
@@ -126,19 +137,7 @@ type SingleFieldPath<B> = { [K in keyof B & string]: B[K] extends { kind: 'singl
 /** `facts` names fields of single bricks; a list typed only as `string[]` (built elsewhere) is left to checkSite. */
 type FactsInput<S extends SiteInput> = NonNullable<S['facts']> extends readonly (infer P)[] ? (string extends P ? readonly string[] : readonly SingleFieldPath<S['bricks']>[]) : never
 
-/**
- * The row keys `retired` takes: `team.shifts.mo` for the row `mo` of the rows field `shifts`. The row is one the field no
- * longer has, so any key; `checkSchema` checks it.
- */
-type RetiredRowPath<B> = { [K in keyof B & string]: B[K] extends { fields: infer F } ? { [N in keyof F & string]: F[N] extends { type: 'rows' } ? `${K}.${N}.${string}` : never }[keyof F & string] : never }[keyof B & string]
-
-/**
- * `retired` names bricks of the config (they take `{ drop: true }`), their fields (any rule) and removed rows of their
- * rows fields (`{ drop: true }`); anything else fails.
- */
-type RetiredInput<S extends SiteInput> = { [P in keyof S['retired']]: P extends keyof S['bricks'] ? { drop: true } : P extends RetiredFieldPath<S['bricks']> ? RetiredRule : P extends RetiredRowPath<S['bricks']> ? { drop: true } : never }
-
-export function defineSite<const S extends SiteInput>(site: S & { retired?: RetiredInput<S>; facts?: FactsInput<S> }): S {
+export function defineSite<const S extends SiteInput>(site: S & { facts?: FactsInput<S> }): S {
   return site
 }
 

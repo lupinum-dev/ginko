@@ -7,7 +7,7 @@ import { check } from '../../../packages/ginko/src/cli/check.ts'
 import { createPlatform, type Platform } from '../../../packages/ginko/src/cli/platform.ts'
 import { release, type ReleaseInput } from '../../../packages/ginko/src/cli/release.ts'
 import { CliError } from '../../../packages/ginko/src/cli/model.ts'
-import { f, type SiteInput } from '../../../packages/ginko/src/core/index.ts'
+import { f, type Migration, type SiteInput } from '../../../packages/ginko/src/core/index.ts'
 import { api, internal } from '../convex/_generated/api'
 import { setup } from './setup'
 
@@ -27,8 +27,9 @@ const withTitle: SiteInput = {
       tasks: menu.tasks.map((task) => (task.kind === 'create' ? { ...task, fields: [...task.fields, 'title'] } : task)),
     },
   },
-  migrations: { '2026-11-menu-title': { brick: 'menu', fills: 'title', compute: (entry) => entry.name } },
 }
+/** The migration file that fills `menu.title` of withTitle. */
+const TITLE_FILES: Record<string, Migration> = { '2026-11-01-menu-title': { fill: { 'menu.title': (entry) => entry.name } } }
 
 let sleeps: number[] = []
 
@@ -53,6 +54,7 @@ async function platformFor(s: Setup, onPost?: () => Promise<void>): Promise<{ pl
 function inputFor(platform: Platform, config: SiteInput, commit = COMMIT, branchHead = COMMIT): ReleaseInput {
   return {
     config,
+    migrations: config === withTitle ? TITLE_FILES : {},
     commit,
     platform,
     branchHead: async () => branchHead,
@@ -135,7 +137,7 @@ describe('ginko release and check against the platform (SPEC 5.1, 5.3)', () => {
     const error = await release(inputFor(platform, removed)).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(CliError)
     expect((error as Error).message).toContain('menu.allergens')
-    expect((error as Error).message).toContain('retired')
+    expect((error as Error).message).toContain('migration file')
     expect(posts()).toBe(0)
     expect((await storedSite(s)).schemaRev).toBe(1)
   })
@@ -159,7 +161,7 @@ describe('ginko release and check against the platform (SPEC 5.1, 5.3)', () => {
     const lines: string[] = []
     const root = fileURLToPath(new URL('../../../sites/restaurant/', import.meta.url))
     const noFetch = async () => { throw new Error('no external link check expected') }
-    expect(await check({ config: withTitle, connect: () => platform, root, fetch: noFetch, log: (line) => lines.push(line) })).toBe(true)
+    expect(await check({ config: withTitle, migrations: TITLE_FILES, connect: () => platform, root, fetch: noFetch, log: (line) => lines.push(line) })).toBe(true)
     expect(lines.join('\n')).toContain('OK: A release with this schema would be accepted.')
     expect(posts()).toBe(0)
     const site = await storedSite(s)

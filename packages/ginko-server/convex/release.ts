@@ -10,6 +10,7 @@ import { internalMutation, internalQuery, mutation } from './_generated/server'
 import { actorFor, checkRev, fail } from './lib/access'
 import { nextPrints, treesOf, type Data, type Prints } from './lib/content'
 import { msg, recorded } from './lib/history'
+import { ledgerDescriptor } from './lib/ledger'
 import { isFetchableSiteUrl } from './lib/siteUrl'
 import { storageSums } from './lib/lifecycle'
 import { putTrees } from './lib/trees'
@@ -177,7 +178,7 @@ export const state = internalQuery({
       schema: site.schema as Json,
       schemaRev: site.schemaRev,
       contentRev: site.contentRev,
-      migrations: migrations.map((m) => ({ id: m.id, brick: m.brick, fills: m.fills, fingerprint: m.fingerprint, schemaRev: m.schemaRev })),
+      migrations: migrations.map((m) => ({ ...ledgerDescriptor(m), schemaRev: m.schemaRev })),
       // `state` and `publishAt` let the CLI check a draft without a time in mode `draft`, as below (D115).
       entries: entries.map((e) => ({ id: e._id, brick: e.brick, kind: e.kind, order: e.order, data: e.data as Json, deletedAt: e.deletedAt ?? null, ...(e.state ? { state: e.state } : {}), ...(e.publishAt === undefined ? {} : { publishAt: e.publishAt }) })),
     }
@@ -227,7 +228,8 @@ export const release = internalMutation({
     // dropped from the config, the ledger does not (SPEC 2.6). One row per ID, never a second one.
     const ledger = await ctx.db.query('migrationsApplied').withIndex('by_site_id', (q) => q.eq('site', args.site)).collect()
     const applied = new Map<string, MigrationDescriptor>()
-    for (const m of [...stored.migrations, ...ledger]) applied.set(m.id, { id: m.id, brick: m.brick, fills: m.fills, fingerprint: m.fingerprint })
+    for (const m of stored.migrations) applied.set(m.id, m)
+    for (const row of ledger) applied.set(row.id, ledgerDescriptor(row))
     const rejected = [...diffSchema({ ...stored, migrations: [...applied.values()] }, next).rejected, ...await droppedFactsInUse(ctx, site, next), ...await droppedRolesInUse(ctx, site, next)]
     const changedMigrations = rejected.filter((r) => r.kind === 'migrationChanged')
     if (changedMigrations.length) fail('MIGRATION_CHANGED', 'errors.knownMigrationChanged', undefined, { rejected: changedMigrations as unknown as Json })
@@ -236,8 +238,10 @@ export const release = internalMutation({
     // 4. Applied IDs with the same descriptor are done; the diff above rejects any other known ID.
     const fresh = next.migrations.filter((m) => !applied.has(m.id))
     const main = next.locales[0]!
-    for (const m of fresh) {
-      if (next.bricks[m.brick]?.fields[m.fills]?.type === 'slug') fail('INVALID', 'errors.migrationCannotSetSlug', { id: m.id })
+    // The fills of a brick that is on the platform; one of a brick in files is the site's own (diffSchema skips it).
+    const fills = fresh.flatMap((m) => m.fill.filter((f) => Object.hasOwn(next.bricks, f.brick)).map((f) => ({ id: m.id, ...f })))
+    for (const f of fills) {
+      if (next.bricks[f.brick]!.fields[f.field]?.type === 'slug') fail('INVALID', 'errors.migrationCannotSetSlug', { id: f.id })
     }
 
     // 5. New migrations or writes need the content the CLI planned against.
@@ -250,7 +254,7 @@ export const release = internalMutation({
 
     // 6. Completeness: each new migration writes its field once for every entry of its brick, deleted ones too.
     const fillsOf = new Map<string, Set<string>>()
-    for (const m of fresh) fillsOf.set(m.brick, (fillsOf.get(m.brick) ?? new Set<string>()).add(m.fills))
+    for (const f of fills) fillsOf.set(f.brick, (fillsOf.get(f.brick) ?? new Set<string>()).add(f.field))
     const writesOf = new Map<Id<'entries'>, Record<string, Json>>()
     for (const w of args.writes) {
       const id = ctx.db.normalizeId('entries', w.entry)
@@ -266,10 +270,10 @@ export const release = internalMutation({
       }
       writesOf.set(id, got)
     }
-    for (const m of fresh) {
+    for (const f of fills) {
       for (const entry of entries) {
-        if (entry.brick === m.brick && !Object.hasOwn(writesOf.get(entry._id) ?? {}, m.fills)) {
-          fail('MIGRATION_INCOMPLETE', 'errors.migrationMissingForEntry', { id: m.id }, { migration: m.id, entry: entry._id })
+        if (entry.brick === f.brick && !Object.hasOwn(writesOf.get(entry._id) ?? {}, f.field)) {
+          fail('MIGRATION_INCOMPLETE', 'errors.migrationMissingForEntry', { id: f.id }, { migration: f.id, entry: entry._id })
         }
       }
     }
@@ -362,7 +366,7 @@ export const release = internalMutation({
     for (const c of created) await insertSingle(ctx, args.site, c, next.locales)
 
     for (const m of fresh) {
-      await ctx.db.insert('migrationsApplied', { site: args.site, id: m.id, brick: m.brick, fills: m.fills, fingerprint: m.fingerprint, schemaRev })
+      await ctx.db.insert('migrationsApplied', { site: args.site, id: m.id, rename: m.rename, remove: m.remove, fill: m.fill, keepOld: m.keepOld, schemaRev })
     }
     const at = Date.now()
     await ctx.db.patch(args.site, {

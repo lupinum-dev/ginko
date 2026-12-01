@@ -1,6 +1,6 @@
 // Shared shapes of the CLI: what the platform's release state looks like, what the CLI sends
 // back, and the error type that ends a command with an English message and a coded failure.
-import type { Change, Json, Schema } from '../core/index.ts'
+import type { Change, Json, MigrationDescriptor, Schema } from '../core/index.ts'
 
 /** GET /release/state (SPEC 5.1 step 2): the stored schema and the data of every entry, deleted ones too. */
 export interface ReleaseState {
@@ -8,7 +8,8 @@ export interface ReleaseState {
   schema: Schema
   schemaRev: number
   contentRev: number
-  migrations: { id: string; brick: string; fills: string; fingerprint: string; schemaRev: number }[]
+  /** The ledger of applied migration files, each as stored (one from before migration files reads as a single fill). */
+  migrations: (MigrationDescriptor & { schemaRev: number })[]
   /** `state` and `publishAt` are absent from an older platform: such an entry is checked in full. */
   entries: { id: string; brick: string; data: Record<string, Json>; deletedAt: number | null; state?: 'draft' | 'live'; publishAt?: number }[]
 }
@@ -60,7 +61,7 @@ export function parseReleaseState(value: unknown): ReleaseState {
   if (!isObject(value)) throw new CliError('The platform did not return a valid state.', 'UNAVAILABLE')
   const { site, schema, schemaRev, contentRev, migrations, entries } = value
   const valid = typeof site === 'string'
-    && isObject(schema) && isObject(schema.bricks) && Array.isArray(schema.migrations) && isObject(schema.retired)
+    && isObject(schema) && isObject(schema.bricks) && Array.isArray(schema.migrations)
     && typeof schemaRev === 'number' && typeof contentRev === 'number'
     && Array.isArray(migrations) && Array.isArray(entries)
     && entries.every((e) => isObject(e) && typeof e.id === 'string' && typeof e.brick === 'string' && isObject(e.data))

@@ -18,10 +18,11 @@ function node(s: Schema, path: string): Record<string, unknown> {
   return cur as Record<string, unknown>
 }
 const fieldsOf = (s: Schema, brick: string) => node(s, `bricks.${brick}.fields`)
-const retire = (s: Schema, path: string, rule: Schema['retired'][string]) => {
+// A field retired in a model stored before migration files (resolveEntry still answers it).
+const retire = (s: Schema, path: string, rule: NonNullable<Schema['retired']>[string]) => {
   const [brick, name] = path.split('.')
   node(s, `bricks.${brick}.fields.${name}`).retired = true
-  s.retired[path] = rule
+  s.retired = { ...s.retired, [path]: rule }
 }
 
 function collectionOf(s: Schema, key: string): CollectionBrick {

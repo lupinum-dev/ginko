@@ -204,7 +204,6 @@ async function insertSite(ctx: MutationCtx, args: { slug: string; name: string; 
     pages: {},
     bricks: {},
     migrations: [],
-    retired: {},
   }
   await ctx.db.insert('sites', {
     slug: args.slug,

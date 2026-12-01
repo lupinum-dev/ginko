@@ -332,6 +332,26 @@ Rules for a new migration:
   this entry together.
 - **Tracking issue:** none yet.
 
+## Stored `retired` rules and the old ledger rows (checkpoint 5, D4)
+
+- **Why:** D4 moved model changes from the site file (`retired`, `migrations`) to files in `migrations/`. A site file
+  with `retired` is refused, and serializeSchema no longer writes it. Schemas stored before that can still hold
+  `retired` rules and field or brick markers, and `migrationsApplied` rows written before it hold one fill
+  (`brick`, `fills`, `fingerprint`) instead of the stored descriptor (`rename`, `remove`, `fill`, `keepOld`).
+- **Introduced:** 1 December 2026 (checkpoint 5, D4).
+- **Compatibility code:**
+  - `packages/ginko/src/core/types.ts`: `Schema.retired` and the field and brick `retired` markers are optional and
+    only read.
+  - `packages/ginko/src/core/resolve.ts`: a stored `retired` rule still decides what an old value resolves to.
+  - The Studio still hides a field or brick that a stored schema marks as retired.
+  - `packages/ginko-server/convex/schema.ts`: `migrationsApplied.brick`, `.fills` and `.fingerprint` are optional;
+    `convex/lib/ledger.ts` reads such a row as one fill (`ledgerDescriptor`, `ledgerBricks`).
+- **Dependents:** every deployment whose stored schema or ledger was written before the introduction date.
+- **Remove when:** the upgrade of checkpoint 6 rewrote every stored schema without `retired` and every ledger row in
+  the new shape. Then remove the optional fields, the stored-rule branch in resolve.ts, the Studio's hiding, the
+  legacy branch of `lib/ledger.ts` and this entry together.
+- **Tracking issue:** none yet.
+
 ## Nuxt 5 nightly: two extra packages in the pack check (`scripts/check-pack.ts` `useTarballs`)
 
 - **Why:** `pnpm check:pack --nuxt5` (CI job `nuxt5`) proves that the released packages build on a Nuxt 5 nightly. The

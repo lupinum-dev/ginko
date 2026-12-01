@@ -1,6 +1,6 @@
 // `ginko release`: SPEC 5.1 steps 1–6. Pure with respect to the outside world: git, the platform,
 // the clock and the log are injected. index.ts wires the real ones.
-import type { SiteInput } from '../core/index.ts'
+import type { Migration, SiteInput } from '../core/index.ts'
 import { CliError } from './model.ts'
 import { explainProblems, explainRejected } from './report.ts'
 import { plan } from './plan.ts'
@@ -12,6 +12,8 @@ export type ReleaseOutcome =
 
 export interface ReleaseInput {
   config: SiteInput
+  /** The files of migrations/ by id (loadMigrations). */
+  migrations?: Readonly<Record<string, Migration>>
   /** The commit this CI run builds (GINKO_COMMIT or GITHUB_SHA). */
   commit: string
   platform: Platform
@@ -34,7 +36,7 @@ export async function release(input: ReleaseInput): Promise<ReleaseOutcome> {
     // 2–4. State, diff, candidate. Anything rejected stops here, before the platform is asked.
     const state = await input.platform.state(site)
     if (state.site !== site) throw new CliError(`The key belongs to the site “${state.site}”, not to “${site}”.`, 'FORBIDDEN')
-    const result = await plan(state, input.config)
+    const result = await plan(state, input.config, input.migrations)
     if (result.rejected.length > 0) throw new CliError(explainRejected(result.rejected).join('\n'))
     if (!result.candidate) throw new Error('Internal error: candidate is missing.')
     if (result.candidate.problems.length > 0) throw new CliError(explainProblems(result.candidate.problems).join('\n'))
