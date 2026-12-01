@@ -175,7 +175,7 @@
     "migrationFillsExisting": "La migrazione “{id}” riempie “{target}”, che esiste già.",
     "migrationAdded": "Nuova migrazione “{id}”.",
     "migrationDropped": "La migrazione “{id}” non è più in migrations/. La piattaforma l’ha già applicata.",
-    "oldNameStillAnswered": "“{path}” risponde ancora con il valore di “{to}” per i siti costruiti prima del cambio di nome. Il nome torna libero il {until}.",
+    "oldNameStillAnswered": "“{path}” era il nome di “{to}” prima di un cambio di nome, e i siti web costruiti prima leggono ancora quel nome. Il nome torna libero il {until}.",
     "brickRemoved": "Manca il blocco “{key}”.",
     "brickAdded": "Nuovo blocco “{key}”.",
     "singleWithoutDefault": "Nuovo blocco singolo: il campo obbligatorio “{name}” ha bisogno di un valore predefinito.",

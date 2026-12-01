@@ -175,7 +175,7 @@
     "migrationFillsExisting": "Migration “{id}” fills “{target}”, which already exists.",
     "migrationAdded": "New migration “{id}”.",
     "migrationDropped": "Migration “{id}” is no longer in migrations/. The platform has already applied it.",
-    "oldNameStillAnswered": "“{path}” is still answered with the value of “{to}” for websites built before the rename. The name is free again on {until}.",
+    "oldNameStillAnswered": "“{path}” was the name of “{to}” before a rename, and websites built before it still read that name. The name is free again on {until}.",
     "brickRemoved": "Brick “{key}” is missing.",
     "brickAdded": "New brick “{key}”.",
     "singleWithoutDefault": "New single: required field “{name}” needs a default.",

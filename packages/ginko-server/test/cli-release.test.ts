@@ -204,8 +204,8 @@ it('check and release refuse a new field with a still-answered old name in the s
   const problems: Problem[] = []
   expect(await check({ config: again, migrations, connect: () => platform, root, configFile: 'ginko.config.ts', fetch: noFetch, log: (line) => lines.push(line), problems })).toBe(false)
   expect(problems.map((p) => [p.code, p.path])).toEqual([['diff.oldNameStillAnswered', 'contact.phone']])
-  const refusal = lines.find((line) => line.includes('is still answered'))!
-  expect(refusal).toMatch(/^  ✗ contact\.phone: “contact\.phone” is still answered with the value of “telephone” for websites built before the rename\. The name is free again on \d{4}-\d{2}-\d{2}\.$/)
+  const refusal = lines.find((line) => line.includes('was the name of'))!
+  expect(refusal).toMatch(/^  ✗ contact\.phone: “contact\.phone” was the name of “telephone” before a rename, and websites built before it still read that name\. The name is free again on \d{4}-\d{2}-\d{2}\.$/)
   const refused = await release({ ...inputFor(platform, again, 'b'.repeat(40), 'b'.repeat(40)), migrations }).then(() => undefined, (error: unknown) => error)
   expect(refused).toBeInstanceOf(CliError)
   expect((refused as CliError).message).toContain(refusal)

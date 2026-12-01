@@ -175,7 +175,7 @@
     "migrationFillsExisting": "Migration „{id}“ füllt „{target}“, das es schon gibt.",
     "migrationAdded": "Neue Migration „{id}“.",
     "migrationDropped": "Migration „{id}“ liegt nicht mehr in migrations/. Die Plattform hat sie schon angewendet.",
-    "oldNameStillAnswered": "„{path}“ antwortet für Websites, die vor der Umbenennung gebaut wurden, noch mit dem Wert von „{to}“. Der Name ist ab {until} wieder frei.",
+    "oldNameStillAnswered": "„{path}“ war vor einer Umbenennung der Name von „{to}“, und Websites, die davor gebaut wurden, lesen diesen Namen noch. Der Name ist ab {until} wieder frei.",
     "brickRemoved": "Baustein „{key}“ fehlt.",
     "brickAdded": "Neuer Baustein „{key}“.",
     "singleWithoutDefault": "Neues Einzelstück: Pflichtfeld „{name}“ braucht einen default.",

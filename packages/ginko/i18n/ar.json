@@ -175,7 +175,7 @@
     "migrationFillsExisting": "الترحيل «{id}» يملأ «{target}» وهو موجود بالفعل.",
     "migrationAdded": "ترحيل جديد «{id}».",
     "migrationDropped": "الترحيل «{id}» لم يعد في migrations/. لقد طبّقته المنصة بالفعل.",
-    "oldNameStillAnswered": "لا يزال «{path}» يُجيب بقيمة «{to}» للمواقع التي بُنيت قبل إعادة التسمية. يصبح الاسم متاحًا مجددًا في {until}.",
+    "oldNameStillAnswered": "كان «{path}» اسم «{to}» قبل إعادة تسمية، ولا تزال المواقع التي بُنيت قبلها تقرأ هذا الاسم. يصبح الاسم متاحًا مجددًا في {until}.",
     "brickRemoved": "الكتلة «{key}» مفقودة.",
     "brickAdded": "كتلة جديدة «{key}».",
     "singleWithoutDefault": "كتلة مفردة جديدة: الحقل المطلوب «{name}» يحتاج إلى قيمة افتراضية.",

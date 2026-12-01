@@ -1248,12 +1248,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "path"
     ],
-    "“ antwortet für Websites, die vor der Umbenennung gebaut wurden, noch mit dem Wert von „",
+    "“ war vor einer Umbenennung der Name von „",
     [
      "a",
      "to"
     ],
-    "“. Der Name ist ab ",
+    "“, und Websites, die davor gebaut wurden, lesen diesen Namen noch. Der Name ist ab ",
     [
      "a",
      "until"
@@ -3136,12 +3136,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "path"
     ],
-    "” is still answered with the value of “",
+    "” was the name of “",
     [
      "a",
      "to"
     ],
-    "” for websites built before the rename. The name is free again on ",
+    "” before a rename, and websites built before it still read that name. The name is free again on ",
     [
      "a",
      "until"
@@ -5026,12 +5026,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "path"
     ],
-    "” aún responde con el valor de “",
+    "” era el nombre de “",
     [
      "a",
      "to"
     ],
-    "” para los sitios construidos antes del cambio de nombre. El nombre vuelve a estar libre el ",
+    "” antes de un cambio de nombre, y los sitios web construidos antes todavía leen ese nombre. El nombre vuelve a estar libre el ",
     [
      "a",
      "until"
@@ -6915,12 +6915,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "path"
     ],
-    " » répond encore avec la valeur de « ",
+    " » était le nom de « ",
     [
      "a",
      "to"
     ],
-    " » pour les sites construits avant le changement de nom. Le nom est de nouveau libre le ",
+    " » avant un changement de nom, et les sites web construits avant lisent encore ce nom. Le nom est de nouveau libre le ",
     [
      "a",
      "until"
@@ -8805,12 +8805,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "path"
     ],
-    "” risponde ancora con il valore di “",
+    "” era il nome di “",
     [
      "a",
      "to"
     ],
-    "” per i siti costruiti prima del cambio di nome. Il nome torna libero il ",
+    "” prima di un cambio di nome, e i siti web costruiti prima leggono ancora quel nome. Il nome torna libero il ",
     [
      "a",
      "until"
@@ -10875,17 +10875,17 @@ export const compiled: Record<string, MessageTree> = {
     "» لم يعد في migrations/. لقد طبّقته المنصة بالفعل."
    ],
    "oldNameStillAnswered": [
-    "لا يزال «",
+    "كان «",
     [
      "a",
      "path"
     ],
-    "» يُجيب بقيمة «",
+    "» اسم «",
     [
      "a",
      "to"
     ],
-    "» للمواقع التي بُنيت قبل إعادة التسمية. يصبح الاسم متاحًا مجددًا في ",
+    "» قبل إعادة تسمية، ولا تزال المواقع التي بُنيت قبلها تقرأ هذا الاسم. يصبح الاسم متاحًا مجددًا في ",
     [
      "a",
      "until"
