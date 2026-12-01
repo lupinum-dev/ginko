@@ -112,8 +112,8 @@ describe('a release that removes a brick', () => {
   }
 
   // Wrong behaviour caught: the brick's entries, slugs, waiting rows, views or reminders stay behind as rows nobody can
-  // reach, the counters still count them, or the history does not say what went.
-  it('deletes its entries for good with their rows, and one history row names the brick and the count', async () => {
+  // reach, the counters still count them, or the release row does not say what went.
+  it('deletes its entries for good with their rows, and the release row names the brick and the count', async () => {
     const s = await setup()
     const before = await site(s)
     const notices = (await s.t.run((ctx) => ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'notices')).collect()))
@@ -143,10 +143,7 @@ describe('a release that removes a brick', () => {
     expect([after.proposal.status, after.proposal.reasonMsg?.key]).toEqual(['stale', 'history.staleModelChanged'])
     expect(after.site.entryCount).toBe(before.entryCount - live)
     expect(after.site.contentRev).toBe(before.contentRev + 1)
-    expect(after.history.map((c) => c.msg)).toEqual([
-      { key: 'history.release', params: expect.any(Object) },
-      { key: 'history.brickRemoved', params: { label: expect.any(String), count: notices.length } },
-    ])
+    expect(after.history.map((c) => c.msg)).toEqual([{ key: 'history.releaseRemoved', params: { commit: expect.any(String), keys: 'notices', bricks: expect.any(String), count: notices.length } }])
   })
 
   // Wrong behaviour caught: a release that deletes thousands of entries runs past Convex's limits halfway, or fails

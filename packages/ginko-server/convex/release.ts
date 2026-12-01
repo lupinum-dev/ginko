@@ -406,17 +406,13 @@ export const release = internalMutation({
       ...(site.orderRevs && gone.some((b) => Object.hasOwn(site.orderRevs!, b)) ? { orderRevs: Object.fromEntries(Object.entries(site.orderRevs).filter(([b]) => !gone.includes(b))) } : {}),
       release: { commit: args.commit, schemaRev, contentRev, at },
     })
-    await ctx.db.insert('changes', {
-      site: args.site, brick: '', actor: args.actor, opId: `release:${args.commit}`, kind: 'release',
-      ...recorded(msg('history.release', { commit: args.commit.slice(0, 7) })), contentRev, at,
-    })
-    // One row per removed brick, with the number of its entries: the purge writes none per entry.
-    for (const brick of gone) {
-      await ctx.db.insert('changes', {
-        site: args.site, brick: '', actor: args.actor, opId: `release:${args.commit}:${brick}`, kind: 'release',
-        ...recorded(msg('history.brickRemoved', { label: brickLabelOf(stored.bricks[brick]!.label, main, main), count: purged.filter((e) => e.brick === brick).length })), contentRev, at,
-      })
-    }
+    // A release that removes bricks names them in its own row, with the number of entries deleted for good: the purge
+    // writes no row per entry.
+    const commit = args.commit.slice(0, 7)
+    const message = gone.length
+      ? msg('history.releaseRemoved', { commit, keys: gone.join(', '), bricks: gone.map((b) => `“${brickLabelOf(stored.bricks[b]!.label, main, main)}”`).join(', '), count: purged.length })
+      : msg('history.release', { commit })
+    await ctx.db.insert('changes', { site: args.site, brick: '', actor: args.actor, opId: `release:${args.commit}`, kind: 'release', ...recorded(message), contentRev, at })
     return { schemaRev, contentRev }
   },
 })
