@@ -62,7 +62,7 @@ export default defineSite({
 ```
 ```vue [app/pages/index.vue]
 <script setup lang="ts">
-const hours = useGinko('hours')
+const hours = await useGinko('hours')
 </script>
 
 <template>

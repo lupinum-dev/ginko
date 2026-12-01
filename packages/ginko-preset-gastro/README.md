@@ -81,7 +81,7 @@ Schnell ändern lists bricks in config order.
 A today-only task is not offered while its values hold today already: the Studio shows the change with "Aufheben"
 instead.
 
-**The lunch menu** is one entry per week (`repeats` on the collection). The page reads `useGinko('lunch').value.current`,
+**The lunch menu** is one entry per week (`repeats` on the collection). The page reads `(await useGinko('lunch')).value.current`,
 the entry of the running week (after the last workday of the site's `week`, the coming week), and `.next`, the week
 after it; both are undefined when that week has no menu online. In the Studio the cook or the owner enters "Mittagsmenü
 dieser Woche" or "Nächste Woche eintragen"; the form of a missing week starts from the week before. 12 past weeks stay,
@@ -172,7 +172,7 @@ export default defineSite({
   },
 })
 
-// In a component, with the hours single of the bundle (`useGinko('hours').value`: data, upcoming, holding):
+// In a component, with the hours single of the bundle (`(await useGinko('hours')).value`: data, upcoming, holding):
 todayState({ hours, calendar }, today)
 ```
 

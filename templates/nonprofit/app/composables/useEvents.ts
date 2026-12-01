@@ -6,16 +6,16 @@ import { eventJsonLd, type SessionJsonLdInput } from '@lupinum/ginko/patterns'
 export interface EventFacts {
   title: string
   when: { from: string, to: string }
-  start?: string | null
-  end?: string | null
-  location?: string | null
-  online?: string | null
-  price?: Money | null
-  booking?: string | null
+  start?: string
+  end?: string
+  location?: string
+  online?: string
+  price?: Money
+  booking?: string
   /** The last day the booking link shows (ticket sales that close before the event). */
-  bookingUntil?: string | null
-  soldOut?: boolean | null
-  image?: ImageValue | null
+  bookingUntil?: string
+  soldOut?: boolean
+  image?: ImageValue
 }
 
 /** `events` in app/app.config.ts. */
@@ -46,7 +46,7 @@ export function wholeMoney(money: Money, language: string): string {
  */
 export function bookingHref(event: Pick<EventFacts, 'booking' | 'bookingUntil' | 'soldOut'>, today: string): string | undefined {
   if (event.soldOut || (event.bookingUntil && today > event.bookingUntil)) return undefined
-  return safeHref(event.booking ?? undefined)
+  return safeHref(event.booking)
 }
 
 /** bookingHref at today's date in the site's time zone (the server's day, carried to the browser). */
@@ -59,7 +59,7 @@ export function useEventBooking() {
 export function useBookingClosed() {
   const today = useGinkoToday()
   return (event: Pick<EventFacts, 'booking' | 'bookingUntil' | 'soldOut'>) =>
-    Boolean(!event.soldOut && safeHref(event.booking ?? undefined) && event.bookingUntil && today.value > event.bookingUntil)
+    Boolean(!event.soldOut && safeHref(event.booking) && event.bookingUntil && today.value > event.bookingUntil)
 }
 
 /**
@@ -83,7 +83,7 @@ export function useEventText() {
   // `start` is the clock time of the first day and `end` of the last: over several days "Thu 09:00 – Fri 16:00", so
   // the range never reads as the hours of each day.
   const times = (event: EventFacts) => {
-    if (!event.start || !event.end) return event.start ?? undefined
+    if (!event.start || !event.end) return event.start
     if (event.when.from === event.when.to) return ltr(`${event.start}–${event.end}`)
     return `${weekday(event.when.from)} ${ltr(event.start)} – ${weekday(event.when.to)} ${ltr(event.end)}`
   }
@@ -106,9 +106,9 @@ export function useEventText() {
 }
 
 /** The events still to come (the brick hides an event after its last day), the next first. */
-export function useUpcomingEvents(limit?: () => number | undefined) {
-  const events = useGinko('events')
+export async function useUpcomingEvents(limit?: () => number | undefined) {
   const { when, status } = useEventText()
+  const events = await useGinko('events')
   return computed(() => events.value.items.slice(0, limit?.()).map((item) => ({
     key: item.id,
     id: item.id,
@@ -117,8 +117,8 @@ export function useUpcomingEvents(limit?: () => number | undefined) {
     // Date, time, price and "fully booked" in one line of tabular numbers above the title.
     meta: [when(item.data, 'short'), status(item.data)].filter(Boolean).join(' · '),
     // Where it takes place, so the list says as much as the home page's card.
-    text: item.data.location ?? undefined,
-    image: item.data.image ?? undefined,
+    text: item.data.location,
+    image: item.data.image,
   })))
 }
 
@@ -127,14 +127,14 @@ export function useUpcomingEvents(limit?: () => number | undefined) {
  * is true in app/app.config.ts; otherwise (the default) such an event has no place, since content/site.md is the
  * organiser's address, not necessarily the venue.
  */
-export function useEventVenue() {
-  const site = useGinko('site')
+export async function useEventVenue() {
   const { name } = useGinkoSite()
   // Only the sites that set `events` in app.config.ts have the key, so its type differs per template: narrow at run time.
   const config: unknown = useAppConfig().events
+  const site = await useGinko('site')
   const atTheBusiness = typeof config === 'object' && config !== null && 'atTheBusiness' in config && config.atTheBusiness === true
   return (e: EventFacts) => {
-    if (!atTheBusiness || e.location || safeHref(e.online ?? undefined)) return undefined
+    if (!atTheBusiness || e.location || safeHref(e.online)) return undefined
     const own = site.value.data
     return { name, address: { street: own.street ?? '', postalCode: own.postalCode, city: own.city ?? '' } }
   }
@@ -145,11 +145,11 @@ export function useEventVenue() {
  * when `events.atTheBusiness` is true and there is no online link; else none), price, booking link or
  * "sold out"; `description` is the page's Markdown tree, `sessions` the programme (each a `subEvent`). For pages that describe several events; one event page uses useEventJsonLd.
  */
-export function useEventLd() {
+export async function useEventLd() {
   const { url, timeZone } = useGinkoSite()
   const country: string = useRuntimeConfig().public.ginko.country
   const booking = useEventBooking()
-  const venue = useEventVenue()
+  const venue = await useEventVenue()
   const absolute = (path: string) => new URL(path, url).href
   return (e: EventFacts & { url: string }, extra: { description?: MarkdownTree | null, sessions?: SessionJsonLdInput[] } = {}) => {
     const location = e.location ? { name: e.location } : venue(e)
@@ -157,15 +157,15 @@ export function useEventLd() {
       title: e.title,
       url: absolute(e.url),
       when: e.when,
-      start: e.start ?? undefined,
-      end: e.end ?? undefined,
+      start: e.start,
+      end: e.end,
       timeZone,
       location,
-      online: safeHref(e.online ?? undefined),
+      online: safeHref(e.online),
       country: country || undefined,
       description: extra.description ?? undefined,
       image: e.image ? absolute(e.image.url) : undefined,
-      price: e.price ?? undefined,
+      price: e.price,
       booking: booking(e),
       soldOut: e.soldOut === true,
       sessions: extra.sessions,
@@ -177,7 +177,7 @@ export function useEventLd() {
  * schema.org Event for an event page (useEventLd), with the page's Markdown tree as `description` and, when a feature
  * gives them, its sessions as `subEvent`.
  */
-export function useEventJsonLd(event: () => EventFacts & { url: string }, description: () => MarkdownTree | null | undefined, sessions?: () => SessionJsonLdInput[] | undefined) {
-  const build = useEventLd()
+export async function useEventJsonLd(event: () => EventFacts & { url: string }, description: () => MarkdownTree | null | undefined, sessions?: () => SessionJsonLdInput[] | undefined) {
+  const build = await useEventLd()
   return computed(() => build(event(), { description: description(), sessions: sessions?.() }))
 }

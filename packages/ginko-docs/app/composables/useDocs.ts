@@ -4,14 +4,17 @@ import { navTabs } from '@lupinum/ginko/internal'
 import { docView } from '../../shared/docsCollections'
 import { enrichNav, type DocNode, type DocTab } from '../lib/docsNav'
 
-/** One docs collection: `brick` is its key, by default the current page's collection (useDocsBrick). */
-export function useDocs(brick: string = useDocsBrick()) {
+/** One docs collection: `brick` is its key, by default the current page's collection (useDocsBrick). Awaited. */
+export async function useDocs(brick: string = useDocsBrick()) {
   const key = brick as 'docs'
   const collection = useDocsCollections().find((c) => c.key === key)
   const names = collection?.names ?? { title: 'title', body: 'body' }
-  const items = useGinko(key)
   const tree = useGinkoNav([key])
   const chain = useGinkoBreadcrumbs([key])
+  // Every composable that needs the Nuxt context runs before the read is awaited: after it, the server has none.
+  const { localePath } = useI18n()
+  const labelOf = useDocsLabel()
+  const items = await useGinko(key)
 
   // Ginko's nodes carry title and path; badge, icon, section and tab live on the entry, read through the names of the
   // collection's model (rules: enrichNav).
@@ -42,12 +45,10 @@ export function useDocs(brick: string = useDocsBrick()) {
   const first = computed(() => nodes.value[0]?.path)
 
   /** Where the collection lives in this language (its line in `entries` of the site file), e.g. `/de/docs`. */
-  const { localePath } = useI18n()
   const mainBase = collection?.base ?? '/docs'
   const base = computed(() => localePath(mainBase))
 
   /** The collection's name for visitors (useDocsLabel). */
-  const labelOf = useDocsLabel()
   const label = computed(() => labelOf(collection))
 
   return { key, names, nodes, tabs, activeTab, sections, crumbs, first, base, mainBase, label }

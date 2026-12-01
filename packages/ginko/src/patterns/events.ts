@@ -73,13 +73,13 @@ export function events(opts: EventsOptions = {}) {
 /** A session's state: it takes place, it is fully booked, or it is cancelled. */
 export type SessionStatus = 'open' | 'soldOut' | 'cancelled'
 
-function sessionsBrick<S extends Field>(opts: BasicsOptions & { events?: string }, speakers: S) {
+function sessionsBrick<S extends Field, E extends string = 'events'>(opts: BasicsOptions & { events?: E }, speakers: S) {
   return collection({
     label: opts.label ?? both('Programmpunkte', 'Sessions'),
     listing: { title: 'title', detail: 'date' },
     untranslated: 'fallback',
     fields: {
-      event: f.ref(both('Veranstaltung', 'Event'), { to: opts.events ?? 'events' }),
+      event: f.ref(both('Veranstaltung', 'Event'), { to: (opts.events ?? 'events') as E }),
       date: f.date(both('Datum', 'Date')),
       from: f.time(both('Beginn', 'Starts at')),
       to: f.time(both('Ende', 'Ends at'), { after: 'from' }),
@@ -116,13 +116,14 @@ function sessionsBrick<S extends Field>(opts: BasicsOptions & { events?: string 
  * The bundle orders sessions by date only: a page that lists them (a programme, "now" and "next") sorts them with
  * `sessionsInOrder`.
  */
-export function sessions(opts: BasicsOptions & { events?: string; people: string }): ReturnType<typeof sessionsBrick<ReturnType<typeof speakerRefs>>>
-export function sessions(opts?: BasicsOptions & { events?: string; people?: undefined }): ReturnType<typeof sessionsBrick<ReturnType<typeof speakerText>>>
+// `E` and `P` keep the keys of the events and people bricks as literals, so a page reads the references as entries.
+export function sessions<E extends string = 'events', P extends string = string>(opts: BasicsOptions & { events?: E; people: P }): ReturnType<typeof sessionsBrick<ReturnType<typeof speakerRefs<P>>, E>>
+export function sessions<E extends string = 'events'>(opts?: BasicsOptions & { events?: E; people?: undefined }): ReturnType<typeof sessionsBrick<ReturnType<typeof speakerText>, E>>
 export function sessions(opts: BasicsOptions & { events?: string; people?: string } = {}) {
   return opts.people ? sessionsBrick(opts, speakerRefs(opts.people)) : sessionsBrick(opts, speakerText())
 }
 
-const speakerRefs = (people: string) => f.refs(both('Vortragende', 'Speakers'), { to: people, max: 10, optional: true })
+const speakerRefs = <P extends string>(people: P) => f.refs(both('Vortragende', 'Speakers'), { to: people, max: 10, optional: true })
 const speakerText = () => f.text(both('Vortragende', 'Speakers'), { max: 200, optional: true })
 
 /** Sessions by date, then start time, then title: the order of a programme. */

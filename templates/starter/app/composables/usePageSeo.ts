@@ -20,31 +20,38 @@ export interface PageSeoInput {
 /**
  * Title, description, share card and JSON-LD of a page (useGinkoSeo). The home page describes the organisation
  * (Organization, LocalBusiness or NGO from app.config.ts, with address and contact from content/site.md and the
- * country from ginko.config.ts); every other page is a WebPage with a BreadcrumbList from home to itself.
+ * country from ginko.config.ts); every other page is a WebPage with a BreadcrumbList from home to itself. Awaited:
+ * `await usePageSeo(() => ({ … }))`.
  */
-export function usePageSeo(input: () => PageSeoInput) {
-  const site = useGinko('site')
+export async function usePageSeo(input: () => PageSeoInput) {
   const config = useSiteAppConfig()
   const { name, url } = useGinkoSite()
   const route = useRoute()
   const path = useGinkoPath()
   const { t, language } = useI18n('site')
   const absolute = (p: string) => new URL(p, url).href
+  // useGinkoSeo (useHead) belongs to the page's setup, before any `await`: after one, a plain composable has no Nuxt
+  // context on the server, and a head entry made there would outlive the page. The `site` brick arrives with the read
+  // awaited at the end; the head follows it (the server renders the head after setup, so it has the organisation).
+  const reading = useGinko('site')
+  const site = shallowRef<Awaited<typeof reading>>()
   useGinkoSeo(() => {
     const page = input()
     const own = page.jsonLd ?? []
     if (page.home) {
-      const organization = siteJsonLd(site.value.data, {
+      const data = site.value?.value.data
+      const organization = data && siteJsonLd(data, {
         name,
         url,
         type: config.organization,
         logo: config.logo ? absolute(config.logo.src) : undefined,
         sameAs: config.socials.map((social) => social.url),
       })
-      return { title: page.title, description: page.description, image: page.image, noindex: page.noindex, jsonLd: [{ ...organization, ...page.organization }, ...own] }
+      return { title: page.title, description: page.description, image: page.image, noindex: page.noindex, jsonLd: organization ? [{ ...organization, ...page.organization }, ...own] : own }
     }
     const webPage = { '@context': 'https://schema.org', '@type': 'WebPage', name: page.title, url: absolute(route.path), description: page.description, inLanguage: language.value }
     const breadcrumbs = breadcrumbJsonLd([{ title: t('home'), path: path('home') }, { title: page.title ?? name, path: route.path }], url)
     return { title: page.title, description: page.description, image: page.image, noindex: page.noindex, jsonLd: [webPage, breadcrumbs, ...own] }
   })
+  site.value = await reading
 }

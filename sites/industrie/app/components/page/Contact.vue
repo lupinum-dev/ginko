@@ -3,8 +3,8 @@ import { companyName, telHref } from '../../utils/site'
 const { t } = useI18n()
 
 const { head } = useSite()
-const company = useGinko('company')
-const contacts = useGinko('contacts')
+const company = await useGinko('company')
+const contacts = await useGinko('contacts')
 head(() => t('contact'), 'contact')
 </script>
 

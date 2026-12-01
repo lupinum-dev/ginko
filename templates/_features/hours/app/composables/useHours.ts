@@ -15,8 +15,7 @@ const HOLIDAY_SETTINGS = ['sunday', 'closed', 'normal'] as const
  * `@lupinum/ginko/patterns`, with the site's country for public holidays. `now` is the time of the server's
  * render, carried to the browser, so both show the same state; HoursToday moves it on every minute.
  */
-export function useHours() {
-  const hours = useGinko('hours')
+export async function useHours() {
   const today = useGinkoToday()
   const locale = useGinkoLocale()
   const { timeZone } = useGinkoSite()
@@ -24,6 +23,7 @@ export function useHours() {
   const country: string = useRuntimeConfig().public.ginko.country
   const now = useState('hours:now', () => Date.now())
   const { firstDay } = useGinkoWeek()
+  const hours = await useGinko('hours')
 
   const data = computed<HoursData>(() => {
     const { week, closed, exceptions, holidays } = hours.value.data

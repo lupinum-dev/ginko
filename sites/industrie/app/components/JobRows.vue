@@ -2,21 +2,20 @@
 <script setup lang="ts">
 import { salaryText } from '../utils/site'
 
-const langOf = useGinkoLang()
 const { t, language } = useI18n()
 
 const props = defineProps<{ limit?: number }>()
 const { lang, labels } = useSite()
 const path = useGinkoPath()
-const jobs = useGinko('jobs')
-const company = useGinko('company')
+const jobs = await useGinko('jobs')
+const company = await useGinko('company')
 const items = computed(() => (props.limit ? jobs.value.items.slice(0, props.limit) : jobs.value.items))
 </script>
 
 <template>
   <ul v-if="items.length" class="jobs">
     <li v-for="j in items" :key="j.id" v-ginko="j" class="job" data-test="job">
-      <h3 :lang="langOf(j, 'title')"><NuxtLink :to="path('careers')">{{ j.data.title }}</NuxtLink></h3>
+      <h3 :lang="j.lang.title"><NuxtLink :to="path('careers')">{{ j.data.title }}</NuxtLink></h3>
       <p class="meta">{{ labels.kinds[j.data.kind] ?? j.data.kind }}<span class="sep" aria-hidden="true"> / </span>{{ j.data.location }}</p>
       <p class="salary mono">{{ salaryText(j.data, lang, language, { from: t('salaryFrom'), gross: t('gross') }) }}</p>
     </li>

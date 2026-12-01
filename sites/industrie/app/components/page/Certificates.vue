@@ -5,7 +5,7 @@ import { safeHref } from '@lupinum/ginko'
 const { t, format } = useI18n()
 
 const { lang, labels, today, head } = useSite()
-const certificates = useGinko('certificates')
+const certificates = await useGinko('certificates')
 head(() => t('certificates'), 'certificates')
 </script>
 

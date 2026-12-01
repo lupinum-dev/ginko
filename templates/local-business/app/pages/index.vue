@@ -6,17 +6,16 @@ import { Accessibility, ArrowRight, MapPin } from '@lucide/vue'
 // the phone hours right under the button, or email; no form), where the practice is, and a photo of it. Below: the
 // treatments with price and duration, the team, the address and access with the opening hours, and three questions.
 // A section whose list is empty is left out.
-const home = useGinko('home')
-const people = useGinko('people')
-const services = useGinko('services')
-const questions = useGinko('faq')
-const treatments = useServiceCards(() => 6)
-const { site, visit, address, maps } = useVisit()
-const { ctx, today } = useHours()
+const home = await useGinko('home')
+const people = await useGinko('people')
+const services = await useGinko('services')
+const questions = await useGinko('faq')
+const treatments = await useServiceCards(() => 6)
+const { site, visit, address, maps } = await useVisit()
+const { ctx, today } = await useHours()
 const { name } = useGinkoSite()
 const { t } = useI18n()
 const path = useGinkoPath()
-const langOf = useGinkoLang()
 
 const faqItems = computed(() => questions.value.items.slice(0, 3).map((item) => ({ id: item.id, question: item.data.question, answer: item.data.answer })))
 const link = 'inline-flex min-h-11 items-center gap-2 self-start font-medium text-primary underline-offset-4 hover:underline'
@@ -24,7 +23,7 @@ const link = 'inline-flex min-h-11 items-center gap-2 self-start font-medium tex
 // The practice for search engines: a Physiotherapy (a kind of LocalBusiness) with address and contact from
 // content/site.md and the opening hours of the same rule as the page, closures and public holidays included. For
 // another kind of business, change the type (schema.org: `HealthAndBeautyBusiness`, `Dentist`, `Store` …).
-usePageSeo(() => ({
+await usePageSeo(() => ({
   home: true,
   title: t('home.title'),
   description: home.value.data.lead,
@@ -92,7 +91,7 @@ usePageSeo(() => ({
           <a v-if="maps" :href="maps" rel="noopener" :class="link">
             <MapPin class="size-4 shrink-0" aria-hidden="true" />{{ t('visit.maps') }}
           </a>
-          <p v-if="visit.data.access" v-ginko="visit" class="flex gap-3 text-muted-foreground" :lang="langOf(visit, 'access')">
+          <p v-if="visit.data.access" v-ginko="visit" class="flex gap-3 text-muted-foreground" :lang="visit.lang.access">
             <Accessibility class="mt-1 size-4 shrink-0" aria-hidden="true" />{{ visit.data.access }}
           </p>
           <NuxtLink :to="path('contact')" :class="link">

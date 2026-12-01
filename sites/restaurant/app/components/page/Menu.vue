@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { formatMoney } from '@lupinum/ginko'
 
-const langOf = useGinkoLang()
-
 const { labels, lang, today } = useSite()
 const { t, format, language } = useI18n()
-const menu = useGinko('menu')
+const menu = await useGinko('menu')
 const in14Days = computed(() => new Date(Date.parse(`${today.value}T12:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10))
 /** "ab 1. November 19,50 €" when a new price starts within 14 days (the dish's `upcoming`, a dated change). */
 function nextPriceLine(item: (typeof menu.value.items)[number]) {
@@ -34,11 +32,11 @@ useSeoMeta({ title: () => `${t('menu')} | Gasthaus zur Linde` })
         <li v-for="item in g.items" :key="item.id" v-ginko="item" class="dish" :class="{ 'sold-out': item.soldOut }">
           <div class="line">
             <!-- The space keeps "heute aus" a word of its own for screen readers ("…vom Kalb heute aus"). -->
-            <h3><span :lang="langOf(item, 'name')">{{ item.data.name }}</span><template v-if="item.soldOut">{{ ' ' }}<span class="out" data-test="sold-out">{{ t('soldOutToday') }}</span></template></h3>
+            <h3><span :lang="item.lang.name">{{ item.data.name }}</span><template v-if="item.soldOut">{{ ' ' }}<span class="out" data-test="sold-out">{{ t('soldOutToday') }}</span></template></h3>
             <span v-if="item.data.price" class="price">{{ formatMoney(item.data.price, language) }}</span>
           </div>
           <p v-if="nextPriceLine(item)" class="next-price" data-test="next-price">{{ nextPriceLine(item) }}</p>
-          <p v-if="item.data.description" class="desc" :lang="langOf(item, 'description')">{{ item.data.description }}</p>
+          <p v-if="item.data.description" class="desc" :lang="item.lang.description">{{ item.data.description }}</p>
           <p class="meta">
             <span v-if="item.data.veg !== 'none'" class="veg">{{ labels.veg[item.data.veg] }}</span>
             <Allergens :codes="item.data.allergens ?? []" />

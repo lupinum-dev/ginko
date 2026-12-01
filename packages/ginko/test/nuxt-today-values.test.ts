@@ -12,15 +12,15 @@ const contract = JSON.parse(readFileSync(new URL('../../../contracts/restaurant/
 beforeEach(() => resetStates())
 
 // Wrong behaviour caught: a price that starts today is still announced to search engines as yesterday's price.
-test('the JSON-LD price of a dish is the price that holds today, from a bundle built the day before', () => {
+test('the JSON-LD price of a dish is the price that holds today, from a bundle built the day before', async () => {
   const [first] = contract.bricks.menu.items
   const dish = { ...first, data: { ...first.data, price: { amount: 1350, currency: 'EUR' } }, upcoming: [{ from: '2026-10-09', data: { price: { amount: 1500, currency: 'EUR' } } }] }
   useState(BUNDLE_STATE).value = { de: { ...contract, bricks: { ...contract.bricks, menu: { kind: 'collection', items: [dish] } } } }
-  const priceOn = (today: string) => {
+  const priceOn = async (today: string) => {
     useState(TODAY_STATE).value = today
-    const { items } = useGinko('menu').value as unknown as Menu
+    const { items } = (await useGinko('menu')).value as unknown as Menu
     const ld = restaurantJsonLd({ name: 'R', url: 'https://r.example', currency: 'EUR', today, hours: { hours: contract.bricks.hours }, menu: { sections: [{ name: 'S', items: items.map((i) => ({ name: i.data.name, price: i.data.price })) }] } })
     return ((ld.hasMenu as { hasMenuSection: { hasMenuItem: { offers: { price: string } }[] }[] }).hasMenuSection[0]!.hasMenuItem[0]!.offers.price)
   }
-  expect([priceOn('2026-10-08'), priceOn('2026-10-09')]).toEqual(['13.50', '15.00'])
+  expect([await priceOn('2026-10-08'), await priceOn('2026-10-09')]).toEqual(['13.50', '15.00'])
 })

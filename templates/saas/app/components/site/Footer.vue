@@ -12,8 +12,8 @@ import { safeHref } from '@lupinum/ginko'
 const status = Object.values(import.meta.glob<Component>('./FooterStatus.vue', { eager: true, import: 'default' }))[0]
 const config = useSiteAppConfig()
 const { name } = useGinkoSite()
-const site = useGinko('site')
-const legal = useGinko('legal')
+const site = await useGinko('site')
+const legal = await useGinko('legal')
 const locale = useGinkoLocale()
 const pages = useSiteLinks(() => [...config.nav, ...config.footer])
 const { t } = useI18n('site')

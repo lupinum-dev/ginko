@@ -6,11 +6,11 @@ import { ArrowRight } from '@lucide/vue'
 // out below it, for a visitor whose browser opens no mail app; then the first three projects of content/projects/ as
 // large photos, the latest journal entries, and a closing band with the same action and the email, phone and address
 // of content/site.md (SiteContact). A section whose list is empty is left out.
-const home = useGinko('home')
-const projects = useGinko('projects')
-const site = useGinko('site')
-const posts = useBlogPosts()
-const start = useStartProject()
+const home = await useGinko('home')
+const projects = await useGinko('projects')
+const site = await useGinko('site')
+const posts = await useBlogPosts()
+const start = await useStartProject()
 const path = useGinkoPath()
 const { t } = useI18n()
 const selected = computed(() => projects.value.items.slice(0, 3))
@@ -18,7 +18,7 @@ const latest = computed(() => posts.value.slice(0, 2))
 const email = computed(() => site.value.data.email)
 // The tab and search result say what the studio does and where; the share card keeps the sentence of the first screen
 // and the photo of the first project. Search engines learn that the studio is a ProfessionalService.
-usePageSeo(() => ({
+await usePageSeo(() => ({
   home: true,
   title: t('home.title'),
   description: home.value.data.lead,

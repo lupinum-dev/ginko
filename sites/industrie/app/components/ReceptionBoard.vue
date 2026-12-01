@@ -2,15 +2,14 @@
 <script setup lang="ts">
 import { telHref, todayState, type HoursItem } from '../utils/site'
 
-const langOf = useGinkoLang()
 const { t, format } = useI18n()
 
 const { lang, today } = useSite()
 // The name of a change ("Heute geschlossen" with a reason) is written once, in the site's main language; an exception's
 // reason is translated (its `field`).
 const { mainLocale } = useGinkoSite()
-const hours = useGinko('hours')
-const company = useGinko('company')
+const hours = await useGinko('hours')
+const company = await useGinko('company')
 
 const state = computed(() => todayState(hours.value as unknown as HoursItem, today.value, t('and')))
 </script>
@@ -25,7 +24,7 @@ const state = computed(() => todayState(hours.value as unknown as HoursItem, tod
       </p>
       <p v-else v-ginko="hours" class="status" data-test="status">
         <span class="label">{{ state.kind === 'weekend' ? t('weekend') : t('closedToday') }}</span>
-        <span v-if="state.kind === 'closed' && state.reason" class="reason" data-test="note" :lang="state.field ? langOf(hours, state.field) : mainLocale">{{ state.reason }}</span>
+        <span v-if="state.kind === 'closed' && state.reason" class="reason" data-test="note" :lang="state.field ? hours.lang[state.field] : mainLocale">{{ state.reason }}</span>
       </p>
     </div>
     <address v-ginko="company" class="address">

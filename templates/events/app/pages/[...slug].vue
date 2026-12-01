@@ -8,14 +8,14 @@ import { safeHref } from '@lupinum/ginko'
 // as `pages/get-involved`); without that file, nothing is added. A template may bring app/components/pages/Header.vue
 // (prop `id`): it replaces the page header and the photo; the page's action button then follows it.
 const route = useRoute()
-const page = useGinkoEntry('pages', () => route.params.slug)
+const page = await useGinkoEntry('pages', () => route.params.slug)
 const PagesHeader = Object.values(import.meta.glob<Component>('../components/pages/Header.vue', { eager: true, import: 'default' }))[0]
 const PagesTop = Object.values(import.meta.glob<Component>('../components/pages/Top.vue', { eager: true, import: 'default' }))[0]
 const action = computed(() => {
   const href = safeHref(page.value.data.actionUrl)
   return href && page.value.data.actionLabel ? { label: page.value.data.actionLabel, href } : undefined
 })
-usePageSeo(() => ({
+await usePageSeo(() => ({
   title: page.value.data.title,
   description: page.value.data.summary,
   image: page.value.data.image,

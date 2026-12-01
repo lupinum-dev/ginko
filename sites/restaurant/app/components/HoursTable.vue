@@ -2,11 +2,10 @@
 <script setup lang="ts">
 import { daysOf, hoursOn, spansOf, spansText, timesOf, todayState, upcomingClosures, upcomingWeeks, weekdayOf, type Closure, type DayHours, type Exception, type HolidayClosure } from '../utils/site'
 
-const langOf = useGinkoLang()
 
 const { lang, labels, today } = useSite()
 const { t, format } = useI18n()
-const { hours, data, item, ctx } = useHours()
+const { hours, data, item, ctx } = await useHours()
 // The name of a closure or a season is written once, in the site's main language.
 const { mainLocale } = useGinkoSite()
 
@@ -27,7 +26,7 @@ const ahead = computed<Array<Exception | Closure | HolidayClosure>>(() => [
 const todayKey = computed(() => weekdayOf(today.value))
 const isClosure = (e: Exception | Closure | HolidayClosure): e is Closure | HolidayClosure => 'closed' in e
 const reasonOf = (e: Exception | Closure | HolidayClosure) => ('holiday' in e ? e.holiday[lang.value] : e.reason)
-const reasonLang = (e: Exception | Closure | HolidayClosure) => ('holiday' in e ? lang.value : isClosure(e) ? mainLocale : langOf(hours.value, `exceptions.${e._id}.reason`))
+const reasonLang = (e: Exception | Closure | HolidayClosure) => ('holiday' in e ? lang.value : isClosure(e) ? mainLocale : hours.value.lang[`exceptions.${e._id}.reason`])
 const special = (e: Exception) => spansText(spansOf(e), t('and'))
 const dayMonth = { day: 'numeric', month: 'long' } as const
 // A season's dates wrap only after the dash, never inside a date ("1. November 2026–" / "31. März 2027" on a phone).

@@ -5,11 +5,11 @@ import { siteName, telHref } from '../../utils/site'
 const path = useGinkoPath()
 const { t } = useI18n()
 const { labels, today } = useSite()
-const gallery = useGinko('gallery')
-const contact = useGinko('contact')
-const { ctx: hoursCtx } = useHours()
-const menu = useGinko('menu')
-const seo = useGinko('seo')
+const gallery = await useGinko('gallery')
+const contact = await useGinko('contact')
+const { ctx: hoursCtx } = await useHours()
+const menu = await useGinko('menu')
+const seo = await useGinko('seo')
 const { url: siteUrl } = useGinkoSite()
 
 // Restaurant JSON-LD for search engines: hours from the same rule as the page, the dishes on the menu with today's prices.
@@ -72,7 +72,7 @@ useGinkoSeo(() => ({ title: seo.value.data.title, description: seo.value.data.de
         <h2 id="gallery-title">{{ t('gallery') }}</h2>
         <NuxtLink :to="path('gallery')">{{ t('allPhotos') }}</NuxtLink>
       </div>
-      <PhotoGrid :images="gallery.data.images.slice(0, 4)" :fallback="gallery.fallback" strip />
+      <PhotoGrid :images="gallery.data.images.slice(0, 4)" :lang="gallery.lang" strip />
     </section>
 
     <section class="wrap section visit" aria-labelledby="hours-title">

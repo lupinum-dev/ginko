@@ -6,10 +6,10 @@ import schema from '#ginko/schema'
 import { defineOgImage, ogTemplate } from '#ginko/og'
 import { useSchemaOrg } from '#ginko/schema-org'
 import {
-  applyDefaults, breadcrumbs, factText, navTree, neighbors, periodEntries, shownBundle, organizationLd, ORGANIZATION_TYPES, query, seoHead, todayIn, weekInfo, websiteLd, withCountry, withAbsoluteImages,
-  type Brick, type BrickValue, type Bundle, type BundleItem, type Locale, type NavNode, type Query, type QueryResult, type SeoImage, type SiteInput, type WeekInfo,
+  applyDefaults, breadcrumbs, factText, navTree, neighbors, pageEntry, pageSingle, periodEntries, shownBundle, organizationLd, ORGANIZATION_TYPES, query, seoHead, todayIn, weekInfo, websiteLd, withCountry, withAbsoluteImages,
+  type Brick, type BrickValue, type Bundle, type BundleItem, type Locale, type NavNode, type PageEntry, type Query, type QueryResult, type SeoImage, type SiteInput, type WeekInfo,
 } from '../../internal.ts'
-import { withUrl, type GinkoPublicConfig } from './shared.ts'
+import type { GinkoPublicConfig } from './shared.ts'
 
 /** Filled by the generated types/ginko.d.ts with the site's own config. */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -19,10 +19,16 @@ type Bricks = Site['bricks']
 type BrickKey = keyof Bricks & string
 type CollectionKey = { [K in BrickKey]: Bricks[K] extends { kind: 'collection' } ? K : never }[BrickKey]
 
+/** An entry as a reference to it reads: one level deep, so its own references stay ids. */
+type GinkoTarget<K extends CollectionKey> = BrickValue<Bricks[K]> extends { items: (infer I)[] } ? I : never
+type Targets = { [K in CollectionKey]: GinkoTarget<K> }
+/** What `useGinko(brick)` gives: references read as the entries they point to (`Targets`). */
+type GinkoValue<K extends BrickKey> = BrickValue<Bricks[K], Targets>
+
 /** One entry of a collection, for component props: `defineProps<{ dish: GinkoItem<'menu'> }>()`. Auto-imported. */
-export type GinkoItem<K extends CollectionKey> = BrickValue<Bricks[K]> extends { items: (infer I)[] } ? I : never
-/** The `data` of one entry of a collection: what `useGinkoQuery` filters and sorts by. */
-type GinkoData<K extends CollectionKey> = GinkoItem<K> extends { data: infer D } ? D : never
+export type GinkoItem<K extends CollectionKey> = GinkoValue<K> extends { items: (infer I)[] } ? I : never
+/** The `data` of one entry as the bundle holds it (references as ids): what `useGinkoQuery` filters and sorts by. */
+type GinkoData<K extends CollectionKey> = GinkoTarget<K> extends { data: infer D } ? D : never
 
 export const BUNDLE_STATE = 'ginko:bundle'
 /** Set by the preview page on mount: the session and locale it accepts bundles for (SPEC 8 "Vorschau"). */
@@ -132,34 +138,45 @@ export function useGinkoWeek(): WeekInfo {
 }
 
 /**
- * The content of one brick: `{ id, data, fallback }` for a single (`id` is its brick key, so `v-ginko` can mark it),
- * `{ items }` for a collection.
+ * The content of one brick, as a page reads it (SPEC 5.8): `{ id, data, lang }` for a single (`id` is its brick key, so
+ * `v-ginko` can mark it), `{ items }` for a collection, each item `{ id, data, lang, url?, urls?, upcoming?, holding?,
+ * updatedAt? }`. A reference is the entry it points to, one level deep, absent (or left out of a list) when that entry
+ * is not shown; `lang` names the texts shown in the main language (`:lang="item.lang.note"`).
  * Collections contain only the entries shown today (`showUntil`), in order. A collection with `repeats` also has
  * `current` and `next`: the entry of the running period and of the one after it, by the site's today, so an open tab
  * turns at midnight.
+ *
+ * Awaited: `const menu = await useGinko('menu')`. Nothing is loaded yet behind the call (the bundle is in the state); the
+ * promise lets Ginko load by brick later without a second change to the pages. All Nuxt context is read before the
+ * promise is made, so a composable that reads twice starts both reads and awaits them together (`Promise.all`).
  */
-export function useGinko<K extends BrickKey>(brick: K): ComputedRef<BrickValue<Bricks[K]>> {
-  const bundle = useVisibleBundle()
+export async function useGinko<K extends BrickKey>(brick: K): Promise<ComputedRef<GinkoValue<K>>> {
+  return ginkoValue(brick)
+}
+
+/** `useGinko` without the promise, for the readers here; reads the Nuxt context at the call. */
+function ginkoValue<K extends BrickKey>(brick: K): ComputedRef<GinkoValue<K>> {
+  const page = usePageEntries()
   const today = useGinkoToday()
   return computed(() => {
-    const value = bundle.value.bricks[brick]
+    const { bundle, entry, single } = page.value
+    const value = bundle.bricks[brick]
     const def = schema.bricks[brick] as Brick | undefined
     if (value?.kind === 'collection' && def?.kind === 'collection') {
-      const items = def.route ? withUrl(value.items, bundle.value.locale, bundle.value.mainLocale) : value.items
+      const items = value.items.map((item) => entry(item, brick))
       const periods = def.repeats ? periodEntries(def.repeats, schema.week, today.value, items) : {}
-      return { items, ...periods } as BrickValue<Bricks[K]>
+      return { items, ...periods } as unknown as GinkoValue<K>
     }
     // The bundle is checked against this schema on load (bundleFits), so its brick has this shape.
-    return (value?.kind === 'single' ? { ...value, id: brick } : value) as unknown as BrickValue<Bricks[K]>
+    return (value?.kind === 'single' ? single(value, brick) : value) as unknown as GinkoValue<K>
   })
 }
 
 /**
  * The bundle brought up to the reader's day (`shownBundle`): only the entries shown today (`showUntil`), in every
  * collection, and the values of today in a brick with a `timeline`. A page from a cache is right after midnight
- * (D111), and the targets of an `include` are filtered too, so a reference to an entry
- * that ended is not resolved (the id stays), as for a target that does not exist. The server routes apply the same rule
- * (`loadServerBundles`).
+ * (D111), and references are resolved in it, so a reference to an entry that ended reads as absent, as one to an entry
+ * that does not exist. The server routes apply the same rule (`loadServerBundles`).
  */
 function useVisibleBundle(): ComputedRef<Bundle> {
   const bundle = useGinkoBundle()
@@ -167,32 +184,41 @@ function useVisibleBundle(): ComputedRef<Bundle> {
   return computed(() => shownBundle(bundle.value, schema, today.value))
 }
 
-/** Items of a core result get the `url` of the bundle's locale when the brick has a route (`withUrl`). */
-function withRouteUrl(brick: string, items: BundleItem[], bundle: Bundle): BundleItem[] {
-  const def = schema.bricks[brick] as Brick | undefined
-  return def?.kind === 'collection' && def.route ? withUrl(items, bundle.locale, bundle.mainLocale) : items
+/** The visible bundle and the page pass over it (`pageEntry`): references, `lang` with the main language's tag, `url`. */
+function usePageEntries() {
+  const bundle = useVisibleBundle()
+  const { mainLocale, languages } = useRuntimeConfig().public.ginko as GinkoPublicConfig
+  const tag = languages[mainLocale] ?? mainLocale
+  return computed(() => {
+    const ctx = { bundle: bundle.value, schema, tag }
+    return {
+      bundle: bundle.value,
+      entry: (item: BundleItem, brick: string) => pageEntry(item, brick, ctx),
+      single: (value: Parameters<typeof pageSingle>[0], brick: string) => pageSingle(value, brick, ctx),
+    }
+  })
 }
 
 /**
  * Query a collection (SPEC 2.1 / core `query`): where, order, limit, page, facets. It runs over the visible
- * entries in the client state, so a hidden entry is neither in `items` nor in `total`. `q` may be a ref or
- * getter (a page number from the route), and the result follows it.
+ * entries in the client state, so a hidden entry is neither in `items` nor in `total`; `where` compares a reference by
+ * the target's id. `q` may be a ref or getter (a page number from the route), and the result follows it.
  */
-export function useGinkoQuery<K extends CollectionKey>(brick: K, q: MaybeRefOrGetter<Query<GinkoData<K>>> = {}): ComputedRef<Omit<QueryResult, 'items'> & { items: GinkoItem<K>[] }> {
-  const bundle = useVisibleBundle()
+export async function useGinkoQuery<K extends CollectionKey>(brick: K, q: MaybeRefOrGetter<Query<GinkoData<K>>> = {}): Promise<ComputedRef<Omit<QueryResult, 'items'> & { items: GinkoItem<K>[] }>> {
+  const page = usePageEntries()
   return computed(() => {
-    const result = query(bundle.value, brick, toValue(q) as Query, schema)
-    // The core returns bundle items; their typed shape is the brick's GinkoItem (same cast as useGinko).
-    return { ...result, items: withRouteUrl(brick, result.items, bundle.value) } as never
+    const result = query(page.value.bundle, brick, toValue(q) as Query, schema)
+    // The core returns bundle items; the page pass gives the brick's GinkoItem (same cast as useGinko).
+    return { ...result, items: result.items.map((item) => page.value.entry(item, brick)) } as never
   })
 }
 
 /** The entries before and after `id` among the visible ones, in `options.order` (the `Query` order) or bundle order. */
-export function useGinkoNeighbors<K extends CollectionKey>(brick: K, id: MaybeRefOrGetter<string>, options: Pick<Query<GinkoData<K>>, 'order'> = {}): ComputedRef<{ prev?: GinkoItem<K>; next?: GinkoItem<K> }> {
-  const bundle = useVisibleBundle()
+export async function useGinkoNeighbors<K extends CollectionKey>(brick: K, id: MaybeRefOrGetter<string>, options: Pick<Query<GinkoData<K>>, 'order'> = {}): Promise<ComputedRef<{ prev?: GinkoItem<K>; next?: GinkoItem<K> }>> {
+  const page = usePageEntries()
   return computed(() => {
-    const { prev, next } = neighbors(bundle.value, brick, toValue(id), options.order as Query['order'])
-    const one = (item?: BundleItem) => item && withRouteUrl(brick, [item], bundle.value)[0]
+    const { prev, next } = neighbors(page.value.bundle, brick, toValue(id), options.order as Query['order'])
+    const one = (item?: BundleItem) => item && page.value.entry(item, brick)
     return { prev: one(prev), next: one(next) } as never
   })
 }
@@ -212,32 +238,21 @@ export function useGinkoBreadcrumbs(bricks: MaybeRefOrGetter<CollectionKey[]>): 
 }
 
 /**
- * `lang` for a field the bundle filled from the main language (SPEC 6 `fallback`), else undefined:
- * `const langOf = useGinkoLang()`, then `:lang="langOf(item, 'note')"`. `path` is the field name, or
- * `list.<_id>.field` inside a list. The value is the language tag of the main locale from `languages` in
- * ginko.config (`de-AT`), the form `lang` attributes need; the bare code (`de`) when the site sets no tag for it.
+ * The visible entry whose slug in the current locale is `slug`, as `useGinko` gives it; otherwise a real 404 (SPEC 8).
+ * An entry without a page in this locale (untranslated) is a 404 too, also when a list links it to its main-language
+ * page. `slug` may be a getter such as `() => route.params.slug`, so a reused page follows client navigation; an array
+ * (catch-all route) is joined with `/`. The 404 is thrown on every read of the value while no entry matches, not at the
+ * call. Awaited, like `useGinko`.
  */
-export function useGinkoLang(): (item: { fallback?: readonly string[] }, path: string) => string | undefined {
-  const { mainLocale } = useRuntimeConfig().public.ginko as GinkoPublicConfig
-  const tag = useI18n().locales.find((l) => l.code === mainLocale)?.language ?? mainLocale
-  return (item, path) => (item.fallback?.includes(path) ? tag : undefined)
-}
-
-/**
- * The visible entry whose slug in the current locale is `slug`; otherwise a real 404 (SPEC 8). An entry without a
- * page in this locale (untranslated) is a 404 too, also when a list links it to its main-language page. `slug` may be a
- * getter such as `() => route.params.slug`, so a reused page follows client navigation; an array (catch-all
- * route) is joined with `/`. The 404 is thrown on every read of the value while no entry matches, not at the call.
- */
-export function useGinkoEntry<K extends CollectionKey>(brick: K, slug: MaybeRefOrGetter<string | string[] | undefined>): Readonly<Ref<GinkoItem<K>>> {
-  const items = useGinko(brick)
+export async function useGinkoEntry<K extends CollectionKey>(brick: K, slug: MaybeRefOrGetter<string | string[] | undefined>): Promise<Readonly<Ref<GinkoItem<K>>>> {
+  const items = ginkoValue(brick)
   const locale = useGinkoLocale()
   const entry = computed(() => {
     const def = schema.bricks[brick]!
     const route = def.kind === 'collection' ? def.route?.[locale.value] : undefined
     const value = toValue(slug)
     const path = value === undefined ? undefined : route?.replace('[slug]', Array.isArray(value) ? value.join('/') : value)
-    return (items.value as { items: BundleItem[] }).items.find((i) => path && i.urls?.[locale.value] === path)
+    return (items.value as unknown as { items: PageEntry[] }).items.find((i) => path && i.urls?.[locale.value] === path)
   })
   // A getter ref, not a computed that throws: such a computed throws only on the first read after a change and then
   // returns its last value. When other code reads the entry before the template (such as the useAsyncData key of

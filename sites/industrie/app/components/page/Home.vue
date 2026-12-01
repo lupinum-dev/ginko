@@ -4,9 +4,9 @@ const { t, format } = useI18n()
 
 const { lang, today, head } = useSite()
 const path = useGinkoPath()
-const products = useGinko('products')
-const jobs = useGinko('jobs')
-const certificates = useGinko('certificates')
+const products = await useGinko('products')
+const jobs = await useGinko('jobs')
+const certificates = await useGinko('certificates')
 head(() => t('home'), 'home')
 
 // The first certificate that is still valid; an expired one must not be shown as "valid until".

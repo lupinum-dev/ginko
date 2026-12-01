@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { safeHref } from '@lupinum/ginko'
 
-const langOf = useGinkoLang()
 
 const { t } = useI18n()
-const notices = useGinko('notices')
+const notices = await useGinko('notices')
 </script>
 
 <template>
   <div v-if="notices.items.length" class="notices">
     <p v-for="item in notices.items" :key="item.id" v-ginko="item" class="wrap notice">
-      <span :lang="langOf(item, 'text')">{{ item.data.text }}</span>
+      <span :lang="item.lang.text">{{ item.data.text }}</span>
       <a v-if="safeHref(item.data.link)" :href="safeHref(item.data.link)" rel="noopener">{{ t('more') }}</a>
     </p>
   </div>

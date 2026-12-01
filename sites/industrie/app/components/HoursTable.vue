@@ -2,11 +2,10 @@
 <script setup lang="ts">
 import { exceptionsAhead, timesOf, weekdayKeys, weekdayOf, type Exception } from '../utils/site'
 
-const langOf = useGinkoLang()
 const { t, format } = useI18n()
 
 const { lang, labels, today } = useSite()
-const hours = useGinko('hours')
+const hours = await useGinko('hours')
 // Monday first, as the site's week starts.
 const week = computed(() => weekdayKeys.map((day) => ({ day, ...hours.value.data.week[day] })))
 const ahead = computed(() => exceptionsAhead(hours.value.data as unknown as { exceptions: Exception[] }, today.value, 60))
@@ -29,7 +28,7 @@ const todayKey = computed(() => weekdayOf(today.value))
       <ul>
         <li v-for="e in ahead" :key="e._id">
           <span class="mono">{{ format.range(e.when.from, e.when.to) }}</span>
-          <span><span v-if="e.reason" :lang="langOf(hours, e.field)">{{ e.reason }}</span><template v-if="e.closed">{{ e.reason ? ', ' : '' }}{{ t('closed') }}</template></span>
+          <span><span v-if="e.reason" :lang="hours.lang[e.field]">{{ e.reason }}</span><template v-if="e.closed">{{ e.reason ? ', ' : '' }}{{ t('closed') }}</template></span>
         </li>
       </ul>
     </div>

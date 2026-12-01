@@ -11,14 +11,14 @@ const Body = Object.values(import.meta.glob<Component>('../../components/project
 type ProjectJsonLd = () => (project: GinkoItem<'projects'>) => Record<string, unknown>
 const projectJsonLd = Object.values(import.meta.glob<ProjectJsonLd>('../../composables/useProjectJsonLd.ts', { eager: true, import: 'useProjectJsonLd' }))[0]?.()
 const route = useRoute()
-const project = useGinkoEntry('projects', () => route.params.slug)
+const project = await useGinkoEntry('projects', () => route.params.slug)
 const { t, format } = useI18n('projects')
 const campaign = computed(() => projectCampaign(project.value.data))
 const action = computed(() => {
   const href = safeHref(campaign.value.actionUrl)
   return href && campaign.value.actionLabel ? { label: campaign.value.actionLabel, href } : undefined
 })
-usePageSeo(() => ({
+await usePageSeo(() => ({
   title: project.value.data.title,
   description: project.value.data.summary,
   image: project.value.data.image,

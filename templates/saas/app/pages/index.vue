@@ -6,15 +6,15 @@ import { ArrowRight } from '@lucide/vue'
 // the product. Then the main features, the latest changes, the customers (logos and one quote) with the facts about
 // security and data, and the closing band with the free trial (app/components/site/PageCta.vue). A section whose
 // list is empty is left out.
-const home = useGinko('home')
-const logos = useGinko('logos')
-const quotes = useGinko('quotes')
+const home = await useGinko('home')
+const logos = await useGinko('logos')
+const quotes = await useGinko('quotes')
 const releases = await useLatestReleases(3)
 const security = useSiteLinks(() => [{ entry: 'pages/security' }])
 const path = useGinkoPath()
 const { t } = useI18n()
 const { name } = useGinkoSite()
-const from = useLowestPrice()
+const from = await useLowestPrice()
 const vat = usePricingVat()
 // One string: the lowest price and the VAT note (when a plan has a price), then the trial note.
 const heroNote = computed(() => [from.value && t('home.from', { price: from.value }), from.value && vat.value, t('home.trialNote')].filter(Boolean).join(' '))
@@ -23,7 +23,7 @@ const quote = computed(() => quotes.value.items[0])
 const features = computed(() => home.value.data.features.map((item) => ({ title: item.title, text: item.text })))
 const facts = computed(() => home.value.data.facts.map((item) => ({ title: item.title, text: item.text })))
 // The tab and search result say what the product is; the share card keeps the sentence of the first screen.
-usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.data.lead, image: home.value.data.image }))
+await usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.data.lead, image: home.value.data.image }))
 </script>
 
 <template>

@@ -4,14 +4,13 @@
 import { formatMoney, startOfWeek } from '@lupinum/ginko'
 import { noticesOn, spansText, todayState, upcomingClosures, weekdayOf } from '../utils/site'
 
-const langOf = useGinkoLang()
 
 const { lang, today } = useSite()
 const path = useGinkoPath()
 const { t, format, language } = useI18n()
-const notices = useGinko('notices')
-const { week: lunch } = useLunchWeek()
-const { hours, data: h, ctx } = useHours()
+const notices = await useGinko('notices')
+const { week: lunch } = await useLunchWeek()
+const { hours, data: h, ctx } = await useHours()
 // The name of a closure is written once, in the site's main language.
 const { mainLocale } = useGinkoSite()
 
@@ -33,7 +32,7 @@ const dish = computed(() => {
     <p v-if="state.kind === 'open'" v-ginko="hours" class="status" data-test="status">
       <span class="status-label">{{ t('openToday') }}</span>
       <span class="status-times">{{ spansText(state.times, t('and')) }}</span>
-      <span v-if="state.reason" class="status-reason" :lang="state.field ? langOf(hours, state.field) : undefined">{{ state.reason }}</span>
+      <span v-if="state.reason" class="status-reason" :lang="state.field ? hours.lang[state.field] : undefined">{{ state.reason }}</span>
     </p>
     <p v-else v-ginko="hours" class="status" data-test="status">
       <span class="status-label">{{ state.kind === 'restDay' ? t('restDay') : t('closedToday') }}</span>
@@ -42,13 +41,13 @@ const dish = computed(() => {
     </p>
 
     <ul v-if="shown.length" class="notices">
-      <li v-for="n in shown" :key="n.id" v-ginko="n" data-test="notice" :lang="langOf(n, 'text')">{{ n.data.text }}</li>
+      <li v-for="n in shown" :key="n.id" v-ginko="n" data-test="notice" :lang="n.lang.text">{{ n.data.text }}</li>
     </ul>
 
     <div v-if="dish && lunch" v-ginko="lunch" class="lunch">
       <h3>{{ t('lunchToday') }}</h3>
       <p class="dish">
-        <span :lang="langOf(lunch, `days.${weekdayOf(today)}.dish`)">{{ dish.dish }}</span>
+        <span :lang="lunch.lang[`days.${weekdayOf(today)}.dish`]">{{ dish.dish }}</span>
         <span v-if="dish.price" class="price">{{ formatMoney(dish.price, language) }}</span>
       </p>
       <Allergens :codes="dish.allergens" class="on-dark" />

@@ -3,14 +3,13 @@ import { formatMoney, safeHref } from '@lupinum/ginko'
 import { eventJsonLd } from '@lupinum/ginko-preset-gastro'
 import { siteName } from '../../utils/site'
 
-const langOf = useGinkoLang()
 
 const props = defineProps<{ slug: string }>()
 const path = useGinkoPath()
 const { t, language } = useI18n()
 const eventWhen = useEventWhen()
-const event = useGinkoEntry('events', () => props.slug)
-const contact = useGinko('contact')
+const event = await useGinkoEntry('events', () => props.slug)
+const contact = await useGinko('contact')
 const { url: siteUrl, timeZone } = useGinkoSite()
 // In page state the description is `{ ref }`; the same text <GinkoMarkdown> shows below, loaded once.
 const description = await useGinkoMarkdown(() => event.value.data.description)
@@ -39,14 +38,14 @@ useGinkoSeo(() => ({ title: event.value.data.title, image: event.value.data.imag
 <template>
   <article v-ginko="event" class="wrap event">
     <NuxtLink :to="path('events')" class="back">{{ t('allEvents') }}</NuxtLink>
-    <h1 class="page-title" :lang="langOf(event, 'title')">{{ event.data.title }}</h1>
+    <h1 class="page-title" :lang="event.lang.title">{{ event.data.title }}</h1>
     <p class="facts">
       <span class="when">{{ eventWhen(event.data.when, event.data.start) }}</span>
       <span v-if="event.data.price" class="price">{{ t('price') }}: {{ formatMoney(event.data.price, language) }}</span>
       <span v-if="event.data.soldOut" class="booked" data-test="fully-booked">{{ t('fullyBooked') }}</span>
     </p>
-    <GinkoImage v-if="safeHref(event.data.image?.url)" class="image" :image="event.data.image" eager sizes="(min-width: 76rem) 72rem, 100vw" :lang="langOf(event, 'image.alt')" />
-    <GinkoMarkdown :value="event.data.description" class="prose" :lang="langOf(event, 'description')" />
+    <GinkoImage v-if="safeHref(event.data.image?.url)" class="image" :image="event.data.image" eager sizes="(min-width: 76rem) 72rem, 100vw" :lang="event.lang['image.alt']" />
+    <GinkoMarkdown :value="event.data.description" class="prose" :lang="event.lang.description" />
     <a v-if="!event.data.soldOut && safeHref(event.data.booking)" class="button book" :href="safeHref(event.data.booking)" rel="noopener">{{ t('book') }}</a>
   </article>
 </template>

@@ -4,11 +4,11 @@ import { personJsonLd } from '@lupinum/ginko/patterns'
 
 // Everyone who speaks (content/people/), in the owner's order, each linked to their page with their sessions. The
 // address per language comes from `pages.speakers` in ginko.config.ts.
-const people = useGinko('people')
+const people = await useGinko('people')
 const { url } = useGinkoSite()
 const { t } = useI18n('sessions')
 const absolute = (path: string) => new URL(path, url).href
-usePageSeo(() => ({
+await usePageSeo(() => ({
   title: t('speakers.title'),
   description: t('speakers.lead'),
   jsonLd: people.value.items.map((person) => personJsonLd({

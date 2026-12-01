@@ -1196,7 +1196,7 @@ function checkField(path: string, field: Field, siblings: Fields, topLevel: bool
       break
     case 'ref': {
       const target = Object.hasOwn(schema.bricks, field.to) ? schema.bricks[field.to] : undefined
-      if (target?.kind !== 'collection') problems.push(`${path}: to must name a collection (“${field.to}” does not exist).`)
+      if (target?.kind !== 'collection') problems.push(`${path}: to must name a collection (“${field.to}” ${target ? 'is a single' : 'does not exist'}).`)
       if (field.max !== undefined && !field.multiple) problems.push(`${path}: max needs multiple.`)
       if (field.max !== undefined && !(Number.isInteger(field.max) && field.max > 0)) problems.push(`${path}: max must be greater than 0.`)
       break

@@ -307,7 +307,7 @@ for the page and a `bar` slot for controls in the phone bar. A help center's sta
 ```vue
 <!-- app/pages/help/index.vue; the docs live at /help (entries: { docs: '/help/[slug]' }) -->
 <script setup lang="ts">
-const docs = useGinko('docs')
+const docs = await useGinko('docs')
 </script>
 
 <template>

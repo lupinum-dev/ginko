@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One line for the visitor whose pump has stopped, under the home page's actions: the service number to call and when
 // it answers (content/serviceLine.md).
-const line = useServiceLine()
+const line = await useServiceLine()
 const { t } = useI18n()
 </script>
 

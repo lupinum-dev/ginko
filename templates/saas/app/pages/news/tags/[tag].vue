@@ -10,8 +10,8 @@ definePageMeta({
   i18nAlternates: (to, { locale }) => ({ [locale]: to.path }),
 })
 const route = useRoute()
-const posts = useBlogPosts()
-const tags = useBlogTags()
+const posts = await useBlogPosts()
+const tags = await useBlogTags()
 const path = useGinkoPath()
 const { t } = useI18n('blog')
 const slug = computed(() => String(route.params.tag))
@@ -23,7 +23,7 @@ const tag = toRef(() => {
 })
 const tagged = computed(() => posts.value.filter((post) => post.tags.some((name) => tagSlug(name) === tag.value.slug)))
 const title = computed(() => t('tagged', { tag: tag.value.name }))
-usePageSeo(() => ({ title: title.value, description: t('count', { count: tag.value.count }) }))
+await usePageSeo(() => ({ title: title.value, description: t('count', { count: tag.value.count }) }))
 </script>
 
 <template>
