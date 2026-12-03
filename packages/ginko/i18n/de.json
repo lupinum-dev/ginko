@@ -264,10 +264,19 @@
       "keepSlug": "Adressfeld so lassen, wie es ist.",
       "nameOnce": "Jeden Pfad einmal nennen, in einer Migrationsdatei.",
       "removeExisting": "Ein Feld, eine Zeile oder eine Spalte entfernen, die es in Produktion gibt.",
-      "rowOrColumn": "Beide behalten, oder das ganze Feld entfernen und mit verschieden benannten Zeilen und Spalten neu anlegen."
+      "rowOrColumn": "Beide behalten, oder das ganze Feld entfernen und mit verschieden benannten Zeilen und Spalten neu anlegen.",
+      "rowsByMigration": "Das Feld als Liste behalten, oder die Werte mit einer Migrationsdatei in ein neues Zeilen-Feld übertragen.",
+      "addRole": "Eine Rolle mit genau diesen Aufgaben in `studio.roles` anlegen und noch einmal veröffentlichen.",
+      "oneRole": "Nur eine Rolle mit diesen Aufgaben in `studio.roles` lassen, oder die Rollen unterscheiden, und noch einmal veröffentlichen.",
+      "publishHeld": "Diese Änderungen im Studio veröffentlichen oder verwerfen und die Anfragen entscheiden, dann noch einmal veröffentlichen."
     },
     "factInUse": "Die Angabe „{fact}“ fehlt in `facts`, steht aber noch in {count, plural, one {einem Text} other {# Texten}}: {texts}.",
-    "roleInUse": "Die Rolle „{role}“ fehlt in `studio.roles`, ist aber noch {count, plural, one {einer Person oder Einladung} other {# Personen und Einladungen}} zugeteilt."
+    "roleInUse": "Die Rolle „{role}“ fehlt in `studio.roles`, ist aber noch {count, plural, one {einer Person oder Einladung} other {# Personen und Einladungen}} zugeteilt.",
+    "upgradeRowsShape": "„{at}“ wird zu Zeilen ({rows}), aber die gespeicherte Liste hat keine Auswahl-Spalte, die jede Zeile einmal nennt.",
+    "upgradeRowsValue": "„{at}“ wird zu Zeilen ({rows}), aber {count, plural, one {ein Eintrag hat} other {# Einträge haben}} nicht genau eine Zeile je Tag.",
+    "upgradeRoleNone": "{who}: Keine Rolle in `studio.roles` hat genau die Aufgaben dieser Person (allein: {alone}; mit Ja: {withYes}){keys, plural, =0 {} one {, auch für ihren Assistenten-Schlüssel} other {, auch für ihre # Assistenten-Schlüssel}}{goneCount, plural, =0 {} other {. Keine Aufgabe mehr: {gone}}}.",
+    "upgradeRoleSeveral": "{who}: Mehrere Rollen in `studio.roles` haben genau die Aufgaben dieser Person ({roles}; allein: {alone}; mit Ja: {withYes}){keys, plural, =0 {} one {, auch für ihren Assistenten-Schlüssel} other {, auch für ihre # Assistenten-Schlüssel}}{goneCount, plural, =0 {} other {. Keine Aufgabe mehr: {gone}}}.",
+    "upgradeRowsHeld": "„{at}“ wird zu Zeilen, aber {count, plural, one {eine unveröffentlichte Änderung oder offene Anfrage hält} other {# unveröffentlichte Änderungen oder offene Anfragen halten}} noch die alte Liste."
   },
   "preview": {
     "notFound": "Diese Seite gibt es nicht.",

@@ -279,7 +279,8 @@
     "taskSetFixed": "This task sets this value. It cannot be changed here.",
     "liveTakesDay": "Changes to an entry that is online start on a day, not at a time.",
     "draftTakesTime": "A draft goes online at a time, not from a day.",
-    "datedNotFound": "This planned change no longer exists."
+    "datedNotFound": "This planned change no longer exists.",
+    "upgradeTooLarge": "The upgrade to this version writes {count} documents, more than one release can write ({limit}). Empty the trash and remove old entries in the Studio, then release again."
   },
   "history": {
     "changedSingle": "{label}: {fields} changed",

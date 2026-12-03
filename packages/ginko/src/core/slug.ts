@@ -82,16 +82,18 @@ export function nameBase(brickKey: string, brick: CollectionBrick, data: Readonl
 /**
  * The names of stored entries of one brick, in the order given, as the upgrade and a corpus give them: a brick with an
  * address field takes each entry's main-language slug, any other the text of `listing.title`; a later entry with the
- * same name gets `-2`, `-3`. `taken` names a name some other entry already holds.
+ * same name gets `-2`, `-3`. `taken` names a name some other entry already holds; `numbered` hears the index of each
+ * row whose name got such a number.
  */
-export function namesOf(brickKey: string, brick: CollectionBrick, main: string, rows: readonly Readonly<Record<string, Json>>[], taken: (name: string) => boolean = () => false): string[] {
+export function namesOf(brickKey: string, brick: CollectionBrick, main: string, rows: readonly Readonly<Record<string, Json>>[], taken: (name: string) => boolean = () => false, numbered?: (index: number) => void): string[] {
   const slugKey = slugKeyOf(brick)
   const given = new Set<string>()
-  return rows.map((data) => {
+  return rows.map((data, index) => {
     const slug = slugKey ? textIn(data[slugKey], main) : ''
     const base = isEntryName(slug) ? slug : nameBase(brickKey, brick, data, main)
     let n = 1
     while (given.has(numberedName(base, n)) || taken(numberedName(base, n))) n++
+    if (n > 1) numbered?.(index)
     const name = numberedName(base, n)
     given.add(name)
     return name

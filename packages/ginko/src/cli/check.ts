@@ -148,6 +148,7 @@ async function checkRelease(input: { config: SiteInput; migrations: Readonly<Rec
   const state = await input.platform.state(input.config.site)
   if (state.site !== input.config.site) throw new CliError(`The key belongs to the site “${state.site}”, not to “${input.config.site}”.`, 'FORBIDDEN')
   const result = await plan(state, input.config, input.migrations)
+  for (const line of result.upgrade) input.log(line)
   input.log(`Site “${state.site}”: schema version ${state.schemaRev}, content ${state.contentRev}.`)
   for (const line of result.removals) input.log(line)
   if (result.rejected.length > 0) {

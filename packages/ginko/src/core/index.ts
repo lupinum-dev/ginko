@@ -23,6 +23,8 @@ export { withMarkdownRefs, fileMarkdownRef, platformMarkdownRef, type MarkdownRe
 export { isSafeHref, safeHref } from './href.ts'
 export { withoutTrailingSlashes, trimPath } from './path.ts'
 export { slugify, slugBases, uniqueSlug, SLUG_PATTERN, ENTRY_NAME_MAX, ENTRY_NAME_RULE, isEntryName, nameSource, nameBase, namesOf, numberedName } from './slug.ts'
+// The one-time upgrade of a stored model without a format number (checkpoint 6, temporary: internals/migrations.md).
+export { beforeFormats, upgradeStored, planUpgrade, type OldEntry, type OldPerson, type UpgradePlan } from './upgrade.ts'
 export { todayIn, wallClockIn, zonedDateTime, startOfWeek, workWeekOf, weekInfo, DAY_KEYS, daysOf, workdaysOf, addDays, resolveToken, type WeekInfo, type SiteWeek, type DayKey } from './time.ts'
 export { statusOf, putsOnline, type EntryStatus, type Waiting, type StatusInput, type StopReason, type RequestOp } from './entry-status.ts'
 export { brickStatus, type RuleField, type RuleLine, type StatusEntry, type StatusLine, type StatusRule, type StatusRules } from './status.ts'
