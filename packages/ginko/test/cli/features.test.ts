@@ -210,6 +210,15 @@ describe('ginko remove', () => {
     expect(tree(root)).toEqual(before)
   })
 
+  // Wrong behaviour caught: remove pages exits 0 while another brick's content links to a page entry, and ginko check
+  // then refuses the link (the remove probe on nonprofit).
+  it('refuses while content of another brick links to an entry of the brick it takes out', () => {
+    const { root, input } = starter()
+    const home = join(root, 'content/home.md')
+    writeFileSync(home, `${readFileSync(home, 'utf8')}\n[About us]($pages.about)\n`)
+    expect(() => removeFeature({ ...input, name: 'pages', dryRun: false })).toThrow('pages was not removed: content/home.md uses $pages.about (an entry of the brick “pages”, which remove takes out of ginko.config.ts). Take it out there, then run ginko remove pages again.')
+  })
+
   // Wrong behaviour caught: the owner's changed BlockFaq stays (it is theirs) while the accordion it draws goes.
   it('refuses while a changed feature file that stays uses a file that would go', () => {
     const { root, input } = starter()

@@ -81,6 +81,31 @@ function exportedNames(text: string): string[] {
 }
 
 /**
+ * Every link (`$pages.donate`) in the content of another brick to an entry of a brick that remove takes out of the config:
+ * ginko check refuses a link to an entry that no brick has (found by the remove probe: `remove pages` on nonprofit). The
+ * folder of the brick itself stays unread once its brick is gone, so links inside it are no use.
+ */
+export function linksToBricks(root: string, bricks: readonly string[]): FeatureUse[] {
+  const dir = join(root, 'content')
+  if (!bricks.length || !existsSync(dir)) return []
+  const uses: FeatureUse[] = []
+  const files = readdirSync(dir, { recursive: true }).map(String).filter((file) => /\.(?:md|ya?ml|json|csv)$/.test(file)).sort()
+  for (const file of files) {
+    if (bricks.some((brick) => file === brick || file.startsWith(`${brick}/`) || file.startsWith(`${brick}.`))) continue
+    const text = readFileSync(join(dir, file), 'utf8')
+    const seen = new Set<string>()
+    for (const brick of bricks) {
+      for (const [link] of text.matchAll(new RegExp(`\\$${brick}\\.[\\w-]+`, 'g'))) {
+        if (seen.has(link)) continue
+        seen.add(link)
+        uses.push({ file: `content/${file}`, what: link, of: `an entry of the brick “${brick}”, which remove takes out of ginko.config.ts` })
+      }
+    }
+  }
+  return uses
+}
+
+/**
  * Every use, in a file that stays, of a file in `deleted`. A file that stays is every code file of the site outside
  * node_modules and build output that is not deleted, except ginko.config.ts: remove edits that one itself and names
  * what it cannot take out there as a Left line.

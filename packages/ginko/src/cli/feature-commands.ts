@@ -7,7 +7,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { addressLine, brickExpression, canonicalLine, hasDirectKey, importLine, lineEndProblem, placeLines, presentLines, relativeImports, removeLines, type Block, type ConfigLines } from './config-lines.ts'
 import { contentLocale, isSitePath, type FeatureManifest } from './features.ts'
 import { pruneLabels } from '../../../create-ginko/locale-labels.mjs'
-import { usesOfDeleted, type FeatureUse } from './feature-uses.ts'
+import { linksToBricks, usesOfDeleted, type FeatureUse } from './feature-uses.ts'
 import { CliError } from './model.ts'
 
 export const NOTE = 'ginko.features.json'
@@ -352,7 +352,9 @@ export function removeFeature(input: SiteInput & { name: string; dryRun: boolean
   const deleted = fates.filter((fate) => !fate.keeper && !fate.changed).map((fate) => fate.file)
   const keptChanged = fates.filter((fate) => fate.changed).map((fate) => fate.file)
   // A file that stays and uses a file that would go leaves a site that does not build (ruling J): refuse, write nothing.
-  const uses = usesOfDeleted(root, deleted)
+  // The same for content that links to an entry of a brick whose lines remove takes out of the config.
+  const bricksGone = Object.keys(manifest?.bricks ?? {}).filter((brick) => noted.config.some((line) => lineKey(line) === brick) && !Object.keys(note).some((other) => other !== name && Object.hasOwn(input.features.get(other)?.bricks ?? {}, brick)))
+  const uses = [...usesOfDeleted(root, deleted), ...linksToBricks(root, bricksGone)]
   if (uses.length) {
     const line = (use: FeatureUse) => `${use.file}${keptChanged.includes(use.file) ? ', which you changed, so it stays,' : ''} uses ${use.what} (${use.of}).`
     throw new CliError(uses.length === 1
