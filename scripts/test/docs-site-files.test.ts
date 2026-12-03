@@ -1,18 +1,19 @@
-// The site files in the docs and in the guide shipped in @lupinum/ginko are in the form this version takes.
+// The site files in the docs are in the form this version takes. The guide shipped in @lupinum/ginko is built from these
+// pages (packages/ginko/scripts/build-guide.ts) into an ignored folder, so it is not read here: a build from an earlier
+// state of the docs would fail this test for text that is no longer in the repository.
 // Wrong behaviour caught: a page shows a site file that defineSite refuses (`kind: 'create'`, the stored status shapes,
 // `site:` at the top), so a reader who copies it is refused; a sweep of 56 pages missed exactly these (checkpoint 6).
 // Rule for what loads: a code block with `export default defineSite(` and both required keys `name:` and `url:` is a
 // complete site file and must load; one that leaves them out is a fragment. A block with a relative import (`./app/…`)
 // needs files beside it and is skipped. Package imports are pointed at the workspace sources.
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 const repo = join(import.meta.dirname, '../..')
-const dirs = ['sites/docs/content/docs', 'packages/ginko/guide'].filter((dir) => existsSync(join(repo, dir)))
-const blocks = dirs.flatMap((dir) => readdirSync(join(repo, dir)).filter((name) => name.endsWith('.md')).flatMap((name) => {
+const blocks = ['sites/docs/content/docs'].flatMap((dir) =>readdirSync(join(repo, dir)).filter((name) => name.endsWith('.md')).flatMap((name) => {
   const text = readFileSync(join(repo, dir, name), 'utf8')
   return [...text.matchAll(/^```(\S*)[^\n]*\n([\s\S]*?)^```/gm)].map((m) => ({
     where: `${dir}/${name}:${text.slice(0, m.index).split('\n').length}`, lang: m[1]!, code: m[2]!,
