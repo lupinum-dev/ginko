@@ -243,7 +243,8 @@ Rules for a new migration:
   - `packages/ginko/src/cli/plan.ts` (`upgradedState`, `upgradeLines`, `Plan.upgrade`), `ReleaseState.people` in
     `cli/model.ts`, and the one line each in `cli/check.ts` and `cli/release.ts` that prints `result.upgrade`.
   - The tests `packages/ginko/test/core/upgrade.test.ts`, `packages/ginko-server/test/upgrade-release.test.ts` and its
-    fixture `test/fixtures/upgrade-main-schema.json`.
+    fixture `test/fixtures/upgrade-main-schema.json`, and the three `upgrade` exceptions (with `OLD_FORM` and the
+    `upgrade` kind) in `packages/ginko/test/core/trade-words.test.ts`.
 - **Dependents:** the 8 client sites and 3 demos on hosted production, until each has released once with this
   version.
 - **Steps:**

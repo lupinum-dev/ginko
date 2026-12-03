@@ -2,7 +2,8 @@
 // brings its own rules; they only know them by name. This test reads the code (comments left out) and fails on a trade
 // word (singular or plural) in a file that has no exception for it. Each exception says why it is still there and when
 // it goes: `cp3` (needs `repeats` or dated changes, checkpoint 3), `cp4` (the Today screen's redesign, checkpoint 4),
-// or `stays` (not a trade word in that place). `plan` is no term: it names the general planned change (`planned`).
+// `upgrade` (reads the stored model of 0.18 or older, goes with core/upgrade.ts: internals/migrations.md), or `stays`
+// (not a trade word in that place). `plan` is no term: it names the general planned change (`planned`).
 // An exception that no longer matches anything fails too, so the list always shows what is left.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -17,7 +18,7 @@ const TERMS = [
   'workweek', 'workweeks', 'weekly', 'plans',
 ]
 
-type Until = 'cp3' | 'cp4' | 'stays'
+type Until = 'cp3' | 'cp4' | 'upgrade' | 'stays'
 interface Exception { file: string; term: string; until: Until; reason: string }
 
 const CALENDAR = 'the site calendar (`holidays`, `country`) stays until the hours pattern is reworked (D2)'
@@ -25,6 +26,7 @@ const PLANS = 'a collection plans a single ahead (`plans`, one plan per week)'
 const WEEKLY = 'the weekly task and the weekly reminder'
 const WORK_WEEK = 'the work week (`workWeekOf`)'
 const CLOCK = 'a clock hour (time arithmetic, rate windows, cron times), not opening hours'
+const OLD_FORM = 'the one-time upgrade reads the keys a stored model of 0.18 or older holds (`status.hours`, `plans`), to write them the new way (D189)'
 const RENDERER = 'the Studio and the weekly mail render the line of a status rule keyed by its name (`opening-hours`) until the Today redesign decides a general line form (D6)'
 
 const EXCEPTIONS: Exception[] = [
@@ -58,6 +60,9 @@ const EXCEPTIONS: Exception[] = [
   { file: 'packages/ginko/src/core/time.ts', term: 'hour', until: 'stays', reason: CLOCK },
   { file: 'packages/ginko/src/core/time.ts', term: 'work week', until: 'cp3', reason: WORK_WEEK },
   { file: 'packages/ginko/src/core/types.ts', term: 'holidays', until: 'cp3', reason: CALENDAR },
+  { file: 'packages/ginko/src/core/upgrade.ts', term: 'hours', until: 'upgrade', reason: OLD_FORM },
+  { file: 'packages/ginko/src/core/upgrade.ts', term: 'opening', until: 'upgrade', reason: OLD_FORM },
+  { file: 'packages/ginko/src/core/upgrade.ts', term: 'plans', until: 'upgrade', reason: OLD_FORM },
 ]
 
 /** Every `.ts` file under `dir`, generated code left out. */
