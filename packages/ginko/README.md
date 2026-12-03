@@ -1,7 +1,7 @@
 # @lupinum/ginko
 
 Connect a Nuxt site with its content. The site stays normal Nuxt code; the content arrives as one
-JSON **bundle** per language, either from the hosted Ginko platform (owners edit opening hours, menus,
+JSON **bundle** per language, either from a Ginko platform that you host (owners edit opening hours, menus,
 events) or from Markdown files in your repo (with [`@lupinum/ginko-content`](https://github.com/lupinum-dev/ginko/tree/main/packages/ginko-content)).
 
 ## Start
@@ -21,7 +21,7 @@ npm install @lupinum/ginko @lupinum/ginko-content
 import { collection, defineSite, f } from '@lupinum/ginko'
 
 export default defineSite({
-  site: 'my-site',
+  studio: { id: 'my-site', bricks: [] }, // every brick in files; a brick named in `bricks` needs the Ginko platform
   name: 'My site',
   url: 'https://example.com',
   timeZone: 'Europe/Vienna',
@@ -32,7 +32,6 @@ export default defineSite({
   bricks: {
     events: collection({
       label: 'Events',
-      source: 'files', // read from content/events/*.md; without `source` the brick needs the Ginko platform
       fields: { title: f.text('Title'), date: f.date('Date') },
       max: 50,
       order: { field: 'date', dir: 'asc' },
@@ -84,8 +83,8 @@ const events = await useGinko('events') // typed from ginko.config.ts
 ## Stability
 
 `@lupinum/ginko`, `@lupinum/ginko/nuxt`, `@lupinum/ginko/vue`, `@lupinum/ginko/search` and `@lupinum/ginko/patterns` are
-the public API. Every name they export is documented on the docs site. `pos` and `retired` on fields and bricks are set by
-the platform; do not set them. A field that goes or gets a new name is named in a file in `migrations/`. Until 1.0, a minor release may still break it, and the changelog names the break.
+the public API. Every name they export is documented on the docs site. `pos` on fields and bricks is set by
+the platform; do not set it. A field that goes or gets a new name is named in a file in `migrations/`. Until 1.0, a minor release may still break it, and the changelog names the break.
 `@lupinum/ginko/internal` and `@lupinum/ginko/internal/search` are for Ginko's own packages. They can change in
 any release, so do not import them in a site.
 
