@@ -17,7 +17,7 @@ import { main } from '../../../packages/ginko/src/cli/index.ts'
 import type { Note } from '../../../packages/ginko/src/cli/note.ts'
 import { createPlatform } from '../../../packages/ginko/src/cli/platform.ts'
 import { release } from '../../../packages/ginko/src/cli/release.ts'
-import { api } from '../convex/_generated/api'
+import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { opId, people, setup } from './setup'
 import { siteCopy } from './sites'
@@ -183,8 +183,25 @@ describe('ginko pull', () => {
     expect((await pull(s, root, 'legal')).result).toMatchObject({ files: 0 })
   })
 
+  // Wrong behaviour caught: pull stops with a bare YAMLException ("the input is empty") on an entry that holds an empty
+  // text; or an emptied translation, which the files leave out, reads back as a difference and the pull is refused.
+  it('writes an empty text as two quotes, leaves an empty translation out, and a second pull changes nothing', async () => {
+    const s = await setup()
+    const root = await siteFolder()
+    await s.t.run(async (ctx) => {
+      const legal = (await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'legal')).first())!
+      const data = legal.data as { privacy: Record<string, string> }
+      await ctx.db.patch(legal._id, { data: { ...data, imprint: { de: '' }, privacy: { ...data.privacy, en: '' } } })
+    })
+    const first = await pull(s, root, 'legal')
+    expect(first.code, first.logs.join('\n')).toBe(0)
+    expect(await text(root, 'content/legal.md')).toMatch(/^imprint: ""$/m)
+    expect(existsSync(join(root, 'content/legal.en.md'))).toBe(false)
+    expect((await pull(s, root, 'legal')).result).toMatchObject({ files: 0 })
+  })
+
   // Wrong behaviour caught: images stay behind, come back as the site's processed copies, or lose their crop point.
-  it('saves an image as uploaded under public/media/<brick>/ with its focus point in the value', async () => {
+  it('saves an image whose original the Studio still has as uploaded, with its focus point, and refuses other bytes', async () => {
     const s = await setup()
     const root = await siteFolder()
     const original = 'original-jpeg-bytes'
@@ -203,6 +220,10 @@ describe('ginko pull', () => {
     await s.t.run(async (ctx) => {
       for (const e of await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'events')).collect()) if (e._id !== made.entry) await ctx.db.patch(e._id, { deletedAt: Date.now() })
     })
+    // Other bytes than the original's hash names (a broken download): refused, nothing saved.
+    const other = fetchOf(s)
+    const broken = await cli(s, root, ['pull', 'events'], 'restaurant', { fetch: async (input, init) => input.startsWith(STORAGE) ? new Response('other-bytes') : other(input, init) })
+    expect([broken.code, broken.logs.at(-1), existsSync(join(root, 'public/media/events/garten-abend.jpg'))]).toEqual([3, '/media/events/garten-abend.jpg arrived with other bytes than the Studio has. Run pull again.', false])
     const { code, result } = await pull(s, root, 'events')
     expect([code, result.images]).toEqual([0, 1])
     expect(await readFile(join(root, 'public/media/events/garten-abend.jpg'), 'utf8')).toBe(original)
@@ -210,6 +231,55 @@ describe('ginko pull', () => {
     const file = (await ls(root, 'content/events')).find((f) => f.includes(name) && !/\.en\./.test(f))!
     expect(await text(root, `content/events/${file}`)).toContain('image:\n  src: /media/events/garten-abend.jpg\n  alt: Der Garten\n  focus: { x: 0.25, y: 0.75 }\n')
     expect((await noteOf(root)).bricks.events!.uploads['/media/events/garten-abend.jpg']).toEqual({ upload, sha256: createHash('sha256').update(original).digest('hex'), focus: { x: 0.25, y: 0.75 } })
+  })
+
+  // Wrong behaviour caught: pull stops on every photo the Studio processed ("arrived with other bytes"), because it sends
+  // the hash of the uploaded original with the processed copy; or the push right after such a pull uploads the photo
+  // again or moves its point, or a second pull writes it again.
+  it.each(['uploaded in the Studio, whose original went after processing', 'imported from an export, whose original never was here'])('an image %s: pull saves the copy, push sends nothing, a second pull writes nothing', async (how) => {
+    const s = await setup()
+    const root = await siteFolder()
+    const photo = await png('#a53')
+    const hash = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex')
+    const upload = await s.t.run(async (ctx) => {
+      const base = { site: s.site, uploader: people.owner, name: 'garten.png', attempts: 0, focus: { x: 0.25, y: 0.75 } }
+      if (how.startsWith('uploaded')) {
+        const storageId = await ctx.storage.store(new Blob([photo], { type: 'image/png' }))
+        return ctx.db.insert('uploads', { ...base, storageId, size: photo.length, mime: 'image/png', status: 'processing' })
+      }
+      // As seed.ts writes a file an export gave without its original: the processed WebP and the original's hash.
+      const storageId = await ctx.storage.store(new Blob([await sharp(photo).webp().toBuffer()], { type: 'image/webp' }))
+      return ctx.db.insert('uploads', { ...base, uploader: 'import', storageId, processedId: storageId, size: 40, mime: 'image/webp', width: 8, height: 6, status: 'ready', sha256: hash(photo) })
+    })
+    if (how.startsWith('uploaded')) {
+      await s.t.action(internal.uploadsNode.run, { upload })
+      await new Promise((done) => setTimeout(done, 0))
+      await s.t.finishInProgressScheduledFunctions()
+    }
+    const stored = (await s.t.run((ctx) => ctx.db.get(upload)))!
+    const served = await s.t.run(async (ctx) => (await ctx.storage.get(stored.processedId!))!.arrayBuffer())
+    // The state the test is about: the row's hash names bytes that are not what the Studio serves.
+    expect([stored.status, stored.sha256, hash(new Uint8Array(served)) === stored.sha256]).toEqual(['ready', hash(photo), false])
+    const made = await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'events', publish: {}, data: {
+      title: { de: 'Gartenfest' }, when: { from: '2026-12-20', to: '2026-12-20' }, description: { de: 'Im Garten.' }, image: { file: upload, alt: { de: 'Der Garten' } },
+    } }) as { entry: Id<'entries'> }
+    await s.t.run(async (ctx) => {
+      for (const e of await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'events')).collect()) if (e._id !== made.entry) await ctx.db.patch(e._id, { deletedAt: Date.now() })
+    })
+    const uploads = () => s.t.run(async (ctx) => (await ctx.db.query('uploads').withIndex('by_site', (q) => q.eq('site', s.site)).collect()).length)
+
+    const first = await pull(s, root, 'events')
+    expect([first.code, first.result.images], first.logs.join('\n')).toEqual([0, 1])
+    const saved = await readFile(join(root, 'public/media/events/garten.webp'))
+    expect(hash(saved)).toBe(hash(new Uint8Array(served)))
+    expect((await noteOf(root)).bricks.events!.uploads['/media/events/garten.webp']).toEqual({ upload, sha256: hash(saved), focus: { x: 0.25, y: 0.75 } })
+
+    const before = await uploads()
+    expect((await push(s, root, 'events')).logs).toEqual(['Nothing to send.'])
+    const sent = await push(s, root, 'events', '--yes')
+    expect([sent.code, sent.logs]).toEqual([0, []])
+    expect(await uploads()).toBe(before)
+    expect((await pull(s, root, 'events')).result).toMatchObject({ images: 0, files: 0, removed: 0 })
   })
 
   // Wrong behaviour caught: the files show a Studio edit that is not on the website, or nobody learns that push will refuse it.

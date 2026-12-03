@@ -367,7 +367,8 @@ function keyOrder(brick: Brick, keys: string[]): string[] {
 function scalarText(value: string): string {
   let text = dump(value, { schema: JSON_SCHEMA, lineWidth: -1, quoteStyle: 'double' }).replace(/\n$/, '')
   // Front matter is read with the JSON schema, .yml files with the default one: `~` or `0x10` must be quoted for both.
-  if (!text.startsWith('"') && !text.startsWith('|') && load(text) !== value) text = JSON.stringify(value)
+  // js-yaml 5 dumps an empty text as nothing at all, which no reader reads back (and `load` refuses).
+  if (text === '' || (!text.startsWith('"') && !text.startsWith('|') && load(text) !== value)) text = JSON.stringify(value)
   return nbspRaw(text)
 }
 

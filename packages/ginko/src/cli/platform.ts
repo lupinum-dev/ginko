@@ -81,9 +81,20 @@ export interface PullEntry extends ExportEntry {
   proposal?: true
 }
 
-/** GET /pull (`ginko pull`): the export with the original bytes of each file, and per entry the marks above. */
-export interface PullAnswer extends Omit<ExportAnswer, 'entries'> {
+/**
+ * One file of GET /pull. `sha256` is the hash of the bytes at `url`, and only those: the original where the Studio still
+ * stores it (`original`), else absent. `originalSha256` is the hash of the file as it was uploaded when `url` serves the
+ * Studio's processed copy instead: it finds that original in public/ or names it on a push, and checks no download.
+ */
+export interface PullFile extends PullAnswerFile {
+  originalSha256?: string
+}
+type PullAnswerFile = ExportAnswer['files'][number]
+
+/** GET /pull (`ginko pull`): the export with each file's original bytes where they are still stored, and per entry the marks above. */
+export interface PullAnswer extends Omit<ExportAnswer, 'entries' | 'files'> {
   entries: PullEntry[]
+  files: PullFile[]
 }
 
 export interface PlatformOptions {

@@ -355,7 +355,8 @@ export async function pushBricks(input: PushInput) {
   // Focus points: the file's point, against what the note (or, for a file new to the note, the Studio) knows.
   const uploadsNoted = new Map<string, UploadNote>()
   for (const key of bricks) for (const [path, u] of Object.entries(note.bricks[key]?.uploads ?? {})) uploadsNoted.set(path, u)
-  const studioBySha = new Map(answer.files.filter((f) => f.sha256).map((f) => [f.sha256!, f]))
+  // A file in public/ is the Studio's when its bytes are what the Studio serves or the original it processed them from.
+  const studioBySha = new Map(answer.files.flatMap((f) => [f.sha256, f.originalSha256].filter((sha) => sha !== undefined).map((sha) => [sha, f] as const)))
   // Entry ids of the reader are `<brick>/<name>`, a single's its brick key: the keys of this push.
   const pathsOf = (key: string) => {
     const out = new Set<string>()

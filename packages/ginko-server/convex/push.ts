@@ -127,17 +127,26 @@ export const pull = internalQuery({
     for (const row of await ctx.db.query('proposals').withIndex('by_site_status', (q) => q.eq('site', siteId).eq('status', 'open')).collect()) {
       if (row.entry) add(row.entry, { proposal: true })
     }
-    // A pull writes the photo as it was uploaded, not the site's processed copy: same quality, and its sha256 (of the
-    // original bytes) names the same file next time.
+    // A pull writes the file as it was uploaded where the original is still stored (a PDF; an image only until its
+    // processing deletes it, uploads.markReady): same quality. A hash goes out as `sha256` only with the bytes it is the
+    // hash of, and `uploads.sha256` is the hash of the original: storage, which knows the hash of what it holds, says
+    // whether the stored file is that original (an import may hold a processed copy with the hash of an original that
+    // was never here, seed.ts). The Studio's copy goes without `sha256` (the CLI notes the hash of what it wrote) and
+    // with `originalSha256`, which finds that original in the site's public/ folder.
     const files = []
     for (const file of snapshot.files) {
       const row = await ctx.db.get(file.id)
-      const url = row?.processedId ? await ctx.storage.getUrl(row.storageId) : null
-      files.push(row && url ? { ...file, url, mime: row.mime, size: row.size, original: true as const } : file)
+      const stored = row?.sha256 === undefined ? null : await ctx.db.system.get(row.storageId)
+      const url = stored && hexOf(stored.sha256) === row!.sha256 ? await ctx.storage.getUrl(row!.storageId) : null
+      const { sha256, ...copy } = file
+      files.push(url ? { ...file, url, mime: row!.mime, size: stored!.size, original: true as const } : { ...copy, ...(sha256 === undefined ? {} : { originalSha256: sha256 }) })
     }
     return { ...snapshot, files, entries: snapshot.entries.map((entry) => ({ ...entry, ...extra.get(entry.id) })) }
   },
 })
+
+/** A stored file's sha256 as the hex the uploads table and the CLI use (the system table gives base64; hex passes as it is). */
+const hexOf = (sha: string) => /^[0-9a-f]{64}$/i.test(sha) ? sha.toLowerCase() : Array.from(atob(sha), (c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('')
 
 /** The op id of one step of one entry (an op id is at most 64 characters): the same push call gives the same ids. */
 const op = (...parts: (string | number)[]) => sha256(parts.join(':')).slice(0, 48)
