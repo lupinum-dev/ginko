@@ -1966,6 +1966,22 @@ export const compiled: Record<string, MessageTree> = {
      },
      0
     ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". Keine Aufgabe mehr: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
     "."
    ],
    "upgradeRoleSeveral": [
@@ -2004,6 +2020,22 @@ export const compiled: Record<string, MessageTree> = {
         "#"
        ],
        " Assistenten-Schlüssel"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". Keine Aufgabe mehr: ",
+       [
+        "a",
+        "gone"
+       ]
       ]
      },
      0
@@ -4007,6 +4039,22 @@ export const compiled: Record<string, MessageTree> = {
      },
      0
     ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". No longer a task: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
     "."
    ],
    "upgradeRoleSeveral": [
@@ -4045,6 +4093,22 @@ export const compiled: Record<string, MessageTree> = {
         "#"
        ],
        " assistant keys"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". No longer a task: ",
+       [
+        "a",
+        "gone"
+       ]
       ]
      },
      0
@@ -6050,6 +6114,22 @@ export const compiled: Record<string, MessageTree> = {
      },
      0
     ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". Ya no es una tarea: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
     "."
    ],
    "upgradeRoleSeveral": [
@@ -6088,6 +6168,22 @@ export const compiled: Record<string, MessageTree> = {
         "#"
        ],
        " claves de asistente"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". Ya no es una tarea: ",
+       [
+        "a",
+        "gone"
+       ]
       ]
      },
      0
@@ -8092,6 +8188,22 @@ export const compiled: Record<string, MessageTree> = {
      },
      0
     ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". N’est plus une tâche : ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
     "."
    ],
    "upgradeRoleSeveral": [
@@ -8130,6 +8242,22 @@ export const compiled: Record<string, MessageTree> = {
         "#"
        ],
        " clés d’assistant"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". N’est plus une tâche : ",
+       [
+        "a",
+        "gone"
+       ]
       ]
      },
      0
@@ -10135,6 +10263,22 @@ export const compiled: Record<string, MessageTree> = {
      },
      0
     ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". Non è più un compito: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
     "."
    ],
    "upgradeRoleSeveral": [
@@ -10173,6 +10317,22 @@ export const compiled: Record<string, MessageTree> = {
         "#"
        ],
        " chiavi assistente"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". Non è più un compito: ",
+       [
+        "a",
+        "gone"
+       ]
       ]
      },
      0
@@ -12363,6 +12523,22 @@ export const compiled: Record<string, MessageTree> = {
      },
      0
     ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". لم تعد مهمة: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
     "."
    ],
    "upgradeRoleSeveral": [
@@ -12401,6 +12577,22 @@ export const compiled: Record<string, MessageTree> = {
         "#"
        ],
        " الخاصة به"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". لم تعد مهمة: ",
+       [
+        "a",
+        "gone"
+       ]
       ]
      },
      0

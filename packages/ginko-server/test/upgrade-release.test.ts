@@ -122,8 +122,8 @@ describe('an upgrade that cannot be done refuses, names why and writes nothing',
     expect(error.code).toBe('SCHEMA_REJECTED')
     // The words are tested in core; here each person is named as the Team page names them, with their tasks and keys.
     expect((error.details as { rejected: { kind: string; params: Record<string, unknown> }[] }).rejected.map((r) => [r.kind, r.params])).toEqual([
-      ['upgradeRoleNone', { who: 'koch@example.com', alone: 'notices.remove', withYes: '–', keys: 1 }],
-      ['upgradeRoleSeveral', { who: 'neu@example.com', alone: 'hours.closedToday', withYes: 'notices.add', keys: 0, roles: 'copy, service' }],
+      ['upgradeRoleNone', { who: 'koch@example.com', alone: 'notices.remove', withYes: '–', keys: 1, gone: '–', goneCount: 0 }],
+      ['upgradeRoleSeveral', { who: 'neu@example.com', alone: 'hours.closedToday', withYes: 'notices.add', keys: 0, gone: '–', goneCount: 0, roles: 'copy, service' }],
     ])
     expect(await snapshot(s, old.site)).toEqual(before)
   })

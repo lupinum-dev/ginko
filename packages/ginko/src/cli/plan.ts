@@ -61,12 +61,19 @@ function upgradeLines(state: ReleaseState, up: UpgradePlan): string[] {
   const lines = [`The stored model has no format number: this release upgrades it to format ${SCHEMA_FORMAT}.`]
   for (const { brick, field, entries } of up.rows) lines.push(`“${brick}.${field}” becomes rows in ${entries} ${entries === 1 ? 'entry' : 'entries'}.`)
   if (up.names.size) lines.push(`Entries named: ${up.names.size}${up.numbered ? ` (${up.numbered} of them share a name with another and get a number)` : ''}.`)
-  const byRole = new Map<string, string[]>()
+  // One line per result: people with the same role and the same tasks dropped and added share it.
+  const byResult = new Map<string, string[]>()
   for (const p of state.people ?? []) {
-    const role = up.roles.get(p.id)
-    if (role) byRole.set(role, [...byRole.get(role) ?? [], p.who])
+    const got = up.roles.get(p.id)
+    if (got) {
+      const line = [`→ role “${got.role}”.`, ...(got.gone.length ? [`No longer a task: ${got.gone.join(', ')}.`] : []), ...(got.added.length ? [`New with this role: ${got.added.join(', ')}.`] : [])].join(' ')
+      byResult.set(line, [...byResult.get(line) ?? [], p.who])
+    } else if (p.role !== 'owner' && p.role !== 'staff') {
+      // Not a role of the old form: it stays, as the release leaves it, and only its rights list goes.
+      byResult.set(`keeps the role “${p.role}”.`, [...byResult.get(`keeps the role “${p.role}”.`) ?? [], p.who])
+    }
   }
-  for (const [role, who] of byRole) lines.push(`Role “${role}” for ${who.length} ${who.length === 1 ? 'person' : 'people'}: ${listed(who)}.`)
+  for (const [line, who] of byResult) lines.push(`${listed(who)} ${line}`)
   return lines
 }
 

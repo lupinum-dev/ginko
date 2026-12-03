@@ -274,8 +274,8 @@
     "roleInUse": "Die Rolle „{role}“ fehlt in `studio.roles`, ist aber noch {count, plural, one {einer Person oder Einladung} other {# Personen und Einladungen}} zugeteilt.",
     "upgradeRowsShape": "„{at}“ wird zu Zeilen ({rows}), aber die gespeicherte Liste hat keine Auswahl-Spalte, die jede Zeile einmal nennt.",
     "upgradeRowsValue": "„{at}“ wird zu Zeilen ({rows}), aber {count, plural, one {ein Eintrag hat} other {# Einträge haben}} nicht genau eine Zeile je Tag.",
-    "upgradeRoleNone": "{who}: Keine Rolle in `studio.roles` hat genau die Aufgaben dieser Person (allein: {alone}; mit Ja: {withYes}){keys, plural, =0 {} one {, auch für ihren Assistenten-Schlüssel} other {, auch für ihre # Assistenten-Schlüssel}}.",
-    "upgradeRoleSeveral": "{who}: Mehrere Rollen in `studio.roles` haben genau die Aufgaben dieser Person ({roles}; allein: {alone}; mit Ja: {withYes}){keys, plural, =0 {} one {, auch für ihren Assistenten-Schlüssel} other {, auch für ihre # Assistenten-Schlüssel}}.",
+    "upgradeRoleNone": "{who}: Keine Rolle in `studio.roles` hat genau die Aufgaben dieser Person (allein: {alone}; mit Ja: {withYes}){keys, plural, =0 {} one {, auch für ihren Assistenten-Schlüssel} other {, auch für ihre # Assistenten-Schlüssel}}{goneCount, plural, =0 {} other {. Keine Aufgabe mehr: {gone}}}.",
+    "upgradeRoleSeveral": "{who}: Mehrere Rollen in `studio.roles` haben genau die Aufgaben dieser Person ({roles}; allein: {alone}; mit Ja: {withYes}){keys, plural, =0 {} one {, auch für ihren Assistenten-Schlüssel} other {, auch für ihre # Assistenten-Schlüssel}}{goneCount, plural, =0 {} other {. Keine Aufgabe mehr: {gone}}}.",
     "upgradeRowsHeld": "„{at}“ wird zu Zeilen, aber {count, plural, one {eine unveröffentlichte Änderung oder offene Anfrage hält} other {# unveröffentlichte Änderungen oder offene Anfragen halten}} noch die alte Liste."
   },
   "preview": {

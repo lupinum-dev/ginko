@@ -274,8 +274,8 @@
     "roleInUse": "Le rôle « {role} » manque dans `studio.roles`, mais il est encore attribué à {count, plural, one {une personne ou invitation} other {# personnes et invitations}}.",
     "upgradeRowsShape": "« {at} » devient des lignes ({rows}), mais la liste enregistrée n’a pas de colonne de choix qui nomme chaque ligne une fois.",
     "upgradeRowsValue": "« {at} » devient des lignes ({rows}), mais {count, plural, one {une entrée n’a pas} other {# entrées n’ont pas}} exactement une ligne par jour.",
-    "upgradeRoleNone": "{who} : aucun rôle de `studio.roles` n’a exactement les tâches de cette personne (seule : {alone} ; avec un oui : {withYes}){keys, plural, =0 {} one {, aussi pour sa clé d’assistant} other {, aussi pour ses # clés d’assistant}}.",
-    "upgradeRoleSeveral": "{who} : plusieurs rôles de `studio.roles` ont exactement les tâches de cette personne ({roles} ; seule : {alone} ; avec un oui : {withYes}){keys, plural, =0 {} one {, aussi pour sa clé d’assistant} other {, aussi pour ses # clés d’assistant}}.",
+    "upgradeRoleNone": "{who} : aucun rôle de `studio.roles` n’a exactement les tâches de cette personne (seule : {alone} ; avec un oui : {withYes}){keys, plural, =0 {} one {, aussi pour sa clé d’assistant} other {, aussi pour ses # clés d’assistant}}{goneCount, plural, =0 {} other {. N’est plus une tâche : {gone}}}.",
+    "upgradeRoleSeveral": "{who} : plusieurs rôles de `studio.roles` ont exactement les tâches de cette personne ({roles} ; seule : {alone} ; avec un oui : {withYes}){keys, plural, =0 {} one {, aussi pour sa clé d’assistant} other {, aussi pour ses # clés d’assistant}}{goneCount, plural, =0 {} other {. N’est plus une tâche : {gone}}}.",
     "upgradeRowsHeld": "« {at} » devient des lignes, mais {count, plural, one {une modification non publiée ou une demande ouverte contient} other {# modifications non publiées ou demandes ouvertes contiennent}} encore l’ancienne liste."
   },
   "preview": {

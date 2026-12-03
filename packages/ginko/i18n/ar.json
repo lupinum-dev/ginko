@@ -274,8 +274,8 @@
     "roleInUse": "الدور «{role}» غير موجود في `studio.roles`، لكنه ما زال مُسندًا إلى {count, plural, one {شخص أو دعوة} other {# من الأشخاص والدعوات}}.",
     "upgradeRowsShape": "«{at}» يصبح صفوفًا ({rows})، لكن القائمة المحفوظة ليس فيها عمود اختيار يسمّي كل صف مرة واحدة.",
     "upgradeRowsValue": "«{at}» يصبح صفوفًا ({rows})، لكن {count, plural, one {إدخالًا واحدًا لا يحمل} other {# إدخالات لا تحمل}} صفًا واحدًا بالضبط لكل يوم.",
-    "upgradeRoleNone": "{who}: لا يوجد دور في `studio.roles` له مهام هذا الشخص بالضبط (وحده: {alone}؛ بموافقة: {withYes}){keys, plural, =0 {} one {، وكذلك لمفتاح المساعد الخاص به} other {، وكذلك لمفاتيح المساعد الـ# الخاصة به}}.",
-    "upgradeRoleSeveral": "{who}: عدة أدوار في `studio.roles` لها مهام هذا الشخص بالضبط ({roles}؛ وحده: {alone}؛ بموافقة: {withYes}){keys, plural, =0 {} one {، وكذلك لمفتاح المساعد الخاص به} other {، وكذلك لمفاتيح المساعد الـ# الخاصة به}}.",
+    "upgradeRoleNone": "{who}: لا يوجد دور في `studio.roles` له مهام هذا الشخص بالضبط (وحده: {alone}؛ بموافقة: {withYes}){keys, plural, =0 {} one {، وكذلك لمفتاح المساعد الخاص به} other {، وكذلك لمفاتيح المساعد الـ# الخاصة به}}{goneCount, plural, =0 {} other {. لم تعد مهمة: {gone}}}.",
+    "upgradeRoleSeveral": "{who}: عدة أدوار في `studio.roles` لها مهام هذا الشخص بالضبط ({roles}؛ وحده: {alone}؛ بموافقة: {withYes}){keys, plural, =0 {} one {، وكذلك لمفتاح المساعد الخاص به} other {، وكذلك لمفاتيح المساعد الـ# الخاصة به}}{goneCount, plural, =0 {} other {. لم تعد مهمة: {gone}}}.",
     "upgradeRowsHeld": "«{at}» يصبح صفوفًا، لكن {count, plural, one {تغييرًا غير منشور أو طلبًا مفتوحًا لا يزال يحمل} other {# تغييرات غير منشورة أو طلبات مفتوحة لا تزال تحمل}} القائمة القديمة."
   },
   "preview": {

@@ -110,11 +110,38 @@ describe('planUpgrade: what the release does besides storing the new model', () 
       allAlone: { label: 'Alles allein', alone: ['hours.closed', 'notices.add'], withYes: [] },
     }
     const plan = planUpgrade(old, next(roles), [], people)
-    expect([...plan.roles]).toEqual([['p1', 'service']])
+    expect([...plan.roles]).toEqual([['p1', { role: 'service', gone: [], added: [] }]])
     expect(plan.refused.map(en)).toEqual([
       'ben@probe.example: no role in `studio.roles` has exactly this person’s tasks (alone: notices.remove; with a yes: –).',
       'Cleo: several roles in `studio.roles` have exactly this person’s tasks (writer, copy; alone: –; with a yes: notices.add), also for their 2 assistant keys.',
     ])
+  })
+
+  // The moves to timeline and rows changed tasks: the site file drops some old tasks and adds new ones. The match is on
+  // the tasks both models have. Wrong behaviour caught: a person who held a task the site file dropped can never be given
+  // a role ("add a role with exactly these tasks" cannot be done), or a role with a task new in the site file never fits.
+  it.each<[string, { grants: string[]; next: (s: Schema) => Schema; roles: Schema['roles'] }, unknown]>([
+    ['(a) an old task the site file dropped is named, not held against the person', {
+      grants: ['hours.closed', 'notices.add', 'notices.remove'],
+      next: (s) => ({ ...s, bricks: { ...s.bricks, notices: { ...s.bricks.notices!, tasks: s.bricks.notices!.tasks!.filter((t) => t.id !== 'remove') } } }) as Schema,
+      roles: { service: { label: 'Service', alone: ['hours.closed'], withYes: ['notices.add'] } },
+    }, { role: 'service', gone: ['notices.remove'], added: [] }],
+    ['(b) a task new in the site file may come with the role, and is named', {
+      grants: ['hours.closed', 'notices.add'],
+      next: (s) => ({ ...s, bricks: { ...s.bricks, hours: { ...s.bricks.hours!, tasks: [...s.bricks.hours!.tasks!, { id: 'closure', label: 'Urlaub', kind: 'edit', fields: ['week'] }] } } }) as Schema,
+      roles: { service: { label: 'Service', alone: ['hours.closed', 'hours.closure'], withYes: ['notices.add'] } },
+    }, { role: 'service', gone: [], added: ['hours.closure'] }],
+  ])('%s', (_name, { grants, next: change, roles }, expected) => {
+    const plan = planUpgrade(old, change(next(roles)), [], [{ id: 'p1', who: 'Anna', role: 'staff', grants, keys: 0 }])
+    expect([plan.refused.map(en), plan.roles.get('p1')]).toEqual([[], expected])
+  })
+
+  // Wrong behaviour caught: a refused person's dropped task goes unmentioned, so the owner looks for it in vain.
+  it('a refusal names the tasks the site file dropped', () => {
+    const next2 = next({ writer: { label: 'Texte', alone: [], withYes: ['notices.add'] } })
+    const dropped = { ...next2, bricks: { ...next2.bricks, notices: { ...next2.bricks.notices!, tasks: next2.bricks.notices!.tasks!.filter((t) => t.id !== 'remove') } } } as Schema
+    const plan = planUpgrade(old, dropped, [], [{ id: 'p1', who: 'Anna', role: 'staff', grants: ['hours.closed', 'notices.remove'], keys: 0 }])
+    expect(plan.refused.map(en)).toEqual(['Anna: no role in `studio.roles` has exactly this person’s tasks (alone: hours.closed; with a yes: –). No longer a task: notices.remove.'])
   })
 })
 
@@ -124,37 +151,48 @@ describe('ginko check and release on a site stored without a format number', () 
     site: 'probe', name: 'Probe', url: 'https://probe.example', timeZone: 'Europe/Vienna', locales: ['de', 'en'], currency: 'EUR',
     week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: { home: { de: '/', en: '/en' } },
     bricks: {
-      hours: single({ label: 'Zeiten', fields: { week: f.rows('Woche', { rows: 'weekdays', fields: { closed: f.boolean('Zu') } }) }, tasks: [{ id: 'closed', label: 'Zu', kind: 'edit', fields: ['week'] }] }),
+      // A task new in the site file (`closure`); `notices.remove` is gone.
+      hours: single({ label: 'Zeiten', fields: { week: f.rows('Woche', { rows: 'weekdays', fields: { closed: f.boolean('Zu') } }) },
+        tasks: [{ id: 'closed', label: 'Zu', kind: 'edit', fields: ['week'] }, { id: 'closure', label: 'Urlaub', kind: 'edit', fields: ['week'] }] }),
       notices: collection({ label: 'Hinweise', max: 5, order: 'manual', listing: { title: 'text' }, untranslated: 'fallback', fields: { text: f.text('Text', { max: 200 }), until: f.date('Bis', { optional: true }) },
-        tasks: [{ id: 'add', label: 'Neu', kind: 'create' }, { id: 'remove', label: 'Weg', kind: 'remove' }] }),
+        tasks: [{ id: 'add', label: 'Neu', kind: 'create' }] }),
     },
-    roles: { service: { label: 'Service', alone: ['hours.closed'], withYes: ['notices.add'] } },
+    roles: {
+      service: { label: 'Service', alone: ['hours.closed', 'hours.closure'], withYes: ['notices.add'] },
+      writer: { label: 'Texte', withYes: ['notices.add'] },
+    },
   })
   const old = oldSite({
     hours: { kind: 'single', label: 'Zeiten', pos: 0, fields: { week }, tasks: [{ id: 'closed', label: 'Zu', kind: 'edit', fields: ['week'] }] },
     notices: notices({ order: 'manual', fields: { text: { ...text, max: 200 }, until: { type: 'date', label: 'Bis', optional: true, pos: 1 } }, tasks: [{ id: 'add', label: 'Neu', kind: 'create', needsApproval: true }, { id: 'remove', label: 'Weg', kind: 'remove' }] }),
   })
-  const state = (grants: string[]): ReleaseState => ({
+  const state = (people: NonNullable<ReleaseState['people']>): ReleaseState => ({
     site: 'probe', schema: old as unknown as Schema, schemaRev: 3, contentRev: 5, migrations: [],
     entries: [
       { id: 'h', brick: 'hours', data: { week: ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'].map((day, i) => ({ _id: `row000000${i}`, day, closed: day === 'su' })) as Json }, deletedAt: null },
       { id: 'a', brick: 'notices', data: { text: { de: 'Ruhetag' } }, deletedAt: null },
       { id: 'b', brick: 'notices', data: { text: { de: 'Ruhetag' } }, deletedAt: null },
     ],
-    people: [{ id: 'p1', who: 'Anna', role: 'staff', grants, keys: 1 }],
+    people,
   })
+  const staff = (id: string, who: string, grants: string[]) => ({ id, who, role: 'staff', grants, keys: 0 })
 
   // Wrong behaviour caught: check refuses the old model as "format changed" (as before this release), says nothing of
   // the upgrade before it happens, or passes a person the release then refuses.
   it('plans the upgrade as the release does, prints it first, and refuses what the release refuses', async () => {
-    const ok = await plan(state(['hours.closed', 'notices.add']), input)
+    const ok = await plan(state([
+      staff('p1', 'Anna', ['hours.closed', 'notices.add', 'notices.remove']), staff('p2', 'ben@probe.example', ['notices.add', 'hours.closed', 'notices.remove']),
+      staff('p3', 'Cleo', ['notices.add']), { id: 'p4', who: 'Dora', role: 'editor', keys: 0 },
+    ]), input)
     expect([ok.rejected, ok.candidate?.problems, ok.upgrade]).toEqual([[], [], [
       'The stored model has no format number: this release upgrades it to format 2.',
       '“hours.week” becomes rows in 1 entry.',
       'Entries named: 2 (1 of them share a name with another and get a number).',
-      'Role “service” for 1 person: Anna.',
+      'Anna, ben@probe.example → role “service”. No longer a task: notices.remove. New with this role: hours.closure.',
+      'Cleo → role “writer”.',
+      'Dora keeps the role “editor”.',
     ]])
-    const refused = await plan(state(['notices.remove']), input)
+    const refused = await plan(state([staff('p1', 'Anna', ['notices.remove'])]), input)
     expect(refused.rejected.map((r) => r.kind)).toEqual(['upgradeRoleNone'])
   })
 })

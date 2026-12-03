@@ -100,8 +100,11 @@ export interface UpgradePlan {
   names: Map<string, string>
   /** How many made names got `-2`, `-3`, … because another entry had the name. */
   numbered: number
-  /** Person id → the role key of `next.roles` a staff member or invitation gets. */
-  roles: Map<string, string>
+  /**
+   * Person id → the role of `next.roles` a staff member or invitation gets, with the old tasks the site file no longer
+   * has (`gone`) and the tasks the role adds that the old model did not have (`added`).
+   */
+  roles: Map<string, { role: string; gone: string[]; added: string[] }>
   /** What the release cannot convert: it writes nothing and names each. */
   refused: SchemaChange[]
 }
@@ -164,19 +167,28 @@ export function planUpgrade(old: Raw, next: Schema, entries: readonly OldEntry[]
     unnamed.forEach((e, i) => names.set(e.id, made[i]!))
   }
 
-  // A staff member keeps exactly the tasks they had: the one role whose tasks equal them, never the nearest (D145).
-  const roles = new Map<string, string>()
+  // A staff member keeps exactly the tasks they had, compared on the tasks both models have (D189): an old task the site
+  // file dropped cannot be held, and a task new in the site file was never theirs to have or not. The one role that
+  // equals them there, never the nearest (D145); what drops out or comes new is said per person.
+  const roles: UpgradePlan['roles'] = new Map()
   const yesOf = needsYes(old)
   const live = liveTasks(old)
+  const nextTasks = new Set(Object.entries(next.bricks).flatMap(([key, brick]) => (brick.retired ? [] : (brick.tasks ?? []).map((t) => `${key}.${t.id}`))))
   const keys = Object.keys(next.roles ?? {})
+  const inOld = (refs: readonly string[]) => refs.filter((r) => live.has(r))
   for (const person of people) {
     if (person.role !== 'staff') continue
-    const held = [...new Set((person.grants ?? []).filter((g) => live.has(g)))]
-    const withYes = held.filter((g) => yesOf.has(g))
-    const fits = keys.filter((key) => { const r = roleTasks(next, key); return sameSet(r.held, held) && sameSet(r.withYes, withYes) })
-    if (fits.length === 1) { roles.set(person.id, fits[0]!); continue }
-    const alone = held.filter((g) => !yesOf.has(g))
-    const params = { who: person.who, alone: listOf(alone), withYes: listOf(withYes), keys: person.keys }
+    const had = [...new Set((person.grants ?? []).filter((g) => live.has(g)))]
+    const gone = had.filter((g) => !nextTasks.has(g))
+    const kept = had.filter((g) => nextTasks.has(g))
+    const withYes = kept.filter((g) => yesOf.has(g))
+    const fits = keys.filter((key) => { const r = roleTasks(next, key); return sameSet(inOld(r.held), kept) && sameSet(inOld(r.withYes), withYes) })
+    if (fits.length === 1) {
+      roles.set(person.id, { role: fits[0]!, gone, added: roleTasks(next, fits[0]!).held.filter((t) => !live.has(t)) })
+      continue
+    }
+    const alone = kept.filter((g) => !yesOf.has(g))
+    const params = { who: person.who, alone: listOf(alone), withYes: listOf(withYes), keys: person.keys, gone: listOf(gone), goneCount: gone.length }
     refused.push(fits.length === 0
       ? no(`roles`, 'upgradeRoleNone', msg('diff.upgradeRoleNone', params), msg('diff.fix.addRole'))
       : no(`roles`, 'upgradeRoleSeveral', msg('diff.upgradeRoleSeveral', { ...params, roles: fits.join(', ') }), msg('diff.fix.oneRole')))

@@ -6,7 +6,9 @@
 import { beforeFormats, msg as coreMsg, planUpgrade, type Json, type OldPerson, type Schema, type SchemaChange, type UpgradePlan } from '@lupinum/ginko/internal'
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
+import { datedOf } from './dated'
 import { namer } from './names'
+import { pendingOf } from './pending'
 
 export interface Upgrade {
   plan: UpgradePlan
@@ -38,12 +40,13 @@ export async function upgradeOf(ctx: MutationCtx, site: Doc<'sites'>, next: Sche
   const people = await oldPeople(ctx, site, Date.now())
   const plan = planUpgrade(site.schema as Record<string, unknown>, next, entries.map((e) => ({ id: e._id, brick: e.brick, data: e.data as Record<string, Json>, ...(e.name === undefined ? {} : { name: e.name }) })), people.filter((p) => p.open))
   plan.refused.push(...await heldLists(ctx, site, plan, entries))
-  return { plan, people: people.map((p) => ({ row: p.row, ...(plan.roles.has(p.id) ? { role: plan.roles.get(p.id)! } : {}) })) }
+  return { plan, people: people.map((p) => ({ row: p.row, ...(plan.roles.has(p.id) ? { role: plan.roles.get(p.id)!.role } : {}) })) }
 }
 
 /**
- * A list that becomes rows must not wait anywhere in its old shape: an unpublished change or an open request would write
- * it back into the rows field later (and be refused there, with nobody knowing why). Such a field refuses the upgrade.
+ * A list that becomes rows must not wait anywhere in its old shape: an unpublished change (one row per entry, `pendingOf`),
+ * a dated change or an open request would write it back into the rows field later (and be refused there, with nobody
+ * knowing why). Such a field refuses the upgrade.
  */
 async function heldLists(ctx: MutationCtx, site: Doc<'sites'>, plan: UpgradePlan, entries: Doc<'entries'>[]): Promise<SchemaChange[]> {
   const refused: SchemaChange[] = []
@@ -51,8 +54,9 @@ async function heldLists(ctx: MutationCtx, site: Doc<'sites'>, plan: UpgradePlan
   for (const { brick, field } of plan.rows) {
     let count = 0
     for (const e of entries.filter((x) => x.brick === brick)) {
-      const pending = await ctx.db.query('pendingChanges').withIndex('by_entry', (q) => q.eq('entry', e._id)).first()
+      const pending = await pendingOf(ctx, e._id)
       if (pending && Object.hasOwn(pending.fields, field)) count++
+      count += (await datedOf(ctx, e._id)).filter((d) => Object.hasOwn(d.fields as object, field)).length
     }
     count += open.filter((p) => p.brick === brick && typeof p.after === 'object' && p.after !== null && Object.hasOwn(p.after as object, field)).length
     if (!count) continue
