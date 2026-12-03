@@ -74,7 +74,7 @@ describe('fetchBundle when the platform is down', () => {
     expect(error.statusCode).toBe(503)
     expect(error.message).toContain('http://localhost:3100')
     expect(error.message).toContain('"contact"')
-    expect(error.message).toContain("add source: 'files'")
+    expect(error.message).toContain('take them out of studio.bricks')
     expect(error.message).toContain('NUXT_PUBLIC_GINKO_PLATFORM')
     expect(error.message).not.toContain('\n')
   })

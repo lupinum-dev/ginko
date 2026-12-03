@@ -36,7 +36,7 @@ declare module '@nuxt/schema' {
  *   import ginko from './ginko.config.ts'
  *   export default defineNuxtConfig({ modules: ['@lupinum/ginko/nuxt'], ginko })
  *
- * The platform origin: `NUXT_PUBLIC_GINKO_PLATFORM`, else `platform` of the site, else in dev http://localhost:3100.
+ * The platform origin: `NUXT_PUBLIC_GINKO_PLATFORM`, else `studio.url` of the site, else in dev http://localhost:3100.
  */
 export default defineNuxtModule<SiteInput>({
   meta: { name: '@lupinum/ginko', configKey: 'ginko', compatibility: { nuxt: '^4.6.0 || ^5.0.0-0' } },
