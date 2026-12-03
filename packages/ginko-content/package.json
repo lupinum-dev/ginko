@@ -46,7 +46,7 @@
   },
   "devDependencies": {
     "@lupinum/ginko": "workspace:*",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "unbuild": "3.6.1"
   },
   "peerDependencies": {
