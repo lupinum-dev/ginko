@@ -33,7 +33,7 @@ export function agentsText({ site, pm, features, i18n }) {
     `- \`${install}\` installs the packages; \`${run} dev\` starts the site; \`${run} build\` builds it.`,
     `- \`${exec} check\` checks the model, the content, the addresses and the links. Run it after every change. It prints one JSON line on stdout with one record per problem (code, file, message, and the fix where there is one); exit 0 means no error.`,
     ...(features
-      ? [`- \`${exec} add <feature>\` adds a feature (pages, components, texts, its lines in \`ginko.config.ts\`); \`${exec} remove <feature>\` takes it out; \`${exec} update <feature>\` shows what a newer version changed in it. \`${exec} add\` alone lists the features. Do what its “Left for you” lines say.`]
+      ? [`- \`${exec} add <feature>\` adds a feature (pages, components, texts, its lines in \`ginko.config.ts\`); \`${exec} remove <feature>\` takes it out; \`${exec} update <feature>\` shows what a newer version changed in it. \`${exec} add\` alone lists the features. Do what its “Left for you” lines say; with exit 1 the site does not load or build until you have.`]
       : []),
     `- \`${exec} migrate\` changes the files under \`content/\` as the files in \`migrations/\` say (a field's new name, a removed field or brick). \`--dry-run\` lists what it would change.`,
     `- When a brick is in \`studio.bricks\`, it lives in the Studio, where the owner edits it. \`${exec} pull\`, \`diff\` and \`push\` move its entries between this repository and the Studio. Read “On a platform site” in the guide first.`,

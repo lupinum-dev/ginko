@@ -3,9 +3,9 @@
 // none asks for --yes. Text for a person on stderr (`log`), the summary in the JSON line (run.ts).
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { addressLine, brickExpression, canonicalLine, importLine, placeLines, removeLines, type Block, type ConfigLines } from './config-lines.ts'
-import { contentLocale, type FeatureManifest } from './features.ts'
+import { dirname, join, relative, resolve } from 'node:path'
+import { addressLine, brickExpression, canonicalLine, hasDirectKey, importLine, lineEndProblem, placeLines, presentLines, relativeImports, removeLines, type Block, type ConfigLines } from './config-lines.ts'
+import { contentLocale, isSitePath, type FeatureManifest } from './features.ts'
 import { pruneLabels } from '../../../create-ginko/locale-labels.mjs'
 import { CliError } from './model.ts'
 
@@ -13,8 +13,19 @@ export const NOTE = 'ginko.features.json'
 
 /** One feature in ginko.features.json: the version `add` (or `update --merged`) took it from, the sha256 of each feature
  *  file it wrote (the feature's bytes, not the site's later ones), and the config lines it wrote. */
-export interface NotedFeature { version: string; files: Record<string, string>; config: string[] }
+export interface NotedFeature {
+  version: string
+  files: Record<string, string>
+  config: string[]
+  /** The packages add wrote into package.json for it, which remove may take out again. A note without the field (older
+   *  notes, a template's note) means every package stays: the site had it, or nobody knows who wrote it. */
+  dependencies?: string[]
+}
 export type FeatureNote = Record<string, NotedFeature>
+
+/** One line of "Left for you". `blocking`: the site does not load or build until the owner does it (exit 1, ruling I). */
+interface Left { text: string; blocking?: boolean }
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export interface SiteInput {
   /** The folder of ginko.config.ts. */
@@ -36,18 +47,26 @@ export const lineKey = (line: string) => /^([\w$]+)\s*[:,]/.exec(line)?.[1]
 export function readNote(root: string): FeatureNote {
   const path = join(root, NOTE)
   if (!existsSync(path)) return {}
-  const note = JSON.parse(readFileSync(path, 'utf8')) as FeatureNote
+  const note: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  if (!isRecord(note)) throw new CliError(`${NOTE}: it is not an object of features.`, 'INVALID')
   for (const [name, f] of Object.entries(note)) {
-    if (typeof f?.version !== 'string' || typeof f.files !== 'object' || !Array.isArray(f.config)) throw new CliError(`${NOTE}: the feature “${name}” is not in the shape add writes (version, files, config).`, 'INVALID')
+    const wrong = (what: string) => new CliError(`${NOTE}: the feature “${name}” ${what}.`, 'INVALID')
+    if (!isRecord(f) || typeof f.version !== 'string' || !Array.isArray(f.config) || !f.config.every((line) => typeof line === 'string')) throw wrong('is not in the shape add writes (version, files, config)')
+    if (!isRecord(f.files)) throw wrong('has “files” that is not an object of paths and hashes')
+    for (const [file, hash] of Object.entries(f.files)) {
+      if (typeof hash !== 'string') throw wrong(`has the entry “${file}” in “files” without a hash`)
+      if (!isSitePath(file)) throw wrong(`has the entry “${file}” in “files”, which is not a path inside the site (absolute, or with a .. part)`)
+    }
+    if (f.dependencies !== undefined && !(Array.isArray(f.dependencies) && f.dependencies.every((dep) => typeof dep === 'string'))) throw wrong('has “dependencies” that is not a list of package names')
   }
-  return note
+  return note as FeatureNote
 }
 
 /** Features and paths sorted, two-space JSON, so a note changes only where the site changed. */
 export function noteText(note: FeatureNote): string {
   const sorted = Object.fromEntries(Object.keys(note).sort().map((name) => {
     const f = note[name]!
-    return [name, { version: f.version, files: Object.fromEntries(Object.keys(f.files).sort().map((path) => [path, f.files[path]!])), config: f.config }]
+    return [name, { version: f.version, files: Object.fromEntries(Object.keys(f.files).sort().map((path) => [path, f.files[path]!])), config: f.config, ...(f.dependencies?.length ? { dependencies: f.dependencies } : {}) }]
   }))
   return `${JSON.stringify(sorted, null, 2)}\n`
 }
@@ -67,6 +86,9 @@ export function filesFor(manifest: FeatureManifest, locales: readonly string[]):
 }
 
 type BrickNeed = { expression: string; has: string; reason: string; by: string }
+
+/** Code without white space, to compare a brick's expression with the form a feature writes or needs. */
+const squash = (code: string) => code.replace(/\s+/g, '')
 
 /** The bricks these features need in another form than the feature that brings them writes them (`needsBricks`), by brick key. */
 function brickNeeds(features: Map<string, FeatureManifest>, names: readonly string[]): Map<string, BrickNeed> {
@@ -114,6 +136,14 @@ export function templateNote(features: Map<string, FeatureManifest>, featuresDir
     const config = allLines({ ...lines, blocks: { ...lines.blocks, ...(bricks ? { bricks } : {}) } })
     return [name, { version, files: Object.fromEntries(filesFor(manifest, locales).map((file) => [file, sha256(readFileSync(join(featuresDir, name, file)))])), config }]
   }))
+}
+
+/** add, remove and update --merged leave a config with Windows line ends alone and write nothing (ruling G). */
+function refuseLineEnds(configText: string, log: (line: string) => void): void {
+  const problem = lineEndProblem(configText)
+  if (!problem) return
+  log('Nothing was written.')
+  throw new CliError(`ginko.config.ts was not changed, because ${problem}.`, 'INVALID')
 }
 
 /** The command a site installs with, from its lockfile. */
@@ -197,8 +227,8 @@ export function addFeatures(input: SiteInput & { names: string[]; dryRun: boolea
   // A brick another feature needs in a form the config does not have (`people()` where sessions needs pages): nothing is
   // written, the owner changes the line knowingly. A missing brick is written in the needed form below.
   const configText = readFileSync(input.configPath, 'utf8')
+  refuseLineEnds(configText, log)
   const needs = brickNeeds(input.features, order)
-  const squash = (code: string) => code.replace(/\s+/g, '')
   const changes = [...needs].flatMap(([brick, need]) => {
     const current = brickExpression(configText, brick)
     if (current === undefined || squash(current).includes(squash(need.has))) return []
@@ -273,12 +303,15 @@ export function addFeatures(input: SiteInput & { names: string[]; dryRun: boolea
     const missingTexts = input.locales.filter((locale) => texts.length && !texts.some((file) => contentLocale(file) === locale))
     if (missingTexts.length) left.push(`${name}: it has no texts in ${missingTexts.join(', ')}. Translate ${texts.find((file) => contentLocale(file) === 'en') ?? texts[0]} into those languages.`)
     left.push(...manifest.leftForYou.map((sentence) => `${name}: ${sentence}`))
+    // The note keeps the packages this add wrote, so remove takes out only those (ruling D); one the site had stays.
+    const own: string[] = []
     for (const dep of manifest.dependencies) {
       if (pkg.dependencies?.[dep] || pkg.devDependencies?.[dep] || deps.includes(dep)) continue
       ;(pkg.dependencies ??= {})[dep] = `^${input.version}`
       deps.push(dep)
+      own.push(dep)
     }
-    note[name] = { version: input.version, files: Object.fromEntries(files.map(({ file, bytes }) => [file, sha256(bytes)])), config }
+    note[name] = { version: input.version, files: Object.fromEntries(files.map(({ file, bytes }) => [file, sha256(bytes)])), config, ...(own.length ? { dependencies: own } : {}) }
   }
   if (deps.length) {
     log(`${input.dryRun ? 'would add to' : 'added to'} package.json: ${deps.map((dep) => `${dep} ^${input.version}`).join(', ')}`)
@@ -302,45 +335,81 @@ export function removeFeature(input: SiteInput & { name: string; dryRun: boolean
   const note = readNote(root)
   const noted = note[name]
   if (!noted) throw new CliError(`The feature “${name}” is not in ${NOTE}, so remove has nothing to take out.`, 'USAGE')
+  const manifest = input.features.get(name)
+  // The design base and the docs rules come with the template: remove would take what the pages build on (ruling C).
+  if (manifest?.addable === false) throw new CliError(`“${name}” is part of the template, and ginko add could not bring it back, so remove does not take it out.`, 'INVALID')
   const dependents = Object.keys(note).filter((other) => other !== name && input.features.get(other)?.needs.includes(name))
   if (dependents.length) throw new CliError(`${name} is needed by ${dependents.join(' and ')}. Remove ${dependents.length === 1 ? dependents[0] : 'them'} first: ${dependents.map((other) => `ginko remove ${other}`).join(', then ')}.`, 'USAGE')
-  const left: string[] = []
+  const configText = readFileSync(input.configPath, 'utf8')
+  refuseLineEnds(configText, log)
+  const left: Left[] = []
   const verb = input.dryRun ? 'would delete' : 'deleted'
   log(`${name} ${noted.version}`)
-  let deleted = 0
+  const deleted: string[] = []
+  const keptChanged: string[] = []
   for (const [file, hash] of Object.entries(noted.files)) {
     const path = join(root, file)
     if (!existsSync(path)) continue
-    if (sha256(readFileSync(path)) !== hash) { left.push(`${name}: kept ${file}, because it changed since add. It is your file now: delete it or keep it.`); continue }
+    // A file another noted feature lists too (DESIGN.md of ui and docs) stays for that feature.
+    const keeper = Object.keys(note).find((other) => other !== name && Object.hasOwn(note[other]!.files, file))
+    if (keeper) { log(`  kept ${file}: the feature “${keeper}” has it too`); continue }
+    if (sha256(readFileSync(path)) !== hash) {
+      keptChanged.push(file)
+      left.push({ text: `${name}: kept ${file}, because it changed since add. It is your file now: delete it or keep it.` })
+      continue
+    }
     log(`  ${verb} ${file}`)
     if (!input.dryRun) rmSync(path)
-    deleted++
+    deleted.push(file)
   }
-  const configText = readFileSync(input.configPath, 'utf8')
-  const { text, removed, missing } = removeLines(configText, noted.config)
+  // Each noted line is looked for in its own block only (ruling A): the block the feature writes it in, when the
+  // feature still writes that exact line; else any of the four blocks, still only among their direct lines.
+  const blocks = manifest ? linesFor(manifest, input.locales, brickNeeds(input.features, Object.keys(note))).lines.blocks : {}
+  const blockOf = (line: string) => BLOCK_NAMES.find((block) => blocks[block]?.includes(line))
+  const { text, removed, missing } = removeLines(configText, noted.config, blockOf)
   if (removed.length) log(`  ${input.dryRun ? 'would remove from' : 'removed from'} ginko.config.ts:`)
-  const manifest = input.features.get(name)
-  const blocks = manifest ? linesFor(manifest, input.locales).lines.blocks : {}
   for (const line of placed(removed, blocks)) log(`    ${line}`)
-  const configLines = text.split('\n').map((line) => line.trim())
   let stays = 0
   for (const line of missing) {
     const key = lineKey(line)
-    // Gone already: nothing to report. Changed: the owner takes it out (ruling 5 of S4b).
-    if (!key || !configLines.some((l) => l.startsWith(`${key}:`) || l === `${key},`)) continue
+    const own = blockOf(line)
+    // Gone already: nothing to report. Changed: the owner takes it out (ruling 5 of S4b). Blocking: the line stays
+    // while the feature's files are gone, so the config can point at a brick or page that no longer exists.
+    if (!key || !(own ? [own] : BLOCK_NAMES).some((block) => hasDirectKey(text, block, key))) continue
     stays++
-    left.push(manifest && Object.hasOwn(manifest.bricks, key) ? `${name}: ginko.config.ts still has the brick “${key}”: remove its lines by hand.` : `${name}: ginko.config.ts still has a line for “${key}” that add did not write as it is now: remove it by hand.`)
+    left.push({ blocking: true, text: manifest && Object.hasOwn(manifest.bricks, key) ? `${name}: ginko.config.ts still has the brick “${key}”: remove its lines by hand.` : `${name}: ginko.config.ts still has a line for “${key}” that add did not write as it is now: remove it by hand.` })
   }
-  // A dependency goes when no other noted feature needs it and the config no longer imports from it.
+  // Backstop of ruling B: an import that stayed although its file is gone would stop the config from loading.
+  for (const module of relativeImports(text)) {
+    const file = relative(root, resolve(root, module))
+    if (deleted.includes(file) || deleted.includes(`${file}.ts`)) left.push({ blocking: true, text: `${name}: ginko.config.ts still imports ${module}, which remove deleted: take out that import and the lines that use it.` })
+  }
+  // A brick that stays in the form this feature needed (`people({ pages: true })` for sessions): with nothing that shows
+  // its pages, ginko check refuses it until the owner changes the line (ruling H).
+  const othersNeed = brickNeeds(input.features, Object.keys(note).filter((other) => other !== name))
+  for (const [brick, need] of Object.entries(manifest?.needsBricks ?? {})) {
+    const current = brickExpression(text, brick)
+    if (current === undefined || othersNeed.has(brick) || !squash(current).includes(squash(need.has)) || hasDirectKey(text, 'entries', brick)) continue
+    const own = [...input.features.values()].find((m) => Object.hasOwn(m.bricks, brick))?.bricks[brick]
+    const change = own !== undefined && squash(current) === squash(need.expression) ? `change \`${current}\` to \`${own === brick ? brick : own}\`` : `take \`${need.has}\` out of the line \`${brick}: ${current},\``
+    left.push({ blocking: true, text: `${name}: “${brick}” keeps \`${need.has}\`, but no page shows its entries any more, and ginko check refuses that. In ginko.config.ts ${change}.` })
+  }
+  // A package goes only when this feature's add wrote it (ruling D), no other noted feature needs it, the config no
+  // longer imports it, and no changed file of the feature stays that may import it.
   const pkgPath = join(root, 'package.json')
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { dependencies?: Record<string, string> }
-  const gone = (manifest?.dependencies ?? []).filter((dep) => pkg.dependencies?.[dep]
-    && !Object.keys(note).some((other) => other !== name && input.features.get(other)?.dependencies.includes(dep))
-    && !text.includes(`from '${dep}`))
+  const gone: string[] = []
+  for (const dep of noted.dependencies ?? []) {
+    if (!pkg.dependencies?.[dep]) continue
+    if (Object.keys(note).some((other) => other !== name && (input.features.get(other)?.dependencies.includes(dep) || note[other]!.dependencies?.includes(dep)))) continue
+    if (new RegExp(`\\bfrom\\s+['"]${dep.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}(?:/[^'"]*)?['"]`).test(text)) continue
+    if (keptChanged.length) { left.push({ text: `${name}: kept ${dep} in package.json, because ${keptChanged.join(', ')} stayed and may use it. Remove it when nothing does.` }); continue }
+    gone.push(dep)
+  }
   if (gone.length) log(`${input.dryRun ? 'would remove from' : 'removed from'} package.json: ${gone.join(', ')}`)
   if (left.length) {
     log('Left for you:')
-    for (const line of left) log(`  - ${line}`)
+    for (const line of left) log(`  - ${line.text}`)
   }
   if (input.dryRun) log('Nothing was deleted (--dry-run).')
   else {
@@ -352,9 +421,10 @@ export function removeFeature(input: SiteInput & { name: string; dryRun: boolean
     delete note[name]
     writeFileSync(join(root, NOTE), noteText(note))
   }
-  const kept = left.length - stays
-  // Exit 1 only when the config still holds lines of the feature: a kept file is the owner's now (S4b copy pass, ruling 2).
-  return { feature: name, deleted, config: removed.length, ...(kept ? { kept } : {}), ...(stays ? { configLeft: stays, ok: false } : {}) }
+  // Exit 1 only for a Left line that keeps the site from loading or building (ruling I): a kept file or package is the
+  // owner's now (S4b copy pass, ruling 2).
+  const blocking = left.some((line) => line.blocking)
+  return { feature: name, deleted: deleted.length, config: removed.length, ...(keptChanged.length ? { kept: keptChanged.length } : {}), ...(stays ? { configLeft: stays } : {}), ...(blocking ? { ok: false } : {}) }
 }
 
 /** A plain line diff (`-` the site's line, `+` the feature's), with up to two lines of context around each change. */
@@ -392,8 +462,13 @@ export function updateFeature(input: SiteInput & { name: string; merged: boolean
   const manifest = manifestOf(input, name)
   const installed = new Map(filesFor(manifest, input.locales).map((file) => [file, featureBytes(input.featuresDir, name, file, input.locales)]))
   if (input.merged) {
+    const configText = readFileSync(input.configPath, 'utf8')
+    refuseLineEnds(configText, log)
     const files = Object.fromEntries([...installed].filter(([file]) => existsSync(join(root, file))).map(([file, bytes]) => [file, sha256(bytes)]))
-    note[name] = { ...noted, version: input.version, files }
+    // The noted lines become the feature's current lines that the config has as written (ruling E), so a later remove
+    // takes out what the owner pasted from this version.
+    const { lines } = linesFor(manifest, input.locales, brickNeeds(input.features, Object.keys(note)))
+    note[name] = { ...noted, version: input.version, files, config: presentLines(configText, lines) }
     writeFileSync(join(root, NOTE), noteText(note))
     log(`${name} ${noted.version} → ${input.version}: noted as merged. From now on, ginko update ${name} compares with ${input.version}.`)
     return { feature: name, version: input.version, merged: true }

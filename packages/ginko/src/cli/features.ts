@@ -44,6 +44,10 @@ const isStrings = (value: unknown): value is string[] => Array.isArray(value) &&
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isAddress = (value: unknown) => typeof value === 'string' || (isRecord(value) && Object.values(value).every((v) => typeof v === 'string'))
 
+/** A relative path that stays inside the site: not absolute (`/x`, `C:\x`), no `..` part. add writes and remove deletes
+ *  these paths, so a note or manifest must not reach out of the site (ruling F of S4b). */
+export const isSitePath = (path: string) => path !== '' && !/^([\\/]|[A-Za-z]:)/.test(path) && !path.split(/[\\/]/).includes('..')
+
 /** Reads and checks one manifest; throws with the file and the field when it is not in the shape above. */
 export function readManifest(dir: string, name: string): FeatureManifest {
   const file = join(dir, name, 'feature.json')
@@ -52,6 +56,8 @@ export function readManifest(dir: string, name: string): FeatureManifest {
   if (typeof m.summary !== 'string') throw wrong('summary')
   if (m.addable !== undefined && m.addable !== false) throw wrong('addable')
   for (const field of ['needs', 'files', 'keys', 'dependencies', 'leftForYou']) if (!isStrings(m[field])) throw wrong(field)
+  const outside = (m.files as string[]).find((path) => !isSitePath(path))
+  if (outside !== undefined) throw new Error(`${file}: the entry "${outside}" of "files" is not a path inside the site (absolute, or with a .. part)`)
   if (!isRecord(m.imports) || !Object.values(m.imports).every(isStrings)) throw wrong('imports')
   if (!isRecord(m.bricks) || !Object.values(m.bricks).every((v) => typeof v === 'string')) throw wrong('bricks')
   for (const field of ['pages', 'entries', 'feeds']) if (!isRecord(m[field]) || !Object.values(m[field]).every(isAddress)) throw wrong(field)

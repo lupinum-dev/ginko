@@ -66,13 +66,15 @@ Commands:
                      site file where a feature file goes is never overwritten (nothing is written, exit 1). Without a
                      name, the features. --dry-run lists what it would write.
   remove [<feature>] [--dry-run]
-                     Take a feature out: the files and config lines of the note that did not change since add. A file
-                     that changed is kept and listed: it is the site's own now. A config line that changed is listed
-                     for you to remove (exit 1). Without a name, the features of the note.
+                     Take a feature out: the files and config lines of the note that did not change since add, and the
+                     packages add wrote. A file that changed is kept and listed: it is the site's own now. A config
+                     line that changed, or a change the site needs before it loads, is listed for you (exit 1). A
+                     feature of the template (ui, site, docs) is refused. Without a name, the features of the note.
   update [<feature>] [--merged]
                      Show what changed in a feature since it was added: per file the change of the feature, and what
-                     you changed too. Writes nothing. --merged notes the installed version as merged, so update compares
-                     with it from now on. Without a name, the features of the note.
+                     you changed too. Writes nothing. --merged notes the installed version and the feature's config
+                     lines that are in ginko.config.ts, so update and remove work from them. Without a name, the
+                     features of the note.
   connect <address>  Get a publishing key for this website folder from the Studio at <address>: confirm the code it
                      shows on the page of the Studio, then it stores the key as the GitHub secret GINKO_KEY (with gh, after
                      a yes) or shows it once. Writes no file.

@@ -62,6 +62,70 @@ function findBlock(lines: string[], block: Block): { open: number; close: number
   return close < 0 ? undefined : { open, close }
 }
 
+/** The key of a direct line of a block (four spaces, the form's indentation): `hours` of `    hours: hours(),` and of
+ *  `    hours,`. A key deeper in (a field `hours:` inside a brick) is not one. */
+const directKey = (line: string) => /^ {4}([\w$]+)\s*[:,]/.exec(line)?.[1]
+
+/** The indexes of a block's direct lines (between its opening and closing line, at four spaces). */
+function directLines(lines: string[], block: Block): number[] {
+  const found = findBlock(lines, block)
+  if (!found) return []
+  return lines.map((_, i) => i).filter((i) => i > found.open && i < found.close && directKey(lines[i]!) !== undefined)
+}
+
+/** Whether a direct key of the block is in the config (`entries.people`). */
+export function hasDirectKey(text: string, block: Block, key: string): boolean {
+  const lines = text.split('\n')
+  return directLines(lines, block).some((i) => directKey(lines[i]!) === key)
+}
+
+/** Why add, remove and update leave this config alone before they look at its form, or undefined. */
+export function lineEndProblem(text: string): string | undefined {
+  return text.includes('\r') ? 'it has Windows line ends (CRLF); save it with LF line ends' : undefined
+}
+
+/**
+ * Whether the config uses an imported name outside its import lines: not in a comment, not in a string, and not only
+ * as a property key (`pages: {` names the block, not the import). `pages: pages()` and the shorthand `logos,` use it.
+ */
+export function usesName(lines: readonly string[], name: string): boolean {
+  let inImport = false
+  for (const raw of lines) {
+    if (/^import\b/.test(raw)) { inImport = !/\bfrom\s+['"]/.test(raw); continue }
+    if (inImport) { if (/\bfrom\s+['"]/.test(raw)) inImport = false; continue }
+    const code = raw
+      .replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g, '""')
+      .replace(/\/\*.*?\*\//g, '')
+      .replace(/\/\/.*$/, '')
+      .replace(/^\s*\*.*$/, '')
+    const withoutKeys = code.replace(new RegExp(`(^|[\\s{,(])${name}\\s*:(?!:)`, 'g'), '$1')
+    if (new RegExp(`(^|[^\\w$.])${name}(?![\\w$])`).test(withoutKeys)) return true
+  }
+  return false
+}
+
+/**
+ * The lines of `add` that the config has as add writes them: a block line as a direct line of its block, an import when
+ * the module's one-line import has all its names. Imports first, then the blocks in their order (as the note keeps them).
+ */
+export function presentLines(text: string, want: ConfigLines): string[] {
+  const lines = text.split('\n')
+  const imports = Object.entries(want.imports).filter(([module, names]) => {
+    const have = lines.map((line) => IMPORT.exec(line)).find((m) => m?.[2] === module)?.[1]?.split(',').map((n) => n.trim())
+    return have !== undefined && names.every((name) => have.includes(name))
+  }).map(([module, names]) => importLine(module, names))
+  const blocks = ([...NEW_BLOCKS, 'bricks'] as Block[]).flatMap((block) => {
+    const direct = new Set(directLines(lines, block).map((i) => lines[i]!.slice(4)))
+    return (want.blocks[block] ?? []).filter((line) => direct.has(line))
+  })
+  return [...imports, ...blocks]
+}
+
+/** The relative modules the config imports from (`./app/bricks/pages.ts`), one-line and multi-line imports, either quote. */
+export function relativeImports(text: string): string[] {
+  return [...text.matchAll(/^(?:import\b[^\n]*|\}[^\n]*)\bfrom\s+(['"])(\.{1,2}\/[^'"]+)\1/gm)].map((m) => m[2]!)
+}
+
 /**
  * The expression of a brick's line in the `bricks` block as written (`people()` for `people: people(),`, the key for the
  * shorthand `people,`), or undefined when the config has no `bricks` block in the form or no line for the key.
@@ -71,7 +135,7 @@ export function brickExpression(text: string, key: string): string | undefined {
   const found = findBlock(lines, 'bricks')
   if (!found) return undefined
   for (const line of lines.slice(found.open + 1, found.close)) {
-    if (line.trim() === `${key},`) return key
+    if (line === `    ${key},`) return key
     const match = new RegExp(`^ {4}${key}:\\s*(.*?),?\\s*$`).exec(line)
     if (match) return match[1]
   }
@@ -99,9 +163,10 @@ export function placeLines(text: string, add: ConfigLines): { text: string; writ
     const wanted = add.blocks[block] ?? []
     if (!wanted.length) continue
     let found = findBlock(lines, block)
-    const keyOf = (line: string) => /^\s*([\w$]+)\s*[:,]/.exec(line)?.[1]
+    const keyOf = (line: string) => /^([\w$]+)\s*[:,]/.exec(line)?.[1]
     if (found) {
-      const keys = new Set(lines.slice(found.open + 1, found.close).map(keyOf).filter(Boolean))
+      // Only the block's direct keys: a field `hours:` inside a brick is not the brick `hours` (ruling A).
+      const keys = new Set(directLines(lines, block).map((i) => directKey(lines[i]!)))
       const fresh = wanted.filter((line) => !keys.has(keyOf(line)))
       present.push(...wanted.filter((line) => keys.has(keyOf(line))))
       if (!fresh.length) continue
@@ -138,19 +203,21 @@ export function placeLines(text: string, add: ConfigLines): { text: string; writ
 }
 
 /**
- * The config without the lines `add` noted. A block line goes when a line of the config is that line (indentation
- * aside); an import line takes its names out of the module's import when nothing else in the config names them.
+ * The config without the lines `add` noted. A block line goes when a direct line of its block is that line (ruling A:
+ * `blockOf` names the block from the feature; without it, any of the four blocks); an import line takes its names out
+ * of the module's import when the config no longer uses them (`usesName`, ruling B).
  * `missing`: noted lines not found as written (changed or already gone); they stay for the owner to remove.
  */
-export function removeLines(text: string, noted: readonly string[]): { text: string; removed: string[]; missing: string[] } {
+export function removeLines(text: string, noted: readonly string[], blockOf: (line: string) => Block | undefined = () => undefined): { text: string; removed: string[]; missing: string[] } {
   let lines = text.split('\n')
   const removed: string[] = []
   const missing: string[] = []
   const isEmpty = (block: Block) => { const found = findBlock(lines, block); return found !== undefined && found.close === found.open + 1 }
   const emptyBefore = new Set(NEW_BLOCKS.filter(isEmpty))
   for (const line of noted.filter((l) => !IMPORT.test(l))) {
-    const at = lines.findIndex((l) => l.trim() === line)
-    if (at < 0) { missing.push(line); continue }
+    const own = blockOf(line)
+    const at = (own ? [own] : [...NEW_BLOCKS, 'bricks' as const]).flatMap((block) => directLines(lines, block)).find((i) => lines[i] === `    ${line}`)
+    if (at === undefined) { missing.push(line); continue }
     lines.splice(at, 1)
     removed.push(line)
   }
@@ -165,8 +232,8 @@ export function removeLines(text: string, noted: readonly string[]): { text: str
     const at = lines.findIndex((l) => IMPORT.exec(l)?.[2] === module)
     const names = list!.split(',').map((n) => n.trim())
     if (at < 0) { missing.push(line); continue }
-    const rest = lines.filter((_, i) => i !== at).join('\n')
-    const unused = names.filter((name) => !new RegExp(`\\b${name}\\b`).test(rest))
+    const rest = lines.filter((_, i) => i !== at)
+    const unused = names.filter((name) => !usesName(rest, name))
     if (!unused.length) continue
     const kept = IMPORT.exec(lines[at]!)![1]!.split(',').map((n) => n.trim()).filter((n) => n && !unused.includes(n))
     lines = kept.length ? lines.map((l, i) => (i === at ? importLine(module!, kept) : l)) : lines.filter((_, i) => i !== at)

@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,6 +16,10 @@ const skip = new Set(['node_modules', '.nuxt', '.output', '.data', '.env'])
 function starter(featuresDir = featuresSource) {
   const root = mkdtempSync(join(tmpdir(), 'ginko-features-'))
   cpSync(join(repo, 'templates/starter'), root, { recursive: true, filter: (path) => !skip.has(path.split('/').at(-1)!) })
+  // As create-ginko's build: a synced copy loses its "Synced from" line, so it is the feature's file byte for byte.
+  for (const path of readdirSync(root, { recursive: true }).map((p) => join(root, String(p)))) {
+    if (statSync(path).isFile() && /\.(?:ts|mjs|vue|css)$/.test(path)) writeFileSync(path, readFileSync(path, 'utf8').replace(/^((?:#!.*\n)?)(?:<!--|\/\/|\/\*) Synced from templates\/_features\/[^\n]*\n/, '$1'))
+  }
   const locales = ['en', 'de']
   writeFileSync(join(root, NOTE), noteText(templateNote(features, featuresSource, ['ui', 'site', 'pages'], locales, '0.18.0')))
   const log: string[] = []
@@ -61,7 +65,11 @@ describe('ginko add', () => {
     expect(config()).toContain('    people: people({ pages: true }),')
     expect(log).toContain('    in bricks: people: people({ pages: true }),')
     expect(log.filter((line) => line.startsWith('  - ')).join('\n')).not.toContain('people')
-    for (const name of ['sessions', 'people', 'events']) removeFeature({ ...input, name, dryRun: false })
+    // Ruling H: with sessions gone nothing shows a person's page, and ginko check refuses `pages: true` without an
+    // entries line; remove names the exact change and exits 1.
+    expect(removeFeature({ ...input, name: 'sessions', dryRun: false }).ok).toBe(false)
+    expect(log).toContain('  - sessions: “people” keeps `pages: true`, but no page shows its entries any more, and ginko check refuses that. In ginko.config.ts change `people({ pages: true })` to `people()`.')
+    for (const name of ['people', 'events']) removeFeature({ ...input, name, dryRun: false })
     expect(tree(root)).toEqual(before)
   })
 
@@ -79,6 +87,15 @@ describe('ginko add', () => {
     expect(tree(root)).toEqual(before)
     writeFileSync(input.configPath, config().replace('people: people(),', "people: people({ pages: true, label: { en: 'Speakers' } }),"))
     expect(addFeatures({ ...input, names: ['sessions'], dryRun: false }).features).toEqual(['events', 'sessions'])
+  })
+
+  // Wrong behaviour caught: a field `hours:` inside a brick counts as the brick `hours`, so add skips the brick line and
+  // the hours pages have no brick (ruling A).
+  it('writes a brick line when a brick of the config has a field of that name', () => {
+    const { input, config } = starter()
+    writeFileSync(input.configPath, config().replace('      fields: {\n', "      fields: {\n        hours: f.text({ en: 'Hours' }, { optional: true }),\n"))
+    addFeatures({ ...input, names: ['hours'], dryRun: false })
+    expect(config()).toContain('    hours: hours(),\n')
   })
 
   // Wrong behaviour caught: a config in another form is rewritten by guesswork, or the lines are lost.
@@ -143,6 +160,99 @@ describe('ginko remove', () => {
     addFeatures({ ...input, names: ['menu'], dryRun: false })
     expect(() => removeFeature({ ...input, name: 'hours', dryRun: false })).toThrow('hours is needed by menu. Remove menu first: ginko remove menu.')
   })
+
+  // Wrong behaviour caught: `pages: {` (the block) counts as a use of the imported `pages`, so the import of the deleted
+  // app/bricks/pages.ts stays and the config no longer loads (ruling B).
+  it('remove pages on the starter leaves a config that loads', async () => {
+    const { root, input, config } = starter()
+    // The template's packages; its tsconfig points into .nuxt, which only a Nuxt run makes.
+    symlinkSync(join(repo, 'templates/starter/node_modules'), join(root, 'node_modules'))
+    rmSync(join(root, 'tsconfig.json'))
+    expect(removeFeature({ ...input, name: 'pages', dryRun: false }).ok).toBeUndefined()
+    expect(config()).not.toContain('./app/bricks/pages.ts')
+    await expect(loadConfig(input.configPath)).resolves.toBeDefined()
+  })
+
+  // Wrong behaviour caught: remove ui deletes tokens.css and DESIGN.md, which no `ginko add` can bring back (ruling C).
+  it('refuses a feature that is part of the template, and writes nothing', () => {
+    const { root, input } = starter()
+    const before = tree(root)
+    expect(() => removeFeature({ ...input, name: 'ui', dryRun: false })).toThrow('“ui” is part of the template, and ginko add could not bring it back, so remove does not take it out.')
+    expect(tree(root)).toEqual(before)
+  })
+
+  // Wrong behaviour caught: remove takes out the first line that reads `pages,` anywhere, here a member of a multi-line
+  // import, and leaves the brick line (ruling A). The import of the deleted file then stays: a blocking Left line.
+  it('leaves an import member that reads like a noted line, and names the import of a deleted file', () => {
+    const { input, log, config } = starter()
+    writeFileSync(input.configPath, config().replace("import { pages } from './app/bricks/pages.ts'", "import {\n  pages,\n} from './app/bricks/pages.ts'"))
+    expect(removeFeature({ ...input, name: 'pages', dryRun: false }).ok).toBe(false)
+    expect(config()).toContain("import {\n  pages,\n} from './app/bricks/pages.ts'")
+    expect(config()).not.toContain('    pages,\n')
+    expect(log).toContain('  - pages: ginko.config.ts still imports ./app/bricks/pages.ts, which remove deleted: take out that import and the lines that use it.')
+  })
+
+  const gastro = '@lupinum/ginko-preset-gastro'
+  const pkgOf = (root: string) => JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
+
+  // Wrong behaviour caught: remove takes out the preset while the owner keeps a changed menu file that imports it (ruling D).
+  it('keeps the package add wrote while a changed file of the feature stays, with a Left line', () => {
+    const { root, input, log } = starter()
+    addFeatures({ ...input, names: ['menu'], dryRun: false })
+    writeFileSync(join(root, 'app/components/menu/Diet.vue'), '<template>mine</template>\n')
+    expect(removeFeature({ ...input, name: 'menu', dryRun: false }).ok).toBeUndefined()
+    expect(pkgOf(root).dependencies[gastro]).toBe('^0.18.0')
+    expect(log).toContain(`  - menu: kept ${gastro} in package.json, because app/components/menu/Diet.vue stayed and may use it. Remove it when nothing does.`)
+  })
+
+  // Wrong behaviour caught: remove takes out a package the site had before add (ruling D).
+  it('keeps a package that add did not write', () => {
+    const { root, input } = starter()
+    const pkg = pkgOf(root)
+    writeFileSync(join(root, 'package.json'), `${JSON.stringify({ ...pkg, dependencies: { ...pkg.dependencies, [gastro]: '^0.17.0' } }, null, 2)}\n`)
+    addFeatures({ ...input, names: ['menu'], dryRun: false })
+    expect(readNote(root).menu!.dependencies).toBeUndefined()
+    removeFeature({ ...input, name: 'menu', dryRun: false })
+    expect(pkgOf(root).dependencies[gastro]).toBe('^0.17.0')
+  })
+})
+
+describe('the note and the config file', () => {
+  // Wrong behaviour caught: a note entry `../x` makes remove delete a file outside the site; `files: null` crashes later.
+  it.each([
+    [{ files: { '../x': 'abc' } }, 'ginko.features.json: the feature “events” has the entry “../x” in “files”, which is not a path inside the site (absolute, or with a .. part).'],
+    [{ files: { '/etc/x': 'abc' } }, 'ginko.features.json: the feature “events” has the entry “/etc/x” in “files”, which is not a path inside the site (absolute, or with a .. part).'],
+    [{ files: null }, 'ginko.features.json: the feature “events” has “files” that is not an object of paths and hashes.'],
+  ])('refuses a note with %j', (entry, message) => {
+    const { root, input } = starter()
+    writeFileSync(join(root, NOTE), JSON.stringify({ events: { version: '0.18.0', config: [], ...entry } }))
+    expect(() => removeFeature({ ...input, name: 'events', dryRun: false })).toThrow(message)
+  })
+
+  // Wrong behaviour caught: a --dry-run deletes or writes a file.
+  it('--dry-run of add and remove, and update without --merged, leave every file as it was', () => {
+    const { root, input } = starter()
+    addFeatures({ ...input, names: ['events'], dryRun: false })
+    const before = tree(root)
+    addFeatures({ ...input, names: ['menu'], dryRun: true })
+    removeFeature({ ...input, name: 'events', dryRun: true })
+    removeFeature({ ...input, name: 'pages', dryRun: true })
+    updateFeature({ ...input, name: 'events', merged: false })
+    expect(tree(root)).toEqual(before)
+  })
+
+  // Wrong behaviour caught: add writes LF lines into a CRLF config, which leaves it with mixed line ends (ruling G).
+  it('add, remove and update --merged leave a config with Windows line ends alone and write nothing', () => {
+    const { root, input, config } = starter()
+    addFeatures({ ...input, names: ['events'], dryRun: false })
+    writeFileSync(input.configPath, config().replace(/\n/g, '\r\n'))
+    const before = tree(root)
+    const reason = 'ginko.config.ts was not changed, because it has Windows line ends (CRLF); save it with LF line ends.'
+    expect(() => addFeatures({ ...input, names: ['hours'], dryRun: false })).toThrow(reason)
+    expect(() => removeFeature({ ...input, name: 'events', dryRun: false })).toThrow(reason)
+    expect(() => updateFeature({ ...input, name: 'events', merged: true })).toThrow(reason)
+    expect(tree(root)).toEqual(before)
+  })
 })
 
 // Wrong behaviour caught: right after `ginko add menu` every command fails with Node's module error and no next step.
@@ -196,5 +306,21 @@ describe('ginko update', () => {
     writeFileSync(join(root, file), '// merged my way\n')
     updateFeature({ ...input, name: 'events', merged: true })
     expect(updateFeature({ ...input, name: 'events', merged: false })).toMatchObject({ nothingToDo: true })
+  })
+
+  // Wrong behaviour caught: --merged keeps the old config lines in the note, so remove leaves the line the owner pasted
+  // from the new release and exits 1 (ruling E).
+  it('--merged notes the pasted config line, and remove then takes it out', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ginko-features-src-'))
+    cpSync(featuresSource, dir, { recursive: true })
+    const { input, config } = starter(dir)
+    addFeatures({ ...input, names: ['events'], dryRun: false })
+    const manifest = join(dir, 'events/feature.json')
+    writeFileSync(manifest, readFileSync(manifest, 'utf8').replace('"events": "events()"', '"events": "events({ days: 7 })"'))
+    writeFileSync(input.configPath, config().replace('    events: events(),', '    events: events({ days: 7 }),'))
+    const released = { ...input, features: readFeatures(dir), version: '0.19.0' }
+    updateFeature({ ...released, name: 'events', merged: true })
+    expect(removeFeature({ ...released, name: 'events', dryRun: false }).ok).toBeUndefined()
+    expect(config()).not.toContain('events({ days: 7 })')
   })
 })
