@@ -192,6 +192,33 @@ describe('ginko remove', () => {
     expect(log).toContain('  - pages: ginko.config.ts still imports ./app/bricks/pages.ts, which remove deleted: take out that import and the lines that use it.')
   })
 
+  // Wrong behaviour caught: remove deletes a file that a file which stays still uses, exits 0, and the build then fails
+  // (ruling J). One row per kind of use the templates have; uses among the files that go (the events pages and
+  // useEvents.ts) are no hit, or the remove would refuse on its own files.
+  it.each([
+    ['a component by its tag', 'app/pages/index.vue', '<template><div><EventUpcoming :limit="2" /></div></template>\n', 'uses <EventUpcoming> (app/components/event/Upcoming.vue).'],
+    ['a file by its import path', 'app/components/Mine.vue', "<script setup lang=\"ts\">\nimport { useEventBooking } from '~/composables/useEvents'\n</script>\n", 'uses ~/composables/useEvents (app/composables/useEvents.ts).'],
+    ['an auto-imported composable by its name', 'app/pages/index.vue', '<script setup lang="ts">\nconst booking = useEventBooking()\n</script>\n', 'uses useEventBooking (app/composables/useEvents.ts).'],
+  ])('refuses, writing nothing, while a file that stays uses %s', (_kind, file, text, use) => {
+    const { root, input } = starter()
+    addFeatures({ ...input, names: ['events'], dryRun: false })
+    writeFileSync(join(root, file), text)
+    const before = tree(root)
+    const message = `events was not removed: ${file} ${use} Take it out there, then run ginko remove events again.`
+    expect(() => removeFeature({ ...input, name: 'events', dryRun: true })).toThrow(message)
+    expect(() => removeFeature({ ...input, name: 'events', dryRun: false })).toThrow(message)
+    expect(tree(root)).toEqual(before)
+  })
+
+  // Wrong behaviour caught: the owner's changed BlockFaq stays (it is theirs) while the accordion it draws goes.
+  it('refuses while a changed feature file that stays uses a file that would go', () => {
+    const { root, input } = starter()
+    addFeatures({ ...input, names: ['faq'], dryRun: false })
+    const faq = join(root, 'app/components/block/Faq.vue')
+    writeFileSync(faq, readFileSync(faq, 'utf8').replace('class="border-t"', 'class="border-t-2"'))
+    expect(() => removeFeature({ ...input, name: 'faq', dryRun: false })).toThrow(/^faq was not removed:\n {2}app\/components\/block\/Faq\.vue, which you changed, so it stays, uses <Accordion> \(app\/components\/ui\/accordion\/Accordion\.vue\)\.\n/)
+  })
+
   const gastro = '@lupinum/ginko-preset-gastro'
   const pkgOf = (root: string) => JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
 
