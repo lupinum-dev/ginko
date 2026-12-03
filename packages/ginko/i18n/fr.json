@@ -268,7 +268,7 @@
       "rowsByMigration": "Garder le champ comme liste, ou déplacer ses valeurs vers un nouveau champ de lignes avec un fichier de migration.",
       "addRole": "Ajouter à `studio.roles` un rôle avec exactement ces tâches, puis publier à nouveau.",
       "oneRole": "Ne garder qu’un rôle avec ces tâches dans `studio.roles`, ou distinguer les rôles, puis publier à nouveau.",
-      "publishHeld": "Publier ou abandonner ces modifications dans le Studio et décider des demandes, puis publier à nouveau."
+      "publishHeld": "Publier ou abandonner ces modifications dans le Studio, décider des demandes et retirer les changements prévus (les saisir à nouveau après la publication), puis publier à nouveau."
     },
     "factInUse": "La donnée « {fact} » manque dans `facts`, mais elle est encore citée dans {count, plural, one {un texte} other {# textes}} : {texts}.",
     "roleInUse": "Le rôle « {role} » manque dans `studio.roles`, mais il est encore attribué à {count, plural, one {une personne ou invitation} other {# personnes et invitations}}.",
@@ -276,7 +276,7 @@
     "upgradeRowsValue": "« {at} » devient des lignes ({rows}), mais {count, plural, one {une entrée n’a pas} other {# entrées n’ont pas}} exactement une ligne par jour.",
     "upgradeRoleNone": "{who} : aucun rôle de `studio.roles` n’a exactement les tâches de cette personne (seule : {alone} ; avec un oui : {withYes}){keys, plural, =0 {} one {, aussi pour sa clé d’assistant} other {, aussi pour ses # clés d’assistant}}{goneCount, plural, =0 {} other {. N’est plus une tâche : {gone}}}.",
     "upgradeRoleSeveral": "{who} : plusieurs rôles de `studio.roles` ont exactement les tâches de cette personne ({roles} ; seule : {alone} ; avec un oui : {withYes}){keys, plural, =0 {} one {, aussi pour sa clé d’assistant} other {, aussi pour ses # clés d’assistant}}{goneCount, plural, =0 {} other {. N’est plus une tâche : {gone}}}.",
-    "upgradeRowsHeld": "« {at} » devient des lignes, mais {count, plural, one {une modification non publiée ou une demande ouverte contient} other {# modifications non publiées ou demandes ouvertes contiennent}} encore l’ancienne liste."
+    "upgradeRowsHeld": "« {at} » devient des lignes, mais {count, plural, one {une modification non publiée, une demande ouverte ou un changement prévu contient} other {# modifications non publiées, demandes ouvertes ou changements prévus contiennent}} encore l’ancienne liste."
   },
   "preview": {
     "notFound": "Cette page n’existe pas.",
