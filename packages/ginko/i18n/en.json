@@ -268,7 +268,7 @@
       "rowsByMigration": "Keep the field a list, or move its values to a new rows field with a migration file.",
       "addRole": "Add a role with exactly these tasks to `studio.roles` and release again.",
       "oneRole": "Keep one role with these tasks in `studio.roles`, or make the roles differ, and release again.",
-      "publishHeld": "Publish or discard these changes in the Studio and decide the requests, then release again."
+      "publishHeld": "Publish or discard these changes in the Studio, decide the requests, and take back the planned changes (enter them again after the release), then release again."
     },
     "factInUse": "The fact “{fact}” is missing from `facts` but is still quoted in {count, plural, one {one text} other {# texts}}: {texts}.",
     "roleInUse": "The role “{role}” is missing from `studio.roles` but is still given to {count, plural, one {one person or invitation} other {# people and invitations}}.",
@@ -276,7 +276,7 @@
     "upgradeRowsValue": "“{at}” becomes rows ({rows}), but {count, plural, one {one entry does} other {# entries do}} not hold exactly one row per day.",
     "upgradeRoleNone": "{who}: no role in `studio.roles` has exactly this person’s tasks (alone: {alone}; with a yes: {withYes}){keys, plural, =0 {} one {, also for their assistant key} other {, also for their # assistant keys}}{goneCount, plural, =0 {} other {. No longer a task: {gone}}}.",
     "upgradeRoleSeveral": "{who}: several roles in `studio.roles` have exactly this person’s tasks ({roles}; alone: {alone}; with a yes: {withYes}){keys, plural, =0 {} one {, also for their assistant key} other {, also for their # assistant keys}}{goneCount, plural, =0 {} other {. No longer a task: {gone}}}.",
-    "upgradeRowsHeld": "“{at}” becomes rows, but {count, plural, one {an unpublished change or open request still holds} other {# unpublished changes or open requests still hold}} the old list."
+    "upgradeRowsHeld": "“{at}” becomes rows, but {count, plural, one {an unpublished change, open request or planned change still holds} other {# unpublished changes, open requests or planned changes still hold}} the old list."
   },
   "preview": {
     "notFound": "This page does not exist.",

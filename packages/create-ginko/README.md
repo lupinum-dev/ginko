@@ -10,15 +10,15 @@ npm run dev
 ```
 
 The new site reads its content from Markdown in `content/` and needs no platform. To let an owner
-edit a brick on the Ginko platform instead, remove `source: 'files'` from it in `ginko.config.ts`,
+edit a brick on the Ginko platform instead, name it in `studio.bricks` in `ginko.config.ts`,
 and give the single's required fields a `default` or make them optional (`f.markdown`, `f.image` and `f.file` cannot have a default, so set `optional: true` on them). See
 [Move a brick to the platform](https://ginko.lupinum.com/docs/move-a-brick-to-the-platform).
 
 Without options it creates the plain starter in English; `--locales de` creates it in German.
 
-The site id (`site` in `ginko.config.ts`) comes from the folder name: lower case, every run of other characters
+The site id (`studio.id` in `ginko.config.ts`) comes from the folder name: lower case, every run of other characters
 becomes `-`, at most 40 characters, and it must start with a letter. When the id differs from the folder name, the
-command says so. Change `site` in `ginko.config.ts` if you want another id.
+command says so. Change `studio.id` in `ginko.config.ts` if you want another id.
 
 ## Options
 

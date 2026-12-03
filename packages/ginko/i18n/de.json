@@ -268,7 +268,7 @@
       "rowsByMigration": "Das Feld als Liste behalten, oder die Werte mit einer Migrationsdatei in ein neues Zeilen-Feld übertragen.",
       "addRole": "Eine Rolle mit genau diesen Aufgaben in `studio.roles` anlegen und noch einmal veröffentlichen.",
       "oneRole": "Nur eine Rolle mit diesen Aufgaben in `studio.roles` lassen, oder die Rollen unterscheiden, und noch einmal veröffentlichen.",
-      "publishHeld": "Diese Änderungen im Studio veröffentlichen oder verwerfen und die Anfragen entscheiden, dann noch einmal veröffentlichen."
+      "publishHeld": "Diese Änderungen im Studio veröffentlichen oder verwerfen, die Anfragen entscheiden und die geplanten Änderungen aufheben (nach der Veröffentlichung neu eintragen), dann noch einmal veröffentlichen."
     },
     "factInUse": "Die Angabe „{fact}“ fehlt in `facts`, steht aber noch in {count, plural, one {einem Text} other {# Texten}}: {texts}.",
     "roleInUse": "Die Rolle „{role}“ fehlt in `studio.roles`, ist aber noch {count, plural, one {einer Person oder Einladung} other {# Personen und Einladungen}} zugeteilt.",
@@ -276,7 +276,7 @@
     "upgradeRowsValue": "„{at}“ wird zu Zeilen ({rows}), aber {count, plural, one {ein Eintrag hat} other {# Einträge haben}} nicht genau eine Zeile je Tag.",
     "upgradeRoleNone": "{who}: Keine Rolle in `studio.roles` hat genau die Aufgaben dieser Person (allein: {alone}; mit Ja: {withYes}){keys, plural, =0 {} one {, auch für ihren Assistenten-Schlüssel} other {, auch für ihre # Assistenten-Schlüssel}}{goneCount, plural, =0 {} other {. Keine Aufgabe mehr: {gone}}}.",
     "upgradeRoleSeveral": "{who}: Mehrere Rollen in `studio.roles` haben genau die Aufgaben dieser Person ({roles}; allein: {alone}; mit Ja: {withYes}){keys, plural, =0 {} one {, auch für ihren Assistenten-Schlüssel} other {, auch für ihre # Assistenten-Schlüssel}}{goneCount, plural, =0 {} other {. Keine Aufgabe mehr: {gone}}}.",
-    "upgradeRowsHeld": "„{at}“ wird zu Zeilen, aber {count, plural, one {eine unveröffentlichte Änderung oder offene Anfrage hält} other {# unveröffentlichte Änderungen oder offene Anfragen halten}} noch die alte Liste."
+    "upgradeRowsHeld": "„{at}“ wird zu Zeilen, aber {count, plural, one {eine unveröffentlichte Änderung, offene Anfrage oder geplante Änderung hält} other {# unveröffentlichte Änderungen, offene Anfragen oder geplante Änderungen halten}} noch die alte Liste."
   },
   "preview": {
     "notFound": "Diese Seite gibt es nicht.",

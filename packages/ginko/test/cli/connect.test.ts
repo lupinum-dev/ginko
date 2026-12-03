@@ -131,7 +131,7 @@ describe('ginko connect', () => {
   // Wrong behaviour caught: the command edits ginko.config.ts, or stays silent when the folder names another site.
   it('prints the line to set when ginko.config.ts names another site, and writes nothing', async () => {
     const result = await run(['connect', STUDIO, '--config', RESTAURANT_CONFIG], { answer: 'n' })
-    expect(result.log).toContain("Set this in ginko.config.ts: site: 'linde',")
+    expect(result.log).toContain("Set this in ginko.config.ts: studio: { id: 'linde' },")
   })
 
   // Wrong behaviour caught: a declined request keeps the command waiting for 10 minutes, or a short outage of the

@@ -1828,7 +1828,7 @@ export const compiled: Record<string, MessageTree> = {
     "rowsByMigration": "Das Feld als Liste behalten, oder die Werte mit einer Migrationsdatei in ein neues Zeilen-Feld übertragen.",
     "addRole": "Eine Rolle mit genau diesen Aufgaben in `studio.roles` anlegen und noch einmal veröffentlichen.",
     "oneRole": "Nur eine Rolle mit diesen Aufgaben in `studio.roles` lassen, oder die Rollen unterscheiden, und noch einmal veröffentlichen.",
-    "publishHeld": "Diese Änderungen im Studio veröffentlichen oder verwerfen und die Anfragen entscheiden, dann noch einmal veröffentlichen."
+    "publishHeld": "Diese Änderungen im Studio veröffentlichen oder verwerfen, die Anfragen entscheiden und die geplanten Änderungen aufheben (nach der Veröffentlichung neu eintragen), dann noch einmal veröffentlichen."
    },
    "factInUse": [
     "Die Angabe „",
@@ -2055,13 +2055,13 @@ export const compiled: Record<string, MessageTree> = {
      0,
      {
       "one": [
-       "eine unveröffentlichte Änderung oder offene Anfrage hält"
+       "eine unveröffentlichte Änderung, offene Anfrage oder geplante Änderung hält"
       ],
       "other": [
        [
         "#"
        ],
-       " unveröffentlichte Änderungen oder offene Anfragen halten"
+       " unveröffentlichte Änderungen, offene Anfragen oder geplante Änderungen halten"
       ]
      },
      0
@@ -3901,7 +3901,7 @@ export const compiled: Record<string, MessageTree> = {
     "rowsByMigration": "Keep the field a list, or move its values to a new rows field with a migration file.",
     "addRole": "Add a role with exactly these tasks to `studio.roles` and release again.",
     "oneRole": "Keep one role with these tasks in `studio.roles`, or make the roles differ, and release again.",
-    "publishHeld": "Publish or discard these changes in the Studio and decide the requests, then release again."
+    "publishHeld": "Publish or discard these changes in the Studio, decide the requests, and take back the planned changes (enter them again after the release), then release again."
    },
    "factInUse": [
     "The fact “",
@@ -4128,13 +4128,13 @@ export const compiled: Record<string, MessageTree> = {
      0,
      {
       "one": [
-       "an unpublished change or open request still holds"
+       "an unpublished change, open request or planned change still holds"
       ],
       "other": [
        [
         "#"
        ],
-       " unpublished changes or open requests still hold"
+       " unpublished changes, open requests or planned changes still hold"
       ]
      },
      0
@@ -5976,7 +5976,7 @@ export const compiled: Record<string, MessageTree> = {
     "rowsByMigration": "Deja el campo como lista, o pasa sus valores a un nuevo campo de filas con un archivo de migración.",
     "addRole": "Añade a `studio.roles` un rol con exactamente estas tareas y publica de nuevo.",
     "oneRole": "Deja en `studio.roles` un solo rol con estas tareas, o haz que los roles se distingan, y publica de nuevo.",
-    "publishHeld": "Publica o descarta esos cambios en el Studio y decide las solicitudes, luego publica de nuevo."
+    "publishHeld": "Publica o descarta esos cambios en el Studio, decide las solicitudes y retira los cambios planificados (vuelve a introducirlos después de publicar), luego publica de nuevo."
    },
    "factInUse": [
     "El dato «",
@@ -6203,13 +6203,13 @@ export const compiled: Record<string, MessageTree> = {
      0,
      {
       "one": [
-       "un cambio sin publicar o una solicitud abierta aún tiene"
+       "un cambio sin publicar, una solicitud abierta o un cambio planificado aún tiene"
       ],
       "other": [
        [
         "#"
        ],
-       " cambios sin publicar o solicitudes abiertas aún tienen"
+       " cambios sin publicar, solicitudes abiertas o cambios planificados aún tienen"
       ]
      },
      0
@@ -8050,7 +8050,7 @@ export const compiled: Record<string, MessageTree> = {
     "rowsByMigration": "Garder le champ comme liste, ou déplacer ses valeurs vers un nouveau champ de lignes avec un fichier de migration.",
     "addRole": "Ajouter à `studio.roles` un rôle avec exactement ces tâches, puis publier à nouveau.",
     "oneRole": "Ne garder qu’un rôle avec ces tâches dans `studio.roles`, ou distinguer les rôles, puis publier à nouveau.",
-    "publishHeld": "Publier ou abandonner ces modifications dans le Studio et décider des demandes, puis publier à nouveau."
+    "publishHeld": "Publier ou abandonner ces modifications dans le Studio, décider des demandes et retirer les changements prévus (les saisir à nouveau après la publication), puis publier à nouveau."
    },
    "factInUse": [
     "La donnée « ",
@@ -8277,13 +8277,13 @@ export const compiled: Record<string, MessageTree> = {
      0,
      {
       "one": [
-       "une modification non publiée ou une demande ouverte contient"
+       "une modification non publiée, une demande ouverte ou un changement prévu contient"
       ],
       "other": [
        [
         "#"
        ],
-       " modifications non publiées ou demandes ouvertes contiennent"
+       " modifications non publiées, demandes ouvertes ou changements prévus contiennent"
       ]
      },
      0
@@ -10125,7 +10125,7 @@ export const compiled: Record<string, MessageTree> = {
     "rowsByMigration": "Tieni il campo come lista, o sposta i suoi valori in un nuovo campo a righe con un file di migrazione.",
     "addRole": "Aggiungi a `studio.roles` un ruolo con esattamente questi compiti e pubblica di nuovo.",
     "oneRole": "Lascia in `studio.roles` un solo ruolo con questi compiti, o rendi diversi i ruoli, e pubblica di nuovo.",
-    "publishHeld": "Pubblica o scarta queste modifiche nello Studio e decidi le richieste, poi pubblica di nuovo."
+    "publishHeld": "Pubblica o scarta queste modifiche nello Studio, decidi le richieste e ritira le modifiche pianificate (inseriscile di nuovo dopo la pubblicazione), poi pubblica di nuovo."
    },
    "factInUse": [
     "Il dato «",
@@ -10352,13 +10352,13 @@ export const compiled: Record<string, MessageTree> = {
      0,
      {
       "one": [
-       "una modifica non pubblicata o una richiesta aperta contiene"
+       "una modifica non pubblicata, una richiesta aperta o una modifica pianificata contiene"
       ],
       "other": [
        [
         "#"
        ],
-       " modifiche non pubblicate o richieste aperte contengono"
+       " modifiche non pubblicate, richieste aperte o modifiche pianificate contengono"
       ]
      },
      0
@@ -12385,7 +12385,7 @@ export const compiled: Record<string, MessageTree> = {
     "rowsByMigration": "أبقِ الحقل قائمة، أو انقل قيمه إلى حقل صفوف جديد بملف ترحيل.",
     "addRole": "أضف إلى `studio.roles` دورًا له هذه المهام بالضبط، ثم انشر مرة أخرى.",
     "oneRole": "أبقِ في `studio.roles` دورًا واحدًا بهذه المهام، أو اجعل الأدوار مختلفة، ثم انشر مرة أخرى.",
-    "publishHeld": "انشر هذه التغييرات أو تجاهلها في الاستوديو وقرّر الطلبات، ثم انشر مرة أخرى."
+    "publishHeld": "انشر هذه التغييرات أو تجاهلها في الاستوديو، وقرّر الطلبات، واسحب التغييرات المخطط لها (أدخلها مجددًا بعد النشر)، ثم انشر مرة أخرى."
    },
    "factInUse": [
     "المعلومة «",
@@ -12612,13 +12612,13 @@ export const compiled: Record<string, MessageTree> = {
      0,
      {
       "one": [
-       "تغييرًا غير منشور أو طلبًا مفتوحًا لا يزال يحمل"
+       "تغييرًا غير منشور أو طلبًا مفتوحًا أو تغييرًا مخططًا له لا يزال يحمل"
       ],
       "other": [
        [
         "#"
        ],
-       " تغييرات غير منشورة أو طلبات مفتوحة لا تزال تحمل"
+       " تغييرات غير منشورة أو طلبات مفتوحة أو تغييرات مخطط لها لا تزال تحمل"
       ]
      },
      0

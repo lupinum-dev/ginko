@@ -7,6 +7,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { addressLine, brickExpression, canonicalLine, hasDirectKey, importLine, lineEndProblem, placeLines, presentLines, relativeImports, removeLines, type Block, type ConfigLines } from './config-lines.ts'
 import { contentLocale, isSitePath, type FeatureManifest } from './features.ts'
 import { pruneLabels } from '../../../create-ginko/locale-labels.mjs'
+import { linksToBricks, usesOfDeleted, type FeatureUse } from './feature-uses.ts'
 import { CliError } from './model.ts'
 
 export const NOTE = 'ginko.features.json'
@@ -342,25 +343,34 @@ export function removeFeature(input: SiteInput & { name: string; dryRun: boolean
   if (dependents.length) throw new CliError(`${name} is needed by ${dependents.join(' and ')}. Remove ${dependents.length === 1 ? dependents[0] : 'them'} first: ${dependents.map((other) => `ginko remove ${other}`).join(', then ')}.`, 'USAGE')
   const configText = readFileSync(input.configPath, 'utf8')
   refuseLineEnds(configText, log)
+  // What happens to each file, decided before anything is written: a file another noted feature lists too (DESIGN.md of
+  // ui and docs) stays for that feature, a file that changed since add stays as the owner's, the rest goes.
+  const fates = Object.entries(noted.files).filter(([file]) => existsSync(join(root, file))).map(([file, hash]) => {
+    const keeper = Object.keys(note).find((other) => other !== name && Object.hasOwn(note[other]!.files, file))
+    return { file, keeper, changed: !keeper && sha256(readFileSync(join(root, file))) !== hash }
+  })
+  const deleted = fates.filter((fate) => !fate.keeper && !fate.changed).map((fate) => fate.file)
+  const keptChanged = fates.filter((fate) => fate.changed).map((fate) => fate.file)
+  // A file that stays and uses a file that would go leaves a site that does not build (ruling J): refuse, write nothing.
+  // The same for content that links to an entry of a brick whose lines remove takes out of the config.
+  const bricksGone = Object.keys(manifest?.bricks ?? {}).filter((brick) => noted.config.some((line) => lineKey(line) === brick) && !Object.keys(note).some((other) => other !== name && Object.hasOwn(input.features.get(other)?.bricks ?? {}, brick)))
+  const uses = [...usesOfDeleted(root, deleted), ...linksToBricks(root, bricksGone)]
+  if (uses.length) {
+    const line = (use: FeatureUse) => `${use.file}${keptChanged.includes(use.file) ? ', which you changed, so it stays,' : ''} uses ${use.what} (${use.of}).`
+    throw new CliError(uses.length === 1
+      ? `${name} was not removed: ${line(uses[0]!)} Take it out there, then run ginko remove ${name} again.`
+      : `${name} was not removed:\n${uses.map((use) => `  ${line(use)}`).join('\n')}\nTake each use out there, then run ginko remove ${name} again.`, 'INVALID', { uses })
+  }
   const left: Left[] = []
   const verb = input.dryRun ? 'would delete' : 'deleted'
   log(`${name} ${noted.version}`)
-  const deleted: string[] = []
-  const keptChanged: string[] = []
-  for (const [file, hash] of Object.entries(noted.files)) {
-    const path = join(root, file)
-    if (!existsSync(path)) continue
-    // A file another noted feature lists too (DESIGN.md of ui and docs) stays for that feature.
-    const keeper = Object.keys(note).find((other) => other !== name && Object.hasOwn(note[other]!.files, file))
-    if (keeper) { log(`  kept ${file}: the feature “${keeper}” has it too`); continue }
-    if (sha256(readFileSync(path)) !== hash) {
-      keptChanged.push(file)
-      left.push({ text: `${name}: kept ${file}, because it changed since add. It is your file now: delete it or keep it.` })
-      continue
+  for (const { file, keeper, changed } of fates) {
+    if (keeper) log(`  kept ${file}: the feature “${keeper}” has it too`)
+    else if (changed) left.push({ text: `${name}: kept ${file}, because it changed since add. It is your file now: delete it or keep it.` })
+    else {
+      log(`  ${verb} ${file}`)
+      if (!input.dryRun) rmSync(join(root, file))
     }
-    log(`  ${verb} ${file}`)
-    if (!input.dryRun) rmSync(path)
-    deleted.push(file)
   }
   // Each noted line is looked for in its own block only (ruling A): the block the feature writes it in, when the
   // feature still writes that exact line; else any of the four blocks, still only among their direct lines.
@@ -375,9 +385,14 @@ export function removeFeature(input: SiteInput & { name: string; dryRun: boolean
     const own = blockOf(line)
     // Gone already: nothing to report. Changed: the owner takes it out (ruling 5 of S4b). Blocking: the line stays
     // while the feature's files are gone, so the config can point at a brick or page that no longer exists.
-    if (!key || !(own ? [own] : BLOCK_NAMES).some((block) => hasDirectKey(text, block, key))) continue
+    const where = key ? (own ? [own] : BLOCK_NAMES).find((block) => hasDirectKey(text, block, key)) : undefined
+    if (!key || !where) continue
     stays++
-    left.push({ blocking: true, text: manifest && Object.hasOwn(manifest.bricks, key) ? `${name}: ginko.config.ts still has the brick “${key}”: remove its lines by hand.` : `${name}: ginko.config.ts still has a line for “${key}” that add did not write as it is now: remove it by hand.` })
+    // The brick's own line names the brick; its page, entries or feed line names its block (both may stay at once).
+    const what = manifest && Object.hasOwn(manifest.bricks, key)
+      ? where === 'bricks' ? `still has the brick “${key}”: remove its lines by hand.` : `still has a line for “${key}” in ${where}: remove it by hand.`
+      : `still has a line for “${key}” that add did not write as it is now: remove it by hand.`
+    left.push({ blocking: true, text: `${name}: ginko.config.ts ${what}` })
   }
   // Backstop of ruling B: an import that stayed although its file is gone would stop the config from loading.
   for (const module of relativeImports(text)) {

@@ -146,12 +146,24 @@ describe('ginko remove', () => {
   })
 
   // Wrong behaviour caught: a brick line the owner changed stays in the config and remove reports success.
+  // Wrong behaviour caught: a page line that stays beside it is reported as the brick a second time.
   it('names a brick whose line changed since add, and exits 1', () => {
     const { input, log, config } = starter()
     addFeatures({ ...input, names: ['events'], dryRun: false })
     writeFileSync(input.configPath, config().replace('    events: events(),', "    events: extend(events(), { preview: 'events' }),"))
     expect(removeFeature({ ...input, name: 'events', dryRun: false })).toMatchObject({ configLeft: 1, ok: false })
     expect(log).toContain('  - events: ginko.config.ts still has the brick “events”: remove its lines by hand.')
+  })
+
+  it('names the block of a page line that stays beside the brick line', () => {
+    const { input, log, config } = starter()
+    addFeatures({ ...input, names: ['events'], dryRun: false })
+    writeFileSync(input.configPath, config().replace('    events: events(),', "    events: extend(events(), { preview: 'events' }),").replace("    events: { en: '/events', de: '/veranstaltungen' },", "    events: { en: '/whats-on', de: '/veranstaltungen' },"))
+    expect(removeFeature({ ...input, name: 'events', dryRun: false })).toMatchObject({ configLeft: 2, ok: false })
+    expect(log.filter((line) => line.startsWith('  - '))).toEqual([
+      '  - events: ginko.config.ts still has a line for “events” in pages: remove it by hand.',
+      '  - events: ginko.config.ts still has the brick “events”: remove its lines by hand.',
+    ])
   })
 
   // Wrong behaviour caught: removing hours leaves menu with a missing brick.
@@ -190,6 +202,51 @@ describe('ginko remove', () => {
     expect(config()).toContain("import {\n  pages,\n} from './app/bricks/pages.ts'")
     expect(config()).not.toContain('    pages,\n')
     expect(log).toContain('  - pages: ginko.config.ts still imports ./app/bricks/pages.ts, which remove deleted: take out that import and the lines that use it.')
+  })
+
+  // Wrong behaviour caught: remove deletes a file that a file which stays still uses, exits 0, and the build then fails
+  // (ruling J). One row per kind of use the templates have; uses among the files that go (the events pages and
+  // useEvents.ts) are no hit, or the remove would refuse on its own files.
+  it.each([
+    ['a component by its tag', 'app/pages/index.vue', '<template><div><EventUpcoming :limit="2" /></div></template>\n', 'uses <EventUpcoming> (app/components/event/Upcoming.vue).'],
+    ['a file by its import path', 'app/components/Mine.vue', "<script setup lang=\"ts\">\nimport { useEventBooking } from '~/composables/useEvents'\n</script>\n", 'uses ~/composables/useEvents (app/composables/useEvents.ts).'],
+    ['an auto-imported composable by its name', 'app/pages/index.vue', '<script setup lang="ts">\nconst booking = useEventBooking()\n</script>\n', 'uses useEventBooking (app/composables/useEvents.ts).'],
+  ])('refuses, writing nothing, while a file that stays uses %s', (_kind, file, text, use) => {
+    const { root, input } = starter()
+    addFeatures({ ...input, names: ['events'], dryRun: false })
+    writeFileSync(join(root, file), text)
+    const before = tree(root)
+    const message = `events was not removed: ${file} ${use} Take it out there, then run ginko remove events again.`
+    expect(() => removeFeature({ ...input, name: 'events', dryRun: true })).toThrow(message)
+    expect(() => removeFeature({ ...input, name: 'events', dryRun: false })).toThrow(message)
+    expect(tree(root)).toEqual(before)
+  })
+
+  // Wrong behaviour caught: a file that imports a name of the same spelling from another module counts as a use of the
+  // auto-import, and remove refuses with no way past it.
+  it('does not count a name the file imports itself from a module that stays', () => {
+    const { root, input } = starter()
+    addFeatures({ ...input, names: ['events'], dryRun: false })
+    writeFileSync(join(root, 'app/pages/index.vue'), "<script setup lang=\"ts\">\nimport { useEventBooking } from '~/composables/booking'\nconst booking = useEventBooking()\n</script>\n")
+    expect(removeFeature({ ...input, name: 'events', dryRun: false }).ok).toBeUndefined()
+  })
+
+  // Wrong behaviour caught: remove pages exits 0 while another brick's content links to a page entry, and ginko check
+  // then refuses the link (the remove probe on nonprofit).
+  it('refuses while content of another brick links to an entry of the brick it takes out', () => {
+    const { root, input } = starter()
+    const home = join(root, 'content/home.md')
+    writeFileSync(home, `${readFileSync(home, 'utf8')}\n[About us]($pages.about)\n`)
+    expect(() => removeFeature({ ...input, name: 'pages', dryRun: false })).toThrow('pages was not removed: content/home.md uses $pages.about (an entry of the brick “pages”, which remove takes out of ginko.config.ts). Take it out there, then run ginko remove pages again.')
+  })
+
+  // Wrong behaviour caught: the owner's changed BlockFaq stays (it is theirs) while the accordion it draws goes.
+  it('refuses while a changed feature file that stays uses a file that would go', () => {
+    const { root, input } = starter()
+    addFeatures({ ...input, names: ['faq'], dryRun: false })
+    const faq = join(root, 'app/components/block/Faq.vue')
+    writeFileSync(faq, readFileSync(faq, 'utf8').replace('class="border-t"', 'class="border-t-2"'))
+    expect(() => removeFeature({ ...input, name: 'faq', dryRun: false })).toThrow(/^faq was not removed:\n {2}app\/components\/block\/Faq\.vue, which you changed, so it stays, uses <Accordion> \(app\/components\/ui\/accordion\/Accordion\.vue\)\.\n/)
   })
 
   const gastro = '@lupinum/ginko-preset-gastro'
