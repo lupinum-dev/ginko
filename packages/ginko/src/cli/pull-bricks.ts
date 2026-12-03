@@ -185,9 +185,11 @@ export async function pullBricks(input: PullInput) {
     if (file.mime === 'image/svg+xml') continue
     const noted = known.get(id)
     let path = noted && (await exists(join(publicDir, noted.path))) ? noted.path : undefined
-    if (!path && file.sha256) {
+    // The same file already in public/: the bytes the Studio serves, or the original it processed them from.
+    const sha = file.sha256 ?? file.originalSha256
+    if (!path && sha) {
       onDisk ??= new Map(await Promise.all((await publicFiles(publicDir)).map(async (p) => [sha256Of(await readFile(join(publicDir, p))), p] as const)))
-      path = onDisk.get(file.sha256)
+      path = onDisk.get(sha)
     }
     if (!path) {
       const brick = live.find((e) => uploadIdsOf([e.data, e.changes ?? []]).has(id))!.brick
