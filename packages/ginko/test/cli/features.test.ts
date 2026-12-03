@@ -52,6 +52,35 @@ describe('ginko add', () => {
     expect(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies['@lupinum/ginko-preset-gastro']).toBe('^0.18.0')
   })
 
+  // Wrong behaviour caught: add sessions writes `people: people(),` with speaker pages in `entries`, so check and the
+  // build refuse the site until the owner edits the line by hand.
+  it('writes a needed brick in the form the feature needs it, and remove takes that line out again', () => {
+    const { root, input, log, config } = starter()
+    const before = tree(root)
+    expect(addFeatures({ ...input, names: ['sessions'], dryRun: false }).features).toEqual(['events', 'people', 'sessions'])
+    expect(config()).toContain('    people: people({ pages: true }),')
+    expect(log).toContain('    in bricks: people: people({ pages: true }),')
+    expect(log.filter((line) => line.startsWith('  - ')).join('\n')).not.toContain('people')
+    for (const name of ['sessions', 'people', 'events']) removeFeature({ ...input, name, dryRun: false })
+    expect(tree(root)).toEqual(before)
+  })
+
+  // Wrong behaviour caught: add sessions on a site with `people()` writes speaker pages the config cannot have, or
+  // rewrites the owner's people line (pages for every person is a visible change the owner makes knowingly).
+  it('refuses, writing nothing, when the config has a needed brick without the option, and takes it with the option', () => {
+    const { root, input, log, config } = starter()
+    addFeatures({ ...input, names: ['people'], dryRun: false })
+    const before = tree(root)
+    expect(addFeatures({ ...input, names: ['sessions'], dryRun: false })).toMatchObject({ features: [], ok: false })
+    expect(log.slice(-2)).toEqual([
+      'sessions needs a page for each person. In ginko.config.ts change `people()` to `people({ pages: true })`, then run `ginko add sessions` again.',
+      'Nothing was written.',
+    ])
+    expect(tree(root)).toEqual(before)
+    writeFileSync(input.configPath, config().replace('people: people(),', "people: people({ pages: true, label: { en: 'Speakers' } }),"))
+    expect(addFeatures({ ...input, names: ['sessions'], dryRun: false }).features).toEqual(['events', 'sessions'])
+  })
+
   // Wrong behaviour caught: a config in another form is rewritten by guesswork, or the lines are lost.
   it('leaves a config it cannot read as is, prints the lines with their place and exits 1', () => {
     const { root, input, log, config } = starter()

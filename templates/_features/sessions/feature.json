@@ -49,7 +49,12 @@
     "timeZone"
   ],
   "dependencies": [],
-  "leftForYou": [
-    "speaker pages need `people({ pages: true })`. Change the `people` line in ginko.config.ts to that."
-  ]
+  "leftForYou": [],
+  "needsBricks": {
+    "people": {
+      "expression": "people({ pages: true })",
+      "has": "pages: true",
+      "reason": "a page for each person"
+    }
+  }
 }

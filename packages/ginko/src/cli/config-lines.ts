@@ -62,6 +62,22 @@ function findBlock(lines: string[], block: Block): { open: number; close: number
   return close < 0 ? undefined : { open, close }
 }
 
+/**
+ * The expression of a brick's line in the `bricks` block as written (`people()` for `people: people(),`, the key for the
+ * shorthand `people,`), or undefined when the config has no `bricks` block in the form or no line for the key.
+ */
+export function brickExpression(text: string, key: string): string | undefined {
+  const lines = text.split('\n')
+  const found = findBlock(lines, 'bricks')
+  if (!found) return undefined
+  for (const line of lines.slice(found.open + 1, found.close)) {
+    if (line.trim() === `${key},`) return key
+    const match = new RegExp(`^ {4}${key}:\\s*(.*?),?\\s*$`).exec(line)
+    if (match) return match[1]
+  }
+  return undefined
+}
+
 /** Why the config is not in the form (the end of "ginko.config.ts was not changed, because …"), or undefined when it is. */
 function formProblem(lines: string[]): string | undefined {
   if (!lines.some((line) => /^export default defineSite\(\{\s*$/.test(line))) return 'it has no line `export default defineSite({`'

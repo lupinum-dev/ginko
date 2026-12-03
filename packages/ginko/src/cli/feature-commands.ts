@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { addressLine, canonicalLine, importLine, placeLines, removeLines, type Block, type ConfigLines } from './config-lines.ts'
+import { addressLine, brickExpression, canonicalLine, importLine, placeLines, removeLines, type Block, type ConfigLines } from './config-lines.ts'
 import { contentLocale, type FeatureManifest } from './features.ts'
 import { pruneLabels } from '../../../create-ginko/locale-labels.mjs'
 import { CliError } from './model.ts'
@@ -63,8 +63,22 @@ export function filesFor(manifest: FeatureManifest, locales: readonly string[]):
   return manifest.files.filter((file) => { const locale = contentLocale(file); return !locale || locales.includes(locale) })
 }
 
-/** The config lines a feature writes for these locales, and the addresses that fell back to `en`. */
-export function linesFor(manifest: FeatureManifest, locales: readonly string[]): { lines: ConfigLines; untranslated: string[] } {
+type BrickNeed = { expression: string; has: string; reason: string; by: string }
+
+/** The bricks these features need in another form than the feature that brings them writes them (`needsBricks`), by brick key. */
+function brickNeeds(features: Map<string, FeatureManifest>, names: readonly string[]): Map<string, BrickNeed> {
+  const needs = new Map<string, BrickNeed>()
+  for (const name of names) {
+    for (const [brick, need] of Object.entries(features.get(name)?.needsBricks ?? {})) if (!needs.has(brick)) needs.set(brick, { ...need, by: name })
+  }
+  return needs
+}
+
+/**
+ * The config lines a feature writes for these locales, and the addresses that fell back to `en`. A brick in `needs` is
+ * written in the form another feature of the site needs (`people({ pages: true })` for sessions).
+ */
+export function linesFor(manifest: FeatureManifest, locales: readonly string[], needs: ReadonlyMap<string, BrickNeed> = new Map()): { lines: ConfigLines; untranslated: string[] } {
   const untranslated: string[] = []
   const blocks: ConfigLines['blocks'] = {}
   for (const block of ['pages', 'entries', 'feeds'] as const) {
@@ -74,7 +88,10 @@ export function linesFor(manifest: FeatureManifest, locales: readonly string[]):
       if (missing.length) untranslated.push(key)
     }
   }
-  for (const [key, expression] of Object.entries(manifest.bricks)) (blocks.bricks ??= []).push(expression === key ? `${key},` : `${key}: ${expression},`)
+  for (const [key, own] of Object.entries(manifest.bricks)) {
+    const expression = needs.get(key)?.expression ?? own
+    ;(blocks.bricks ??= []).push(expression === key ? `${key},` : `${key}: ${expression},`)
+  }
   return { lines: { imports: manifest.imports, blocks }, untranslated }
 }
 
@@ -84,10 +101,11 @@ export function linesFor(manifest: FeatureManifest, locales: readonly string[]):
  * a line the template wrote in its own way is one remove reports instead of deleting.
  */
 export function templateNote(features: Map<string, FeatureManifest>, featuresDir: string, names: readonly string[], locales: readonly string[], version: string): FeatureNote {
+  const needs = brickNeeds(features, names)
   return Object.fromEntries(names.map((name) => {
     const manifest = features.get(name)
     if (!manifest) throw new Error(`The template names the feature “${name}”, which has no feature.json.`)
-    const config = allLines(linesFor(manifest, locales).lines)
+    const config = allLines(linesFor(manifest, locales, needs).lines)
     return [name, { version, files: Object.fromEntries(filesFor(manifest, locales).map((file) => [file, sha256(readFileSync(join(featuresDir, name, file)))])), config }]
   }))
 }
@@ -170,6 +188,26 @@ export function addFeatures(input: SiteInput & { names: string[]; dryRun: boolea
   const { order, neededBy } = addOrder(input, input.names, note)
   if (!order.length) return { features: [], files: 0, config: 0 }
 
+  // A brick another feature needs in a form the config does not have (`people()` where sessions needs pages): nothing is
+  // written, the owner changes the line knowingly. A missing brick is written in the needed form below.
+  const configText = readFileSync(input.configPath, 'utf8')
+  const needs = brickNeeds(input.features, order)
+  const squash = (code: string) => code.replace(/\s+/g, '')
+  const changes = [...needs].flatMap(([brick, need]) => {
+    const current = brickExpression(configText, brick)
+    if (current === undefined || squash(current).includes(squash(need.has))) return []
+    const own = [...input.features.values()].find((m) => Object.hasOwn(m.bricks, brick))?.bricks[brick]
+    const change = own !== undefined && squash(current) === squash(own)
+      ? `change \`${current}\` to \`${need.expression}\``
+      : `add \`${need.has}\` to the line \`${brick}: ${current},\` (as in \`${need.expression}\`)`
+    return [`${need.by} needs ${need.reason}. In ginko.config.ts ${change}, then run \`ginko add ${input.names.join(' ')}\` again.`]
+  })
+  if (changes.length) {
+    for (const line of changes) log(line)
+    log('Nothing was written.')
+    return { features: [], files: 0, config: 0, ok: false }
+  }
+
   // Nothing is written when a site file stands where a feature file goes: the site's own file is never overwritten.
   const clashes: string[] = []
   const plans = order.map((name) => {
@@ -189,7 +227,6 @@ export function addFeatures(input: SiteInput & { names: string[]; dryRun: boolea
     return { features: [], files: 0, config: 0, refused: clashes, ok: false }
   }
 
-  const configText = readFileSync(input.configPath, 'utf8')
   const presentKeys = new Set([...configText.matchAll(/^ {2}([\w$]+):/gm)].map((m) => m[1]!))
   const pkgPath = join(root, 'package.json')
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> }
@@ -209,7 +246,7 @@ export function addFeatures(input: SiteInput & { names: string[]; dryRun: boolea
       }
       written++
     }
-    const { lines, untranslated } = linesFor(manifest, input.locales)
+    const { lines, untranslated } = linesFor(manifest, input.locales, needs)
     const result = unplaced ? undefined : placeLines(text, lines)
     let config: string[]
     if (result && !result.unplaced) {
@@ -376,7 +413,7 @@ export function updateFeature(input: SiteInput & { name: string; merged: boolean
   for (const file of added) log(`  ${file}: new in the feature${existsSync(join(root, file)) ? ' (the site has a file there)' : ''}.`)
   const dropped = Object.keys(noted.files).filter((file) => !installed.has(file))
   for (const file of dropped) log(`  ${file}: the feature no longer has it${existsSync(join(root, file)) ? '; the site still does' : ''}.`)
-  const { lines } = linesFor(manifest, input.locales)
+  const { lines } = linesFor(manifest, input.locales, brickNeeds(input.features, Object.keys(note)))
   const now = allLines(lines)
   const notedLines = new Set(noted.config.map(canonicalLine))
   const configNew = now.filter((line) => !notedLines.has(canonicalLine(line)) && !line.startsWith('import '))

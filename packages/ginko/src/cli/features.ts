@@ -29,8 +29,15 @@ export interface FeatureManifest {
   keys: string[]
   /** npm packages the site needs for the imports. */
   dependencies: string[]
-  /** What `add` cannot write, as sentences for the site's owner. */
+  /** What `add` cannot write, as sentences for the site's owner. Only steps the site works without. */
   leftForYou: string[]
+  /**
+   * Bricks of needed features this one needs in another form than their own feature writes them, by brick key:
+   * `expression` is the line `add` writes when the config has no such brick, `has` the option the config's line must
+   * contain (so `people({ pages: true, label: … })` passes), `reason` what for, after "<feature> needs". A config line
+   * without `has` makes `add` refuse and write nothing; the owner changes it knowingly (S4b ruling).
+   */
+  needsBricks?: Record<string, { expression: string; has: string; reason: string }>
 }
 
 const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === 'string')
@@ -48,6 +55,7 @@ export function readManifest(dir: string, name: string): FeatureManifest {
   if (!isRecord(m.imports) || !Object.values(m.imports).every(isStrings)) throw wrong('imports')
   if (!isRecord(m.bricks) || !Object.values(m.bricks).every((v) => typeof v === 'string')) throw wrong('bricks')
   for (const field of ['pages', 'entries', 'feeds']) if (!isRecord(m[field]) || !Object.values(m[field]).every(isAddress)) throw wrong(field)
+  if (m.needsBricks !== undefined && (!isRecord(m.needsBricks) || !Object.values(m.needsBricks).every((v) => isRecord(v) && typeof v.expression === 'string' && typeof v.has === 'string' && typeof v.reason === 'string'))) throw wrong('needsBricks')
   return m as unknown as FeatureManifest
 }
 
