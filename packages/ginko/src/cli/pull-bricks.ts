@@ -131,13 +131,15 @@ export const outdatedOf = (prints: FileEntry['prints'], mark: string) => Object.
 
 /** What the read-back must give again: the values (rows without ids), order, old paths, changes and state. */
 function comparable(entry: FileEntry, manual: boolean, paths: Record<string, string>): string {
+  // An empty text is no text (core `isEmpty`, a translation's status): the files leave an empty translation out, so a
+  // text '' and a missing one are the same here.
   const swap = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(swap)
-    if (isObject(value)) return Object.fromEntries(Object.entries(value).filter(([k]) => k !== '_id').map(([k, v]) => [k, k === 'file' && typeof v === 'string' ? (paths[v] ?? v) : swap(v)]))
+    if (isObject(value)) return Object.fromEntries(Object.entries(value).filter(([k, v]) => k !== '_id' && v !== '').map(([k, v]) => [k, k === 'file' && typeof v === 'string' ? (paths[v] ?? v) : swap(v)]))
     return value
   }
-  // A root stored as null has no value: the file leaves it out, as it does an absent one.
-  const data = Object.fromEntries(Object.entries(entry.data).filter(([, v]) => v !== null))
+  // A root stored as null has no value: the file leaves it out, as it does an absent one, and a text with no language left.
+  const data = Object.fromEntries(Object.entries(swap(entry.data) as Record<string, unknown>).filter(([, v]) => v !== null && !(isObject(v) && !Object.keys(v).length)))
   return stableJson(swap({ data, order: manual ? entry.order ?? null : null, redirectFrom: entry.redirectFrom ?? [], changes: entry.changes ?? [], draft: entry.draft ?? false, publishAt: entry.publishAt ?? null }))
 }
 

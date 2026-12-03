@@ -183,6 +183,23 @@ describe('ginko pull', () => {
     expect((await pull(s, root, 'legal')).result).toMatchObject({ files: 0 })
   })
 
+  // Wrong behaviour caught: pull stops with a bare YAMLException ("the input is empty") on an entry that holds an empty
+  // text; or an emptied translation, which the files leave out, reads back as a difference and the pull is refused.
+  it('writes an empty text as two quotes, leaves an empty translation out, and a second pull changes nothing', async () => {
+    const s = await setup()
+    const root = await siteFolder()
+    await s.t.run(async (ctx) => {
+      const legal = (await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'legal')).first())!
+      const data = legal.data as { privacy: Record<string, string> }
+      await ctx.db.patch(legal._id, { data: { ...data, imprint: { de: '' }, privacy: { ...data.privacy, en: '' } } })
+    })
+    const first = await pull(s, root, 'legal')
+    expect(first.code, first.logs.join('\n')).toBe(0)
+    expect(await text(root, 'content/legal.md')).toMatch(/^imprint: ""$/m)
+    expect(existsSync(join(root, 'content/legal.en.md'))).toBe(false)
+    expect((await pull(s, root, 'legal')).result).toMatchObject({ files: 0 })
+  })
+
   // Wrong behaviour caught: images stay behind, come back as the site's processed copies, or lose their crop point.
   it('saves an image whose original the Studio still has as uploaded, with its focus point, and refuses other bytes', async () => {
     const s = await setup()
@@ -203,6 +220,10 @@ describe('ginko pull', () => {
     await s.t.run(async (ctx) => {
       for (const e of await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'events')).collect()) if (e._id !== made.entry) await ctx.db.patch(e._id, { deletedAt: Date.now() })
     })
+    // Other bytes than the original's hash names (a broken download): refused, nothing saved.
+    const other = fetchOf(s)
+    const broken = await cli(s, root, ['pull', 'events'], 'restaurant', { fetch: async (input, init) => input.startsWith(STORAGE) ? new Response('other-bytes') : other(input, init) })
+    expect([broken.code, broken.logs.at(-1), existsSync(join(root, 'public/media/events/garten-abend.jpg'))]).toEqual([3, '/media/events/garten-abend.jpg arrived with other bytes than the Studio has. Run pull again.', false])
     const { code, result } = await pull(s, root, 'events')
     expect([code, result.images]).toEqual([0, 1])
     expect(await readFile(join(root, 'public/media/events/garten-abend.jpg'), 'utf8')).toBe(original)
@@ -212,27 +233,6 @@ describe('ginko pull', () => {
     expect((await noteOf(root)).bricks.events!.uploads['/media/events/garten-abend.jpg']).toEqual({ upload, sha256: createHash('sha256').update(original).digest('hex'), focus: { x: 0.25, y: 0.75 } })
   })
 
-  // Wrong behaviour caught: the files show a Studio edit that is not on the website, or nobody learns that push will refuse it.
-  it('writes the published version of an entry with unpublished changes and names it', async () => {
-    const s = await setup()
-    const root = await siteFolder()
-    const made = await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'events', publish: {}, data: { title: { de: 'Weinabend' }, when: { from: '2026-11-20', to: '2026-11-20' }, description: { de: 'Test' } } }) as { entry: Id<'entries'> }
-    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: made.entry, baseRev: 1, fields: { title: { de: 'Weinabend neu' } } })
-    await s.t.run(async (ctx) => {
-      for (const e of await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'events')).collect()) if (e._id !== made.entry) await ctx.db.patch(e._id, { deletedAt: Date.now() })
-    // Other bytes than the original's hash names (a broken download): refused, nothing saved.
-    const other = fetchOf(s)
-    const broken = await cli(s, root, ['pull', 'events'], 'restaurant', { fetch: async (input, init) => input.startsWith(STORAGE) ? new Response('other-bytes') : other(input, init) })
-    expect([broken.code, broken.logs.at(-1), existsSync(join(root, 'public/media/events/garten-abend.jpg'))]).toEqual([3, '/media/events/garten-abend.jpg arrived with other bytes than the Studio has. Run pull again.', false])
-    })
-    const { code, logs } = await pull(s, root, 'events')
-    expect(code).toBe(0)
-    const name = (await row(s, made.entry)).name!
-    expect(await text(root, `content/events/${(await ls(root, 'content/events')).find((f) => f.includes(name) && !f.includes('.en.'))!}`)).toContain('title: Weinabend\n')
-    expect(logs).toContain(`events/${name}: has unpublished changes in the Studio; the files show the published version. A push refuses it until that is decided.`)
-    expect((await noteOf(root)).bricks.events!.entries[name]).toMatchObject({ pending: true })
-  })
-})
   // Wrong behaviour caught: pull stops on every photo the Studio processed ("arrived with other bytes"), because it sends
   // the hash of the uploaded original with the processed copy; or the push right after such a pull uploads the photo
   // again or moves its point, or a second pull writes it again.
@@ -282,6 +282,23 @@ describe('ginko pull', () => {
     expect((await pull(s, root, 'events')).result).toMatchObject({ images: 0, files: 0, removed: 0 })
   })
 
+  // Wrong behaviour caught: the files show a Studio edit that is not on the website, or nobody learns that push will refuse it.
+  it('writes the published version of an entry with unpublished changes and names it', async () => {
+    const s = await setup()
+    const root = await siteFolder()
+    const made = await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'events', publish: {}, data: { title: { de: 'Weinabend' }, when: { from: '2026-11-20', to: '2026-11-20' }, description: { de: 'Test' } } }) as { entry: Id<'entries'> }
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: made.entry, baseRev: 1, fields: { title: { de: 'Weinabend neu' } } })
+    await s.t.run(async (ctx) => {
+      for (const e of await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'events')).collect()) if (e._id !== made.entry) await ctx.db.patch(e._id, { deletedAt: Date.now() })
+    })
+    const { code, logs } = await pull(s, root, 'events')
+    expect(code).toBe(0)
+    const name = (await row(s, made.entry)).name!
+    expect(await text(root, `content/events/${(await ls(root, 'content/events')).find((f) => f.includes(name) && !f.includes('.en.'))!}`)).toContain('title: Weinabend\n')
+    expect(logs).toContain(`events/${name}: has unpublished changes in the Studio; the files show the published version. A push refuses it until that is decided.`)
+    expect((await noteOf(root)).bricks.events!.entries[name]).toMatchObject({ pending: true })
+  })
+})
 
 /** A small PNG of one colour, as a camera would never make it but the platform processes like any photo. */
 const png = (color: string) => sharp({ create: { width: 8, height: 6, channels: 3, background: color } }).png().toBuffer()

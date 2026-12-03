@@ -56,6 +56,8 @@ describe('the one form of a new file', () => {
     ['text: plain, quoted only where YAML needs it', { teaser: { de: 'Ein Satz: mit Doppelpunkt' } }, 'teaser: "Ein Satz: mit Doppelpunkt"'],
     ['text: a no-break space stays the character', { teaser: { de: 'Prix : 12' } }, 'teaser: "Prix : 12"'],
     ['text: a word YAML would read as null is quoted', { teaser: { de: '~' } }, 'teaser: "~"'],
+    ['text: an empty text is two quotes (js-yaml 5 dumps it as an empty line)', { teaser: { de: '' } }, 'teaser: ""'],
+    ['list: an empty text in a row', { steps: [{ _id: 'r1', label: { de: 'Eins' }, note: { de: '' } }] }, 'steps:\n  - label: Eins\n    note: ""'],
     ['longtext with lines: a literal block', { about: { de: 'Zeile eins\nZeile zwei' } }, 'about: |-\n  Zeile eins\n  Zeile zwei'],
     ['markdown beside the body: a literal block', { intro: { de: 'Ein **fetter** Satz.\n\nZweiter Absatz.\n' } }, 'intro: |\n  Ein **fetter** Satz.\n\n  Zweiter Absatz.'],
     ['slug: after its field, only when it is not the name', { slug: { de: 'anders' } }, 'slug: anders'],
