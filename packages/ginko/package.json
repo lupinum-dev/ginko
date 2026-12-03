@@ -30,6 +30,8 @@
   },
   "files": [
     "dist",
+    "features",
+    "guide",
     "i18n",
     "CHANGELOG.md"
   ],
@@ -76,7 +78,7 @@
     }
   },
   "scripts": {
-    "build": "unbuild",
+    "build": "unbuild && node --experimental-strip-types scripts/build-features.ts && node --experimental-strip-types scripts/build-guide.ts",
     "prepack": "pnpm build"
   },
   "peerDependencies": {

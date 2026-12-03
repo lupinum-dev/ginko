@@ -1,0 +1,41 @@
+{
+  "summary": "A changelog page, one section per release, and its RSS feed.",
+  "needs": [
+    "site"
+  ],
+  "files": [
+    "app/components/changelog/Latest.vue",
+    "app/composables/useChangelog.ts",
+    "app/pages/changelog.vue",
+    "i18n/changelog/de.json",
+    "i18n/changelog/en.json",
+    "i18n/changelog/fr.json",
+    "shared/utils/changelog.ts"
+  ],
+  "imports": {
+    "@lupinum/ginko/patterns": [
+      "changelog"
+    ]
+  },
+  "bricks": {
+    "changelog": "changelog()"
+  },
+  "pages": {
+    "changelog": {
+      "en": "/changelog",
+      "de": "/neuerungen",
+      "fr": "/nouveautes"
+    }
+  },
+  "entries": {},
+  "feeds": {
+    "changelog": {
+      "en": "/changelog/rss.xml",
+      "de": "/neuerungen/rss.xml",
+      "fr": "/nouveautes/rss.xml"
+    }
+  },
+  "keys": [],
+  "dependencies": [],
+  "leftForYou": []
+}

@@ -97,6 +97,14 @@ describe('ginko check and links in content files', () => {
     expect(code).toBe(0)
   })
 
+  // Wrong behaviour caught: a site from a template that uses a feature without one of its bricks (portfolio's gallery,
+  // `withoutBricks`) fails check on day one, because check asks for every brick of the feature, not the noted ones.
+  it('asks only for the bricks the note has a line for', async () => {
+    const path = siteWith('Siehe [Start]($page.home).')
+    writeFileSync(join(dirname(path), 'ginko.features.json'), `${JSON.stringify({ events: { version: '0.18.0', files: {}, config: [] } })}\n`)
+    expect(await runCheck(path)).toMatchObject({ code: 0, result: { ok: true, problems: [] } })
+  })
+
   // Wrong behaviour caught: a pull request from a fork has no GINKO_KEY, and check fails before it checks anything.
   it('--offline checks a site with platform bricks without the platform and says it skipped the comparison', async () => {
     const path = siteWith('Siehe [Start]($page.home).', { ...config, bricks: { ...config.bricks, news } })
@@ -304,6 +312,12 @@ describe('ginko check records', () => {
     ]],
     ['content reader: a Markdown image missing in public/', () => docsWith('![Küche](/bilder/kueche.jpg)'), [{ code: 'content.imageMissing', severity: 'error', file: 'content/docs/einstieg.md', message: 'Image “/bilder/kueche.jpg” is missing (looked for public/bilder/kueche.jpg).' }]],
     ['local extra: seo.image missing in public/', () => siteWith('Text.', { ...config, seo: { image: '/og.png' } }), [{ code: 'check.seoImageMissing', severity: 'error', file: 'ginko.config.ts', path: 'seo.image' }]],
+    // Wrong behaviour caught: `ginko add` could not write the config, the owner never pasted the lines, and check is silent.
+    ['local extra: a noted feature without its brick', () => {
+      const path = siteWith('Text.')
+      writeFileSync(join(dirname(path), 'ginko.features.json'), `${JSON.stringify({ events: { version: '0.18.0', files: {}, config: ['events: events(),'] } })}\n`)
+      return path
+    }, [{ code: 'check.featureNotInConfig', severity: 'error', file: 'ginko.config.ts', path: 'bricks.events' }]],
     ['diff against production: a removed field', () => siteWith('Text.', { ...config, bricks: { ...config.bricks, news } }), [{ code: 'diff.fieldRemoved', severity: 'error', path: 'news.teaser' }], { env: { GINKO_PLATFORM: URL, GINKO_KEY: KEY }, fetch: platformFetch }],
   ]
   it.each(cases)('%s', async (_, setup, expected, platform) => {

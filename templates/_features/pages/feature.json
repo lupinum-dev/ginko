@@ -1,0 +1,26 @@
+{
+  "summary": "Free pages such as About, at /<slug>.",
+  "needs": [
+    "site"
+  ],
+  "files": [
+    "app/bricks/pages.ts",
+    "app/pages/[...slug].vue"
+  ],
+  "imports": {
+    "./app/bricks/pages.ts": [
+      "pages"
+    ]
+  },
+  "bricks": {
+    "pages": "pages"
+  },
+  "pages": {},
+  "entries": {
+    "pages": "/[slug]"
+  },
+  "feeds": {},
+  "keys": [],
+  "dependencies": [],
+  "leftForYou": []
+}

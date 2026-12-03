@@ -6,7 +6,7 @@
 // `pnpm check:pack --nuxt5` does the same on the Nuxt 5 nightly that the ginko-i18n browser suite pins.
 import { exec as execCallback, execSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -45,6 +45,14 @@ for (const name of released) {
   // What npm users get: the license text, and no dependency that only resolves inside this repo.
   const listing = run(`tar -tzf ${file}`, tgz)
   if (!listing.includes('package/LICENSE')) failures.push(`${name}: the tarball has no LICENSE`)
+  // `npx ginko add` reads the features from the installed package (scripts/build-features.ts).
+  if (name === '@lupinum/ginko') {
+    const features = listing.split('\n').filter((line) => /^package\/features\/[^/]+\/feature\.json$/.test(line))
+    if (features.length !== readdirSync(join(root, 'templates/_features')).filter((dir) => existsSync(join(root, 'templates/_features', dir, 'feature.json'))).length) failures.push(`${name}: the tarball has ${features.length} features in features/, not every one of templates/_features`)
+    else console.log(`${name}: ${features.length} features, ${listing.split('\n').filter((line) => line.startsWith('package/features/')).length} files in features/`)
+    // A new site's AGENTS.md points at the guide (scripts/build-guide.ts).
+    if (!listing.split('\n').includes('package/guide/index.md')) failures.push(`${name}: the tarball has no guide/index.md`)
+  }
   const manifest = JSON.parse(run(`tar -xOzf ${file} package/package.json`, tgz))
   for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
     for (const [dep, range] of Object.entries<string>(manifest[field] ?? {})) {

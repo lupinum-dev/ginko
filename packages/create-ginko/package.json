@@ -8,8 +8,11 @@
   },
   "files": [
     "index.mjs",
+    "agents.mjs",
     "node-version.mjs",
     "template-files.mjs",
+    "locale-labels.mjs",
+    "locale-labels.d.mts",
     "template",
     "template-de",
     "platform",

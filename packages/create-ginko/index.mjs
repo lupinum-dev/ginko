@@ -9,6 +9,7 @@
 import { randomBytes } from 'node:crypto'
 import { cpSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
+import { agentsText } from './agents.mjs'
 import { supportsNode } from './node-version.mjs'
 import { pruneLocales, shiftDates, weeksShift } from './template-files.mjs'
 
@@ -166,7 +167,11 @@ if (template) {
     pkg.ginko.sampleAnchor = new Date(Date.parse(`${anchor}T00:00:00Z`) + days * 864e5).toISOString().slice(0, 10)
   }
   // Which shared sources the template uses matters only inside the Ginko repository.
-  if (pkg.ginko) delete pkg.ginko.features
+  // (ginko.features.json carries them for `ginko remove | update`.)
+  if (pkg.ginko) {
+    delete pkg.ginko.features
+    delete pkg.ginko.withoutBricks
+  }
   writeJson(path, pkg)
 }
 else {
@@ -192,6 +197,13 @@ else {
     writeJson(path, pkg)
   }
 }
+
+writeFileSync(join(dir, 'AGENTS.md'), agentsText({
+  site,
+  pm,
+  features: existsSync(join(dir, 'ginko.features.json')),
+  i18n: existsSync(join(dir, 'i18n')),
+}))
 
 // The share cards (nuxt-og-image) sign their URLs with this secret; `nuxt dev` and `nuxt preview` read .env.
 writeFileSync(join(dir, '.env'), `# Signs the share card URLs. Set the same variable where the site runs.\nNUXT_APP_SECRET=${randomBytes(32).toString('hex')}\n`)

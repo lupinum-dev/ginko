@@ -1,10 +1,11 @@
 // The templates in templates/<name> (spec ginko-internal specs/TEMPLATES.md, §2 and §9). Run: pnpm templates <command>
 //
-//   sync                     copies the shared sources of templates/_features/<feature> (the files its files.json lists;
+//   sync                     copies the shared sources of templates/_features/<feature> (the files its feature.json lists;
 //                            content and texts only in the template's locales) into every template whose package.json names the
 //                            feature in "ginko": { "features" }, and sets the @lupinum/* ranges (T3)
-//                            and deletes synced copies whose source left its files.json
-//   sync --check             fails on drift from the shared sources, a synced copy no feature brings any more, a stale
+//                            and deletes synced copies whose source left its feature.json
+//   sync --check             fails on drift from the shared sources, a synced copy no feature brings any more, a brick
+//                            a feature brings that the template's config lacks (unless "withoutBricks" names it), a stale
 //                            range, a lockfile inside a template, fewer than 90 days of future sample dates (T10), or
 //                            a share card colour (seo.color) that differs from the light --brand of main.css
 //   test <name> [--only <gate>] [--mode single|multi]
@@ -36,6 +37,7 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { lockfiles, manifestOf, notCopied, sampleDates } from '../packages/create-ginko/template-files.mjs'
 import { loadConfig } from '../packages/ginko/src/cli/config.ts'
+import { contentLocale, readManifest } from '../packages/ginko/src/cli/features.ts'
 import { backendAt, connectProd } from '../packages/ginko/src/cli/local.ts'
 import { heavyLock, waitForCalm, workFolder, type Session } from './lib/runs.ts'
 import { platformGate, siteExport, type Step } from './templates/platform.ts'
@@ -47,7 +49,7 @@ export const repoRoot = join(import.meta.dirname, '..')
 const T1 = ['starter', 'blog', 'portfolio', 'company', 'saas', 'docs', 'restaurant', 'local-business', 'nonprofit', 'events']
 const MIN_FUTURE_DAYS = 90
 
-type Pkg = { name: string; version?: string; dependencies?: Record<string, string>; devDependencies?: Record<string, string>; ginko?: { sampleAnchor?: string; features?: string[]; scriptBudget?: number }; overrides?: Record<string, string> }
+type Pkg = { name: string; version?: string; dependencies?: Record<string, string>; devDependencies?: Record<string, string>; ginko?: { sampleAnchor?: string; features?: string[]; withoutBricks?: string[]; scriptBudget?: number }; overrides?: Record<string, string> }
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T
 const writeJson = (path: string, value: unknown) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`)
 
@@ -111,7 +113,7 @@ export function syncedContent(feature: string, file: string, source: string): st
 
 const SYNCED_HEADER = /^(?:#!.*\n)?(?:<!--|\/\/|\/\*) Synced from templates\/_features\//
 
-/** Code files in a template that carry the synced header but are not in `wanted`: their source left its files.json. */
+/** Code files in a template that carry the synced header but are not in `wanted`: their source left its feature.json. */
 function staleSyncs(dir: string, wanted: Map<string, string>): string[] {
   const stale: string[] = []
   const walk = (rel: string) => {
@@ -128,24 +130,6 @@ function staleSyncs(dir: string, wanted: Map<string, string>): string[] {
 }
 
 /**
- * The language of a feature file: a content file by its suffix (`content/legal/1.privacy.de.md` → `de`), a
- * translation of the feature's texts by its name (`i18n/site/de.json` → `de`). Undefined for a main-language content
- * file (`1.privacy.md`) and for every other file. A suffix is a language when it is a two-letter code, optionally with
- * a region (`pt-BR`), so feature content keeps its other dotted names free of such parts.
- */
-export function contentLocale(file: string): string | undefined {
-  const code = /^[a-z]{2}(?:-[A-Za-z]{2,4})?$/
-  if (file.startsWith('i18n/')) {
-    const name = /^i18n\/[^/]+\/([^/]+)\.json$/.exec(file)?.[1]
-    return name && code.test(name) ? name : undefined
-  }
-  if (!file.startsWith('content/')) return undefined
-  const parts = file.split('/').at(-1)!.split('.')
-  const suffix = parts.length > 2 ? parts.at(-2)! : ''
-  return code.test(suffix) ? suffix : undefined
-}
-
-/**
  * Every file the features of each template bring: template → (path in the template → expected content). Content and
  * texts in a language the template does not have stay out (a template without `fr` gets no `.fr.md`, no `fr.json`).
  */
@@ -158,16 +142,15 @@ async function expectedSyncs(root: string, names: string[]): Promise<{ files: Ma
     const { locales } = manifestOf(await configOf(root, name))
     for (const feature of readJson<Pkg>(join(root, 'templates', name, 'package.json')).ginko?.features ?? []) {
       const dir = join(root, 'templates/_features', feature)
-      const manifest = join(dir, 'files.json')
-      if (!existsSync(manifest)) {
-        problems.push(`${name}: feature "${feature}" has no templates/_features/${feature}/files.json`)
+      if (!existsSync(join(dir, 'feature.json'))) {
+        problems.push(`${name}: feature "${feature}" has no templates/_features/${feature}/feature.json`)
         continue
       }
-      for (const file of readJson<string[]>(manifest)) {
+      for (const file of readManifest(join(root, 'templates/_features'), feature).files) {
         const locale = contentLocale(file)
         if (locale && !locales.includes(locale)) continue
         const source = join(dir, file)
-        if (!existsSync(source)) problems.push(`templates/_features/${feature}/files.json lists ${file}, which does not exist`)
+        if (!existsSync(source)) problems.push(`templates/_features/${feature}/feature.json lists ${file}, which does not exist`)
         else if (owner.has(file)) problems.push(`${name}: ${file} comes from both ${owner.get(file)} and ${feature}`)
         else {
           owner.set(file, feature)
@@ -225,7 +208,7 @@ export async function sync(root = repoRoot, next: string | null = nextVersion(ro
 }
 
 /** A template's ginko.config.ts. */
-async function configOf(root: string, name: string): Promise<Parameters<typeof manifestOf>[0] & { seo?: { color?: string }; timeZone?: string; currency?: string; languages?: Record<string, string> }> {
+async function configOf(root: string, name: string): Promise<Parameters<typeof manifestOf>[0] & { seo?: { color?: string }; timeZone?: string; currency?: string; languages?: Record<string, string>; bricks?: Record<string, unknown> }> {
   return (await import(pathToFileURL(join(root, 'templates', name, 'ginko.config.ts')).href)).default
 }
 
@@ -336,7 +319,7 @@ export async function syncCheck(root = repoRoot, { next = nextVersion(root), tod
       if (!existsSync(path)) problems.push(`${name}: ${file} is missing; run pnpm templates sync`)
       else if (readFileSync(path, 'utf8') !== content) problems.push(`${name}: ${file} differs from its source in templates/_features; edit the source and run pnpm templates sync`)
     }
-    for (const file of staleSyncs(dir, files.get(name)!)) problems.push(`${name}: ${file} is a synced copy, but no feature's files.json lists it any more; run pnpm templates sync to delete it`)
+    for (const file of staleSyncs(dir, files.get(name)!)) problems.push(`${name}: ${file} is a synced copy, but no feature's feature.json lists it any more; run pnpm templates sync to delete it`)
     const pkg = readJson<Pkg>(join(dir, 'package.json'))
     for (const [, dep, range] of lupinumDeps(pkg, group)) {
       if (!accepted.includes(range)) problems.push(`${name}: ${dep} is "${range}"; expected ${accepted.join(' or ')} (run pnpm templates sync)`)
@@ -353,6 +336,14 @@ export async function syncCheck(root = repoRoot, { next = nextVersion(root), tod
       problems.push(`${name}: eslint.config.mjs must pass tailwindClassesConfig (from ./eslint.tailwind.mjs) to withNuxt, so lint fails on a Tailwind class the theme does not have`)
     }
     const config = await configOf(root, name)
+    // A brick a feature brings is in the config, so `ginko add` (which writes it) and the templates agree. A template that
+    // uses a feature's components without its brick (BlockGallery for a project's photos) names it in "withoutBricks".
+    for (const feature of pkg.ginko?.features ?? []) {
+      if (!existsSync(join(root, 'templates/_features', feature, 'feature.json'))) continue
+      for (const key of Object.keys(readManifest(join(root, 'templates/_features'), feature).bricks)) {
+        if (!Object.hasOwn(config.bricks ?? {}, key) && !pkg.ginko?.withoutBricks?.includes(key)) problems.push(`${name}: the feature "${feature}" brings the brick "${key}", which ginko.config.ts does not have; add it, or name it in package.json → "ginko": { "withoutBricks" }`)
+      }
+    }
     const colour = cardColourProblem(name, dir, config.seo?.color)
     if (colour) problems.push(colour)
     const { shift } = manifestOf(config)

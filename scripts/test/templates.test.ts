@@ -11,13 +11,15 @@ afterAll(() => rmSync(work, { recursive: true, force: true }))
 let n = 0
 
 const TODAY = '2026-10-15'
+/** A feature manifest with these files and nothing else, in the shape `readManifest` checks. */
+const manifest = (files: string[], bricks: Record<string, string> = {}) => JSON.stringify({ summary: 'A feature.', needs: [], files, imports: {}, bricks, pages: {}, entries: {}, feeds: {}, keys: [], dependencies: [], leftForYou: [] })
 /** A small repository: the fixed group at 0.4.0, a feature with a component, and one template that uses it. */
 function repo(change: (files: Record<string, string>) => void = () => {}) {
   const files: Record<string, string> = {
     '.changeset/config.json': JSON.stringify({ fixed: [['@lupinum/ginko', 'create-ginko']] }),
     'packages/ginko/package.json': JSON.stringify({ name: '@lupinum/ginko', version: '0.4.0' }),
     'packages/create-ginko/package.json': JSON.stringify({ name: 'create-ginko', version: '0.4.0' }),
-    'templates/_features/site/files.json': JSON.stringify(['app/components/SiteHeader.vue', 'app/lib/utils.ts', 'app/assets/css/base.css', 'content/legal/1.privacy.md']),
+    'templates/_features/site/feature.json': manifest(['app/components/SiteHeader.vue', 'app/lib/utils.ts', 'app/assets/css/base.css', 'content/legal/1.privacy.md']),
     'templates/_features/site/app/components/SiteHeader.vue': '<template><header /></template>\n',
     'templates/_features/site/app/lib/utils.ts': 'export const cn = () => \'\'\n',
     'templates/_features/site/app/assets/css/base.css': ':root { color: black; }\n',
@@ -53,11 +55,11 @@ describe('templates sync', () => {
     expect(await sync(root, '0.5.0')).toEqual([])
   })
 
-  it('deletes a synced copy whose source left files.json, and keeps the template\'s own files', async () => {
+  it('deletes a synced copy whose source left feature.json, and keeps the template\'s own files', async () => {
     const root = repo()
     await sync(root, null)
     writeFileSync(join(root, 'templates/demo/app/components/Own.vue'), '<template><p /></template>\n')
-    writeFileSync(join(root, 'templates/_features/site/files.json'), JSON.stringify(['app/lib/utils.ts', 'app/assets/css/base.css', 'content/legal/1.privacy.md']))
+    writeFileSync(join(root, 'templates/_features/site/feature.json'), manifest(['app/lib/utils.ts', 'app/assets/css/base.css', 'content/legal/1.privacy.md']))
     expect(await sync(root, null)).toEqual(['templates/demo/app/components/SiteHeader.vue (deleted)'])
     expect(existsSync(join(root, 'templates/demo/app/components/SiteHeader.vue'))).toBe(false)
     expect(existsSync(join(root, 'templates/demo/app/components/Own.vue'))).toBe(true)
@@ -67,7 +69,7 @@ describe('templates sync', () => {
     // Wrong behaviour caught: a template without French gets content/legal/1.privacy.fr.md or i18n/site/fr.json, files
     // in a language the site does not have, or the check asks for them.
     const root = repo((files) => {
-      files['templates/_features/site/files.json'] = JSON.stringify([
+      files['templates/_features/site/feature.json'] = manifest([
         'content/legal/1.privacy.md', 'content/legal/1.privacy.de.md', 'content/legal/1.privacy.fr.md', 'i18n/site/en.json', 'i18n/site/fr.json',
       ])
       files['templates/_features/site/content/legal/1.privacy.de.md'] = '---\ntitle: Datenschutz\n---\n'
@@ -104,9 +106,13 @@ describe('templates sync --check', () => {
       const path = join(root, 'templates/demo/package.json')
       writeFileSync(path, readFileSync(path, 'utf8').replace('^0.4.0', '^0.3.0'))
     }, 'demo: @lupinum/ginko is "^0.3.0"; expected ^0.4.0 or ^0.5.0'],
-    ['a synced copy whose source left files.json', (root: string) => {
-      writeFileSync(join(root, 'templates/_features/site/files.json'), JSON.stringify(['app/lib/utils.ts', 'app/assets/css/base.css', 'content/legal/1.privacy.md']))
-    }, 'demo: app/components/SiteHeader.vue is a synced copy, but no feature\'s files.json lists it any more'],
+    ['a synced copy whose source left feature.json', (root: string) => {
+      writeFileSync(join(root, 'templates/_features/site/feature.json'), manifest(['app/lib/utils.ts', 'app/assets/css/base.css', 'content/legal/1.privacy.md']))
+    }, 'demo: app/components/SiteHeader.vue is a synced copy, but no feature\'s feature.json lists it any more'],
+    // `ginko add` writes a feature's bricks; a template that has the feature without them would teach the opposite.
+    ['a brick of a feature missing in the config', (root: string) => {
+      writeFileSync(join(root, 'templates/_features/site/feature.json'), manifest(['app/components/SiteHeader.vue', 'app/lib/utils.ts', 'app/assets/css/base.css', 'content/legal/1.privacy.md'], { notices: 'notices()' }))
+    }, 'demo: the feature "site" brings the brick "notices", which ginko.config.ts does not have'],
     ['a share card colour that is not the accent', (root: string) => {
       mkdirSync(join(root, 'templates/demo/app/assets/css'), { recursive: true })
       writeFileSync(join(root, 'templates/demo/app/assets/css/main.css'), ':root {\n  --brand: #c2410c;\n}\n.dark {\n  --brand: #fdba74;\n}\n')
@@ -137,7 +143,7 @@ describe('templates sync --check', () => {
   // Wrong behaviour caught: a new template gets the ui feature but never loads its lint rule, so unknown classes stay silent.
   it('fails when a ui template does not load the unknown-class lint', async () => {
     const root = repo((files) => {
-      files['templates/_features/ui/files.json'] = JSON.stringify(['eslint.tailwind.mjs'])
+      files['templates/_features/ui/feature.json'] = manifest(['eslint.tailwind.mjs'])
       files['templates/_features/ui/eslint.tailwind.mjs'] = 'export const tailwindClassesConfig = {}\n'
       files['templates/demo/package.json'] = JSON.stringify({ name: 'demo', dependencies: { '@lupinum/ginko': '^0.4.0' }, ginko: { sampleAnchor: TODAY, features: ['site', 'ui'] } })
       files['templates/demo/eslint.config.mjs'] = 'export default []\n'
@@ -266,15 +272,15 @@ describe('demo-reset --from', () => {
   })
 })
 
-// Wrong behaviour caught: a template or a feature's files.json brings back a local copy of code that now lives in
+// Wrong behaviour caught: a template or a feature's feature.json brings back a local copy of code that now lives in
 // @lupinum/ginko or @lupinum/ginko-i18n, so new sites carry two versions of the same rule again.
 describe('templates', () => {
   const templates = join(import.meta.dirname, '../../templates')
   const folders = [...readdirSync(templates).filter((name) => !name.startsWith('_')), ...readdirSync(join(templates, '_features')).map((name) => `_features/${name}`)]
     .filter((folder) => statSync(join(templates, folder)).isDirectory())
-  const listed = (folder: string): string[] => (existsSync(join(templates, folder, 'files.json')) ? JSON.parse(readFileSync(join(templates, folder, 'files.json'), 'utf8')) as string[] : [])
+  const listed = (folder: string): string[] => (existsSync(join(templates, folder, 'feature.json')) ? (JSON.parse(readFileSync(join(templates, folder, 'feature.json'), 'utf8')) as { files: string[] }).files : [])
   // `modules/` held the page paths, the feature texts and the feed prerendering; all three are Ginko's now.
-  it.each(['site-url.ts', 'app/routes.ts', 'app/utils/telHref.ts', 'modules'])('carry no %s', (path) => {
+  it.each(['site-url.ts', 'app/routes.ts', 'app/utils/telHref.ts', 'modules', 'server/plugins/font-preload.ts'])('carry no %s', (path) => {
     expect(folders.filter((folder) => existsSync(join(templates, folder, path)) || listed(folder).some((file) => file === path || file.startsWith(`${path}/`)))).toEqual([])
   })
   // A feed is a `feeds` line in ginko.config.ts, served by @lupinum/ginko.

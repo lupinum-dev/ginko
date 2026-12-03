@@ -232,6 +232,14 @@ describe('collection composables', () => {
     }
   })
 
+  // Wrong behaviour caught: a page that forgot `await` reads `.value` of the promise and gets `undefined` with no word why.
+  test('the promise of every reader says to write await when its value is read', async () => {
+    today('2026-10-08')
+    const reads = { useGinko: useGinko('events' as never), useGinkoEntry: useGinkoEntry('events' as never, 'weinabend-ebner'), useGinkoQuery: useGinkoQuery('events' as never), useGinkoNeighbors: useGinkoNeighbors('events' as never, 'events/weinabend-ebner') }
+    for (const [name, read] of Object.entries(reads)) expect(() => (read as unknown as { value: unknown }).value).toThrow(`${name}(…) returns a promise: write \`await\` before the call`)
+    await Promise.all(Object.values(reads))
+  })
+
   test('useGinkoNeighbors: the first entry has no prev', async () => {
     today('2026-10-08')
     const { prev, next } = (await useGinkoNeighbors('events' as never, 'events/weinabend-ebner')).value as { prev?: unknown; next?: { id: string } }

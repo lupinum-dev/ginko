@@ -150,8 +150,19 @@ export function useGinkoWeek(): WeekInfo {
  * promise lets Ginko load by brick later without a second change to the pages. All Nuxt context is read before the
  * promise is made, so a composable that reads twice starts both reads and awaits them together (`Promise.all`).
  */
-export async function useGinko<K extends BrickKey>(brick: K): Promise<ComputedRef<GinkoValue<K>>> {
-  return ginkoValue(brick)
+export function useGinko<K extends BrickKey>(brick: K): Promise<ComputedRef<GinkoValue<K>>> {
+  return awaited('useGinko', () => ginkoValue(brick))
+}
+
+/**
+ * The promise of a reader: `read` runs at the call (Nuxt context), a throw becomes a rejection as in an `async` function.
+ * Without `await`, a page gets the promise and `.value` would be `undefined` with no word why; the getter says it.
+ */
+function awaited<T>(name: string, read: () => T): Promise<T> {
+  let promise: Promise<T>
+  try { promise = Promise.resolve(read()) } catch (error) { promise = Promise.reject(error) }
+  Object.defineProperty(promise, 'value', { get() { throw new Error(`${name}(…) returns a promise: write \`await\` before the call`) } })
+  return promise
 }
 
 /** `useGinko` without the promise, for the readers here; reads the Nuxt context at the call. */
@@ -204,22 +215,26 @@ function usePageEntries() {
  * entries in the client state, so a hidden entry is neither in `items` nor in `total`; `where` compares a reference by
  * the target's id. `q` may be a ref or getter (a page number from the route), and the result follows it.
  */
-export async function useGinkoQuery<K extends CollectionKey>(brick: K, q: MaybeRefOrGetter<Query<GinkoData<K>>> = {}): Promise<ComputedRef<Omit<QueryResult, 'items'> & { items: GinkoItem<K>[] }>> {
-  const page = usePageEntries()
-  return computed(() => {
-    const result = query(page.value.bundle, brick, toValue(q) as Query, schema)
-    // The core returns bundle items; the page pass gives the brick's GinkoItem (same cast as useGinko).
-    return { ...result, items: result.items.map((item) => page.value.entry(item, brick)) } as never
+export function useGinkoQuery<K extends CollectionKey>(brick: K, q: MaybeRefOrGetter<Query<GinkoData<K>>> = {}): Promise<ComputedRef<Omit<QueryResult, 'items'> & { items: GinkoItem<K>[] }>> {
+  return awaited('useGinkoQuery', () => {
+    const page = usePageEntries()
+    return computed(() => {
+      const result = query(page.value.bundle, brick, toValue(q) as Query, schema)
+      // The core returns bundle items; the page pass gives the brick's GinkoItem (same cast as useGinko).
+      return { ...result, items: result.items.map((item) => page.value.entry(item, brick)) } as never
+    })
   })
 }
 
 /** The entries before and after `id` among the visible ones, in `options.order` (the `Query` order) or bundle order. */
-export async function useGinkoNeighbors<K extends CollectionKey>(brick: K, id: MaybeRefOrGetter<string>, options: Pick<Query<GinkoData<K>>, 'order'> = {}): Promise<ComputedRef<{ prev?: GinkoItem<K>; next?: GinkoItem<K> }>> {
-  const page = usePageEntries()
-  return computed(() => {
-    const { prev, next } = neighbors(page.value.bundle, brick, toValue(id), options.order as Query['order'])
-    const one = (item?: BundleItem) => item && page.value.entry(item, brick)
-    return { prev: one(prev), next: one(next) } as never
+export function useGinkoNeighbors<K extends CollectionKey>(brick: K, id: MaybeRefOrGetter<string>, options: Pick<Query<GinkoData<K>>, 'order'> = {}): Promise<ComputedRef<{ prev?: GinkoItem<K>; next?: GinkoItem<K> }>> {
+  return awaited('useGinkoNeighbors', () => {
+    const page = usePageEntries()
+    return computed(() => {
+      const { prev, next } = neighbors(page.value.bundle, brick, toValue(id), options.order as Query['order'])
+      const one = (item?: BundleItem) => item && page.value.entry(item, brick)
+      return { prev: one(prev), next: one(next) } as never
+    })
   })
 }
 
@@ -244,7 +259,11 @@ export function useGinkoBreadcrumbs(bricks: MaybeRefOrGetter<CollectionKey[]>): 
  * (catch-all route) is joined with `/`. The 404 is thrown on every read of the value while no entry matches, not at the
  * call. Awaited, like `useGinko`.
  */
-export async function useGinkoEntry<K extends CollectionKey>(brick: K, slug: MaybeRefOrGetter<string | string[] | undefined>): Promise<Readonly<Ref<GinkoItem<K>>>> {
+export function useGinkoEntry<K extends CollectionKey>(brick: K, slug: MaybeRefOrGetter<string | string[] | undefined>): Promise<Readonly<Ref<GinkoItem<K>>>> {
+  return awaited('useGinkoEntry', () => ginkoEntry(brick, slug))
+}
+
+function ginkoEntry<K extends CollectionKey>(brick: K, slug: MaybeRefOrGetter<string | string[] | undefined>): Readonly<Ref<GinkoItem<K>>> {
   const items = ginkoValue(brick)
   const locale = useGinkoLocale()
   const entry = computed(() => {

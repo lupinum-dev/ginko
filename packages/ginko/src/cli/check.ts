@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { calendarOfCountry, siteProblems, effectiveMax, isTranslatable, largestEntryBytes, largestFieldBytes, platformSchema, serializeSchema, SITE_BUDGET, type Migration, type SiteInput } from '../core/index.ts'
 import type { Fetch } from '../nuxt/external-links.ts'
 import { checkFileLinks } from './content-links.ts'
+import { lineKey, readNote } from './feature-commands.ts'
+import { featuresDir, readFeatures } from './features.ts'
 import { CliError } from './model.ts'
 import { plan } from './plan.ts'
 import type { Platform } from './platform.ts'
@@ -48,7 +50,8 @@ export async function check(input: {
   warnNoCalendar(input.config, say)
   noteNoMarks(input.config, input.root, say)
   const image = checkSeoImage(input.config, input.root, input.configFile, say)
-  const links = await checkFileLinks({ config: input.config, root: input.root, log: input.log, fetch: input.fetch, problems: input.problems }) && image
+  const featureBricks = checkFeatureBricks(input.config, input.root, input.configFile, say)
+  const links = await checkFileLinks({ config: input.config, root: input.root, log: input.log, fetch: input.fetch, problems: input.problems }) && image && featureBricks
   if (!input.connect) {
     if (links) input.log('OK: schema and links are fine.')
     return links
@@ -130,6 +133,30 @@ function vueFiles(dir: string): string[] {
     if (entry.isDirectory()) return vueFiles(path)
     return entry.name.endsWith('.vue') ? [path] : []
   })
+}
+
+/**
+ * A feature `ginko add` noted (ginko.features.json) whose brick is not in the config: its pages read a brick the site does
+ * not have. Happens when add could not write the config (not in the template's form) and the lines were not pasted.
+ */
+function checkFeatureBricks(config: SiteInput, root: string, configFile: string, say: Say): boolean {
+  const note = readNote(root)
+  if (!Object.keys(note).length) return true
+  const features = readFeatures(featuresDir())
+  let ok = true
+  for (const [name, noted] of Object.entries(note)) {
+    // Only the bricks the note has a line for: a template that uses a feature without one of its bricks (`withoutBricks`)
+    // never had that line.
+    const notedKeys = new Set(noted.config.map(lineKey))
+    for (const key of Object.keys(features.get(name)?.bricks ?? {})) {
+      if (config.bricks[key] || !notedKeys.has(key)) continue
+      ok = false
+      const message = `The feature “${name}” is in ginko.features.json, but ginko.config.ts has no brick “${key}”: its pages have nothing to show.`
+      const fix = `Add the brick lines ginko add ${name} printed, or run ginko remove ${name}.`
+      say({ code: 'check.featureNotInConfig', severity: 'error', file: configFile, path: `bricks.${key}`, message, fix }, `${configFile}: ${message} Fix: ${fix.charAt(0).toLowerCase()}${fix.slice(1)}`)
+    }
+  }
+  return ok
 }
 
 /** `seo.image` as a path (`/og.png`) must exist in public/: otherwise every page points its share image at a 404. Absolute URLs are not fetched. */

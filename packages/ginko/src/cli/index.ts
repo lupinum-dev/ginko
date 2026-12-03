@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The `ginko` command: `ginko check | model | release | export | pull | migrate | diff | push | connect`. Output and exit
+// The `ginko` command: `ginko check | model | release | export | pull | migrate | diff | push | add | remove | update | connect`. Output and exit
 // codes: run.ts.
 // Reads GINKO_PLATFORM (or NUXT_PUBLIC_GINKO_PLATFORM), GINKO_KEY, GINKO_COMMIT (or GITHUB_SHA), GINKO_BRANCH and
 // GINKO_REMOTE from the environment; it does not read .env files.
@@ -10,6 +10,8 @@ import { siteModel } from './site-model.ts'
 import { check, logConfigProblems } from './check.ts'
 import { connect, realConnectIO, type ConnectIO } from './connect.ts'
 import { exportSite, siteOfKey } from './export.ts'
+import { addFeatures, listFeatures, removeFeature, updateFeature } from './feature-commands.ts'
+import { featuresDir, readFeatures } from './features.ts'
 import { defaultDir } from './model.ts'
 import { CliError, ConfigLoadError } from './model.ts'
 import type { Problem } from './problems.ts'
@@ -58,6 +60,21 @@ Commands:
                      ginko.config.ts still needs is changed, so a second run changes nothing. A CSV or JSON file that
                      needs a change is listed to change by hand (exit 1). Writes nothing unless the changed files read
                      without errors. --dry-run lists what it would change. Needs @lupinum/ginko-content.
+  add [<feature…>] [--dry-run]
+                     Add features to the site: their pages, components and texts, their lines in ginko.config.ts, the
+                     packages they need, and a note in ginko.features.json. A feature another one needs comes first. A
+                     site file where a feature file goes is never overwritten (nothing is written, exit 1). Without a
+                     name, the features. --dry-run lists what it would write.
+  remove [<feature>] [--dry-run]
+                     Take a feature out: the files and config lines of the note that did not change since add, and the
+                     packages add wrote. A file that changed is kept and listed: it is the site's own now. A config
+                     line that changed, or a change the site needs before it loads, is listed for you (exit 1). A
+                     feature of the template (ui, site, docs) is refused. Without a name, the features of the note.
+  update [<feature>] [--merged]
+                     Show what changed in a feature since it was added: per file the change of the feature, and what
+                     you changed too. Writes nothing. --merged notes the installed version and the feature's config
+                     lines that are in ginko.config.ts, so update and remove work from them. Without a name, the
+                     features of the note.
   connect <address>  Get a publishing key for this website folder from the Studio at <address>: confirm the code it
                      shows on the page of the Studio, then it stores the key as the GitHub secret GINKO_KEY (with gh, after
                      a yes) or shows it once. Writes no file.
@@ -132,6 +149,14 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
         focus: (upload, focus) => platform.focus(site, upload, focus),
       },
     })
+  }
+
+  /** What add, remove and update need of the site: its folder, its locales and the features of this package. */
+  async function featureSite(args: Args) {
+    const configPath = configPathOf(args)
+    const config = await loadConfig(configPath)
+    const dir = featuresDir()
+    return { root: dirname(configPath), configPath, locales: config.locales, features: readFeatures(dir), featuresDir: dir, version: version(), log: deps.log }
   }
 
   return runCli(argv, deps, {
@@ -264,6 +289,32 @@ export function main(argv: string[], deps: CliDeps = realDeps(), io: ConnectIO =
       },
       diff: { names: true, flags: ['--all'], run: (args) => pushCommand(args, 'diff') },
       push: { names: true, flags: ['--all', '--yes', '--remove', '--propose'], run: (args) => pushCommand(args, args.flags.has('--yes') ? 'send' : 'plan') },
+      // Features (spec 5.10): without a name, a list. They write inside the repository only, so none takes --yes.
+      add: {
+        names: true,
+        flags: ['--dry-run'],
+        async run(args) {
+          const site = await featureSite(args)
+          return args.names.length ? addFeatures({ ...site, names: args.names, dryRun: args.flags.has('--dry-run') }) : listFeatures(site, 'add')
+        },
+      },
+      remove: {
+        folder: 'optional',
+        flags: ['--dry-run'],
+        async run(args) {
+          const site = await featureSite(args)
+          return args.folder ? removeFeature({ ...site, name: args.folder, dryRun: args.flags.has('--dry-run') }) : listFeatures(site, 'noted')
+        },
+      },
+      update: {
+        folder: 'optional',
+        flags: ['--merged'],
+        async run(args) {
+          const site = await featureSite(args)
+          if (!args.folder && args.flags.has('--merged')) throw new CliError('Name the feature you merged: ginko update <feature> --merged.', 'USAGE')
+          return args.folder ? updateFeature({ ...site, name: args.folder, merged: args.flags.has('--merged') }) : listFeatures(site, 'noted')
+        },
+      },
       // The positional argument is the Studio's address, not a folder.
       connect: {
         folder: 'optional',
