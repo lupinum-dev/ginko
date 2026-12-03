@@ -1,6 +1,6 @@
 // Shared shapes of the CLI: what the platform's release state looks like, what the CLI sends
 // back, and the error type that ends a command with an English message and a coded failure.
-import type { Change, Json, MigrationDescriptor, Schema } from '../core/index.ts'
+import type { Change, Json, MigrationDescriptor, OldPerson, Schema } from '../core/index.ts'
 import type { ModelProblem } from '../core/model-problems.ts'
 
 /** GET /release/state (SPEC 5.1 step 2): the stored schema and the data of every entry, deleted ones too. */
@@ -17,6 +17,8 @@ export interface ReleaseState {
    * entry's name, absent for one without a name and from an older platform.
    */
   entries: { id: string; name?: string; brick: string; data: Record<string, Json>; deletedAt: number | null; state?: 'draft' | 'live'; publishAt?: number }[]
+  /** Only for a stored model without a format number: the members and open invitations the upgrade release gives roles. */
+  people?: OldPerson[]
 }
 
 /** One write of a migration result: the target values of one entry (SPEC 5.2 step 6). */

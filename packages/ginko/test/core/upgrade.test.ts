@@ -2,7 +2,9 @@
 // the old model alone, and the plan the release applies (lists that become rows, entry names, roles). The release
 // itself is tested on the platform (ginko-server test/upgrade-release.test.ts).
 import { describe, expect, it } from 'vitest'
-import { coreMessage, diffSchema, planUpgrade, upgradeStored, type Json, type Schema, type SchemaChange } from '../../src/core/index.ts'
+import { plan } from '../../src/cli/plan.ts'
+import type { ReleaseState } from '../../src/cli/model.ts'
+import { collection, coreMessage, defineSite, diffSchema, f, planUpgrade, single, upgradeStored, type Json, type Schema, type SchemaChange } from '../../src/core/index.ts'
 
 type Raw = Record<string, unknown>
 const text = { type: 'text', label: 'Text', pos: 0 }
@@ -113,5 +115,46 @@ describe('planUpgrade: what the release does besides storing the new model', () 
       'ben@probe.example: no role in `studio.roles` has exactly this person’s tasks (alone: notices.remove; with a yes: –).',
       'Cleo: several roles in `studio.roles` have exactly this person’s tasks (writer, copy; alone: –; with a yes: notices.add), also for their 2 assistant keys.',
     ])
+  })
+})
+
+describe('ginko check and release on a site stored without a format number', () => {
+  // The site file of this version for the old site of the tests above: the week as rows, the roles of its people.
+  const input = defineSite({
+    site: 'probe', name: 'Probe', url: 'https://probe.example', timeZone: 'Europe/Vienna', locales: ['de', 'en'], currency: 'EUR',
+    week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: { home: { de: '/', en: '/en' } },
+    bricks: {
+      hours: single({ label: 'Zeiten', fields: { week: f.rows('Woche', { rows: 'weekdays', fields: { closed: f.boolean('Zu') } }) }, tasks: [{ id: 'closed', label: 'Zu', kind: 'edit', fields: ['week'] }] }),
+      notices: collection({ label: 'Hinweise', max: 5, order: 'manual', listing: { title: 'text' }, untranslated: 'fallback', fields: { text: f.text('Text', { max: 200 }), until: f.date('Bis', { optional: true }) },
+        tasks: [{ id: 'add', label: 'Neu', kind: 'create' }, { id: 'remove', label: 'Weg', kind: 'remove' }] }),
+    },
+    roles: { service: { label: 'Service', alone: ['hours.closed'], withYes: ['notices.add'] } },
+  })
+  const old = oldSite({
+    hours: { kind: 'single', label: 'Zeiten', pos: 0, fields: { week }, tasks: [{ id: 'closed', label: 'Zu', kind: 'edit', fields: ['week'] }] },
+    notices: notices({ order: 'manual', fields: { text: { ...text, max: 200 }, until: { type: 'date', label: 'Bis', optional: true, pos: 1 } }, tasks: [{ id: 'add', label: 'Neu', kind: 'create', needsApproval: true }, { id: 'remove', label: 'Weg', kind: 'remove' }] }),
+  })
+  const state = (grants: string[]): ReleaseState => ({
+    site: 'probe', schema: old as unknown as Schema, schemaRev: 3, contentRev: 5, migrations: [],
+    entries: [
+      { id: 'h', brick: 'hours', data: { week: ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'].map((day, i) => ({ _id: `row000000${i}`, day, closed: day === 'su' })) as Json }, deletedAt: null },
+      { id: 'a', brick: 'notices', data: { text: { de: 'Ruhetag' } }, deletedAt: null },
+      { id: 'b', brick: 'notices', data: { text: { de: 'Ruhetag' } }, deletedAt: null },
+    ],
+    people: [{ id: 'p1', who: 'Anna', role: 'staff', grants, keys: 1 }],
+  })
+
+  // Wrong behaviour caught: check refuses the old model as "format changed" (as before this release), says nothing of
+  // the upgrade before it happens, or passes a person the release then refuses.
+  it('plans the upgrade as the release does, prints it first, and refuses what the release refuses', async () => {
+    const ok = await plan(state(['hours.closed', 'notices.add']), input)
+    expect([ok.rejected, ok.candidate?.problems, ok.upgrade]).toEqual([[], [], [
+      'The stored model has no format number: this release upgrades it to format 2.',
+      '“hours.week” becomes rows in 1 entry.',
+      'Entries named: 2 (1 of them share a name with another and get a number).',
+      'Role “service” for 1 person: Anna.',
+    ]])
+    const refused = await plan(state(['notices.remove']), input)
+    expect(refused.rejected.map((r) => r.kind)).toEqual(['upgradeRoleNone'])
   })
 })

@@ -139,17 +139,15 @@ export function planUpgrade(old: Raw, next: Schema, entries: readonly OldEntry[]
       }
       const own = entries.filter((e) => e.brick === brickKey)
       const converted = own.map((e) => [e, rowsFromList(e.data[name], by, keys)] as const)
+      // The stored field is converted even when a value cannot be: the release then names the values, not also the type.
       const bad = converted.filter(([, v]) => v === undefined).length
-      if (bad) {
-        refused.push(no(at, 'upgradeRowsValue', msg('diff.upgradeRowsValue', { at, rows: keys.join(', '), count: bad }), msg('diff.fix.rowsByMigration')))
-        continue
-      }
-      for (const [e, v] of converted) if (e.data[name] !== undefined) values.set(e.id, { ...values.get(e.id), [name]: v! })
+      if (bad) refused.push(no(at, 'upgradeRowsValue', msg('diff.upgradeRowsValue', { at, rows: keys.join(', '), count: bad }), msg('diff.fix.rowsByMigration')))
+      else for (const [e, v] of converted) if (e.data[name] !== undefined) values.set(e.id, { ...values.get(e.id), [name]: v! })
       const { of, unique: _u, min: _min, max: _max, itemLabel: _l, default: given, type: _t, ...keep } = field as ListField & { default?: Json }
       const { [by]: _day, ...cells } = of
       const defaults = given === undefined ? undefined : rowsFromList(given, by, keys)
       brick.fields[name] = { ...keep, type: 'rows', rows: target.rows, of: cells, ...(defaults === undefined ? {} : { default: defaults }) } as unknown as RowsField
-      rows.push({ brick: brickKey, field: name, entries: converted.filter(([e]) => e.data[name] !== undefined).length })
+      if (!bad) rows.push({ brick: brickKey, field: name, entries: converted.filter(([e]) => e.data[name] !== undefined).length })
     }
   }
 

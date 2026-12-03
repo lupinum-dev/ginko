@@ -2,7 +2,7 @@
 // the HTTP routes in routes/release.ts, which resolve the push key to its site first; the
 // internal functions here trust that site id. Owners and admins use the public mutations.
 import type { Fields, Json, Locale } from '@lupinum/ginko'
-import { byteSize, checkSchema, defaultsFor, entryBytes, fitsBudget, diffSchema, labelOf as brickLabelOf, migrationSteps, recheckAll, releaseData, planDay, sha256, stableJson, stepPrints, stepRoots, stepValues, oldNameRejection, todayIn, validate, withPublishedOn, type MigrationDescriptor, type Schema, type SiteWeek } from '@lupinum/ginko/internal'
+import { beforeFormats, byteSize, checkSchema, defaultsFor, entryBytes, fitsBudget, diffSchema, labelOf as brickLabelOf, migrationSteps, recheckAll, releaseData, planDay, sha256, stableJson, stepPrints, stepRoots, stepValues, oldNameRejection, todayIn, validate, withPublishedOn, type MigrationDescriptor, type Schema, type SiteWeek } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import type { MutationCtx, QueryCtx } from './_generated/server'
@@ -19,7 +19,7 @@ import { BUDGET, checkNewFiles, checkNewLinks, entryUses, overBudget, same, size
 import { entryLabel as labelOf } from './lib/list'
 import { droppedFactsInUse } from './facts'
 import { droppedRolesInUse } from './members'
-import { upgradeDocuments, upgradeOf, writeUpgrade } from './lib/upgrade'
+import { oldPeople, upgradeDocuments, upgradeOf, writeUpgrade } from './lib/upgrade'
 import { statusRules } from '@lupinum/ginko/patterns'
 
 const scope = v.union(v.literal('release'), v.literal('pull'), v.literal('check'), v.literal('export'), v.literal('push'))
@@ -176,6 +176,9 @@ export const state = internalQuery({
     if (!site) fail('SITE_NOT_FOUND', 'errors.siteNotFound')
     const migrations = await ctx.db.query('migrationsApplied').withIndex('by_site_id', (q) => q.eq('site', args.site)).collect()
     const entries = await allEntries(ctx, args.site)
+    // A stored model without a format number: the people the upgrade release gives roles (lib/upgrade.ts), so that
+    // `ginko check` and `ginko release` print the same plan and refusals as the release.
+    const people = beforeFormats(site.schema) ? (await oldPeople(ctx, site, Date.now())).filter((p) => p.open) : undefined
     return {
       site: site.slug,
       schema: site.schema as Json,
@@ -185,6 +188,7 @@ export const state = internalQuery({
       // `state` and `publishAt` let the CLI check a draft without a time in mode `draft`, as below (D115); `name` lets it
       // name a collection entry as diff and push do (`<brick>/<name>`).
       entries: entries.map((e) => ({ id: e._id, ...(e.name ? { name: e.name } : {}), brick: e.brick, kind: e.kind, order: e.order, data: e.data as Json, deletedAt: e.deletedAt ?? null, ...(e.state ? { state: e.state } : {}), ...(e.publishAt === undefined ? {} : { publishAt: e.publishAt }) })),
+      ...(people ? { people: people.map((p) => ({ id: p.id, who: p.who, role: p.role, ...(p.grants ? { grants: p.grants } : {}), keys: p.keys })) } : {}),
     }
   },
 })
