@@ -229,6 +229,32 @@ Rules for a new migration:
   `contentRev`, no history row); a site it cannot convert is reported by its slug, nothing of it is half written, and
   the other sites are converted.
 
+## A stored model without a format number (the upgrade release, checkpoint 6, D189)
+
+- **Why:** a site last released with 0.18 or older has a stored model without a format number, entries without a
+  name, lists where the site file now has rows, and members and invitations with a rights list. Its first release with
+  this version converts all of it in the release's transaction (D189).
+- **Introduced:** 3 December 2026 (checkpoint 6 part 1).
+- **Compatibility code (one branch, delete together):**
+  - `packages/ginko/src/core/upgrade.ts` and its export line in `core/index.ts`; the keys `diff.upgrade*`,
+    `diff.fix.addRole`, `diff.fix.oneRole`, `diff.fix.publishHeld` in `packages/ginko/i18n/*.json`.
+  - `packages/ginko-server/convex/lib/upgrade.ts`, its two calls in `release.ts` (`release`: the `upgrade` lines;
+    `state`: `people`) and `errors.upgradeTooLarge` in `packages/ginko-server/i18n/*.json`.
+  - `packages/ginko/src/cli/plan.ts` (`upgradedState`, `upgradeLines`, `Plan.upgrade`), `ReleaseState.people` in
+    `cli/model.ts`, and the one line each in `cli/check.ts` and `cli/release.ts` that prints `result.upgrade`.
+  - The tests `packages/ginko/test/core/upgrade.test.ts`, `packages/ginko-server/test/upgrade-release.test.ts` and its
+    fixture `test/fixtures/upgrade-main-schema.json`.
+- **Dependents:** the 8 client sites and 3 demos on hosted production, until each has released once with this
+  version.
+- **Steps:**
+  1. Deploy this version of the platform.
+  2. For each site: update its packages, run `ginko check` (it prints the upgrade first and what it refuses), fix the
+     site file, then `ginko release`.
+  3. Check that every production site has a format number (`sites.schema.format`), then remove the code above. The
+     entries below that wait for the upgrade can then go too.
+- **Removal condition:** every production site has released on the current schema format (2).
+- **Tracking issue:** none yet.
+
 ## Rights lists of members and invitations before roles (`grants`, D145)
 
 - **Why:** a member and an invitation now store one role key (`owner` or a key of `studio.roles`); what the person may
@@ -240,10 +266,11 @@ Rules for a new migration:
   hosted production).
 - **Steps:**
   1. Deploy this code. Nothing writes `grants` from now on.
-  2. Convert the stored rows (checkpoint 6, the rule written in slice 2, rehearsed on copies first): each `staff` row
-     gets a role key from its `grants`, and the field is unset.
+  2. Convert the stored rows: a site's upgrade release (D189) gives each `staff` row the one role with exactly its
+     tasks and unsets the field on every member and invitation of the site.
   3. Remove `oldGrants` from `convex/schema.ts`. Convex refuses this deploy while any row still has the field.
-- **Removal condition:** step 2 has run on every deployment (checkpoint 6).
+- **Removal condition:** every site of every deployment has had its upgrade release (the entry "A stored model
+  without a format number").
 - **Tracking issue:** none yet.
 
 ## The assistant's review switch moves to each key (`2026-11-29-key-review`, D145)
@@ -348,8 +375,8 @@ Rules for a new migration:
 - **Introduced:** 30 November 2026 (checkpoint 5, D1).
 - **Compatibility code:** `convex/lib/content.ts` `bundleIdOf` (the Convex id when `name` is absent) and
   `convex/lib/access.ts` `entryByBundleId` (takes a Convex id only for a collection entry without a name).
-- **Removal condition:** the upgrade of checkpoint 6 ran and `entries.name` is required. Remove both fallbacks and
-  this entry together.
+- **Removal condition:** every site has had its upgrade release (D189, which names every collection entry) and
+  `entries.name` is required. Remove both fallbacks and this entry together.
 - **Tracking issue:** none yet.
 
 ## Stored `retired` rules and the old ledger rows (checkpoint 5, D4)
@@ -367,9 +394,10 @@ Rules for a new migration:
   - `packages/ginko-server/convex/schema.ts`: `migrationsApplied.brick`, `.fills` and `.fingerprint` are optional;
     `convex/lib/ledger.ts` reads such a row as one fill (`ledgerDescriptor`, `ledgerBricks`).
 - **Dependents:** every deployment whose stored schema or ledger was written before the introduction date.
-- **Remove when:** the upgrade of checkpoint 6 rewrote every stored schema without `retired` and every ledger row in
-  the new shape. Then remove the optional fields, the stored-rule branch in resolve.ts, the Studio's hiding, the
-  legacy branch of `lib/ledger.ts` and this entry together.
+- **Remove when:** every site has had its upgrade release (D189): it stores the site file's model, which has no
+  `retired`. The upgrade does not rewrite ledger rows (`ledgerDescriptor` reads them), so the legacy branch of
+  `lib/ledger.ts` and the optional `migrationsApplied` fields need a one-time rewrite of the old rows first. Then remove
+  the optional fields, the stored-rule branch in resolve.ts, the Studio's hiding, the legacy branch and this entry.
 - **Tracking issue:** none yet.
 
 ## Nuxt 5 nightly: two extra packages in the pack check (`scripts/check-pack.ts` `useTarballs`)
