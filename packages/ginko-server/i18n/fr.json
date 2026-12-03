@@ -279,7 +279,8 @@
     "taskSetFixed": "Cette tâche fixe cette valeur. Elle ne peut pas être changée ici.",
     "liveTakesDay": "Les modifications d’une entrée en ligne commencent à un jour, pas à une heure.",
     "draftTakesTime": "Un brouillon passe en ligne à une heure, pas à partir d’un jour.",
-    "datedNotFound": "Ce changement prévu n’existe plus."
+    "datedNotFound": "Ce changement prévu n’existe plus.",
+    "upgradeTooLarge": "La mise à niveau vers cette version écrit {count} documents, plus qu’une publication ne peut en écrire ({limit}). Vide la corbeille et supprime les anciennes entrées dans le Studio, puis publie à nouveau."
   },
   "history": {
     "changedSingle": "{label} : modification de {fields}",

@@ -19,6 +19,7 @@ import { BUDGET, checkNewFiles, checkNewLinks, entryUses, overBudget, same, size
 import { entryLabel as labelOf } from './lib/list'
 import { droppedFactsInUse } from './facts'
 import { droppedRolesInUse } from './members'
+import { upgradeDocuments, upgradeOf, writeUpgrade } from './lib/upgrade'
 import { statusRules } from '@lupinum/ginko/patterns'
 
 const scope = v.union(v.literal('release'), v.literal('pull'), v.literal('check'), v.literal('export'), v.literal('push'))
@@ -216,10 +217,13 @@ export const release = internalMutation({
     if (args.expectedSchemaRev !== site.schemaRev) fail('CHANGED_SINCE', 'errors.schemaChangedMeanwhileRetry', undefined, current(site))
     if (args.writes.length > RELEASE_LIMITS.writes || byteSize(args) > RELEASE_LIMITS.argBytes) fail('RELEASE_TOO_LARGE', 'errors.releaseTooLarge')
 
-    const stored = site.schema as Schema
     const next = args.schema as Schema
     const problems = checkSchema(next, statusRules)
     if (problems.length) fail('INVALID', 'errors.schemaInvalid', undefined, { problems: problems as unknown as Json })
+    // A stored model without a format number is upgraded by this release (checkpoint 6, lib/upgrade.ts): the diff below
+    // compares the converted model, and what the upgrade cannot convert is refused with the other changes.
+    const upgrade = await upgradeOf(ctx, site, next, () => allEntries(ctx, args.site))
+    const stored = upgrade ? upgrade.plan.schema : site.schema as Schema
     // The key names the site; its config may not speak for another one. (checkSchema already requires an
     // http(s) URL: it is where "Update website now" sends the site's refresh token.)
     if (next.site !== site.slug) fail('INVALID', 'errors.siteNameMismatchInSchema')
@@ -236,7 +240,7 @@ export const release = internalMutation({
     // An old name a website built before its rename still reads is no name for a new field until its day (D4, keepOld).
     const dated = [...await datedLedger(ctx, args.site), ...next.migrations.filter((m) => !applied.has(m.id)).map((m) => ({ ...m, at: Date.now() }))]
     const reused = oldNameRejection(dated, next, todayIn(next.timeZone))
-    const rejected = [...diffSchema({ ...stored, migrations: [...applied.values()] }, next).rejected, ...(reused ? [reused] : []), ...await droppedFactsInUse(ctx, site, next), ...await droppedRolesInUse(ctx, site, next)]
+    const rejected = [...diffSchema({ ...stored, migrations: [...applied.values()] }, next).rejected, ...(reused ? [reused] : []), ...await droppedFactsInUse(ctx, site, next), ...await droppedRolesInUse(ctx, site, next), ...(upgrade?.plan.refused ?? [])]
     const changedMigrations = rejected.filter((r) => r.kind === 'migrationChanged')
     if (changedMigrations.length) fail('MIGRATION_CHANGED', 'errors.knownMigrationChanged', undefined, { rejected: changedMigrations as unknown as Json })
     if (rejected.length) fail('SCHEMA_REJECTED', 'errors.schemaBreaksChangeRules', undefined, { rejected: rejected as unknown as Json })
@@ -305,13 +309,17 @@ export const release = internalMutation({
       const recheck = recheckAll(stored, next, key)
       const steps = model.steps.get(key) ?? []
       for (const entry of entries.filter((e) => e.brick === key)) {
-        const before = entry.data as Record<string, Json>
+        // The upgrade's converted values (a list that became rows) are read as stored, and written as changed roots.
+        const converted = upgrade?.plan.values.get(entry._id)
+        const before = { ...entry.data as Record<string, Json>, ...converted }
         // The values and prints as the renames and removals leave them: a renamed text keeps its translations' state.
         const moved = stepValues(steps, before, 'replace')
-        const { data, roots } = releaseData(stored.bricks[key]!.fields, brick.fields, before, writesOf.get(entry._id) ?? {}, [stored.week, next.week], steps)
-        const bumped = roots.filter((r) => !same(data[r], moved[r]))
+        const released = releaseData(stored.bricks[key]!.fields, brick.fields, before, writesOf.get(entry._id) ?? {}, [stored.week, next.week], steps)
+        const { data } = released
+        const roots = converted ? [...new Set([...released.roots, ...Object.keys(converted)])] : released.roots
+        const bumped = roots.filter((r) => !same(data[r], moved[r]) || (converted !== undefined && Object.hasOwn(converted, r)))
         const prints = nextPrints({ fields: brick.fields, roots: bumped, before: moved, after: data, prints: stepPrints(steps, entry.prints), main, confirm: undefined })
-        const changed = roots.filter((r) => !same(data[r], before[r]) || !same(printsOf(prints, r), printsOf(entry.prints, r)))
+        const changed = roots.filter((r) => !same(data[r], (entry.data as Record<string, Json>)[r]) || !same(printsOf(prints, r), printsOf(entry.prints, r)))
         // The trash keeps no trees.
         const trees = entry.deletedAt === undefined ? await treesOf(brick.fields, data) : { json: '', bytes: 0 }
         if (changed.length) updates.push({ entry, moved, data, prints, roots: changed, bumped, trees, bytes: entryBytes(data, prints) })
@@ -352,6 +360,10 @@ export const release = internalMutation({
 
     // Budget (SPEC 3, 5.2 step 9). Documents are the entries written plus the singles created.
     if (updates.length + created.length > RELEASE_LIMITS.documents) fail('RELEASE_TOO_LARGE', 'errors.releaseTooLarge')
+    if (upgrade) {
+      const count = updates.length + created.length + upgradeDocuments(upgrade, new Set(updates.map((u) => u.entry._id as string)))
+      if (count > RELEASE_LIMITS.documents) fail('RELEASE_TOO_LARGE', 'errors.upgradeTooLarge', { count, limit: RELEASE_LIMITS.documents })
+    }
     const updated = new Map(updates.map((u) => [u.entry._id, u]))
     // A written live entry and a created single must fit the entry limit unless they do not grow. An entry the release
     // does not touch is not checked, nor a removed one (the trash counts apart); the error names the entry.
@@ -373,7 +385,8 @@ export const release = internalMutation({
     if (!fitsBudget(after.treeBytes, site.treeBytes ?? 0, BUDGET.treeBytes)) fail('TOO_LARGE', 'errors.entryTooComplex')
 
     // 8. Write: schema, entries, migrations, contentRev only when an entry changed, release record, change row.
-    const changedContent = updates.length > 0 || created.length > 0 || purged.length > 0
+    // Made names change how the bundle names entries (`<brick>/<name>`).
+    const changedContent = updates.length > 0 || created.length > 0 || purged.length > 0 || (upgrade?.plan.names.size ?? 0) > 0
     const schemaRev = site.schemaRev + 1
     const contentRev = changedContent ? site.contentRev + 1 : site.contentRev
     for (const u of updates) {
@@ -386,6 +399,7 @@ export const release = internalMutation({
     }
 
     for (const c of created) await insertSingle(ctx, args.site, c, next.locales)
+    if (upgrade) await writeUpgrade(ctx, upgrade)
     for (const [brick, steps] of model.steps) {
       if (Object.hasOwn(stored.bricks, brick) && Object.hasOwn(next.bricks, brick)) await stepRows(ctx, args.site, next, brick, steps, args.actor)
     }

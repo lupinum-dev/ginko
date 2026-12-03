@@ -279,7 +279,8 @@
     "taskSetFixed": "Esta tarea fija este valor. Aquí no se puede cambiar.",
     "liveTakesDay": "Los cambios de una entrada en línea empiezan en un día, no a una hora.",
     "draftTakesTime": "Un borrador se publica a una hora, no a partir de un día.",
-    "datedNotFound": "Este cambio planificado ya no existe."
+    "datedNotFound": "Este cambio planificado ya no existe.",
+    "upgradeTooLarge": "La actualización a esta versión escribe {count} documentos, más de los que puede escribir una publicación ({limit}). Vacía la papelera y elimina entradas antiguas en el Studio, luego publica de nuevo."
   },
   "history": {
     "changedSingle": "{label}: cambio en {fields}",

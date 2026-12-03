@@ -279,7 +279,8 @@
     "taskSetFixed": "Diese Aufgabe setzt diesen Wert fest. Er lässt sich hier nicht ändern.",
     "liveTakesDay": "Änderungen an einem Eintrag, der online ist, gelten ab einem Tag, nicht ab einer Uhrzeit.",
     "draftTakesTime": "Ein Entwurf geht zu einer Uhrzeit online, nicht ab einem Tag.",
-    "datedNotFound": "Diese geplante Änderung gibt es nicht mehr."
+    "datedNotFound": "Diese geplante Änderung gibt es nicht mehr.",
+    "upgradeTooLarge": "Das Upgrade auf diese Version schreibt {count} Dokumente, mehr als ein Release schreiben kann ({limit}). Leere den Papierkorb und entferne alte Einträge im Studio, dann veröffentliche noch einmal."
   },
   "history": {
     "changedSingle": "{label}: {fields} geändert",

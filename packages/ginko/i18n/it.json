@@ -267,14 +267,16 @@
       "rowOrColumn": "Tienile entrambe, oppure rimuovi l’intero campo e ricrealo con righe e colonne di nomi diversi.",
       "rowsByMigration": "Tieni il campo come lista, o sposta i suoi valori in un nuovo campo a righe con un file di migrazione.",
       "addRole": "Aggiungi a `studio.roles` un ruolo con esattamente questi compiti e pubblica di nuovo.",
-      "oneRole": "Lascia in `studio.roles` un solo ruolo con questi compiti, o rendi diversi i ruoli, e pubblica di nuovo."
+      "oneRole": "Lascia in `studio.roles` un solo ruolo con questi compiti, o rendi diversi i ruoli, e pubblica di nuovo.",
+      "publishHeld": "Pubblica o scarta queste modifiche nello Studio e decidi le richieste, poi pubblica di nuovo."
     },
     "factInUse": "Il dato «{fact}» manca in `facts`, ma è ancora citato in {count, plural, one {un testo} other {# testi}}: {texts}.",
     "roleInUse": "Il ruolo «{role}» manca in `studio.roles`, ma è ancora assegnato a {count, plural, one {una persona o un invito} other {# persone e inviti}}.",
     "upgradeRowsShape": "«{at}» diventa righe ({rows}), ma la lista salvata non ha una colonna di scelta che nomini ogni riga una volta.",
     "upgradeRowsValue": "«{at}» diventa righe ({rows}), ma {count, plural, one {una voce non ha} other {# voci non hanno}} esattamente una riga per giorno.",
     "upgradeRoleNone": "{who}: nessun ruolo in `studio.roles` ha esattamente i compiti di questa persona (da sola: {alone}; con un sì: {withYes}){keys, plural, =0 {} one {, anche per la sua chiave assistente} other {, anche per le sue # chiavi assistente}}.",
-    "upgradeRoleSeveral": "{who}: più ruoli in `studio.roles` hanno esattamente i compiti di questa persona ({roles}; da sola: {alone}; con un sì: {withYes}){keys, plural, =0 {} one {, anche per la sua chiave assistente} other {, anche per le sue # chiavi assistente}}."
+    "upgradeRoleSeveral": "{who}: più ruoli in `studio.roles` hanno esattamente i compiti di questa persona ({roles}; da sola: {alone}; con un sì: {withYes}){keys, plural, =0 {} one {, anche per la sua chiave assistente} other {, anche per le sue # chiavi assistente}}.",
+    "upgradeRowsHeld": "«{at}» diventa righe, ma {count, plural, one {una modifica non pubblicata o una richiesta aperta contiene} other {# modifiche non pubblicate o richieste aperte contengono}} ancora la vecchia lista."
   },
   "preview": {
     "notFound": "Questa pagina non esiste.",

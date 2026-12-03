@@ -2,7 +2,7 @@
 // the old model alone, and the plan the release applies (lists that become rows, entry names, roles). The release
 // itself is tested on the platform (ginko-server test/upgrade-release.test.ts).
 import { describe, expect, it } from 'vitest'
-import { coreMessage, diffSchema, planUpgrade, upgradeStored, type Json, type Schema } from '../../src/core/index.ts'
+import { coreMessage, diffSchema, planUpgrade, upgradeStored, type Json, type Schema, type SchemaChange } from '../../src/core/index.ts'
 
 type Raw = Record<string, unknown>
 const text = { type: 'text', label: 'Text', pos: 0 }
@@ -62,7 +62,7 @@ describe('planUpgrade: what the release does besides storing the new model', () 
     const s = upgradeStored(old)
     return { ...s, roles, bricks: { ...s.bricks, hours: { ...s.bricks.hours!, fields: { week: weekField } } } } as unknown as Schema
   }
-  const en = (r: { key: string; params?: Record<string, Json> }) => coreMessage('en', r.key, r.params as never)
+  const en = (r: SchemaChange) => coreMessage('en', r.key, r.params as never)
 
   // Wrong behaviour caught: the hours list is stored as it was under a rows field (every page with hours breaks), or a
   // list that does not name each day once is guessed into rows.
