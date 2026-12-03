@@ -73,6 +73,7 @@ import type * as lib_status from "../lib/status.js";
 import type * as lib_stopped from "../lib/stopped.js";
 import type * as lib_translation from "../lib/translation.js";
 import type * as lib_trees from "../lib/trees.js";
+import type * as lib_upgrade from "../lib/upgrade.js";
 import type * as lib_waiting from "../lib/waiting.js";
 import type * as lib_write from "../lib/write.js";
 import type * as mail from "../mail.js";
@@ -177,6 +178,7 @@ declare const fullApi: ApiFromModules<{
   "lib/stopped": typeof lib_stopped;
   "lib/translation": typeof lib_translation;
   "lib/trees": typeof lib_trees;
+  "lib/upgrade": typeof lib_upgrade;
   "lib/waiting": typeof lib_waiting;
   "lib/write": typeof lib_write;
   mail: typeof mail;
