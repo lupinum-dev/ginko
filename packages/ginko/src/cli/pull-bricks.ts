@@ -129,8 +129,21 @@ function fileEntryOf(schema: Schema, brickKey: string, entry: PullEntry, rank: n
 /** The `$outdated` leaves of a read entry, as `leaf:locale`. */
 export const outdatedOf = (prints: FileEntry['prints'], mark: string) => Object.entries(prints ?? {}).flatMap(([leaf, byLocale]) => Object.entries(byLocale ?? {}).filter(([, p]) => p === mark).map(([locale]) => `${leaf}:${locale}`))
 
+/**
+ * The file reader gives every list field a list (ginko-content `merge`): a list the entry does not have, or has as
+ * null, reads back as an empty one. So both sides of the comparison get the list, in rows of a list as well.
+ */
+function withLists(fields: Fields, data: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...data }
+  for (const [key, field] of Object.entries(fields)) {
+    if (field.retired || field.type !== 'list') continue
+    out[key] = (Array.isArray(out[key]) ? out[key] : []).map((row) => (isObject(row) ? withLists(field.of, row) : row))
+  }
+  return out
+}
+
 /** What the read-back must give again: the values (rows without ids), order, old paths, changes and state. */
-function comparable(entry: FileEntry, manual: boolean, paths: Record<string, string>): string {
+function comparable(entry: FileEntry, fields: Fields, manual: boolean, paths: Record<string, string>): string {
   // An empty text is no text (core `isEmpty`, a translation's status): the files leave an empty translation out, so a
   // text '' and a missing one are the same here.
   const swap = (value: unknown): unknown => {
@@ -139,7 +152,7 @@ function comparable(entry: FileEntry, manual: boolean, paths: Record<string, str
     return value
   }
   // A root stored as null has no value: the file leaves it out, as it does an absent one, and a text with no language left.
-  const data = Object.fromEntries(Object.entries(swap(entry.data) as Record<string, unknown>).filter(([, v]) => v !== null && !(isObject(v) && !Object.keys(v).length)))
+  const data = Object.fromEntries(Object.entries(swap(withLists(fields, entry.data)) as Record<string, unknown>).filter(([, v]) => v !== null && !(isObject(v) && !Object.keys(v).length)))
   return stableJson(swap({ data, order: manual ? entry.order ?? null : null, redirectFrom: entry.redirectFrom ?? [], changes: entry.changes ?? [], draft: entry.draft ?? false, publishAt: entry.publishAt ?? null }))
 }
 
@@ -324,7 +337,8 @@ export async function pullBricks(input: PullInput) {
     for (const w of written) {
       const got = read.get(w.entry.id)
       const manual = (schema.bricks[w.brick] as { order?: unknown }).order === 'manual'
-      if (!got || comparable(got, manual, {}) !== comparable(w.entry, manual, paths)) differ.push(w.entry.id)
+      const fields = schema.bricks[w.brick]!.fields as Fields
+      if (!got || comparable(got, fields, manual, {}) !== comparable(w.entry, fields, manual, paths)) differ.push(w.entry.id)
     }
     for (const [id, point] of Object.entries(focus)) {
       const got = back.files[paths[id]!]?.focus

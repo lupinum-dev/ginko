@@ -200,6 +200,22 @@ describe('ginko pull', () => {
     expect((await pull(s, root, 'legal')).result).toMatchObject({ files: 0 })
   })
 
+  // Wrong behaviour caught: pull refuses an entry that has no value for a list field ("reads back with other values"),
+  // because the file reader gives every list field a list. Entries saved before a list field came are in this state.
+  it('pulls an entry that has no value for a list field, and a push after it sends nothing', async () => {
+    const s = await setup()
+    const root = await siteFolder()
+    await s.t.run(async (ctx) => {
+      const gallery = (await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'gallery')).first())!
+      const { images: _images, ...data } = gallery.data as Record<string, unknown>
+      await ctx.db.patch(gallery._id, { data })
+    })
+    const first = await pull(s, root, 'gallery')
+    expect(first.code, first.logs.join('\n')).toBe(0)
+    expect((await push(s, root, 'gallery')).logs).toEqual(['Nothing to send.'])
+    expect((await pull(s, root, 'gallery')).result).toMatchObject({ files: 0 })
+  })
+
   // Wrong behaviour caught: images stay behind, come back as the site's processed copies, or lose their crop point.
   it('saves an image whose original the Studio still has as uploaded, with its focus point, and refuses other bytes', async () => {
     const s = await setup()
