@@ -30,6 +30,9 @@ export interface SiteInput {
 
 const sha256 = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex')
 
+/** The key of a config line as add writes it (`events` of `events: events(),` and of `events,`). */
+export const lineKey = (line: string) => /^([\w$]+)\s*[:,]/.exec(line)?.[1]
+
 export function readNote(root: string): FeatureNote {
   const path = join(root, NOTE)
   if (!existsSync(path)) return {}
@@ -98,14 +101,17 @@ export function linesFor(manifest: FeatureManifest, locales: readonly string[], 
 /**
  * The note of a site made from a template (create-ginko's build): each of its features as `add` would have noted it,
  * with the hashes of the feature files and the config lines `add` would write. So remove and update work from day one;
- * a line the template wrote in its own way is one remove reports instead of deleting.
+ * a line the template wrote in its own way is one remove reports instead of deleting. `withoutBricks` (the template's
+ * package.json): bricks the template does not have although a feature of it brings them, so the note has no line for them.
  */
-export function templateNote(features: Map<string, FeatureManifest>, featuresDir: string, names: readonly string[], locales: readonly string[], version: string): FeatureNote {
+export function templateNote(features: Map<string, FeatureManifest>, featuresDir: string, names: readonly string[], locales: readonly string[], version: string, withoutBricks: readonly string[] = []): FeatureNote {
   const needs = brickNeeds(features, names)
   return Object.fromEntries(names.map((name) => {
     const manifest = features.get(name)
     if (!manifest) throw new Error(`The template names the feature “${name}”, which has no feature.json.`)
-    const config = allLines(linesFor(manifest, locales, needs).lines)
+    const { lines } = linesFor(manifest, locales, needs)
+    const bricks = lines.blocks.bricks?.filter((line) => !withoutBricks.includes(lineKey(line) ?? ''))
+    const config = allLines({ ...lines, blocks: { ...lines.blocks, ...(bricks ? { bricks } : {}) } })
     return [name, { version, files: Object.fromEntries(filesFor(manifest, locales).map((file) => [file, sha256(readFileSync(join(featuresDir, name, file)))])), config }]
   }))
 }
@@ -316,7 +322,6 @@ export function removeFeature(input: SiteInput & { name: string; dryRun: boolean
   const manifest = input.features.get(name)
   const blocks = manifest ? linesFor(manifest, input.locales).lines.blocks : {}
   for (const line of placed(removed, blocks)) log(`    ${line}`)
-  const lineKey = (line: string) => /^([\w$]+)\s*[:,]/.exec(line)?.[1]
   const configLines = text.split('\n').map((line) => line.trim())
   let stays = 0
   for (const line of missing) {

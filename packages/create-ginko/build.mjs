@@ -35,7 +35,7 @@ for (const name of names) {
   writeFileSync(join(out, `${name}.json`), `${JSON.stringify(manifestOf(site), null, 2)}\n`)
   // The note `ginko add` keeps (ginko.features.json): the template's features as add would have noted them, so a new
   // site can remove and update them from day one. index.mjs trims it with the languages.
-  const features = JSON.parse(readFileSync(join(source, name, 'package.json'), 'utf8')).ginko?.features ?? []
-  if (features.length) writeFileSync(join(target, NOTE), noteText(templateNote(readFeatures(featuresSource), featuresSource, features, site.locales, version)))
+  const { features = [], withoutBricks = [] } = JSON.parse(readFileSync(join(source, name, 'package.json'), 'utf8')).ginko ?? {}
+  if (features.length) writeFileSync(join(target, NOTE), noteText(templateNote(readFeatures(featuresSource), featuresSource, features, site.locales, version, withoutBricks)))
 }
 console.log(`create-ginko: bundled ${names.length} template${names.length === 1 ? '' : 's'} (${names.join(', ')})`)

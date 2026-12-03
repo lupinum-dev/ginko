@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { calendarOfCountry, siteProblems, effectiveMax, isTranslatable, largestEntryBytes, largestFieldBytes, platformSchema, serializeSchema, SITE_BUDGET, type Migration, type SiteInput } from '../core/index.ts'
 import type { Fetch } from '../nuxt/external-links.ts'
 import { checkFileLinks } from './content-links.ts'
-import { readNote } from './feature-commands.ts'
+import { lineKey, readNote } from './feature-commands.ts'
 import { featuresDir, readFeatures } from './features.ts'
 import { CliError } from './model.ts'
 import { plan } from './plan.ts'
@@ -144,9 +144,12 @@ function checkFeatureBricks(config: SiteInput, root: string, configFile: string,
   if (!Object.keys(note).length) return true
   const features = readFeatures(featuresDir())
   let ok = true
-  for (const name of Object.keys(note)) {
+  for (const [name, noted] of Object.entries(note)) {
+    // Only the bricks the note has a line for: a template that uses a feature without one of its bricks (`withoutBricks`)
+    // never had that line.
+    const notedKeys = new Set(noted.config.map(lineKey))
     for (const key of Object.keys(features.get(name)?.bricks ?? {})) {
-      if (config.bricks[key]) continue
+      if (config.bricks[key] || !notedKeys.has(key)) continue
       ok = false
       const message = `The feature “${name}” is in ginko.features.json, but ginko.config.ts has no brick “${key}”: its pages have nothing to show.`
       const fix = `Add the brick lines ginko add ${name} printed, or run ginko remove ${name}.`

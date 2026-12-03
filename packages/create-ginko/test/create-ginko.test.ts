@@ -213,6 +213,15 @@ describe('create-ginko --template', () => {
     expect(changed).toEqual([])
   })
 
+  // Wrong behaviour caught: the note of a template that uses a feature without one of its bricks ("withoutBricks") has
+  // the brick line anyway, so remove reports a line to take out by hand and the note says what the site never had.
+  it.each([['tpl-portfolio', 'portfolio', 'gallery', 'gallery'], ['tpl-events', 'events', 'logos-quotes', 'quotes']] as const)('%s notes no line for a brick it is without', async (name, template, feature, brick) => {
+    expect(run(name, '--template', template).status).toBe(0)
+    const { readNote } = await import('../../ginko/src/cli/feature-commands.ts')
+    const config = readNote(join(work, name))[feature]!.config
+    expect(config.filter((line) => line.startsWith(`${brick}:`) || line === `${brick},`)).toEqual([])
+  })
+
   // Wrong behaviour caught: an agent in a new site is told about commands the site cannot run (add without the design
   // base), or misses the Studio lines that every site needs once it moves a brick there.
   it.each([
