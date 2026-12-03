@@ -264,10 +264,17 @@
       "keepSlug": "Deja el campo de dirección como está.",
       "nameOnce": "Nombra cada ruta una sola vez, en un archivo de migración.",
       "removeExisting": "Elimina un campo, una fila o una columna que existe en producción.",
-      "rowOrColumn": "Conserva ambas, o elimina el campo entero y vuelve a crearlo con filas y columnas de nombres distintos."
+      "rowOrColumn": "Conserva ambas, o elimina el campo entero y vuelve a crearlo con filas y columnas de nombres distintos.",
+      "rowsByMigration": "Deja el campo como lista, o pasa sus valores a un nuevo campo de filas con un archivo de migración.",
+      "addRole": "Añade a `studio.roles` un rol con exactamente estas tareas y publica de nuevo.",
+      "oneRole": "Deja en `studio.roles` un solo rol con estas tareas, o haz que los roles se distingan, y publica de nuevo."
     },
     "factInUse": "El dato «{fact}» falta en `facts`, pero aún se cita en {count, plural, one {un texto} other {# textos}}: {texts}.",
-    "roleInUse": "El rol «{role}» falta en `studio.roles`, pero aún está asignado a {count, plural, one {una persona o invitación} other {# personas e invitaciones}}."
+    "roleInUse": "El rol «{role}» falta en `studio.roles`, pero aún está asignado a {count, plural, one {una persona o invitación} other {# personas e invitaciones}}.",
+    "upgradeRowsShape": "«{at}» pasa a filas ({rows}), pero la lista guardada no tiene una columna de opción que nombre cada fila una vez.",
+    "upgradeRowsValue": "«{at}» pasa a filas ({rows}), pero {count, plural, one {una entrada no tiene} other {# entradas no tienen}} exactamente una fila por día.",
+    "upgradeRoleNone": "{who}: ningún rol de `studio.roles` tiene exactamente las tareas de esta persona (sola: {alone}; con un sí: {withYes}){keys, plural, =0 {} one {, también para su clave de asistente} other {, también para sus # claves de asistente}}.",
+    "upgradeRoleSeveral": "{who}: varios roles de `studio.roles` tienen exactamente las tareas de esta persona ({roles}; sola: {alone}; con un sí: {withYes}){keys, plural, =0 {} one {, también para su clave de asistente} other {, también para sus # claves de asistente}}."
   },
   "preview": {
     "notFound": "Esta página no existe.",

@@ -1824,7 +1824,10 @@ export const compiled: Record<string, MessageTree> = {
     "keepSlug": "Adressfeld so lassen, wie es ist.",
     "nameOnce": "Jeden Pfad einmal nennen, in einer Migrationsdatei.",
     "removeExisting": "Ein Feld, eine Zeile oder eine Spalte entfernen, die es in Produktion gibt.",
-    "rowOrColumn": "Beide behalten, oder das ganze Feld entfernen und mit verschieden benannten Zeilen und Spalten neu anlegen."
+    "rowOrColumn": "Beide behalten, oder das ganze Feld entfernen und mit verschieden benannten Zeilen und Spalten neu anlegen.",
+    "rowsByMigration": "Das Feld als Liste behalten, oder die Werte mit einer Migrationsdatei in ein neues Zeilen-Feld übertragen.",
+    "addRole": "Eine Rolle mit genau diesen Aufgaben in `studio.roles` anlegen und noch einmal veröffentlichen.",
+    "oneRole": "Nur eine Rolle mit diesen Aufgaben in `studio.roles` lassen, oder die Rollen unterscheiden, und noch einmal veröffentlichen."
    },
    "factInUse": [
     "Die Angabe „",
@@ -1882,6 +1885,129 @@ export const compiled: Record<string, MessageTree> = {
      0
     ],
     " zugeteilt."
+   ],
+   "upgradeRowsShape": [
+    "„",
+    [
+     "a",
+     "at"
+    ],
+    "“ wird zu Zeilen (",
+    [
+     "a",
+     "rows"
+    ],
+    "), aber die gespeicherte Liste hat keine Auswahl-Spalte, die jede Zeile einmal nennt."
+   ],
+   "upgradeRowsValue": [
+    "„",
+    [
+     "a",
+     "at"
+    ],
+    "“ wird zu Zeilen (",
+    [
+     "a",
+     "rows"
+    ],
+    "), aber ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "ein Eintrag hat"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " Einträge haben"
+      ]
+     },
+     0
+    ],
+    " nicht genau eine Zeile je Tag."
+   ],
+   "upgradeRoleNone": [
+    [
+     "a",
+     "who"
+    ],
+    ": Keine Rolle in `studio.roles` hat genau die Aufgaben dieser Person (allein: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; mit Ja: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", auch für ihren Assistenten-Schlüssel"
+      ],
+      "other": [
+       ", auch für ihre ",
+       [
+        "#"
+       ],
+       " Assistenten-Schlüssel"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRoleSeveral": [
+    [
+     "a",
+     "who"
+    ],
+    ": Mehrere Rollen in `studio.roles` haben genau die Aufgaben dieser Person (",
+    [
+     "a",
+     "roles"
+    ],
+    "; allein: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; mit Ja: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", auch für ihren Assistenten-Schlüssel"
+      ],
+      "other": [
+       ", auch für ihre ",
+       [
+        "#"
+       ],
+       " Assistenten-Schlüssel"
+      ]
+     },
+     0
+    ],
+    "."
    ]
   },
   "preview": {
@@ -3712,7 +3838,10 @@ export const compiled: Record<string, MessageTree> = {
     "keepSlug": "Keep the address field as it is.",
     "nameOnce": "Name each path once, in one migration file.",
     "removeExisting": "Remove a field, a row or a column that production has.",
-    "rowOrColumn": "Keep both, or remove the whole field and add it again with rows and columns of different names."
+    "rowOrColumn": "Keep both, or remove the whole field and add it again with rows and columns of different names.",
+    "rowsByMigration": "Keep the field a list, or move its values to a new rows field with a migration file.",
+    "addRole": "Add a role with exactly these tasks to `studio.roles` and release again.",
+    "oneRole": "Keep one role with these tasks in `studio.roles`, or make the roles differ, and release again."
    },
    "factInUse": [
     "The fact “",
@@ -3765,6 +3894,129 @@ export const compiled: Record<string, MessageTree> = {
         "#"
        ],
        " people and invitations"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsShape": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "” becomes rows (",
+    [
+     "a",
+     "rows"
+    ],
+    "), but the stored list has no choice column that names each row once."
+   ],
+   "upgradeRowsValue": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "” becomes rows (",
+    [
+     "a",
+     "rows"
+    ],
+    "), but ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "one entry does"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " entries do"
+      ]
+     },
+     0
+    ],
+    " not hold exactly one row per day."
+   ],
+   "upgradeRoleNone": [
+    [
+     "a",
+     "who"
+    ],
+    ": no role in `studio.roles` has exactly this person’s tasks (alone: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; with a yes: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", also for their assistant key"
+      ],
+      "other": [
+       ", also for their ",
+       [
+        "#"
+       ],
+       " assistant keys"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRoleSeveral": [
+    [
+     "a",
+     "who"
+    ],
+    ": several roles in `studio.roles` have exactly this person’s tasks (",
+    [
+     "a",
+     "roles"
+    ],
+    "; alone: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; with a yes: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", also for their assistant key"
+      ],
+      "other": [
+       ", also for their ",
+       [
+        "#"
+       ],
+       " assistant keys"
       ]
      },
      0
@@ -5602,7 +5854,10 @@ export const compiled: Record<string, MessageTree> = {
     "keepSlug": "Deja el campo de dirección como está.",
     "nameOnce": "Nombra cada ruta una sola vez, en un archivo de migración.",
     "removeExisting": "Elimina un campo, una fila o una columna que existe en producción.",
-    "rowOrColumn": "Conserva ambas, o elimina el campo entero y vuelve a crearlo con filas y columnas de nombres distintos."
+    "rowOrColumn": "Conserva ambas, o elimina el campo entero y vuelve a crearlo con filas y columnas de nombres distintos.",
+    "rowsByMigration": "Deja el campo como lista, o pasa sus valores a un nuevo campo de filas con un archivo de migración.",
+    "addRole": "Añade a `studio.roles` un rol con exactamente estas tareas y publica de nuevo.",
+    "oneRole": "Deja en `studio.roles` un solo rol con estas tareas, o haz que los roles se distingan, y publica de nuevo."
    },
    "factInUse": [
     "El dato «",
@@ -5655,6 +5910,129 @@ export const compiled: Record<string, MessageTree> = {
         "#"
        ],
        " personas e invitaciones"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsShape": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» pasa a filas (",
+    [
+     "a",
+     "rows"
+    ],
+    "), pero la lista guardada no tiene una columna de opción que nombre cada fila una vez."
+   ],
+   "upgradeRowsValue": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» pasa a filas (",
+    [
+     "a",
+     "rows"
+    ],
+    "), pero ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "una entrada no tiene"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " entradas no tienen"
+      ]
+     },
+     0
+    ],
+    " exactamente una fila por día."
+   ],
+   "upgradeRoleNone": [
+    [
+     "a",
+     "who"
+    ],
+    ": ningún rol de `studio.roles` tiene exactamente las tareas de esta persona (sola: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; con un sí: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", también para su clave de asistente"
+      ],
+      "other": [
+       ", también para sus ",
+       [
+        "#"
+       ],
+       " claves de asistente"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRoleSeveral": [
+    [
+     "a",
+     "who"
+    ],
+    ": varios roles de `studio.roles` tienen exactamente las tareas de esta persona (",
+    [
+     "a",
+     "roles"
+    ],
+    "; sola: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; con un sí: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", también para su clave de asistente"
+      ],
+      "other": [
+       ", también para sus ",
+       [
+        "#"
+       ],
+       " claves de asistente"
       ]
      },
      0
@@ -7491,7 +7869,10 @@ export const compiled: Record<string, MessageTree> = {
     "keepSlug": "Laissez le champ d’adresse tel quel.",
     "nameOnce": "Nommez chaque chemin une seule fois, dans un seul fichier de migration.",
     "removeExisting": "Supprimez un champ, une ligne ou une colonne qui existe en production.",
-    "rowOrColumn": "Gardez les deux, ou supprimez tout le champ et recréez-le avec des lignes et des colonnes de noms différents."
+    "rowOrColumn": "Gardez les deux, ou supprimez tout le champ et recréez-le avec des lignes et des colonnes de noms différents.",
+    "rowsByMigration": "Garder le champ comme liste, ou déplacer ses valeurs vers un nouveau champ de lignes avec un fichier de migration.",
+    "addRole": "Ajouter à `studio.roles` un rôle avec exactement ces tâches, puis publier à nouveau.",
+    "oneRole": "Ne garder qu’un rôle avec ces tâches dans `studio.roles`, ou distinguer les rôles, puis publier à nouveau."
    },
    "factInUse": [
     "La donnée « ",
@@ -7544,6 +7925,129 @@ export const compiled: Record<string, MessageTree> = {
         "#"
        ],
        " personnes et invitations"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsShape": [
+    "« ",
+    [
+     "a",
+     "at"
+    ],
+    " » devient des lignes (",
+    [
+     "a",
+     "rows"
+    ],
+    "), mais la liste enregistrée n’a pas de colonne de choix qui nomme chaque ligne une fois."
+   ],
+   "upgradeRowsValue": [
+    "« ",
+    [
+     "a",
+     "at"
+    ],
+    " » devient des lignes (",
+    [
+     "a",
+     "rows"
+    ],
+    "), mais ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "une entrée n’a pas"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " entrées n’ont pas"
+      ]
+     },
+     0
+    ],
+    " exactement une ligne par jour."
+   ],
+   "upgradeRoleNone": [
+    [
+     "a",
+     "who"
+    ],
+    " : aucun rôle de `studio.roles` n’a exactement les tâches de cette personne (seule : ",
+    [
+     "a",
+     "alone"
+    ],
+    " ; avec un oui : ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", aussi pour sa clé d’assistant"
+      ],
+      "other": [
+       ", aussi pour ses ",
+       [
+        "#"
+       ],
+       " clés d’assistant"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRoleSeveral": [
+    [
+     "a",
+     "who"
+    ],
+    " : plusieurs rôles de `studio.roles` ont exactement les tâches de cette personne (",
+    [
+     "a",
+     "roles"
+    ],
+    " ; seule : ",
+    [
+     "a",
+     "alone"
+    ],
+    " ; avec un oui : ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", aussi pour sa clé d’assistant"
+      ],
+      "other": [
+       ", aussi pour ses ",
+       [
+        "#"
+       ],
+       " clés d’assistant"
       ]
      },
      0
@@ -9381,7 +9885,10 @@ export const compiled: Record<string, MessageTree> = {
     "keepSlug": "Lascia il campo indirizzo com’è.",
     "nameOnce": "Nomina ogni percorso una sola volta, in un solo file di migrazione.",
     "removeExisting": "Rimuovi un campo, una riga o una colonna che esiste in produzione.",
-    "rowOrColumn": "Tienile entrambe, oppure rimuovi l’intero campo e ricrealo con righe e colonne di nomi diversi."
+    "rowOrColumn": "Tienile entrambe, oppure rimuovi l’intero campo e ricrealo con righe e colonne di nomi diversi.",
+    "rowsByMigration": "Tieni il campo come lista, o sposta i suoi valori in un nuovo campo a righe con un file di migrazione.",
+    "addRole": "Aggiungi a `studio.roles` un ruolo con esattamente questi compiti e pubblica di nuovo.",
+    "oneRole": "Lascia in `studio.roles` un solo ruolo con questi compiti, o rendi diversi i ruoli, e pubblica di nuovo."
    },
    "factInUse": [
     "Il dato «",
@@ -9434,6 +9941,129 @@ export const compiled: Record<string, MessageTree> = {
         "#"
        ],
        " persone e inviti"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsShape": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» diventa righe (",
+    [
+     "a",
+     "rows"
+    ],
+    "), ma la lista salvata non ha una colonna di scelta che nomini ogni riga una volta."
+   ],
+   "upgradeRowsValue": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» diventa righe (",
+    [
+     "a",
+     "rows"
+    ],
+    "), ma ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "una voce non ha"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " voci non hanno"
+      ]
+     },
+     0
+    ],
+    " esattamente una riga per giorno."
+   ],
+   "upgradeRoleNone": [
+    [
+     "a",
+     "who"
+    ],
+    ": nessun ruolo in `studio.roles` ha esattamente i compiti di questa persona (da sola: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; con un sì: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", anche per la sua chiave assistente"
+      ],
+      "other": [
+       ", anche per le sue ",
+       [
+        "#"
+       ],
+       " chiavi assistente"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRoleSeveral": [
+    [
+     "a",
+     "who"
+    ],
+    ": più ruoli in `studio.roles` hanno esattamente i compiti di questa persona (",
+    [
+     "a",
+     "roles"
+    ],
+    "; da sola: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; con un sì: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", anche per la sua chiave assistente"
+      ],
+      "other": [
+       ", anche per le sue ",
+       [
+        "#"
+       ],
+       " chiavi assistente"
       ]
      },
      0
@@ -11456,7 +12086,10 @@ export const compiled: Record<string, MessageTree> = {
     "keepSlug": "اترك حقل العنوان كما هو.",
     "nameOnce": "اذكر كل مسار مرة واحدة، في ملف ترحيل واحد.",
     "removeExisting": "أزِل حقلًا أو صفًا أو عمودًا موجودًا في الإنتاج.",
-    "rowOrColumn": "أبقِ الاثنين، أو أزِل الحقل كله وأنشئه من جديد بصفوف وأعمدة بأسماء مختلفة."
+    "rowOrColumn": "أبقِ الاثنين، أو أزِل الحقل كله وأنشئه من جديد بصفوف وأعمدة بأسماء مختلفة.",
+    "rowsByMigration": "أبقِ الحقل قائمة، أو انقل قيمه إلى حقل صفوف جديد بملف ترحيل.",
+    "addRole": "أضف إلى `studio.roles` دورًا له هذه المهام بالضبط، ثم انشر مرة أخرى.",
+    "oneRole": "أبقِ في `studio.roles` دورًا واحدًا بهذه المهام، أو اجعل الأدوار مختلفة، ثم انشر مرة أخرى."
    },
    "factInUse": [
     "المعلومة «",
@@ -11509,6 +12142,129 @@ export const compiled: Record<string, MessageTree> = {
         "#"
        ],
        " من الأشخاص والدعوات"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsShape": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» يصبح صفوفًا (",
+    [
+     "a",
+     "rows"
+    ],
+    ")، لكن القائمة المحفوظة ليس فيها عمود اختيار يسمّي كل صف مرة واحدة."
+   ],
+   "upgradeRowsValue": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» يصبح صفوفًا (",
+    [
+     "a",
+     "rows"
+    ],
+    ")، لكن ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "إدخالًا واحدًا لا يحمل"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " إدخالات لا تحمل"
+      ]
+     },
+     0
+    ],
+    " صفًا واحدًا بالضبط لكل يوم."
+   ],
+   "upgradeRoleNone": [
+    [
+     "a",
+     "who"
+    ],
+    ": لا يوجد دور في `studio.roles` له مهام هذا الشخص بالضبط (وحده: ",
+    [
+     "a",
+     "alone"
+    ],
+    "؛ بموافقة: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       "، وكذلك لمفتاح المساعد الخاص به"
+      ],
+      "other": [
+       "، وكذلك لمفاتيح المساعد الـ",
+       [
+        "#"
+       ],
+       " الخاصة به"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRoleSeveral": [
+    [
+     "a",
+     "who"
+    ],
+    ": عدة أدوار في `studio.roles` لها مهام هذا الشخص بالضبط (",
+    [
+     "a",
+     "roles"
+    ],
+    "؛ وحده: ",
+    [
+     "a",
+     "alone"
+    ],
+    "؛ بموافقة: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       "، وكذلك لمفتاح المساعد الخاص به"
+      ],
+      "other": [
+       "، وكذلك لمفاتيح المساعد الـ",
+       [
+        "#"
+       ],
+       " الخاصة به"
       ]
      },
      0
