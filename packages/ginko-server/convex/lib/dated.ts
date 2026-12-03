@@ -3,7 +3,7 @@
 // first minute of its day. The core decides what a change may set and how it is applied (`changeIssues`, `dataOn`); this
 // file holds what the save, the publish, the run on the day and the readers share.
 import type { Json, Label } from '@lupinum/ginko'
-import { addDays, changeIssues, dataOn, dayStartIn, entryBytes, fitsBudget, isDate, labelOf, leapDayAlone, MAX_DATED, NAME_MAX, nameProblem, occurrence, sizeDays, startTie, taskShape, todayIn, yearTooLong, type Change, type ChangeIssue, type Schema, type Task, type Time, type ValidateOptions } from '@lupinum/ginko/internal'
+import { addDays, changeIssues, dataOn, dayStartIn, entryBytes, fitsBudget, isDate, labelOf, leapDayAlone, MAX_DATED, NAME_MAX, nameIn, nameIssue, occurrence, storedName, sizeDays, startTie, taskShape, todayIn, yearTooLong, type Change, type ChangeIssue, type ChangeName, type Schema, type Task, type Time, type ValidateOptions } from '@lupinum/ginko/internal'
 import { internal } from '../_generated/api'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
@@ -130,9 +130,35 @@ export async function heldToday(ctx: QueryCtx, actor: Actor, schema: Schema, ent
       lift = task === undefined ? {} : { task }
       break
     }
-    out.push({ id: row._id, from: time.from, until: time.until, ...(row.yearly ? { yearly: row.yearly } : {}), ...(row.name !== undefined ? { name: row.name } : {}), values: row.fields as Record<string, Json>, ...(lift ? { lift } : {}) })
+    out.push({ id: row._id, from: time.from, until: time.until, ...(row.yearly ? { yearly: row.yearly } : {}), ...shownName(schema, row), values: row.fields as Record<string, Json>, ...(lift ? { lift } : {}) })
   }
   return out
+}
+
+/** A name in the main language: the owner's label in the Studio, the history and its requests (`nameIn`). */
+export function mainName(schema: Pick<Schema, 'locales'>, name: ChangeName | undefined): string | undefined {
+  const main = schema.locales[0]!
+  return nameIn(name, main, main)?.text
+}
+
+/** A row's name as the Studio shows it (`mainName`), only when it has one. */
+export function shownName(schema: Schema, row: Pick<Dated, 'name'>): { name?: string } {
+  const name = mainName(schema, row.name)
+  return name ? { name } : {}
+}
+
+/** The names per language of a row the Studio's sheet edits: the stored map, only when the row has one. */
+export const namesOf = (name: ChangeName | undefined): { names?: Readonly<Record<string, string>> } => (typeof name === 'object' ? { names: name } : {})
+
+/**
+ * The name a save writes over the row it goes into (`given`, in its stored form). The form the save sent (`sent`)
+ * decides: a map (the Studio's name lines, a file) replaces the whole stored name, also when it holds the main name
+ * only. One text (the assistant's door) over a name per language replaces only the main language's text, so the
+ * names in other languages stay.
+ */
+export function mergedName(given: ChangeName | undefined, sent: ChangeName | undefined, row: Dated | undefined, main: string): ChangeName | undefined {
+  if (typeof sent === 'object' || typeof given !== 'string' || row?.name === undefined || typeof row.name === 'string') return given
+  return storedName({ ...row.name, [main]: given }, main)
 }
 
 /** The first instant of `day` in the site's zone, in ms: when a change of that day starts (`dayStartIn`). */
@@ -188,18 +214,20 @@ export function checkUntil(schema: Schema, from: string, until: unknown, opts: {
 }
 
 /**
- * `yearly` and `name` of a save (slice 4): both only with an end; the name trimmed, 1 to `NAME_MAX` characters. Gives
- * the name as it is stored.
+ * `yearly` and `name` of a save (slice 4): both only with an end; each text of the name trimmed, 1 to `NAME_MAX`
+ * characters; a name per language holds the main language's (`locales[0]`). Gives the name as it is stored: a string
+ * while only the main name is given (`storedName`).
  */
-export function checkLabels(until: string | undefined, yearly: true | undefined, name: string | undefined): string | undefined {
+export function checkLabels(until: string | undefined, yearly: true | undefined, name: ChangeName | undefined, locales: readonly string[]): ChangeName | undefined {
   if (yearly && until === undefined) fail('INVALID', 'errors.yearlyNeedsUntil')
   if (name === undefined) return undefined
   if (until === undefined) fail('INVALID', 'errors.nameNeedsUntil')
-  // One check with the files and the sheet (core `nameProblem`, round O4).
-  const problem = nameProblem(name)
+  // One check with the files and the sheet (core `nameIssue`, round O4).
+  const problem = nameIssue(name, locales)
   if (problem === 'length') fail('INVALID', 'errors.nameLength', { max: NAME_MAX })
   if (problem === 'control') fail('INVALID', 'errors.nameControl')
-  return name.trim()
+  if (problem === 'main') fail('INVALID', 'errors.nameMain')
+  return storedName(name, locales[0]!)
 }
 
 /** The task `ref` (`brick.id`) of the schema, or undefined. */
@@ -215,7 +243,7 @@ export function taskOf(schema: Schema, ref: string | undefined): Task | undefine
  * only through such a task, a today-only task only for today, and `yearly` or a name only through a task that asks
  * for it (slice 4). The full rights of a brick (no task) may always date.
  */
-export function refuseTaskWithoutDay(schema: Schema, ref: string | undefined, days?: { from: string | undefined; until: string | undefined; yearly?: true; name?: string }) {
+export function refuseTaskWithoutDay(schema: Schema, ref: string | undefined, days?: { from: string | undefined; until: string | undefined; yearly?: true; name?: ChangeName }) {
   if (ref === undefined) return
   const task = taskOf(schema, ref)
   const shape = task && taskShape(task)
@@ -236,7 +264,7 @@ export function refuseTaskWithoutDay(schema: Schema, ref: string | undefined, da
  * direction. A name is a label, not a right: through a task that does not ask one the row keeps its name. Gives the name
  * the row gets.
  */
-export function rowLabels(schema: Schema, ref: string | undefined, row: Dated | undefined, yearly: true | undefined, name: string | undefined): string | undefined {
+export function rowLabels(schema: Schema, ref: string | undefined, row: Dated | undefined, yearly: true | undefined, name: ChangeName | undefined): ChangeName | undefined {
   if (!row) return name
   const task = ref === undefined ? undefined : taskOf(schema, ref)
   const asks = task && taskShape(task)
@@ -364,7 +392,7 @@ export interface DatedPlan {
   time: { from: string; until: string | undefined }
   /** An exception that comes back every year, and its name (slice 4): the row takes both as they are here. */
   yearly: true | undefined
-  name: string | undefined
+  name: ChangeName | undefined
   /** The row of the same days (or the holding row being edited) that it merges into. */
   same: Dated | undefined
   /** Every field of the row after the merge, and the prints under them. */
@@ -406,7 +434,7 @@ export const baseRows = (rows: readonly Dated[], until: string | undefined) => (
  * starts may not set one of its fields (`startTie`, `errors.datedSameStart`, naming the end of that other time). With
  * `yearly` it comes back every year (slice 4), `name` labels it.
  */
-export async function planDated(ctx: QueryCtx, site: Doc<'sites'>, entry: Doc<'entries'>, from: string, set: Record<string, Json>, rows: readonly Dated[], opts: { until?: string; same?: Dated; yearly?: true; name?: string; freed?: number } = {}): Promise<DatedPlan>{
+export async function planDated(ctx: QueryCtx, site: Doc<'sites'>, entry: Doc<'entries'>, from: string, set: Record<string, Json>, rows: readonly Dated[], opts: { until?: string; same?: Dated; yearly?: true; name?: ChangeName; freed?: number } = {}): Promise<DatedPlan>{
   const schema = site.schema as Schema
   const brick = schema.bricks[entry.brick]!
   const { until, yearly, name } = opts
@@ -529,7 +557,7 @@ export async function writeDated(ctx: MutationCtx, actor: Actor, entry: Doc<'ent
 }
 
 /** The days a move gives a row, checked like a save's: `until` as asked, else the row's own end; it keeps yearly and its name. */
-export type Days = { from: string; until: string | undefined; yearly?: true; name?: string }
+export type Days = { from: string; until: string | undefined; yearly?: true; name?: ChangeName }
 
 /**
  * Who may move or cancel a dated change (D125): who may make it, with the same task (`when: { from: 'ask' }`) or the full

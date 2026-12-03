@@ -33,7 +33,21 @@ export interface BundleItem {
  * the fields of the brick's `timeline.public`, resolved like `data` (one language, file references, Markdown trees). A
  * field the change clears is `null`.
  */
-export interface Upcoming { from: string; until?: string; name?: string; yearly?: true; leapDay?: LeapDay; data: Record<string, unknown> }
+export interface Upcoming extends ChangeLabels { from: string; until?: string; data: Record<string, unknown> }
+
+/**
+ * The labels of a change in a bundle: its name in the bundle's language, else the main language's (then `fallback` is
+ * `['name']`, as an item's leaves; a page entry turns it into `lang: { name: '<main tag>' }`), `yearly` and `leapDay`.
+ */
+export interface ChangeLabels {
+  name?: string
+  /** `['name']` when the name is the main language's text (bundle). */
+  fallback?: string[]
+  /** `{ name: '<main tag>' }` when the name is the main language's text (page entry, from `fallback`). */
+  lang?: { name: string }
+  yearly?: true
+  leapDay?: LeapDay
+}
 
 /**
  * Set on a yearly change whose rule names 29 February as its first (`'from'`) or last (`'until'`) day, where `from` or
@@ -46,7 +60,7 @@ export type LeapDay = 'from' | 'until'
  * 12,90 €"): its days, its values (already in `data`) and the normal values it covers (`normal`), only the fields of the
  * brick's `timeline.public`, resolved like `data`. A field without a normal value is `null` in `normal`.
  */
-export interface Holding { from: string; until: string; name?: string; yearly?: true; leapDay?: LeapDay; data: Record<string, unknown>; normal: Record<string, unknown> }
+export interface Holding extends ChangeLabels { from: string; until: string; data: Record<string, unknown>; normal: Record<string, unknown> }
 
 /**
  * The name of an entry in a list or a heading (llms.txt, its Markdown twin, the search, the navigation): the value of
@@ -195,11 +209,15 @@ function isBundleBrick(brick: unknown): boolean {
 }
 
 function isUpcoming(value: unknown): boolean {
-  return value === undefined || (Array.isArray(value) && value.every((u) => isRecord(u) && typeof u.from === 'string' && (u.until === undefined || typeof u.until === 'string') && isRecord(u.data)))
+  return value === undefined || (Array.isArray(value) && value.every((u) => isRecord(u) && typeof u.from === 'string' && (u.until === undefined || typeof u.until === 'string') && isRecord(u.data) && labelsOk(u)))
 }
 
 function isHolding(value: unknown): boolean {
-  return value === undefined || (Array.isArray(value) && value.every((h) => isRecord(h) && typeof h.from === 'string' && typeof h.until === 'string' && isRecord(h.data) && isRecord(h.normal)))
+  return value === undefined || (Array.isArray(value) && value.every((h) => isRecord(h) && typeof h.from === 'string' && typeof h.until === 'string' && isRecord(h.data) && isRecord(h.normal) && labelsOk(h)))
+}
+
+function labelsOk(line: Record<string, unknown>): boolean {
+  return (line.name === undefined || typeof line.name === 'string') && (line.fallback === undefined || isStrings(line.fallback))
 }
 
 function isStrings(value: unknown): boolean {

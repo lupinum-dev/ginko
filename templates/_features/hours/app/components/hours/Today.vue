@@ -6,10 +6,9 @@
  * `small`: in small text, for the footer.
  */
 defineProps<{ small?: boolean }>()
-const { hours, state, todayRule, nextOpen, now } = await useHours()
+const { hours, state, reasonLang, todayRule, nextOpen, now } = await useHours()
 const { t, format, locale } = useI18n('hours')
-// The owner's reason (a change's name) is written once, in the site's main language; a holiday's name is the page's.
-const { mainLocale } = useGinkoSite()
+// The owner's reason (a change's name) is marked with the main language when no name in this language exists.
 
 onMounted(() => {
   now.value = Date.now()
@@ -49,7 +48,7 @@ const next = computed(() => (state.value.kind === 'over' || state.value.kind ===
         <span class="size-2.5 shrink-0 rounded-full" :class="open ? 'bg-success' : 'bg-muted-foreground'" aria-hidden="true" />
         {{ headline }}
       </span>
-      <span v-if="detail" class="text-muted-foreground" :lang="state.kind === 'closed' && !state.holiday ? mainLocale : undefined">{{ detail }}</span>
+      <span v-if="detail" class="text-muted-foreground" :lang="state.kind === 'closed' && !state.holiday ? reasonLang : undefined">{{ detail }}</span>
     </p>
     <p v-if="times || next" class="ps-4.5 text-small text-muted-foreground tabular-nums">{{ times ?? next }}</p>
   </div>

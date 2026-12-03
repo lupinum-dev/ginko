@@ -108,6 +108,8 @@ const untilBad = ref(false)
 /** "Jedes Jahr wiederholen" and "Name" of a task that asks for them, kept in the local copy with the days. */
 const yearly = ref(false)
 const changeName = ref('')
+/** The name in each other language of the site, by language (the lines under "Name"). */
+const otherNames = ref<Record<string, string>>({})
 const form = useEntryForm({
   site: computed(() => props.site),
   brickKey: () => props.brickKey,
@@ -129,6 +131,7 @@ const form = useEntryForm({
   until: untilOn,
   yearly,
   name: changeName,
+  names: otherNames,
   period: () => (isPeriod.value ? { task: ref_.value, ...sheetPeriod.value! } : undefined),
 })
 const { draft, baseline, initial, ready, issues, problem, conflict, busy, offline, waiting, dirty, localOffer } = form
@@ -154,17 +157,18 @@ const mine = computed(() => (own.value && own.value.task === ref_.value ? own.va
 /** The proposal's values of this task's fields. */
 const proposedValues = (o: NonNullable<typeof mine.value>): Data =>
   Object.fromEntries(Object.entries(o.fields as Data).filter(([k]) => Object.hasOwn(fields.value, k)))
-let beforeRequest = { startsOn: '', untilOn: '', yearly: false, changeName: '' }
+let beforeRequest = { startsOn: '', untilOn: '', yearly: false, changeName: '', otherNames: {} as Record<string, string> }
 /** Starts the form from an own proposal's values over `start`. */
 function loadProposal(start: Data, o: NonNullable<typeof mine.value>) {
   // What the day fields held before the request, for when it goes away (a reopen starts from a clean form too).
-  if (!fromProposal.value) beforeRequest = { startsOn: startsOn.value, untilOn: untilOn.value, yearly: yearly.value, changeName: changeName.value }
+  if (!fromProposal.value) beforeRequest = { startsOn: startsOn.value, untilOn: untilOn.value, yearly: yearly.value, changeName: changeName.value, otherNames: { ...otherNames.value } }
   // A dated request keeps its day: sending it again replaces it with a request for that day, not for now. Set
   // before the load, so the form counts them as where it started, not as input.
   if (o.from) startsOn.value = o.from
   if (o.until) untilOn.value = o.until
   if (o.yearly) yearly.value = true
   if (o.name) changeName.value = o.name
+  if (o.names) otherNames.value = Object.fromEntries(Object.entries(o.names).filter(([locale]) => locale !== props.main))
   form.load({ ...start, ...proposedValues(o) }, start)
   fromProposal.value = true
 }
@@ -296,7 +300,7 @@ const startable = (o: typeof mine.value) => o?.status === 'open' && o.fits
 watch(mine, (now, before) => {
   if (!(fromProposal.value || waiting.value) || !startable(before) || startable(now) || dirty.value || !seed.value) return
   // The day fields first, as in loadProposal: the form counts them as where it started, not as input.
-  ;({ startsOn: startsOn.value, untilOn: untilOn.value, yearly: yearly.value, changeName: changeName.value } = beforeRequest)
+  ;({ startsOn: startsOn.value, untilOn: untilOn.value, yearly: yearly.value, changeName: changeName.value, otherNames: otherNames.value } = beforeRequest)
   form.load(startValues())
   fromProposal.value = false
 })
@@ -424,12 +428,12 @@ function toggleLater() {
 const removedHere = computed(() => !isCreate.value && !!props.removed && !!props.entry && !isPeriod.value)
 // The days of a task that asks them, and the one press of a today-only task (useTaskDays).
 const {
-  when, taskEnds, asksYearly, todayOnly, showsDays, showsNameLine, showsDraftButton, isYearly, startsOnError, untilError, nameError, datedSaving, shortDay,
+  when, taskEnds, asksYearly, todayOnly, showsDays, showsNameLine, showsOtherNames, otherLocales, otherNameError, showsDraftButton, isYearly, startsOnError, untilError, nameError, datedSaving, shortDay,
   onlyFixes, waitingNotices, lineOf, coveredHint, mayEdit, editChange, edited, holdingEdit, exceptionFrom, daysLabel, secondChange,
   unchangedDay, unchangedHere, todayValues, alreadyHolds, saveDays,
 } = useTaskDays({
   props, fields, touched, isCreate, removedHere, publishStep, foreign, today, form, words: { t, format }, switchLanguage, beforeSend, finish,
-  inputs: { startsOn, startsOnBad, untilOn, untilBad, yearly, changeName },
+  inputs: { startsOn, startsOnBad, untilOn, untilBad, yearly, changeName, otherNames },
 })
 /** The primary button says what it sends: for a sheet with days, the days (useTaskDays). */
 const primaryLabel = computed(() => {
@@ -693,6 +697,17 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
                   <Input id="sheet-name" v-model="changeName" class="max-w-80" autocomplete="off" :aria-invalid="invalid" :aria-describedby="describedBy" />
                 </template>
               </FieldFrame>
+              <!-- The name in the site's other languages, outside the language tabs: empty shows the main name there. -->
+              <template v-if="showsOtherNames">
+                <FieldFrame
+                  v-for="(locale, i) in otherLocales" :id="`sheet-name-${locale}`" :key="locale" :label="t(todayOnly || onlyFixes ? 'dated.reasonIn' : 'dated.nameIn', { language: languageName(locale, uiLocale) })" optional
+                  :hint="i === otherLocales.length - 1 ? t('dated.nameInHint', { name: changeName.trim() }) : undefined" :errors="otherNameError[locale] ? [otherNameError[locale]!] : []"
+                >
+                  <template #default="{ describedBy, invalid }">
+                    <Input :id="`sheet-name-${locale}`" v-model="otherNames[locale]" class="max-w-80" autocomplete="off" :aria-invalid="invalid" :aria-describedby="describedBy" />
+                  </template>
+                </FieldFrame>
+              </template>
             </div>
           </template>
         </div>

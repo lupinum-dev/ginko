@@ -14,7 +14,7 @@ import { labeler } from './lib/names'
 import { dropPending, dropPendingRoots, overlay, pendingOf, underRoot } from './lib/pending'
 import { errorKind, mailStoppedChange, stoppedBecause, writeStop } from './lib/stopped'
 import { countWaiting, waitingBytes } from './lib/waiting'
-import { trimStopped } from './lib/dated'
+import { mainName, namesOf, shownName, trimStopped } from './lib/dated'
 import { brokenNewLinks, commitEntry, lookupsFor } from './lib/write'
 import type { StopReason } from './schema'
 import { internal } from './_generated/api'
@@ -110,7 +110,7 @@ async function moveException(ctx: MutationCtx, actor: Actor, schema: Schema, ent
   const plan = await planDated(ctx, actor.site, entry, from, row.fields as Record<string, Json>, rows, { until, same: into ?? row, ...labelsOf(row), ...(into ? { freed: waitingBytes(row) } : {}) })
   const title = entryLabel(schema, entry.brick, entry.data as Data)
   // A yearly change says "jedes Jahr"; a named one is named by its name (round O2). The one-off key keeps `fields`.
-  const what = row.name ?? fieldNames(schema, entry.brick, Object.keys(row.fields))
+  const what = mainName(schema, row.name) ?? fieldNames(schema, entry.brick, Object.keys(row.fields))
   const days = { day: dayStart(from, schema.timeZone), until: dayStart(until, schema.timeZone) }
   const history = recorded(row.yearly ? msg('history.datedMovedYearly', { title, what, ...days }) : msg('history.datedMovedUntil', { title, fields: what, ...days }), schema)
   if (into) await dropDated(ctx, row)
@@ -152,7 +152,7 @@ export async function cancelDatedAs(ctx: MutationCtx, actor: Actor, args: Object
         site: actor.site._id, entry: entry._id, brick: entry.brick, ...byOf(actor), opId: args.opId, kind: 'datedCancelled',
         // A yearly one's line says it does not come back every year any more (round N8).
         ...recorded(row.yearly
-          ? msg(holding ? 'history.datedEndedYearlyNow' : 'history.datedCancelledYearly', { title, what: row.name ?? fields })
+          ? msg(holding ? 'history.datedEndedYearlyNow' : 'history.datedCancelledYearly', { title, what: mainName(schema, row.name) ?? fields })
           : holding
             ? msg('history.datedEndedNow', { title, fields })
             : msg('history.datedCancelled', { title, day: dayStart(row.from, schema.timeZone), fields }), schema),
@@ -189,7 +189,7 @@ export const list = query({
         id: row._id, from: time?.from ?? row.from, fields: Object.keys(row.fields), values: row.fields, by: row.by ? await names.who(row.by) : null, at: row.at,
         // An exception: its last day, whether it holds now, and the normal values it covers (the hint under the field).
         ...(time ? { until: time.until, holds: isHolding(row), normal: Object.fromEntries(Object.keys(row.fields).map((root) => [root, readValue(fields, entry.data as Data, root)])) } : {}),
-        ...labelsOf(row),
+        ...(row.yearly ? { yearly: row.yearly } : {}), ...shownName(schema, row), ...namesOf(row.name),
         // What `task` lets this person do with it (G7): the editor offers only these steps.
         mayCancel: !(await datedRefusal(ctx, actor, schema, args.task, entry, row, 'cancel')),
         // A move keeps a row's kind: checked at its own days, so a task that cannot give them moves none.
@@ -286,7 +286,7 @@ async function startException(ctx: MutationCtx, site: Doc<'sites'>, entry: Doc<'
   await ctx.db.insert('changes', {
     site: site._id, entry: entry._id, brick: entry.brick, ...SYSTEM, opId: `dated:${row._id}`, kind: 'datedStarted',
     ...recorded(row.yearly
-      ? msg('history.datedStartedYearly', { title, what: row.name ?? fields, until: dayStart(until, schema.timeZone) })
+      ? msg('history.datedStartedYearly', { title, what: mainName(schema, row.name) ?? fields, until: dayStart(until, schema.timeZone) })
       : msg('history.datedStarted', { title, fields, until: dayStart(until, schema.timeZone) }), schema),
     ...(row.by ? { plannedBy: row.by } : {}), entryRev: entry.rev, contentRev, at: now,
   })
@@ -335,12 +335,12 @@ async function endException(ctx: MutationCtx, site: Doc<'sites'>, entry: Doc<'en
   if (row.yearly) {
     const next = timeOf(row, addDays(time.until, 1))!
     await ctx.db.patch(row._id, { holds: undefined, job: await ctx.scheduler.runAt(dayStart(next.from, schema.timeZone), internal.datedChanges.applyDue, { change: row._id, from: next.from }) })
-    history = msg('history.datedEndedYearly', { title, what: row.name ?? fields, next: dayStart(next.from, schema.timeZone) })
+    history = msg('history.datedEndedYearly', { title, what: mainName(schema, row.name) ?? fields, next: dayStart(next.from, schema.timeZone) })
   } else {
     await dropDated(ctx, row, true)
     history = msg('history.datedEnded', { title, fields, day: dayStart(time.from, schema.timeZone), until: dayStart(time.until, schema.timeZone) })
   }
-  if (missed) history = msg('history.datedMissed', { title, fields: row.name ?? fields, day: dayStart(time.from, schema.timeZone), until: dayStart(time.until, schema.timeZone) })
+  if (missed) history = msg('history.datedMissed', { title, fields: mainName(schema, row.name) ?? fields, day: dayStart(time.from, schema.timeZone), until: dayStart(time.until, schema.timeZone) })
   const contentRev = site.contentRev + 1
   await ctx.db.patch(site._id, { contentRev })
   await ctx.db.insert('changes', {

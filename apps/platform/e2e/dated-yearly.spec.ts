@@ -10,12 +10,16 @@ import { datedRowsOf, openQuick, resetContent, shownDish, storedDish, todayTask 
 
 const DISH = 'Marillenknödel'
 const today = () => todayIn('Europe/Vienna')
-// The Studio formats German as the site's de-AT ("4. Jän.").
-const fmt = (day: string, o: Intl.DateTimeFormatOptions) => new Date(`${day}T12:00:00Z`).toLocaleDateString('de-AT', { ...o, timeZone: 'UTC' })
-/** "26. Nov.": the days in the button and in the notice of a season. */
+// The Studio formats dates in the browser's region (the config's de-DE: "4. Jan."), with the year only for a day
+// outside the site's current year (when.ts yearUnless); a yearly change's days never name one.
+const fmt = (day: string, o: Intl.DateTimeFormatOptions) => new Date(`${day}T12:00:00Z`).toLocaleDateString('de-DE', { ...o, timeZone: 'UTC' })
+const yearUnless = (day: string) => (day.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' } as const)
+/** "26. Nov.": the days in the button and in the notice of a season that comes back every year. */
 const short = (day: string) => fmt(day, { day: 'numeric', month: 'short' })
+/** "26. Nov." or "2. Jan. 2027": a day of a one-off change in its button. */
+const oneOff = (day: string) => fmt(day, { day: 'numeric', month: 'short', ...yearUnless(day) })
 /** "So., 6. Dez.": the days of a notice that names a weekday. */
-const withDay = (day: string) => fmt(day, { weekday: 'short', day: 'numeric', month: 'short' })
+const withDay = (day: string) => fmt(day, { weekday: 'short', day: 'numeric', month: 'short', ...yearUnless(day) })
 const shownOnMenu = () => shownDish(DISH)?.data.onMenu ?? true
 
 test.use({ storageState: STATE.owner })
@@ -117,7 +121,7 @@ test('"Änderung aufheben" on a holding season: the question names next year; th
 test('a named one-off change: the notice leads with the name; the page shows the dish while the days hold', async ({ page }) => {
   await setOnMenu(page, false)
   const until = addDays(today(), 5)
-  await (await typeSeason(page, '', until, false, 'Probewoche')).getByRole('button', { name: `Bis ${short(until)} veröffentlichen` }).click()
+  await (await typeSeason(page, '', until, false, 'Probewoche')).getByRole('button', { name: `Bis ${oneOff(until)} veröffentlichen` }).click()
   await expect.poll(shownOnMenu).toBe(true)
   await expect((await notices(page)).locator('p').first()).toContainText(`Probewoche: bis ${withDay(until)} zeigt die Website:`)
 })

@@ -171,9 +171,12 @@ describe('ginko release and check against the platform (SPEC 5.1, 5.3)', () => {
     expect((await menuRows(s)).every((e) => e.data.title === undefined)).toBe(true)
   })
 
-  // Wrong behaviour caught: a release that deletes entries for good says so only after it ran, or not at all.
-  it('check names the entries a removed brick deletes before anything else', async () => {
+  // Wrong behaviour caught: a release that deletes entries for good says so only after it ran, or not at all; or it does
+  // not say which texts link to the removed entries (their links turn into plain text).
+  it('check names the entries a removed brick deletes before anything else, and the texts that link to them', async () => {
     const s = await setup()
+    const legal = s.entries.legal!
+    await s.t.run((ctx) => ctx.db.patch(legal, { data: { imprint: { de: 'Siehe [Hinweis]($notices.hinweis).' } } }))
     const { platform } = await platformFor(s)
     const { notices: _, ...bricks } = restaurant.bricks
     const config: SiteInput = { ...restaurant, bricks }
@@ -183,6 +186,7 @@ describe('ginko release and check against the platform (SPEC 5.1, 5.3)', () => {
     const noFetch = async () => { throw new Error('no external link check expected') }
     await check({ config, migrations: { '2026-12-01-no-notices': { remove: ['notices'] } }, connect: () => platform, root, configFile: 'ginko.config.ts', fetch: noFetch, log: (line) => lines.push(line), problems: [] })
     expect(lines[1]).toMatch(new RegExp(`^Removing the brick “notices” deletes its ${count} entries for good`))
+    expect(lines[2]).toBe('1 entry links into “notices”. After the release its links there show as plain text: legal.')
   })
 })
 
@@ -204,8 +208,8 @@ it('check and release refuse a new field with a still-answered old name in the s
   const problems: Problem[] = []
   expect(await check({ config: again, migrations, connect: () => platform, root, configFile: 'ginko.config.ts', fetch: noFetch, log: (line) => lines.push(line), problems })).toBe(false)
   expect(problems.map((p) => [p.code, p.path])).toEqual([['diff.oldNameStillAnswered', 'contact.phone']])
-  const refusal = lines.find((line) => line.includes('is still answered'))!
-  expect(refusal).toMatch(/^  ✗ contact\.phone: “contact\.phone” is still answered with the value of “telephone” for websites built before the rename\. The name is free again on \d{4}-\d{2}-\d{2}\.$/)
+  const refusal = lines.find((line) => line.includes('was the name of'))!
+  expect(refusal).toMatch(/^  ✗ contact\.phone: “contact\.phone” was the name of “telephone” before a rename, and websites built before it still read that name\. The name is free again on \d{4}-\d{2}-\d{2}\.$/)
   const refused = await release({ ...inputFor(platform, again, 'b'.repeat(40), 'b'.repeat(40)), migrations }).then(() => undefined, (error: unknown) => error)
   expect(refused).toBeInstanceOf(CliError)
   expect((refused as CliError).message).toContain(refusal)

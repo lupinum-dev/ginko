@@ -837,7 +837,7 @@ describe('5. agent key with review on cannot change live content directly', () =
       await call(s, s.key, 'task_notices_add', { publish: true, text: 'Neu', propose: false }),
     ]
     expect(answers.map((a) => a.isError)).toEqual([false, false, false, false, false])
-    expect(answers.slice(2).map((a) => a.text)).toEqual(Array(3).fill('Proposed, waiting for approval.'))
+    expect(answers.slice(2).map((a) => a.text)).toEqual(Array(3).fill(expect.stringMatching(/^Proposed, waiting for approval\. To take it back: ginko_undo with proposal /)))
     expect(await s.price()).toEqual({ amount: 1450 })
     // Only the add wrote something: its draft, which is not on the website and waits for the yes (A2b).
     expect(await s.changes()).toBe(before + 1)

@@ -309,11 +309,20 @@ describe('agent door: tool catalog', () => {
     const entry = s.entries['menu-schnitzel']!
     const changes = (await s.t.run((ctx) => ctx.db.query('changes').collect())).length
     const done = await call(s, key, 'task_menu_price', { entry: ID['menu-schnitzel'], price: 25, propose: true })
-    expect(done).toMatchObject({ isError: false, text: 'Proposed, waiting for approval.' })
+    const proposal = (done.data as { proposal: string }).proposal
+    expect(done).toMatchObject({ isError: false, text: `Proposed, waiting for approval. To take it back: ginko_undo with proposal ${proposal}.` })
     expect((await entryRow(s, entry))!.data.price).toEqual({ amount: 2190 })
     expect(await s.t.run((ctx) => ctx.db.query('changes').collect())).toHaveLength(changes)
     expect(await s.t.run((ctx) => ctx.db.query('proposals').collect())).toMatchObject([{ status: 'open', via: 'agent', author: 'u-wirtin' }])
     expect((await rpc(s, key, 'tools/list')).body.result.tools.find((t: { name: string }) => t.name === 'task_menu_price').inputSchema.properties.propose.type).toBe('boolean')
+
+    // Wrong behaviour caught (S3 walkthrough): an assistant cannot take back its own proposal, or takes back one made
+    // with another key or one already decided.
+    const notOpen = { isError: true, text: 'This proposal is not open or was not made with this key.' }
+    expect(await call(s, await keyOf(s, 'owner'), 'ginko_undo', { proposal })).toMatchObject(notOpen)
+    expect(await call(s, key, 'ginko_undo', { proposal })).toMatchObject({ isError: false, text: 'Taken back: the proposal is gone and the person no longer sees it.' })
+    expect(await s.t.run((ctx) => ctx.db.query('proposals').collect())).toMatchObject([{ status: 'withdrawn' }])
+    expect(await call(s, key, 'ginko_undo', { proposal })).toMatchObject(notOpen)
   })
 
   it('ginko_translate refuses the main language and saves a foreign one without touching the main text', async () => {
@@ -432,6 +441,15 @@ describe('agent door: tool catalog', () => {
     expect(renamed.data.entry).toBe('events/erntedankfest')
     const old = await call(s, key, 'ginko_write', { brick: 'events', entry: 'events/erntedank', fields: { description: 'Mit Tanz.' } })
     expect(old).toMatchObject({ isError: true, text: 'No entry `events/erntedank`. The id of a draft follows its title until it is first published; search for it.' })
+    // Wrong behaviour caught (S3 walkthrough): a write to a draft answers "Live on the website", so the assistant tells
+    // the person the entry shows while it stays a draft.
+    const written = await call(s, key, 'ginko_write', { brick: 'events', entry: 'events/erntedankfest', fields: { description: 'Mit Tanz.' } })
+    expect(written.text).toMatch(/^Done: .*\. The entry is a draft and not on the website; the person publishes it in the platform\. To undo: ginko_undo with change /)
+    // The same for a translation and a revert of a draft.
+    const translated = await call(s, key, 'ginko_translate', { entry: 'events/erntedankfest', locale: 'en', fields: { title: 'Harvest festival' } })
+    expect(translated.text).toMatch(/^Done: .*\. The entry is a draft and not on the website; the person publishes it in the platform\. To undo: /)
+    const reverted = await call(s, key, 'ginko_revert', { entry: 'events/erntedankfest', change: renamed.data.change })
+    expect(reverted.text).toMatch(/^Done: Back to the earlier state\. The entry is a draft and not on the website; the person publishes it in the platform\. To undo: /)
     expect((await call(s, key, 'ginko_search', { query: 'Erntedankfest', brick: 'events' })).data).toEqual([expect.objectContaining({ entry: 'events/erntedankfest', status: 'draft' })])
   })
 
@@ -556,7 +574,7 @@ describe('agent door: tool catalog', () => {
     const version = await call(s, key, 'ginko_version_at', { entry: ID['menu-schnitzel'], change: first.change })
     expect(version.data).toMatchObject({ fields: ['price'], data: { price: { amount: 2300 } }, diff: [{ field: 'price', before: { amount: 2500 }, after: { amount: 2300 } }] })
     const done = await call(s, key, 'ginko_revert', { entry: ID['menu-schnitzel'], change: first.change })
-    expect(done).toMatchObject({ isError: false, text: 'Proposed, waiting for approval.' })
+    expect(done).toMatchObject({ isError: false, text: expect.stringMatching(/^Proposed, waiting for approval\. To take it back: ginko_undo with proposal /) })
     expect((await entryRow(s, entry))!.data.price).toEqual({ amount: 2500 })
   })
 

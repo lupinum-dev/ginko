@@ -49,6 +49,8 @@ export async function useHours() {
     return rule.closed ? [] : rule.times
   })
   const state = computed(() => hoursNow(line.value, clockIn(timeZone, now.value), locale.value, yesterday.value))
+  /** The language of a closure's name when it is the main language's text (no name in this language). */
+  const reasonLang = computed(() => todays.value.by.closed?.lang?.name)
   /** The next day after today on which the place opens, within two weeks, with its first opening time. */
   const nextOpen = computed(() => {
     for (let i = 1; i <= 14; i++) {
@@ -72,9 +74,9 @@ export async function useHours() {
    *  closing public holidays), the next first. */
   const closures = computed(() => [
     ...(item.value.holding ?? []).filter((h) => h.data.closed === true && h.until > today.value)
-      .map((h): Closure => ({ _id: `closure-${h.from}`, when: { from: h.from, to: h.until }, closed: true, ...(h.name ? { reason: h.name } : {}) })),
+      .map((h): Closure => ({ _id: `closure-${h.from}`, when: { from: h.from, to: h.until }, closed: true, ...(h.name ? { reason: h.name, ...(h.lang ? { lang: { reason: h.lang.name } } : {}) } : {}) })),
     ...upcomingClosures(ctx.value, today.value, 90),
   ])
 
-  return { hours, ctx, now, today, state, todayRule, nextOpen, week, comingWeeks, closures }
+  return { hours, ctx, now, today, state, reasonLang, todayRule, nextOpen, week, comingWeeks, closures }
 }

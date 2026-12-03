@@ -30,7 +30,7 @@ export function taskTools(actor: Actor): TaskTool[] {
 }
 
 /** In every tool that makes an entry: an assistant asked to "add" what exists as a draft must not make a second one (S3). */
-const READ_FIRST = 'Read the brick first (ginko_read): an entry with this title may already exist as a draft. Change that one, do not make a second.'
+const READ_FIRST = 'Read the brick first (ginko_read): an entry with this title may already exist as a draft. Change that one with ginko_write (or with a task of the brick that changes an entry); do not make a second.'
 
 /** The tool description of a task: the labels are the site's own words (main language), the rest is for the model. */
 export function describeTask(brick: Brick, task: Task, main: string): string {
@@ -158,9 +158,9 @@ export function fixedTools(actor: Actor): ToolDef[] {
     },
     {
       name: 'ginko_read',
-      description: 'Reads a brick: every entry as the website shows it, drafts and entries that ended (their end date passed) too. Each entry of a collection carries its id, <brick>/<name>. '
+      description: 'Reads a brick: every entry as the website shows it, drafts and entries that ended (their end date passed) too. Each entry of a collection carries its id, <brick>/<name>. Money reads as amount in the smallest unit (2190 is 21.90); write it as 21.90. '
         + 'Each entry has a status: online, draft or ended. "waiting" lists what will change the entry: planned (goes online at that time), unpublished (saved changes the website does not show yet; the values here are the published ones), request (waits for approval), change (new values from a day), stopped (a plan or change that did not go online), ends (leaves the website after that day). '
-        + 'A draft has no address yet; its "notes" say what it still lacks before it can go online. Before you make an entry, look here for a draft with the same title. Change that one, do not make a second. '
+        + 'A draft has no address yet; its "notes" say what it still lacks before it can go online. Before you make an entry, look here for a draft with the same title. Change that one with ginko_write (or with a task of the brick that changes an entry); do not make a second. '
         + 'For another language, "fallback" lists the texts shown in the main language because their translation is missing; "stale" lists outdated translations, which the website still shows until they are translated again or confirmed. '
         + 'By default, an entry with its own page is left out of a language until its required texts are translated there; read the main language to find it.',
       inputSchema: object({ brick: { type: 'string', description: 'Key of the brick (from ginko_overview)' }, locale: { type: 'string', description: `Language; default is the main language (${main})` } }, ['brick']),
@@ -184,8 +184,9 @@ export function fixedTools(actor: Actor): ToolDef[] {
     },
     {
       name: 'ginko_undo',
-      description: 'Takes back one change, like the undo button in the platform. The ID comes from the answer of a task or from ginko_history.',
-      inputSchema: object({ change, request_id: REQUEST_ID }, ['change']),
+      description: 'Takes back one change, like the undo button in the platform. The ID comes from the answer of a task or from ginko_history. '
+        + 'With proposal instead of change, it takes back an open proposal made with this key (the ID comes from the answer of the proposed write or from ginko_proposals).',
+      inputSchema: object({ change, proposal: { type: 'string', description: 'ID of an open proposal of this key, instead of change' }, request_id: REQUEST_ID }),
       annotations: WRITES,
     },
     {

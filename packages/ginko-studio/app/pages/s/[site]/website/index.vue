@@ -208,7 +208,7 @@ const view = computed(() => {
   const overOnly = !!repeats || (b.kind === 'collection' && !!b.showUntil && b.fields[b.showUntil.field]?.type === 'daterange')
   const endedOn = st.now === 'ended' && !overOnly ? shownUntil(b, e.data, schema.week) : undefined
   const may = tasksFor(brickKey.value!, b, e)
-  return rowView(st, { approver: s.isManager.value, timeZone: schema.timeZone, today: s.today.value, repeats: !!repeats, canEdit: may.all || !!may.save, ...(endedOn ? { endedOn } : {}) }, { t, format })
+  return rowView(st, { approver: s.isManager.value, timeZone: schema.timeZone, today: s.today.value, main: schema.locales[0]!, repeats: !!repeats, canEdit: may.all || !!may.save, ...(endedOn ? { endedOn } : {}) }, { t, format })
 })
 const editorPath = computed(() => (brickKey.value ? `/s/${s.slug.value}/all/${brickKey.value}${singleKey.value ? '' : `/${entry.value?._id}`}` : undefined))
 const actionHref = computed(() => {

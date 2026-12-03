@@ -81,6 +81,9 @@
           "from": "2026-10-26",
           "until": "2026-10-26",
           "name": "Nationalfeiertag",
+          "fallback": [
+            "name"
+          ],
           "data": {
             "closed": true
           }
@@ -89,6 +92,9 @@
           "from": "2026-11-01",
           "until": "2027-03-31",
           "name": "Winterzeiten",
+          "fallback": [
+            "name"
+          ],
           "yearly": true,
           "data": {
             "week": {
@@ -130,6 +136,9 @@
           "from": "2026-12-27",
           "until": "2027-01-06",
           "name": "Betriebsurlaub Winter",
+          "fallback": [
+            "name"
+          ],
           "data": {
             "closed": true
           }

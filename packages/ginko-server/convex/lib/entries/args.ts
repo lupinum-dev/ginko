@@ -1,6 +1,7 @@
 // The arguments of `save` and `publish`, apart from their bodies so that save, datedSave, pending and publishing can
 // name their type without importing each other. Registered in convex/entries.ts.
 import { v } from 'convex/values'
+import { changeName } from '../input'
 
 export const saveArgs = {
   site: v.string(),
@@ -39,7 +40,7 @@ export const saveArgs = {
    */
   yearly: v.optional(v.literal(true)),
   /** With `until`: the exception's name ("Sommer"), 1 to 60 characters, trimmed; not translated. */
-  name: v.optional(v.string()),
+  name: v.optional(changeName),
 }
 
 export const publishArgs = {

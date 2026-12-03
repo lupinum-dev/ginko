@@ -9,7 +9,7 @@ import { mergeField, type Data } from '../content'
 import { msg, recorded } from '../history'
 import { needsProposal, propose } from '../policy'
 import { same } from '../write'
-import { asChanges, baseRows, checkDay, checkLabels, checkUntil, datedOf, fieldNames, isHolding, isRowOf, planDated, hasDays, refuseTaskWithoutDay, rowLabels, savedTime, shownChanges, startsOn, taskOf, timeOf, writeDated, type DatedLine, type DatedPlan } from '../dated'
+import { asChanges, baseRows, checkDay, checkLabels, checkUntil, datedOf, fieldNames, isHolding, isRowOf, mainName, mergedName, planDated, hasDays, refuseTaskWithoutDay, rowLabels, savedTime, shownChanges, startsOn, taskOf, timeOf, writeDated, type DatedLine, type DatedPlan } from '../dated'
 import { type Unchanged, stateOf } from './checks'
 import type { saveArgs } from './args'
 import { datedWords } from './lines'
@@ -25,7 +25,7 @@ export async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entr
   if (args.publish || (args.locale !== undefined && args.locale !== schema.locales[0]) || args.confirm?.length) fail('INVALID', 'errors.datedNotWith')
   // An offer cannot fall back to a save without a day (its task has an end): its refusal says to publish first.
   if (stateOf(entry) !== 'live') fail('INVALID', until !== undefined ? 'errors.exceptionOnlyOnline' : 'errors.datedOnlyOnline')
-  const name = checkLabels(until, yearly, args.name)
+  const name = checkLabels(until, yearly, args.name, schema.locales)
   const rows = await datedOf(ctx, entry._id)
   // "Bearbeiten" on an exception edits that row: its end and values may change. A holding one's start may
   // not; a waiting one is edited while the save keeps its start, and another start is a second exception. A
@@ -38,7 +38,7 @@ export async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entr
   const editsHolding = edited !== undefined && isHolding(edited)
   // The row this save writes, however it was found: its rights and its name are decided on it.
   const joined = edited ?? rows.find((r) => isRowOf(r, from, until))
-  const rowName = rowLabels(schema, args.task, joined, yearly, name)
+  const rowName = mergedName(rowLabels(schema, args.task, joined, yearly, name), args.name, joined, schema.locales[0]!)
   if (!editsHolding) checkDay(schema, from, { exception: until !== undefined, yearly, approved: actor.approvedBy !== undefined })
   if (until !== undefined) checkUntil(schema, from, until, { yearly, holding: editsHolding })
   refuseTaskWithoutDay(schema, args.task, { from, until, yearly, name })
@@ -69,7 +69,7 @@ export async function saveDated(ctx: MutationCtx, actor: Actor, entry: Doc<'entr
   const kept = plan.same?.stopped ? Object.keys(plan.fields) : plan.roots.filter((r) => Object.hasOwn(plan.fields, r))
   const removed = Object.keys(plan.same?.fields ?? {}).filter((r) => !Object.hasOwn(plan.fields, r))
   const lines: DatedLine[] = []
-  if (kept.length) lines.push({ kind: 'dated', history: recorded(savedLine(words, fieldNames(schema, entry.brick, kept), until !== undefined, plan), schema) })
+  if (kept.length) lines.push({ kind: 'dated', history: recorded(savedLine(words, fieldNames(schema, entry.brick, kept), until !== undefined, plan, schema), schema) })
   if (removed.length) lines.push({ kind: 'datedCancelled', history: recorded(msg('history.datedCancelled', { ...words, fields: fieldNames(schema, entry.brick, removed) }), schema) })
   const written = await writeDated(ctx, actor, entry, plan, {}, lines, args.opId)
   return { entry: entry._id, rev: entry.rev, contentRev: written.contentRev, change: written.change, warnings: [], dated: written.dated ?? null, from: plan.time.from, ...(plan.time.until !== undefined ? { until: plan.time.until } : {}) }
@@ -93,8 +93,9 @@ function refuseDoneToday(schema: Schema, ref: string | undefined, entry: Doc<'en
  * The history line of a dated save: a yearly one says "jedes Jahr", and a named change with an end is named by its
  * name instead of its fields. The one-off key keeps its `fields` param, so lines stored before still read.
  */
-function savedLine(words: ReturnType<typeof datedWords>, fields: Label, ends: boolean, plan: Pick<DatedPlan, 'yearly' | 'name'>) {
+function savedLine(words: ReturnType<typeof datedWords>, fields: Label, ends: boolean, plan: Pick<DatedPlan, 'yearly' | 'name'>, schema: Schema) {
   if (!ends) return msg('history.datedSaved', { ...words, fields })
-  if (plan.yearly) return msg('history.datedSavedYearly', { title: words.title, what: plan.name ?? fields, day: words.day, until: words.until! })
-  return msg('history.datedSavedUntil', { ...words, fields: plan.name ?? fields })
+  const name = mainName(schema, plan.name)
+  if (plan.yearly) return msg('history.datedSavedYearly', { title: words.title, what: name ?? fields, day: words.day, until: words.until! })
+  return msg('history.datedSavedUntil', { ...words, fields: name ?? fields })
 }

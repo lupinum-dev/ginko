@@ -259,11 +259,16 @@ function valueOf(field: Field, value: unknown, cx: ViewCx, isSlug = false): unkn
   }
 }
 
-/** The `$` keys of one file: the state and the dated changes in the main file, `$outdated` in a translation. */
+/**
+ * The `$` keys of one file: the state and the dated changes in the main file; `$outdated` and the changes' names of
+ * that language in a translation (one row per change by position, `{}` for a change without one, trailing ones left out).
+ */
 function metaOf(brick: Brick, entry: FileEntry, data: Record<string, unknown>, cx: ViewCx): View {
   if (!cx.isMain) {
     const outdated = outdatedLeaves(brick.fields, data, entry.prints ?? {}, cx.schema.locales[0]!, cx.locale).map((l) => l.file)
-    return outdated.length ? { $outdated: outdated } : {}
+    const names = (entry.changes ?? []).map((change) => (typeof change.name === 'object' ? change.name[cx.locale] : undefined))
+    while (names.length && names.at(-1) === undefined) names.pop()
+    return { ...(outdated.length ? { $outdated: outdated } : {}), ...(names.length ? { $changes: names.map((name) => (name === undefined ? {} : { name })) } : {}) }
   }
   const out: View = {}
   if (entry.draft) out.$draft = true
@@ -273,7 +278,7 @@ function metaOf(brick: Brick, entry: FileEntry, data: Record<string, unknown>, c
   return out
 }
 
-/** A stored change → its file form: the days and name as they are, `set` read like the fields (`null` clears a field). */
+/** A stored change → its file form: the days and the main name as they are, `set` read like the fields (`null` clears a field). */
 function changeView(fields: Fields, change: Change, cx: ViewCx): View {
   const set: View = {}
   for (const [key, field] of Object.entries(fields)) {
@@ -281,7 +286,10 @@ function changeView(fields: Fields, change: Change, cx: ViewCx): View {
     set[key] = change.set[key] === null ? null : valueOf(field, change.set[key], cx)
   }
   for (const key of Object.keys(change.set)) if (!(key in set)) set[key] = change.set[key]
-  return { from: change.from, ...(change.until !== undefined ? { until: change.until } : {}), ...(change.yearly ? { yearly: true } : {}), ...(change.name !== undefined ? { name: change.name } : {}), set }
+  // The main file holds the main language's name; the other languages' go into their translation files (`metaOf`).
+  const main = cx.schema.locales[0]!
+  const name = typeof change.name === 'object' ? change.name[main] : change.name
+  return { from: change.from, ...(change.until !== undefined ? { until: change.until } : {}), ...(change.yearly ? { yearly: true } : {}), ...(name !== undefined ? { name } : {}), set }
 }
 
 /** A list of changes: each item's `set` holds fields. */
@@ -298,7 +306,9 @@ export function outdatedLeaves(fields: Fields, data: Record<string, unknown>, pr
     const print = byLocale[locale]
     if (print === undefined) continue
     const at = leafAt(fields, data, path.split('.'))
-    if (!at) continue
+    // As the reader: a leaf is outdated only where this translation holds its text (the alt of an image without a
+    // value has a print from before, but no text a file could mark).
+    if (!at || !isRecord(at.value) || at.value[locale] === undefined) continue
     if (print !== printOf(isRecord(at.value) ? at.value[main] : undefined)) out.push({ print: path, file: at.file })
   }
   return out

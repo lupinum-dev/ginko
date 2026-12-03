@@ -181,8 +181,9 @@ export const state = internalQuery({
       schemaRev: site.schemaRev,
       contentRev: site.contentRev,
       migrations: migrations.map((m) => ({ ...ledgerDescriptor(m), schemaRev: m.schemaRev, at: m._creationTime })),
-      // `state` and `publishAt` let the CLI check a draft without a time in mode `draft`, as below (D115).
-      entries: entries.map((e) => ({ id: e._id, brick: e.brick, kind: e.kind, order: e.order, data: e.data as Json, deletedAt: e.deletedAt ?? null, ...(e.state ? { state: e.state } : {}), ...(e.publishAt === undefined ? {} : { publishAt: e.publishAt }) })),
+      // `state` and `publishAt` let the CLI check a draft without a time in mode `draft`, as below (D115); `name` lets it
+      // name a collection entry as diff and push do (`<brick>/<name>`).
+      entries: entries.map((e) => ({ id: e._id, ...(e.name ? { name: e.name } : {}), brick: e.brick, kind: e.kind, order: e.order, data: e.data as Json, deletedAt: e.deletedAt ?? null, ...(e.state ? { state: e.state } : {}), ...(e.publishAt === undefined ? {} : { publishAt: e.publishAt }) })),
     }
   },
 })

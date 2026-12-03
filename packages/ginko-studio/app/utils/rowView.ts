@@ -1,7 +1,7 @@
 // One entry as a row shows it (design V2 5.13 part 1, checkpoint 4 slice 1): its badges and its first action, from the
 // one status (`statusOf`, D113). Pure: it reads no clock and no store, so the list, the editor, Today and Changes read
 // the same answer for the same entry.
-import type { EntryStatus, Waiting } from '@lupinum/ginko/internal'
+import { nameIn, type EntryStatus, type Waiting } from '@lupinum/ginko/internal'
 import { waitingKey } from './datedLines'
 import { dayMonth, whenText, yearlyDay, type Words } from './when'
 
@@ -31,6 +31,8 @@ export interface RowViewer {
   timeZone: string
   /** The site's day: a day of another year names its year (F9). */
   today: string
+  /** The site's main language: a dated change's name shows in it (`nameIn`). */
+  main: string
   /** The last day an ended entry was shown; absent when the row says only that it is over (a period, a date range). */
   endedOn?: string
   /** A week's entry (`repeats`): its title says the week, so no "Bis …" (D144). */
@@ -66,7 +68,7 @@ export function rowView(status: EntryStatus, viewer: RowViewer, { t, format }: W
         if (w.until === undefined) return { text: t('site.status.changesFrom', { when: day(w.from) }), tone: 'info' }
         const days = (d: string) => (w.yearly ? yearlyDay(d, format) : day(d))
         const key = waitingKey({ from: w.from, until: w.until, ...(w.yearly ? { yearly: true } : {}) })
-        return { text: t(`dated.days.${key}Named`, { name: w.name ?? t('site.status.changesName'), day: days(w.from), until: days(w.until) }), tone: 'info' }
+        return { text: t(`dated.days.${key}Named`, { name: nameIn(w.name, viewer.main, viewer.main)?.text ?? t('site.status.changesName'), day: days(w.from), until: days(w.until) }), tone: 'info' }
       }
       case 'ends': return { text: t('site.status.endsOn', { date: day(w.on) }), tone: 'soft' }
     }

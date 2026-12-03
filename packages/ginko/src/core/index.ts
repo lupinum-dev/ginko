@@ -18,7 +18,7 @@ export { BUNDLE_FORMAT, isBundle, bundleFits, knownBricks, withFileBricks, markd
 export type { IconDrawing } from './icons.ts'
 export { readPreviewMessage, previewMessageOf, isSitePath, type PreviewFrameMessage, type PreviewFocus, type ReadyMessage, type PreviewMessage, type FocusMessage, type NavigateMessage, type MarksMessage, type MarkMessage, type AtMessage } from './preview-messages.ts'
 export { valuesOn, type ChangeTime, type DatedItem } from './changes.ts'
-export { dataOn, holdingOn, isException, keptChanges, occurrence, sizeDays, startTie, waitingChanges, yearTooLong, leapDayAlone,changeIssues, MAX_DATED, NAME_MAX, nameProblem, changeRefusal, fixedFields, hasTranslatablePart, type Change, type ChangeIssue, type Time } from './changes.ts'
+export { dataOn, holdingOn, isException, keptChanges, occurrence, sizeDays, startTie, waitingChanges, yearTooLong, leapDayAlone,changeIssues, MAX_DATED, NAME_MAX, nameIn, nameIssue, nameProblem, storedName, changeRefusal, fixedFields, hasTranslatablePart, type Change, type ChangeIssue, type ChangeName, type Time } from './changes.ts'
 export { withMarkdownRefs, fileMarkdownRef, platformMarkdownRef, type MarkdownRefOf } from './markdown-refs.ts'
 export { isSafeHref, safeHref } from './href.ts'
 export { withoutTrailingSlashes, trimPath } from './path.ts'

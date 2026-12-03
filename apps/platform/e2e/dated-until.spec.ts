@@ -11,10 +11,12 @@ const DISH = 'Kürbisrisotto'
 const SITE = 'http://localhost:3000'
 const today = () => todayIn('Europe/Vienna')
 const fmt = (day: string, o: Intl.DateTimeFormatOptions) => new Date(`${day}T12:00:00Z`).toLocaleDateString('de', { ...o, timeZone: 'UTC' })
+// The year only for a day outside the site's current year, as the Studio writes it (when.ts yearUnless): "2. Jan. 2027".
+const yearUnless = (day: string) => (day.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' } as const)
 /** "26. Nov.": the days in the button and the hint. */
-const short = (day: string) => fmt(day, { day: 'numeric', month: 'short' })
+const short = (day: string) => fmt(day, { day: 'numeric', month: 'short', ...yearUnless(day) })
 /** "So., 6. Dez.": the days of a notice. */
-const withDay = (day: string) => fmt(day, { weekday: 'short', day: 'numeric', month: 'short' })
+const withDay = (day: string) => fmt(day, { weekday: 'short', day: 'numeric', month: 'short', ...yearUnless(day) })
 const euro = (cents: number) => `${(cents / 100).toLocaleString('de', { minimumFractionDigits: 2 })} €`
 const shownPrice = () => shownDish(DISH)?.data.price?.amount
 

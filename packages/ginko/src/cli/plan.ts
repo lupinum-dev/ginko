@@ -1,6 +1,6 @@
 // SPEC 5.1 steps 2–4 as one pure function: the local schema against the stored state. Used by
 // `ginko release` (then sends it) and `ginko check` (then only reports it).
-import { checkSchema, diffSchema, migrationSteps, oldNameRejection, platformSchema, serializeSchema, todayIn, type Json, type Migration, type MigrationDescriptor, type Schema, type SchemaChange, type SiteInput } from '../core/index.ts'
+import { checkSchema, diffSchema, linkTargets, migrationSteps, oldNameRejection, platformSchema, serializeSchema, todayIn, type Json, type Migration, type MigrationDescriptor, type Schema, type SchemaChange, type SiteInput } from '../core/index.ts'
 import { buildCandidate } from './candidate.ts'
 import type { Candidate, ReleaseState } from './model.ts'
 import { statusRules } from '../patterns/rules.ts'
@@ -53,6 +53,18 @@ export function removalLines(state: ReleaseState, next: Schema, fresh: readonly 
     const all = entries(brick)
     const trash = all.filter((e) => e.deletedAt !== null).length
     lines.push(`Removing the brick “${brick}” deletes its ${count(all.length)} for good${trash ? ` (${trash} of them in the trash)` : ''}.`)
+    // A note, not a refusal (as for one entry removed in the Studio): such a link shows as plain text after the release
+    // (resolveRouteLinks marks it broken, the page unwraps it). Only the stored values of the remaining entries outside
+    // the trash are read; unpublished, dated and proposed values are not looked at. An entry is named as diff and push
+    // name it: `<brick>` for a single, `<brick>/<name>` for a collection entry (its id while it has no name).
+    const linking = state.entries.filter((e) => e.deletedAt === null && !gone.has(e.brick) && Object.hasOwn(state.schema.bricks, e.brick)
+      && [...linkTargets(state.schema.bricks[e.brick]!.fields, e.data)].some((href) => href.startsWith(`$${brick}.`)))
+      .map((e) => (state.schema.bricks[e.brick]!.kind === 'single' ? e.brick : `${e.brick}/${e.name ?? e.id}`))
+    if (linking.length) {
+      const named = linking.slice(0, 10).join(', ') + (linking.length > 10 ? ` and ${linking.length - 10} more` : '')
+      const [entries, its] = linking.length === 1 ? ['entry links', 'its'] : ['entries link', 'their']
+      lines.push(`${linking.length} ${entries} into “${brick}”. After the release ${its} links there show as plain text: ${named}.`)
+    }
   }
   for (const [brick, list] of steps) {
     if (!Object.hasOwn(state.schema.bricks, brick) || !Object.hasOwn(next.bricks, brick)) continue

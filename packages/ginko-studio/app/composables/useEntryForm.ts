@@ -2,6 +2,7 @@
 // the stored baseline, save or create with one opId per input, field errors, conflicts that keep
 // the person's input, "Noch richtig?" blockers from list rows, and a copy of unsaved input in this browser.
 import type { Brick, Fields, Json, Locale } from '@lupinum/ginko'
+import type { ChangeName } from '@lupinum/ginko/internal'
 import { useI18n } from '#imports'
 import type { Entry } from './useSiteData'
 import type { OpError } from './useOps'
@@ -61,6 +62,8 @@ export interface EntryFormOptions {
   /** "Jedes Jahr wiederholen" and "Name" of the form (slice 4): kept and brought back with the days. */
   yearly?: Ref<boolean>
   name?: Ref<string>
+  /** The name in each other language of the site (the lines under "Name"): kept and brought back with the name. */
+  names?: Ref<Record<string, string>>
   /**
    * A period task's sheet (`repeats`): every save is `entries.savePeriod` for this task and the period the sheet shows,
    * with what the sheet saw (the entry it loaded and its rev, or none). The local copy is kept per brick and period.
@@ -73,7 +76,7 @@ export interface EntryFormOptions {
  * edits; `empty`, a save without a changed field is still sent (a today-only task, whose values the task fixes);
  * `yearly` and `name` of an exception (slice 4).
  */
-export interface DatedExtra { until?: string; change?: string; empty?: boolean; yearly?: true; name?: string }
+export interface DatedExtra { until?: string; change?: string; empty?: boolean; yearly?: true; name?: ChangeName }
 
 export function useEntryForm(o: EntryFormOptions) {
   const ops = useOps(o.site)
@@ -179,7 +182,9 @@ export function useEntryForm(o: EntryFormOptions) {
   const changed = computed(() => changedRoots(baseline.value, draft.value).filter((k) => keys().includes(k)))
   // The days, the switch and the name of a task sheet as the form loaded them or last handed them in. Typed over, they
   // are input like a changed field: the one flag below decides the local copy and every "leave without saving?" (N4).
-  const extrasNow = () => stableJson([o.day?.value ?? '', o.until?.value ?? '', o.yearly?.value ?? false, o.name?.value ?? ''])
+  /** The names typed in the other languages, without empty ones (an empty line is no name). */
+  const typedNames = () => Object.fromEntries(Object.entries(o.names?.value ?? {}).filter(([, v]) => v.trim() !== ''))
+  const extrasNow = () => stableJson([o.day?.value ?? '', o.until?.value ?? '', o.yearly?.value ?? false, o.name?.value ?? '', typedNames()])
   const extrasAtStart = ref(extrasNow())
   const settleExtras = () => { extrasAtStart.value = extrasNow() }
   const extrasTyped = computed(() => extrasNow() !== extrasAtStart.value)
@@ -600,7 +605,7 @@ export function useEntryForm(o: EntryFormOptions) {
     const own = keys().filter((k) => Object.hasOwn(record.fields, k))
     if (own.some((k) => !same(draft.value[k], record.fields[k]))) return record
     // Days, the switch or a name the form does not hold yet are input too (N4).
-    const extras = [[o.day, record.from], [o.until, record.until], [o.yearly, record.yearly], [o.name, record.name]] as const
+    const extras = [[o.day, record.from], [o.until, record.until], [o.yearly, record.yearly], [o.name, record.name], [o.names, record.names]] as const
     if (extras.some(([field, kept]) => field && kept !== undefined && !same(field.value, kept))) return record
     // Nothing new in it (saved meanwhile): drop it, unless it holds fields this form does not show.
     if (own.length === Object.keys(record.fields).length) clearLocalDraft(key)
@@ -620,14 +625,15 @@ export function useEntryForm(o: EntryFormOptions) {
     const from = o.day?.value
     const until = o.until?.value
     const name = o.name?.value
+    const names = typedNames()
     writeLocalDraft(key, {
       v: 1, savedAt: Date.now(), baseRev: baseRev.value, locale: o.locale(), fields, brick: o.brickKey(), ...(title ? { title } : {}), ...(base ? { base } : {}),
-      ...(from ? { from } : {}), ...(until ? { until } : {}), ...(o.yearly?.value ? { yearly: true as const } : {}), ...(name ? { name } : {}),
+      ...(from ? { from } : {}), ...(until ? { until } : {}), ...(o.yearly?.value ? { yearly: true as const } : {}), ...(name ? { name } : {}), ...(Object.keys(names).length ? { names } : {}),
       ...(o.draft ? { online: !o.draft() } : {}),
     })
   }
   // Typed back to what was there: the next write removes the copy (a save removes it at once, in write()).
-  const localWriter = useLocalDraftWriter(() => [draft.value, o.day?.value, o.until?.value, o.yearly?.value, o.name?.value], keepLocal)
+  const localWriter = useLocalDraftWriter(() => [draft.value, o.day?.value, o.until?.value, o.yearly?.value, o.name?.value, o.names?.value], keepLocal)
 
   function forgetLocal() {
     localWriter.cancel()
@@ -664,6 +670,7 @@ export function useEntryForm(o: EntryFormOptions) {
     if (o.until && record.until) o.until.value = record.until
     if (o.yearly && record.yearly) o.yearly.value = true
     if (o.name && record.name) o.name.value = record.name
+    if (o.names && record.names) o.names.value = { ...record.names }
     waiting.value = false
     if (!entry) return
     const clash = own.filter((k) => (entry.fieldRevs[k] ?? 0) > copyBase && !same(entry.data[k], next[k]))

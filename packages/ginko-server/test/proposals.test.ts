@@ -672,7 +672,7 @@ describe('the agent door', () => {
   it('the owner approves a proposal of their own agent ("show me first")', async () => {
     const s = await approvalSetup()
     const key = await s.as.owner.mutation(api.agent.createKey, { site: 'restaurant', label: 'Claude Code' })
-    expect(await call(s, key.key, 'task_notices_soldOut', { publish: true })).toEqual({ text: PROPOSED, isError: false })
+    expect(await call(s, key.key, 'task_notices_soldOut', { publish: true })).toEqual({ text: expect.stringMatching(/^Proposed, waiting for approval\. To take it back: ginko_undo with proposal /), isError: false })
     const [proposal] = await s.rows('proposals')
     expect(proposal).toMatchObject({ via: 'agent', agentKey: key.id, author: 'u-wirtin', status: 'open' })
     expect(await approveSeen(s, proposal!._id)).toMatchObject({ status: 'applied' })

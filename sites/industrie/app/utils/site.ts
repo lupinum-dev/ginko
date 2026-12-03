@@ -124,8 +124,11 @@ export function timesOf(day: DayHours | undefined, and: string): string {
 
 export type TodayState =
   | { kind: 'open'; times: string }
-  /** `field` is the bundle path of the reason, for its language: an exception's reason, or '' (a change's name, or none). */
-  | { kind: 'closed'; reason?: string; field: string }
+  /**
+   * `field` is the bundle path of the reason, for its language: an exception's reason, or '' (a change's name, or none).
+   * `lang`: a change's name shown in the main language, its tag.
+   */
+  | { kind: 'closed'; reason?: string; field: string; lang?: string }
   | { kind: 'weekend' }
 
 /** The hours brick as a page gets it: today's values, and the dated changes of `closed` (`timeline.public`). */
@@ -138,7 +141,7 @@ export type HoursItem = Parameters<typeof valuesOn>[0] & { data: { week: WeekHou
  */
 export function todayState(item: HoursItem, today: string, and: string): TodayState {
   const { data, by } = valuesOn(item, today)
-  if (data.closed === true) return { kind: 'closed', reason: by.closed?.name, field: '' }
+  if (data.closed === true) return { kind: 'closed', reason: by.closed?.name, field: '', ...(by.closed?.lang ? { lang: by.closed.lang.name } : {}) }
   const exception = data.exceptions.find((e) => e.closed && e.when.from <= today && today <= e.when.to)
   if (exception) return { kind: 'closed', reason: exception.reason, field: `exceptions.${exception._id}.reason` }
   const key = weekdayOf(today)

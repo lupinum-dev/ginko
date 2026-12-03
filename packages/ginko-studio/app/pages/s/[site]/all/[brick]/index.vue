@@ -107,7 +107,7 @@ const views = computed(() => {
     const st = rowStatus(row)
     if (!st) continue
     const endedOn = st.now === 'ended' && !overOnly ? shownUntil(b, row.dates, site.week) : undefined
-    out.set(row._id, rowView(st, { approver: s.isManager.value, timeZone: site.timeZone, today: s.today.value, repeats: !!repeats.value, canEdit, ...(endedOn ? { endedOn } : {}) }, words))
+    out.set(row._id, rowView(st, { approver: s.isManager.value, timeZone: site.timeZone, today: s.today.value, main: site.locales[0]!, repeats: !!repeats.value, canEdit, ...(endedOn ? { endedOn } : {}) }, words))
   }
   return out
 })

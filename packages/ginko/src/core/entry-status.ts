@@ -1,7 +1,7 @@
 // One status for an entry (design V2 5.13 part 1): what visitors see now, and what waits. Every reader (the platform's
 // lists and editor, the Studio, later Changes, the agent door and `ginko diff`) asks this function, so they cannot
 // disagree. It returns data; the reader words it in its own language.
-import { occurrence } from './changes.ts'
+import { occurrence, type ChangeName } from './changes.ts'
 import { shownOn, shownUntil } from './resolve.ts'
 import type { Brick, Json } from './types.ts'
 import type { SiteWeek } from './time.ts'
@@ -29,7 +29,7 @@ export type Waiting =
   | { kind: 'planned'; at: Time; by?: string }
   | { kind: 'stopped'; at: Time; by?: string; reason: StopReason; change?: { from: Day; fields: string[] } }
   | { kind: 'unpublished'; by?: string; since: Time }
-  | { kind: 'change'; from: Day; until?: Day; yearly?: true; name?: string; fields: string[]; by?: string }
+  | { kind: 'change'; from: Day; until?: Day; yearly?: true; name?: ChangeName; fields: string[]; by?: string }
   | { kind: 'request'; id?: string; op: RequestOp; by?: string; at?: Time; from?: Day; mine?: true; decide?: true }
   | { kind: 'ends'; on: Day }
 
@@ -52,7 +52,7 @@ export interface StatusInput {
   /** Saved changes of an online entry that are not on the website yet. */
   unpublished?: { by?: string; since: Time }
   /** The entry's dated changes still to come (D117), waiting or stopped on their day (`stopped`, D103 reasons). */
-  changes?: readonly { from: Day; until?: Day; yearly?: true; name?: string; fields: string[]; by?: string; stopped?: { at: Time; reason: StopReason } }[]
+  changes?: readonly { from: Day; until?: Day; yearly?: true; name?: ChangeName; fields: string[]; by?: string; stopped?: { at: Time; reason: StopReason } }[]
   /**
    * The entry's requests that wait (the open ones). `id`, `by`, `at` (when it was asked) and `from` only when the reader
    * may know who asked; `mine` when the reader asked; `decide` when the reader is the one who says yes to it (an approver,

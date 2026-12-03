@@ -1649,7 +1649,7 @@ describe('"Gilt ab" and "Gilt bis" of a task with an end (slice 3)', () => {
     expect(footer(wrapper)).toEqual(['Für heute veröffentlichen', 'Abbrechen'])
     await press(wrapper, 'Für heute veröffentlichen')
     await flushPromises()
-    expect(sent().map((s) => [s.fields, s.from, s.until, (s as { name?: string }).name])).toEqual([[{}, inDays(0), inDays(0), 'Krankheit']])
+    expect(sent().map((s) => [s.fields, s.from, s.until, (s as { name?: unknown }).name])).toEqual([[{}, inDays(0), inDays(0), { de: 'Krankheit' }]])
     wrapper.unmount()
   })
 
@@ -1718,7 +1718,7 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
   const short = (day: string) => fmt(day, { day: 'numeric', month: 'short' })
   const value = (wrapper: Wrapper, id: string) => (wrapper.get(id).element as HTMLInputElement).value
   const checked = (wrapper: Wrapper) => wrapper.get('#sheet-yearly').attributes('aria-checked')
-  type Sent = { fields: Record<string, unknown>; from?: string; until?: string; yearly?: true; name?: string; change?: string }
+  type Sent = { fields: Record<string, unknown>; from?: string; until?: string; yearly?: true; name?: string | Record<string, string>; change?: string }
   const sent = (): Sent[] => ops.saveEntry.mock.calls.map((c) => (c as unknown as [Sent])[0])
   const ready = async (wrapper: Wrapper, price = '9,90') => {
     answer({ data: {} })
@@ -1791,7 +1791,7 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     await wrapper.get('#sheet-until').setValue(until)
     await press(wrapper, footer(wrapper)[0]!)
     await flushPromises()
-    expect(sent().map((s) => [s.from, s.until, s.yearly, s.name])).toEqual([[from, until, true, 'Sommer']])
+    expect(sent().map((s) => [s.from, s.until, s.yearly, s.name])).toEqual([[from, until, true, { de: 'Sommer' }]])
     wrapper.unmount()
   })
 
@@ -1930,7 +1930,7 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     await wrapper.get('#sheet-until').setValue(inDays(30))
     await press(wrapper, footer(wrapper)[0]!)
     await flushPromises()
-    expect(sent().map((s) => [s.from, s.until, s.yearly, s.name, s.change])).toEqual([[inDays(-5), inDays(30), true, 'Sommer', 'd2']])
+    expect(sent().map((s) => [s.from, s.until, s.yearly, s.name, s.change])).toEqual([[inDays(-5), inDays(30), true, { de: 'Sommer' }, 'd2']])
     wrapper.unmount()
   })
 
@@ -1977,7 +1977,7 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     await press(wrapper, footer(wrapper)[0]!)
     await flushPromises()
     expect([wrapper.text().includes(catalog.dated.nothingChanged), sent().map((s) => [s.fields, s.from, s.until, s.yearly, s.name])])
-      .toEqual([false, [[{}, inDays(10), inDays(40), true, 'Sommer']]])
+      .toEqual([false, [[{}, inDays(10), inDays(40), true, { de: 'Sommer' }]]])
     wrapper.unmount()
   })
 
@@ -2100,7 +2100,7 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     expect(wrapper.find('#sheet-starts-on-status').exists()).toBe(false)
     await press(wrapper, footer(wrapper)[0]!)
     await flushPromises()
-    expect(sent().map((s) => [s.from, s.until, s.yearly, s.name, s.change])).toEqual([[inDays(10), inDays(40), true, 'Sommer', 'd1']])
+    expect(sent().map((s) => [s.from, s.until, s.yearly, s.name, s.change])).toEqual([[inDays(10), inDays(40), true, { de: 'Sommer' }, 'd1']])
     wrapper.unmount()
   })
 
@@ -2115,6 +2115,76 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     await ready(wrapper, '12,90')
     expect(wrapper.get('[data-test="dated-overlap"]').text()).toBe(`Von ${short(inDays(5))} bis ${short(inDays(10))} gelten beide. Die Website zeigt die Änderung ab ${short(inDays(5)).replace(/\.?$/, '.')}`)
     wrapper.unmount()
+  })
+
+  describe('the name in the other languages', () => {
+    const three = serializeSchema(defineSite({
+      site: 'cafe', name: 'Café', url: 'https://cafe.test', timeZone: 'Europe/Vienna', locales: ['de', 'en', 'fr'], currency: 'EUR',
+      pages: { home: { de: '/', en: '/en', fr: '/fr' } },
+      bricks: { items: collection({ label: 'Karte', max: 50, order: 'manual', listing: { title: 'title' }, timeline: { public: ['price'] }, fields: { title: f.text('Titel', { translate: false }), price: f.money('Preis') }, tasks: [{ id: 'season', label: 'Saison', kind: 'edit', fields: ['price'], pick: true, when: { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' } }] }) },
+    }))
+    const mountThree = () => mount(TaskSheet, {
+      props: { site: 'cafe', brickKey: 'items', brick: three.bricks.items!, task: three.bricks.items!.tasks![0]!, main: 'de', locales: ['de', 'en', 'fr'], schema: three, entry: stored as never },
+      global: { stubs: { GinkoField: FieldStub } },
+      attachTo: document.body,
+    })
+    const lines = (wrapper: Wrapper) => [...wrapper.element.querySelectorAll('input[id^="sheet-name"]')].map((e) => [e.id, document.querySelector(`label[for="${e.id}"]`)?.textContent?.trim()])
+
+    // Wrong behaviour caught: the lines show before there is a name to fall back to, in another order or with the hint
+    // under each line; a typed name is not sent, an empty line is sent; emptying the main name loses what the other lines
+    // hold, or a save without a main name sends them.
+    test('one line per further language once the main name holds text; the save sends the typed names as one map', async () => {
+      const wrapper = mountThree()
+      await ready(wrapper)
+      await wrapper.get('#sheet-starts-on').setValue(inDays(10))
+      await wrapper.get('#sheet-until').setValue(inDays(40))
+      expect(lines(wrapper)).toEqual([['sheet-name', 'Name (optional)']])
+      await wrapper.get('#sheet-name').setValue('Sommer')
+      expect(lines(wrapper)).toEqual([['sheet-name', 'Name (optional)'], ['sheet-name-en', 'Name auf Englisch (optional)'], ['sheet-name-fr', 'Name auf Französisch (optional)']])
+      const hint = 'Leer: Die Website zeigt dort „Sommer“.'
+      const hinted = (id: string) => (document.getElementById(id)?.getAttribute('aria-describedby') ?? '').split(' ').some((d) => document.getElementById(d)?.textContent?.includes(hint))
+      expect([wrapper.text().split(hint).length - 1, hinted('sheet-name-en'), hinted('sheet-name-fr')]).toEqual([1, false, true])
+      await wrapper.get('#sheet-name-en').setValue(' Summer ')
+      await press(wrapper, footer(wrapper)[0]!)
+      await flushPromises()
+      expect(sent().map((s) => s.name)).toEqual([{ de: 'Sommer', en: 'Summer' }])
+      wrapper.unmount()
+
+      const emptied = mountThree()
+      await ready(emptied)
+      await emptied.get('#sheet-starts-on').setValue(inDays(10))
+      await emptied.get('#sheet-until').setValue(inDays(40))
+      await emptied.get('#sheet-name').setValue('Sommer')
+      await emptied.get('#sheet-name-en').setValue('Summer')
+      await emptied.get('#sheet-name').setValue('')
+      expect(lines(emptied)).toEqual([['sheet-name', 'Name (optional)']])
+      // Select all and retype: the hidden lines kept their text.
+      await emptied.get('#sheet-name').setValue('Herbst')
+      expect([value(emptied, '#sheet-name-en'), value(emptied, '#sheet-name-fr')]).toEqual(['Summer', ''])
+      await emptied.get('#sheet-name').setValue('')
+      await press(emptied, footer(emptied)[0]!)
+      await flushPromises()
+      expect(sent().map((s) => s.name)).toEqual([{ de: 'Sommer', en: 'Summer' }, undefined])
+      emptied.unmount()
+    })
+
+    // Wrong behaviour caught: "Bearbeiten" shows empty lines for stored names, so they look missing; or a line the person
+    // empties is kept, because the save sent only the main name.
+    test('"Bearbeiten" fills the lines from the stored names; an emptied line is left out of the map', async () => {
+      datedRows.value = [row({ name: 'Sommer', names: { de: 'Sommer', en: 'Summer', fr: 'Été' } })]
+      const wrapper = mountThree()
+      answer({ data: {} })
+      await flushPromises()
+      await wrapper.findAll('button').find((b) => b.text() === 'Bearbeiten')!.trigger('click')
+      await flushPromises()
+      expect([value(wrapper, '#sheet-name'), value(wrapper, '#sheet-name-en'), value(wrapper, '#sheet-name-fr')]).toEqual(['Sommer', 'Summer', 'Été'])
+      await wrapper.get('#sheet-name-fr').setValue('')
+      await wrapper.get('input[name="price"]').setValue('9,50')
+      await press(wrapper, footer(wrapper)[0]!)
+      await flushPromises()
+      expect(sent().map((s) => [s.name, s.change])).toEqual([[{ de: 'Sommer', en: 'Summer' }, 'd1']])
+      wrapper.unmount()
+    })
   })
 
   // Row "second language shown". Wrong behaviour caught: the switch or the name shows in the English view (where they are
@@ -2139,7 +2209,7 @@ describe('"Jedes Jahr wiederholen" and "Name" of a task that asks for them (slic
     expect([wrapper.find('#sheet-yearly').exists(), wrapper.find('#sheet-name').exists()]).toEqual([false, false])
     await press(wrapper, footer(wrapper)[0]!)
     await flushPromises()
-    expect(sent().map((s) => [s.from, s.until, s.yearly, s.name])).toEqual([[inDays(10), inDays(60), true, 'Sommer']])
+    expect(sent().map((s) => [s.from, s.until, s.yearly, s.name])).toEqual([[inDays(10), inDays(60), true, { de: 'Sommer' }]])
     wrapper.unmount()
   })
 

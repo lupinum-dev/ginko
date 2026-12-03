@@ -103,6 +103,17 @@ describe('the one form of a new file', () => {
     expect(await write(e, 'en')).toBe('---\nteaser: Old\nsteps:\n  - {}\n  - label: Two\nhero:\n  alt: Picture\n$outdated: [teaser, steps.1.label]\n---\n')
   })
 
+  // Wrong behaviour caught: a name per language is written as a map into the main file (which the reader refuses), or the
+  // English name is lost on a pull, or it lands on the wrong change (rows go by position).
+  it('writes a change\'s main name into the main file and its other names by position into the translation file', async () => {
+    const changes = [
+      { from: '2026-12-01', until: '2026-12-01', name: 'Ruhetag', set: { open: false } },
+      { from: '2026-12-24', until: '2026-12-26', name: { de: 'Feiertage', en: 'Holidays' }, set: { open: false } },
+    ]
+    expect(await write(entry({ size: 3 }, { changes }))).toContain('    name: Feiertage\n')
+    expect(await write(entry({ size: 3 }, { changes }), 'en')).toBe('---\n$changes:\n  - {}\n  - name: Holidays\n---\n')
+  })
+
   it('writes the body after one blank line, and no front matter lines when there are no keys', async () => {
     expect(await write(entry({ body: { de: 'Hallo.\n' } }))).toBe('---\ntitle: Ding\ndiet: [vegan]\n---\n\nHallo.\n')
     expect(await write(entry({ body: { de: 'Hallo.\n', en: 'Hello.\n' } }), 'en')).toBe('Hello.\n')

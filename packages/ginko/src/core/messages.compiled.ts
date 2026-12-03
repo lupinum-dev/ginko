@@ -530,6 +530,7 @@ export const compiled: Record<string, MessageTree> = {
    "changeYearly": "„yearly“ hat nur den Wert true und braucht ein Ende (until).",
    "changeName": "Der Name einer Änderung hat 1 bis 60 Zeichen und braucht ein Ende (until).",
    "changeNameControl": "Der Name enthält Zeichen, die nicht erlaubt sind (Steuerzeichen).",
+   "changeNameMain": "Namen pro Sprache brauchen einen Namen in der Hauptsprache und nur Sprachen der Website.",
    "changeYearlyLong": [
     "Eine Änderung, die jedes Jahr wiederkommt, dauert weniger als ein Jahr: „until“ (",
     [
@@ -1247,12 +1248,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "path"
     ],
-    "“ antwortet für Websites, die vor der Umbenennung gebaut wurden, noch mit dem Wert von „",
+    "“ war vor einer Umbenennung der Name von „",
     [
      "a",
      "to"
     ],
-    "“. Der Name ist ab ",
+    "“, und Websites, die davor gebaut wurden, lesen diesen Namen noch. Der Name ist ab ",
     [
      "a",
      "until"
@@ -2417,6 +2418,7 @@ export const compiled: Record<string, MessageTree> = {
    "changeYearly": "“yearly” takes only true and needs an end (until).",
    "changeName": "The name of a change has 1 to 60 characters and needs an end (until).",
    "changeNameControl": "The name contains characters that are not allowed (control characters).",
+   "changeNameMain": "Names per language need a name in the main language, and only languages of the site.",
    "changeYearlyLong": [
     "A change that comes back every year lasts less than a year: “until” (",
     [
@@ -3134,12 +3136,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "path"
     ],
-    "” is still answered with the value of “",
+    "” was the name of “",
     [
      "a",
      "to"
     ],
-    "” for websites built before the rename. The name is free again on ",
+    "” before a rename, and websites built before it still read that name. The name is free again on ",
     [
      "a",
      "until"
@@ -4304,6 +4306,7 @@ export const compiled: Record<string, MessageTree> = {
    "changeYearly": "«yearly» solo admite true y necesita un final (until).",
    "changeName": "El nombre de un cambio tiene de 1 a 60 caracteres y necesita un final (until).",
    "changeNameControl": "El nombre contiene caracteres que no están permitidos (caracteres de control).",
+   "changeNameMain": "Los nombres por idioma necesitan un nombre en el idioma principal y solo idiomas del sitio.",
    "changeYearlyLong": [
     "Un cambio que vuelve cada año dura menos de un año: «until» (",
     [
@@ -5023,12 +5026,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "path"
     ],
-    "” aún responde con el valor de “",
+    "” era el nombre de “",
     [
      "a",
      "to"
     ],
-    "” para los sitios construidos antes del cambio de nombre. El nombre vuelve a estar libre el ",
+    "” antes de un cambio de nombre, y los sitios web construidos antes todavía leen ese nombre. El nombre vuelve a estar libre el ",
     [
      "a",
      "until"
@@ -6193,6 +6196,7 @@ export const compiled: Record<string, MessageTree> = {
    "changeYearly": "« yearly » ne prend que true et a besoin d’une fin (until).",
    "changeName": "Le nom d’une modification a de 1 à 60 caractères et a besoin d’une fin (until).",
    "changeNameControl": "Le nom contient des caractères qui ne sont pas autorisés (caractères de contrôle).",
+   "changeNameMain": "Les noms par langue ont besoin d’un nom dans la langue principale, et seulement de langues du site.",
    "changeYearlyLong": [
     "Une modification qui revient chaque année dure moins d’un an : « until » (",
     [
@@ -6911,12 +6915,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "path"
     ],
-    " » répond encore avec la valeur de « ",
+    " » était le nom de « ",
     [
      "a",
      "to"
     ],
-    " » pour les sites construits avant le changement de nom. Le nom est de nouveau libre le ",
+    " » avant un changement de nom, et les sites web construits avant lisent encore ce nom. Le nom est de nouveau libre le ",
     [
      "a",
      "until"
@@ -8081,6 +8085,7 @@ export const compiled: Record<string, MessageTree> = {
    "changeYearly": "«yearly» accetta solo true e richiede una fine (until).",
    "changeName": "Il nome di una modifica ha da 1 a 60 caratteri e richiede una fine (until).",
    "changeNameControl": "Il nome contiene caratteri non consentiti (caratteri di controllo).",
+   "changeNameMain": "I nomi per lingua richiedono un nome nella lingua principale e solo lingue del sito.",
    "changeYearlyLong": [
     "Una modifica che torna ogni anno dura meno di un anno: «until» (",
     [
@@ -8800,12 +8805,12 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "path"
     ],
-    "” risponde ancora con il valore di “",
+    "” era il nome di “",
     [
      "a",
      "to"
     ],
-    "” per i siti costruiti prima del cambio di nome. Il nome torna libero il ",
+    "” prima di un cambio di nome, e i siti web costruiti prima leggono ancora quel nome. Il nome torna libero il ",
     [
      "a",
      "until"
@@ -10038,6 +10043,7 @@ export const compiled: Record<string, MessageTree> = {
    "changeYearly": "«yearly» يقبل القيمة true فقط ويحتاج إلى نهاية (until).",
    "changeName": "اسم التغيير من 1 إلى 60 حرفًا ويحتاج إلى نهاية (until).",
    "changeNameControl": "يحتوي الاسم على أحرف غير مسموح بها (أحرف تحكّم).",
+   "changeNameMain": "تحتاج الأسماء لكل لغة إلى اسم باللغة الرئيسية، وإلى لغات الموقع فقط.",
    "changeYearlyLong": [
     "التغيير الذي يتكرر كل عام يستمر أقل من عام: «until» (",
     [
@@ -10869,17 +10875,17 @@ export const compiled: Record<string, MessageTree> = {
     "» لم يعد في migrations/. لقد طبّقته المنصة بالفعل."
    ],
    "oldNameStillAnswered": [
-    "لا يزال «",
+    "كان «",
     [
      "a",
      "path"
     ],
-    "» يُجيب بقيمة «",
+    "» اسم «",
     [
      "a",
      "to"
     ],
-    "» للمواقع التي بُنيت قبل إعادة التسمية. يصبح الاسم متاحًا مجددًا في ",
+    "» قبل إعادة تسمية، ولا تزال المواقع التي بُنيت قبلها تقرأ هذا الاسم. يصبح الاسم متاحًا مجددًا في ",
     [
      "a",
      "until"

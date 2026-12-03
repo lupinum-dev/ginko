@@ -5,7 +5,7 @@
 // the call as they are. Every write goes through the Studio's own paths (create, save, changeSlug, remove, dated save
 // and cancel), so validation, history, file refs and prints stay in one place.
 import type { CollectionBrick, Fields, Json } from '@lupinum/ginko'
-import { isEntryName, remapEntryRefs, sha256, SLUG_PATTERN, slugKeyOf, type Schema } from '@lupinum/ginko/internal'
+import { isEntryName, remapEntryRefs, sha256, SLUG_PATTERN, slugKeyOf, stableJson, storedName, type Schema } from '@lupinum/ginko/internal'
 import { v, type Infer } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server'
@@ -20,6 +20,8 @@ import { saveAs } from './lib/entries/save'
 import { createAs, removeAs, renumber } from './lib/entries/structure'
 import { msg, recorded } from './lib/history'
 import { countersOf, writeCounters } from './lib/lifecycle'
+import { changeName } from './lib/input'
+import { t } from './lib/i18n'
 import { pendingOf } from './lib/pending'
 import { OPEN_MAX } from './lib/policy'
 
@@ -30,7 +32,7 @@ const change = v.object({
   from: v.string(),
   until: v.optional(v.string()),
   yearly: v.optional(v.literal(true)),
-  name: v.optional(v.string()),
+  name: v.optional(changeName),
   set: v.record(v.string(), v.any()),
 })
 
@@ -68,6 +70,9 @@ export type PushResult =
   | { status: 'proposed'; id: Id<'entries'>; rev: number; proposals: number }
   | { status: 'refused'; reason: Refusal }
 
+/** The refusal of a key made by an operator (`release:bootstrapKey`): it belongs to no person, so it cannot write. */
+const NO_PERSON = t('en', 'errors.pushKeyNoPerson')
+
 /**
  * The person a push key acts for: who made the key, with the role they hold now. A push writes live content, which
  * only an owner or an admin may; a key made by an operator (`bootstrap`) has no person and cannot push.
@@ -76,6 +81,7 @@ async function keyActor(ctx: QueryCtx, keyId: Id<'pushKeys'>): Promise<Actor | s
   const key = await ctx.db.get(keyId)
   const site = key && await ctx.db.get(key.site)
   if (!key || !site) return 'The key is missing or invalid.'
+  if (key.createdBy === 'bootstrap') return NO_PERSON
   const actor = await memberOf(ctx, site, { id: key.createdBy })
   if (!actor || actor.role === 'staff') return 'This key was made by someone who is no longer an owner or admin of the site. A push writes content directly, so an owner or admin makes a new key on the Team page.'
   return actor
@@ -231,7 +237,9 @@ async function place(ctx: MutationCtx, actor: Actor, entry: Doc<'entries'>, bric
 
 /** Makes the entry's coming dated changes exactly `wanted`: one that is gone is cancelled, a new one is saved. */
 async function setChanges(ctx: MutationCtx, actor: Actor, entryId: Id<'entries'>, wanted: Infer<typeof change>[], opId: string) {
-  const key = (c: Infer<typeof change>) => JSON.stringify([c.from, c.until ?? null, c.yearly ?? false, c.name ?? null, Object.entries(c.set).sort(([a], [b]) => a.localeCompare(b))])
+  // A name compares in its stored form (`storedName`, keys in order): a map of the files with only the main name is that name.
+  const main = (actor.site.schema as Schema).locales[0]!
+  const key = (c: Infer<typeof change>) => JSON.stringify([c.from, c.until ?? null, c.yearly ?? false, c.name === undefined ? null : stableJson(storedName(c.name, main)), Object.entries(c.set).sort(([a], [b]) => a.localeCompare(b))])
   const rows = (await datedOf(ctx, entryId)).filter((row) => !row.stopped)
   const now = new Map(rows.map((row, i) => [key(asChanges([row])[0]!), { row, i }]))
   const keep = new Set(wanted.map(key))
@@ -263,7 +271,7 @@ export const entry = internalMutation({
   args: { key: v.id('pushKeys'), opId: v.string(), item: pushItem },
   handler: async (ctx, { key, opId, item }): Promise<PushResult> => {
     const person = await keyActor(ctx, key)
-    if (typeof person === 'string') fail('FORBIDDEN', 'errors.noAccess')
+    if (typeof person === 'string') fail('FORBIDDEN', person === NO_PERSON ? 'errors.pushKeyNoPerson' : 'errors.noAccess')
     const actor = person
     const schema = actor.site.schema as Schema
     const brick = schema.bricks[item.brick]
@@ -349,7 +357,7 @@ export const focus = internalMutation({
   args: { key: v.id('pushKeys'), upload: v.string(), focus: v.union(v.object({ x: v.number(), y: v.number() }), v.null()) },
   handler: async (ctx, args): Promise<null> => {
     const actor = await keyActor(ctx, args.key)
-    if (typeof actor === 'string') fail('FORBIDDEN', 'errors.noAccess')
+    if (typeof actor === 'string') fail('FORBIDDEN', actor === NO_PERSON ? 'errors.pushKeyNoPerson' : 'errors.noAccess')
     return setFocusAs(ctx, actor, args.upload, args.focus)
   },
 })

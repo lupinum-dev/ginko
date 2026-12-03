@@ -52,4 +52,12 @@ describe('pageEntry', () => {
     const entry = pageSingle({ kind: 'single', data: { lead: '', contact: 'people/ben' }, fallback: ['lead'] } as never, 'about', ctx)
     expect(entry).toEqual({ id: 'about', data: { contact: expect.objectContaining({ id: 'people/ben', url: '/team/ben' }) }, lang: { lead: 'de-AT' } })
   })
+
+  // Wrong behaviour caught: a change's name shown in the main language reaches the page without its language tag (the
+  // page cannot mark it), or a name in the page's language is marked as German.
+  it('turns the fallback of a change line into lang, only on the line that has one', () => {
+    const upcoming = [{ from: '2026-12-01', until: '2026-12-24', name: 'Sommer', fallback: ['name'], data: {} }, { from: '2027-01-01', until: '2027-01-06', name: 'Winter break', data: {} }]
+    const entry = pageSingle({ kind: 'single', data: {}, fallback: [], upcoming } as never, 'about', ctx)
+    expect(entry.upcoming).toEqual([{ from: '2026-12-01', until: '2026-12-24', name: 'Sommer', lang: { name: 'de-AT' }, data: {} }, { from: '2027-01-01', until: '2027-01-06', name: 'Winter break', data: {} }])
+  })
 })

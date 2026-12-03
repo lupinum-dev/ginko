@@ -3,7 +3,7 @@
 // same operation again as the author, with the approver named in the change row, so there is one
 // write path. A change that no longer fits (revision moved on) becomes `stale` and writes nothing.
 import type { Json } from '@lupinum/ginko'
-import { isDate, sha256, stableJson, todayIn, type Schema } from '@lupinum/ginko/internal'
+import { isDate, sha256, stableJson, todayIn, type ChangeName, type Schema } from '@lupinum/ginko/internal'
 import { paginationOptsValidator } from 'convex/server'
 import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api'
@@ -24,7 +24,7 @@ import { labeler, namer, type Labeler } from './lib/names'
 import { pendingOf } from './lib/pending'
 import { answerPublishRequests, isApprover, isOwnProposal, markApplied, taskOf } from './lib/policy'
 import type { Shows } from './lib/approved'
-import { dayStart } from './lib/dated'
+import { dayStart, mainName } from './lib/dated'
 import { advance, stepArgs } from './lib/migrations'
 import { cancelWaiting, titleOr } from './datedChanges'
 
@@ -255,10 +255,15 @@ export const withdraw = mutation({
     const { actor, proposal: p } = await actorForProposal(ctx, args.proposal)
     if (p.author !== actor.user.id) fail('FORBIDDEN', 'errors.onlyProposerCanWithdraw')
     if (p.status !== 'open') fail('CHANGED_SINCE', 'errors.proposalNoLongerOpen', undefined, { status: p.status })
-    await ctx.db.patch(p._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
-    return { proposal: p._id, status: 'withdrawn' }
+    return await withdrawAs(ctx, actor, p)
   },
 })
+
+/** Withdraws an open proposal of `actor`: the platform's button and the assistant's ginko_undo take this one path. */
+export async function withdrawAs(ctx: MutationCtx, actor: Actor, p: Doc<'proposals'>): Promise<Json> {
+  await ctx.db.patch(p._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
+  return { proposal: p._id, status: 'withdrawn' }
+}
 
 // ---- Reading ----
 
@@ -407,7 +412,7 @@ export const ownFor = query({
       : entry ? await followUp(ctx, recent, entry) : null
     if (!p) return null
     const names = await labeler(ctx, actor)
-    const sent = p.args as { fields?: Record<string, Json>; from?: string; until?: string; yearly?: true; name?: string }
+    const sent = p.args as { fields?: Record<string, Json>; from?: string; until?: string; yearly?: true; name?: ChangeName }
     return {
       proposal: p._id, status: p.status, task: taskOf(p.args) ?? null, fields: sent.fields ?? {}, createdAt: p.createdAt,
       // What it asks: 'publish' is the request to put a draft online, which is for the draft as it is (F1).
@@ -418,7 +423,9 @@ export const ownFor = query({
       until: sent.until ?? null,
       // Whether it comes back every year, and its name (slice 4).
       yearly: sent.yearly ?? null,
-      name: sent.name ?? null,
+      name: mainName(actor.site.schema as Schema, sent.name) ?? null,
+      // Its names per language, when it sent a map (the sheet's name lines).
+      names: typeof sent.name === 'object' ? sent.name : null,
       // A rejection `followUp` returns fits already.
       fits: p.status !== 'open' || (await staleReason(ctx, p)) === null,
       decidedAt: p.decidedAt ?? null, decidedBy: p.decidedBy ? await names.who(p.decidedBy) : null, reason: p.reason ?? null,

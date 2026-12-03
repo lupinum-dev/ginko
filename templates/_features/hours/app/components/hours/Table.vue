@@ -12,8 +12,6 @@ import { ChevronDown } from '@lucide/vue'
 const props = withDefaults(defineProps<{ level?: 3 | 4 }>(), { level: 3 })
 const { hours, week, today, todayRule, comingWeeks, closures, ctx } = await useHours()
 const { t, format, locale } = useI18n('hours')
-// The name of a closure or a season is written once, in the site's main language.
-const { mainLocale } = useGinkoSite()
 
 // 1 January 2024 was a Monday: the weekday names in the page's language from one reference week.
 const REFERENCE: Record<string, string> = { mo: '2024-01-01', tu: '2024-01-02', we: '2024-01-03', th: '2024-01-04', fr: '2024-01-05', sa: '2024-01-06', su: '2024-01-07' }
@@ -51,7 +49,8 @@ const reasonOf = (closure: (typeof closures.value)[number]) => {
   if ('holiday' in closure) return locale.value === 'de' || locale.value === 'en' ? closure.holiday[locale.value] : t('holiday')
   return closure.reason
 }
-const reasonLang = (closure: (typeof closures.value)[number]) => ('holiday' in closure ? undefined : mainLocale)
+// An owner's closure name carries `lang` only when it is the main language's text (none in this language).
+const reasonLang = (closure: (typeof closures.value)[number]) => ('holiday' in closure ? undefined : closure.lang?.reason)
 </script>
 
 <template>

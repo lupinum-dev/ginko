@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { main } from '../../src/cli/index.ts'
 import { duePlan } from '../../src/cli/migrate.ts'
-import { collection, defineSite, f, migrationDescriptors, serializeSchema } from '../../src/core/index.ts'
+import { collection, defineSite, f, migrationDescriptors, serializeSchema, single } from '../../src/core/index.ts'
 
 // The site file after the change: `headline` became `title` and `cost` became `price`, `note` and the list column `items.extra` are gone, and
 // the brick `promos` is gone. The files below are still in the old form.
@@ -16,6 +16,7 @@ const config = defineSite({
     dishes: collection({ body: 'text', untranslated: 'fallback', listing: { title: 'title' }, label: 'Gerichte', source: 'files', max: 50, order: 'manual',
       fields: { title: f.text('Titel'), slug: f.slug('Adresse', { from: 'title' }), items: f.list('Teile', { itemLabel: 'Teil', max: 5, fields: { label: f.text('Name') } }), price: f.money('Preis', { optional: true }), text: f.markdown('Text') },
     }),
+    info: single({ label: 'Info', source: 'files', fields: { title: f.text('Titel', { optional: true }) } }),
   },
 })
 
@@ -86,8 +87,8 @@ describe('ginko migrate', () => {
     const dry = await migrate(root, '--dry-run')
     expect(dry.lines).toEqual([
       'would remove content/promos/sommer.md (the brick “promos” is removed)',
-      'would rewrite content/dishes/1.suppe.en.md',
-      'would rewrite content/dishes/1.suppe.md',
+      'would rewrite content/dishes/1.suppe.en.md (migrations/2026-12-01-dishes.ts)',
+      'would rewrite content/dishes/1.suppe.md (migrations/2026-12-01-dishes.ts)',
       'Nothing was written (--dry-run).',
     ])
     expect(read(root, 'content/dishes/1.suppe.md')).toBe(SOUP)
@@ -116,6 +117,36 @@ Heiß.
     expect(again.lines).toEqual(['Nothing to change: the files already follow ginko.config.ts and migrations/.'])
   })
 
+  // Wrong behaviour caught: the line of a rewritten file names no migration file, or every file of the run, so the
+  // developer cannot tell which file changed it.
+  it('names on each rewritten file the migration files that changed it', async () => {
+    const root = siteWith({
+      'content/dishes/1.suppe.md': '---\nheadline: Suppe\nnote: alt\n---\n\nHeiß.\n',
+      'content/info.yml': 'title: Linde\nnote: alt\n',
+      'content/info.en.yml': 'note: old\n',
+      'content/dishes/2.salat.md': '---\nheadline: Salat\n---\n\nFrisch.\n',
+    }, {
+      '2026-12-01-title.ts': "export default { rename: { 'dishes.headline': 'title' } }\n",
+      '2026-12-02-note.ts': "export default { remove: ['dishes.note', 'info.note'] }\n",
+    })
+    expect((await migrate(root)).lines).toEqual([
+      'rewrote content/dishes/1.suppe.md (migrations/2026-12-01-title.ts, migrations/2026-12-02-note.ts)',
+      'rewrote content/dishes/2.salat.md (migrations/2026-12-01-title.ts)',
+      'removed content/info.en.yml (nothing left in it; migrations/2026-12-02-note.ts)',
+      'rewrote content/info.yml (migrations/2026-12-02-note.ts)',
+    ])
+  })
+
+  // Wrong behaviour caught: a removal empties a dated change in the main file and the run drops it, but the translation
+  // file keeps its row of names, so every later name moves onto the change before it (rows go by position).
+  it('drops the row of names of a change the main file loses', async () => {
+    const main = '---\nheadline: Suppe\n$changes:\n  - from: 2026-12-24\n    until: 2026-12-24\n    name: Fest\n    set:\n      note: Fest\n  - from: 2026-12-27\n    until: 2026-12-31\n    name: Ferien\n    set:\n      cost: 9\n---\n\nHeiß.\n'
+    const en = '---\nheadline: Soup\n$changes:\n  - name: Party\n  - name: Holidays\n---\n'
+    const root = siteWith({ 'content/dishes/1.suppe.md': main, 'content/dishes/1.suppe.en.md': en })
+    expect((await migrate(root)).code).toBe(0)
+    expect(read(root, 'content/dishes/1.suppe.en.md')).toBe('---\ntitle: Soup\n$changes:\n  - name: Holidays\n---\n')
+  })
+
   // Wrong behaviour caught: a file the run cannot change stopped the others, or was half changed, or the exit was 0.
   it.each([
     ['a CSV file', 'content/dishes/mehr.csv', 'slug,headline\nbrot,Brot\n', 'content/dishes/mehr.csv: change this file by hand: ginko migrate does not write CSV files (remove note, remove items.extra, rename headline to title, rename cost to price).', 'byHand'],
@@ -134,7 +165,7 @@ Heiß.
   // line stays once every file holds a value.
   it('names a fill it does not run while an entry of the files brick has no value, and not once every entry has one', async () => {
     const fill = { ...MIGRATIONS, '2026-12-02-price.ts': "export default { fill: { 'dishes.price': () => 5 } }\n" }
-    const line = 'migrations/2026-12-02-price: fill for “dishes.price” is not run for a brick in files. Write the values by hand.'
+    const line = 'migrations/2026-12-02-price.ts: fill for “dishes.price” is not run for a brick in files. Write the values by hand.'
     const root = siteWith(FILES, fill)
     const run = await migrate(root)
     expect([run.code, run.lines.filter((l) => l.startsWith('migrations/'))]).toEqual([0, [line]])

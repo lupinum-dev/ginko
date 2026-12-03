@@ -1,7 +1,7 @@
 // The status the agent door gives an entry (`ginko_read`, `ginko_search`): the core's own (`statusOfRow`, D113), the
 // same as the Studio's list, so the door and the Studio cannot disagree. Only the words for the model are the door's:
 // times as ISO text, and no person ids.
-import type { EntryStatus, Schema, Waiting } from '@lupinum/ginko/internal'
+import type { ChangeName, EntryStatus, Schema, Waiting } from '@lupinum/ginko/internal'
 import { todayIn } from '@lupinum/ginko/internal'
 import type { Doc } from '../_generated/dataModel'
 import type { QueryCtx } from '../_generated/server'
@@ -13,7 +13,7 @@ import { pendingBySite } from './pending'
 /** One waiting thing as the door says it: the core's kind with its days or time, no person. */
 export type DoorWaiting =
   | { kind: 'planned' | 'stopped' | 'unpublished'; at: string }
-  | { kind: 'change'; from: string; until?: string; yearly?: true; name?: string; fields: string[] }
+  | { kind: 'change'; from: string; until?: string; yearly?: true; name?: ChangeName; fields: string[] }
   | { kind: 'request'; op: string; from?: string }
   | { kind: 'ends'; on: string }
 

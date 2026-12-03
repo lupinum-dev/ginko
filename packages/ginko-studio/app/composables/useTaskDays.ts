@@ -4,7 +4,7 @@
 // with a day. The day inputs themselves are the sheet's (the form keeps them in its local copy with the input).
 import { api } from '#convex/api'
 import type { Brick, Locale } from '@lupinum/ginko'
-import { NAME_MAX, nameProblem, readValue, stableJson, taskShape, todayIn, type Schema } from '@lupinum/ginko/internal'
+import { NAME_MAX, nameProblem, readValue, stableJson, taskShape, todayIn, type ChangeName, type Schema } from '@lupinum/ginko/internal'
 import type { ComputedRef, Ref } from 'vue'
 import type { Entry } from './useSiteData'
 import type { DatedExtra, useEntryForm } from './useEntryForm'
@@ -32,7 +32,7 @@ export interface TaskDaysOptions {
   today: Ref<string>
   form: ReturnType<typeof useEntryForm>
   /** The sheet's day inputs, which its form keeps in the local copy. */
-  inputs: { startsOn: Ref<string>; startsOnBad: Ref<boolean>; untilOn: Ref<string>; untilBad: Ref<boolean>; yearly: Ref<boolean>; changeName: Ref<string> }
+  inputs: { startsOn: Ref<string>; startsOnBad: Ref<boolean>; untilOn: Ref<string>; untilBad: Ref<boolean>; yearly: Ref<boolean>; changeName: Ref<string>; otherNames: Ref<Record<string, string>> }
   words: Words
   switchLanguage: (next: Locale) => Promise<void>
   beforeSend: () => void
@@ -41,7 +41,7 @@ export interface TaskDaysOptions {
 
 export function useTaskDays(o: TaskDaysOptions) {
   const { props, fields, touched, form, today } = o
-  const { startsOn, startsOnBad, untilOn, untilBad, yearly, changeName } = o.inputs
+  const { startsOn, startsOnBad, untilOn, untilBad, yearly, changeName, otherNames } = o.inputs
   const { t, format } = o.words
 
   // "Gilt ab" (D131): a task that asks for the day, on an online entry. Empty is today: the save goes online as without
@@ -78,6 +78,16 @@ export function useTaskDays(o: TaskDaysOptions) {
   watch([startsOn, untilOn, yearly], () => { untilError.value = '' })
   const nameError = ref('')
   watch(changeName, () => { nameError.value = '' })
+  /** The site's other languages, in the order of `locales`: one name line each under "Name". */
+  const otherLocales = computed(() => props.schema.locales.slice(1))
+  /**
+   * The name lines of the other languages: on a site with more languages, while the main name holds text. Hidden, they
+   * keep their text until the sheet closes (a retyped main name shows them again); a save without a main name sends none.
+   */
+  const showsOtherNames = computed(() => showsNameLine.value && otherLocales.value.length > 0 && changeName.value.trim() !== '')
+  /** The refusal of a name in another language, at its line. */
+  const otherNameError = ref<Record<string, string>>({})
+  watch(otherNames, () => { otherNameError.value = {} }, { deep: true })
   // "Es ist noch nichts geändert" under the day field until the day or a value changes.
   const { unchangedDay } = form
   // By content: a save puts an equal copy into the draft, which is no change.
@@ -123,7 +133,7 @@ export function useTaskDays(o: TaskDaysOptions) {
       const normal = holds && c.normal ? valuesText(touched.value, ours, c.normal as Data, props.main, valueWords.value) : undefined
       text = exceptionText({ ...c, until: c.until, holds }, changes, normal, valueWords.value)
     }
-    return [{ id: c.id, from: c.from, until: c.until, holds, yearly: c.yearly === true, name: c.name, fields: ours, values, text }]
+    return [{ id: c.id, from: c.from, until: c.until, holds, yearly: c.yearly === true, name: c.name, names: c.names, fields: ours, values, text }]
   }))
   type Notice = (typeof waitingNotices.value)[number]
   /** The line under a notice: two offers on the same days, a change that waits for an offer's end (datedLines). */
@@ -144,6 +154,7 @@ export function useTaskDays(o: TaskDaysOptions) {
       untilOn.value = n.until
       yearly.value = n.yearly
       changeName.value = n.name ?? ''
+      otherNames.value = Object.fromEntries(Object.entries(n.names ?? {}).filter(([locale]) => locale !== props.main))
     }
     // Only the fields the form shows take values; the ones the task sets it sends anyway.
     const shownKeys = n.fields.filter((key) => Object.hasOwn(fields.value, key))
@@ -258,16 +269,32 @@ export function useTaskDays(o: TaskDaysOptions) {
     await o.finish(ok)
   }
   /**
-   * The name the save sends, trimmed (empty is no name), or false after showing the platform's refusal of it (core
-   * `nameProblem`) with the focus on the field.
+   * The name the save sends, or false after showing the platform's refusal of it (core `nameProblem`) with the focus on
+   * its line. Every line trimmed, an empty one left out: a map of the main name and the other languages' names, which
+   * replaces the stored name (the platform stores a map of the main name alone as one text); '' is no name.
    */
-  function checkedName(): string | false {
+  function checkedName(): ChangeName | '' | false {
+    const refusal = (problem: NonNullable<ReturnType<typeof nameProblem>>) => (problem === 'control' ? t('dated.nameControl') : t('dated.nameTooLong', { max: NAME_MAX }))
     const name = asksName.value ? changeName.value.trim() : ''
     const nameIs = name ? nameProblem(name) : undefined
-    if (!nameIs) return name
-    nameError.value = nameIs === 'control' ? t('dated.nameControl') : t('dated.nameTooLong', { max: NAME_MAX })
-    void focusDay('sheet-name')
-    return false
+    if (nameIs) {
+      nameError.value = refusal(nameIs)
+      void focusDay('sheet-name')
+      return false
+    }
+    if (!name) return ''
+    const others = otherLocales.value.flatMap((locale) => {
+      const text = (otherNames.value[locale] ?? '').trim()
+      return text ? [[locale, text] as const] : []
+    })
+    for (const [locale, text] of others) {
+      const problem = nameProblem(text)
+      if (!problem) continue
+      otherNameError.value = { [locale]: refusal(problem) }
+      void focusDay(`sheet-name-${locale}`)
+      return false
+    }
+    return { [props.main]: name, ...Object.fromEntries(others) }
   }
   /** Shows why the days of an exception cannot be sent at their field, with the focus there; undefined when they can. */
   function refuseDays() {
@@ -327,7 +354,7 @@ export function useTaskDays(o: TaskDaysOptions) {
   }
 
   return {
-    when, taskEnds, asksYearly, todayOnly, showsDays, showsNameLine, showsDraftButton, isYearly, startsOnError, untilError, nameError, datedSaving,
+    when, taskEnds, asksYearly, todayOnly, showsDays, showsNameLine, showsOtherNames, otherLocales, otherNameError, showsDraftButton, isYearly, startsOnError, untilError, nameError, datedSaving,
     shortDay, onlyFixes, waitingNotices, lineOf, coveredHint, mayEdit, editChange, edited, holdingEdit, exceptionFrom,
     daysLabel, secondChange, unchangedDay, unchangedHere, todayValues, alreadyHolds, saveDays,
   }
