@@ -134,7 +134,14 @@ export function usesOfDeleted(root: string, deleted: readonly string[]): Feature
     const code = text.split('\n').filter((line) => !/^\s*import\b/.test(line)).join('\n')
       .replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|(?<![:\w])\/\/.*$/gm, '')
       .replace(/'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g, "''")
+    // A name the file imports itself from a module that stays is that module's, not the auto-import (`plusDays` of date-fns).
+    const imported = new Set<string>()
+    for (const [, clause, spec] of text.matchAll(/\bimport\s+(?:type\s+)?([\w$\s{},*]+?)\s+from\s*['"]([^'"]+)['"]/g)) {
+      if (importTarget(spec!, file, gone)) continue
+      for (const part of clause!.replace(/[{}]/g, ',').split(',')) { const local = part.trim().split(/\s+as\s+/).at(-1)?.trim(); if (local) imported.add(local) }
+    }
     for (const { name, of } of autoImports) {
+      if (imported.has(name)) continue
       const word = name.replace(/\$/g, '\\$')
       if (new RegExp(`(?:^|[^\\w$.])${word}(?![\\w$])`).test(code) && !new RegExp(`\\b(?:function|const|let|var|class)\\s+${word}(?![\\w$])`).test(code)) add(name, of)
     }

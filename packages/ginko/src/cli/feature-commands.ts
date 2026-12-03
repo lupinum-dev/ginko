@@ -385,9 +385,14 @@ export function removeFeature(input: SiteInput & { name: string; dryRun: boolean
     const own = blockOf(line)
     // Gone already: nothing to report. Changed: the owner takes it out (ruling 5 of S4b). Blocking: the line stays
     // while the feature's files are gone, so the config can point at a brick or page that no longer exists.
-    if (!key || !(own ? [own] : BLOCK_NAMES).some((block) => hasDirectKey(text, block, key))) continue
+    const where = key ? (own ? [own] : BLOCK_NAMES).find((block) => hasDirectKey(text, block, key)) : undefined
+    if (!key || !where) continue
     stays++
-    left.push({ blocking: true, text: manifest && Object.hasOwn(manifest.bricks, key) ? `${name}: ginko.config.ts still has the brick “${key}”: remove its lines by hand.` : `${name}: ginko.config.ts still has a line for “${key}” that add did not write as it is now: remove it by hand.` })
+    // The brick's own line names the brick; its page, entries or feed line names its block (both may stay at once).
+    const what = manifest && Object.hasOwn(manifest.bricks, key)
+      ? where === 'bricks' ? `still has the brick “${key}”: remove its lines by hand.` : `still has a line for “${key}” in ${where}: remove it by hand.`
+      : `still has a line for “${key}” that add did not write as it is now: remove it by hand.`
+    left.push({ blocking: true, text: `${name}: ginko.config.ts ${what}` })
   }
   // Backstop of ruling B: an import that stayed although its file is gone would stop the config from loading.
   for (const module of relativeImports(text)) {
