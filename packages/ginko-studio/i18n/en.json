@@ -1,10 +1,12 @@
 {
   "nav": {
+    "claim": "Keep your website up to date.",
     "quick": "Today",
     "all": "Content",
+    "changes": "Changes",
+    "website": "Website",
     "review": "Review",
     "files": "Files",
-    "history": "History",
     "team": "Team",
     "ai": "AI",
     "mySites": "My sites",
@@ -32,7 +34,8 @@
   },
   "sites": {
     "title": "My sites",
-    "invitedTo": "<site>{site}</site> invites you as {role}.",
+    "invitedTo": "Invitation to <site>{site}</site>. Your role: {role}.",
+    "invitedToNoRole": "Invitation to <site>{site}</site>",
     "accept": "Accept invitation",
     "name": "Your name",
     "nameHint": "This is how your team sees who changed something.",
@@ -53,7 +56,7 @@
     "language": "Language",
     "deleteAccount": {
       "title": "Delete account",
-      "text": "Your account, your memberships and your sign-in are removed. Changes you made stay in the history as “Former member”.",
+      "text": "Your account, your memberships and your sign-in are removed. What you changed stays under Changes as “Former member”.",
       "button": "Delete my account"
     },
     "lede": "Choose a site to edit its content.",
@@ -114,20 +117,24 @@
     "titleShort": "Invitation",
     "title": "Accept invitation",
     "heading": "Invitation to {site}",
-    "lead": "<site>{site}</site> invites you as {role}.",
-    "role": {
-      "owner": "an owner",
-      "staff": "a staff member",
-      "admin": "an admin"
-    },
+    "lead": "<site>{site}</site> invites you. Your role: {role}.",
     "rightsOwner": "As an owner you can change everything and manage the team.",
-    "rightsStaff": "You may:",
-    "rightsNone": "Which areas you may change will be set later.",
+    "noRole": "This invitation has no role yet. After you accept, you can only look.",
     "signInHint": "Sign in with <email>{email}</email>. We send you a code; you do not need a password.",
     "otherEmail": "This invitation is for another email address. Sign in with that address.",
     "expired": "This invitation has expired or was already used. Please ask for a new one.",
     "accepting": "Accepting …",
     "nameHint": "Optional. This is how your team sees who changed something."
+  },
+  "role": {
+    "alone": "May do alone",
+    "withYes": "May do with an owner's yes",
+    "youAlone": "You may do alone",
+    "youWithYes": "You may do with an owner's yes",
+    "rest": "Nothing else, and no inviting people or changing roles.",
+    "nothingYet": "This role has no task in the Studio yet. Your site support still looks after its areas.",
+    "ownerAll": "Everything. Says yes or no to the changes of others.",
+    "setup": "What a role may do is part of the website's setup. To change it, ask your site support."
   },
   "entry": {
     "newIn": "New in {brick}",
@@ -149,18 +156,18 @@
       "outdated": "Where the {main} text changed, the {lang} website still shows the old translation."
     },
     "twin": "“{title}” already exists. Saving creates a second one.",
-    "weekFixed": "This task always covers the current week.",
     "saveContinues": "Still saving. If you are offline, it is saved as soon as the connection is back.",
     "notSaved": "Not saved: {reason}",
+    "fieldOutside": "“{field}” has to be corrected first. You can do that under “{all}”.",
     "notSavedReopen": "Not saved. Please open the task again.",
     "readOnly": "You cannot change this entry. Your rights in “{area}”: {tasks}. If something here needs changing, ask the person who invited you.",
     "readOnlyOthers": "You cannot change this entry: here you only change entries you added yourself. If something here needs changing, ask the person who invited you.",
     "status": {
       "online": "Online",
-      "onlineFrom": "Online from {when}",
+      "onlineFrom": "Planned for {when}",
       "draft": "Draft",
-      "changes": "Unpublished changes",
-      "changesFrom": "Changes online from {when}"
+      "changes": "Changes not published",
+      "changesFrom": "Changes from {when}"
     },
     "save": {
       "waiting": "Waiting for connection …",
@@ -178,6 +185,10 @@
       "keepMine": "Save my changes",
       "takeTheirs": "Use the new version",
       "keepBoth": "Keep both",
+      "keepInput": "Keep my input",
+      "inForm": "Your input is in the form. It is not saved yet.",
+      "nowOnline": "The entry is online now.",
+      "nowOffline": "The entry is offline now.",
       "someone": "Someone",
       "row": {
         "youAdded": "You added “{row}”",
@@ -196,16 +207,16 @@
     },
     "publish": {
       "open": "Publish …",
-      "changeSchedule": "Change schedule …",
+      "changeSchedule": "Change the plan …",
       "whenOnline": "When should “{title}” go online?",
       "whenOnlineUntitled": "When should the entry go online?",
       "now": "Now",
-      "later": "Online from …",
+      "later": "On a day …",
       "dateTime": "Date and time",
       "siteZone": "Time of the website ({zone}), not the time on your device.",
       "publishNow": "Publish now",
       "schedule": "Schedule",
-      "clearSchedule": "Clear schedule",
+      "clearSchedule": "Cancel the plan",
       "futureTime": "Please choose a time in the future.",
       "timeTwice": "This time occurs twice on that day because the clocks go back. Which one do you mean?",
       "timeTwiceFirst": "The first time ({time})",
@@ -216,7 +227,8 @@
       "review": "Send for review",
       "asDraft": "Save as draft",
       "laterOpen": "Publish later",
-      "changesWhen": "When should the changes to “{title}” go online?"
+      "changesWhen": "When should the changes to “{title}” go online?",
+      "laterDay": "From a later day"
     },
     "unpublish": {
       "button": "Take offline",
@@ -264,19 +276,22 @@
       "textClean": "Someone removed this entry.",
       "restoreAndSave": "Restore and save",
       "restore": "Restore",
+      "restoredNotSaved": "Restored. Your change is not saved yet; it is back in the form.",
       "saveAsNew": "Save as new entry",
       "discard": "Discard",
       "noRights": "Your changes stay on this device. Ask the owner to restore the entry, then open it again."
     },
     "localDraft": {
       "offer": "Restore your unsaved changes from {time}?",
+      "plannedFrom": "This input was planned from {day}. Choose the day again here.",
       "restore": "Restore",
       "discard": "Do not restore",
       "restoredConflict": "Restored. Someone changed {fields} in the meantime; please decide below."
     },
     "pick": {
       "search": "Search",
-      "empty": "Nothing found."
+      "empty": "Nothing found.",
+      "lift": "Take back: {name}"
     },
     "changes": {
       "undo": "Undo",
@@ -291,12 +306,11 @@
       "near": "This entry uses {used} of {limit}.",
       "over": "This entry is too large: {used} of {limit}. Shorten it by about {over} to save it."
     },
-    "oldWeek": "This is still the week of {date}. Check every day before you save.",
-    "copyThisWeek": "Copy from this week",
-    "pending": "Waiting for approval, sent {when}. Saving replaces your proposal.",
-    "pendingStale": "Your proposal (sent {when}) no longer fits: someone has changed this since. This shows the current state.",
-    "pendingSame": "Waiting for approval, sent {when}. Your input matches the website again: to drop the proposal, withdraw it.",
-    "reopenProposal": "Reopen your proposal",
+    "pending": "Waits for a yes, sent {when}. Saving replaces your request.",
+    "pendingStale": "Your request (sent {when}) no longer fits: someone has changed this since. This shows the current state.",
+    "pendingSame": "Waits for a yes, sent {when}. Your input matches the website again: to drop the request, take it back.",
+    "pendingDraft": "Waits for a yes, sent {when}. The request is for the draft as it is now.",
+    "reopenProposal": "Reopen your request",
     "shrunk": {
       "text": "“{field}” is much shorter than before: {after} instead of {before} characters.",
       "files": "{count, plural, one {# file} other {# files}} fewer."
@@ -308,10 +322,120 @@
       "draftNote": "Not on the website yet. Publish it when it is ready.",
       "scheduledNote": "It goes online by itself at that time.",
       "liveNote": "Saving does not change the website yet. Only “Publish …” does.",
-      "changesNote": "Saved, but not on the website yet. It shows the previous version until you publish.",
-      "changesScheduledNote": "The changes go online on their own at that time."
+      "changesNote": "Saved, but not on the website yet. It shows the previous version until you publish."
     },
     "savedNotLive": "Saved, not online yet"
+  },
+  "dated": {
+    "startsOn": "Starts on",
+    "startsOnHint": "Empty: at once",
+    "publishFrom": "Publish from {day}",
+    "reviewFrom": "Send for review, from {day}",
+    "sentFrom": "Sent for review. Planned from {day}.",
+    "waiting": "From {day}: {changes}.",
+    "stopped": "The planned change for {day} did not take effect: {changes}.",
+    "stoppedYearly": "The yearly change for {day} to {until} was not applied: {changes}. It does not come back by itself: choose the days again (“Change days”) or take it back.",
+    "changedSince": "Changed since it was planned: {fields}. From the planned day, the planned value still applies.",
+    "cancel": "Take back",
+    "cancelQuestion": "Take back this planned change? This cannot be undone.",
+    "keep": "Keep it",
+    "changeDay": "Change day",
+    "edit": "Edit",
+    "saveDay": "Save day",
+    "dayRequired": "Please choose a day.",
+    "notADate": "This is not a date. Choose a day or clear the field.",
+    "nothingChanged": "Nothing is changed yet. Change a value first.",
+    "secondChange": "The planned change from {day} stays. This will be a second change.",
+    "moved": "The change now starts on {day}.",
+    "until": "Ends on",
+    "untilBeforeFrom": "“Ends on” must be on or after “Starts on”.",
+    "publishFromUntil": "Publish for {day} to {until}",
+    "publishUntil": "Publish until {until}",
+    "publishToday": "Publish for today",
+    "reviewFromUntil": "Send for review, {day} to {until}",
+    "reviewUntil": "Send for review, until {until}",
+    "reviewToday": "Send for review, for today",
+    "publishUntilToday": "Publish until today",
+    "reviewUntilToday": "Send for review, until today",
+    "publishDays": "Publish for certain days",
+    "reviewDays": "Send for review, for certain days",
+    "startsOnHintToday": "Empty: today",
+    "sentFromUntil": "Sent for review. Planned from {day} to {until}.",
+    "sentToday": "Sent for review. Planned for today.",
+    "sentOn": "Sent for review. Planned for {day}.",
+    "liveFromUntil": "On the website from {date} to {until}.",
+    "liveToday": "On the website today.",
+    "liveOn": "On the website on {date}.",
+    "waitingUntil": "From {day} to {until}: {changes}",
+    "holding": "Until {until} the website shows: {changes} (otherwise {normal})",
+    "holdingPlain": "Until {until} the website shows: {changes}",
+    "covered": "Until {until} the website shows {value}.",
+    "coveredOther": "Until {until} the website shows another value.",
+    "overlap": "From {from} to {until} both apply. The website shows the change from {from}.",
+    "afterEnd": "Applies once the temporary change ends",
+    "fromFixed": "This change already applies: only its end and its values can change.",
+    "todayOnlyValues": "Today only: {changes}",
+    "todayOnly": "From tomorrow the website shows the normal state again.",
+    "changeDays": "Change days",
+    "saveDays": "Save days",
+    "movedUntil": "The change now applies from {day} to {until}.",
+    "movedYearly": "The change now applies every year from {day} to {until}.",
+    "endNow": "End now",
+    "endQuestion": "End this change now? The website then shows the normal value again. This cannot be undone.",
+    "yearly": "Repeat every year",
+    "yearlyHint": "Holds on these days every year.",
+    "alreadyHolds": "This already holds for this entry. The change shows nothing new on the website while that stays so.",
+    "yearlyWhileHolding": "This change holds now and comes back every year. That cannot be switched off now; you can cancel it under “{area}”.",
+    "yearlyOnWhileHolding": "This change is in effect now. Whether it comes back every year can only be changed once it has ended.",
+    "yearlyTooLong": "A change that comes back every year must be shorter than a year.",
+    "yearlyLeapDay": "29 February does not exist every year. Add more days or switch off “Repeat every year”.",
+    "startsTooFarBack": "“Starts on” can be at most a year back.",
+    "name": "Name",
+    "nameHint": "For example: Summer",
+    "nameIn": "Name in {language}",
+    "reasonIn": "Reason in {language}",
+    "nameInHint": "Empty: the website shows “{name}” there.",
+    "reason": "Reason",
+    "nameTooLong": "The name can have at most {max} characters.",
+    "nameControl": "The name contains invisible characters. Type it instead of pasting it.",
+    "publishYearly": "Publish every year, {day} to {until}",
+    "reviewYearly": "Send for review, every year {day} to {until}",
+    "waitingYearly": "Every year from {day} to {until}: {changes}",
+    "waitingYearlyNamed": "{name}: every year from {day} to {until}: {changes}",
+    "waitingUntilNamed": "{name}: from {day} to {until}: {changes}",
+    "holdingNamed": "{name}: until {until} the website shows: {changes} (otherwise {normal})",
+    "holdingPlainNamed": "{name}: until {until} the website shows: {changes}",
+    "comesBack": "{text}. Comes back every year.",
+    "cancelYearlyQuestion": "Take back this change? It then does not come back next year either.",
+    "publishYearlyOn": "Publish every year on {day}",
+    "reviewYearlyOn": "Send for review, every year on {day}",
+    "waitingOn": "On {day}: {changes}",
+    "waitingOnNamed": "{name}: on {day}: {changes}",
+    "waitingYearlyOn": "Every year on {day}: {changes}",
+    "waitingYearlyOnNamed": "{name}: every year on {day}: {changes}",
+    "liveYearlyOn": "On the website every year on {day}, starting {first}.",
+    "liveYearlyOnToday": "On the website every year on {day}, starting today.",
+    "sentYearlyOn": "Sent for review. Planned every year on {day}.",
+    "liveYearly": "On the website every year from {day} to {until}, starting {first}.",
+    "liveYearlyToday": "On the website every year from {day} to {until}, starting today.",
+    "sentYearly": "Sent for review. Planned every year from {day} to {until}.",
+    "taken": "Taken back.",
+    "ended": "Ended.",
+    "todayOnlyPlain": "Today only.",
+    "reasonHint": "Short, for example: holiday.",
+    "days": {
+      "waiting": "From {day}.",
+      "waitingOn": "On {day}",
+      "waitingOnNamed": "{name}: on {day}",
+      "waitingUntil": "From {day} to {until}",
+      "waitingUntilNamed": "{name}: from {day} to {until}",
+      "waitingYearly": "Every year from {day} to {until}",
+      "waitingYearlyNamed": "{name}: every year from {day} to {until}",
+      "waitingYearlyOn": "Every year on {day}",
+      "waitingYearlyOnNamed": "{name}: every year on {day}",
+      "holding": "Until {until}",
+      "holdingNamed": "{name}: until {until}"
+    }
   },
   "site": {
     "zoneNote": "All times are in the website's time zone ({zone}).",
@@ -320,7 +444,6 @@
       "all": "{site} · Content",
       "team": "{site} · Team",
       "ai": "{site} · Connect AI",
-      "history": "{site} · History",
       "area": "{area} · Content"
     },
     "fallback": {
@@ -339,34 +462,39 @@
       "email": "Email address"
     },
     "role": {
-      "owner": "Owner",
-      "staff": "Staff member"
+      "owner": "Owner"
     },
     "status": {
       "draft": "Draft",
-      "onlineFrom": "Online from {when}",
-      "expired": "expired on {date}",
-      "ended": "ended",
+      "ended": "Ended",
       "until": "until {date}",
       "untilToday": "until today",
-      "noEnd": "no end date"
+      "noEnd": "no end date",
+      "online": "Online",
+      "planned": "Planned for {when}",
+      "changes": "Changes not published",
+      "changesFrom": "Changes from {when}",
+      "changesAsked": "Changes wait for a yes",
+      "publishAsked": "Waits for a yes",
+      "unpublishAsked": "Taking offline waits for a yes",
+      "removeAsked": "Removal waits for a yes",
+      "endsOn": "Until {date}",
+      "notPublished": "Not published",
+      "changeStopped": "Change did not take effect",
+      "expired": "Ended {date}",
+      "changesName": "Changes"
     },
     "quick": {
       "nothingForYou": "There are no tasks for you here yet. Ask the person who invited you for the rights you need.",
-      "todayDone": "<task>{task}</task> is filled in for today.",
-      "dayDone": "<task>{field} {date}</task> is filled in.",
-      "flagText": "“{text}”",
-      "clearToday": "Clear",
-      "notFilled": "Not filled in yet",
-      "plannedWeek": "{label} {date}, planned ahead",
+      "clearToday": "Take back",
       "nothingNow": "Nothing entered right now.",
       "removeNamed": "Remove {title}",
       "allIn": "See all in “{brick}”",
-      "showExpired": "Show expired ({count})",
-      "waiting": "Waiting for approval, sent {when}.",
-      "rejected": "Not approved: “{reason}”",
+      "showExpired": "Show ended ({count})",
+      "waiting": "Waits for a yes, sent {when}.",
+      "rejected": "The answer was no: “{reason}”",
       "fix": "Fix it",
-      "toReview": "{count, plural, one {# change} other {# changes}} to review",
+      "toReview": "{count, plural, one {# change waits} other {# changes wait}} for your yes",
       "drafts": {
         "heading": "Not saved yet",
         "titled": "“{title}” · {time}",
@@ -421,6 +549,7 @@
     "tree": {
       "label": "Navigation",
       "hint": "Drag to sort; drop onto a page to put it inside.",
+      "startHint": "Start a section or a tab from a page’s “…” menu.",
       "keys": "Alt + ↑ ↓ move · Alt + → into the page above · Alt + ← out",
       "live": "Changes are live at once.",
       "beforeFirst": "Pages before the first section",
@@ -504,7 +633,7 @@
     },
     "delete": {
       "title": "Delete site",
-      "text": "All content, files, history and access of {site} are deleted 7 days after you confirm. Until then you can cancel.",
+      "text": "All content, files, the list of changes and access of {site} are deleted 7 days after you confirm. Until then you can cancel.",
       "confirmLabel": "Type <slug>{slug}</slug> to confirm",
       "button": "Delete site"
     },
@@ -513,31 +642,46 @@
       "cancel": "Cancel deletion"
     },
     "team": {
-      "ownersOnly": "Only owners can see the team.",
       "members": "Members",
       "you": "You",
       "noEmail": "No email address",
-      "noRights": "No rights.",
+      "noRoles": "This website has no roles yet. Roles are set in the site file under studio.roles.",
+      "roles": "The roles of this website",
+      "rolesLede": "Each person has exactly one role. What a role does not name, it may not do.",
+      "roleGone": "The role “{role}” no longer exists. This person can only look.",
+      "noRoleYet": "No role yet. This person can only look.",
+      "chooseRole": "Choose a role",
+      "assistants": "has {count, plural, one {# AI assistant} other {# AI assistants}}",
+      "assistantsNote": "An AI assistant may do what its person may do, and never more. What it changes waits for a yes, unless an owner switches that off for the key.",
+      "hasRole": "{name} has the role {role}",
+      "youHaveRole": "You have the role {role}",
+      "assistantsOf": "AI assistants of {name}",
+      "yourAssistants": "Your AI assistants",
+      "removeFromTeam": "Remove {name} from the team",
+      "yourRole": "Your role: {role}",
+      "yourRoleNone": "Your role",
+      "noRoleOwn": "You have no role yet. You can only look. Ask an owner to give you a role.",
+      "yesFrom": "A yes comes from: {names}",
+      "yesFromOwner": "A yes comes from an owner of the website.",
       "supportText": "Has access to everything to look after the website and help you.",
-      "changeRights": "Change rights",
+      "changeRole": "Change role",
       "losesAccess": "<email>{email}</email> will lose access to {site}.",
       "memberRemoved": "{email} no longer has access.",
       "openInvites": "Open invitations",
       "validUntil": "valid until {date}",
       "revokeInvite": "Revoke",
+      "resendInvite": "Send again",
       "inviteRevoked": "Invitation to {email} revoked.",
       "invite": "Invite",
       "role": "Role",
       "roleHelp": {
-        "staff": "They change only what you tick below.",
         "owner": "They can change everything, manage the team and delete the site."
       },
-      "rights": "Rights",
       "sendInvite": "Send invitation",
       "inviteSent": "Invitation sent to {email}.",
+      "inviteResent": "Invitation sent again.",
       "keysOfMember": "Keys {email} created ({count})",
-      "keysStay": "These keys belong to the site and keep working until you revoke them. If a key is still needed, for example for automatic publishing, keep it.",
-      "actionsFor": "Actions for {name}"
+      "keysStay": "These keys belong to the site and keep working until you revoke them. If a key is still needed, for example for automatic publishing, keep it."
     },
     "ai": {
       "lead": "Connect your AI assistant with a key. It can then do tasks for you, for example “{first}” or “{second}”.",
@@ -558,20 +702,23 @@
       "copyFailed": "Copying did not work. Please select the text and copy it yourself.",
       "newKey": "New key",
       "forWhich": "Which assistant is it for?",
-      "labelHint": "The name appears in the history, for example “Claude Code” or “ChatGPT on laptop”.",
+      "labelHint": "The name appears under Changes, for example “Claude Code” or “ChatGPT on laptop”.",
       "createKey": "Create key",
       "yourKeys": "Your keys",
       "noneYet": "None yet.",
       "revokedAt": ", revoked {when}",
       "revokeConfirm": "“{label}” cannot make any changes after that.",
-      "reviewOn": "Changes wait for approval.",
-      "reviewOff": "Changes go online without approval.",
-      "reviewLikeYou": "What waits for approval when you do it waits here too. Everything else goes online without approval.",
+      "reviewLikeYou": "What waits for a yes when you do it waits here too. Everything else goes online without a yes.",
+      "reviewSwitch": "Changes wait for a yes",
+      "reviewLocked": "Only an owner can switch this off.",
+      "offDirect": "Then “{key}” puts changes online without a yes. This is for this key only.",
+      "offLikePerson": "Then “{key}” may do what {name} may do. What {name} may do with a yes only still waits.",
+      "allowWithoutYes": "Allow without a yes",
       "how": {
         "title": "How it works",
         "tasks": "Your assistant may do exactly what you may do here, nothing more.",
-        "history": "Every change appears in History, marked “via AI”, and can be undone.",
-        "review": "If a change needs approval, it waits in Review, just like your own changes.",
+        "history": "What an assistant changes appears under Changes, marked “via AI”, and can be undone.",
+        "review": "If a change needs a yes, it waits under Changes, like your own.",
         "assistants": "Works with assistants that support MCP, for example Claude, ChatGPT or Cursor."
       }
     },
@@ -585,6 +732,7 @@
       "purpose": "What for?",
       "purposeRelease": "Publish and back up",
       "purposeExport": "Back up only",
+      "purposeWrite": "Publish, back up and write content",
       "create": "Create key",
       "once": "You see this key only now. Save it as GINKO_KEY in your CI settings.",
       "copy": "Copy key",
@@ -598,7 +746,6 @@
       "revoked": "Key “{label}” revoked."
     },
     "history": {
-      "heading": "History",
       "loadOlder": "Load older"
     },
     "storage": {
@@ -628,7 +775,7 @@
     },
     "backup": {
       "heading": "Backup",
-      "lead": "Downloads all content (drafts and trash included) and all pictures and PDFs as a ZIP file. Team, history and keys are not included.",
+      "lead": "Downloads all content (drafts and trash included) and all pictures and PDFs as a ZIP file. The team, the list of changes and the keys are not included.",
       "button": "Download backup",
       "size": "{count, plural, one {# file} other {# files}}, {size} in total.",
       "progress": "Loading {done} of {total} files …",
@@ -647,8 +794,16 @@
       "since": "Draft since {date}",
       "goesLive": "Goes live {date}",
       "all": "All drafts in Content",
-      "changesSince": "Unpublished changes since {date}",
-      "changesGoLive": "Changes go online {date}"
+      "changesSince": "Unpublished changes since {date}"
+    },
+    "action": {
+      "publish": "Publish the changes",
+      "day": "Change the day",
+      "look": "Look at it",
+      "withdraw": "Take the request back",
+      "fix": "Fix it",
+      "named": "{action}: {title}",
+      "days": "Change the days"
     }
   },
   "editor": {
@@ -751,7 +906,16 @@
       "noPage": "No page found.",
       "apply": "Apply",
       "remove": "Remove link",
-      "refused": "Choose a page from the list, or enter a web address (https://…), an email address (mailto:) or a phone number (tel:)."
+      "refused": "Choose a page from the list, or enter a web address (https://…), an email address (mailto:) or a phone number (tel:).",
+      "newTab": "Open in a new tab"
+    },
+    "footnote": {
+      "label": "Footnote",
+      "remove": "Remove footnote",
+      "apply": "Apply",
+      "placeholder": "Source or remark",
+      "help": "A web address (https://…) becomes a link.",
+      "name": "Footnote {number}"
     },
     "image": {
       "insertTitle": "Insert image",
@@ -894,9 +1058,6 @@
       "whatChanged": "What changed?"
     },
     "date": {
-      "thisWeek": "This week",
-      "nextWeek": "Next week",
-      "weekAfterNext": "Week after next",
       "today": "Today",
       "tomorrow": "Tomorrow"
     },
@@ -959,6 +1120,14 @@
       "search": "Search {target} …",
       "nothing": "Nothing found."
     },
+    "icon": {
+      "choose": "Choose an icon",
+      "search": "A word, for example book",
+      "count": "{count} icons",
+      "firstOf": "The first {limit} of {count}. Type more to narrow the choice.",
+      "nothing": "No icon found. Try another word, for example “book” or “heart”.",
+      "none": "No icon"
+    },
     "confirmBlocker": "Please confirm: are the {label} still correct?",
     "list": {
       "up": "Move {title} up",
@@ -984,6 +1153,7 @@
   "ops": {
     "saved": "Saved.",
     "draftSaved": "Draft saved.",
+    "planWaitsAgain": "Saved. Because you changed the draft, the plan for {day} waits for a yes again.",
     "liveHint": "On the website in about a minute.",
     "liveFrom": "On the website from {date}.",
     "translation": {
@@ -996,14 +1166,17 @@
     "undone": "Undone.",
     "pictureBackFromTrash": "The picture “{name}” was in the Files trash and is back.",
     "published": "Published.",
-    "scheduled": "Scheduled: online from {time}.",
-    "unpublished": "Unpublished. Not on the website in about a minute.",
-    "scheduleCleared": "Schedule removed. The entry stays a draft.",
+    "scheduled": "Planned for {time}.",
+    "unpublished": "Taken offline. Not on the website in about a minute.",
+    "scheduleCleared": "A draft again.",
     "created": "Created.",
     "removed": "Now in the trash.",
     "removedNamed": "“{title}” is now in the trash.",
     "removedLiveHint": "Off the website in about a minute.",
     "restored": "Restored.",
+    "restoredDraft": "Restored as a draft.",
+    "restoredLive": "Restored and online.",
+    "restoredEnded": "Restored. The website does not show it: its time is over.",
     "entryGone": "This entry was removed in the meantime.",
     "leaveConfirm": "Your changes are not saved yet. Leave anyway?",
     "value": {
@@ -1012,6 +1185,7 @@
       "no": "No",
       "none": "none",
       "changed": "changed",
+      "flag": "{label}: {on, select, yes {yes} other {no}}",
       "items": "{count, plural, one {# entry} other {# entries}}"
     },
     "upload": {
@@ -1029,85 +1203,8 @@
     "changesSaved": "Saved. Not on the website yet: publish the changes when they are ready.",
     "savedLikeLive": "Saved. It matches the version on the website again.",
     "changesPublished": "Changes published.",
-    "changesScheduled": "Scheduled: changes online from {time}.",
-    "changesScheduleCleared": "Schedule cancelled. The changes stay saved, but not online yet.",
+    "changesScheduled": "Changes from {time}.",
     "changesDiscarded": "Changes discarded. The version on the website applies again."
-  },
-  "review": {
-    "title": "{site} · Review",
-    "heading": "Review",
-    "empty": "Nothing waits for your decision.",
-    "releases": "Releases",
-    "plannedAt": "planned for {time}",
-    "approveRelease": "Approve release",
-    "releaseBlocked": "A change in this release no longer fits, so the release cannot go online. Remove it from the release, then approve again.",
-    "removeFromRelease": "Remove from release",
-    "releaseApproved": "Release approved. On the website in about a minute.",
-    "approve": "Approve",
-    "approveLater": "Approve for later…",
-    "reject": "Reject…",
-    "rejectConfirm": "Reject",
-    "reason": "Why? The author sees this.",
-    "mine": "You proposed this",
-    "stale": "No longer fits",
-    "approved": "Approved.",
-    "rejected": "Rejected.",
-    "sent": "Sent for approval. The owner decides.",
-    "diff": {
-      "before": "Before",
-      "after": "After",
-      "reordered": "The order changed",
-      "picture": "Picture"
-    },
-    "countOne": "1 change waits for you.",
-    "countMany": "{count} changes wait for you.",
-    "emptyHint": "When someone on your team or an AI assistant proposes a change, it shows up here, oldest first.",
-    "queue": "Changes to review",
-    "openEntry": "Open entry",
-    "gone": "This change was already decided or withdrawn.",
-    "onlyReject": "It no longer fits, so it can only be rejected."
-  },
-  "history": {
-    "filter": {
-      "label": "Filter",
-      "all": "All",
-      "mine": "Mine",
-      "ai": "Via AI",
-      "entry": "This entry"
-    },
-    "entryHeading": "History: {title}",
-    "backToEntry": "Back to “{title}”",
-    "noMatches": "No changes match this filter.",
-    "entryEmpty": "No changes yet. What is saved from now on shows up here.",
-    "showChanges": "Show changes",
-    "hideChanges": "Hide changes",
-    "openTrash": "Open trash",
-    "revert": "Back to this version",
-    "revertConfirm": "Go back to how it was right after this change ({date})? This is saved as a new change, so you can undo it.",
-    "revertChanges": "This changes:",
-    "reverted": "Went back to the earlier version.",
-    "alreadyThere": "This is already the current version.",
-    "waiting": "Waiting for approval",
-    "withdraw": "Withdraw",
-    "withdrawn": "Withdrawn.",
-    "notApproved": "Not approved",
-    "rejectedBy": "{who} rejected it: “{reason}”",
-    "rejectedByYou": "You rejected it: “{reason}”",
-    "notLive": "Did not go live",
-    "notLiveBecause": "Planned for {when}. {reason}",
-    "undoBlocked": {
-      "changed": "Changed again since. Go back to an earlier version instead.",
-      "removed": "Entry removed, restore it first",
-      "schema": "The fields were restructured since"
-    },
-    "loadFailed": "History could not be loaded. Please reload the page.",
-    "fix": "Fix it",
-    "approval": "Approval: {who}",
-    "today": "Today",
-    "yesterday": "Yesterday",
-    "more": "More actions",
-    "detail": "Changes",
-    "detailEmpty": "Choose “Show changes” on a change to see before and after here."
   },
   "basics": {
     "search": {
@@ -1126,7 +1223,6 @@
       "areas": "Areas",
       "sites": "Sites",
       "newIn": "New {area}",
-      "review": "Review",
       "empty": "Nothing found for “{query}”.",
       "failed": "Search did not work just now.",
       "keyOpen": "Open",
@@ -1144,10 +1240,10 @@
     "duplicate": {
       "menu": "Duplicate",
       "done": "Copy created as a draft.",
-      "sent": "Sent for approval."
+      "sent": "Sent. It waits for a yes."
     },
     "history": {
-      "ofEntry": "History of this entry"
+      "ofEntry": "Changes to this entry"
     },
     "why": {
       "link": "Why not on the website?",
@@ -1165,7 +1261,7 @@
       "deleteNow": "Delete now",
       "deleteNowNamed": "Delete now: “{title}”",
       "confirmTitle": "Delete “{title}” for good?",
-      "confirmBody": "You cannot restore it afterwards. The history still shows earlier versions for up to a year.",
+      "confirmBody": "You cannot restore it afterwards. Earlier versions stay under Changes for up to a year.",
       "confirm": "Delete for good",
       "keeps": "Removed entries stay for 30 days as long as the trash holds no more than {limit}. When it is full, the oldest go first.",
       "usedIn": "These entries still use it. It will be missing there on the website:"
@@ -1183,6 +1279,10 @@
       "sortDefault": "Default order",
       "sortAsc": "{field}, A to Z",
       "sortDesc": "{field}, Z to A",
+      "sortDateAsc": "{field}, earliest first",
+      "sortDateDesc": "{field}, latest first",
+      "sortNumberAsc": "{field}, lowest first",
+      "sortNumberDesc": "{field}, highest first",
       "save": "Save view…",
       "saveTitle": "Save this view",
       "saveHelp": "Saves the current search and sort for you only.",
@@ -1198,7 +1298,9 @@
     "loadMore": "Show more",
     "retry": "Try again",
     "loadFailed": "This could not be loaded. Please reload the page.",
-    "notLoaded": "This could not be loaded."
+    "notLoaded": "This could not be loaded.",
+    "contentFailed": "The content could not be loaded.",
+    "reloadPage": "Reload the page"
   },
   "files": {
     "title": "Files",
@@ -1317,21 +1419,49 @@
     "signIn": "Sign-in",
     "signInHint": "Sign out here, or on every other device where you are still signed in."
   },
+  "period": {
+    "week": "Week of {days}",
+    "copiedThis": "Copied from the week of {days}: change what is different this week.",
+    "copiedNext": "Copied from the week of {days}: change what is different next week.",
+    "draft": "Draft, not on the website yet",
+    "planned": "Planned for {day}. It goes online on that day by itself.",
+    "publishThis": "Publish for this week",
+    "publishNext": "Publish for next week",
+    "sendThis": "Send this week for review",
+    "sendNext": "Send next week for review",
+    "takenThis": "{name} has just entered this week.",
+    "takenNext": "{name} has just entered next week.",
+    "published": "The week of {days} is published.",
+    "sent": "The week of {days} is sent and waits for a yes. The owner decides.",
+    "thisMissing": "This week is still missing.",
+    "thisOnline": "This week is online.",
+    "thisNotOnline": "This week is entered, but not online yet.",
+    "thisWaitsYou": "This week waits for your yes.",
+    "nextEntered": "Next week is entered.",
+    "nextDraft": "Next week is a draft.",
+    "republishThis": "Publish for this week again",
+    "republishNext": "Publish for next week again",
+    "wentOfflineThis": "This week has been taken offline meanwhile.",
+    "wentOfflineNext": "Next week has been taken offline meanwhile.",
+    "removedThis": "{name} has removed this week’s entry.",
+    "removedNext": "{name} has removed next week’s entry.",
+    "enterAgain": "Enter it again",
+    "pending": "Waits for a yes, sent {when}. If you send again, it replaces your request.",
+    "turned": "The week has changed. You typed these for the week of {days}, not for the new one.",
+    "takeOver": "Take them over to the new week",
+    "pick": "Which week?",
+    "pickThis": "This week, {days}",
+    "pickNext": "Next week, {days}",
+    "noneFree": "This week and next week are already entered. Open the week in the list to change it."
+  },
   "today": {
-    "week": {
-      "stored": "{label} {date}",
-      "stale": "{week}, not yet for this week"
-    },
-    "verdict": {
-      "none": "Nothing needs you today.",
-      "some": "{count, plural, one {One thing needs you today.} other {# things need you today.}}",
-      "due": "Due:"
-    },
     "loadFailed": "The state of the areas could not be loaded. The tasks still work.",
     "waiting": {
       "label": "Waiting for you",
       "more": "{count} more",
-      "inHistory": "See in History"
+      "inHistory": "See in Changes",
+      "open": "Open",
+      "empty": "Nothing needs you today."
     },
     "due": {
       "badge": "Due"
@@ -1341,7 +1471,35 @@
       "label": "On the website"
     },
     "nothingOnline": "Nothing on the website right now.",
-    "rejectedNote": "{line} · Not approved, see above."
+    "rejectedNote": "{line} · The answer was no, see above.",
+    "groups": {
+      "quick": "Quick changes",
+      "auto": "Happens by itself"
+    },
+    "next": {
+      "title": "Next",
+      "all": "Everything planned, under Changes"
+    },
+    "since": {
+      "title": "Since yesterday",
+      "empty": "Nothing has happened since yesterday.",
+      "more": "More is under “Changes”.",
+      "all": "All changes"
+    },
+    "stopped": {
+      "by": "Planned by {who}. The website is as before.",
+      "byYou": "Planned by you. The website is as before."
+    },
+    "rejectedBy": "{who} said no: “{reason}”",
+    "dueRow": "{area}: {status}",
+    "drafts": {
+      "line": "Yours, not online yet: {parts}",
+      "lineAll": "Not online yet: {parts}",
+      "drafts": "{count, plural, one {# draft} other {# drafts}}",
+      "changes": "{count, plural, one {# unpublished change} other {# unpublished changes}}",
+      "show": "Show",
+      "hide": "Hide"
+    }
   },
   "connect": {
     "title": "Connect a website",
@@ -1357,5 +1515,115 @@
     "invalid": "This code is not valid. Start again in the terminal.",
     "limited": "Too many wrong codes. Wait 10 minutes, then try again.",
     "noSites": "You manage no site, so you cannot connect a website."
+  },
+  "changes": {
+    "title": "Changes",
+    "pageTitle": "{site} · Changes",
+    "lede": "Everything that changes the website: what waits for a person, what is planned for a day, and what is done.",
+    "entryHeading": "Changes: {title}",
+    "entryEmpty": "Nothing for this entry yet.",
+    "count": "{count} · {text}",
+    "filter": {
+      "all": "All",
+      "mine": "Only mine",
+      "ai": "Via AI",
+      "label": "Filter",
+      "entry": "This entry"
+    },
+    "waiting": {
+      "title": "Waits for a person",
+      "lede": "The website does not change until someone says yes.",
+      "empty": "Nothing waits for a yes."
+    },
+    "mark": {
+      "yours": "Waits for your yes",
+      "asked": "Waits for a yes"
+    },
+    "planned": {
+      "title": "Planned for a day",
+      "lede": "The website does these by itself.",
+      "empty": "Nothing is planned.",
+      "capped": "Only the next {n} are shown.",
+      "showAll": "Show all {n}",
+      "online": "“{title}” goes online",
+      "startsOne": "“{title}”: {fields} changes",
+      "startsMany": "“{title}”: {fields} change",
+      "endsOne": "“{title}”: {fields} is back as before after this day",
+      "endsMany": "“{title}”: {fields} are back as before after this day",
+      "leaves": "“{title}” leaves the website after this day",
+      "yearly": "every year",
+      "by": "planned by {name}",
+      "byYou": "planned by you"
+    },
+    "done": {
+      "title": "Done",
+      "lede": "Newest first.",
+      "stopped": "Did not go online",
+      "entryEmpty": "No changes yet. What is saved from now on shows up here."
+    },
+    "approve": "Say yes",
+    "reject": "Say no…",
+    "rejectConfirm": "Say no",
+    "reason": "Why? The person who asked sees this.",
+    "stale": "No longer fits",
+    "approved": "Said yes.",
+    "rejected": "Said no.",
+    "sent": "Sent. It waits for a yes from the owner.",
+    "diff": {
+      "before": "Before",
+      "after": "After",
+      "reordered": "The order changed",
+      "picture": "Picture"
+    },
+    "openEntry": "Open entry",
+    "gone": "This request was already answered or taken back.",
+    "onlyReject": "It no longer fits, so the only answer is no.",
+    "backToEntry": "Back to “{title}”",
+    "noMatches": "No changes match this filter.",
+    "showChanges": "Show changes",
+    "hideChanges": "Hide changes",
+    "openTrash": "Open trash",
+    "revert": "Back to this version",
+    "revertConfirm": "Go back to how it was right after this change ({date})? This is saved as a new change, so you can undo it.",
+    "revertChanges": "This changes:",
+    "reverted": "Went back to the earlier version.",
+    "alreadyThere": "This is already the current version.",
+    "waitsForYes": "Waits for a yes",
+    "withdraw": "Take the request back",
+    "withdrawn": "Request taken back.",
+    "notApproved": "The answer was no",
+    "rejectedBy": "{who} said no: “{reason}”",
+    "rejectedByYou": "You said no: “{reason}”",
+    "notLiveBecause": "Planned for {when}. {reason}",
+    "undoBlocked": {
+      "changed": "Changed again since. Go back to an earlier version instead.",
+      "removed": "Entry removed, restore it first",
+      "schema": "The fields were restructured since"
+    },
+    "loadFailed": "The changes could not be loaded. Please reload the page.",
+    "fix": "Fix it",
+    "approval": "Yes: {who}",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "more": "More actions",
+    "detail": "Before and after"
+  },
+  "website": {
+    "pageTitle": "{site} · Website",
+    "mode": "Mode",
+    "change": "Change",
+    "view": "View",
+    "hint": "Click an outlined area to change it.",
+    "noMarks": "Nothing is outlined on this page. You find everything under “Content”.",
+    "openPage": "Open the page",
+    "openEditor": "Open in Content",
+    "gone": "This entry no longer exists.",
+    "noTask": "You cannot change anything here.",
+    "notFilled": "Not filled in yet.",
+    "phone": "The website view needs a wider screen.",
+    "show": "Show on the website",
+    "edit": "Edit",
+    "openPublic": "Open website",
+    "lift": "Take back: {task}"
   }
 }

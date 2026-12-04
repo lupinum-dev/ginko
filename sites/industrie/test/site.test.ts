@@ -1,13 +1,13 @@
 // The pure helpers behind what visitors read: a wrong certificate status, salary line or "open today" is a public mistake.
 import { describe, expect, it } from 'vitest'
-import { certStatus, exceptionsAhead, excerpt, formatSize, initials, salaryText, todayState, type DayHours, type Exception } from '../app/utils/site.ts'
+import { certStatus, exceptionsAhead, excerpt, formatSize, initials, salaryText, todayState, type Exception, type WeekHours } from '../app/utils/site.ts'
 
-const week: DayHours[] = [
-  { day: 'mo', closed: false, from1: '07:00', to1: '12:00', from2: '12:30', to2: '16:00' },
-  { day: 'fr', closed: false, from1: '07:00', to1: '12:00' },
-  { day: 'sa', closed: true },
-  { day: 'su', closed: true },
-]
+const week: WeekHours = {
+  mo: { closed: false, from1: '07:00', to1: '12:00', from2: '12:30', to2: '16:00' },
+  fr: { closed: false, from1: '07:00', to1: '12:00' },
+  sa: { closed: true },
+  su: { closed: true },
+}
 const holiday: Exception = { _id: 'x1', when: { from: '2026-10-26', to: '2026-10-26' }, reason: 'Nationalfeiertag', closed: true }
 const winter: Exception = { _id: 'x2', when: { from: '2026-12-24', to: '2027-01-01' }, reason: 'Betriebsferien', closed: true }
 
@@ -24,32 +24,30 @@ describe('certStatus', () => {
 })
 
 describe('todayState', () => {
+  const plain = (data: object) => ({ data: { week, exceptions: [], closed: false, ...data } })
+  // "Heute geschlossen" as the platform sends it: today's values with the change laid over, and the change in `holding`.
+  const closedToday = (name?: string) => ({
+    data: { week, exceptions: [], closed: true },
+    holding: [{ from: '2026-10-05', until: '2026-10-05', data: { closed: true }, normal: { closed: false }, ...(name ? { name } : {}) }],
+  })
   it.each([
-    ['a Monday shows both time spans', { week, exceptions: [] }, '2026-10-05', { kind: 'open', times: '07:00–12:00 und 12:30–16:00' }],
-    ['a Friday with one span shows one', { week, exceptions: [] }, '2026-10-09', { kind: 'open', times: '07:00–12:00' }],
-    ['Saturday is the weekend', { week, exceptions: [] }, '2026-10-10', { kind: 'weekend' }],
-    ['the "closed today" switch beats the weekly plan', { week, exceptions: [], closedOn: '2026-10-05', closedNote: 'Betriebsversammlung' }, '2026-10-05', { kind: 'closed', reason: 'Betriebsversammlung', field: 'closedNote' }],
-    ['a switch set for yesterday no longer counts', { week, exceptions: [], closedOn: '2026-10-04' }, '2026-10-05', { kind: 'open', times: '07:00–12:00 und 12:30–16:00' }],
-    ['a closure over New Year covers 31 December', { week: [...week, { day: 'th', closed: false, from1: '07:00', to1: '12:00' }], exceptions: [winter] }, '2026-12-31', { kind: 'closed', reason: 'Betriebsferien', field: 'exceptions.x2.reason' }],
-  ] as const)('%s', (_name, hours, today, expected) => {
-    expect(todayState(hours as never, today, 'und')).toEqual(expected)
+    ['a Monday shows both time spans', plain({}), '2026-10-05', { kind: 'open', times: '07:00–12:00 und 12:30–16:00' }],
+    ['a Friday with one span shows one', plain({}), '2026-10-09', { kind: 'open', times: '07:00–12:00' }],
+    ['Saturday is the weekend', plain({}), '2026-10-10', { kind: 'weekend' }],
+    ['"Heute geschlossen" beats the weekly plan and gives its name as the reason', closedToday('Betriebsversammlung'), '2026-10-05', { kind: 'closed', reason: 'Betriebsversammlung', field: '' }],
+    ['"Heute geschlossen" without a name is closed without a reason', closedToday(), '2026-10-05', { kind: 'closed', field: '' }],
+    ['a closure entered for tomorrow does not close today', { ...plain({}), upcoming: [{ from: '2026-10-06', until: '2026-10-06', data: { closed: true }, name: 'Betriebsversammlung' }] }, '2026-10-05', { kind: 'open', times: '07:00–12:00 und 12:30–16:00' }],
+    ['a closure over New Year covers 31 December', plain({ week: { ...week, th: { closed: false, from1: '07:00', to1: '12:00' } }, exceptions: [winter] }), '2026-12-31', { kind: 'closed', reason: 'Betriebsferien', field: 'exceptions.x2.reason' }],
+  ] as const)('%s', (_name, item, today, expected) => {
+    expect(todayState(item as never, today, 'und')).toEqual(expected)
   })
 })
 
 describe('exceptionsAhead', () => {
   it('keeps running and near exceptions, drops far and past ones', () => {
     const past: Exception = { _id: 'x0', when: { from: '2026-09-01', to: '2026-09-02' }, reason: 'vorbei', closed: true }
-    expect(exceptionsAhead({ exceptions: [winter, holiday, past] }, '2026-10-09', 60).map((e) => e._id)).toEqual(['x1'])
+    expect(exceptionsAhead({ exceptions: [winter, holiday, past] }, '2026-10-09', 60)).toEqual([{ ...holiday, field: 'exceptions.x1.reason' }])
     expect(exceptionsAhead({ exceptions: [winter, holiday] }, '2026-12-26', 60).map((e) => e._id)).toEqual(['x2'])
-  })
-
-  // Wrong behaviour caught: a day set in "Geschlossen am" for tomorrow was on the website only once it was today.
-  it.each([
-    ['tomorrow is listed, with its note and the note\'s field', '2026-10-10', [{ _id: 'closedOn', when: { from: '2026-10-10', to: '2026-10-10' }, reason: 'Betriebsversammlung', closed: true, field: 'closedNote' }, { ...holiday, field: 'exceptions.x1.reason' }]],
-    ['today is the board\'s state, not listed', '2026-10-09', [{ ...holiday, field: 'exceptions.x1.reason' }]],
-    ['beyond the 60 days it waits', '2026-12-20', [{ ...holiday, field: 'exceptions.x1.reason' }]],
-  ])('closedOn: %s', (_name, closedOn, expected) => {
-    expect(exceptionsAhead({ exceptions: [holiday], closedOn, closedNote: 'Betriebsversammlung' }, '2026-10-09', 60)).toEqual(expected)
   })
 })
 

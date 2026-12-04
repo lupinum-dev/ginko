@@ -10,6 +10,8 @@ export interface SiteLink {
   exact?: boolean
   /** A number on the icon, e.g. changes waiting for review. */
   count?: number
+  /** Not on a phone (below 768 px): left out of "Mehr" there. */
+  wide?: true
 }
 
 export const isSiteLinkActive = (path: string, link: SiteLink) =>

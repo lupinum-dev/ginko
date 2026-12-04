@@ -1,4 +1,0 @@
----
-exceptions:
-  - reason: Ferie estive
----

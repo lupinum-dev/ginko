@@ -6,14 +6,18 @@ import { useI18n } from '#imports'
 import type { Field, Json, Locale } from '@lupinum/ginko'
 import { isTranslatable } from '@lupinum/ginko/internal'
 import { messageOf } from '@studio/utils/messageOf'
-import { ownIssues, TRANSLATION, type Issue } from '@lupinum/ginko-editor'
+import { ownIssues, TRANSLATION } from '@lupinum/ginko-editor'
+import type { FieldIssue } from '@studio/composables/useEntryForm'
 import GinkoFieldChoice from './GinkoFieldChoice.vue'
 import GinkoFieldChoices from './GinkoFieldChoices.vue'
+import GinkoFieldIcon from './GinkoFieldIcon.vue'
+import GinkoFieldLink from './GinkoFieldLink.vue'
 import GinkoFieldDate from './GinkoFieldDate.vue'
 import GinkoFieldDaterange from './GinkoFieldDaterange.vue'
 import GinkoFieldFile from './GinkoFieldFile.vue'
 import GinkoFieldImage from './GinkoFieldImage.vue'
 import GinkoFieldList from './GinkoFieldList.vue'
+import GinkoFieldRows from './GinkoFieldRows.vue'
 import GinkoFieldMoney from './GinkoFieldMoney.vue'
 import GinkoFieldNumber from './GinkoFieldNumber.vue'
 import GinkoFieldRef from './GinkoFieldRef.vue'
@@ -25,7 +29,7 @@ import { Input } from '@studio/components/ui/input'
 import { Switch } from '@studio/components/ui/switch'
 import { Textarea } from '@studio/components/ui/textarea'
 import { useStudioSite } from '../../utils/labels'
-import { languageName, type WeekOffset } from '../../utils/content'
+import { languageName } from '../../utils/content'
 import { useElementSize } from '@vueuse/core'
 import MarkdownEditor from '@studio/components/editor/MarkdownEditor.vue'
 
@@ -35,11 +39,9 @@ const props = defineProps<{
   path: string
   locale: Locale
   locales: readonly Locale[]
-  issues: readonly Issue[]
+  issues: readonly FieldIssue[]
   /** The value when the form opened, for lists that ask "Noch richtig?". */
   baseline?: Json
-  /** A date that starts a week: its week shortcuts (`weekShortcuts`). */
-  weeks?: readonly WeekOffset[]
   /** The page address of the entry per language (`/veranstaltungen/[slug]`), for the preview under a slug field. */
   route?: Partial<Record<string, string>>
   /** A cell of a compact list: its name for screen readers ("Uhrzeit 2"); the visible label is left out. */
@@ -51,7 +53,10 @@ const emit = defineEmits<{ 'update:modelValue': [value: Json | undefined] }>()
 
 const id = computed(() => `f-${props.path.replace(/[^a-zA-Z0-9_-]/g, '-')}`)
 const translatable = computed(() => isTranslatable(props.field))
-const errors = computed(() => ownIssues(props.issues, props.path, props.locales))
+const own = computed(() => ownIssues(props.issues, props.path, props.locales))
+const errors = computed(() => own.value.filter((i) => !i.note))
+/** What a draft still lacks here (D116): shown, but not as an error. */
+const notes = computed(() => own.value.filter((i) => i.note))
 
 /** The value in the active locale for translatable fields, else the value itself. */
 const value = computed<Json | undefined>(() => {
@@ -89,10 +94,10 @@ const slugAddress = computed(() => {
 })
 const max = computed(() => ('max' in props.field && typeof props.field.max === 'number' ? props.field.max : undefined))
 const showCount = computed(() => (props.field.type === 'text' || props.field.type === 'longtext') && max.value !== undefined && text.value.length >= max.value * 0.8)
-const inputType = computed(() => (props.field.type === 'text' && props.field.format ? ({ url: 'url', email: 'email', tel: 'tel' } as const)[props.field.format] : 'text'))
+const inputType = computed(() => (props.field.type === 'text' && props.field.format ? ({ url: 'url', email: 'email', tel: 'tel', link: 'text', icon: 'text' } as const)[props.field.format] : 'text'))
 // A choice with up to five options shows radio buttons (GinkoFieldChoice), more a select.
 const radios = computed(() => props.field.type === 'choice' && props.field.options.length <= 5)
-const isGroup = computed(() => ['list', 'choices', 'daterange', 'image', 'file'].includes(props.field.type))
+const isGroup = computed(() => ['list', 'rows', 'choices', 'daterange', 'image', 'file'].includes(props.field.type))
 
 // Translation view (UI.md 4): the main language's value next to the input, and whether it changed
 // since the translation was saved. The state comes from the editor (EntryEditor); lists reuse it per cell.
@@ -137,7 +142,7 @@ const missingText = computed(() => {
 </script>
 
 <template>
-  <FieldFrame :id="id" :data-path="path" :data-type="field.type" :data-label="label" :label="cellLabel ?? label" :label-hidden="cellLabel !== undefined" :hint="cellLabel === undefined ? hint : undefined" :hint-id="hintId" :optional="!!field.optional && field.type !== 'boolean'" :errors="errors.map((e) => messageOf(e))" :group="isGroup" :inline="field.type === 'boolean'" :short="['number', 'money', 'time'].includes(field.type)" :count="showCount ? `${text.length}/${max}` : undefined">
+  <FieldFrame :id="id" :data-path="path" :data-type="field.type" :data-label="label" :label="cellLabel ?? label" :label-hidden="cellLabel !== undefined" :hint="cellLabel === undefined ? hint : undefined" :hint-id="hintId" :optional="!!field.optional && field.type !== 'boolean'" :errors="errors.map((e) => messageOf(e))" :notes="notes.map((e) => messageOf(e))" :group="isGroup" :inline="field.type === 'boolean'" :short="['number', 'money', 'time'].includes(field.type)" :count="showCount ? `${text.length}/${max}` : undefined">
     <template v-if="trState && translation" #source>
       <div class="grid gap-2 rounded-md bg-muted p-3 text-sm" data-slot="translation-source">
         <p class="text-xs font-semibold text-muted-foreground">{{ translation.mainName() }}</p>
@@ -167,17 +172,20 @@ const missingText = computed(() => {
     </template>
 
     <template #default="{ describedBy, invalid }">
-      <Input v-if="field.type === 'text'" :id="id" :type="inputType" :model-value="text" :maxlength="max" :aria-invalid="invalid" :aria-describedby="describedBy" @update:model-value="set(String($event))" />
+      <GinkoFieldIcon v-if="field.type === 'text' && field.format === 'icon'" :id="id" :model-value="text" :optional="!!field.optional" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
+      <GinkoFieldLink v-else-if="field.type === 'text' && field.format === 'link'" :id="id" :model-value="text" :maxlength="max" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
+      <Input v-else-if="field.type === 'text'" :id="id" :type="inputType" :model-value="text" :maxlength="max" :aria-invalid="invalid" :aria-describedby="describedBy" @update:model-value="set(String($event))" />
       <Textarea v-else-if="field.type === 'longtext'" :id="id" class="min-h-24" :model-value="text" :maxlength="max" :aria-invalid="invalid" :aria-describedby="describedBy" @update:model-value="set(String($event))" />
       <GinkoFieldNumber v-else-if="field.type === 'number'" :id="id" :field="field" :model-value="value" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
       <GinkoFieldMoney v-else-if="field.type === 'money'" :id="id" :field="field" :model-value="value" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
       <Switch v-else-if="field.type === 'boolean'" :id="id" :model-value="(value ?? field.default) === true" :aria-describedby="describedBy" @update:model-value="set($event === true)" />
-      <GinkoFieldDate v-else-if="field.type === 'date'" :id="id" :model-value="value" :invalid="invalid" :described-by="describedBy" :optional="!!field.optional" :weeks="weeks" @update:model-value="set" />
+      <GinkoFieldDate v-else-if="field.type === 'date'" :id="id" :model-value="value" :invalid="invalid" :described-by="describedBy" :optional="!!field.optional" @update:model-value="set" />
       <Input v-else-if="field.type === 'time'" :id="id" type="time" :model-value="typeof value === 'string' ? value : ''" :aria-invalid="invalid" :aria-describedby="describedBy" @update:model-value="set(String($event) || undefined)" />
       <GinkoFieldDaterange v-else-if="field.type === 'daterange'" :id="id" :model-value="value" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
       <GinkoFieldChoice v-else-if="field.type === 'choice'" :id="id" :field="field" :model-value="value" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
       <GinkoFieldChoices v-else-if="field.type === 'choices'" :id="id" :field="field" :model-value="value" :invalid="invalid" :described-by="describedBy" @update:model-value="set" />
       <GinkoFieldList v-else-if="field.type === 'list'" :id="id" :field="field" :model-value="value" :baseline="baseline" :path="path" :locale="locale" :locales="locales" :issues="issues" @update:model-value="set" />
+      <GinkoFieldRows v-else-if="field.type === 'rows'" :id="id" :field="field" :model-value="value" :baseline="baseline" :path="path" :locale="locale" :locales="locales" :issues="issues" @update:model-value="set" />
       <!-- The editor needs the browser (TipTap mounts into a DOM element), so it is not rendered on the server. -->
       <ClientOnly v-else-if="field.type === 'markdown'">
         <MarkdownEditor :id="id" :field="field" :model-value="value" :invalid="invalid" :described-by="describedBy" :content-locale="locale" @update:model-value="set" />
@@ -189,7 +197,7 @@ const missingText = computed(() => {
       <template v-else-if="field.type === 'slug' && foreignTab">
         <div v-if="address" class="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
           <span :id="id" class="[overflow-wrap:anywhere]">{{ foreignSlug }}</span>
-          <a v-if="address.href" :href="address.href" target="_blank" rel="noopener" class="font-medium text-primary underline underline-offset-2">{{ t('fields.slug.view') }}<span class="sr-only"> {{ t('nav.newTab') }}</span></a>
+          <a v-if="address.href" :href="address.href" target="_blank" rel="noopener" class="font-medium text-link underline underline-offset-2">{{ t('fields.slug.view') }}<span class="sr-only"> {{ t('nav.newTab') }}</span></a>
           <!-- Only an own address in this language can change; one that is the main-language slug follows the title. -->
           <SlugChange v-if="slugAddress" :id="id" :slug="text" :locale="locale" :before="slugAddress.before" :after="slugAddress.after" class="ml-auto" />
         </div>

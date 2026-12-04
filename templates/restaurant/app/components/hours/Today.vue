@@ -7,8 +7,9 @@
  * `small`: in small text, for the footer.
  */
 defineProps<{ small?: boolean }>()
-const { state, todayRule, nextOpen, now } = useHours()
+const { hours, state, reasonLang, todayRule, nextOpen, now } = await useHours()
 const { t, format, locale } = useI18n('hours')
+// The owner's reason (a change's name) is marked with the main language when no name in this language exists.
 
 onMounted(() => {
   now.value = Date.now()
@@ -42,13 +43,13 @@ const next = computed(() => (state.value.kind === 'over' || state.value.kind ===
 </script>
 
 <template>
-  <div class="flex flex-col gap-1 print:hidden" data-hours-now>
+  <div v-ginko="hours" class="flex flex-col gap-1 print:hidden" data-hours-now>
     <p class="flex flex-wrap items-center gap-x-2 tabular-nums" :class="small ? 'text-small' : 'text-body'">
       <span class="inline-flex items-center gap-2 font-semibold">
         <span class="size-2.5 shrink-0 rounded-full" :class="open ? 'bg-success' : 'bg-muted-foreground'" aria-hidden="true" />
         {{ headline }}
       </span>
-      <span v-if="detail" class="text-muted-foreground">{{ detail }}</span>
+      <span v-if="detail" class="text-muted-foreground" :lang="state.kind === 'closed' && !state.holiday ? reasonLang : undefined">{{ detail }}</span>
     </p>
     <p v-if="times || next" class="ps-4.5 text-small text-muted-foreground tabular-nums">{{ times ?? next }}</p>
   </div>

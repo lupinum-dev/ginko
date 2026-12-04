@@ -1,7 +1,7 @@
 // Schema releases (SPEC 5.1–5.3, 10) against the restaurant site: the release mutation,
 // the HTTP routes the CLI calls, push keys and the local devPush.
 import type { Json } from '@lupinum/ginko'
-import { sha256, type Schema } from '@lupinum/ginko/internal'
+import { sha256, type MigrationDescriptor, type Schema } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
@@ -12,6 +12,12 @@ type Write = { entry: string; fields: Record<string, Json> }
 
 const commit = () => crypto.randomUUID().replaceAll('-', '')
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+/** Removes the field `contact.email` and takes it out of the tasks, so the only problem left is the missing retirement. */
+const dropEmail = (schema: Schema) => {
+  const contact = schema.bricks.contact!
+  delete contact.fields.email
+  contact.tasks = contact.tasks?.map((task) => ('fields' in task && task.fields ? { ...task, fields: task.fields.filter((name) => name !== 'email') } : task))
+}
 
 async function storedSite(s: Setup) {
   return (await s.t.run((ctx) => ctx.db.get(s.site)))!
@@ -40,7 +46,11 @@ function release(s: Setup, input: {
   }))
 }
 
-const SUBTITLE_MIGRATION = { id: '2026-11-menu-subtitle', brick: 'menu', fills: 'subtitle', fingerprint: sha256('menu-subtitle') }
+/** A migration file that fills one field, as stored. */
+const fillOf = (id: string, brick: string, field: string, source = `${brick}-${field}`): MigrationDescriptor =>
+  ({ id, rename: [], remove: [], fill: [{ brick, field, fingerprint: sha256(source) }], keepOld: 30 })
+
+const SUBTITLE_MIGRATION = fillOf('2026-11-01-menu-subtitle', 'menu', 'subtitle')
 
 /** The restaurant schema plus a new required `menu.subtitle`, filled by SUBTITLE_MIGRATION. */
 function withSubtitle(schema: Schema): Schema {
@@ -93,11 +103,11 @@ describe('release mutation (SPEC 5.2)', () => {
   it('a rejected diff is SCHEMA_REJECTED with the fix text and changes nothing', async () => {
     const s = await setup()
     const schema = copy(await storedSchema(s))
-    delete schema.bricks.hours!.fields.closedNote
+    dropEmail(schema)
     const error = await errorOf(release(s, { schema }))
     expect(error).toMatchObject({
       code: 'SCHEMA_REJECTED',
-      details: { rejected: [expect.objectContaining({ path: 'hours.closedNote', kind: 'fieldRemoved', fix: expect.stringContaining('retired') })] },
+      details: { rejected: [expect.objectContaining({ path: 'contact.email', kind: 'fieldRemoved', fix: expect.stringContaining('Migrationsdatei') })] },
     })
     expect((await storedSite(s)).schemaRev).toBe(1)
   })
@@ -262,10 +272,10 @@ describe('push keys and the HTTP routes (SPEC 5.1, 10)', () => {
     expect(await stale.json()).toMatchObject({ code: 'CHANGED_SINCE' })
 
     const schema = copy(await storedSchema(s))
-    delete schema.bricks.hours!.fields.closedNote
+    dropEmail(schema)
     const rejected = await post(s, token, { commit: 'x2', expectedSchemaRev: 1, expectedContentRev: 1, schema, writes: [] })
     expect(rejected.status).toBe(400)
-    expect(await rejected.json()).toMatchObject({ code: 'SCHEMA_REJECTED', details: { rejected: [expect.objectContaining({ path: 'hours.closedNote' })] } })
+    expect(await rejected.json()).toMatchObject({ code: 'SCHEMA_REJECTED', details: { rejected: [expect.objectContaining({ path: 'contact.email' })] } })
   })
 
   it('a malformed schema or write is 400 INVALID, never a 500 (break-it)', async () => {
@@ -295,15 +305,15 @@ describe('devPush (SPEC 5.3)', () => {
     vi.stubEnv('GINKO_LOCAL', '1')
     const s = await setup()
     const schema = copy(await storedSchema(s))
-    delete schema.bricks.hours!.fields.closedNote
+    dropEmail(schema)
     const pushed = await s.t.mutation(internal.release.devPush, { site: 'restaurant', schema })
-    expect(pushed).toMatchObject({ schemaRev: 2, warnings: [expect.objectContaining({ path: 'hours.closedNote' })] })
+    expect(pushed).toMatchObject({ schemaRev: 2, warnings: [expect.objectContaining({ path: 'contact.email' })] })
     expect((await storedSite(s)).schemaRev).toBe(2)
   })
 })
 
 describe('release regressions (Phase 5 review)', () => {
-  const PHOTO_MIGRATION = { id: '2026-11-menu-photo', brick: 'menu', fills: 'photo', fingerprint: sha256('menu-photo') }
+  const PHOTO_MIGRATION = fillOf('2026-11-01-menu-photo', 'menu', 'photo')
 
   /** A new optional file field on menu, filled by PHOTO_MIGRATION. */
   function withPhoto(schema: Schema): Schema {
@@ -357,7 +367,7 @@ describe('release regressions (Phase 5 review)', () => {
     await s.t.mutation(internal.uploads.markFileReady, { upload: big })
     const lenient = copy(await storedSchema(s))
     lenient.bricks.menu!.fields.doc = { type: 'file', label: 'Dokument', accept: ['pdf'], maxBytes: 10 * 1024 * 1024, optional: true }
-    lenient.migrations.push({ id: '2026-11-menu-doc', brick: 'menu', fills: 'doc', fingerprint: sha256('menu-doc') })
+    lenient.migrations.push(fillOf('2026-11-02-menu-doc', 'menu', 'doc'))
     await release(s, { schema: lenient, writes: await menuWrites(s, { doc: { file: big } }) })
     const error = await errorOf(release(s, { schema: withPhoto(lenient), writes: await menuWrites(s, { photo: { file: big } }) }))
     expect(error).toMatchObject({ code: 'INVALID', message: 'Die Datei ist zu groß (höchstens 1 MB).' })
@@ -412,7 +422,7 @@ describe('release regressions (Phase 5 review)', () => {
     const changed = copy(await storedSchema(s))
     changed.bricks.menu!.fields.tagline = { type: 'text', label: 'Slogan', max: 200, translate: false }
     for (const task of changed.bricks.menu!.tasks ?? []) if (task.kind === 'create' && task.fields) task.fields = [...task.fields, 'tagline']
-    changed.migrations.push({ id: SUBTITLE_MIGRATION.id, brick: 'menu', fills: 'tagline', fingerprint: sha256('other source') })
+    changed.migrations.push(fillOf(SUBTITLE_MIGRATION.id, 'menu', 'tagline', 'other source'))
     const error = await errorOf(release(s, { schema: changed, writes: await menuWrites(s, { tagline: 'Slogan' }) }))
     expect(error).toMatchObject({ code: 'MIGRATION_CHANGED' })
     expect(await s.t.run((ctx) => ctx.db.query('migrationsApplied').collect())).toHaveLength(1)
@@ -428,7 +438,7 @@ describe('devPush on a fresh local backend', () => {
     const schema = { ...copy(await storedSchema(s)), site: 'neu', name: 'Neue Seite' }
     expect(await s.t.mutation(internal.release.devPush, { site: 'neu', schema })).toMatchObject({ schemaRev: 1, warnings: [] })
     const created = await s.t.run((ctx) => ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'neu')).unique())
-    expect(created).toMatchObject({ name: 'Neue Seite', schemaRev: 1, entryCount: 6 })
+    expect(created).toMatchObject({ name: 'Neue Seite', schemaRev: 1, entryCount: 5 })
   })
 
   it('creates one entry for every single brick, so the owner can save the hours at once', async () => {
@@ -437,13 +447,53 @@ describe('devPush on a fresh local backend', () => {
     const schema = { ...copy(await storedSchema(s)), site: 'neu', name: 'Neue Seite' }
     await s.t.mutation(internal.release.devPush, { site: 'neu', schema })
     const site = (await s.t.run((ctx) => ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'neu')).unique()))!
-    await s.t.run((ctx) => ctx.db.insert('memberships', { site: site._id, user: people.owner, role: 'owner', grants: [] }))
+    await s.t.run((ctx) => ctx.db.insert('memberships', { site: site._id, user: people.owner, role: 'owner' }))
     const singles = (await s.t.run((ctx) => ctx.db.query('entries').collect())).filter((e) => e.site === site._id)
-    expect(singles.map((e) => e.brick).sort()).toEqual(['contact', 'gallery', 'hours', 'legal', 'lunch', 'seo'])
-    expect(site.entryCount).toBe(6)
+    expect(singles.map((e) => e.brick).sort()).toEqual(['contact', 'gallery', 'hours', 'legal', 'seo'])
+    expect(site.entryCount).toBe(5)
     const hours = singles.find((e) => e.brick === 'hours')!
-    expect(await s.as.owner.mutation(api.entries.save, { publish: true, site: 'neu', opId: opId(), entry: hours._id, baseRev: 1, fields: { closedNote: { de: 'Betriebsurlaub' } }, sentence: 'Hinweis gesetzt' }))
+    expect(await s.as.owner.mutation(api.entries.save, { publish: true, site: 'neu', opId: opId(), entry: hours._id, baseRev: 1, fields: { holidayNoticeDays: 7 }, sentence: 'Ankündigung geändert' }))
       .toMatchObject({ rev: 2 })
+  })
+})
+
+describe('a site changes its workdays (f.rows)', () => {
+  // Convex stores object keys sorted, so the row set is compared sorted; the field's own order is rowKeysOf.
+  const daysOf = async (s: Setup, brick: string) => Object.keys((await rowsOf(s, brick))[0]!.data.days as Record<string, Json>).sort()
+
+  // Wrong: the release keeps a row the field no longer has (the website shows a Friday lunch the restaurant dropped),
+  // or refuses the change with no way out.
+  it('a workday removed by a migration file: the release removes the row from the stored entries', async () => {
+    const s = await setup()
+    const schema = copy(await storedSchema(s))
+    schema.week = { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th'] }
+    schema.migrations.push({ id: '2026-12-01-friday', rename: [], remove: ['lunch.days.fr'], fill: [], keepOld: 30 })
+    expect(await release(s, { schema })).toEqual({ schemaRev: 2, contentRev: 2 })
+    expect(await daysOf(s, 'lunch')).toEqual(['mo', 'th', 'tu', 'we'])
+  })
+
+  it('a workday removed that no migration names is refused with the line to write, and nothing changes', async () => {
+    const s = await setup()
+    const schema = copy(await storedSchema(s))
+    schema.week = { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th'] }
+    expect(await errorOf(release(s, { schema }))).toMatchObject({
+      code: 'SCHEMA_REJECTED',
+      details: { rejected: [expect.objectContaining({ path: 'lunch.days', kind: 'rowRemoved', fix: expect.stringContaining("remove: ['lunch.days.fr']") })] },
+    })
+    expect((await storedSite(s)).schemaRev).toBe(1)
+    expect(await daysOf(s, 'lunch')).toEqual(['fr', 'mo', 'th', 'tu', 'we'])
+  })
+
+  // Wrong: an added workday leaves the stored entries without the row, so the release (or the next save) fails
+  // with "row … is missing".
+  it('a workday added: every stored entry gains the row from the column defaults and passes the release check', async () => {
+    const s = await setup()
+    const schema = copy(await storedSchema(s))
+    schema.week = { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr', 'sa'] }
+    expect(await release(s, { schema })).toEqual({ schemaRev: 2, contentRev: 2 })
+    expect(await daysOf(s, 'lunch')).toEqual(['fr', 'mo', 'sa', 'th', 'tu', 'we'])
+    const [lunch] = await rowsOf(s, 'lunch')
+    expect((lunch!.data.days as Record<string, Json>).sa).toEqual({ dish: (schema.bricks.lunch!.fields.days as { of: { dish: { default: Json } } }).of.dish.default, allergens: [] })
   })
 })
 
@@ -492,7 +542,7 @@ describe('release candidate (break-it 9)', () => {
     const pdf = await upload(s)
     const schema = copy(await storedSchema(s))
     schema.bricks.menu!.fields.photo = { type: 'image', label: 'Foto', optional: true }
-    schema.migrations.push({ id: '2026-12-menu-photo', brick: 'menu', fills: 'photo', fingerprint: sha256('menu-photo') })
+    schema.migrations.push(fillOf('2026-12-01-menu-photo', 'menu', 'photo'))
     const writes = (await rowsOf(s, 'menu')).map((e) => ({ entry: e._id, fields: { photo: { file: pdf, alt: { de: 'Foto' } } } }))
     expect(await errorOf(release(s, { schema, writes }))).toMatchObject({ code: 'INVALID', message: 'Diese Datei ist kein Bild.' })
   })

@@ -52,12 +52,12 @@ links. Other builds (CI, your computer) only print a warning.
 ### Static files
 
 The blog can also be built as static files: `npm run generate` writes every page, the feeds, the sitemap and
-`llms.txt` to `.output/public/`, for any static host. Two things then wait for the next build: a scheduled post (see
+`llms.txt` to `.output/public/`, for any static host. Two things then wait for the next build: a planned post (see
 "Write a post") and the end of a notice. Add the daily rebuild below.
 
 ### A daily rebuild
 
-A post dated in the future goes online with the first build on or after its date, with a server and with static
+A post with `$publishAt` goes online with the first build at or after that time, with a server and with static
 files alike, because the content is part of the build. To publish it on its day without doing anything, rebuild the
 site every morning. On Vercel: create a Deploy Hook (Project → Settings → Git → Deploy Hooks), save its URL as the
 repository secret `DEPLOY_HOOK` on GitHub, and add `.github/workflows/daily-build.yml`:
@@ -115,11 +115,12 @@ image:
 The text, in Markdown. Headings start at `##`.
 ```
 
-- **Draft:** add `draft: true`. The post is on no page, in no list, feed, sitemap or search, until you remove the
+- **Draft:** add `$draft: true`. The post is on no page, in no list, feed, sitemap or search, until you remove the
   line. `npm run dev` shows it, so you can read it first.
-- **Schedule:** give it a `date` in the future. It stays off the site like a draft until the first build on or after
-  that day (see "A daily rebuild"). `npm run dev` shows it.
-- **Publish:** remove the `draft` line and set `date` to the day it goes online (the post shows this date, and lists
+- **Plan:** add `$publishAt: 2027-01-17` (a day) or `$publishAt: 2027-01-17T09:00` (a day and time, in the site's
+  `timeZone`). It stays off the site like a draft until the first build at or after that time (see "A daily
+  rebuild"). `npm run dev` shows it. A `date` in the future alone does not hide a post.
+- **Publish:** remove the `$draft` line and set `date` to the day it goes online (the post shows this date, and lists
   sort by it). Commit and push; the next build puts it online.
 - **Translation:** `swifts-over-the-car-park.de.md` with `title`, `slug` (its German address), `description`, `tags`
   and `image.alt` in German, and the text. Date, authors and the photo come from the main file. A post without a
@@ -137,7 +138,7 @@ The text, in Markdown. Headings start at `##`.
   ```
 
 - **Topics:** `tags` are free text, at most ten per post. Each tag gets a page under the posts
-  (`/posts/topics/birds`) with every post that carries it; the home page and the list of posts link all of them.
+  (`/posts/tags/birds`) with every post that carries it; the home page and the list of posts link all of them.
   Write a tag the same way in every post. Tags are per language, so the German tag pages are the German tags'; the
   language switch on a tag page leads to the other language's list of posts.
 - **Code and quotes:** fenced code blocks (with a language, such as ```` ```text ````) and `>` quotes are styled.
@@ -193,9 +194,9 @@ policy.
   webaim.org/resources/contrastchecker). `DESIGN.md` has the rules and the colours of the other templates.
 - **Fonts.** `--font-body` (and optionally `--font-heading`) in `main.css`. `@nuxt/fonts` downloads the font at build
   time and serves it from your site.
-- **Addresses.** The words of the addresses per language are `segments` in `app/routes.ts`: `posts` (`/posts`,
-  `/de/beitraege`), `tags` (the word of a topic page: `topics`, `themen`) and `about` (`/about`, `/de/ueber-uns`,
-  also the authors' pages). Change a word there; pages and links follow.
+- **Addresses.** The address of each page per language is in `pages` and `entries` of `ginko.config.ts`: `news`
+  (`/posts`, `/de/beitraege`) and `team` (`/about`, `/de/ueber-uns`, also the authors' pages). Change a path there;
+  pages and links follow.
 
 `DESIGN.md` explains the tokens and components. The parts in `app/components/ui/` are
 [shadcn-vue](https://www.shadcn-vue.com) components.
@@ -204,24 +205,24 @@ policy.
 
 Add a Vue file in `app/pages/`, for example `app/pages/now.vue` for a "What we are doing now" page. Start it with
 `<BlockPageHeader>` and call `usePageSeo()`, like `app/pages/about/[slug].vue`. Register it in `ginko.config.ts`
-under `pages` (`now: localized('/now')`), so `useGinkoPath()('now')` links to it and the sitemap lists it, and add
-its German word to `segments` in `app/routes.ts` (`now: { en: 'now', de: 'jetzt' }`). Put it in the menu with
+under `pages` with its path per language (`now: { en: '/now', de: '/jetzt' }`, without the language prefix), so
+`useGinkoPath()('now')` links to it and the sitemap lists it. Put it in the menu with
 `{ page: 'now', label: { en: 'Now', de: 'Jetzt' } }` in `nav`.
 
 For pages written in Markdown, take the `pages` brick from Ginko's starter template (`app/bricks/pages.ts` and
-`app/pages/[...slug].vue`, with `pages: pages({ route: localized('/[slug]'), source: 'files' })` in `bricks`); then
+`app/pages/[...slug].vue`, with `pages: pages({ route: '/[slug]', source: 'files' })` in `bricks`); then
 `content/pages/<n>.<name>.md` becomes a page.
 
 ## Add or remove a language
 
-The languages are the `locales` list in `app/routes.ts`; the first is the main language, whose addresses have no
+The languages are the `locales` list in `ginko.config.ts`; the first is the main language, whose addresses have no
 prefix.
 
-- **Remove one:** delete it from `locales` and its words from `segments`, then delete its files (`*.de.md`,
+- **Remove one:** delete it from `locales` and from the path maps in `pages` and `entries`, then delete its files (`*.de.md`,
   `i18n/de.json`, `i18n/*/de.json`), its line in `languages` in `ginko.config.ts`, and its `tagline` and `nav`
   labels in `app/app.config.ts`. Or start fresh with `npm create ginko@latest my-blog -- --template blog --locales en`.
-- **Add one** (for example French): add `'fr'` to `locales` and to `languages`, give each word in `segments` its
-  French form, add the `.fr.md` translations (a post without one is not shown in French), `i18n/fr.json`, and the
+- **Add one** (for example French): add `'fr'` to `locales` and to `languages`, give each path map in `pages` and
+  `entries` its French path, add the `.fr.md` translations (a post without one is not shown in French), `i18n/fr.json`, and the
   features' texts in French (`i18n/site/fr.json`, `i18n/blog/fr.json`, `i18n/people/fr.json`: Ginko's other
   templates have them).
 
@@ -233,7 +234,7 @@ prefix.
 | Authors (a blog without names) | the `authors` line in every post and the files in `content/people/`; posts, lists, the feed and the home page then show no names. To remove the pages too, also follow the Author pages and About page rows |
 | Author pages | `route` of the `people` brick in `ginko.config.ts` and `app/pages/about/[slug].vue`; names are then plain text |
 | The About page | `pages.team`, its `nav` item, `app/pages/team.vue`, `app/components/people/`, `i18n/people/`, `"people"` in `package.json` → `ginko.features`; keep the `people` brick while posts name authors |
-| Feed | `server/middleware/news-feed.ts`, the feed link in `app/pages/news/index.vue` (the visible link, the `rel="alternate"` link in `useHead()`, `useFeedPath()` and the `Rss` import) and in `app/components/site/FooterStatus.vue` (the feed item, `useFeedPath()` and `Rss` in its import), the sentence about the feed in `content/posts/why-we-keep-field-notes*.md` ("Follow along") and the feed bullet in `content/legal/1.privacy*.md` |
+| Feed | the `feeds.posts` line in `ginko.config.ts`, the feed link in `app/pages/news/index.vue` (the visible link, the `rel="alternate"` link in `useHead()`, `useGinkoFeedPath()` and the `Rss` import) and in `app/components/site/FooterStatus.vue` (the feed item, `useGinkoFeedPath()` and `Rss` in its import), the sentence about the feed in `content/posts/why-we-keep-field-notes*.md` ("Follow along") and the feed bullet in `content/legal/1.privacy*.md` |
 | Notices | `content/notices/`, the `notices` brick (with its comment) and its import in `ginko.config.ts`, `<SiteNotice />` in `app/layouts/default.vue`, `app/components/site/Notice.vue` |
 | A legal text | its files in `content/legal/` |
 | German | see "Add or remove a language" |

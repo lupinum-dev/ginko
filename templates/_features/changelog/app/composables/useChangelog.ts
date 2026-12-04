@@ -1,5 +1,4 @@
 import type { MarkdownValue } from '@lupinum/ginko'
-import { releaseAnchor } from '@lupinum/ginko/basics'
 
 /** A release as the changelog shows it. */
 export interface Release {
@@ -7,19 +6,19 @@ export interface Release {
   version: string
   /** `YYYY-MM-DD`. */
   date: string
-  /** The id of its section on the changelog page (`v4-6-0`). */
+  /** The id of its section on the changelog page: the entry's name (`v4-6-0` for content/changelog/v4-6-0.md), as the feed links it. */
   anchor: string
   body: MarkdownValue
 }
 
-/** The releases of the `changelog` brick (basics `changelog()`) in the current language, newest first. */
-export function useReleases() {
-  const changelog = useGinko('changelog')
+/** The releases of the `changelog` brick (the `changelog()` pattern) in the current language, newest first. Awaited. */
+export async function useReleases() {
+  const changelog = await useGinko('changelog')
   return computed<Release[]>(() => changelog.value.items.map((entry) => ({
     id: entry.id,
     version: entry.data.version,
     date: entry.data.date,
-    anchor: releaseAnchor(entry.data.version),
+    anchor: entry.id.slice(entry.id.indexOf('/') + 1),
     body: entry.data.body,
   })))
 }
@@ -36,18 +35,14 @@ export interface ReleaseSummary extends Omit<Release, 'body'> {
  * on the server; the page carries only the short summaries.
  */
 export async function useLatestReleases(count: number) {
-  const releases = useReleases()
+  // Every call that needs the Nuxt context comes before the first `await`: the releases are read at the call and awaited
+  // inside the data handler.
+  const reading = useReleases()
   const locale = useGinkoLocale()
   const path = useGinkoPath()
-  const { data } = await useAsyncData(() => `changelog-latest-${locale.value}-${count}`, () => Promise.all(releases.value.slice(0, count).map(async ({ body, ...release }) => {
+  const { data } = await useAsyncData(() => `changelog-latest-${locale.value}-${count}`, async () => Promise.all((await reading).value.slice(0, count).map(async ({ body, ...release }) => {
     const tree = await fetchGinkoMarkdown(body)
     return { ...release, summary: releaseSummary(tree), to: `${path('changelog')}#${release.anchor}` }
   })))
   return computed<ReleaseSummary[]>(() => data.value ?? [])
-}
-
-/** The path of the changelog feed of the current language: `<changelog page>/rss.xml`. */
-export function useChangelogFeedPath() {
-  const path = useGinkoPath()
-  return computed(() => `${path('changelog')}/rss.xml`)
 }

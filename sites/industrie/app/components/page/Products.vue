@@ -2,7 +2,7 @@
 const { t } = useI18n()
 
 const { head } = useSite()
-const products = useGinko('products')
+const products = await useGinko('products')
 head(() => t('products'), 'products')
 </script>
 

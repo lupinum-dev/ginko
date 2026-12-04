@@ -1,4 +1,4 @@
-// GET /bundle/<site>?format=3&locale=<l>[&minRev=<schemaRev>.<contentRev>][&files=stable] (SPEC 6).
+// GET /bundle/<site>?format=4&locale=<l>[&minRev=<schemaRev>.<contentRev>][&files=stable] (SPEC 6).
 // Order: format, rate limit (also finds the site), build. Every answer is JSON with code and
 // an English message on errors (a site's server reads them); the HTTP status carries the SPEC 6 mapping.
 import { BUNDLE_FORMAT } from '@lupinum/ginko/internal'

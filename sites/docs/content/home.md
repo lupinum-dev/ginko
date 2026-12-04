@@ -47,6 +47,7 @@ export default defineSite({
   name: 'Linden Inn',
   url: 'https://linde.example',
   timeZone: 'Europe/Vienna',
+  week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   locales: ['en', 'de'],
   currency: 'EUR',
   pages: { home: { en: '/', de: '/de' } },
@@ -61,7 +62,7 @@ export default defineSite({
 ```
 ```vue [app/pages/index.vue]
 <script setup lang="ts">
-const hours = useGinko('hours')
+const hours = await useGinko('hours')
 </script>
 
 <template>

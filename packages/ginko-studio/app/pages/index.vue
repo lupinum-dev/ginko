@@ -15,7 +15,7 @@ const { data: sites, error } = await useConvexQuery(api.sites.mine)
 // Platform admins create sites. `sites.mine` cannot tell who is one while the platform has no site.
 const { data: mayCreate } = useConvexQuery(api.sites.mayCreate, {})
 // Open invitations for the signed-in address: signing in proves it, so no link is needed.
-const { data: invites } = useConvexQuery(api.invites.mine, {})
+const { data: invites } = useConvexQuery(api.invites.mine, () => ({ language: locale.value }))
 const { mutate: acceptMine } = useConvexMutation(api.invites.acceptMine)
 /** Invitations being accepted, one per row: a second row's answer does not unlock the first. */
 const accepting = reactive(new Set<string>())
@@ -60,7 +60,7 @@ const groups = computed(() => [
   <main class="grid grid-cols-[minmax(0,1fr)] gap-6">
     <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div class="grid gap-1">
-        <h1 class="text-[22px] font-semibold tracking-tight">{{ t('sites.title') }}</h1>
+        <h1>{{ t('sites.title') }}</h1>
         <p class="text-[15px] text-muted-foreground min-[900px]:text-sm">{{ t('sites.lede') }}</p>
       </div>
       <div v-if="many || (mayCreate && sorted.length)" class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
@@ -77,7 +77,7 @@ const groups = computed(() => [
       <ul class="m-0 grid list-none gap-2 p-0">
         <li v-for="i in invites" :key="i.invite" class="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-primary/40 bg-card px-4 py-3">
           <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground" aria-hidden="true"><MailIcon class="size-4" /></span>
-          <p class="min-w-0 flex-1 basis-48 text-[15px] min-[900px]:text-sm"><I18nT k="sites.invitedTo" :params="{ site: i.site, role: t(`invite.role.${i.role}`) }"><template #site="{ text }"><strong class="font-semibold">{{ text }}</strong></template></I18nT></p>
+          <p class="min-w-0 flex-1 basis-48 text-[15px] min-[900px]:text-sm"><I18nT v-if="i.role === 'owner' || i.roleLabel" k="sites.invitedTo" :params="{ site: i.site, role: i.role === 'owner' ? t('site.role.owner') : i.roleLabel }"><template #site="{ text }"><strong class="font-semibold">{{ text }}</strong></template></I18nT><I18nT v-else k="sites.invitedToNoRole" :params="{ site: i.site }"><template #site="{ text }"><strong class="font-semibold">{{ text }}</strong></template></I18nT></p>
           <Button type="button" size="sm" :disabled="accepting.has(i.invite)" @click="accept(i.invite)">{{ t('sites.accept') }}</Button>
         </li>
       </ul>

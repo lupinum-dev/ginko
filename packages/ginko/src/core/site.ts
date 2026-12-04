@@ -2,9 +2,11 @@ import type { ComponentRegistry } from './components.ts'
 import type { HolidaysOption } from './holidays.ts'
 import type { LinkConfig } from './links.ts'
 import type { Redirect } from './redirects.ts'
+import type { SiteWeek } from './time.ts'
 import type {
-  Brick, BrickSource, CollectionBrick, CollectionStatus, Currency, Fields, Json, Label, Locale, RetiredRule, SingleBrick, SingleStatus, Task, Visibility,
+  Brick, BrickSource, BrickTimeline, CollectionBrick, CollectionListing, CollectionStatus, CollectionTree, Currency, Fields, Json, Label, Locale, PeriodTask, ShowUntilRule, SingleBrick, SingleStatus, Task,
 } from './types.ts'
+import type { Repeats } from './periods.ts'
 
 export interface MigrationContext {
   locales: Locale[]
@@ -13,11 +15,34 @@ export interface MigrationContext {
   locale?: Locale
 }
 
+/**
+ * One file in `migrations/` beside ginko.config.ts, `YYYY-MM-DD-<name>.ts` (the file name is its id). The release that
+ * first sees it applies it once; files apply in id order. See "Change the model" in the docs.
+ */
 export interface Migration {
-  brick: string
-  fills: string
-  /** Pure: no network, no clock, no randomness. Runs locally or in CI, never on the platform. */
-  compute: (entry: Record<string, Json>, ctx: MigrationContext) => Json | undefined
+  /** `'brick.field': 'newKey'`: the values move to `newKey` of the same brick, which the site file defines instead. Root fields only. */
+  rename?: Record<string, string>
+  /** `brick.field`, `brick.field.row` (a row a rows field no longer has) or `brick`: the values (or entries) go for good. */
+  remove?: readonly string[]
+  /**
+   * `'brick.field': (entry, ctx) => value`, for a field that is new in this release: called once per stored entry (per
+   * language for a translatable field). Pure: no network, no clock, no randomness. Runs locally or in CI, never on the platform.
+   */
+  fill?: Record<string, (entry: Record<string, Json>, ctx: MigrationContext) => Json | undefined>
+  /** Days after the release in which the site's bundle still answers a renamed field's old name. Default 30, 0 to 365. */
+  keepOld?: number
+}
+
+/** A migration file's default export: `export default defineMigration({ rename: { 'menu.headline': 'title' } })`. */
+export function defineMigration<const M extends Migration>(migration: M): M {
+  return migration
+}
+
+/** A role as a site states it: lists left out are empty. */
+export interface RoleInput {
+  label: Label
+  alone?: readonly string[]
+  withYes?: readonly string[]
 }
 
 export interface SiteInput {
@@ -40,10 +65,12 @@ export interface SiteInput {
   /** The BCP 47 language per locale for `lang`, hreflang and dates, e.g. `{ de: 'de-AT' }`. Default: the locale itself. Keys are entries of `locales`. */
   languages?: Partial<Record<Locale, string>>
   /**
-   * The first day of the week, 1 (Monday) to 7 (Sunday). Default: the first day of the main locale's language
-   * (`languages`), e.g. Monday for `de-AT`, Sunday for `en-US`. Weekly bricks (`@workWeek`) start on this day.
+   * The site's week: the day the calendar week starts on and the workdays, by day key (`mo` to `su`), e.g.
+   * `{ firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }`. Weeks start on `firstDay` (the calendar, the periods
+   * of `repeats`); after the workday that comes last in the week, the coming week counts; rows of `'workdays'` are
+   * these days. The language of the site does not decide it.
    */
-  firstDayOfWeek?: 1 | 2 | 3 | 4 | 5 | 6 | 7
+  week: SiteWeek
   currency: Currency
   /**
    * The country of the site (ISO 3166-1 alpha-2, e.g. `AT`). It picks the public-holiday calendar (`calendar`) and is
@@ -63,8 +90,10 @@ export interface SiteInput {
   bricks: Record<string, Brick>
   /** How the link check (`checkLinks`) rates findings; default: broken `error`, anchors and redirected `warn`; external links are checked only when `external` is set. */
   linkCheck?: LinkConfig
-  /** Old URLs that answer with a redirect (patterns: `:name`, trailing `*`). Not part of the schema contract; entries add theirs with `redirectFrom`. */
+  /** Old URLs that answer with a redirect (patterns: `:name`, trailing `*`). Not part of the schema contract; file entries add theirs with `$redirectFrom`. */
   redirects?: Redirect[]
+  /** The RSS feeds by collection, as `defineSite` resolves `feeds`: each language's address (with the prefix) and the fields an item reads. Not part of the schema contract. */
+  feeds?: Record<string, { paths: Partial<Record<Locale, string>>; title: string; date: string; description?: string; authors?: string }>
   /** Site-wide SEO defaults for `useGinkoSeo`. Not part of the schema contract. */
   seo?: {
     /** `%s` is the page title; default `%s · <name>`. */
@@ -74,7 +103,7 @@ export interface SiteInput {
     image?: string
     /** The brand colour, `#rrggbb` or `#rgb`: the background of generated share cards (nuxt-og-image). */
     color?: string
-    /** The home page's Organization JSON-LD. A page with its own (`siteJsonLd` of `@lupinum/ginko/basics`) gets none from here. */
+    /** The home page's Organization JSON-LD. A page with its own (`siteJsonLd` of `@lupinum/ginko/patterns`) gets none from here. */
     organization?: { logo?: string; sameAs?: string[] }
     /**
      * Keys of `pages` that stay out of search, such as a thank-you page after a form: they leave the sitemap and
@@ -82,10 +111,8 @@ export interface SiteInput {
      */
     noindex?: string[]
   }
-  /** Text for AI agents (`/llms.txt`, `<page>.md`) and the agent door's default. Only `review` is part of the schema contract. */
+  /** Text for AI agents (`/llms.txt`, `<page>.md`). Whether an assistant's writes wait for a yes is a switch on each key (D145). */
   agents?: {
-    /** Default for the agent door (SPEC 17): `true` makes every agent write a proposal that needs a yes. Default `false`. */
-    review?: boolean
     /** The line below the site name in `/llms.txt`; default: `seo.description`. */
     description?: string
     /** `false` turns all of it off. Default `true`. */
@@ -100,12 +127,9 @@ export interface SiteInput {
    * lists with one column.
    */
   facts?: readonly string[]
-  migrations?: Record<string, Migration>
-  retired?: Record<string, RetiredRule>
+  /** What a person with a role may do (the site file's `studio.roles`). Items: `brick` or `brick.task`. */
+  roles?: Record<string, RoleInput>
 }
-
-/** The field keys `retired` takes: `menu.headline` for the field `headline` of the brick `menu`. */
-type RetiredFieldPath<B> = { [K in keyof B & string]: `${K}.${B[K] extends { fields: infer F } ? keyof F & string : never}` }[keyof B & string]
 
 /** The field paths of the single bricks of a config: `practice.price`. */
 type SingleFieldPath<B> = { [K in keyof B & string]: B[K] extends { kind: 'single'; fields: infer F } ? `${K}.${keyof F & string}` : never }[keyof B & string]
@@ -113,10 +137,7 @@ type SingleFieldPath<B> = { [K in keyof B & string]: B[K] extends { kind: 'singl
 /** `facts` names fields of single bricks; a list typed only as `string[]` (built elsewhere) is left to checkSite. */
 type FactsInput<S extends SiteInput> = NonNullable<S['facts']> extends readonly (infer P)[] ? (string extends P ? readonly string[] : readonly SingleFieldPath<S['bricks']>[]) : never
 
-/** `retired` names bricks of the config (they take `{ drop: true }`) and their fields (any rule); anything else fails. */
-type RetiredInput<S extends SiteInput> = { [P in keyof S['retired']]: P extends keyof S['bricks'] ? { drop: true } : P extends RetiredFieldPath<S['bricks']> ? RetiredRule : never }
-
-export function defineSite<const S extends SiteInput>(site: S & { retired?: RetiredInput<S>; facts?: FactsInput<S> }): S {
+export function defineSite<const S extends SiteInput>(site: S & { facts?: FactsInput<S> }): S {
   return site
 }
 
@@ -154,44 +175,56 @@ export type WithoutFiles<S extends SiteInput> = Omit<S, 'bricks'> & { bricks: { 
 /** The names of the fields in `F` whose type is one of `T`. */
 type FieldsOfType<F, T extends string> = { [K in keyof F]: F[K] extends { type: T } ? K : never }[keyof F] & string
 
-/**
- * A planned change of one field (`planned`): from the date in the date field `from` on, `next` replaces `field`. `next`
- * and `from` are optional and set together; every edit task that changes `field` lists them too. Field names only:
- * a factory with generic fields could not name its date field otherwise, so `ginko check` reports the other rules.
- */
-type Planned<F> = { field: keyof F & string; next: keyof F & string; from: keyof F & string }
-
 /** A collection's detail page per locale: a path with `[slug]` where the entry's slug goes, e.g. `/blog/[slug]`. */
 export type RouteTemplate = `/${string}[slug]${string}`
 
-export function single<const F extends Fields>(input: { label: Label; describe?: Label; source?: BrickSource; fields: F; layout?: 'sections' | 'tabs'; tasks?: readonly Task<F>[]; planned?: Planned<F>; status?: SingleStatus }): SingleBrick<F> {
+export function single<const F extends Fields>(input: { label: Label; describe?: Label; source?: BrickSource; fields: F; body?: keyof F & string; preview?: string; layout?: 'sections' | 'tabs'; tasks?: readonly Task<F>[]; timeline?: BrickTimeline<keyof F & string>; status?: SingleStatus }): SingleBrick<F> {
   // A task's prefill is typed by the brick's fields here and stored as JSON; TypeScript cannot relate the two for a generic `F`.
   return { kind: 'single', ...input, tasks: input.tasks as readonly Task[] | undefined }
 }
 
-export function collection<const F extends Fields, const R extends Record<Locale, RouteTemplate> | undefined = undefined>(input: {
+export function collection<const F extends Fields, const R extends Record<Locale, RouteTemplate> | undefined = undefined, const P extends (Repeats & { start: FieldsOfType<F, 'date'> }) | undefined = undefined>(input: {
   label: Label
   describe?: Label
   source?: BrickSource
   fields: F
+  /** The markdown field that is the text of the brick's file; other fields are its front matter. */
+  body?: keyof F & string
+  /** The key of the page the Studio's preview opens for an entry (a brick without `route`). */
+  preview?: string
   layout?: 'sections' | 'tabs'
-  tasks?: readonly Task<F>[]
-  /** A planned change of one field: from the date in `from` on, `next` replaces `field`. */
-  planned?: Planned<F>
-  max: number
+  /** A period task (`repeats`) is written `{ id, label, period }`; it is stored with `kind: 'period'`. */
+  tasks?: readonly (Task<F> | PeriodTaskInput<F>)[]
+  /** The fields whose dated changes a page may read ahead (`upcoming`). */
+  timeline?: BrickTimeline<keyof F & string>
+  /** At most this many entries; not with `repeats` (one entry per period). */
+  max?: number
+  /** At most one entry per period, such as a lunch menu per week: `{ every: 'week', start, early, copyLast, keep, remind }`. */
+  repeats?: P
   order: 'manual' | { field: keyof F & string; dir?: 'asc' | 'desc' }
-  route?: R
-  visible?: Visibility<FieldsOfType<F, 'date' | 'daterange'>>
   /**
-   * A required translatable field is missing in a language: `'hide'` (default with a `route`) leaves the entry out
-   * there; `'fallback'` (default without) shows the main language and links to the main-language page.
+   * How an entry appears in lists: the field that names it, and optionally a detail, a group and an image. Field names
+   * only, as in `timeline`: a factory with generic fields could not name them otherwise; `checkSchema` checks the types.
+   */
+  listing: CollectionListing<keyof F & string, keyof F & string, keyof F & string, keyof F & string>
+  /** The entries are pages of a navigation tree: `parent` (a ref to this collection), `section` and `tab` (text fields). */
+  tree?: CollectionTree<keyof F & string, keyof F & string, keyof F & string, keyof F & string, keyof F & string>
+  route?: R
+  showUntil?: ShowUntilRule<FieldsOfType<F, 'date' | 'daterange'>>
+  /**
+   * A required translatable field is missing in a language: `'hide'` leaves the entry out there; `'fallback'` shows the
+   * main language and links to the main-language page. Required when the site has more than one language.
    */
   untranslated?: 'fallback' | 'hide'
-  /** Entries plan weeks of the single brick `brick`; `field` (a date field of this collection) holds the first day of the week (`firstDayOfWeek`). */
-  plans?: { brick: string; field: FieldsOfType<F, 'date'> }
+  /** The date field that holds the day an entry was published, such as the date a post shows. */
+  publishedOn?: FieldsOfType<F, 'date'>
   /** The status line on the Studio's Today page (see `CollectionStatus`). */
   status?: CollectionStatus<FieldsOfType<F, 'date' | 'daterange'>, keyof F & string>
-}): CollectionBrick<F, R> {
-  // See single(): the prefill types of the tasks.
-  return { kind: 'collection', ...input, tasks: input.tasks as readonly Task[] | undefined }
+}): CollectionBrick<F, R> & (P extends Repeats ? { repeats: Repeats } : unknown) {
+  // See single(): the prefill types of the tasks. A period task gets its stored kind.
+  const tasks = input.tasks?.map((task): Task => ('period' in task && task.kind === undefined ? { ...task, kind: 'period' } : task) as Task)
+  return { kind: 'collection', ...input, tasks } as CollectionBrick<F, R> & (P extends Repeats ? { repeats: Repeats } : unknown)
 }
+
+/** A period task as authored: `kind` may be left out. */
+type PeriodTaskInput<F extends Fields> = Omit<PeriodTask<F>, 'kind'> & { kind?: 'period' }

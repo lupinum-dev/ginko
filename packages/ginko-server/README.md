@@ -85,13 +85,6 @@ Later releases need no manual step, except the one-time runs listed in
 up production; after it, run the step in the production checkout (order in `internals/migrations.md`). Keep each
 Convex change compatible with the previous Studio: open tabs call the new functions until they reload.
 
-`pnpm ops:import <folder> --site <slug> --prod` (repository root) is the one operator command that does not use the
-wrapper: it calls `npx convex run --prod` in this folder, and the Convex CLI takes the credentials from the shell or
-from this folder's `.env.local`. Run it only in the production checkout. It takes a site that nobody has edited yet:
-the singles the first release created from their defaults give way to the export's, and a single the export lacks gets
-its defaults back when the import closes. With `--reset` it first clears the site; only a deployment with
-`GINKO_DEMO=1` allows that.
-
 ## Uploads stuck or failed
 
 Every upload is `processing` until its run finishes, then `ready` or `failed`:
@@ -163,7 +156,7 @@ Set them in the Convex deployment (not in `.env.local`).
 | `GINKO_MAIL_FROM` | Sender address for mail sent through Resend. |
 | `RESEND_API_KEY` | API key for Resend when `GINKO_MAIL=resend`. |
 | `GINKO_LOCAL` | `1` only on a local deployment: enables the demo seed and `devPush`. Never set it on a hosted one. |
-| `GINKO_DEMO` | `1` only on the demo platform (lupinum-ginko-demo): lets `pnpm ops:import … --reset` and `pnpm templates demo-reset` clear a site before they load its content again. Never set it on a platform with client sites. |
+| `GINKO_DEMO` | `1` only on the demo platform (lupinum-ginko-demo): lets the demo reset (`pnpm templates demo-reset`) clear a site before it loads its content again. Never set it on a platform with client sites. |
 
 ## Local backend
 

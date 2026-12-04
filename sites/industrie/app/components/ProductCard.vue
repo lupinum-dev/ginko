@@ -3,7 +3,6 @@
 import { formatSize } from '../utils/site'
 import { safeHref } from '@lupinum/ginko'
 
-const langOf = useGinkoLang()
 
 type Product = GinkoItem<'products'>
 defineProps<{ product: Product }>()
@@ -12,14 +11,14 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <article class="card">
-    <h3 :lang="langOf(product, 'name')"><NuxtLink :to="product.url">{{ product.data.name }}</NuxtLink></h3>
-    <p class="summary" :lang="langOf(product, 'summary')">{{ product.data.summary }}</p>
+  <article v-ginko="product" class="card">
+    <h3 :lang="product.lang.name"><NuxtLink :to="product.url">{{ product.data.name }}</NuxtLink></h3>
+    <p class="summary" :lang="product.lang.summary">{{ product.data.summary }}</p>
     <dl v-if="product.data.specs.length" class="specs mono">
       <div v-for="s in product.data.specs.slice(0, 3)" :key="s._id">
-        <dt :lang="langOf(product, `specs.${s._id}.name`)">{{ s.name }}</dt>
+        <dt :lang="product.lang[`specs.${s._id}.name`]">{{ s.name }}</dt>
         <!-- Value and unit each carry the language they come in (an untranslated one stays German). -->
-        <dd><span :lang="langOf(product, `specs.${s._id}.value`)">{{ s.value }}</span><template v-if="s.unit">&nbsp;<span :lang="langOf(product, `specs.${s._id}.unit`)">{{ s.unit }}</span></template></dd>
+        <dd><span :lang="product.lang[`specs.${s._id}.value`]">{{ s.value }}</span><template v-if="s.unit">&nbsp;<span :lang="product.lang[`specs.${s._id}.unit`]">{{ s.unit }}</span></template></dd>
       </div>
     </dl>
     <a v-if="product.data.datasheet && safeHref(product.data.datasheet.url)" class="sheet" :href="safeHref(product.data.datasheet.url)" rel="noopener">{{ t('datasheet', { size: formatSize(product.data.datasheet.size, lang) }) }}</a>

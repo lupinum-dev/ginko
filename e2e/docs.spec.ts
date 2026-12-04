@@ -37,7 +37,7 @@ test('a missing page is a 404 inside the site frame, with the header and a way b
   await expect(page).toHaveURL(`${origin}/docs/what-ginko-is`)
 })
 
-test('a post marked draft: true is not in the production build', async ({ page }) => {
+test('a post marked $draft: true is not in the production build', async ({ page }) => {
   expect((await page.goto(`${origin}/blog/draft`))!.status()).toBe(404)
   await page.goto(`${origin}/blog`)
   await expect(page.getByRole('link', { name: 'One file per language' })).toBeVisible()
@@ -45,7 +45,7 @@ test('a post marked draft: true is not in the production build', async ({ page }
 })
 
 test('math renders on the server, mermaid in the browser, and pages without them load neither', async ({ page }) => {
-  const response = await page.goto(`${origin}/docs/components`)
+  const response = await page.goto(`${origin}/docs/components-formulas-and-diagrams`)
   expect(await response!.text()).toContain('class="katex"')
   await expect(page.locator('.katex').first()).toBeVisible()
   await expect(page.locator('.mermaid svg').first()).toBeVisible()
@@ -54,7 +54,7 @@ test('math renders on the server, mermaid in the browser, and pages without them
 })
 
 test('a ```md preview fence shows its two tabs by name', async ({ page }) => {
-  await page.goto(`${origin}/docs/components`)
+  await page.goto(`${origin}/docs/components-notices`)
   const tabs = page.locator('.docs-example').first().getByRole('tab')
   await expect(tabs).toHaveText(['Preview', 'Markdown'])
 })
@@ -67,7 +67,7 @@ test('a page without a diagram never requests the mermaid chunk, a page with one
   })
   const isMermaid = (body: string) => body.length > 1_000_000 && body.includes('ELK')
 
-  await page.goto(`${origin}/docs/components`, { waitUntil: 'networkidle' })
+  await page.goto(`${origin}/docs/components-formulas-and-diagrams`, { waitUntil: 'networkidle' })
   await expect(page.locator('.mermaid svg').first()).toBeVisible()
   const engine = scripts.filter((s) => isMermaid(s.body))
   expect(engine, 'a page with a diagram loads the mermaid chunk').toHaveLength(1)

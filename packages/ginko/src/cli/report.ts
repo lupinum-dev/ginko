@@ -19,12 +19,16 @@ export function explainRejected(rejected: SchemaChange[]): string[] {
   return lines
 }
 
-export function explainProblems(problems: string[]): string[] {
-  return ['The release would not be accepted:', ...problems.map((p) => `  ✗ ${p}`)]
+export function explainProblems(problems: readonly { message: string }[]): string[] {
+  return ['The release would not be accepted:', ...problems.map((p) => `  ✗ ${p.message}`)]
 }
 
+/** One line per allowed change. A text that does not name its place ("Text changed.") gets the path in front. */
 export function explainChanges(changes: SchemaChange[]): string[] {
-  return changes.map((c) => `  + ${english(c)}`)
+  return changes.map((c) => {
+    const text = english(c)
+    return `  + ${text.includes(c.path) ? '' : `${c.path}: `}${text}`
+  })
 }
 
 export function kib(bytes: number): string {

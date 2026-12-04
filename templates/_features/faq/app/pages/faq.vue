@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { faqJsonLd } from '@lupinum/ginko/basics'
+import { faqJsonLd } from '@lupinum/ginko/patterns'
 
 // The FAQ page (page key `faq`): the questions and answers of content/faq/ in the owner's order, as an accordion whose
 // questions are the page's h2, with FAQPage JSON-LD. Below them, one line leads to a person for a question that is not
@@ -9,11 +9,11 @@ import { faqJsonLd } from '@lupinum/ginko/basics'
 // its own title and lead with `faq.title` and `faq.lead` in its i18n/<code>.json. A template may bring
 // `app/components/site/PageCta.vue`, its closing band: it shows at the end of the page.
 const cta = Object.values(import.meta.glob<Component>('../components/site/PageCta.vue', { eager: true, import: 'default' }))[0]
-const questions = useGinko('faq')
+const questions = await useGinko('faq')
 const contact = useSiteLinks(() => [{ entry: 'pages/contact' }])
 const { t } = useI18n('faq')
 const items = computed(() => questions.value.items.map((item) => ({ id: item.id, question: item.data.question, answer: item.data.answer })))
-usePageSeo(() => ({ title: t('title'), description: t('lead'), jsonLd: items.value.length ? [faqJsonLd(items.value)] : [] }))
+await usePageSeo(() => ({ title: t('title'), description: t('lead'), jsonLd: items.value.length ? [faqJsonLd(items.value)] : [] }))
 </script>
 
 <template>

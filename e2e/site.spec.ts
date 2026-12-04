@@ -1,6 +1,7 @@
 // The restaurant site against the platform contract (SPEC 8): content, revision proof, 503 rule.
 import { expect, test } from '@playwright/test'
 import { todayIn } from '../packages/ginko/src/core/index.ts'
+import { shiftedDay } from './corpus.mjs'
 
 const platform = `http://localhost:${process.env.FAKE_PLATFORM_PORT ?? 3999}`
 test.afterEach(async ({ request }) => { await request.get(`${platform}/__control?mode=ok`) })
@@ -93,11 +94,12 @@ test('the Heute board moves to the new day at midnight in Vienna without a reloa
 })
 
 // Wrong behaviour caught: on a day the owner closed, the site still said "Heute sind wir ausgebucht.", showed today's
-// normal hours in the table and tagged today's lunch "Heute", so a guest read the house as open.
+// normal hours in the table, tagged today's lunch "Heute" or left out the reason, so a guest read the house as open.
 test('a closure today wins on the board, in the hours table and in the lunch week', async ({ page, request }) => {
   await request.get(`${platform}/__control?mode=closedToday`)
   await page.goto('/')
   await expect(page.locator('[data-test=status]')).toContainText('Heute geschlossen')
+  await expect(page.locator('[data-test=status] [data-test=note]')).toHaveText('Wasserrohrbruch')
   await expect(page.locator('[data-test=notice]').filter({ hasText: 'Heute sind wir ausgebucht.' })).toHaveCount(0)
   await expect(page.locator('.hours tr.today td')).toHaveText('Heute geschlossen')
   // On the weekend the lunch list is the coming week, without a row for today.
@@ -105,7 +107,7 @@ test('a closure today wins on the board, in the hours table and in the lunch wee
   if (!weekend) await expect(page.locator('[data-test=lunch][aria-current=date] .tag')).toHaveText('Heute geschlossen')
 })
 
-// Wrong behaviour caught: a day set in "Geschlossen am" for tomorrow was not announced until it was today.
+// Wrong behaviour caught: a closure entered for tomorrow was not announced until it was today.
 test('a closure set for tomorrow is announced on the board and in the hours table', async ({ page, request }) => {
   await request.get(`${platform}/__control?mode=closedTomorrow`)
   await page.goto('/')
@@ -169,12 +171,15 @@ test('a German-only event has no English page and no English alternate', async (
 // Wrong behaviour caught: the stored start time is not shown (or shown in the wrong format or shifted by the
 // site time zone), or an event without a time gets a stray time.
 test('an event shows its start time in the page language, one without a time shows the date only', async ({ page }) => {
+  // The corpus has the Weinabend on 2026-10-16; the fake platform moves it with today (e2e/corpus.mjs).
+  const day = new Date(`${shiftedDay('2026-10-16')}T12:00:00Z`)
+  const dayIn = (locale: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(day)
   await page.goto('/veranstaltungen')
   const list = page.locator('.event')
-  await expect(list.filter({ hasText: 'Weinabend' }).locator('.meta')).toContainText('16. Oktober 2026, 19:00 Uhr')
+  await expect(list.filter({ hasText: 'Weinabend' }).locator('.meta')).toContainText(`${dayIn('de-AT')}, 19:00 Uhr`)
   await expect(list.filter({ hasText: 'Martini' }).locator('.meta')).not.toContainText(/\d:\d\d/)
   await page.goto('/en/events/wine-evening-ebner')
-  await expect(page.locator('.when')).toHaveText('16 October 2026, 7:00 pm')
+  await expect(page.locator('.when')).toHaveText(`${dayIn('en-GB')}, 7:00 pm`)
 })
 
 // Wrong behaviour caught: a 404 said its canonical address was the missing URL and linked hreflang
@@ -194,4 +199,20 @@ test('a page in another case redirects to its own spelling', async ({ request })
   const english = await request.get('/en/EVENTS', { maxRedirects: 0 })
   expect([german.status(), english.status()]).toEqual([301, 301])
   expect([german.headers().location, english.headers().location]).toEqual(['/veranstaltungen', '/en/events'])
+})
+
+// Slice 6, "Judged by" 2. Wrong behaviour caught: the mark `v-ginko` writes `data-ginko` into the HTML a visitor gets
+// (the server or the browser outside the Studio's frame), or the code that draws marks and reports clicks ships in the
+// scripts every visitor loads instead of the preview page's own chunk.
+test('a visitor gets no marks: no data-ginko in the page, no mark code in its scripts', async ({ page, request }) => {
+  const scripts: Promise<string>[] = []
+  page.on('response', (response) => { if (response.request().resourceType() === 'script') scripts.push(response.text()) })
+  for (const path of ['/', '/speisekarte', '/veranstaltungen/weinabend-ebner', '/en/menu']) {
+    expect(await (await request.get(path)).text()).not.toContain('data-ginko')
+    await page.goto(path, { waitUntil: 'networkidle' })
+    await expect(page.locator('[data-ginko]')).toHaveCount(0)
+  }
+  const bodies = await Promise.all(scripts)
+  expect(bodies.length).toBeGreaterThan(0)
+  expect(bodies.filter((body) => body.includes('ginko:mark'))).toEqual([])
 })

@@ -19,7 +19,7 @@ vi.stubGlobal('useConvexMutation', () => ({ mutate: async () => ({}), pending: r
 const navigateTo = vi.fn(async () => {})
 vi.stubGlobal('navigateTo', navigateTo)
 // peek as the server answers a signed-out caller: with the invited address.
-const offer = { site: 'Gasthaus zur Linde', url: 'https://linde.example', role: 'staff', rights: ['Speisekarte: Preis ändern'], email: 'neu@example.com', forYou: false }
+const offer = { site: 'Gasthaus zur Linde', url: 'https://linde.example', role: 'staff', roleLabel: 'Küche', summary: { alone: ['Speisekarte: Preis ändern'], withYes: ['Mittagsmenü: Mittagsmenü dieser Woche'] }, email: 'neu@example.com', forYou: false }
 vi.stubGlobal('useConvexQuery', (fn: unknown) => ({ data: ref(String(fn) === 'invites.peek' ? offer : true), pending: ref(false) }))
 
 const inSuspense = (page: unknown) => defineComponent({ render: () => h(Suspense, null, { default: () => h(page as never) }) })
@@ -30,7 +30,10 @@ test('signed out, the invite page names the rights and starts the sign-in with t
   const invite = mount(inSuspense(InvitePage), { global: { stubs: { I18nT: true, SignOut: true } } })
   await flushPromises()
   expect(invite.get('h1').text()).toBe('Einladung zu Gasthaus zur Linde')
-  expect(invite.get('li').text()).toBe('Speisekarte: Preis ändern')
+  // Slice 3: the two lists of the role, in the person's voice, so the page says which tasks wait for a yes.
+  expect(invite.get('[data-test="role-summary"]').findAll('p, li').map((n) => n.text())).toEqual([
+    'Das darfst du allein', 'Speisekarte: Preis ändern', 'Das darfst du mit dem Ja eines Inhabers', 'Mittagsmenü: Mittagsmenü dieser Woche',
+  ])
   expect(invite.findComponent({ name: 'SignOut' }).exists()).toBe(false)
   await invite.findAll('button').find((b) => b.text() === 'Anmelden')!.trigger('click')
   expect(navigateTo).toHaveBeenCalledWith('/login?redirect=%2Finvite%2Ftok')
@@ -41,19 +44,23 @@ test('signed out, the invite page names the rights and starts the sign-in with t
 })
 
 // Wrong behaviour caught: the optional name was saved before the invite was accepted; when the name failed (a server
-// limit), the invitee could not accept until they cleared the optional field.
+// limit), the invitee could not accept until they cleared the optional field. L2: the typed name was never sent,
+// because it was read after accepting; R1: right after accepting the page said "expired" until the Studio opened.
 test('signed in, the invite is accepted also when the optional name cannot be saved', async () => {
   const toasts: string[] = []
   const calls: string[] = []
   vi.stubGlobal('useToast', () => ({ show: (text: string) => toasts.push(text) }))
   vi.stubGlobal('opErrorOf', () => ({ code: 'INVALID', message: 'Der Name ist zu lang.' }))
-  vi.stubGlobal('useConvexQuery', (fn: unknown) => ({
-    data: ref(String(fn) === 'invites.peek' ? { ...offer, email: undefined, forYou: true } : { remindByMail: true }), pending: ref(false),
-  }))
+  // As the server: once accepted, `peek` answers null, and the settings query that depends on it is skipped.
+  const peek = ref<Record<string, unknown> | null>({ ...offer, email: undefined, forYou: true })
+  const settings = ref<{ remindByMail: boolean } | undefined>({ remindByMail: true })
+  vi.stubGlobal('useConvexQuery', (fn: unknown) => ({ data: String(fn) === 'invites.peek' ? peek : settings, pending: ref(false) }))
   vi.stubGlobal('useConvexMutation', (fn: unknown) => ({
     mutate: async () => {
       calls.push(String(fn))
       if (String(fn) === 'account.setName') throw new Error('too long')
+      peek.value = null
+      settings.value = undefined
       return { site: 'linde' }
     },
     pending: ref(false),
@@ -67,8 +74,31 @@ test('signed in, the invite is accepted also when the optional name cannot be sa
     expect(calls).toEqual(['invites.accept', 'account.setName'])
     expect(navigateTo).toHaveBeenLastCalledWith('/s/linde', { replace: true })
     expect(toasts).toEqual(['Der Name ist zu lang.'])
+    // Until the Studio opens, the page stays as the person saw it: no "expired" alert, the name field, the button waiting.
+    const button = invite.findAll('button').find((b) => b.text() === 'Nimmt an …')
+    expect([invite.get('h1').text(), invite.findAll('[role="alert"]').map((n) => n.text()), (invite.get('#invite-name').element as HTMLInputElement).value, button?.attributes('disabled')])
+      .toEqual(['Einladung zu Gasthaus zur Linde', [], 'Franz', ''])
   } finally {
     vi.stubGlobal('useConvexQuery', (fn: unknown) => ({ data: ref(String(fn) === 'invites.peek' ? offer : true), pending: ref(false) }))
     vi.stubGlobal('useConvexMutation', () => ({ mutate: async () => ({}), pending: ref(false) }))
+  }
+})
+
+// Wrong behaviour caught (slice 3, W1 and ruling 10): an invitation to a role with no task in the Studio, or to a role
+// the site file no longer has, showed an empty list or a made-up role name, so the person accepted without knowing
+// they could only look.
+test.each([
+  ['a role with no task in the Studio', { roleLabel: 'Küche' }, 'Diese Rolle hat im Studio noch keine Aufgabe. Ihre Bereiche pflegt bisher die Website-Betreuung.', true],
+  ['a role the site file no longer has', { roleLabel: null }, 'Diese Einladung hat noch keine Rolle. Nach dem Annehmen kannst du nur ansehen.', false],
+])('%s: one sentence says what the person gets', async (_name, over, sentence, lead) => {
+  vi.stubGlobal('useConvexQuery', (fn: unknown) => ({ data: ref(String(fn) === 'invites.peek' ? { ...offer, ...over, summary: { alone: [], withYes: [] } } : true), pending: ref(false) }))
+  try {
+    const invite = mount(inSuspense(InvitePage), { global: { stubs: { I18nT: { props: ['k'], template: '<span :data-k="k" />' }, SignOut: true } } })
+    await flushPromises()
+    expect(invite.text()).toContain(sentence)
+    expect(invite.find('li').exists()).toBe(false)
+    expect(invite.find('[data-k="invite.lead"]').exists()).toBe(lead)
+  } finally {
+    vi.stubGlobal('useConvexQuery', (fn: unknown) => ({ data: ref(String(fn) === 'invites.peek' ? offer : true), pending: ref(false) }))
   }
 })

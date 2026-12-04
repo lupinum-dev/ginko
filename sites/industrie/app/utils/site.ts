@@ -1,7 +1,7 @@
 // The site's own routes and lookup tables. Fixed texts are ginko-i18n messages in i18n/<code>.json.
 // Content comes from the bundle. Option labels in ginko.config.ts are editor text (SPEC 2), so job kinds
 // and weekday names for visitors live in `labels`, in both languages.
-import { formatMoney, plainText, type MarkdownTree, type Money } from '@lupinum/ginko'
+import { formatMoney, plainText, valuesOn, type MarkdownTree, type Money } from '@lupinum/ginko'
 
 export const companyName = 'Brunner Präzisionstechnik GmbH'
 
@@ -110,7 +110,9 @@ export function certStatus(validUntil: string, today: string, soonDays = 60): Ce
   return days < 0 ? 'expired' : days < soonDays ? 'soon' : 'valid'
 }
 
-export interface DayHours { day: string; closed: boolean; from1?: string; to1?: string; from2?: string; to2?: string }
+export interface DayHours { closed: boolean; from1?: string; to1?: string; from2?: string; to2?: string }
+/** The weekly plan as the bundle has it: the hours of each day by its key. */
+export type WeekHours = Partial<Record<Weekday, DayHours>>
 export interface Exception { _id: string; when: { from: string; to: string }; reason: string; closed: boolean }
 
 /** The reception times of one weekday as text: `07:00–12:00 und 12:30–16:00`. Empty when closed. `and` is the caller's message. */
@@ -122,35 +124,40 @@ export function timesOf(day: DayHours | undefined, and: string): string {
 
 export type TodayState =
   | { kind: 'open'; times: string }
-  /** `field` is the bundle path of the reason, for its language (closedNote or an exception's reason). */
-  | { kind: 'closed'; reason?: string; field: string }
+  /**
+   * `field` is the bundle path of the reason, for its language: an exception's reason, or '' (a change's name, or none).
+   * `lang`: a change's name shown in the main language, its tag.
+   */
+  | { kind: 'closed'; reason?: string; field: string; lang?: string }
   | { kind: 'weekend' }
 
+/** The hours brick as a page gets it: today's values, and the dated changes of `closed` (`timeline.public`). */
+export type HoursItem = Parameters<typeof valuesOn>[0] & { data: { week: WeekHours; exceptions: Exception[]; closed?: boolean } }
+
 /**
- * Whether the reception is staffed today. Order: the "closed today" switch, then a closing
- * exception that covers today, then the weekly plan (a closed Saturday or Sunday is the weekend).
+ * Whether the reception is staffed today. Order: "Heute geschlossen" (a dated change of `closed` that holds today; its
+ * name is the reason), then a closing exception that covers today, then the weekly plan (a closed Saturday or Sunday is
+ * the weekend).
  */
-export function todayState(hours: { week: DayHours[]; exceptions: Exception[]; closedOn?: string; closedNote?: string }, today: string, and: string): TodayState {
-  if (hours.closedOn === today) return { kind: 'closed', reason: hours.closedNote || undefined, field: 'closedNote' }
-  const exception = hours.exceptions.find((e) => e.closed && e.when.from <= today && today <= e.when.to)
+export function todayState(item: HoursItem, today: string, and: string): TodayState {
+  const { data, by } = valuesOn(item, today)
+  if (data.closed === true) return { kind: 'closed', reason: by.closed?.name, field: '', ...(by.closed?.lang ? { lang: by.closed.lang.name } : {}) }
+  const exception = data.exceptions.find((e) => e.closed && e.when.from <= today && today <= e.when.to)
   if (exception) return { kind: 'closed', reason: exception.reason, field: `exceptions.${exception._id}.reason` }
   const key = weekdayOf(today)
-  const day = hours.week.find((d) => d.day === key)
+  const day = data.week[key]
   if (!day || day.closed) return key === 'sa' || key === 'su' ? { kind: 'weekend' } : { kind: 'closed', field: '' }
   return { kind: 'open', times: timesOf(day, and) }
 }
 
 /**
- * Exceptions that are still running or start within `days` days from today, and the day set in "Geschlossen am"
- * (`closedOn`) when it is after today (today's is the board's state), soonest first. `field` is the bundle path of
- * each reason, for its language.
+ * Exceptions that are still running or start within `days` days from today, soonest first. `field` is the bundle path
+ * of each reason, for its language.
  */
-export function exceptionsAhead(hours: { exceptions: Exception[]; closedOn?: string; closedNote?: string }, today: string, days: number): Array<Exception & { field: string }> {
+export function exceptionsAhead(hours: { exceptions: Exception[] }, today: string, days: number): Array<Exception & { field: string }> {
   const limit = new Date(`${today}T12:00:00Z`)
   limit.setUTCDate(limit.getUTCDate() + days)
   const until = limit.toISOString().slice(0, 10)
-  const ahead = hours.exceptions.filter((e) => e.when.to >= today && e.when.from <= until).map((e) => ({ ...e, field: `exceptions.${e._id}.reason` }))
-  const day = hours.closedOn
-  if (day && day > today && day <= until) ahead.push({ _id: 'closedOn', when: { from: day, to: day }, reason: hours.closedNote ?? '', closed: true, field: 'closedNote' })
-  return ahead.sort((a, b) => a.when.from.localeCompare(b.when.from))
+  return hours.exceptions.filter((e) => e.when.to >= today && e.when.from <= until).map((e) => ({ ...e, field: `exceptions.${e._id}.reason` }))
+    .sort((a, b) => a.when.from.localeCompare(b.when.from))
 }

@@ -3,11 +3,13 @@
 // registry; `parseMarkdown` checks a `page` text against it. Pure data and checks, no Vue.
 import type { Node } from 'comark'
 import { effectiveMax } from './fields.ts'
+import { FACT_TAG } from './facts.ts'
 import { isSafeHref } from './href.ts'
 import { labelProblem } from './labels.ts'
-import { bare, msg, commaList, orList, type Described } from './messages.ts'
+import { bare, msg, commaList, orList, shortList, type Described } from './messages.ts'
 import type { MarkdownProfile } from './markdown.ts'
 import type { Field, Fields, Label } from './types.ts'
+import { messagesOf, mp, type ModelProblem } from './model-problems.ts'
 
 /**
  * Provide/inject key of the app-wide tag → component map that `<GinkoMarkdown>` merges under its `components`
@@ -17,6 +19,13 @@ export const GINKO_COMPONENTS_KEY = 'ginko:components'
 
 /** Provide/inject key of the current tree's table of contents (`inline-toc` reads it). A string for the same reason. */
 export const GINKO_TOC_KEY = 'ginko:toc'
+
+/**
+ * Provide/inject key of the icon drawings the site's bundles carry (`Bundle.icons`): a function from an icon value as
+ * stored (`leaf`, `lucide:leaf`) to its drawing, or undefined (`bundleIcon`). The site's Nuxt plugin provides it;
+ * `<GinkoIcon>` and the docs layer's icons read it. A string key, so an installed copy of `<GinkoIcon>` carries it.
+ */
+export const GINKO_ICONS_KEY = 'ginko:icons'
 
 export interface ComponentSlot { label: Label; profile?: MarkdownProfile }
 
@@ -108,25 +117,30 @@ const PROP_TYPES = new Set<Field['type']>(['text', 'longtext', 'number', 'boolea
 
 /** Structural problems of a registry, as English sentences. Empty when usable. `main` is the site's main locale (labels). */
 export function componentProblems(registry: ComponentRegistry, main: string): string[] {
-  const problems: string[] = []
+  return messagesOf(registryProblems(registry, main))
+}
+
+/** `componentProblems` with the code of each problem (checkSchema's records). */
+export function registryProblems(registry: ComponentRegistry, main: string): ModelProblem[] {
+  const problems: ModelProblem[] = []
   const tags = Object.keys(registry)
   for (const tag of tags) {
     const def = registry[tag]!
     const at = `Component “${tag}”`
-    if (!TAG.test(tag)) problems.push(`${at}: The name must be lower case and separated by hyphens (for example “code-group”).`)
-    if (isBlockedTag(tag, registry)) problems.push(`${at}: The name is blocked.`)
-    else if (PLAIN_TAGS.has(tag)) problems.push(`${at}: The name belongs to Markdown (${tag}) and cannot be overridden.`)
-    if (def.kind !== 'block' && def.kind !== 'inline') problems.push(`${at}: kind must be “block” or “inline”.`)
+    if (!TAG.test(tag)) problems.push(mp('invalidValue', `${at}: The name must be lower case and separated by hyphens (for example “code-group”).`))
+    if (isBlockedTag(tag, registry)) problems.push(mp('reserved', `${at}: The name is blocked.`))
+    else if (PLAIN_TAGS.has(tag)) problems.push(mp('notAllowedHere', `${at}: The name belongs to Markdown (${tag}) and cannot be overridden.`))
+    if (def.kind !== 'block' && def.kind !== 'inline') problems.push(mp('invalidValue', `${at}: kind must be “block” or “inline”.`))
     for (const [path, label] of [['label', def.label], ['describe', def.describe], ...(def.editor?.group === undefined ? [] : [['editor.group', def.editor.group]])] as const) {
       const problem = labelProblem(`components.${tag}.${path}`, label, main)
       if (problem) problems.push(problem)
     }
     for (const [name, prop] of Object.entries(def.props ?? {})) {
-      if (!PROP.test(name) || /^on/i.test(name) || /html$/i.test(name) || RESERVED_PROPS.has(name)) problems.push(`${at}: Invalid property name “${name}”.`)
-      if (!PROP_TYPES.has(prop?.type)) problems.push(`${at}: Property “${name}” cannot have the type “${String(prop?.type)}” (allowed: ${[...PROP_TYPES].join(', ')}).`)
+      if (!PROP.test(name) || /^on/i.test(name) || /html$/i.test(name) || RESERVED_PROPS.has(name)) problems.push(mp('invalidValue', `${at}: Invalid property name “${name}”.`))
+      if (!PROP_TYPES.has(prop?.type)) problems.push(mp('notAllowedHere', `${at}: Property “${name}” cannot have the type “${String(prop?.type)}” (allowed: ${[...PROP_TYPES].join(', ')}).`))
     }
     for (const key of ['children', 'parents'] as const) {
-      for (const other of def[key] ?? []) if (!Object.hasOwn(registry, other) && !PLAIN_TAGS.has(other)) problems.push(`${at}: ${key} names “${other}”, which does not exist.`)
+      for (const other of def[key] ?? []) if (!Object.hasOwn(registry, other) && !PLAIN_TAGS.has(other)) problems.push(mp('unknownName', `${at}: ${key} names “${other}”, which does not exist.`))
     }
   }
   return problems
@@ -184,8 +198,11 @@ function checkComponent(tag: string, def: ComponentDef, props: Record<string, un
     // `:name` is comark's bound form of the same attribute. An undeclared one is the profile check's (attributeProblem).
     const key = name.replace(/^:/, '')
     seen.add(key)
-    const problem = Object.hasOwn(def.props, key) ? componentPropMessage(def.props[key]!, raw) : undefined
-    if (problem) fail(msg('component.propInvalid', { tag, prop: key, problem: bare(problem) }))
+    const field = Object.hasOwn(def.props, key) ? def.props[key]! : undefined
+    const problem = field ? componentPropMessage(field, raw) : undefined
+    // The fact component's `name` lists the site's facts: say which fact is unknown, not which property is invalid.
+    if (problem && tag === FACT_TAG && key === 'name' && field?.type === 'choice') fail(msg('markdown.factUnknown', { fact: String(raw), facts: shortList(field.options.map((o) => String(o.value))) }))
+    else if (problem) fail(msg('component.propInvalid', { tag, prop: key, problem: bare(problem) }))
   }
   for (const [key, field] of Object.entries(def.props)) {
     if (!field.optional && !seen.has(key)) fail(msg('component.propMissing', { tag, prop: key }))

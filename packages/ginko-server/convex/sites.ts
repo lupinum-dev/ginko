@@ -1,34 +1,36 @@
 // Site queries for the UI and the admin-only creation of a site (SPEC 4.2, 10).
-import { isCurrency, isLocale, isTimeZone, isVisible, labelOf as labelIn, MAX_LOCALES, ordered, todayIn, weekInfoOf, type Schema } from '@lupinum/ginko/internal'
+import { isCurrency, isLocale, isTimeZone, labelOf as labelIn, MAX_LOCALES, ordered, SCHEMA_FORMAT, todayIn, type Schema } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import type { Doc } from './_generated/dataModel'
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
-import { actorFor, currentUser, fail, memberOf, type Actor } from './lib/access'
+import { actorFor, currentUser, fail, kindOf, memberOf, type Actor } from './lib/access'
+import { namer } from './lib/names'
 import { NAME_MAX, SLUG } from './lib/input'
 import { secret } from './release'
-import { isReminded, reminderBricks } from './lib/reminders'
+import { isReminded, reminderReach } from './lib/reminders'
 import { statesOf } from './lib/status'
 import { isFetchableSiteUrl } from './lib/siteUrl'
 import { leafStatus } from './lib/translation'
-import { titleOf } from './lib/list'
+import { statusOfRow, titleOf } from './lib/list'
 import { pendingBySite } from './lib/pending'
 import { advance, stepArgs } from './lib/migrations'
+import { recountWaitingHandler } from './lib/waiting'
 import type { Data } from './lib/content'
 
 /**
  * The sites the signed-in user may open, with their role. Admins see every site. A site being deleted is listed for
  * owners and admins only (they can cancel), marked `deleting`. `weekly`: the weekly reminder can mail this person about
- * the site, for a weekly task or a status line (reminders.ts; it mails members only). The order is the database's; the Studio sorts by name.
+ * the site, for a period reminder or a status line (reminders.ts; it mails members only). The order is the database's; the Studio sorts by name.
  */
 export const mine = query({
   args: {},
   handler: async (ctx) => {
     const user = await currentUser(ctx)
     const memberships = await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', user.id)).collect()
-    const row = (site: Doc<'sites'>, role: 'admin' | Doc<'memberships'>['role']) => {
+    const row = (site: Doc<'sites'>, role: 'admin' | 'owner' | 'staff') => {
       const member = memberships.find((m) => m.site === site._id)
-      const weekly = !!member && reminderBricks(site.schema as Schema).some(({ refs }) => isReminded(member, refs))
+      const weekly = !!member && reminderReach(site.schema as Schema).some((refs) => isReminded(member, site.schema as Schema, refs))
       return { slug: site.slug, name: site.name, url: site.url, role, deleting: !!site.deleting, weekly }
     }
     const admin = await ctx.db.query('admins').withIndex('by_user', (q) => q.eq('user', user.id)).unique()
@@ -36,7 +38,7 @@ export const mine = query({
     const sites = await Promise.all(memberships.map((member) => ctx.db.get(member.site)))
     return memberships.flatMap((member, index) => {
       const site = sites[index]
-      return site && (!site.deleting || member.role === 'owner') ? [row(site, member.role)] : []
+      return site && (!site.deleting || member.role === 'owner') ? [row(site, kindOf(member.role))] : []
     })
   },
 })
@@ -52,8 +54,8 @@ export const today = query({
     const actor = await actorFor(ctx, args.site)
     const schema = actor.site.schema as Schema
     const staff = actor.role === 'staff'
-    const keys = ordered(schema.bricks).filter(([key, brick]) => (brick.tasks ?? []).some((task) => !staff || actor.grants.includes(`${key}.${task.id}`))).map(([key]) => key)
-    const states = await statesOf(ctx, actor.site, keys, todayIn(schema.timeZone), staff ? actor.user.id : undefined)
+    const keys = ordered(schema.bricks).filter(([key, brick]) => (brick.tasks ?? []).some((task) => !staff || actor.held.includes(`${key}.${task.id}`))).map(([key]) => key)
+    const states = await statesOf(ctx, actor.site, keys, todayIn(schema.timeZone), staff ? actor.user.id : undefined, staff ? undefined : actor.user.id)
     return states.filter((state) => state.line || state.due)
   },
 })
@@ -114,10 +116,12 @@ export const cancelDeletion = mutation({
 })
 
 /**
- * One site's settings and counters with its schema, and the caller's own role and grants: what every Studio page
+ * One site's settings and counters with its schema, and the caller's own role and held tasks: what every Studio page
  * reads. No entries: each page reads the ones it shows (entries.list, get, single, titles, ofBricks), so a save
  * does not send the whole site to every open tab. `refreshToken` is never returned.
  */
+const schemaRole = (schema: Schema, key: string) => (schema.roles && Object.hasOwn(schema.roles, key) ? schema.roles[key] : undefined)
+
 export const meta = query({
   args: { site: v.string() },
   handler: async (ctx, args) => {
@@ -137,29 +141,32 @@ export const meta = query({
         /** Whether the trash holds removed entries (Alles bearbeiten links to it). From the trash's byte counter, so no read of the trash; removed entries of retired bricks count too. */
         hasTrash: (site.trashBytes ?? 0) > 0,
         release: site.release,
-        /** The site setting for agent review (SPEC 17); null: the config's `agents.review` decides. */
-        agentReview: site.agentReview ?? null,
         /** When the live site last proved it shows the current revision (an urgent refresh that every page confirmed); null: never. */
         lastRefreshAt: site.lastRefreshAt ?? null,
         /** Whether the site has a site token (`refreshToken`); the token itself is never returned. */
         hasSiteToken: site.refreshToken !== undefined,
       },
       role: actor.role,
-      grants: actor.grants,
+      /** A staff member's role key, and its label; null for an owner or admin, or a key the model has no role for (the label). */
+      roleKey: actor.roleKey ?? null,
+      roleLabel: actor.roleKey && schemaRole(site.schema as Schema, actor.roleKey)?.label || null,
+      /** The tasks the role gives (`brick.task`), and the part that waits for a yes. */
+      held: actor.held,
+      withYes: actor.withYes,
+      /**
+       * For a person with a role: the names the site's owners gave themselves, who say yes to their requests (slice 3).
+       * Never an address; an owner without a name is left out. Empty for owners and admins.
+       */
+      ownerNames: actor.role === 'staff' ? await ownerNamesOf(ctx, site._id) : [],
     }
   },
 })
 
-/** Switches review of agent writes for the whole site (SPEC 17); `null` hands the decision back to the config. Owners and admins only. */
-export const setAgentReview = mutation({
-  args: { site: v.string(), review: v.union(v.boolean(), v.null()) },
-  handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    if (actor.role === 'staff') fail('FORBIDDEN', 'errors.ownersOnly')
-    await ctx.db.patch(actor.site._id, { agentReview: args.review ?? undefined })
-    return { review: args.review }
-  },
-})
+async function ownerNamesOf(ctx: QueryCtx, site: Doc<'sites'>['_id']): Promise<string[]> {
+  const owners = (await ctx.db.query('memberships').withIndex('by_site', (q) => q.eq('site', site)).collect()).filter((m) => m.role === 'owner')
+  const nameOf = namer(ctx)
+  return (await Promise.all(owners.map((m) => nameOf(m.user)))).filter((name): name is string => !!name)
+}
 
 /** Creates a site with an empty schema (SPEC 2.1 shape, no bricks yet); its first release brings the bricks. */
 async function insertSite(ctx: MutationCtx, args: { slug: string; name: string; url: string; timeZone?: string; locales?: string[]; currency?: string }) {
@@ -175,7 +182,8 @@ async function insertSite(ctx: MutationCtx, args: { slug: string; name: string; 
   }
   if (url?.protocol !== 'http:' && url?.protocol !== 'https:') fail('INVALID', 'errors.siteAddressNotUrl')
   if (!isFetchableSiteUrl(args.url, process.env.GINKO_LOCAL === '1')) fail('INVALID', 'errors.siteUrlNotAllowed')
-  // Defaults stay Vienna, German, EUR; the first release may still change them while the site has no bricks.
+  // Defaults stay Vienna, German, EUR and a Monday-to-Friday week (D92): the first release replaces them while the
+  // site has no bricks, and no website reads them before.
   const timeZone = args.timeZone ?? 'Europe/Vienna'
   const locales = args.locales ?? ['de']
   const currency = args.currency ?? 'EUR'
@@ -186,18 +194,17 @@ async function insertSite(ctx: MutationCtx, args: { slug: string; name: string; 
   if (existing) fail('SLUG_TAKEN', 'errors.addressTaken')
 
   const schema = {
+    format: SCHEMA_FORMAT,
     site: args.slug,
     name,
     url: args.url,
     timeZone,
     locales,
     currency,
-    // Every stored schema has `week` (the hourly reminder sweep reads it for every site); the first release replaces it.
-    week: weekInfoOf(locales[0]!),
+    week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
     pages: {},
     bricks: {},
     migrations: [],
-    retired: {},
   }
   await ctx.db.insert('sites', {
     slug: args.slug,
@@ -211,6 +218,7 @@ async function insertSite(ctx: MutationCtx, args: { slug: string; name: string; 
     bytes: 0,
     trashBytes: 0,
     treeBytes: 0,
+    waitingBytes: 0,
     release: null,
   })
 }
@@ -293,7 +301,7 @@ const TRANSLATION_ROWS = 200
  * Translation status (SPEC 4.2): per brick and per language other than the main one, how many entries
  * have every text (`ok`), at least one missing text (`missing`), or only outdated ones (`outdated`).
  * It uses the rule of the bundle (`resolveEntry`), so it matches what ginko_read reports. It counts what the
- * website shows: live entries and singles, not drafts, and no entry whose date has passed (`isVisible`, as the
+ * website shows: live entries and singles, not drafts, and no entry whose date has passed (`statusOf`, as the
  * site's listings). `entries` lists the entries with a gap for the Studio's overview ("Übersetzungen"), by
  * brick in config order and then the site's order, at most TRANSLATION_ROWS (`truncated`): the title (null for
  * a single and an untitled entry: the Studio shows the area), how many texts are missing or outdated, and
@@ -311,11 +319,11 @@ export const translationStatus = query({
     const entries: { brick: string; entry: string; title: string | null; locale: string; missing: number; outdated: number; hidden: boolean }[] = []
     let truncated = false
     const today = todayIn(schema.timeZone)
-    const opens = (key: string, tasks: readonly { id: string }[] = []) => actor.role !== 'staff' || tasks.some((t) => actor.grants.includes(`${key}.${t.id}`))
+    const opens = (key: string, tasks: readonly { id: string }[] = []) => actor.role !== 'staff' || tasks.some((t) => actor.held.includes(`${key}.${t.id}`))
     for (const [key, def] of ordered(schema.bricks)) {
       if (def.retired || !opens(key, def.tasks)) continue
       const rows = (await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', actor.site._id).eq('brick', key)).collect())
-        .filter((row) => !row.deletedAt && row.state !== 'draft' && isVisible(def, row.data as Data, today))
+        .filter((row) => !row.deletedAt && statusOfRow(def, row, undefined, today, schema.week).now === 'online')
       const locales: Record<string, { missing: number; outdated: number; ok: number }> = {}
       for (const locale of foreign) locales[locale] = { missing: 0, outdated: 0, ok: 0 }
       for (const row of rows) {
@@ -342,7 +350,7 @@ export const translationStatus = query({
 
 /**
  * The areas of the site as the Studio lists them (Content overview, area list): per brick in config order the number
- * of entries (drafts included, removed ones not), drafts, live entries with unpublished changes, ended entries (not visible today), open translations (one
+ * of entries (drafts included, removed ones not), drafts, online entries with unpublished changes, ended entries (not visible today; `statusOf`), open translations (one
  * per entry and foreign language with a missing or outdated text, counted like `translationStatus`) and when its
  * content last changed. Staff see the bricks of their tasks only, like `translationStatus`. One read per brick.
  */
@@ -353,7 +361,7 @@ export const areas = query({
     const schema = actor.site.schema as Schema
     const foreign = schema.locales.slice(1)
     const today = todayIn(schema.timeZone)
-    const opens = (key: string, tasks: readonly { id: string }[] = []) => actor.role !== 'staff' || tasks.some((t) => actor.grants.includes(`${key}.${t.id}`))
+    const opens = (key: string, tasks: readonly { id: string }[] = []) => actor.role !== 'staff' || tasks.some((t) => actor.held.includes(`${key}.${t.id}`))
     const held = await pendingBySite(ctx, actor.site._id)
     const out: { brick: string; kind: 'single' | 'collection'; count: number; drafts: number; changes: number; ended: number; translations: number; changedAt: number | null }[] = []
     for (const [key, def] of ordered(schema.bricks)) {
@@ -364,12 +372,14 @@ export const areas = query({
       for (const row of rows) {
         const at = row.contentAt ?? row._creationTime
         if (changedAt === null || at > changedAt) changedAt = at
-        if (row.state === 'draft') { drafts += 1; continue }
-        if (held.has(row._id)) changes += 1
-        if (!isVisible(def, row.data as Data, today)) { ended += 1; continue }
+        // One status for the entry (D113); an entry that ended can still have unpublished changes, and counts in both.
+        const status = statusOfRow(def, row, held.get(row._id), today, schema.week)
+        if (status.now === 'draft') { drafts += 1; continue }
+        if (status.waiting.some((w) => w.kind === 'unpublished')) changes += 1
+        if (status.now === 'ended') { ended += 1; continue }
         for (const locale of foreign) {
-          const status = leafStatus(schema, key, row, locale)
-          if (status.missing.length || status.outdated.length) translations += 1
+          const leaf = leafStatus(schema, key, row, locale)
+          if (leaf.missing.length || leaf.outdated.length) translations += 1
         }
       }
       out.push({ brick: key, kind: def.kind, count: rows.length, drafts, changes, ended, translations, changedAt })
@@ -391,3 +401,6 @@ export const dropOrderRevs = internalMutation({
     return advance(ctx, args.run, null)
   },
 })
+
+/** A migration step (`2026-12-01-recount-waiting`): sets each site's `waitingBytes` from its rows (lib/waiting.ts). */
+export const recountWaiting = internalMutation({ args: stepArgs, handler: recountWaitingHandler })

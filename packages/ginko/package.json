@@ -21,7 +21,7 @@
     "./vue": "./src/vue.ts",
     "./internal/search": "./src/internal/search.ts",
     "./search": "./src/search.ts",
-    "./basics": "./src/basics/index.ts",
+    "./patterns": "./src/patterns/index.ts",
     "./nuxt": "./src/nuxt/module.ts"
   },
   "bin": {
@@ -30,6 +30,8 @@
   },
   "files": [
     "dist",
+    "features",
+    "guide",
     "i18n",
     "CHANGELOG.md"
   ],
@@ -59,9 +61,9 @@
         "types": "./dist/search.d.mts",
         "import": "./dist/search.mjs"
       },
-      "./basics": {
-        "types": "./dist/basics.d.mts",
-        "import": "./dist/basics.mjs"
+      "./patterns": {
+        "types": "./dist/patterns.d.mts",
+        "import": "./dist/patterns.mjs"
       },
       "./nuxt": {
         "types": "./dist/nuxt/module.d.mts",
@@ -76,7 +78,7 @@
     }
   },
   "scripts": {
-    "build": "unbuild",
+    "build": "unbuild && node --experimental-strip-types scripts/build-features.ts && node --experimental-strip-types scripts/build-guide.ts",
     "prepack": "pnpm build"
   },
   "peerDependencies": {
@@ -96,8 +98,8 @@
     "@lupinum/ginko-content": "workspace:^",
     "@vue/test-utils": "2.6.0",
     "happy-dom": "21.0.4",
-    "nuxt": "4.6.4",
-    "vue": "3.5.45"
+    "nuxt": "4.7.0",
+    "vue": "3.5.46"
   },
   "peerDependenciesMeta": {
     "nuxt-og-image": {

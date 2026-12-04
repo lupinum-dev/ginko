@@ -1,10 +1,11 @@
 // The templates in templates/<name> (spec ginko-internal specs/TEMPLATES.md, §2 and §9). Run: pnpm templates <command>
 //
-//   sync                     copies the shared sources of templates/_features/<feature> (the files its files.json lists;
+//   sync                     copies the shared sources of templates/_features/<feature> (the files its feature.json lists;
 //                            content and texts only in the template's locales) into every template whose package.json names the
 //                            feature in "ginko": { "features" }, and sets the @lupinum/* ranges (T3)
-//                            and deletes synced copies whose source left its files.json
-//   sync --check             fails on drift from the shared sources, a synced copy no feature brings any more, a stale
+//                            and deletes synced copies whose source left its feature.json
+//   sync --check             fails on drift from the shared sources, a synced copy no feature brings any more, a brick
+//                            a feature brings that the template's config lacks (unless "withoutBricks" names it), a stale
 //                            range, a lockfile inside a template, fewer than 90 days of future sample dates (T10), or
 //                            a share card colour (seo.color) that differs from the light --brand of main.css
 //   test <name> [--only <gate>] [--mode single|multi]
@@ -23,7 +24,8 @@
 //                            `site` in <dir>/ginko.config.ts, the dates move only when its package.json has a sampleAnchor
 //   demo-reset … --dry-run   exports only and prints the counts: no key needed, the platform is not touched
 //
-// GINKO_KEEP_WORK=1 keeps the work folder of `test` for a look; it is deleted otherwise.
+// GINKO_KEEP_WORK=1 keeps the work folder of `test` for a look and prints where; otherwise it goes at the end, also when the
+// run fails or is stopped (lib/runs.ts workFolder).
 import { execFile as execFileCallback, spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -35,8 +37,9 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { lockfiles, manifestOf, notCopied, sampleDates } from '../packages/create-ginko/template-files.mjs'
 import { loadConfig } from '../packages/ginko/src/cli/config.ts'
+import { contentLocale, readManifest } from '../packages/ginko/src/cli/features.ts'
 import { backendAt, connectProd } from '../packages/ginko/src/cli/local.ts'
-import { heavyLock, waitForCalm, type Session } from './lib/runs.ts'
+import { heavyLock, waitForCalm, workFolder, type Session } from './lib/runs.ts'
 import { platformGate, siteExport, type Step } from './templates/platform.ts'
 
 const execFile = promisify(execFileCallback)
@@ -46,7 +49,7 @@ export const repoRoot = join(import.meta.dirname, '..')
 const T1 = ['starter', 'blog', 'portfolio', 'company', 'saas', 'docs', 'restaurant', 'local-business', 'nonprofit', 'events']
 const MIN_FUTURE_DAYS = 90
 
-type Pkg = { name: string; version?: string; dependencies?: Record<string, string>; devDependencies?: Record<string, string>; ginko?: { sampleAnchor?: string; features?: string[]; scriptBudget?: number }; overrides?: Record<string, string> }
+type Pkg = { name: string; version?: string; dependencies?: Record<string, string>; devDependencies?: Record<string, string>; ginko?: { sampleAnchor?: string; features?: string[]; withoutBricks?: string[]; scriptBudget?: number }; overrides?: Record<string, string> }
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T
 const writeJson = (path: string, value: unknown) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`)
 
@@ -110,7 +113,7 @@ export function syncedContent(feature: string, file: string, source: string): st
 
 const SYNCED_HEADER = /^(?:#!.*\n)?(?:<!--|\/\/|\/\*) Synced from templates\/_features\//
 
-/** Code files in a template that carry the synced header but are not in `wanted`: their source left its files.json. */
+/** Code files in a template that carry the synced header but are not in `wanted`: their source left its feature.json. */
 function staleSyncs(dir: string, wanted: Map<string, string>): string[] {
   const stale: string[] = []
   const walk = (rel: string) => {
@@ -127,24 +130,6 @@ function staleSyncs(dir: string, wanted: Map<string, string>): string[] {
 }
 
 /**
- * The language of a feature file: a content file by its suffix (`content/legal/1.privacy.de.md` → `de`), a
- * translation of the feature's texts by its name (`i18n/site/de.json` → `de`). Undefined for a main-language content
- * file (`1.privacy.md`) and for every other file. A suffix is a language when it is a two-letter code, optionally with
- * a region (`pt-BR`), so feature content keeps its other dotted names free of such parts.
- */
-export function contentLocale(file: string): string | undefined {
-  const code = /^[a-z]{2}(?:-[A-Za-z]{2,4})?$/
-  if (file.startsWith('i18n/')) {
-    const name = /^i18n\/[^/]+\/([^/]+)\.json$/.exec(file)?.[1]
-    return name && code.test(name) ? name : undefined
-  }
-  if (!file.startsWith('content/')) return undefined
-  const parts = file.split('/').at(-1)!.split('.')
-  const suffix = parts.length > 2 ? parts.at(-2)! : ''
-  return code.test(suffix) ? suffix : undefined
-}
-
-/**
  * Every file the features of each template bring: template → (path in the template → expected content). Content and
  * texts in a language the template does not have stay out (a template without `fr` gets no `.fr.md`, no `fr.json`).
  */
@@ -157,16 +142,15 @@ async function expectedSyncs(root: string, names: string[]): Promise<{ files: Ma
     const { locales } = manifestOf(await configOf(root, name))
     for (const feature of readJson<Pkg>(join(root, 'templates', name, 'package.json')).ginko?.features ?? []) {
       const dir = join(root, 'templates/_features', feature)
-      const manifest = join(dir, 'files.json')
-      if (!existsSync(manifest)) {
-        problems.push(`${name}: feature "${feature}" has no templates/_features/${feature}/files.json`)
+      if (!existsSync(join(dir, 'feature.json'))) {
+        problems.push(`${name}: feature "${feature}" has no templates/_features/${feature}/feature.json`)
         continue
       }
-      for (const file of readJson<string[]>(manifest)) {
+      for (const file of readManifest(join(root, 'templates/_features'), feature).files) {
         const locale = contentLocale(file)
         if (locale && !locales.includes(locale)) continue
         const source = join(dir, file)
-        if (!existsSync(source)) problems.push(`templates/_features/${feature}/files.json lists ${file}, which does not exist`)
+        if (!existsSync(source)) problems.push(`templates/_features/${feature}/feature.json lists ${file}, which does not exist`)
         else if (owner.has(file)) problems.push(`${name}: ${file} comes from both ${owner.get(file)} and ${feature}`)
         else {
           owner.set(file, feature)
@@ -224,7 +208,7 @@ export async function sync(root = repoRoot, next: string | null = nextVersion(ro
 }
 
 /** A template's ginko.config.ts. */
-async function configOf(root: string, name: string): Promise<Parameters<typeof manifestOf>[0] & { seo?: { color?: string }; timeZone?: string; currency?: string; languages?: Record<string, string> }> {
+async function configOf(root: string, name: string): Promise<Parameters<typeof manifestOf>[0] & { seo?: { color?: string }; timeZone?: string; currency?: string; languages?: Record<string, string>; bricks?: Record<string, unknown> }> {
   return (await import(pathToFileURL(join(root, 'templates', name, 'ginko.config.ts')).href)).default
 }
 
@@ -335,7 +319,7 @@ export async function syncCheck(root = repoRoot, { next = nextVersion(root), tod
       if (!existsSync(path)) problems.push(`${name}: ${file} is missing; run pnpm templates sync`)
       else if (readFileSync(path, 'utf8') !== content) problems.push(`${name}: ${file} differs from its source in templates/_features; edit the source and run pnpm templates sync`)
     }
-    for (const file of staleSyncs(dir, files.get(name)!)) problems.push(`${name}: ${file} is a synced copy, but no feature's files.json lists it any more; run pnpm templates sync to delete it`)
+    for (const file of staleSyncs(dir, files.get(name)!)) problems.push(`${name}: ${file} is a synced copy, but no feature's feature.json lists it any more; run pnpm templates sync to delete it`)
     const pkg = readJson<Pkg>(join(dir, 'package.json'))
     for (const [, dep, range] of lupinumDeps(pkg, group)) {
       if (!accepted.includes(range)) problems.push(`${name}: ${dep} is "${range}"; expected ${accepted.join(' or ')} (run pnpm templates sync)`)
@@ -352,6 +336,14 @@ export async function syncCheck(root = repoRoot, { next = nextVersion(root), tod
       problems.push(`${name}: eslint.config.mjs must pass tailwindClassesConfig (from ./eslint.tailwind.mjs) to withNuxt, so lint fails on a Tailwind class the theme does not have`)
     }
     const config = await configOf(root, name)
+    // A brick a feature brings is in the config, so `ginko add` (which writes it) and the templates agree. A template that
+    // uses a feature's components without its brick (BlockGallery for a project's photos) names it in "withoutBricks".
+    for (const feature of pkg.ginko?.features ?? []) {
+      if (!existsSync(join(root, 'templates/_features', feature, 'feature.json'))) continue
+      for (const key of Object.keys(readManifest(join(root, 'templates/_features'), feature).bricks)) {
+        if (!Object.hasOwn(config.bricks ?? {}, key) && !pkg.ginko?.withoutBricks?.includes(key)) problems.push(`${name}: the feature "${feature}" brings the brick "${key}", which ginko.config.ts does not have; add it, or name it in package.json → "ginko": { "withoutBricks" }`)
+      }
+    }
     const colour = cardColourProblem(name, dir, config.seo?.color)
     if (colour) problems.push(colour)
     const { shift } = manifestOf(config)
@@ -407,6 +399,25 @@ function cloneDir(from: string, to: string) {
 async function run(cmd: string, args: string[], cwd: string, env: Record<string, string> = {}): Promise<string> {
   const { stdout, stderr } = await execFile(cmd, args, { cwd, env: { ...process.env, ...env }, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' })
   return `${stdout}${stderr}`
+}
+
+/**
+ * Gate 2's `ginko check`: it must exit 0 and print its JSON line on stdout with no record of severity `error`
+ * (warnings and notes may stay). Checks the line, not only the exit code, so a check that stops reporting its
+ * problems in `problems` fails here too.
+ */
+async function ginkoCheck(dir: string): Promise<void> {
+  const { stdout, stderr } = await execFile('npx', ['ginko', 'check'], { cwd: dir, env: process.env, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' })
+  const line = stdout.trim().split('\n').at(-1) ?? ''
+  let result: { ok?: unknown; problems?: { severity?: unknown; message?: unknown }[] }
+  try {
+    result = JSON.parse(line)
+  } catch {
+    throw new Error(`ginko check printed no JSON line on stdout: ${line.slice(0, 300)}\n${stderr}`)
+  }
+  if (result.ok !== true || !Array.isArray(result.problems)) throw new Error(`ginko check printed ${line.slice(0, 300)}\n${stderr}`)
+  const errors = result.problems.filter((problem) => problem.severity === 'error')
+  if (errors.length) throw new Error(`ginko check printed ${errors.length} error records:\n${errors.map((problem) => String(problem.message)).join('\n')}`)
 }
 
 /**
@@ -467,9 +478,7 @@ async function runGates(name: string, gates: number[], modes: Mode[], results: R
     }
   }
 
-  const work = mkdtempSync(join(tmpdir(), `ginko-templates-${name}-`))
-  const cleanup = () => { if (!process.env.GINKO_KEEP_WORK) rmSync(work, { recursive: true, force: true }) }
-  process.once('SIGINT', () => { cleanup(); process.exit(130) })
+  const { path: work, remove: cleanup } = workFolder(`ginko-templates-${name}-`)
   console.log(`templates test ${name}: work folder ${work}, GINKO_TEST_NOW=${now}, modes ${modes.join(', ')}, gates ${gates.join(', ')}`)
   try {
     // Gate 1: create-ginko build + pack, then one site per mode, installed with npm from the tarballs.
@@ -541,7 +550,7 @@ async function runGates(name: string, gates: number[], modes: Mode[], results: R
         cloneDir(join(multi, 'node_modules'), join(dir, 'node_modules'))
         await npmInstall(dir)
         await run('npx', ['nuxt', 'build'], dir, clockEnv)
-        await run('npx', ['ginko', 'check'], dir)
+        await ginkoCheck(dir)
       })
     }
 
@@ -559,7 +568,7 @@ async function runGates(name: string, gates: number[], modes: Mode[], results: R
       if (gates.includes(2)) await step(2, mode, 'eslint', () => run('npx', ['eslint', '.'], dir))
       if (gates.includes(2) && pkg.ginko?.features?.includes('ui')) await step(2, mode, 'unknown-class lint catches a probe class', () => unknownClassProbe(dir))
       const built = (gates.includes(2) || browserGates.length > 0) && await step(2, mode, 'nuxt build', () => run('npx', ['nuxt', 'build'], dir, clockEnv), browserGates.length > 0)
-      if (gates.includes(2)) await step(2, mode, 'ginko check', () => run('npx', ['ginko', 'check'], dir))
+      if (gates.includes(2)) await step(2, mode, 'ginko check (JSON line, no error records)', () => ginkoCheck(dir))
       if (gates.includes(2)) await step(2, mode, 'platform-ready (checkSite with source removed from every brick)', () => platformReady(dir))
       if (mode === 'multi' && gates.includes(2)) {
         await step(2, 'both', 'sync --check', async () => {
@@ -635,10 +644,11 @@ export function gateSummary(text: string, reportPath: string): string {
 async function platformReady(siteDir: string) {
   const probe = join(siteDir, '.platform-ready.mjs')
   writeFileSync(probe, `import { checkSite, coreMessage, diffSchema, serializeSchema, withoutFiles } from '@lupinum/ginko/internal'
+import { statusRules } from '@lupinum/ginko/patterns'
 const site = withoutFiles((await import('./ginko.config.ts')).default)
-const problems = checkSite(site)
+const problems = checkSite(site, statusRules)
 const schema = serializeSchema(site)
-const empty = { site: schema.site, name: schema.name, url: schema.url, timeZone: schema.timeZone, locales: schema.locales, currency: schema.currency, week: schema.week, pages: {}, bricks: {}, migrations: [], retired: {} }
+const empty = { format: schema.format, site: schema.site, name: schema.name, url: schema.url, timeZone: schema.timeZone, locales: schema.locales, currency: schema.currency, week: schema.week, pages: {}, bricks: {}, migrations: [], retired: {} }
 for (const r of diffSchema(empty, schema).rejected) problems.push(\`first release: \${r.path}: \${coreMessage('en', r.key, r.params)}\`)
 if (problems.length) { console.error(problems.join('\\n')); process.exit(1) }
 `)

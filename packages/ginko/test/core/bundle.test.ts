@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import restaurant from '../../../../sites/restaurant/ginko.config.ts'
 import {
   applyDefaults, bundleFits, f, isBundle, knownBricks, markdownTrees, parseMarkdown, platformMarkdownRef, withMarkdownRefs, wordsOf, type Bundle, type MarkdownTree,
-  buildBundle, servedBundle, type FileInfo, isTranslatable, isVisible, printOf, resolveEntry, serializeSchema, sortEntries, todayIn,
+  buildBundle, servedBundle, type FileInfo, isTranslatable, shownOn, printOf, resolveEntry, serializeSchema, sortEntries, todayIn,
   type Brick, type BundleBrick, type BundleItem, type CollectionBrick, type Locale, type Schema, type StoredEntry,
 } from '../../src/core/index.ts'
 
@@ -18,10 +18,11 @@ function node(s: Schema, path: string): Record<string, unknown> {
   return cur as Record<string, unknown>
 }
 const fieldsOf = (s: Schema, brick: string) => node(s, `bricks.${brick}.fields`)
-const retire = (s: Schema, path: string, rule: Schema['retired'][string]) => {
+// A field retired in a model stored before migration files (resolveEntry still answers it).
+const retire = (s: Schema, path: string, rule: NonNullable<Schema['retired']>[string]) => {
   const [brick, name] = path.split('.')
   node(s, `bricks.${brick}.fields.${name}`).retired = true
-  s.retired[path] = rule
+  s.retired = { ...s.retired, [path]: rule }
 }
 
 function collectionOf(s: Schema, key: string): CollectionBrick {
@@ -131,14 +132,14 @@ describe('resolveEntry: translations and fallback (SPEC 6)', () => {
   })
 
   // Wrong behaviour caught: a list row's missing translation is reported without its row id, so the editor cannot find it.
-  it('lists a list-row leaf with its row id, e.g. days.<id>.dish', () => {
+  it('lists a row leaf with its row key, e.g. days.mo.dish', () => {
     const lunch: StoredEntry = {
       id: 'lunch',
-      data: { weekOf: '2026-10-05', days: [{ _id: 'k3Fd9aZ0qx', day: 'mo', dish: { de: 'Tafelspitz' }, allergens: [] }] },
+      data: { weekOf: '2026-10-05', days: { mo: { dish: { de: 'Tafelspitz' }, allergens: [] } } },
     }
     const r = resolve(base(), 'lunch', lunch, 'en')
-    expect(r.data.days).toEqual([{ _id: 'k3Fd9aZ0qx', day: 'mo', dish: 'Tafelspitz', allergens: [] }])
-    expect(r.fallback).toEqual(['days.k3Fd9aZ0qx.dish'])
+    expect(r.data.days).toEqual({ mo: { dish: 'Tafelspitz', allergens: [] } })
+    expect(r.fallback).toEqual(['days.mo.dish'])
   })
 
   // Wrong behaviour caught: the English imprint text is served with the German tree (or the reverse).
@@ -172,46 +173,43 @@ describe('buildBundle: locales (SPEC 6)', () => {
   })
 })
 
-describe('isVisible: dates are inclusive in the site time zone (SPEC 2.1)', () => {
+describe('shownOn: dates are inclusive in the site time zone (SPEC 2.1)', () => {
   it.each([
     { name: 'an active notice without a date stays visible', brick: 'notices', data: {}, visible: true },
     { name: 'an active notice that ends today is visible', brick: 'notices', data: { until: '2026-10-08' }, visible: true },
     { name: 'an active notice that ended yesterday is hidden', brick: 'notices', data: { until: '2026-10-07' }, visible: false },
     { name: 'an active notice that ends tomorrow is visible', brick: 'notices', data: { until: '2026-10-09' }, visible: true },
-    { name: 'with days, an entry stays that many days after its date', brick: 'lunchPlans', data: { weekOf: '2026-10-02' }, visible: true },
-    { name: 'with days, it is hidden the day after', brick: 'lunchPlans', data: { weekOf: '2026-10-01' }, visible: false },
     { name: 'an event that ends today is visible', brick: 'events', data: { when: { from: '2026-10-01', to: '2026-10-08' } }, visible: true },
     { name: 'an event that ended yesterday is hidden', brick: 'events', data: { when: { from: '2026-10-01', to: '2026-10-07' } }, visible: false },
     { name: 'an event without dates stays visible', brick: 'events', data: {}, visible: true },
   ])('$name', ({ brick, data, visible }) => {
-    expect(isVisible(brickOf(base(), brick), data, TODAY)).toBe(visible)
+    expect(shownOn(brickOf(base(), brick), data, TODAY, base().week)).toBe(visible)
   })
 
   // Wrong behaviour caught: `days` only counts for a date field, so a daterange entry disappears on its last day.
   it('adds days to the end of a daterange', () => {
-    const events = { ...brickOf(base(), 'events'), visible: { mode: 'until', field: 'when', days: 2 } } as Brick
-    expect(isVisible(events, { when: { from: '2026-10-01', to: '2026-10-06' } }, TODAY)).toBe(true)
-    expect(isVisible(events, { when: { from: '2026-10-01', to: '2026-10-05' } }, TODAY)).toBe(false)
+    const events = { ...brickOf(base(), 'events'), showUntil: { field: 'when', plusDays: 2 } } as Brick
+    expect(shownOn(events, { when: { from: '2026-10-01', to: '2026-10-06' } }, TODAY, base().week)).toBe(true)
+    expect(shownOn(events, { when: { from: '2026-10-01', to: '2026-10-05' } }, TODAY, base().week)).toBe(false)
   })
 
   // Wrong behaviour caught: at 00:30 in Vienna a notice that ended yesterday still shows, because the UTC date is one day behind.
   it('decides today in the site time zone, not in UTC', () => {
     const today = todayIn('Europe/Vienna', new Date('2026-10-07T22:30:00Z'))
     expect(today).toBe('2026-10-08')
-    expect(isVisible(brickOf(base(), 'notices'), { until: '2026-10-07' }, today)).toBe(false)
+    expect(shownOn(brickOf(base(), 'notices'), { until: '2026-10-07' }, today, base().week)).toBe(false)
   })
 })
 
 describe('sortEntries: when asc (SPEC 2.1)', () => {
-  it('sorts by from, then to, then id', () => {
-    const entry = (id: string, from: string, to: string): StoredEntry => ({ id, data: { when: { from, to } } })
-    const sorted = sortEntries(collectionOf(base(), 'events'), [
-      entry('k2', '2026-10-10', '2026-10-12'),
-      entry('k9', '2026-10-10', '2026-10-11'),
-      entry('k1', '2026-10-10', '2026-10-12'),
-      entry('k5', '2026-10-09', '2026-10-30'),
-    ])
-    expect(sorted.map((e) => e.id)).toEqual(['k5', 'k9', 'k1', 'k2'])
+  // Wrong behaviour caught (H2.18): a draft's half period (one side missing) sorted by its JSON text or as "undefined",
+  // so it landed after every full period instead of where its missing side counts as empty.
+  it.each([
+    ['full periods', [['k2', '2026-10-10', '2026-10-12'], ['k9', '2026-10-10', '2026-10-11'], ['k1', '2026-10-10', '2026-10-12'], ['k5', '2026-10-09', '2026-10-30']], ['k5', 'k9', 'k1', 'k2']],
+    ['a period with { to } alone or { from } alone', [['k2', '2026-10-10', '2026-10-12'], ['to', undefined, '2026-10-30'], ['from', '2026-10-10', undefined]], ['to', 'from', 'k2']],
+  ] as const)('sorts by from, then to, then id: %s', (_, rows, expected) => {
+    const entry = ([id, from, to]: readonly [string, string | undefined, string | undefined]): StoredEntry => ({ id, data: { when: { ...(from ? { from } : {}), ...(to ? { to } : {}) } } })
+    expect(sortEntries(collectionOf(base(), 'events'), rows.map(entry)).map((e) => e.id)).toEqual(expected)
   })
 
   // Wrong behaviour caught: an order without `dir` sorts descending, the opposite of the query order's default.
@@ -290,14 +288,14 @@ describe('retired fields are projected into the bundle (SPEC 2.5)', () => {
   })
 })
 
-describe('collections: hidden entries have no URL (SPEC 2.1, 6)', () => {
-  it('lists a hidden entry without urls and a visible entry with its URL, in when order', () => {
-    const hidden: StoredEntry = { id: 'h1', data: { title: { de: 'Frühlingsfest' }, slug: { de: 'fruehlingsfest' }, when: { from: '2026-10-01', to: '2026-10-02' } } }
+// Wrong behaviour caught: an ended entry stays in the bundle (its text, and a reference to it, reach the page), or a
+// shown one loses its address.
+describe('collections: an entry that ended is not in the bundle (D111)', () => {
+  it('leaves out the ended entry and keeps the shown one with its URL', () => {
+    const ended: StoredEntry = { id: 'h1', data: { title: { de: 'Frühlingsfest' }, slug: { de: 'fruehlingsfest' }, when: { from: '2026-10-01', to: '2026-10-02' } } }
     const shown: StoredEntry = { id: 'v1', data: { title: { de: 'Weinabend' }, slug: { de: 'weinabend' }, when: { from: '2026-10-10', to: '2026-10-10' } } }
-    const items = itemsOf(build(base(), { events: [shown, hidden] }, 'de').bricks.events)
-    expect(items.map((i) => i.id)).toEqual(['h1', 'v1'])
-    expect(items[0]).not.toHaveProperty('urls')
-    expect(items[1]?.urls?.de).toBe('/veranstaltungen/weinabend')
+    const items = itemsOf(build(base(), { events: [shown, ended] }, 'de').bricks.events)
+    expect(items.map((i) => [i.id, i.urls?.de])).toEqual([['v1', '/veranstaltungen/weinabend']])
   })
 })
 
@@ -316,27 +314,37 @@ describe('collections: updatedAt and source of an entry reach its item (bundle f
 describe('applyDefaults (SPEC 8): the site fills what its config knows and the bundle lacks', () => {
   const schema = serializeSchema(restaurant)
   const bundle = (bricks: Bundle['bricks']): Bundle => ({
-    format: 3, site: 'restaurant', locale: 'en', locales: ['de', 'en'], mainLocale: 'de', currency: 'EUR',
+    format: 4, site: 'restaurant', locale: 'en', locales: ['de', 'en'], mainLocale: 'de', currency: 'EUR',
     schemaRev: 1, contentRev: 1, generatedAt: '2026-10-08T00:00:00Z', bricks,
   })
 
   it('fills a new field, builds a missing single, keeps an empty collection and never overwrites bundle data', () => {
     const out = applyDefaults(bundle({
-      hours: { kind: 'single', data: { closedNote: 'Heute zu' }, fallback: [] },
+      hours: { kind: 'single', data: { note: 'Heute zu' }, fallback: [] },
       menu: { kind: 'collection', items: [] },
     }), schema)
     const hours = out.bricks.hours as { data: Record<string, unknown> }
     expect(hours.data.holidayNoticeDays).toBe(14)
-    expect(hours.data.closedNote).toBe('Heute zu')
+    expect(hours.data.note).toBe('Heute zu')
     // seo is missing entirely: built from defaults, English falls back to German.
     expect(out.bricks.seo).toMatchObject({ kind: 'single', data: { title: 'Gasthaus zur Linde, Salzburg' }, fallback: ['title', 'description'] })
     expect(out.bricks.events).toEqual({ kind: 'collection', items: [] })
+  })
+
+  // Wrong behaviour caught: a single's dated changes were dropped while its defaults were filled, so on a site the
+  // reason of today's closure, a coming closure and a season's name never reached the page.
+  it('keeps the upcoming and holding changes of a single', () => {
+    const upcoming = [{ data: { closed: true }, from: '2026-10-20', until: '2026-10-22', name: 'Betriebsurlaub' }]
+    const holding = [{ data: { closed: true }, from: '2026-10-08', until: '2026-10-08', name: 'Krankheit', normal: { closed: null } }]
+    const out = applyDefaults(bundle({ hours: { kind: 'single', data: { closed: true }, fallback: [], upcoming, holding } }), schema)
+    // Round Q-4: `closed` was not stored, so its normal value is the default, as in `data` without the change.
+    expect(out.bricks.hours).toMatchObject({ upcoming, holding: [{ ...holding[0], normal: { closed: false } }] })
   })
 })
 
 describe('isBundle and bundleFits: a malformed bundle is a platform failure, not data', () => {
   const schema = serializeSchema(restaurant)
-  const good = JSON.parse(readFileSync(new URL('../../../../contracts/restaurant/bundle.format3.de.json', import.meta.url), 'utf8')) as Bundle
+  const good = JSON.parse(readFileSync(new URL('../../../../contracts/restaurant/bundle.format4.de.json', import.meta.url), 'utf8')) as Bundle
 
   it('accepts the corpus bundle', () => {
     expect(isBundle(good) && bundleFits(good, schema)).toBe(true)
@@ -352,6 +360,7 @@ describe('isBundle and bundleFits: a malformed bundle is a platform failure, not
     // Format 1 carried AST v1 text values, which the renderer cannot show.
     { name: 'format 1', mutate: (b: Record<string, any>) => { b.format = 1 } },
     { name: 'format 2 (no longer read)', mutate: (b: Record<string, any>) => { b.format = 2 } },
+    { name: 'format 3 (entries by Convex id, no longer read)', mutate: (b: Record<string, any>) => { b.format = 3 } },
   ])('rejects $name', ({ mutate }) => {
     const bad = structuredClone(good) as unknown as Record<string, any>
     mutate(bad)
@@ -376,7 +385,7 @@ it('knownBricks keeps only the bricks of the site schema', () => {
 // Reading time (romi-13): the ref keeps the tree's word count, else a list page that only has refs shows "1 Min." for
 // every post, and the Studio preview (full trees) disagrees with the site.
 it('withMarkdownRefs: a platform text becomes only its ref and word count in page state, and the tree is kept for the route', async () => {
-  const bundle = JSON.parse(readFileSync(new URL('../../../../contracts/restaurant/bundle.format3.de.json', import.meta.url), 'utf8')) as Bundle
+  const bundle = JSON.parse(readFileSync(new URL('../../../../contracts/restaurant/bundle.format4.de.json', import.meta.url), 'utf8')) as Bundle
   const trees = new Map<string, MarkdownTree>()
   const out = withMarkdownRefs(bundle, serializeSchema(restaurant), trees, (brick, id, field) => platformMarkdownRef('de', '1.1', brick, id, field))
   const legal = out.bricks.legal

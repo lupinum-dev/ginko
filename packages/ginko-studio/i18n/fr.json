@@ -1,10 +1,12 @@
 {
   "nav": {
+    "claim": "Gardez votre site à jour.",
     "quick": "Aujourd’hui",
     "all": "Contenu",
-    "review": "Relecture",
+    "changes": "Modifications",
+    "website": "Site web",
+    "review": "Relire",
     "files": "Fichiers",
-    "history": "Historique",
     "team": "Équipe",
     "ai": "IA",
     "mySites": "Mes sites",
@@ -32,7 +34,8 @@
   },
   "sites": {
     "title": "Mes sites",
-    "invitedTo": "<site>{site}</site> vous invite en tant que {role}.",
+    "invitedTo": "Invitation à <site>{site}</site>. Votre rôle : {role}.",
+    "invitedToNoRole": "Invitation à <site>{site}</site>",
     "accept": "Accepter l’invitation",
     "name": "Votre nom",
     "nameHint": "Votre équipe voit ainsi qui a modifié quelque chose.",
@@ -53,7 +56,7 @@
     "language": "Langue",
     "deleteAccount": {
       "title": "Supprimer le compte",
-      "text": "Votre compte, vos appartenances et votre connexion sont supprimés. Vos modifications restent dans l’historique sous « Ancien membre ».",
+      "text": "Votre compte, vos appartenances et votre connexion sont supprimés. Ce que vous avez modifié reste sous Modifications comme « Ancien membre ».",
       "button": "Supprimer mon compte"
     },
     "lede": "Choisissez un site pour modifier son contenu.",
@@ -114,20 +117,24 @@
     "titleShort": "Invitation",
     "title": "Accepter l’invitation",
     "heading": "Invitation à {site}",
-    "lead": "<site>{site}</site> vous invite en tant que {role}.",
-    "role": {
-      "owner": "propriétaire",
-      "staff": "collaborateur",
-      "admin": "administrateur"
-    },
+    "lead": "<site>{site}</site> vous invite. Votre rôle : {role}.",
     "rightsOwner": "En tant que propriétaire, vous pouvez tout modifier et gérer l’équipe.",
-    "rightsStaff": "Vous pouvez :",
-    "rightsNone": "Les domaines que vous pouvez modifier seront définis plus tard.",
+    "noRole": "Cette invitation n’a pas encore de rôle. Après l’avoir acceptée, vous pourrez seulement consulter.",
     "signInHint": "Connectez-vous avec <email>{email}</email>. Nous vous envoyons un code ; vous n’avez pas besoin de mot de passe.",
     "otherEmail": "Cette invitation est destinée à une autre adresse e-mail. Connectez-vous avec cette adresse.",
     "expired": "Cette invitation a expiré ou a déjà été utilisée. Demandez-en une nouvelle.",
     "accepting": "Acceptation…",
     "nameHint": "Facultatif. Votre équipe voit ainsi qui a modifié quelque chose."
+  },
+  "role": {
+    "alone": "Peut faire de façon autonome",
+    "withYes": "Peut faire avec le oui d’un propriétaire",
+    "youAlone": "Vous pouvez faire de façon autonome",
+    "youWithYes": "Vous pouvez faire avec le oui d’un propriétaire",
+    "rest": "Rien d’autre, ni inviter des personnes ni changer les rôles.",
+    "nothingYet": "Ce rôle n’a encore aucune tâche dans le Studio. L’assistance du site s’occupe encore de ses domaines.",
+    "ownerAll": "Tout. Dit oui ou non aux modifications des autres.",
+    "setup": "Ce qu’un rôle peut faire fait partie de la configuration du site web. Pour le modifier, demandez à l’assistance du site."
   },
   "entry": {
     "newIn": "Nouveau dans {brick}",
@@ -149,18 +156,18 @@
       "outdated": "Là où le texte en {main} a changé, le site web en {lang} affiche encore l’ancienne traduction."
     },
     "twin": "« {title} » existe déjà. L’enregistrement en crée un second.",
-    "weekFixed": "Cette tâche couvre toujours la semaine en cours.",
     "saveContinues": "Enregistrement en cours. Si vous êtes hors ligne, il est enregistré dès que la connexion revient.",
     "notSaved": "Non enregistré : {reason}",
+    "fieldOutside": "« {field} » doit d’abord être corrigé. Vous pouvez le faire sous « {all} ».",
     "notSavedReopen": "Non enregistré. Rouvrez la tâche.",
     "readOnly": "Vous ne pouvez pas modifier cette entrée. Vos droits dans « {area} » : {tasks}. Si quelque chose doit être modifié ici, demandez à la personne qui vous a invité.",
     "readOnlyOthers": "Vous ne pouvez pas modifier cette entrée : ici, vous ne modifiez que les entrées que vous avez ajoutées vous-même. Si quelque chose doit être modifié ici, demandez à la personne qui vous a invité.",
     "status": {
       "online": "En ligne",
-      "onlineFrom": "En ligne à partir du {when}",
+      "onlineFrom": "Prévu pour le {when}",
       "draft": "Brouillon",
       "changes": "Modifications non publiées",
-      "changesFrom": "Modifications en ligne à partir du {when}"
+      "changesFrom": "Modifications à partir du {when}"
     },
     "save": {
       "waiting": "En attente de connexion…",
@@ -178,6 +185,10 @@
       "keepMine": "Enregistrer mes modifications",
       "takeTheirs": "Utiliser la nouvelle version",
       "keepBoth": "Garder les deux",
+      "keepInput": "Garder mes saisies",
+      "inForm": "Vos saisies sont dans le formulaire. Elles ne sont pas encore enregistrées.",
+      "nowOnline": "L’entrée est désormais en ligne.",
+      "nowOffline": "L’entrée est désormais hors ligne.",
       "someone": "Quelqu’un",
       "row": {
         "youAdded": "Vous avez ajouté « {row} »",
@@ -196,16 +207,16 @@
     },
     "publish": {
       "open": "Publier…",
-      "changeSchedule": "Modifier la planification…",
+      "changeSchedule": "Modifier le plan…",
       "whenOnline": "Quand « {title} » doit-il passer en ligne ?",
       "whenOnlineUntitled": "Quand l’entrée doit-elle passer en ligne ?",
       "now": "Maintenant",
-      "later": "En ligne à partir de…",
+      "later": "Un jour…",
       "dateTime": "Date et heure",
       "siteZone": "Heure du site web ({zone}), pas celle de votre appareil.",
       "publishNow": "Publier maintenant",
       "schedule": "Planifier",
-      "clearSchedule": "Supprimer la planification",
+      "clearSchedule": "Annuler le plan",
       "futureTime": "Choisissez une heure dans le futur.",
       "timeTwice": "Cette heure se produit deux fois ce jour-là, car les horloges reculent. Laquelle voulez-vous dire ?",
       "timeTwiceFirst": "La première fois ({time})",
@@ -216,7 +227,8 @@
       "review": "Envoyer pour relecture",
       "asDraft": "Enregistrer comme brouillon",
       "laterOpen": "Publier plus tard",
-      "changesWhen": "Quand les modifications de « {title} » doivent-elles passer en ligne ?"
+      "changesWhen": "Quand les modifications de « {title} » doivent-elles passer en ligne ?",
+      "laterDay": "À partir d’un jour ultérieur"
     },
     "unpublish": {
       "button": "Mettre hors ligne",
@@ -264,11 +276,13 @@
       "textClean": "Quelqu’un a supprimé cette entrée.",
       "restoreAndSave": "Restaurer et enregistrer",
       "restore": "Restaurer",
+      "restoredNotSaved": "Restauré. Votre modification n’est pas encore enregistrée ; elle est de nouveau dans le formulaire.",
       "saveAsNew": "Enregistrer comme nouvelle entrée",
       "discard": "Abandonner",
       "noRights": "Vos modifications restent sur cet appareil. Demandez au propriétaire de restaurer l’entrée, puis rouvrez-la."
     },
     "localDraft": {
+      "plannedFrom": "Ces saisies étaient prévues à partir du {day}. Choisissez à nouveau le jour ici.",
       "offer": "Restaurer vos modifications non enregistrées de {time} ?",
       "restore": "Restaurer",
       "discard": "Ne pas restaurer",
@@ -276,7 +290,8 @@
     },
     "pick": {
       "search": "Rechercher",
-      "empty": "Aucun résultat."
+      "empty": "Aucun résultat.",
+      "lift": "Retirer : {name}"
     },
     "changes": {
       "undo": "Annuler",
@@ -291,12 +306,11 @@
       "near": "Cette entrée utilise {used} sur {limit}.",
       "over": "Cette entrée est trop volumineuse : {used} sur {limit}. Raccourcissez-la d’environ {over} pour l’enregistrer."
     },
-    "oldWeek": "C’est toujours la semaine du {date}. Vérifiez chaque jour avant d’enregistrer.",
-    "copyThisWeek": "Copier depuis cette semaine",
-    "pending": "En attente d’approbation, envoyée le {when}. L’enregistrement remplace votre proposition.",
-    "pendingStale": "Votre proposition (envoyée le {when}) ne convient plus : quelqu’un a modifié cela depuis. Vous voyez ici l’état actuel.",
-    "pendingSame": "En attente d’approbation, envoyée le {when}. Votre saisie correspond de nouveau au site web : pour abandonner la proposition, retirez-la.",
-    "reopenProposal": "Rouvrir votre proposition",
+    "pending": "Attend un oui, envoyée le {when}. L’enregistrement remplace votre demande.",
+    "pendingStale": "Votre demande (envoyée le {when}) ne convient plus : quelqu’un a modifié cela depuis. Vous voyez ici l’état actuel.",
+    "pendingSame": "Attend un oui, envoyée le {when}. Votre saisie correspond de nouveau au site web : pour abandonner la demande, retirez-la.",
+    "pendingDraft": "Attend un oui, envoyée le {when}. La demande porte sur le brouillon tel qu’il est maintenant.",
+    "reopenProposal": "Rouvrir votre demande",
     "shrunk": {
       "text": "« {field} » est beaucoup plus court qu’avant : {after} caractères au lieu de {before}.",
       "files": "{count, plural, one {# fichier} other {# fichiers}} de moins."
@@ -308,10 +322,120 @@
       "draftNote": "Pas encore sur le site. Publiez-le quand il est prêt.",
       "scheduledNote": "Il sera mis en ligne automatiquement à ce moment-là.",
       "liveNote": "Enregistrer ne change pas encore le site. Seul « Publier… » le fait.",
-      "changesNote": "Enregistré, mais pas encore sur le site. Il montre la version précédente jusqu’à ce que vous publiiez.",
-      "changesScheduledNote": "Les modifications passent en ligne d’elles-mêmes à ce moment-là."
+      "changesNote": "Enregistré, mais pas encore sur le site. Il montre la version précédente jusqu’à ce que vous publiiez."
     },
     "savedNotLive": "Enregistré, pas encore en ligne"
+  },
+  "dated": {
+    "startsOn": "En vigueur le",
+    "startsOnHint": "Vide : dès maintenant",
+    "publishFrom": "Publier à partir du {day}",
+    "reviewFrom": "Envoyer pour relecture, à partir du {day}",
+    "sentFrom": "Envoyé pour relecture. Prévu à partir du {day}.",
+    "waiting": "À partir du {day} : {changes}.",
+    "stopped": "Le changement prévu pour le {day} n’a pas été appliqué : {changes}.",
+    "stoppedYearly": "Le changement annuel du {day} au {until} n’a pas été appliqué : {changes}. Il ne revient pas de lui-même : choisissez à nouveau les jours (« Modifier les jours ») ou retirez-le.",
+    "changedSince": "Modifié depuis la planification : {fields}. À partir du jour prévu, la valeur prévue s’applique quand même.",
+    "cancel": "Retirer",
+    "cancelQuestion": "Retirer ce changement prévu ? C’est irréversible.",
+    "keep": "Garder",
+    "changeDay": "Changer de jour",
+    "edit": "Modifier",
+    "saveDay": "Enregistrer le jour",
+    "dayRequired": "Choisissez un jour.",
+    "notADate": "Ce n’est pas une date. Choisissez un jour ou videz le champ.",
+    "nothingChanged": "Rien n’est encore modifié. Modifiez d’abord une valeur.",
+    "secondChange": "Le changement prévu à partir du {day} reste en place. Ceci sera un deuxième changement.",
+    "moved": "Le changement commence désormais le {day}.",
+    "until": "Jusqu’au",
+    "untilBeforeFrom": "« Jusqu’au » doit tomber le même jour que « En vigueur le » ou après.",
+    "publishFromUntil": "Publier du {day} au {until}",
+    "publishUntil": "Publier jusqu’au {until}",
+    "publishToday": "Publier pour aujourd’hui",
+    "reviewFromUntil": "Envoyer en relecture, du {day} au {until}",
+    "reviewUntil": "Envoyer en relecture, jusqu’au {until}",
+    "reviewToday": "Envoyer en relecture, pour aujourd’hui",
+    "publishUntilToday": "Publier jusqu’à aujourd’hui",
+    "reviewUntilToday": "Envoyer en relecture, jusqu’à aujourd’hui",
+    "publishDays": "Publier pour certains jours",
+    "reviewDays": "Envoyer en relecture, pour certains jours",
+    "startsOnHintToday": "Vide : aujourd’hui",
+    "sentFromUntil": "Envoyé en relecture. Prévu du {day} au {until}.",
+    "sentToday": "Envoyé en relecture. Prévu pour aujourd’hui.",
+    "sentOn": "Envoyé en relecture. Prévu pour le {day}.",
+    "liveFromUntil": "Sur le site du {date} au {until}.",
+    "liveToday": "Sur le site aujourd’hui.",
+    "liveOn": "Sur le site le {date}.",
+    "waitingUntil": "Du {day} au {until} : {changes}",
+    "holding": "Jusqu’au {until}, le site affiche : {changes} (sinon {normal})",
+    "holdingPlain": "Jusqu’au {until}, le site affiche : {changes}",
+    "covered": "Jusqu’au {until}, le site affiche {value}.",
+    "coveredOther": "Jusqu’au {until}, le site affiche une autre valeur.",
+    "overlap": "Du {from} au {until}, les deux s’appliquent. Le site affiche la modification du {from}.",
+    "afterEnd": "S’applique dès la fin de la modification temporaire",
+    "fromFixed": "Cette modification s’applique déjà : seuls sa fin et ses valeurs peuvent changer.",
+    "todayOnlyValues": "Aujourd’hui seulement : {changes}",
+    "todayOnly": "Dès demain, le site affiche de nouveau l’état normal.",
+    "changeDays": "Modifier les jours",
+    "saveDays": "Enregistrer les jours",
+    "movedUntil": "La modification s’applique désormais du {day} au {until}.",
+    "movedYearly": "Le changement s’applique désormais chaque année du {day} au {until}.",
+    "endNow": "Terminer maintenant",
+    "endQuestion": "Terminer cette modification maintenant ? Le site affichera de nouveau la valeur normale. C’est irréversible.",
+    "yearly": "Répéter chaque année",
+    "yearlyHint": "S’applique chaque année à ces dates.",
+    "alreadyHolds": "Cela s’applique déjà à cette entrée. Le changement n’affiche rien de nouveau sur le site tant que cela reste ainsi.",
+    "yearlyWhileHolding": "Ce changement s’applique en ce moment et revient chaque année. Cela ne peut pas être désactivé maintenant ; vous pouvez l’annuler sous « {area} ».",
+    "yearlyOnWhileHolding": "Ce changement s’applique en ce moment. S’il revient chaque année ne peut être modifié qu’une fois qu’il est terminé.",
+    "yearlyTooLong": "Un changement qui revient chaque année doit durer moins d’un an.",
+    "yearlyLeapDay": "Le 29 février n’existe pas chaque année. Ajoutez d’autres jours ou désactivez « Répéter chaque année ».",
+    "startsTooFarBack": "« En vigueur le » peut remonter au plus à un an.",
+    "name": "Nom",
+    "nameHint": "Par exemple : Été",
+    "nameIn": "Nom en {language}",
+    "reasonIn": "Motif en {language}",
+    "nameInHint": "Vide : le site affiche « {name} » à cet endroit.",
+    "reason": "Motif",
+    "nameTooLong": "Le nom peut compter au plus {max} caractères.",
+    "nameControl": "Le nom contient des caractères invisibles. Saisissez-le au lieu de le coller.",
+    "publishYearly": "Publier chaque année du {day} au {until}",
+    "reviewYearly": "Envoyer en relecture, chaque année du {day} au {until}",
+    "waitingYearly": "Chaque année du {day} au {until} : {changes}",
+    "waitingYearlyNamed": "{name} : chaque année du {day} au {until} : {changes}",
+    "waitingUntilNamed": "{name} : du {day} au {until} : {changes}",
+    "holdingNamed": "{name} : jusqu’au {until}, le site affiche : {changes} (sinon {normal})",
+    "holdingPlainNamed": "{name} : jusqu’au {until}, le site affiche : {changes}",
+    "comesBack": "{text}. Revient chaque année.",
+    "cancelYearlyQuestion": "Retirer ce changement ? Il ne reviendra pas non plus l’an prochain.",
+    "publishYearlyOn": "Publier chaque année le {day}",
+    "reviewYearlyOn": "Envoyer en relecture, chaque année le {day}",
+    "waitingOn": "Le {day} : {changes}",
+    "waitingOnNamed": "{name} : le {day} : {changes}",
+    "waitingYearlyOn": "Chaque année le {day} : {changes}",
+    "waitingYearlyOnNamed": "{name} : chaque année le {day} : {changes}",
+    "liveYearlyOn": "Sur le site chaque année le {day}, à partir du {first}.",
+    "liveYearlyOnToday": "Sur le site chaque année le {day}, à partir d’aujourd’hui.",
+    "sentYearlyOn": "Envoyé en relecture. Prévu chaque année le {day}.",
+    "liveYearly": "Sur le site chaque année du {day} au {until}, à partir du {first}.",
+    "liveYearlyToday": "Sur le site chaque année du {day} au {until}, à partir d’aujourd’hui.",
+    "sentYearly": "Envoyé en relecture. Prévu chaque année du {day} au {until}.",
+    "taken": "Retiré.",
+    "ended": "Terminé.",
+    "todayOnlyPlain": "Aujourd’hui seulement.",
+    "reasonHint": "Court, par exemple : congés.",
+    "days": {
+      "waiting": "À partir du {day}.",
+      "waitingOn": "Le {day}",
+      "waitingOnNamed": "{name} : le {day}",
+      "waitingUntil": "Du {day} au {until}",
+      "waitingUntilNamed": "{name} : du {day} au {until}",
+      "waitingYearly": "Chaque année du {day} au {until}",
+      "waitingYearlyNamed": "{name} : chaque année du {day} au {until}",
+      "waitingYearlyOn": "Chaque année le {day}",
+      "waitingYearlyOnNamed": "{name} : chaque année le {day}",
+      "holding": "Jusqu’au {until}",
+      "holdingNamed": "{name} : jusqu’au {until}"
+    }
   },
   "site": {
     "zoneNote": "Toutes les heures sont dans le fuseau horaire du site web ({zone}).",
@@ -320,7 +444,6 @@
       "all": "{site} · Contenu",
       "team": "{site} · Équipe",
       "ai": "{site} · Connecter l’IA",
-      "history": "{site} · Historique",
       "area": "{area} · Contenu"
     },
     "fallback": {
@@ -339,34 +462,39 @@
       "email": "Adresse e-mail"
     },
     "role": {
-      "owner": "Propriétaire",
-      "staff": "Collaborateur"
+      "owner": "Propriétaire"
     },
     "status": {
       "draft": "Brouillon",
-      "onlineFrom": "En ligne à partir du {when}",
-      "expired": "expiré le {date}",
-      "ended": "terminé",
+      "ended": "Terminé",
       "until": "jusqu’au {date}",
       "untilToday": "jusqu’à aujourd’hui",
-      "noEnd": "sans date de fin"
+      "noEnd": "sans date de fin",
+      "online": "En ligne",
+      "planned": "Prévu pour le {when}",
+      "changes": "Modifications non publiées",
+      "changesFrom": "Modifications à partir du {when}",
+      "changesAsked": "Les modifications attendent un oui",
+      "publishAsked": "Attend un oui",
+      "unpublishAsked": "La mise hors ligne attend un oui",
+      "removeAsked": "La suppression attend un oui",
+      "endsOn": "Jusqu’au {date}",
+      "notPublished": "Non publié",
+      "changeStopped": "La modification n’a pas pris effet",
+      "expired": "Terminé le {date}",
+      "changesName": "Modifications"
     },
     "quick": {
       "nothingForYou": "Il n’y a pas encore de tâches pour vous ici. Demandez à la personne qui vous a invité les droits dont vous avez besoin.",
-      "todayDone": "<task>{task}</task> est rempli pour aujourd’hui.",
-      "dayDone": "<task>{field} {date}</task> est rempli.",
-      "flagText": "« {text} »",
-      "clearToday": "Effacer",
-      "notFilled": "Pas encore rempli",
-      "plannedWeek": "{label} {date}, planifié à l’avance",
+      "clearToday": "Retirer",
       "nothingNow": "Rien de saisi pour le moment.",
       "removeNamed": "Supprimer {title}",
       "allIn": "Tout voir dans « {brick} »",
-      "showExpired": "Afficher les entrées expirées ({count})",
-      "waiting": "En attente d’approbation, envoyée le {when}.",
-      "rejected": "Non approuvé : « {reason} »",
+      "showExpired": "Afficher les entrées terminées ({count})",
+      "waiting": "Attend un oui, envoyée le {when}.",
+      "rejected": "La réponse a été non : « {reason} »",
       "fix": "Corriger",
-      "toReview": "{count, plural, one {# modification attend} other {# modifications attendent}} votre relecture",
+      "toReview": "{count, plural, one {# modification attend} other {# modifications attendent}} votre oui",
       "drafts": {
         "heading": "Pas encore enregistré",
         "titled": "« {title} » · {time}",
@@ -421,6 +549,7 @@
     "tree": {
       "label": "Navigation",
       "hint": "Glissez pour trier ; déposez sur une page pour la placer dedans.",
+      "startHint": "Commencez une section ou un onglet depuis le menu « … » d’une page.",
       "keys": "Alt + ↑ ↓ déplacer · Alt + → dans la page au-dessus · Alt + ← sortir",
       "live": "Les changements sont en ligne tout de suite.",
       "beforeFirst": "Pages avant la première section",
@@ -504,7 +633,7 @@
     },
     "delete": {
       "title": "Supprimer le site",
-      "text": "Tout le contenu, les fichiers, l’historique et les accès de {site} sont supprimés 7 jours après votre confirmation. D’ici là, vous pouvez annuler.",
+      "text": "Tout le contenu, les fichiers, la liste des modifications et les accès de {site} sont supprimés 7 jours après votre confirmation. D’ici là, vous pouvez annuler.",
       "confirmLabel": "Saisissez <slug>{slug}</slug> pour confirmer",
       "button": "Supprimer le site"
     },
@@ -513,31 +642,46 @@
       "cancel": "Annuler la suppression"
     },
     "team": {
-      "ownersOnly": "Seuls les propriétaires peuvent voir l’équipe.",
       "members": "Membres",
       "you": "Vous",
       "noEmail": "Pas d’adresse e-mail",
-      "noRights": "Aucun droit.",
+      "noRoles": "Ce site n’a pas encore de rôles. Les rôles se définissent dans le fichier du site, sous studio.roles.",
+      "roles": "Les rôles de ce site web",
+      "rolesLede": "Chaque personne a exactement un rôle. Ce qu’un rôle ne nomme pas, il ne peut pas le faire.",
+      "roleGone": "Le rôle « {role} » n’existe plus. Cette personne peut seulement consulter.",
+      "noRoleYet": "Pas encore de rôle. Cette personne peut seulement consulter.",
+      "chooseRole": "Choisir un rôle",
+      "assistants": "a {count, plural, one {# assistant IA} other {# assistants IA}}",
+      "assistantsNote": "Un assistant IA peut faire ce que sa personne peut faire, et jamais plus. Ce qu’il modifie attend un oui, sauf si un propriétaire le désactive pour la clé.",
+      "hasRole": "{name} a le rôle {role}",
+      "youHaveRole": "Vous avez le rôle {role}",
+      "assistantsOf": "Assistants IA de {name}",
+      "yourAssistants": "Vos assistants IA",
+      "removeFromTeam": "Supprimer {name} de l’équipe",
+      "yourRole": "Votre rôle : {role}",
+      "yourRoleNone": "Votre rôle",
+      "noRoleOwn": "Vous n’avez pas encore de rôle. Vous pouvez seulement consulter. Demandez à un propriétaire de vous attribuer un rôle.",
+      "yesFrom": "Un oui vient de : {names}",
+      "yesFromOwner": "Un oui vient d’un propriétaire du site web.",
       "supportText": "A accès à tout pour s’occuper du site web et vous aider.",
-      "changeRights": "Modifier les droits",
+      "changeRole": "Changer de rôle",
       "losesAccess": "<email>{email}</email> perdra l’accès à {site}.",
       "memberRemoved": "{email} n’a plus accès.",
       "openInvites": "Invitations en attente",
       "validUntil": "valable jusqu’au {date}",
       "revokeInvite": "Révoquer",
+      "resendInvite": "Renvoyer",
       "inviteRevoked": "Invitation à {email} révoquée.",
       "invite": "Inviter",
       "role": "Rôle",
       "roleHelp": {
-        "staff": "Cette personne ne modifie que ce que vous cochez ci-dessous.",
         "owner": "Cette personne peut tout modifier, gérer l’équipe et supprimer le site."
       },
-      "rights": "Droits",
       "sendInvite": "Envoyer l’invitation",
       "inviteSent": "Invitation envoyée à {email}.",
+      "inviteResent": "Invitation renvoyée.",
       "keysOfMember": "Clés créées par {email} ({count})",
-      "keysStay": "Ces clés appartiennent au site et continuent de fonctionner jusqu’à ce que vous les révoquiez. Si une clé est encore nécessaire, par exemple pour la publication automatique, conservez-la.",
-      "actionsFor": "Actions pour {name}"
+      "keysStay": "Ces clés appartiennent au site et continuent de fonctionner jusqu’à ce que vous les révoquiez. Si une clé est encore nécessaire, par exemple pour la publication automatique, conservez-la."
     },
     "ai": {
       "lead": "Connectez votre assistant IA avec une clé. Il peut alors effectuer des tâches pour vous, par exemple « {first} » ou « {second} ».",
@@ -558,20 +702,23 @@
       "copyFailed": "La copie n’a pas fonctionné. Sélectionnez le texte et copiez-le vous-même.",
       "newKey": "Nouvelle clé",
       "forWhich": "Pour quel assistant ?",
-      "labelHint": "Le nom apparaît dans l’historique, par exemple « Claude Code » ou « ChatGPT sur ordinateur portable ».",
+      "labelHint": "Le nom apparaît sous Modifications, par exemple « Claude Code » ou « ChatGPT sur ordinateur portable ».",
       "createKey": "Créer la clé",
       "yourKeys": "Vos clés",
       "noneYet": "Aucune pour l’instant.",
       "revokedAt": ", révoquée le {when}",
       "revokeConfirm": "« {label} » ne pourra plus faire aucune modification ensuite.",
-      "reviewOn": "Les modifications attendent une approbation.",
-      "reviewOff": "Les modifications passent en ligne sans approbation.",
-      "reviewLikeYou": "Ce qui attend une approbation quand vous le faites l’attend aussi ici. Tout le reste passe en ligne sans approbation.",
+      "reviewLikeYou": "Ce qui attend un oui quand vous le faites l’attend aussi ici. Tout le reste passe en ligne sans oui.",
+      "reviewSwitch": "Les modifications attendent un oui",
+      "reviewLocked": "Seul un propriétaire peut le désactiver.",
+      "offDirect": "Alors « {key} » met des modifications en ligne sans oui. Cela vaut uniquement pour cette clé.",
+      "offLikePerson": "Alors « {key} » peut faire ce que {name} peut faire. Ce que {name} ne peut faire qu’avec un oui attend toujours.",
+      "allowWithoutYes": "Autoriser sans oui",
       "how": {
         "title": "Comment ça marche",
         "tasks": "Votre assistant peut faire exactement ce que vous pouvez faire ici, rien de plus.",
-        "history": "Chaque modification apparaît dans l’historique avec la mention « via IA » et peut être annulée.",
-        "review": "Si une modification doit être validée, elle attend dans Relecture, comme les vôtres.",
+        "history": "Ce qu’un assistant modifie apparaît sous Modifications avec la mention « via IA » et peut être annulé.",
+        "review": "Si une modification a besoin d’un oui, elle attend sous Modifications, comme les vôtres.",
         "assistants": "Fonctionne avec les assistants compatibles MCP, par exemple Claude, ChatGPT ou Cursor."
       }
     },
@@ -585,6 +732,7 @@
       "purpose": "Pour quoi faire ?",
       "purposeRelease": "Publier et sauvegarder",
       "purposeExport": "Sauvegarder uniquement",
+      "purposeWrite": "Publier, sauvegarder et écrire du contenu",
       "create": "Créer la clé",
       "once": "Vous ne voyez cette clé que maintenant. Enregistrez-la sous GINKO_KEY dans les paramètres de votre CI.",
       "copy": "Copier la clé",
@@ -598,7 +746,6 @@
       "revoked": "Clé « {label} » révoquée."
     },
     "history": {
-      "heading": "Historique",
       "loadOlder": "Charger les plus anciennes"
     },
     "storage": {
@@ -628,7 +775,7 @@
     },
     "backup": {
       "heading": "Sauvegarde",
-      "lead": "Télécharge tout le contenu (brouillons et corbeille compris) ainsi que toutes les images et tous les PDF dans un fichier ZIP. L’équipe, l’historique et les clés n’y figurent pas.",
+      "lead": "Télécharge tout le contenu (brouillons et corbeille compris) ainsi que toutes les images et tous les PDF dans un fichier ZIP. L’équipe, la liste des modifications et les clés n’y figurent pas.",
       "button": "Télécharger la sauvegarde",
       "size": "{count, plural, one {# fichier} other {# fichiers}}, {size} au total.",
       "progress": "Chargement de {done} fichiers sur {total}…",
@@ -647,8 +794,16 @@
       "since": "Brouillon depuis le {date}",
       "goesLive": "En ligne le {date}",
       "all": "Tous les brouillons dans Contenu",
-      "changesSince": "Modifications non publiées depuis {date}",
-      "changesGoLive": "Les modifications passent en ligne {date}"
+      "changesSince": "Modifications non publiées depuis {date}"
+    },
+    "action": {
+      "publish": "Publier les modifications",
+      "day": "Changer le jour",
+      "look": "Voir",
+      "withdraw": "Retirer la demande",
+      "fix": "Corriger",
+      "named": "{action} : {title}",
+      "days": "Changer les jours"
     }
   },
   "editor": {
@@ -751,7 +906,16 @@
       "noPage": "Aucune page trouvée.",
       "apply": "Appliquer",
       "remove": "Supprimer le lien",
-      "refused": "Choisissez une page dans la liste, ou saisissez une adresse web (https://…), une adresse e-mail (mailto:) ou un numéro de téléphone (tel:)."
+      "refused": "Choisissez une page dans la liste, ou saisissez une adresse web (https://…), une adresse e-mail (mailto:) ou un numéro de téléphone (tel:).",
+      "newTab": "Ouvrir dans un nouvel onglet"
+    },
+    "footnote": {
+      "label": "Note de bas de page",
+      "remove": "Supprimer la note",
+      "apply": "Appliquer",
+      "placeholder": "Source ou remarque",
+      "help": "Une adresse web (https://…) devient un lien.",
+      "name": "Note {number}"
     },
     "image": {
       "insertTitle": "Insérer une image",
@@ -894,9 +1058,6 @@
       "whatChanged": "Qu’est-ce qui a changé ?"
     },
     "date": {
-      "thisWeek": "Cette semaine",
-      "nextWeek": "Semaine prochaine",
-      "weekAfterNext": "Dans deux semaines",
       "today": "Aujourd’hui",
       "tomorrow": "Demain"
     },
@@ -959,6 +1120,14 @@
       "search": "Rechercher {target}…",
       "nothing": "Aucun résultat."
     },
+    "icon": {
+      "choose": "Choisir une icône",
+      "search": "Un mot anglais, par exemple book",
+      "count": "{count} icônes",
+      "firstOf": "Les {limit} premières sur {count}. Continuez à taper pour réduire le choix.",
+      "nothing": "Aucune icône trouvée. Les noms sont en anglais, par exemple « book » ou « heart ».",
+      "none": "Aucune icône"
+    },
     "confirmBlocker": "Confirmez : les informations « {label} » sont-elles toujours correctes ?",
     "list": {
       "up": "Monter {title}",
@@ -984,6 +1153,7 @@
   "ops": {
     "saved": "Enregistré.",
     "draftSaved": "Brouillon enregistré.",
+    "planWaitsAgain": "Enregistré. Comme vous avez modifié le brouillon, le plan pour le {day} attend de nouveau un oui.",
     "liveHint": "Sur le site web dans environ une minute.",
     "liveFrom": "Sur le site web à partir du {date}.",
     "translation": {
@@ -996,14 +1166,17 @@
     "undone": "Annulé.",
     "pictureBackFromTrash": "L’image « {name} » était dans la corbeille des fichiers et est de retour.",
     "published": "Publié.",
-    "scheduled": "Planifié : en ligne à partir du {time}.",
+    "scheduled": "Prévu pour le {time}.",
     "unpublished": "Mis hors ligne. Plus sur le site web dans environ une minute.",
-    "scheduleCleared": "Planification supprimée. L’entrée reste un brouillon.",
+    "scheduleCleared": "De nouveau un brouillon.",
     "created": "Créé.",
     "removed": "Maintenant dans la corbeille.",
     "removedNamed": "« {title} » est maintenant dans la corbeille.",
     "removedLiveHint": "Hors du site web dans environ une minute.",
     "restored": "Restauré.",
+    "restoredDraft": "Restauré comme brouillon.",
+    "restoredLive": "Restauré et en ligne.",
+    "restoredEnded": "Restauré. Le site web ne l’affiche pas : sa période est terminée.",
     "entryGone": "Cette entrée a été supprimée entre-temps.",
     "leaveConfirm": "Vos modifications ne sont pas encore enregistrées. Quitter quand même ?",
     "value": {
@@ -1012,6 +1185,7 @@
       "no": "Non",
       "none": "aucun",
       "changed": "modifié",
+      "flag": "{label} : {on, select, yes {oui} other {non}}",
       "items": "{count, plural, one {# entrée} other {# entrées}}"
     },
     "upload": {
@@ -1025,89 +1199,12 @@
     },
     "purged": "« {title} » supprimé définitivement.",
     "draftCreated": "Enregistré comme brouillon.",
-    "scheduledGoesLive": "Planifié. En ligne le {date}.",
+    "scheduledGoesLive": "Prévu. En ligne le {date}.",
     "changesSaved": "Enregistré. Pas encore sur le site : publiez les modifications quand elles sont prêtes.",
     "savedLikeLive": "Enregistré. Cela correspond de nouveau à la version du site.",
     "changesPublished": "Modifications publiées.",
-    "changesScheduled": "Programmé : modifications en ligne à partir du {time}.",
-    "changesScheduleCleared": "Programmation annulée. Les modifications restent enregistrées, mais pas encore en ligne.",
+    "changesScheduled": "Modifications à partir du {time}.",
     "changesDiscarded": "Modifications abandonnées. La version du site s’applique de nouveau."
-  },
-  "review": {
-    "title": "{site} · Relecture",
-    "heading": "Relecture",
-    "empty": "Rien n’attend votre décision.",
-    "releases": "Mises à jour",
-    "plannedAt": "planifié pour le {time}",
-    "approveRelease": "Approuver la mise à jour",
-    "releaseBlocked": "Une modification de cette mise à jour ne convient plus ; la mise à jour ne peut donc pas passer en ligne. Retirez cette modification de la mise à jour, puis approuvez de nouveau.",
-    "removeFromRelease": "Retirer de la mise à jour",
-    "releaseApproved": "Mise à jour approuvée. Sur le site web dans environ une minute.",
-    "approve": "Approuver",
-    "approveLater": "Approuver pour plus tard…",
-    "reject": "Refuser…",
-    "rejectConfirm": "Refuser",
-    "reason": "Pourquoi ? La personne qui a proposé la modification le verra.",
-    "mine": "Vous avez proposé ceci",
-    "stale": "Ne convient plus",
-    "approved": "Approuvé.",
-    "rejected": "Refusé.",
-    "sent": "Envoyé pour approbation. Le propriétaire décide.",
-    "diff": {
-      "before": "Avant",
-      "after": "Après",
-      "reordered": "L’ordre a changé",
-      "picture": "Image"
-    },
-    "countOne": "1 modification attend votre décision.",
-    "countMany": "{count} modifications attendent votre décision.",
-    "emptyHint": "Quand un membre de votre équipe ou une IA propose une modification, elle apparaît ici, la plus ancienne en premier.",
-    "queue": "Modifications à relire",
-    "openEntry": "Ouvrir l’entrée",
-    "gone": "Cette modification a déjà été décidée ou retirée.",
-    "onlyReject": "Elle ne convient plus, donc elle ne peut qu'être refusée."
-  },
-  "history": {
-    "filter": {
-      "label": "Filtre",
-      "all": "Tout",
-      "mine": "Mes modifications",
-      "ai": "Via IA",
-      "entry": "Cette entrée"
-    },
-    "entryHeading": "Historique : {title}",
-    "backToEntry": "Retour à « {title} »",
-    "noMatches": "Aucune modification ne correspond à ce filtre.",
-    "entryEmpty": "Pas encore de modifications. Ce qui est enregistré à partir de maintenant apparaît ici.",
-    "showChanges": "Afficher les modifications",
-    "hideChanges": "Masquer les modifications",
-    "openTrash": "Ouvrir la corbeille",
-    "revert": "Revenir à cette version",
-    "revertConfirm": "Revenir à l’état juste après cette modification ({date}) ? Cela est enregistré comme une nouvelle modification ; vous pouvez donc l’annuler.",
-    "revertChanges": "Cela modifie :",
-    "reverted": "Retour à la version précédente effectué.",
-    "alreadyThere": "C’est déjà la version actuelle.",
-    "waiting": "En attente d’approbation",
-    "withdraw": "Retirer",
-    "withdrawn": "Retiré.",
-    "notApproved": "Non approuvé",
-    "rejectedBy": "{who} l’a refusé : « {reason} »",
-    "rejectedByYou": "Vous l’avez refusé : « {reason} »",
-    "notLive": "Pas passé en ligne",
-    "notLiveBecause": "Planifié pour le {when}. {reason}",
-    "undoBlocked": {
-      "changed": "Modifié de nouveau depuis. Revenez plutôt à une version antérieure.",
-      "removed": "Entrée supprimée, restaurez-la d’abord",
-      "schema": "Les champs ont été restructurés depuis"
-    },
-    "loadFailed": "L’historique n’a pas pu être chargé. Rechargez la page.",
-    "fix": "Corriger",
-    "approval": "Approbation : {who}",
-    "today": "Aujourd’hui",
-    "yesterday": "Hier",
-    "more": "Plus d’actions",
-    "detail": "Modifications",
-    "detailEmpty": "Choisis « Afficher les modifications » sur une modification pour voir ici l’avant et l’après."
   },
   "basics": {
     "search": {
@@ -1126,7 +1223,6 @@
       "areas": "Domaines",
       "sites": "Sites",
       "newIn": "Nouveau : {area}",
-      "review": "Relecture",
       "empty": "Aucun résultat pour « {query} ».",
       "failed": "La recherche n’a pas fonctionné à l’instant.",
       "keyOpen": "Ouvrir",
@@ -1144,10 +1240,10 @@
     "duplicate": {
       "menu": "Dupliquer",
       "done": "Copie créée comme brouillon.",
-      "sent": "Envoyé pour approbation."
+      "sent": "Envoyé. Cela attend un oui."
     },
     "history": {
-      "ofEntry": "Historique de cette entrée"
+      "ofEntry": "Modifications de cette entrée"
     },
     "why": {
       "link": "Pourquoi pas sur le site web ?",
@@ -1165,7 +1261,7 @@
       "deleteNow": "Supprimer maintenant",
       "deleteNowNamed": "Supprimer maintenant : « {title} »",
       "confirmTitle": "Supprimer « {title} » définitivement ?",
-      "confirmBody": "Vous ne pourrez plus la restaurer ensuite. L’historique montre encore les versions antérieures pendant un an au plus.",
+      "confirmBody": "Vous ne pourrez plus la restaurer ensuite. Les versions antérieures restent sous Modifications pendant un an au plus.",
       "confirm": "Supprimer définitivement",
       "keeps": "Les entrées supprimées restent 30 jours tant que la corbeille ne contient pas plus de {limit}. Quand elle est pleine, les plus anciennes partent en premier.",
       "usedIn": "Ces entrées l’utilisent encore. Elle manquera à ces endroits sur le site web :"
@@ -1183,6 +1279,10 @@
       "sortDefault": "Ordre par défaut",
       "sortAsc": "{field}, de A à Z",
       "sortDesc": "{field}, de Z à A",
+      "sortDateAsc": "{field}, les plus anciennes d’abord",
+      "sortDateDesc": "{field}, les plus récentes d’abord",
+      "sortNumberAsc": "{field}, ordre croissant",
+      "sortNumberDesc": "{field}, ordre décroissant",
       "save": "Enregistrer la vue…",
       "saveTitle": "Enregistrer cette vue",
       "saveHelp": "Enregistre la recherche et le tri actuels pour vous seul.",
@@ -1198,7 +1298,9 @@
     "loadMore": "Afficher plus",
     "retry": "Réessayer",
     "loadFailed": "Le chargement a échoué. Rechargez la page.",
-    "notLoaded": "Le chargement a échoué."
+    "notLoaded": "Le chargement a échoué.",
+    "contentFailed": "Le contenu n’a pas pu être chargé.",
+    "reloadPage": "Recharger la page"
   },
   "files": {
     "title": "Fichiers",
@@ -1317,21 +1419,49 @@
     "signIn": "Connexion",
     "signInHint": "Déconnectez-vous ici, ou sur tous les autres appareils où vous êtes encore connecté."
   },
+  "period": {
+    "week": "Semaine du {days}",
+    "copiedThis": "Repris de la semaine du {days} : modifiez ce qui change cette semaine.",
+    "copiedNext": "Repris de la semaine du {days} : modifiez ce qui change la semaine prochaine.",
+    "draft": "Brouillon, pas encore sur le site",
+    "planned": "Prévu pour {day}. Il passe en ligne ce jour-là de lui-même.",
+    "publishThis": "Publier pour cette semaine",
+    "publishNext": "Publier pour la semaine prochaine",
+    "sendThis": "Envoyer cette semaine",
+    "sendNext": "Envoyer la semaine prochaine",
+    "takenThis": "{name} vient de saisir cette semaine.",
+    "takenNext": "{name} vient de saisir la semaine prochaine.",
+    "published": "La semaine du {days} est publiée.",
+    "sent": "La semaine du {days} est envoyée et attend un oui. Le propriétaire décide.",
+    "thisMissing": "Cette semaine manque encore.",
+    "thisOnline": "Cette semaine est en ligne.",
+    "thisNotOnline": "Cette semaine est saisie, mais pas encore en ligne.",
+    "thisWaitsYou": "Cette semaine attend votre oui.",
+    "nextEntered": "La semaine prochaine est saisie.",
+    "nextDraft": "La semaine prochaine est un brouillon.",
+    "republishThis": "Republier pour cette semaine",
+    "republishNext": "Republier pour la semaine prochaine",
+    "wentOfflineThis": "Cette semaine a été retirée du site entre-temps.",
+    "wentOfflineNext": "La semaine prochaine a été retirée du site entre-temps.",
+    "removedThis": "{name} a supprimé l’entrée de cette semaine.",
+    "removedNext": "{name} a supprimé l’entrée de la semaine prochaine.",
+    "enterAgain": "Saisir à nouveau",
+    "pending": "Attend un oui, envoyée le {when}. Si vous envoyez à nouveau, cela remplace votre demande.",
+    "turned": "La semaine a changé. Vous avez saisi ceci pour la semaine du {days}, pas pour la nouvelle.",
+    "takeOver": "Les reprendre pour la nouvelle semaine",
+    "pick": "Pour quelle semaine ?",
+    "pickThis": "Cette semaine, {days}",
+    "pickNext": "La semaine prochaine, {days}",
+    "noneFree": "Cette semaine et la semaine prochaine sont déjà saisies. Ouvrez la semaine dans la liste pour la modifier."
+  },
   "today": {
-    "week": {
-      "stored": "{label} {date}",
-      "stale": "{week}, pas encore pour cette semaine"
-    },
-    "verdict": {
-      "none": "Rien ne vous attend aujourd’hui.",
-      "some": "{count, plural, one {Une chose vous attend aujourd’hui.} other {# choses vous attendent aujourd’hui.}}",
-      "due": "À faire :"
-    },
     "loadFailed": "L’état des rubriques n’a pas pu être chargé. Les tâches fonctionnent quand même.",
     "waiting": {
       "label": "Vous attend",
       "more": "{count} de plus",
-      "inHistory": "Voir dans l’historique"
+      "inHistory": "Voir dans Modifications",
+      "open": "Ouvrir",
+      "empty": "Rien ne vous attend aujourd’hui."
     },
     "due": {
       "badge": "À faire"
@@ -1341,7 +1471,35 @@
       "label": "Sur le site"
     },
     "nothingOnline": "Rien sur le site pour le moment.",
-    "rejectedNote": "{line} · Non approuvé, voir plus haut."
+    "rejectedNote": "{line} · La réponse a été non, voir plus haut.",
+    "groups": {
+      "quick": "Modifications rapides",
+      "auto": "Se fait tout seul"
+    },
+    "next": {
+      "title": "À venir",
+      "all": "Tout ce qui est prévu, dans Modifications"
+    },
+    "since": {
+      "title": "Depuis hier",
+      "empty": "Rien ne s’est passé depuis hier.",
+      "more": "La suite est dans « Modifications ».",
+      "all": "Toutes les modifications"
+    },
+    "stopped": {
+      "by": "Planifié par {who}. Le site est comme avant.",
+      "byYou": "Planifié par vous. Le site est comme avant."
+    },
+    "rejectedBy": "{who} a dit non : « {reason} »",
+    "dueRow": "{area} : {status}",
+    "drafts": {
+      "line": "De vous, pas encore en ligne : {parts}",
+      "lineAll": "Pas encore en ligne : {parts}",
+      "drafts": "{count, plural, one {# brouillon} other {# brouillons}}",
+      "changes": "{count, plural, one {# modification non publiée} other {# modifications non publiées}}",
+      "show": "Afficher",
+      "hide": "Masquer"
+    }
   },
   "connect": {
     "title": "Connecter un site web",
@@ -1357,5 +1515,115 @@
     "invalid": "Ce code n’est pas valide. Recommencez dans le terminal.",
     "limited": "Trop de codes erronés. Attendez 10 minutes, puis réessayez.",
     "noSites": "Vous ne gérez aucun site, vous ne pouvez donc pas connecter de site web."
+  },
+  "changes": {
+    "title": "Modifications",
+    "pageTitle": "{site} · Modifications",
+    "lede": "Tout ce qui modifie le site : ce qui attend une personne, ce qui est prévu pour un jour et ce qui est fait.",
+    "entryHeading": "Modifications : {title}",
+    "entryEmpty": "Rien pour cette entrée pour l’instant.",
+    "count": "{count} · {text}",
+    "filter": {
+      "all": "Toutes",
+      "mine": "Seulement les miennes",
+      "ai": "Par l’IA",
+      "label": "Filtre",
+      "entry": "Cette entrée"
+    },
+    "waiting": {
+      "title": "Attend une personne",
+      "lede": "Le site ne change pas tant que personne n’a dit oui.",
+      "empty": "Rien n’attend un oui."
+    },
+    "mark": {
+      "yours": "Attend ton oui",
+      "asked": "Attend un oui"
+    },
+    "planned": {
+      "title": "Prévu pour un jour",
+      "lede": "Le site le fait tout seul.",
+      "empty": "Rien n’est prévu.",
+      "capped": "Seuls les {n} prochains sont affichés.",
+      "showAll": "Afficher les {n}",
+      "online": "« {title} » est mis en ligne",
+      "startsOne": "« {title} » : {fields} change",
+      "startsMany": "« {title} » : {fields} changent",
+      "endsOne": "« {title} » : {fields} redevient comme avant après ce jour",
+      "endsMany": "« {title} » : {fields} redeviennent comme avant après ce jour",
+      "leaves": "« {title} » quitte le site après ce jour",
+      "yearly": "chaque année",
+      "by": "prévu par {name}",
+      "byYou": "prévu par toi"
+    },
+    "done": {
+      "title": "Fait",
+      "lede": "Le plus récent d’abord.",
+      "stopped": "Pas mis en ligne",
+      "entryEmpty": "Pas encore de modifications. Ce qui est enregistré à partir de maintenant apparaît ici."
+    },
+    "approve": "Dire oui",
+    "reject": "Dire non…",
+    "rejectConfirm": "Dire non",
+    "reason": "Pourquoi ? La personne qui a fait la demande le verra.",
+    "stale": "Ne convient plus",
+    "approved": "Vous avez dit oui.",
+    "rejected": "Vous avez dit non.",
+    "sent": "Envoyé. Cela attend un oui du propriétaire.",
+    "diff": {
+      "before": "Avant",
+      "after": "Après",
+      "reordered": "L’ordre a changé",
+      "picture": "Image"
+    },
+    "openEntry": "Ouvrir l’entrée",
+    "gone": "Cette demande a déjà reçu une réponse ou a été retirée.",
+    "onlyReject": "Elle ne convient plus, donc la seule réponse possible est non.",
+    "backToEntry": "Retour à « {title} »",
+    "noMatches": "Aucune modification ne correspond à ce filtre.",
+    "showChanges": "Afficher les modifications",
+    "hideChanges": "Masquer les modifications",
+    "openTrash": "Ouvrir la corbeille",
+    "revert": "Revenir à cette version",
+    "revertConfirm": "Revenir à l’état juste après cette modification ({date}) ? Cela est enregistré comme une nouvelle modification ; vous pouvez donc l’annuler.",
+    "revertChanges": "Cela modifie :",
+    "reverted": "Retour à la version précédente effectué.",
+    "alreadyThere": "C’est déjà la version actuelle.",
+    "waitsForYes": "Attend un oui",
+    "withdraw": "Retirer la demande",
+    "withdrawn": "Demande retirée.",
+    "notApproved": "La réponse a été non",
+    "rejectedBy": "{who} a dit non : « {reason} »",
+    "rejectedByYou": "Vous avez dit non : « {reason} »",
+    "notLiveBecause": "Prévu pour le {when}. {reason}",
+    "undoBlocked": {
+      "changed": "Modifié de nouveau depuis. Revenez plutôt à une version antérieure.",
+      "removed": "Entrée supprimée, restaurez-la d’abord",
+      "schema": "Les champs ont été restructurés depuis"
+    },
+    "loadFailed": "Les modifications n’ont pas pu être chargées. Rechargez la page.",
+    "fix": "Corriger",
+    "approval": "Oui : {who}",
+    "today": "Aujourd’hui",
+    "yesterday": "Hier",
+    "more": "Plus d’actions",
+    "detail": "Avant et après"
+  },
+  "website": {
+    "pageTitle": "{site} · Site web",
+    "mode": "Mode",
+    "change": "Modifier",
+    "view": "Voir",
+    "hint": "Clique sur une zone encadrée pour la modifier.",
+    "noMarks": "Rien n’est encadré sur cette page. Tu trouves tout dans « Contenu ».",
+    "openPage": "Ouvrir la page",
+    "openEditor": "Ouvrir dans Contenu",
+    "gone": "Cette entrée n’existe plus.",
+    "noTask": "Tu ne peux rien modifier ici.",
+    "notFilled": "Pas encore rempli.",
+    "phone": "La vue du site web a besoin d’un écran plus large.",
+    "show": "Afficher sur le site web",
+    "edit": "Modifier",
+    "openPublic": "Ouvrir le site",
+    "lift": "Retirer : {task}"
   }
 }

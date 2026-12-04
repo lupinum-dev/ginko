@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { isStableMarkdown, markdownBlocks, parseMarkdown, serializeMarkdown, type MarkdownProfile } from '../../src/core/index.ts'
 
-interface Feature { name: string; profile: MarkdownProfile; text: string; unstable?: string }
+interface Feature { name: string; profile: MarkdownProfile; text: string; unstable?: string; frame?: (text: string) => string }
 
 // One case per element of the four profiles (markdown.ts).
 const FEATURES: Feature[] = [
@@ -33,10 +33,9 @@ const FEATURES: Feature[] = [
   {
     name: 'footnote',
     profile: 'basic',
-    text: 'Text[^1]\n\n[^1]: Fußnote',
-    // The footnotes plugin turns the definition into a `section` with `fn-1` ids; comark renders that tree as
-    // `::section{.footnotes}` component syntax and an `:sup[...]` link, not as `[^1]`, so the second parse differs.
-    unstable: 'footnote definitions are rewritten into a rendered section, which comark cannot turn back into [^1]',
+    text: 'Text[^1] und *mehr*[^2]\n\n[^1]: Fußnote mit *Betonung* und https://example.com\n[^2]: Zweite',
+    // The notes are written at the end of the text, so the frame keeps them there.
+    frame: (text) => text.replace('\n\n[^1]', '\n\nNachher\n\n[^1]').replace(/^/, 'Vorher\n\n') + '\n',
   },
   {
     name: 'reference link',
@@ -66,6 +65,8 @@ const optionsOf = (profile: MarkdownProfile) => ({ profile })
 /** Changes the first text leaf of a node tree, in place. */
 function touch(node: unknown): boolean {
   if (!Array.isArray(node)) return false
+  // The heading of the notes is not part of the text (the site writes it in the reader's language).
+  if (node[0] === 'h2' && node[1]?.id === 'footnotes') return false
   for (let i = 2; i < node.length; i++) {
     if (typeof node[i] === 'string') { node[i] += ' GEÄNDERT'; return true }
     if (touch(node[i])) return true
@@ -74,7 +75,7 @@ function touch(node: unknown): boolean {
 }
 
 describe('serializeMarkdown corpus', () => {
-  test.each(FEATURES)('$name', async ({ profile, text, unstable }) => {
+  test.each(FEATURES)('$name', async ({ profile, text, unstable, frame }) => {
     const options = optionsOf(profile)
     // (a) a round trip through comark's renderer is stable, unless the case says why not
     expect(await isStableMarkdown(text, options), unstable ? `expected unstable: ${unstable}` : 'stable').toBe(!unstable)
@@ -85,7 +86,7 @@ describe('serializeMarkdown corpus', () => {
     expect(await serializeMarkdown(value.nodes, { original })).toBe(text)
 
     // (c) change one block of `Vorher / feature / Nachher`: the text around it stays as it was
-    const framed = `Vorher\n\n${text}\n\nNachher\n`
+    const framed = frame?.(text) ?? `Vorher\n\n${text}\n\nNachher\n`
     const blocks = await markdownBlocks(framed, options)
     expect(await serializeMarkdown(blocks.nodes, { original: blocks })).toBe(framed)
     for (const index of new Set([0, 1, blocks.blocks.length - 1])) {
@@ -114,11 +115,35 @@ describe('markdownBlocks', () => {
   })
 
   test('a text that cannot be cut is one block', async () => {
-    const text = 'Text[^1]\n\nNoch ein Absatz\n\n[^1]: Fußnote'
+    const text = 'Siehe die [Anleitung][g]\n\nNoch ein Absatz\n\n[g]: https://example.com/guide'
     const { blocks, nodes } = await markdownBlocks(text, { profile: 'basic' })
     expect(blocks).toHaveLength(1)
     expect(blocks[0]!.source).toBe(text)
     expect(blocks[0]!.nodes).toEqual(nodes)
+  })
+
+  // Wrong behaviour caught: a text with footnotes is one block, so the editor rewrites all of it on any change.
+  test('a text with footnotes is cut into its blocks; the notes are the last one', async () => {
+    const text = 'Eins[^a]\n\nZwei[^b] und wieder[^a]\n\n[^a]: Erste\n[^b]: Zweite\n'
+    const { blocks, tail } = await markdownBlocks(text, { profile: 'basic' })
+    expect(blocks.map((b) => b.source)).toEqual(['Eins[^a]', 'Zwei[^b] und wieder[^a]', '[^a]: Erste\n[^b]: Zweite'])
+    expect(tail).toBe('\n')
+    // A changed paragraph is written alone; the other blocks and the notes keep their text.
+    const nodes = structuredClone(blocks.flatMap((b) => b.nodes))
+    ;(nodes[0] as unknown[])[2] = 'Neu'
+    expect(await serializeMarkdown(nodes, { original: await markdownBlocks(text, { profile: 'basic' }) })).toBe(text.replace('Eins', 'Neu'))
+  })
+
+  // Wrong behaviour caught: a note is parsed twice, so its escapes become Markdown (`5 \* 3` → emphasis, `\[b\]` → a
+  // link attempt) and the saved source or the page changes.
+  test.each(['5 \\* 3 \\* 2', 'a \\[b\\]', '\\_nicht kursiv\\_', 'a \\< b'])('a note with escapes survives parse, write, parse: %s', async (note) => {
+    const text = `Eins[^1]\n\n[^1]: ${note}`
+    const first = await parseMarkdown(text, { profile: 'basic' })
+    // Without the original the writer may drop an escape that is not needed (`\<` before a space): the tree counts.
+    const written = await serializeMarkdown(first.value.nodes)
+    expect((await parseMarkdown(written, { profile: 'basic' })).value.nodes).toEqual(first.value.nodes)
+    // With it, an untouched note keeps its bytes.
+    expect(await serializeMarkdown(first.value.nodes, { original: await markdownBlocks(text, { profile: 'basic' }) })).toBe(text)
   })
 
   test('frontmatter is not part of the blocks', async () => {

@@ -13,8 +13,13 @@ import type { Field, Fields } from './types.ts'
  *
  * The Studio's list queries (ginko-server entries.list, titles, ofBricks) read a whole brick per run, which these
  * limits keep inside Convex's per-query read limits. Raising `siteBytes` above about 8 MiB needs index pagination.
+ *
+ * `waitingBytes` caps what waits beside the entries: all dated changes of a site (waiting and stopped) and all its
+ * unpublished changes, counted like an entry (values and prints). The public bundle reads the entries, their trees and
+ * every dated change of the site in one query, so 4 + 8 MiB leave room for this 1 MiB (read twice by the agent door's
+ * `ginko_read`) under Convex's 16 MiB.
  */
-export const SITE_BUDGET = { siteBytes: 4 * 1024 * 1024, entries: 2000, entryBytes: 480 * 1024, treeBytes: 8 * 1024 * 1024, trashBytes: 4 * 1024 * 1024 } as const
+export const SITE_BUDGET = { siteBytes: 4 * 1024 * 1024, entries: 2000, entryBytes: 480 * 1024, treeBytes: 8 * 1024 * 1024, trashBytes: 4 * 1024 * 1024, waitingBytes: 1024 * 1024 } as const
 
 /** UTF-8 bytes of `value` as JSON, the way the budget counts. */
 export function byteSize(value: unknown): number {
@@ -50,6 +55,8 @@ export function largestFieldBytes(field: Field, locales: readonly string[]): num
   switch (field.type) {
     case 'text': case 'longtext': case 'markdown': return (effectiveMax(field) + VALUE_JSON) * values
     case 'list': return field.max * (largestEntryBytes(field.of, locales) + ID_BYTES)
+    // A row key is no longer than a row id; days are at most seven rows.
+    case 'rows': return (Array.isArray(field.rows) ? field.rows.length : 7) * (largestEntryBytes(field.of, locales) + ID_BYTES)
     case 'choices': return effectiveMax(field) * ID_BYTES
     case 'ref': return field.multiple ? (field.max ?? 0) * ID_BYTES : ID_BYTES
     case 'image': case 'file': return ID_BYTES + ALT_MAX * locales.length

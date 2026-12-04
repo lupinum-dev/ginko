@@ -128,15 +128,14 @@ in `app/app.config.ts` to put it in the menu.
 
 **A page with its own layout:** add a Vue file in `app/pages/`, for example `app/pages/team.vue`. It answers at
 `/team` and `/de/team`. Start it with `<BlockPageHeader>` and call `usePageSeo()`, like `app/pages/[...slug].vue`, and
-register it in `ginko.config.ts` under `pages` (`team: localized('/team')`), so `useGinkoPath()('team')` links to it.
+register it in `ginko.config.ts` under `pages` (`team: '/team'`), so `useGinkoPath()('team')` links to it.
 
-For a German address of its own, add `definePageMeta({ i18n: { paths: { de: '/mannschaft' } } })` to the page (the
-path without `/de`; the page then answers at `/de/mannschaft`) and register both addresses:
-`team: { en: '/team', de: '/de/mannschaft' }`.
+For a German address of its own, write a path per language, without the language prefix:
+`team: { en: '/team', de: '/mannschaft' }`. The page then answers at `/de/mannschaft`.
 
 ## Add or remove a language
 
-The languages are the `locales` list in `app/routes.ts`; the first is the main language, whose addresses have no
+The languages are the `locales` list in `ginko.config.ts`; the first is the main language, whose addresses have no
 prefix.
 
 - **Remove one:** delete it from `locales`, then delete its files (`*.de.md`, `i18n/de.json`). Or start fresh with

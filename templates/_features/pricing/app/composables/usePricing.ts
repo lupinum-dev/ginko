@@ -1,5 +1,5 @@
 import { formatMoney, safeHref, type Money } from '@lupinum/ginko'
-import { offerJsonLd } from '@lupinum/ginko/basics'
+import { offerJsonLd } from '@lupinum/ginko/patterns'
 
 /** A plan as the pricing table shows it, in the page's language. */
 export interface Plan {
@@ -29,11 +29,11 @@ function planPrices<M>(data: { pricing?: string, monthly?: M, yearly?: M }): { m
  * has both amounts (the brick refuses one without them). Only the first plan marked `recommended` is marked: two
  * "Recommended" plans would recommend nothing.
  */
-export function usePlans() {
-  const plans = useGinko('pricing')
-  const site = useGinko('site')
+export async function usePlans() {
   const contact = useSiteLinks(() => [{ entry: 'pages/contact' }])
   const { t, language } = useI18n('pricing')
+  // Two reads, started together: after an `await`, a plain composable has no Nuxt context on the server.
+  const [plans, site] = await Promise.all([useGinko('pricing'), useGinko('site')])
   return computed<Plan[]>(() => {
     const recommended = plans.value.items.find((plan) => plan.data.recommended)?.id
     const email = site.value.data.email
@@ -61,9 +61,9 @@ export function usePlans() {
  * plan is free or on request, so the home page never names a made-up price. Free plans are skipped: "from €0" says
  * less than the cheapest paid plan.
  */
-export function useLowestPrice() {
-  const plans = useGinko('pricing')
+export async function useLowestPrice() {
   const { language } = useI18n('pricing')
+  const plans = await useGinko('pricing')
   return computed(() => {
     const monthly = plans.value.items.flatMap((plan) => planPrices(plan.data)?.monthly ?? []).filter((money) => money.amount > 0)
     const lowest = monthly.reduce<(typeof monthly)[number] | undefined>((min, money) => (!min || money.amount < min.amount ? money : min), undefined)
@@ -84,11 +84,11 @@ export function usePricingVat() {
  * and, with `vat` in app.config.ts, whether VAT is included. A plan on request has no Product, so search engines never
  * read a price the page does not show.
  */
-export function usePricingJsonLd() {
-  const plans = useGinko('pricing')
+export async function usePricingJsonLd() {
   const { name, url } = useGinkoSite()
   const { vat } = useSiteAppConfig()
   const route = useRoute()
+  const plans = await useGinko('pricing')
   const included = vat ? { valueAddedTaxIncluded: vat === 'included' } : {}
   return computed(() => {
     const page = new URL(route.path, url).href

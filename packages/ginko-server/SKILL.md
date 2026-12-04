@@ -18,7 +18,7 @@ You cannot do more than they can, and everything you change is shown in their hi
 ## Read before you write
 
 - `ginko_read({ brick, locale? })` shows the published content, with the entry IDs.
-  Drafts are not in it.
+  Drafts and entries that ended (their end date passed) are not in it; `ginko_search` finds them.
 - `ginko_search({ query })` finds entries by words in their texts (also drafts). Umlauts do not matter.
 - Never guess an entry ID. Take it from `ginko_read` or `ginko_search`.
 - `ginko_history` lists the latest changes. `ginko_version_at({ entry, change })` shows an older state.
@@ -55,7 +55,7 @@ Owners and admins see five more tools. They write any field, as the Studio does,
 
 ## Facts (values that appear in many texts)
 
-- `ginko_overview` may list `facts`: values the site keeps in one place, such as a price, the opening days or the phone
+- `ginko_overview` may list `facts`: values the site keeps in one place, such as a price, the address or the phone
   number. Each has a `quote`, a `label`, what the website `shows` today and, when a change is planned, `next`.
 - In a Markdown text, write the quote where the value belongs, for example
   `Eine Sitzung kostet :fact{name="practice.price"}.` The page shows the value in effect today, and the text stays
@@ -68,8 +68,8 @@ Owners and admins see five more tools. They write any field, as the Studio does,
 - Add `propose: true` to any write tool, and the change is not made. It becomes a proposal the person approves.
   Use it when you are unsure, for big changes, or when the person says "show me first".
 - If review is on for your key, every write becomes a proposal without `propose`. `ginko_undo` then refuses on live content: propose the earlier version with `ginko_revert`.
-- The answer "Proposed, waiting for approval." means: nothing is live yet, and there is nothing to undo.
-  Say exactly this to the person. Do not say the change was made.
+- The answer "Proposed, waiting for approval." means: nothing is live yet. Say this to the person; do not say the change
+  was made. To take the proposal back while it is open, call `ginko_undo` with the `proposal` its answer names.
 - `ginko_proposals` lists your own proposals and their state: waiting, applied, rejected (with the reason) or outdated.
   Check it when the person asks what is still open. After a rejection or an outdated state, propose again.
 

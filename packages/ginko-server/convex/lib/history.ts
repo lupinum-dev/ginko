@@ -4,6 +4,7 @@
 import type { Label } from '@lupinum/ginko'
 import { labelOf, stableJson, type Schema } from '@lupinum/ginko/internal'
 import type { Doc } from '../_generated/dataModel'
+import { ledgerBricks } from './ledger'
 import { storedSentence } from './input'
 import { t, type MessageKey } from './i18n'
 
@@ -48,7 +49,8 @@ const twiceOnClock = (ms: number, timeZone: string) => [ms - HOUR, ms + HOUR].so
 
 /** The text of a message in `locale`: nested messages first, labels in `locale` (else the main language), dates in the site's zone. */
 export function historyText(message: HistoryMsg, locale: string, where: Where | undefined): string {
-  const main = where?.locales[0] ?? 'de'
+  // Without a site (a stored fallback sentence), labels fall back to the reader's language, never to a guessed one.
+  const main = where?.locales[0] ?? locale
   const timeZone = where?.timeZone ?? 'UTC'
   const params = Object.fromEntries(Object.entries(message.params ?? {}).map(([name, value]) => [
     name,
@@ -93,11 +95,11 @@ function asSaved(change: Pick<Doc<'changes'>, 'entryRev' | 'after' | 'printsAfte
 export function undoBlockOf(
   change: Pick<Doc<'changes'>, 'undoneBy' | 'fields' | 'entryRev' | 'at' | 'after' | 'printsAfter'>,
   entry: Pick<Doc<'entries'>, 'deletedAt' | 'fieldRevs' | 'brick' | 'data' | 'prints'> | null,
-  migrated: Pick<Doc<'migrationsApplied'>, 'brick' | '_creationTime'>[],
+  migrated: Doc<'migrationsApplied'>[],
 ): UndoBlock | undefined {
   if (change.undoneBy) return 'undone'
   if (!entry || entry.deletedAt) return 'removed'
   if ((change.fields ?? []).some((root) => !asSaved(change, entry, root))) return 'changed'
-  if (migrated.some((m) => m.brick === entry.brick && m._creationTime > change.at)) return 'schema'
+  if (migrated.some((m) => m._creationTime > change.at && ledgerBricks(m).includes(entry.brick))) return 'schema'
   return undefined
 }

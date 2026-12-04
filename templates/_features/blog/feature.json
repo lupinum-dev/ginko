@@ -1,0 +1,55 @@
+{
+  "summary": "News list, post pages, tag pages and the RSS feed.",
+  "needs": [
+    "site",
+    "people"
+  ],
+  "files": [
+    "app/components/blog/Byline.vue",
+    "app/components/blog/PostList.vue",
+    "app/components/blog/TagList.vue",
+    "app/composables/useBlog.ts",
+    "app/pages/news/[slug].vue",
+    "app/pages/news/index.vue",
+    "app/pages/news/tags/[tag].vue",
+    "i18n/blog/ar.json",
+    "i18n/blog/de.json",
+    "i18n/blog/en.json",
+    "i18n/blog/fr.json"
+  ],
+  "imports": {
+    "@lupinum/ginko/patterns": [
+      "posts"
+    ]
+  },
+  "bricks": {
+    "posts": "posts({ authors: 'people' })"
+  },
+  "pages": {
+    "news": {
+      "en": "/news",
+      "de": "/aktuelles",
+      "fr": "/actualites",
+      "ar": "/akhbar"
+    }
+  },
+  "entries": {
+    "posts": {
+      "en": "/news/[slug]",
+      "de": "/aktuelles/[slug]",
+      "fr": "/actualites/[slug]",
+      "ar": "/akhbar/[slug]"
+    }
+  },
+  "feeds": {
+    "posts": {
+      "en": "/news/rss.xml",
+      "de": "/aktuelles/rss.xml",
+      "fr": "/actualites/rss.xml",
+      "ar": "/akhbar/rss.xml"
+    }
+  },
+  "keys": [],
+  "dependencies": [],
+  "leftForYou": []
+}

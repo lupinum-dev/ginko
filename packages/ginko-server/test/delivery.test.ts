@@ -9,7 +9,7 @@ import type { Id } from '../convex/_generated/dataModel'
 import { bundleOf } from '../convex/bundle'
 import { splitParts } from '../convex/lib/trees'
 import { tick } from './clock'
-import { errorOf, opId, people, setup } from './setup'
+import { bundleId, errorOf, kitchen, opId, setRoles, setup } from './setup'
 
 type Setup = Awaited<ReturnType<typeof setup>>
 
@@ -25,9 +25,8 @@ async function withBlog(s: Setup, bodyMax?: number) {
     const site = (await ctx.db.get(s.site))!
     const schema = site.schema as Schema
     await ctx.db.patch(s.site, { schema: { ...schema, bricks: { ...schema.bricks, blog } } })
-    const cook = (await ctx.db.query('memberships').collect()).find((m) => m.user === people.cook && m.site === s.site)!
-    await ctx.db.patch(cook._id, { grants: [...cook.grants, 'blog.add'] })
   })
+  await setRoles(s, { kitchen: { alone: [...kitchen.alone, 'blog.add'], withYes: kitchen.withYes } })
   return (i: number, body: string) => s.as.cook.mutation(api.entries.create, {
     site: 'restaurant', opId: opId(), publish: {}, task: 'blog.add', brick: 'blog',
     data: { title: { de: `Beitrag ${i}` }, date: '2026-10-01', author: 'Koch', description: { de: 'Kurz' }, body: { de: body } },
@@ -44,8 +43,9 @@ describe('entries.changeSlug', () => {
     const { entry } = await post(1, 'Text')
     const change = (who: 'owner' | 'cook', id: string, slug: string) => s.as[who].mutation(api.entries.changeSlug, { site: 'restaurant', opId: opId(), entry: id, locale: 'de', slug })
     const item = async (id: string) => {
-      const bundle = (await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json()) as { bricks: { blog: { items: { id: string; urls?: Record<string, string>; oldUrls?: Record<string, string[]> }[] } } }
-      return bundle.bricks.blog.items.find((i) => i.id === id)!
+      const bundle = (await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json()) as { bricks: { blog: { items: { id: string; urls?: Record<string, string>; oldUrls?: Record<string, string[]> }[] } } }
+      const bundled = await bundleId(s, id)
+      return bundle.bricks.blog.items.find((i) => i.id === bundled)!
     }
     const before = (await item(entry)).urls!.de!
     expect((await errorOf(change('cook', entry, 'anders'))).code).toBe('FORBIDDEN')
@@ -81,11 +81,12 @@ describe('GET /bundle/<site>', () => {
   // Wrong behaviour caught: a German typo fix turns the English text German (P5, D6).
   it('an outdated English translation is delivered in English and its leaf is not listed as fallback', async () => {
     const { t, entries } = await setup()
-    const response = await t.fetch('/bundle/restaurant?format=3&locale=en')
+    const response = await t.fetch('/bundle/restaurant?format=4&locale=en')
     expect(response.status).toBe(200)
     const bundle = (await response.json()) as Bundle
     expect(bundle.locale).toBe('en')
-    const item = bundle.bricks.menu!.items!.find((i) => i.id === entries['menu-schnitzel'])!
+    const schnitzel = await bundleId({ t }, entries['menu-schnitzel']!)
+    const item = bundle.bricks.menu!.items!.find((i) => i.id === schnitzel)!
     const name = (corpus.menu as { id: string; data: { name: { en: string } } }[]).find((r) => r.id === 'menu-schnitzel')!.data.name
     expect(item.data.name).toBe(name.en)
     expect(item.fallback).not.toContain('name')
@@ -94,7 +95,7 @@ describe('GET /bundle/<site>', () => {
   it('a markdown field stored as a string is delivered as a parsed tree', async () => {
     const { t, as, entries } = await setup()
     await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: entries.legal!, baseRev: 1, fields: { imprint: { de: '**Hallo**' } }, sentence: 'Impressum' })
-    const bundle = (await (await t.fetch('/bundle/restaurant?format=3&locale=de')).json()) as { bricks: { legal: { data: { imprint: { nodes: unknown[] } } } } }
+    const bundle = (await (await t.fetch('/bundle/restaurant?format=4&locale=de')).json()) as { bricks: { legal: { data: { imprint: { nodes: unknown[] } } } } }
     expect(Array.isArray(bundle.bricks.legal.data.imprint.nodes)).toBe(true)
     expect(JSON.stringify(bundle.bricks.legal.data.imprint.nodes)).toContain('Hallo')
   })
@@ -155,7 +156,8 @@ describe('GET /bundle/<site>', () => {
     expect(docs.length).toBeGreaterThan(3)
     expect(Math.max(...docs.map((doc) => byteSize(doc)))).toBeLessThan(1_048_576)
     const bundle = await s.t.run(async (ctx) => bundleOf(ctx, (await ctx.db.get(s.site))!, 'de'))
-    expect(JSON.stringify(bundle.bricks.blog!.items!.find((item) => item.id === entry)!.data.body)).toContain('Schluss')
+    const id = await bundleId(s, entry)
+    expect(JSON.stringify(bundle.bricks.blog!.items!.find((item) => item.id === id)!.data.body)).toContain('Schluss')
   }, 60_000)
 
   // Wrong behaviour caught: a part boundary splits an emoji, and Convex refuses the lone surrogate.
@@ -211,13 +213,14 @@ describe('GET /bundle/<site>', () => {
     vi.setSystemTime(NOW + 366 * DAY)
     await s.t.run(async (ctx) => { for (const change of await ctx.db.query('changes').collect()) await ctx.db.delete(change._id) })
     const bundle = await s.t.run(async (ctx) => bundleOf(ctx, (await ctx.db.get(s.site))!, 'de'))
-    expect(bundle.bricks.menu!.items!.find((item) => item.id === entry)!.updatedAt).toBe('2026-10-08T11:00:00.000Z')
+    const id = await bundleId(s, entry)
+    expect(bundle.bricks.menu!.items!.find((item) => item.id === id)!.updatedAt).toBe('2026-10-08T11:00:00.000Z')
   })
 
   // Wrong behaviour caught: a bundle stamped with the clock makes every ISR revalidation of a site page a billed write.
   it('the same content gives the same bundle later; a save moves generatedAt to the save', async () => {
     const s = await setup()
-    const get = async () => (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).text()
+    const get = async () => (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).text()
     const first = await get()
     tick(60 * 60 * 1000)
     expect(await get()).toBe(first)
@@ -228,20 +231,22 @@ describe('GET /bundle/<site>', () => {
 
   it('an unknown locale delivers the main language and names the requested one', async () => {
     const { t } = await setup()
-    const bundle = (await (await t.fetch('/bundle/restaurant?format=3&locale=xx')).json()) as Bundle
+    const bundle = (await (await t.fetch('/bundle/restaurant?format=4&locale=xx')).json()) as Bundle
     expect(bundle).toMatchObject({ locale: 'de', requestedLocale: 'xx' })
   })
 
-  it('format 1 (AST v1 texts) is refused with 400 FORMAT_UNSUPPORTED', async () => {
+  // Wrong behaviour caught: a site built for an older format gets a bundle it reads wrong: format 3 named entries by
+  // Convex id on the platform, format 4 names them `<brick>/<name>` (D162).
+  it.each([['1 (AST v1 texts)', 1], ['3 (entries by Convex id)', 3]])('format %s is refused with 400 FORMAT_UNSUPPORTED', async (_name, format) => {
     const { t } = await setup()
-    const response = await t.fetch('/bundle/restaurant?format=1&locale=de')
+    const response = await t.fetch(`/bundle/restaurant?format=${format}&locale=de`)
     expect(response.status).toBe(400)
-    expect(await response.json()).toMatchObject({ code: 'FORMAT_UNSUPPORTED' })
+    expect(await response.json()).toMatchObject({ code: 'FORMAT_UNSUPPORTED', message: 'This format does not exist. Expected: format=4.' })
   })
 
   it('a minRev with a higher schemaRev alone is STALE (409)', async () => {
     const { t } = await setup()
-    const response = await t.fetch('/bundle/restaurant?format=3&locale=de&minRev=2.1')
+    const response = await t.fetch('/bundle/restaurant?format=4&locale=de&minRev=2.1')
     expect(response.status).toBe(409)
     expect(await response.json()).toMatchObject({ code: 'STALE' })
   })
@@ -249,10 +254,11 @@ describe('GET /bundle/<site>', () => {
   it('a deleted entry is not in the bundle', async () => {
     const { t, entries } = await setup()
     await t.run((ctx) => ctx.db.patch(entries.weinabend!, { deletedAt: Date.now() }))
-    const bundle = (await (await t.fetch('/bundle/restaurant?format=3&locale=de')).json()) as Bundle
+    const bundle = (await (await t.fetch('/bundle/restaurant?format=4&locale=de')).json()) as Bundle
     const ids = bundle.bricks.events!.items!.map((i) => i.id)
-    expect(ids).not.toContain(entries.weinabend)
-    expect(ids).toContain(entries.martinigans)
+    // A deleted entry keeps its name (unique among all rows, the trash included).
+    expect(ids).not.toContain(await bundleId({ t }, entries.weinabend!))
+    expect(ids).toContain(await bundleId({ t }, entries.martinigans!))
   })
 
   it('a stranger who uses up the limit does not block the site, which sends its refresh token', async () => {
@@ -263,7 +269,7 @@ describe('GET /bundle/<site>', () => {
       await ctx.db.patch(site, { refreshToken: 'site-secret' })
       await ctx.db.insert('rateWindows', { site, window: Math.floor(NOW / 60_000), count: 600 })
     })
-    const get = (token?: string) => t.fetch('/bundle/restaurant?format=3&locale=de', token ? { headers: { 'x-ginko-site-token': token } } : {})
+    const get = (token?: string) => t.fetch('/bundle/restaurant?format=4&locale=de', token ? { headers: { 'x-ginko-site-token': token } } : {})
     expect((await get()).status).toBe(429)
     expect((await get('wrong-secret')).status).toBe(429)
     expect((await get('site-secret')).status).toBe(200)
@@ -280,7 +286,7 @@ describe('GET /bundle/<site>', () => {
     expect((await as.owner.query(api.sites.meta, { site: 'restaurant' })).site.hasSiteToken).toBe(true)
     const second = (await as.owner.mutation(api.sites.createSiteToken, { site: 'restaurant' })).token
     await t.run((ctx) => ctx.db.insert('rateWindows', { site, window: Math.floor(NOW / 60_000), count: 600 }))
-    const get = (token: string) => t.fetch('/bundle/restaurant?format=3&locale=de', { headers: { 'x-ginko-site-token': token } })
+    const get = (token: string) => t.fetch('/bundle/restaurant?format=4&locale=de', { headers: { 'x-ginko-site-token': token } })
     expect((await get(first)).status).toBe(429)
     expect((await get(second)).status).toBe(200)
   })
@@ -291,7 +297,7 @@ describe('GET /bundle/<site>', () => {
     vi.setSystemTime(NOW)
     const { t } = await setup()
     const statuses: number[] = []
-    for (let i = 0; i < 601; i++) statuses.push((await t.fetch('/bundle/restaurant?format=3&locale=de')).status)
+    for (let i = 0; i < 601; i++) statuses.push((await t.fetch('/bundle/restaurant?format=4&locale=de')).status)
     expect(statuses.slice(0, 600).every((s) => s === 200)).toBe(true)
     expect(statuses[600]).toBe(429)
   }, 30_000)
@@ -369,7 +375,7 @@ describe('urgentRefresh', () => {
     expect(result.results.filter((r) => !r.ok)).toHaveLength(1)
   })
 
-  it('staff cannot refresh the site, even with the grants of the cook', async () => {
+  it('staff cannot refresh the site, even with the rights of the cook', async () => {
     const { t, as, site } = await setup()
     await t.run((ctx) => ctx.db.patch(site, { refreshToken: 'token-test' }))
     const fetched = stubFetch(() => proof('1.1'))

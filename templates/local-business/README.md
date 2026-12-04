@@ -87,8 +87,8 @@ row with nothing to translate). `npm run check` reports a translation with a dif
 | On the site | File |
 |---|---|
 | Home page: name, one line about you, photo (optional, 16:9; without one the text takes the full width) | `content/home.md` (and `home.de.md`, which translates the alt text) |
-| Opening hours: the week, closures, public holidays | `content/hours.md`: `week` (each day `closed: true`, or `from1` and `to1`, and `from2` and `to2` for a break), `exceptions` (`when` with `from` and `to`, `reason`, `closed: true`; or `closed: false` with other times for those days), `holidays` (`closed`, `sunday` or `normal`); `hours.de.md` translates the reasons, row by row |
-| Other hours for a time of year or from a date | `content/hourPlans/<n>.<name>.md`: `label`, `from`, `to` (optional; without it the plan runs on with no end), `yearly` (`true`: the same dates every year; `false`: once), `week` (all seven days, like `week` in `hours.md`) |
+| Opening hours: the week, closures, public holidays | `content/hours.md`: `week` (each day `closed: true`, or `from1` and `to1`, and `from2` and `to2` for a break), `exceptions` (`when` with `from` and `to`, `reason`, and the other times for those days), `holidays` (`closed`, `sunday` or `normal`); `hours.de.md` translates the reasons, row by row; `$changes` holds the closures: `from`, `until` (the same day for one day), `name` (the reason, in the main language) and `set: { closed: true }` |
+| Other hours for a time of year or from a date | `$changes` in `content/hours.md`: `from`, `until` (optional; without it the new week holds from that day on), `yearly: true` (the same days every year; leave it out for once), `name`, and `set: { week: … }` with all seven days, like `week` above |
 | Phone hours, online booking, access, parking, public transport | `content/visit.md`: `phoneHours` (short, as people read it; parts separated by commas, `Mon–Fri 08:00–12:00, Mon–Thu also 14:00–17:00`), `bookingUrl` (optional: your booking page elsewhere), `access`, `parking`, `transit` |
 | Treatments or services | `content/services/<n>.<name>.md`: `title`, `summary`, `pricing` (`price` or `onRequest`, always one of the two), `price` (in euros, `65` or `12.50`, required with `pricing: price`), `duration` (minutes), `specs` (rows of `label` and `value`; `<name>.de.md` translates them row by row), `contact` (optional: the person of `content/people/` who gives the treatment, `people/anna-hofer`; the page says "Treated by Anna Hofer"), `image` (3:2; give every entry one, or none), the text |
 | The team | `content/people/<n>.<name>.md`: `name`, `role` (with the qualification), `bio`, `photo` (optional, 4:5; without one the site shows initials), `email` and `phone` (optional, only a person's own) |
@@ -106,14 +106,13 @@ row with nothing to translate). `npm run check` reports a translation with a dif
 today at 07:30", "Closed today" with the reason), the week with today marked, the footer of every page and the
 opening hours search engines read. Public holidays come from `country` in `ginko.config.ts` (`AT`: the Austrian
 holidays); with `holidays: closed` they show as closures, like your own. The list of closures shows the next 90 days,
-and leaves out a public holiday on a day you are closed anyway. To close on a single day, add it to `exceptions` with
-the same `from` and `to`. Times use 24 hours (`'07:30'`).
+and leaves out a public holiday on a day you are closed anyway. To close on some days, add a change to `$changes` in
+`hours.md` with `set: { closed: true }` (the same `from` and `until` for one day). Times use 24 hours (`'07:30'`).
 
-A plan from `content/hourPlans/` replaces the whole week for its dates, so it lists all seven days; to add Saturday
-hours, copy the week of `hours.md` and change Saturday. When two plans cover the same day, the one with the later `from`
-date wins. A yearly plan counts with the `from` in its file, not with this year's date. So new hours that start after
-that date win over the yearly plan every year after. To keep both, move the yearly plan's `from` to the same day and
-month in the year the new hours start, or give the new plan a `to`.
+A season (a change with `week` and `until`) replaces the whole week for its days, so it lists all seven days; to add
+Saturday hours, copy the week of `hours.md` and change Saturday. While a season runs it wins over new hours from a date
+(a change with `week` and no `until`); after its last day the new hours apply. When two seasons cover the same day, the
+one that started later wins.
 
 **Prices.** Every treatment says how it is priced: `pricing: price` with a `price`, or `pricing: onRequest` (the home
 visits). The page shows the price in the visitor's language ("€65", "€ 65"), and search engines get the same price; an
@@ -157,8 +156,8 @@ one about the courtyard parking; delete it for your site.
   with your opening hours: change `'@type'` in `app/pages/index.vue` for another kind (`Dentist`,
   `HealthAndBeautyBusiness`, `Store` …). Address and contact come from `content/site.md`, the country from `country`
   in `ginko.config.ts`.
-- **Addresses.** The words of the addresses per language (`services` → `treatments`, `behandlungen`; `faq` →
-  `faq`, `fragen`) are in `app/routes.ts`. Change a word there; the pages, the menu and the links follow.
+- **Addresses.** The address of each page per language (`services` → `treatments`, `behandlungen`; `faq` →
+  `faq`, `fragen`) is in `pages` and `entries` of `ginko.config.ts`. Change a path there; the pages, the menu and the links follow.
 
 `DESIGN.md` explains the tokens and components. The parts in `app/components/ui/` are
 [shadcn-vue](https://www.shadcn-vue.com) components.
@@ -172,19 +171,18 @@ in `2.first-visit.de.md` gives `/de/erster-besuch`). Add `{ entry: 'pages/first-
 
 **A page with its own layout:** add a Vue file in `app/pages/`, for example `app/pages/prices.vue`. Start it with
 `<BlockPageHeader>` and call `usePageSeo()`, like `app/pages/faq.vue`. Register it in `ginko.config.ts` under `pages`
-(`prices: localized('/prices')`) and add the words of its address per language to `segments` in `app/routes.ts`
-(`prices: { en: 'prices', de: 'preise' }`). It then answers at `/prices` and `/de/preise`, and
+(`prices: { en: '/prices', de: '/preise' }`, without the language prefix). It then answers at `/prices` and `/de/preise`, and
 `useGinkoPath()('prices')` links to it.
 
 ## Add or remove a language
 
-The languages are the `locales` list in `app/routes.ts`; the first is the main language, whose addresses have no
+The languages are the `locales` list in `ginko.config.ts`; the first is the main language, whose addresses have no
 prefix.
 
 - **Remove one:** start fresh with `npm create ginko@latest my-site -- --template local-business --locales en`, or
-  delete it from `locales` and from the maps in `app/routes.ts` and `languages` in `ginko.config.ts`, then delete its
+  delete it from `locales` and from `languages` and the path maps in `pages` and `entries` of `ginko.config.ts`, then delete its
   files (`*.de.md`, `i18n/de.json`, `i18n/*/de.json`).
-- **Add one** (for example Italian): add `'it'` to `locales` and a word per address in `app/routes.ts`, its tag to
+- **Add one** (for example Italian): add `'it'` to `locales` and a path to each map in `pages` and `entries`, its tag to
   `languages` in `ginko.config.ts` (`it: 'it-IT'`), and the Italian labels of `nav`, `footer` and `tagline` in
   `app/app.config.ts` (without them they show in the main language). Add `i18n/it.json` and the texts of every
   `i18n/<feature>/en.json` translated as `i18n/<feature>/it.json`.
@@ -206,12 +204,11 @@ Links in the content name pages by their key (`[how to find us]($page.contact)`)
 
 | Feature | Delete |
 |---|---|
-| Treatments | `content/services/`, the `services` brick and `pages.services` in `ginko.config.ts`, `services` in `segments` of `app/routes.ts`, its `nav` item, in `app/pages/index.vue` the "Treatments and prices" section and its script lines (`useGinko('services')` and `useServiceCards`), `app/pages/services/`, `app/components/services/`, `app/bricks/services.ts`, `app/composables/useServices.ts`, `i18n/services/`, the `services` keys in `i18n/<language>.json`, the link to `$page.services` in `content/legal/2.terms*.md`, and `"services"` in `package.json` → `ginko.features` |
-| Team page | `pages.team`, `team` in `segments` of `app/routes.ts`, its `nav` item, in `app/pages/index.vue` the "Our team" section and its `useGinko('people')` line, `app/pages/team.vue`, `app/components/people/`, `i18n/people/`, `"people"` in `ginko.features`, the link to `$page.team` in `content/pages/1.about*.md`, the "Treated by" link in `app/components/services/Actions.vue` (keep the name without the link); keep the `people` brick in `ginko.config.ts` (a treatment's optional `contact` names a person); `content/people/` may be empty |
-| Questions and answers | `content/faq/`, the `faq` brick and `pages.faq`, `faq` in `segments` of `app/routes.ts`, its `nav` item, in `app/pages/index.vue` the "Questions" section and its script lines (`useGinko('faq')` and `faqItems`), `app/pages/faq.vue`, `app/components/block/Faq.vue`, `app/components/ui/accordion/`, the `faq` keys in `i18n/<language>.json`, `"faq"` in `ginko.features` |
-| Photos | `content/gallery.md` and `content/gallery.*.md`; in `ginko.config.ts` the `gallery` brick and `gallery` in the `@lupinum/ginko/basics` import; in `app/pages/contact.vue` "The practice" section and its script lines (`useGinko('gallery')` and `images`); `app/components/block/Gallery.vue`, `app/components/site/Lightbox.vue`, `i18n/gallery/`, the `contact.practice` key in `i18n/<language>.json`, `"gallery"` in `package.json` → `ginko.features` |
+| Treatments | `content/services/`, the `services` brick and `pages.services` in `ginko.config.ts`, its `nav` item, in `app/pages/index.vue` the "Treatments and prices" section and its script lines (`useGinko('services')` and `useServiceCards`), `app/pages/services/`, `app/components/services/`, `app/bricks/services.ts`, `app/composables/useServices.ts`, `i18n/services/`, the `services` keys in `i18n/<language>.json`, the link to `$page.services` in `content/legal/2.terms*.md`, and `"services"` in `package.json` → `ginko.features` |
+| Team page | `pages.team`, its `nav` item, in `app/pages/index.vue` the "Our team" section and its `useGinko('people')` line, `app/pages/team.vue`, `app/components/people/`, `i18n/people/`, `"people"` in `ginko.features`, the link to `$page.team` in `content/pages/1.about*.md`, the "Treated by" link in `app/components/services/Actions.vue` (keep the name without the link); keep the `people` brick in `ginko.config.ts` (a treatment's optional `contact` names a person); `content/people/` may be empty |
+| Questions and answers | `content/faq/`, the `faq` brick and `pages.faq`, its `nav` item, in `app/pages/index.vue` the "Questions" section and its script lines (`useGinko('faq')` and `faqItems`), `app/pages/faq.vue`, `app/components/block/Faq.vue`, `app/components/ui/accordion/`, the `faq` keys in `i18n/<language>.json`, `"faq"` in `ginko.features` |
+| Photos | `content/gallery.md` and `content/gallery.*.md`; in `ginko.config.ts` the `gallery` brick and `gallery` in the `@lupinum/ginko/patterns` import; in `app/pages/contact.vue` "The practice" section and its script lines (`useGinko('gallery')` and `images`); `app/components/block/Gallery.vue`, `app/components/site/Lightbox.vue`, `i18n/gallery/`, the `contact.practice` key in `i18n/<language>.json`, `"gallery"` in `package.json` → `ginko.features` |
 | Opening hours | not on its own: the home page, the contact page and the footer are built around them. Without fixed hours ("by appointment only"), keep the feature and mark every day `closed: true`, then remove `<HoursToday />` and the hours sections from `app/pages/index.vue` and `app/pages/contact.vue`, the `openingHoursJsonLd` part of the home page's `usePageSeo`, and `app/components/site/FooterStatus.vue` (else every footer says "Closed today") |
-| Hours from a date | `content/hourPlans/`, the `hourPlans` brick, its import and `plans: 'hourPlans'` of the `hours` brick in `ginko.config.ts`, in `app/composables/useHours.ts` the `useGinko('hourPlans')` line (then `plans` is an empty list: `computed<HourPlan[]>(() => [])`) |
 | Notices | `content/notices/`, the `notices` brick, `<SiteNotice />` in `app/layouts/default.vue`, `app/components/site/Notice.vue` |
 | A language | see "Add or remove a language" |
 | Dark mode | `<SiteThemeToggle />` in `app/components/site/Header.vue`, `app/components/site/ThemeToggle.vue`, and `@nuxtjs/color-mode` with its `colorMode` options in `nuxt.config.ts` and `package.json` |
@@ -225,7 +222,7 @@ Links in the content name pages by their key (`[how to find us]($page.contact)`)
 - [ ] The sample phone numbers and emails are replaced: they reach nobody (the numbers start their local part
       with 0, the emails end in .example), so a forgotten one fails quietly.
 - [ ] `content/hours.md` has your week, your closures for the coming months and your rule for public holidays;
-      `content/hourPlans/` only holds hours you really use.
+      its `$changes` only hold closures and seasons you really have.
 - [ ] Every treatment has your price or `pricing: onRequest`, and the price labels fit your VAT (`vat` in
       `app/app.config.ts`).
 - [ ] `content/visit.md` has your phone hours and your directions; the FAQ states your real cancellation rule.

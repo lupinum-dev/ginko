@@ -1,20 +1,19 @@
 <script setup lang="ts">
 import { formatShortDate } from '../utils/site'
 
-const langOf = useGinkoLang()
 
 // The changelog newest first (the brick's order). `limit` shows only the latest entries, without their text.
 const props = defineProps<{ limit?: number; level: 'h2' | 'h3' }>()
 const { lang } = useSite()
 const { t } = useI18n()
-const changelog = useGinko('changelog')
+const changelog = await useGinko('changelog')
 const entries = computed(() => changelog.value.items.slice(0, props.limit))
 </script>
 
 <template>
   <p v-if="!entries.length" class="empty">{{ t('noChangelog') }}</p>
   <ol v-else class="list" :class="{ short: limit }">
-    <li v-for="entry in entries" :key="entry.id" class="entry">
+    <li v-for="entry in entries" :key="entry.id" v-ginko="entry" class="entry">
       <div class="meta">
         <component :is="level" class="version mono">{{ entry.data.version }}</component>
         <time class="date mono" :datetime="entry.data.date">{{ formatShortDate(entry.data.date, lang) }}</time>
@@ -23,7 +22,7 @@ const entries = computed(() => changelog.value.items.slice(0, props.limit))
         <ul v-if="entry.data.tags.length" class="tags" :aria-label="t('tagsLabel')">
           <li v-for="tag in entry.data.tags" :key="tag"><TagChip :value="tag" /></li>
         </ul>
-        <GinkoMarkdown v-if="!limit" :value="entry.data.body" class="prose" :lang="langOf(entry, 'body')" />
+        <GinkoMarkdown v-if="!limit" :value="entry.data.body" class="prose" :lang="entry.lang.body" />
       </div>
     </li>
   </ol>

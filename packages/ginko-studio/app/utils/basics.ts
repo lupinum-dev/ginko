@@ -4,11 +4,11 @@ import { ordered, type Schema } from '@lupinum/ginko/internal'
 import { taskRef } from './content'
 
 /** The collections where this person may create entries: owners and admins everywhere, staff where a `create` task is granted. */
-export function creatableBricks(schema: Schema, role: string | undefined, grants: readonly string[]): [string, Brick][] {
+export function creatableBricks(schema: Schema, role: string | undefined, held: readonly string[]): [string, Brick][] {
   const manager = role === 'owner' || role === 'admin'
   return ordered(schema.bricks).filter(([key, brick]) => {
     if (brick.retired || brick.kind !== 'collection') return false
-    return manager || (brick.tasks ?? []).some((task) => task.kind === 'create' && grants.includes(taskRef(key, task)))
+    return manager || (brick.tasks ?? []).some((task) => task.kind === 'create' && held.includes(taskRef(key, task)))
   }) as [string, Brick][]
 }
 
@@ -21,4 +21,9 @@ export function entryPath(slug: string, schema: Schema | undefined, brick: strin
 const SORTABLE = new Set(['text', 'number', 'date', 'daterange', 'money'])
 export function sortableFields(brick: Brick): [string, Brick['fields'][string]][] {
   return ordered(brick.fields).filter(([, field]) => !field.retired && SORTABLE.has(field.type))
+}
+
+/** The prefix of the sort words of a field type (`basics.views.<prefix>Asc` / `Desc`): text A to Z, days earliest first, amounts lowest first. */
+export function sortWords(type: string): 'sort' | 'sortDate' | 'sortNumber' {
+  return type === 'date' || type === 'daterange' ? 'sortDate' : type === 'number' || type === 'money' ? 'sortNumber' : 'sort'
 }

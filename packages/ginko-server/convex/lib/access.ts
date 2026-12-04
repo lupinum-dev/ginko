@@ -1,7 +1,7 @@
 // Steps 1, 2 and 4 of the shared write flow (SPEC 4.1): who, repeated op, may they.
 // Every write operation goes through `beginOp` and ends with `finishOp`.
 import type { Json, Task } from '@lupinum/ginko'
-import { plansThisWeek, resolveToken, sha256, stableJson, type Schema } from '@lupinum/ginko/internal'
+import { roleTasks, sha256, stableJson, type Schema } from '@lupinum/ginko/internal'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { ActionCtx, MutationCtx, QueryCtx } from '../_generated/server'
 import { auth } from '../auth'
@@ -29,14 +29,25 @@ export async function currentUser(ctx: QueryCtx | ActionCtx): Promise<User> {
 export interface Actor {
   user: User
   site: Doc<'sites'>
+  /** `staff`: a member with a role key (`roleKey`); owners and admins hold every right without one. */
   role: 'admin' | 'owner' | 'staff'
-  grants: string[]
+  /** A staff member's role, as stored on the membership. */
+  roleKey?: string
+  /** The `brick.task` refs a staff member holds, computed from the role and the current model at every call (D145). */
+  held: string[]
+  /** The part of `held` that waits for a yes (`withYes` of the role). */
+  withYes: string[]
   /** Set when the call came through the agent door (SPEC 16): the person's key, for the change log. */
   agentKey?: Id<'agentKeys'>
   /** Set only while an approved proposal is applied (SPEC 17): the approver. The write goes direct and names them in the change row. */
   approvedBy?: string
   /** Set when the assistant asked to "show me first" (`propose: true`, SPEC 16): this call becomes a proposal even where the person could write directly. */
   forceProposal?: boolean
+  /**
+   * Set only by `entries.savePeriod` (rule 3 of `repeats`), after it checked the period task, its fields and its period:
+   * the create, save and publish it runs then accept that task. A direct call with a period task never has it.
+   */
+  periodDoor?: true
 }
 
 /** Step 1: the user must be admin or a member of the site. Unknown site and foreign site look the same. */
@@ -50,17 +61,23 @@ export async function actorFor(ctx: QueryCtx, siteSlug: string): Promise<Actor> 
 }
 
 /**
- * Role and grants of a user on a site right now, or null when they are neither admin nor member. A site that is
+ * Role and rights (from the role and the current model, D145) of a user on a site right now, or null when they are neither admin nor member. A site that is
  * being deleted has no access for anyone (also not for agent keys and scheduled approvals), unless `deleting`
  * is set: only the cancel and status calls of `sites.ts` do that.
  */
 export async function memberOf(ctx: QueryCtx, site: Doc<'sites'>, user: User, opts: { deleting?: boolean } = {}): Promise<Actor | null> {
   if (site.deleting && !opts.deleting) return null
   const admin = await ctx.db.query('admins').withIndex('by_user', (q) => q.eq('user', user.id)).unique()
-  if (admin) return { user, site, role: 'admin', grants: [] }
+  if (admin) return { user, site, role: 'admin', held: [], withYes: [] }
   const member = await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', user.id).eq('site', site._id)).unique()
-  return member ? { user, site, role: member.role, grants: member.grants } : null
+  if (!member) return null
+  if (member.role === 'owner') return { user, site, role: 'owner', held: [], withYes: [] }
+  const { held, withYes } = roleTasks(site.schema as Schema, member.role)
+  return { user, site, role: 'staff', roleKey: member.role, held, withYes }
 }
+
+/** What a stored role is to the platform: an owner, or staff with a role key. */
+export const kindOf = (role: string): 'owner' | 'staff' => (role === 'owner' ? 'owner' : 'staff')
 
 /** Who a change row names: a person (with their agent key when the agent door made the call), or the system. */
 export interface By { actor: string; via?: 'agent'; agentKey?: Id<'agentKeys'>; approvedBy?: string }
@@ -76,15 +93,19 @@ export const byOf = (actor: Actor): By => ({
  * task of this brick and kind whose fields cover every touched root field. A create task without `fields` fills every
  * field; with `fields` it covers those, its prefill keys and, with their default value only,
  * the fields that have a default. One exception: staff
- * may change (never remove) an entry they created themselves (`createdBy`, set by `createAs`) with
+ * may change an entry they created themselves (`createdBy`, set by `createAs`) with
  * a create task of its brick that they still hold. Such an entry is theirs: the create task covers every field of the
- * change, whatever its `fields` list. The platform and the agent door both decide this here.
+ * change, whatever its `fields` list. They may also remove it with that task while it is a draft that was never online
+ * and never planned (`neverOut`), so a no to their add does not leave them a draft they cannot delete (slice 4, A2a).
+ * The platform and the agent door both decide this here.
  */
-export function authorize(actor: Actor, schema: Schema, need: { task?: string; brick: string; kind: Task['kind']; fields?: string[]; values?: Record<string, Json>; entry?: Pick<Doc<'entries'>, 'createdBy'> }) {
+export function authorize(actor: Actor, schema: Schema, need: { task?: string; brick: string; kind: Task['kind']; fields?: string[]; values?: Record<string, Json>; entry?: Pick<Doc<'entries'>, 'createdBy' | 'state' | 'nameFixed' | 'publishAt'> }) {
   if (actor.role !== 'staff') return
   const task = grantedTask(actor, schema, need.brick, need.task)
   const covers = (held: Task) => (need.fields ?? []).every((f) => held.kind === 'edit' ? held.fields.includes(f) : held.kind !== 'create' || createCovers(schema, need.brick, held, f, need.values))
   if (need.kind === 'edit' && task?.kind === 'create' && createdBy(actor, need.entry)) return
+  if (need.kind === 'remove' && task?.kind === 'create' && ownNeverOut(actor, need.entry)) return
+  if (actor.periodDoor && task?.kind === 'period' && (need.kind === 'create' || need.kind === 'edit')) return
   if (!task || task.kind !== need.kind || !covers(task)) fail('FORBIDDEN', 'errors.notYourTask')
 }
 
@@ -98,21 +119,30 @@ function createCovers(schema: Schema, brickKey: string, task: Extract<Task, { ki
   return field?.default !== undefined && values !== undefined && stableJson(values[key]) === stableJson(field.default)
 }
 
+/**
+ * A draft that never went online and was never planned: `nameFixed` is set the first time an entry is planned or goes
+ * online, and never taken back (D96).
+ */
+const neverOut = (entry: Pick<Doc<'entries'>, 'state' | 'nameFixed' | 'publishAt'>) => entry.state === 'draft' && !entry.nameFixed && entry.publishAt === undefined
+
+/** Staff's own draft that was never out: their create task removes it (`authorize`, A2a). */
+const ownNeverOut = (actor: Actor, entry: Pick<Doc<'entries'>, 'createdBy' | 'state' | 'nameFixed' | 'publishAt'> | undefined) =>
+  !!entry && createdBy(actor, entry) && neverOut(entry)
+
+/**
+ * The create task through which staff may remove this entry (A2a), as `brick.task`; none for anyone else. The editor
+ * offers its remove action with it (slice 4, R2), so the rule stays here.
+ */
+export function removeWith(actor: Actor, schema: Schema, entry: Doc<'entries'>): string | undefined {
+  if (actor.role !== 'staff' || !ownNeverOut(actor, entry)) return undefined
+  const def = Object.hasOwn(schema.bricks, entry.brick) ? schema.bricks[entry.brick] : undefined
+  const task = (def?.tasks ?? []).find((t) => t.kind === 'create' && actor.held.includes(`${entry.brick}.${t.id}`))
+  return task ? `${entry.brick}.${task.id}` : undefined
+}
+
 /** Whether `actor` created this entry. Entries made before `createdBy` existed, and by owners or admins, have none. */
 export const createdBy = (actor: Actor, entry: Pick<Doc<'entries'>, 'createdBy'> | null | undefined): boolean =>
   entry?.createdBy !== undefined && entry.createdBy === actor.user.id
-
-/**
- * The brick whose tasks cover a write to `entry` with the task `ref`: the entry's own brick, or the single a live
- * planned week stands in for this week (`plansThisWeek`), so "this week's lunch" fills the week the website shows.
- */
-export function taskBrickOf(schema: Schema, ref: string | undefined, entry: Pick<Doc<'entries'>, 'brick' | 'data' | 'state'>): string {
-  const [taskBrick, taskId] = (ref ?? '').split('.')
-  if (!taskBrick || taskBrick === entry.brick || entry.state === 'draft' || !Object.hasOwn(schema.bricks, taskBrick)) return entry.brick
-  const task = schema.bricks[taskBrick]!.tasks?.find((t) => t.id === taskId)
-  const thisWeek = resolveToken('@workWeek', schema.timeZone, schema.week)
-  return task && thisWeek && plansThisWeek(schema, taskBrick, task, entry.brick, entry.data as Record<string, Json>, thisWeek) ? taskBrick : entry.brick
-}
 
 /**
  * Like `authorize` for operations that belong to no single task (publish, unpublish, SPEC 15):
@@ -121,15 +151,16 @@ export function taskBrickOf(schema: Schema, ref: string | undefined, entry: Pick
 export function authorizeWriter(actor: Actor, schema: Schema, need: { task?: string; brick: string }) {
   if (actor.role !== 'staff') return
   const task = grantedTask(actor, schema, need.brick, need.task)
+  if (actor.periodDoor && task?.kind === 'period') return
   if (task?.kind !== 'create' && task?.kind !== 'edit') fail('FORBIDDEN', 'errors.notYourTask')
 }
 
 /** The task a `TaskRef` (`brick.id`) names, if it belongs to this brick and the actor holds it. */
 function grantedTask(actor: Actor, schema: Schema, brickKey: string, ref: string | undefined): Task | undefined {
   const brick = Object.hasOwn(schema.bricks, brickKey) ? schema.bricks[brickKey] : undefined
-  // `task` is a TaskRef `brick.id` (SPEC 2.7), the same form as grants and tasks.prefill; it must name this brick.
+  // `task` is a TaskRef `brick.id` (SPEC 2.7), the same form as held tasks and tasks.prefill; it must name this brick.
   const [taskBrick, taskId, ...rest] = (ref ?? '').split('.')
-  const named = taskBrick === brickKey && taskId && rest.length === 0 && actor.grants.includes(ref!)
+  const named = taskBrick === brickKey && taskId && rest.length === 0 && actor.held.includes(ref!)
   return named ? brick?.tasks?.find((t) => t.id === taskId) : undefined
 }
 
@@ -175,6 +206,28 @@ export async function entryOf(ctx: QueryCtx, actor: Actor, id: string): Promise<
   const entry = normalized ? await ctx.db.get(normalized) : null
   if (!entry || entry.site !== actor.site._id) fail('NOT_FOUND', 'errors.entryNotFound')
   return entry
+}
+
+/**
+ * The stored entry a bundle id names on the site (D1), or null: `<brick>/<name>` by its name, a single by its brick
+ * key, and a Convex id only for a collection entry without a name (until the upgrade of checkpoint 6). Removed entries
+ * are found too; the caller decides what they mean.
+ */
+export async function entryByBundleId(ctx: QueryCtx, site: Doc<'sites'>, id: string): Promise<Doc<'entries'> | null> {
+  const schema = site.schema as Schema
+  const slash = id.indexOf('/')
+  if (slash > 0) {
+    const brick = id.slice(0, slash)
+    const name = id.slice(slash + 1)
+    return await ctx.db.query('entries').withIndex('by_site_brick_name', (q) => q.eq('site', site._id).eq('brick', brick).eq('name', name)).first()
+  }
+  if (Object.hasOwn(schema.bricks, id)) {
+    if (schema.bricks[id]!.kind !== 'single') return null
+    return await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id).eq('brick', id)).first()
+  }
+  const key = ctx.db.normalizeId('entries', id)
+  const row = key ? await ctx.db.get(key) : null
+  return row && row.site === site._id && row.kind === 'item' && row.name === undefined ? row : null
 }
 
 export type SiteId = Id<'sites'>

@@ -78,7 +78,8 @@ test('the organiser adds a speaker and a session with that speaker, and the site
 
 test('a speaker without a bio shows in the Studio line of the speakers', async ({ page }) => {
   const name = `Gate seven Nobio ${Date.now()}`
-  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: SPEAKER.section, exact: true }) })
+  // The area's card: the region "Schnell ändern" around the cards holds the heading too, with every card's status line.
+  const section = page.locator('section[data-card]').filter({ has: page.getByRole('heading', { name: SPEAKER.section, exact: true }) })
   const line = section.locator('[data-test="status"]')
   const countOf = async () => Number((await line.textContent({ timeout: 2_000 }).catch(() => ''))?.match(/^(\d+)/)?.[1] ?? 0)
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })

@@ -15,6 +15,7 @@ import Timeline from './Timeline.vue'
 import TimelineItem from './TimelineItem.vue'
 import { interactiveMap } from './interactive'
 
+export { default as GinkoIcon } from './GinkoIcon.vue'
 export { Accordion, AccordionItem, Card, Cards, Collapse, InlineToc, ReadMore, Steps, Tab, Tabs } from './interactive'
 
 // Code components

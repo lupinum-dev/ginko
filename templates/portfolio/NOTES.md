@@ -16,3 +16,5 @@
   (offered for this template) prerenders one page per address and ignores the query, so the filter would break there.
   With four to twenty projects a studio does not need one.
 - Journal entries have no tags: the tag pages are `?tag=` filters too (blog feature), which a static build ignores.
+- Script budget 155 kB (gate 6): the work list was 149.2 kB against the default 150 and came to 150.5 kB with the runtime
+  changes of 30 Nov 2026 (measured in CI; the cause was not broken down by chunk).

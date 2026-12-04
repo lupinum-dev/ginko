@@ -112,6 +112,22 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "“ hat kein gültiges Format."
    ],
+   "badLink": [
+    "„",
+    [
+     "a",
+     "label"
+    ],
+    "“ muss mit / beginnen (eine Seite dieser Website) oder eine Adresse wie https://… sein."
+   ],
+   "iconUnknown": [
+    "„",
+    [
+     "a",
+     "name"
+    ],
+    "“ ist kein Icon. Wähle eines aus der Liste."
+   ],
    "badSlug": [
     "„",
     [
@@ -215,6 +231,22 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "“: „von“ liegt nach „bis“."
    ],
+   "dateRangeFromMissing": [
+    "„",
+    [
+     "a",
+     "label"
+    ],
+    "“: Der Tag „von“ fehlt."
+   ],
+   "dateRangeToMissing": [
+    "„",
+    [
+     "a",
+     "label"
+    ],
+    "“: Der Tag „bis“ fehlt."
+   ],
    "timeOrder": [
     "„",
     [
@@ -242,7 +274,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "“ hat einen ungültigen Wert."
+    "“ kann nicht „",
+    [
+     "a",
+     "value"
+    ],
+    "“ sein. Erlaubt: ",
+    [
+     "a",
+     "allowed"
+    ],
+    "."
    ],
    "badChoices": [
     "„",
@@ -250,7 +292,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "“ hat ungültige Werte."
+    "“ kann ",
+    [
+     "a",
+     "values"
+    ],
+    " nicht enthalten. Erlaubt: ",
+    [
+     "a",
+     "allowed"
+    ],
+    "."
    ],
    "duplicateValues": [
     "„",
@@ -352,6 +404,40 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "“ kommt mehrfach vor."
    ],
+   "notRows": [
+    "„",
+    [
+     "a",
+     "label"
+    ],
+    "“ braucht ein Objekt mit einer Zeile je Zeilenschlüssel."
+   ],
+   "rowMissing": [
+    "„",
+    [
+     "a",
+     "label"
+    ],
+    "“: Die Zeile „",
+    [
+     "a",
+     "row"
+    ],
+    "“ fehlt."
+   ],
+   "unknownRow": [
+    "„",
+    [
+     "a",
+     "label"
+    ],
+    "“: Eine Zeile „",
+    [
+     "a",
+     "row"
+    ],
+    "“ gibt es nicht."
+   ],
    "badRowId": [
     "„",
     [
@@ -421,6 +507,113 @@ export const compiled: Record<string, MessageTree> = {
      "label"
     ],
     "“ ist keine gültige Datei."
+   ],
+   "changesList": "„$changes“ ist eine Liste von Änderungen, jede mit „from“ und „set“.",
+   "changeShape": "Eine Änderung ist ein Objekt mit „from“ und „set“.",
+   "changeDay": [
+    "„",
+    [
+     "a",
+     "value"
+    ],
+    "“ ist kein Tag. Schreibe „from“ als JJJJ-MM-TT, zum Beispiel 2026-11-01."
+   ],
+   "changeEmpty": "Eine Änderung braucht in „set“ mindestens ein Feld.",
+   "changeKey": [
+    "„",
+    [
+     "a",
+     "key"
+    ],
+    "“ gibt es in einer Änderung nicht: sie hat nur „from“, „until“, „yearly“, „name“ und „set“."
+   ],
+   "changeYearly": "„yearly“ hat nur den Wert true und braucht ein Ende (until).",
+   "changeName": "Der Name einer Änderung hat 1 bis 60 Zeichen und braucht ein Ende (until).",
+   "changeNameControl": "Der Name enthält Zeichen, die nicht erlaubt sind (Steuerzeichen).",
+   "changeNameMain": "Namen pro Sprache brauchen einen Namen in der Hauptsprache und nur Sprachen der Website.",
+   "changeYearlyLong": [
+    "Eine Änderung, die jedes Jahr wiederkommt, dauert weniger als ein Jahr: „until“ (",
+    [
+     "a",
+     "until"
+    ],
+    ") liegt zu weit nach „from“ (",
+    [
+     "a",
+     "from"
+    ],
+    ")."
+   ],
+   "changeYearlyLeapDay": "Den 29. Februar gibt es nicht jedes Jahr: Eine Änderung, die jedes Jahr wiederkommt, braucht weitere Tage dazu, oder „yearly“ fällt weg.",
+   "changeTwice": [
+    "Zwei Änderungen haben den Tag ",
+    [
+     "a",
+     "day"
+    ],
+    ". Schreibe sie als eine Änderung."
+   ],
+   "changeUntilDay": [
+    "„",
+    [
+     "a",
+     "value"
+    ],
+    "“ ist kein Tag. Schreibe „until“ als JJJJ-MM-TT, zum Beispiel 2026-12-31."
+   ],
+   "changeUntilBefore": [
+    "Das Ende einer Änderung (",
+    [
+     "a",
+     "until"
+    ],
+    ") liegt vor ihrem Beginn (",
+    [
+     "a",
+     "from"
+    ],
+    ")."
+   ],
+   "changeSameStart": [
+    "Zwei Änderungen mit Ende beginnen am ",
+    [
+     "a",
+     "day"
+    ],
+    " und setzen beide „",
+    [
+     "a",
+     "label"
+    ],
+    "“. Gib einer einen anderen Beginn oder schreibe sie als eine."
+   ],
+   "changeFixed": [
+    "„",
+    [
+     "a",
+     "label"
+    ],
+    "“ kann nicht ab einem Tag gelten: das Feld bestimmt, wann oder wo der Eintrag erscheint."
+   ],
+   "changeTranslated": [
+    "„",
+    [
+     "a",
+     "label"
+    ],
+    "“ hat Text pro Sprache. Für ein solches Feld ist eine Änderung ab einem Tag noch nicht möglich."
+   ],
+   "changeValue": [
+    "Änderung ab ",
+    [
+     "a",
+     "day"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
    ]
   },
   "file": {
@@ -507,6 +700,39 @@ export const compiled: Record<string, MessageTree> = {
      "text"
     ],
     "“ ist weder Link noch Bild: Es fehlt „]“ oder die Adresse in runden Klammern. Eckige Klammern als Text: \\[ und \\]."
+   ],
+   "inNote": [
+    "Fußnote ",
+    [
+     "a",
+     "number"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
+   ],
+   "factUnknown": [
+    "Die Angabe „",
+    [
+     "a",
+     "fact"
+    ],
+    "“ gibt es nicht. Diese Website hat: ",
+    [
+     "a",
+     "facts"
+    ],
+    ". Sie stehen unter facts in ginko.config.ts."
+   ],
+   "noFacts": [
+    "Die Angabe „",
+    [
+     "a",
+     "fact"
+    ],
+    "“ gibt es nicht: Diese Website hat keine Angaben. Trage sie unter facts in ginko.config.ts ein."
    ]
   },
   "component": {
@@ -946,16 +1172,31 @@ export const compiled: Record<string, MessageTree> = {
     " geändert."
    ],
    "pagesChanged": "Statische Seiten geändert.",
-   "agentsChanged": "Prüfung für KI-Änderungen geändert.",
-   "tasksChanged": "Aufgaben geändert.",
-   "retiredBack": [
-    "„",
+   "roleAdded": [
+    "Rolle „",
     [
      "a",
-     "path"
+     "key"
     ],
-    "“ war zurückgezogen und kann nicht zurückkommen."
+    "“ hinzugefügt."
    ],
+   "roleRemoved": [
+    "Rolle „",
+    [
+     "a",
+     "key"
+    ],
+    "“ entfernt."
+   ],
+   "roleChanged": [
+    "Rolle „",
+    [
+     "a",
+     "key"
+    ],
+    "“ geändert."
+   ],
+   "tasksChanged": "Aufgaben geändert.",
    "unretired": [
     "„",
     [
@@ -963,22 +1204,6 @@ export const compiled: Record<string, MessageTree> = {
      "path"
     ],
     "“ war zurückgezogen."
-   ],
-   "retiredRuleChanged": [
-    "Die Regel für „",
-    [
-     "a",
-     "path"
-    ],
-    "“ kann nicht geändert werden."
-   ],
-   "retiredNow": [
-    "„",
-    [
-     "a",
-     "path"
-    ],
-    "“ wird zurückgezogen."
    ],
    "migrationChanged": [
     "Migration „",
@@ -1015,7 +1240,25 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "“ ist nicht mehr in der Config."
+    "“ liegt nicht mehr in migrations/. Die Plattform hat sie schon angewendet."
+   ],
+   "oldNameStillAnswered": [
+    "„",
+    [
+     "a",
+     "path"
+    ],
+    "“ war vor einer Umbenennung der Name von „",
+    [
+     "a",
+     "to"
+    ],
+    "“, und Websites, die davor gebaut wurden, lesen diesen Namen noch. Der Name ist ab ",
+    [
+     "a",
+     "until"
+    ],
+    " wieder frei."
    ],
    "brickRemoved": [
     "Baustein „",
@@ -1072,6 +1315,30 @@ export const compiled: Record<string, MessageTree> = {
     "“: max kann nicht kleiner werden."
    ],
    "maxRaised": "max erhöht.",
+   "repeatsAdded": [
+    "„",
+    [
+     "a",
+     "at"
+    ],
+    "“: `repeats` kann nicht zu einer bestehenden Sammlung hinzukommen: ihre Einträge können sich eine Woche teilen oder keinen Start haben."
+   ],
+   "repeatsStartChanged": [
+    "„",
+    [
+     "a",
+     "at"
+    ],
+    "“: `repeats.start` kann sich nicht ändern: Die Woche jedes Eintrags steht in diesem Feld."
+   ],
+   "repeatsKeepLowered": [
+    "Einträge, deren Woche vor mehr als ",
+    [
+     "a",
+     "keep"
+    ],
+    " Wochen endete, kommen beim nächsten täglichen Lauf in den Papierkorb."
+   ],
    "routeAdded": "Detailseiten neu.",
    "routeAddedLocale": "Adresse für die neue Sprache.",
    "routeChanged": [
@@ -1253,23 +1520,275 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "“: unique entfällt."
    ],
+   "rowAdded": [
+    "Neue Zeile „",
+    [
+     "a",
+     "row"
+    ],
+    "“ in „",
+    [
+     "a",
+     "at"
+    ],
+    "“, gefüllt mit den default-Werten der Spalten."
+   ],
+   "rowWithoutDefault": [
+    "Neue Zeile „",
+    [
+     "a",
+     "row"
+    ],
+    "“ in „",
+    [
+     "a",
+     "at"
+    ],
+    "“: Eine Pflichtspalte hat kein default."
+   ],
+   "rowRemoved": [
+    "„",
+    [
+     "a",
+     "at"
+    ],
+    "“: Zeile „",
+    [
+     "a",
+     "row"
+    ],
+    "“ fehlt."
+   ],
+   "brickRemovedNamed": [
+    "Baustein „",
+    [
+     "a",
+     "key"
+    ],
+    "“ und seine Einträge werden endgültig entfernt (Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“)."
+   ],
+   "renamed": [
+    "„",
+    [
+     "a",
+     "from"
+    ],
+    "“ heißt jetzt „",
+    [
+     "a",
+     "to"
+    ],
+    "“ (Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“)."
+   ],
+   "removed": [
+    "„",
+    [
+     "a",
+     "path"
+    ],
+    "“ und seine Werte werden endgültig entfernt (Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“)."
+   ],
+   "renameUnknown": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ benennt „",
+    [
+     "a",
+     "from"
+    ],
+    "“ um, das es in Produktion nicht gibt."
+   ],
+   "renameSourceKept": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ benennt „",
+    [
+     "a",
+     "from"
+    ],
+    "“ um, aber die Website-Datei hat es noch."
+   ],
+   "renameTargetMissing": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ benennt „",
+    [
+     "a",
+     "from"
+    ],
+    "“ in „",
+    [
+     "a",
+     "to"
+    ],
+    "“ um, das die Website-Datei nicht festlegt."
+   ],
+   "renameIntoExisting": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ benennt „",
+    [
+     "a",
+     "from"
+    ],
+    "“ in „",
+    [
+     "a",
+     "to"
+    ],
+    "“ um, das es in Produktion schon gibt."
+   ],
+   "renameSlug": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“: Das Adressfeld „",
+    [
+     "a",
+     "from"
+    ],
+    "“ kann nicht umbenannt werden."
+   ],
+   "removeKept": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ entfernt „",
+    [
+     "a",
+     "path"
+    ],
+    "“, aber die Website-Datei hat es noch."
+   ],
+   "removeSlug": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“: Das Adressfeld „",
+    [
+     "a",
+     "path"
+    ],
+    "“ kann nicht entfernt werden."
+   ],
+   "removeUnknown": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ entfernt „",
+    [
+     "a",
+     "path"
+    ],
+    "“, das es in Produktion nicht gibt."
+   ],
+   "removeRowOrColumn": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ entfernt „",
+    [
+     "a",
+     "path"
+    ],
+    "“, das zugleich eine Zeile und eine Spalte von „",
+    [
+     "a",
+     "field"
+    ],
+    "“ ist: Es ist nicht klar, was wegfällt."
+   ],
+   "fillTargetMissing": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“ füllt „",
+    [
+     "a",
+     "target"
+    ],
+    "“, das die Website-Datei nicht festlegt."
+   ],
+   "fillSlug": [
+    "Migration „",
+    [
+     "a",
+     "id"
+    ],
+    "“: Das Adressfeld „",
+    [
+     "a",
+     "target"
+    ],
+    "“ bekommt seinen Wert aus einem anderen Feld und kann nicht gefüllt werden."
+   ],
+   "namedTwice": [
+    "„",
+    [
+     "a",
+     "path"
+    ],
+    "“ steht mehr als einmal in den neuen Migrationen (",
+    [
+     "a",
+     "ids"
+    ],
+    ")."
+   ],
    "fix": {
-    "newField": "Neues Feld anlegen, mit einer Migration füllen und das alte Feld unter `retired` eintragen.",
-    "newFieldOnly": "Ein neues Feld anlegen.",
+    "newField": "Neues Feld anlegen und in einer Migrationsdatei füllen; sobald die Seiten es lesen, das alte Feld in einer späteren entfernen.",
     "newSite": "Eine neue Seite anlegen.",
     "moneyFields": "money-Felder mit fester `currency` neu anlegen.",
     "planMigration": "Mit eurer Entwicklerin oder eurem Entwickler eine Migration planen.",
     "keepLocale": "Sprache behalten; Seiten in dieser Sprache können ausgeblendet werden.",
     "keepLocaleOrder": "Reihenfolge der bestehenden Sprachen beibehalten.",
     "keepTimezone": "Zeitzone beibehalten.",
-    "keepRule": "Regel unverändert lassen.",
     "newMigrationId": "Eine Reparatur bekommt eine neue ID.",
     "fillNewFieldsOnly": "Nur neue Felder füllen; für bestehende ein neues Feld anlegen.",
-    "retireBrick": "Baustein unter `retired` eintragen statt ihn zu löschen.",
     "defaultOrOptional": "`default` angeben oder das Feld optional machen.",
     "keepProperty": "Eigenschaft beibehalten.",
     "keepMax": "max beibehalten.",
     "keepRoute": "Route beibehalten.",
+    "newBrick": "Einen neuen Baustein anlegen.",
     "defaultMigrationOrOptional": "`default` angeben, eine Migration schreiben oder das Feld optional machen.",
     "keepDefinition": "Definition unverändert lassen; nur Texte dürfen sich ändern.",
     "keepDefault": "default beibehalten.",
@@ -1277,7 +1796,39 @@ export const compiled: Record<string, MessageTree> = {
     "minOnGrid": "min so senken, dass der Unterschied ein Vielfaches von step ist.",
     "keepOption": "Option behalten; sie kann umbenannt (label) werden.",
     "newList": "Neue Liste anlegen und mit einer Migration füllen.",
-    "factInUse": "Nimm die Angabe zuerst aus diesen Texten oder lass sie in `facts`."
+    "rowDefaults": "Gib jeder Pflichtspalte ein default oder mach sie optional.",
+    "factInUse": "Nimm die Angabe zuerst aus diesen Texten oder lass sie in `facts`.",
+    "roleInUse": "Gib diesen Personen im Studio zuerst eine andere Rolle und nimm diese Einladungen zurück, oder lass die Rolle in `studio.roles`.",
+    "removeOrRename": "Feld behalten, oder es in einer Migrationsdatei unter remove oder rename nennen.",
+    "removeBrick": "Baustein behalten, oder ihn in einer Migrationsdatei unter remove nennen: Seine Einträge gehen endgültig.",
+    "removeRow": [
+     "Zeile behalten, oder ",
+     [
+      "a",
+      "line"
+     ],
+     " in eine Migrationsdatei schreiben: Dann entfernt das Release sie aus allen gespeicherten Einträgen."
+    ],
+    "renameExisting": "Ein Feld umbenennen, das es in Produktion gibt.",
+    "takeOut": "Aus der Website-Datei nehmen, oder aus der Migration.",
+    "otherNameOrWait": [
+     "Gib dem neuen Feld einen anderen Namen oder füge es ab ",
+     [
+      "a",
+      "until"
+     ],
+     " hinzu."
+    ],
+    "defineTarget": "Das neue Feld in der Website-Datei festlegen.",
+    "renameNew": "In einen Namen umbenennen, der in diesem Baustein neu ist.",
+    "keepSlug": "Adressfeld so lassen, wie es ist.",
+    "nameOnce": "Jeden Pfad einmal nennen, in einer Migrationsdatei.",
+    "removeExisting": "Ein Feld, eine Zeile oder eine Spalte entfernen, die es in Produktion gibt.",
+    "rowOrColumn": "Beide behalten, oder das ganze Feld entfernen und mit verschieden benannten Zeilen und Spalten neu anlegen.",
+    "rowsByMigration": "Das Feld als Liste behalten, oder die Werte mit einer Migrationsdatei in ein neues Zeilen-Feld übertragen.",
+    "addRole": "Eine Rolle mit genau diesen Aufgaben in `studio.roles` anlegen und noch einmal veröffentlichen.",
+    "oneRole": "Nur eine Rolle mit diesen Aufgaben in `studio.roles` lassen, oder die Rollen unterscheiden, und noch einmal veröffentlichen.",
+    "publishHeld": "Diese Änderungen im Studio veröffentlichen oder verwerfen, die Anfragen entscheiden und die geplanten Änderungen aufheben (nach der Veröffentlichung neu eintragen), dann noch einmal veröffentlichen."
    },
    "factInUse": [
     "Die Angabe „",
@@ -1309,6 +1860,213 @@ export const compiled: Record<string, MessageTree> = {
      "texts"
     ],
     "."
+   ],
+   "roleInUse": [
+    "Die Rolle „",
+    [
+     "a",
+     "role"
+    ],
+    "“ fehlt in `studio.roles`, ist aber noch ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "einer Person oder Einladung"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " Personen und Einladungen"
+      ]
+     },
+     0
+    ],
+    " zugeteilt."
+   ],
+   "upgradeRowsShape": [
+    "„",
+    [
+     "a",
+     "at"
+    ],
+    "“ wird zu Zeilen (",
+    [
+     "a",
+     "rows"
+    ],
+    "), aber die gespeicherte Liste hat keine Auswahl-Spalte, die jede Zeile einmal nennt."
+   ],
+   "upgradeRowsValue": [
+    "„",
+    [
+     "a",
+     "at"
+    ],
+    "“ wird zu Zeilen (",
+    [
+     "a",
+     "rows"
+    ],
+    "), aber ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "ein Eintrag hat"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " Einträge haben"
+      ]
+     },
+     0
+    ],
+    " nicht genau eine Zeile je Tag."
+   ],
+   "upgradeRoleNone": [
+    [
+     "a",
+     "who"
+    ],
+    ": Keine Rolle in `studio.roles` hat genau die Aufgaben dieser Person (allein: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; mit Ja: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", auch für ihren Assistenten-Schlüssel"
+      ],
+      "other": [
+       ", auch für ihre ",
+       [
+        "#"
+       ],
+       " Assistenten-Schlüssel"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". Keine Aufgabe mehr: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRoleSeveral": [
+    [
+     "a",
+     "who"
+    ],
+    ": Mehrere Rollen in `studio.roles` haben genau die Aufgaben dieser Person (",
+    [
+     "a",
+     "roles"
+    ],
+    "; allein: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; mit Ja: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", auch für ihren Assistenten-Schlüssel"
+      ],
+      "other": [
+       ", auch für ihre ",
+       [
+        "#"
+       ],
+       " Assistenten-Schlüssel"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". Keine Aufgabe mehr: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsHeld": [
+    "„",
+    [
+     "a",
+     "at"
+    ],
+    "“ wird zu Zeilen, aber ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "eine unveröffentlichte Änderung, offene Anfrage oder geplante Änderung hält"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " unveröffentlichte Änderungen, offene Anfragen oder geplante Änderungen halten"
+      ]
+     },
+     0
+    ],
+    " noch die alte Liste."
    ]
   },
   "preview": {
@@ -1427,6 +2185,22 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” has no valid format."
    ],
+   "badLink": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "” has to start with / (a page of this site) or be an address like https://…"
+   ],
+   "iconUnknown": [
+    "“",
+    [
+     "a",
+     "name"
+    ],
+    "” is not an icon. Choose one from the list."
+   ],
    "badSlug": [
     "“",
     [
@@ -1530,6 +2304,22 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "”: “from” is after “to”."
    ],
+   "dateRangeFromMissing": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "”: the “from” day is missing."
+   ],
+   "dateRangeToMissing": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "”: the “to” day is missing."
+   ],
    "timeOrder": [
     "“",
     [
@@ -1557,7 +2347,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "” has an invalid value."
+    "” cannot be “",
+    [
+     "a",
+     "value"
+    ],
+    "”. Allowed: ",
+    [
+     "a",
+     "allowed"
+    ],
+    "."
    ],
    "badChoices": [
     "“",
@@ -1565,7 +2365,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "” has invalid values."
+    "” cannot hold ",
+    [
+     "a",
+     "values"
+    ],
+    ". Allowed: ",
+    [
+     "a",
+     "allowed"
+    ],
+    "."
    ],
    "duplicateValues": [
     "“",
@@ -1667,6 +2477,40 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” appears more than once."
    ],
+   "notRows": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "” needs an object with one row per row key."
+   ],
+   "rowMissing": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "”: the row “",
+    [
+     "a",
+     "row"
+    ],
+    "” is missing."
+   ],
+   "unknownRow": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "”: there is no row “",
+    [
+     "a",
+     "row"
+    ],
+    "”."
+   ],
    "badRowId": [
     "“",
     [
@@ -1736,6 +2580,113 @@ export const compiled: Record<string, MessageTree> = {
      "label"
     ],
     "” is not a valid file."
+   ],
+   "changesList": "“$changes” is a list of changes, each with “from” and “set”.",
+   "changeShape": "A change is an object with “from” and “set”.",
+   "changeDay": [
+    "“",
+    [
+     "a",
+     "value"
+    ],
+    "” is not a day. Write “from” as YYYY-MM-DD, for example 2026-11-01."
+   ],
+   "changeEmpty": "A change needs at least one field in “set”.",
+   "changeKey": [
+    "A change has no “",
+    [
+     "a",
+     "key"
+    ],
+    "”: it has only “from”, “until”, “yearly”, “name” and “set”."
+   ],
+   "changeYearly": "“yearly” takes only true and needs an end (until).",
+   "changeName": "The name of a change has 1 to 60 characters and needs an end (until).",
+   "changeNameControl": "The name contains characters that are not allowed (control characters).",
+   "changeNameMain": "Names per language need a name in the main language, and only languages of the site.",
+   "changeYearlyLong": [
+    "A change that comes back every year lasts less than a year: “until” (",
+    [
+     "a",
+     "until"
+    ],
+    ") is too far after “from” (",
+    [
+     "a",
+     "from"
+    ],
+    ")."
+   ],
+   "changeYearlyLeapDay": "29 February does not exist every year: a change that comes back every year needs more days, or no “yearly”.",
+   "changeTwice": [
+    "Two changes have the day ",
+    [
+     "a",
+     "day"
+    ],
+    ". Write them as one change."
+   ],
+   "changeUntilDay": [
+    "“",
+    [
+     "a",
+     "value"
+    ],
+    "” is not a day. Write “until” as YYYY-MM-DD, for example 2026-12-31."
+   ],
+   "changeUntilBefore": [
+    "The end of a change (",
+    [
+     "a",
+     "until"
+    ],
+    ") is before its start (",
+    [
+     "a",
+     "from"
+    ],
+    ")."
+   ],
+   "changeSameStart": [
+    "Two changes with an end start on ",
+    [
+     "a",
+     "day"
+    ],
+    " and both set “",
+    [
+     "a",
+     "label"
+    ],
+    "”. Give one of them another start, or write them as one."
+   ],
+   "changeFixed": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "” cannot start on a day: it decides when or where the entry shows."
+   ],
+   "changeTranslated": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "” has text per language. A change from a day is not possible for such a field yet."
+   ],
+   "changeValue": [
+    "Change from ",
+    [
+     "a",
+     "day"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
    ]
   },
   "file": {
@@ -1822,6 +2773,39 @@ export const compiled: Record<string, MessageTree> = {
      "text"
     ],
     "” is neither a link nor an image: a “]” or the address in round brackets is missing. Square brackets as text: \\[ and \\]."
+   ],
+   "inNote": [
+    "Footnote ",
+    [
+     "a",
+     "number"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
+   ],
+   "factUnknown": [
+    "There is no fact “",
+    [
+     "a",
+     "fact"
+    ],
+    "”. This site has: ",
+    [
+     "a",
+     "facts"
+    ],
+    ". They are set under facts in ginko.config.ts."
+   ],
+   "noFacts": [
+    "There is no fact “",
+    [
+     "a",
+     "fact"
+    ],
+    "”: this site has no facts. Add it under facts in ginko.config.ts."
    ]
   },
   "component": {
@@ -2261,16 +3245,31 @@ export const compiled: Record<string, MessageTree> = {
     " changed."
    ],
    "pagesChanged": "Static pages changed.",
-   "agentsChanged": "Review for AI changes changed.",
-   "tasksChanged": "Tasks changed.",
-   "retiredBack": [
-    "“",
+   "roleAdded": [
+    "Role “",
     [
      "a",
-     "path"
+     "key"
     ],
-    "” was retired and cannot come back."
+    "” added."
    ],
+   "roleRemoved": [
+    "Role “",
+    [
+     "a",
+     "key"
+    ],
+    "” removed."
+   ],
+   "roleChanged": [
+    "Role “",
+    [
+     "a",
+     "key"
+    ],
+    "” changed."
+   ],
+   "tasksChanged": "Tasks changed.",
    "unretired": [
     "“",
     [
@@ -2278,22 +3277,6 @@ export const compiled: Record<string, MessageTree> = {
      "path"
     ],
     "” was retired."
-   ],
-   "retiredRuleChanged": [
-    "The rule for “",
-    [
-     "a",
-     "path"
-    ],
-    "” cannot be changed."
-   ],
-   "retiredNow": [
-    "“",
-    [
-     "a",
-     "path"
-    ],
-    "” is being retired."
    ],
    "migrationChanged": [
     "Migration “",
@@ -2330,7 +3313,25 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "” is no longer in the config."
+    "” is no longer in migrations/. The platform has already applied it."
+   ],
+   "oldNameStillAnswered": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” was the name of “",
+    [
+     "a",
+     "to"
+    ],
+    "” before a rename, and websites built before it still read that name. The name is free again on ",
+    [
+     "a",
+     "until"
+    ],
+    "."
    ],
    "brickRemoved": [
     "Brick “",
@@ -2387,6 +3388,30 @@ export const compiled: Record<string, MessageTree> = {
     "”: max cannot be lowered."
    ],
    "maxRaised": "max raised.",
+   "repeatsAdded": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: `repeats` cannot be added to a collection that exists: its entries may share a week or have no start."
+   ],
+   "repeatsStartChanged": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: `repeats.start` cannot change: every entry's week is stored in that field."
+   ],
+   "repeatsKeepLowered": [
+    "Entries whose week ended more than ",
+    [
+     "a",
+     "keep"
+    ],
+    " weeks ago go to the trash at the next daily run."
+   ],
    "routeAdded": "New detail pages.",
    "routeAddedLocale": "Address for the new language.",
    "routeChanged": [
@@ -2568,23 +3593,275 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "”: unique removed."
    ],
+   "rowAdded": [
+    "New row “",
+    [
+     "a",
+     "row"
+    ],
+    "” in “",
+    [
+     "a",
+     "at"
+    ],
+    "”, filled with the defaults of the columns."
+   ],
+   "rowWithoutDefault": [
+    "New row “",
+    [
+     "a",
+     "row"
+    ],
+    "” in “",
+    [
+     "a",
+     "at"
+    ],
+    "”: a required column has no default."
+   ],
+   "rowRemoved": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: row “",
+    [
+     "a",
+     "row"
+    ],
+    "” is missing."
+   ],
+   "brickRemovedNamed": [
+    "Brick “",
+    [
+     "a",
+     "key"
+    ],
+    "” and its entries are removed for good (migration “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "renamed": [
+    "“",
+    [
+     "a",
+     "from"
+    ],
+    "” becomes “",
+    [
+     "a",
+     "to"
+    ],
+    "” (migration “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "removed": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” and its values are removed for good (migration “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "renameUnknown": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” renames “",
+    [
+     "a",
+     "from"
+    ],
+    "”, which production does not have."
+   ],
+   "renameSourceKept": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” renames “",
+    [
+     "a",
+     "from"
+    ],
+    "”, but the site file still has it."
+   ],
+   "renameTargetMissing": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” renames “",
+    [
+     "a",
+     "from"
+    ],
+    "” to “",
+    [
+     "a",
+     "to"
+    ],
+    "”, which the site file does not define."
+   ],
+   "renameIntoExisting": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” renames “",
+    [
+     "a",
+     "from"
+    ],
+    "” to “",
+    [
+     "a",
+     "to"
+    ],
+    "”, which production already has."
+   ],
+   "renameSlug": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "”: the address field “",
+    [
+     "a",
+     "from"
+    ],
+    "” cannot be renamed."
+   ],
+   "removeKept": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” removes “",
+    [
+     "a",
+     "path"
+    ],
+    "”, but the site file still has it."
+   ],
+   "removeSlug": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "”: the address field “",
+    [
+     "a",
+     "path"
+    ],
+    "” cannot be removed."
+   ],
+   "removeUnknown": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” removes “",
+    [
+     "a",
+     "path"
+    ],
+    "”, which production does not have."
+   ],
+   "removeRowOrColumn": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” removes “",
+    [
+     "a",
+     "path"
+    ],
+    "”, which is both a row and a column of “",
+    [
+     "a",
+     "field"
+    ],
+    "”: it is not clear which one goes."
+   ],
+   "fillTargetMissing": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "” fills “",
+    [
+     "a",
+     "target"
+    ],
+    "”, which the site file does not define."
+   ],
+   "fillSlug": [
+    "Migration “",
+    [
+     "a",
+     "id"
+    ],
+    "”: the address field “",
+    [
+     "a",
+     "target"
+    ],
+    "” gets its value from another field and cannot be filled."
+   ],
+   "namedTwice": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” is named more than once by the new migrations (",
+    [
+     "a",
+     "ids"
+    ],
+    ")."
+   ],
    "fix": {
-    "newField": "Add a new field, fill it with a migration and list the old field under `retired`.",
-    "newFieldOnly": "Add a new field.",
+    "newField": "Add a new field and fill it in a migration file; once the pages read it, remove the old field in a later one.",
     "newSite": "Create a new site.",
     "moneyFields": "Add new money fields with a fixed `currency`.",
     "planMigration": "Plan a migration with your developer.",
     "keepLocale": "Keep the language; pages in it can be hidden.",
     "keepLocaleOrder": "Keep the order of the existing languages.",
     "keepTimezone": "Keep the time zone.",
-    "keepRule": "Leave the rule as it is.",
     "newMigrationId": "A repair gets a new ID.",
     "fillNewFieldsOnly": "Fill only new fields; for an existing one, add a new field.",
-    "retireBrick": "List the brick under `retired` instead of deleting it.",
     "defaultOrOptional": "Set a `default` or make the field optional.",
     "keepProperty": "Keep the property.",
     "keepMax": "Keep max.",
     "keepRoute": "Keep the route.",
+    "newBrick": "Make a new brick.",
     "defaultMigrationOrOptional": "Set a `default`, write a migration or make the field optional.",
     "keepDefinition": "Leave the definition as it is; only texts may change.",
     "keepDefault": "Keep the default.",
@@ -2592,7 +3869,39 @@ export const compiled: Record<string, MessageTree> = {
     "minOnGrid": "Lower min so that the difference is a multiple of step.",
     "keepOption": "Keep the option; it can be renamed (label).",
     "newList": "Add a new list and fill it with a migration.",
-    "factInUse": "Take the fact out of these texts first, or keep it in `facts`."
+    "rowDefaults": "Give every required column a default, or make it optional.",
+    "factInUse": "Take the fact out of these texts first, or keep it in `facts`.",
+    "roleInUse": "First give these people another role in the Studio and take back these invitations, or keep the role in `studio.roles`.",
+    "removeOrRename": "Keep the field, or name it under remove or rename in a migration file.",
+    "removeBrick": "Keep the brick, or name it under remove in a migration file: its entries go for good.",
+    "removeRow": [
+     "Keep the row, or write ",
+     [
+      "a",
+      "line"
+     ],
+     " in a migration file: the release then removes it from every stored entry."
+    ],
+    "renameExisting": "Rename a field that production has.",
+    "takeOut": "Take it out of the site file, or out of the migration.",
+    "otherNameOrWait": [
+     "Give the new field another name, or add it on ",
+     [
+      "a",
+      "until"
+     ],
+     " or later."
+    ],
+    "defineTarget": "Define the new field in the site file.",
+    "renameNew": "Rename into a key that is new in this brick.",
+    "keepSlug": "Keep the address field as it is.",
+    "nameOnce": "Name each path once, in one migration file.",
+    "removeExisting": "Remove a field, a row or a column that production has.",
+    "rowOrColumn": "Keep both, or remove the whole field and add it again with rows and columns of different names.",
+    "rowsByMigration": "Keep the field a list, or move its values to a new rows field with a migration file.",
+    "addRole": "Add a role with exactly these tasks to `studio.roles` and release again.",
+    "oneRole": "Keep one role with these tasks in `studio.roles`, or make the roles differ, and release again.",
+    "publishHeld": "Publish or discard these changes in the Studio, decide the requests, and take back the planned changes (enter them again after the release), then release again."
    },
    "factInUse": [
     "The fact “",
@@ -2624,6 +3933,213 @@ export const compiled: Record<string, MessageTree> = {
      "texts"
     ],
     "."
+   ],
+   "roleInUse": [
+    "The role “",
+    [
+     "a",
+     "role"
+    ],
+    "” is missing from `studio.roles` but is still given to ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "one person or invitation"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " people and invitations"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsShape": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "” becomes rows (",
+    [
+     "a",
+     "rows"
+    ],
+    "), but the stored list has no choice column that names each row once."
+   ],
+   "upgradeRowsValue": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "” becomes rows (",
+    [
+     "a",
+     "rows"
+    ],
+    "), but ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "one entry does"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " entries do"
+      ]
+     },
+     0
+    ],
+    " not hold exactly one row per day."
+   ],
+   "upgradeRoleNone": [
+    [
+     "a",
+     "who"
+    ],
+    ": no role in `studio.roles` has exactly this person’s tasks (alone: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; with a yes: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", also for their assistant key"
+      ],
+      "other": [
+       ", also for their ",
+       [
+        "#"
+       ],
+       " assistant keys"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". No longer a task: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRoleSeveral": [
+    [
+     "a",
+     "who"
+    ],
+    ": several roles in `studio.roles` have exactly this person’s tasks (",
+    [
+     "a",
+     "roles"
+    ],
+    "; alone: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; with a yes: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", also for their assistant key"
+      ],
+      "other": [
+       ", also for their ",
+       [
+        "#"
+       ],
+       " assistant keys"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". No longer a task: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsHeld": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "” becomes rows, but ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "an unpublished change, open request or planned change still holds"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " unpublished changes, open requests or planned changes still hold"
+      ]
+     },
+     0
+    ],
+    " the old list."
    ]
   },
   "preview": {
@@ -2742,6 +4258,22 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” no tiene un formato válido."
    ],
+   "badLink": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "” tiene que empezar con / (una página de este sitio) o ser una dirección como https://…"
+   ],
+   "iconUnknown": [
+    "“",
+    [
+     "a",
+     "name"
+    ],
+    "” no es un icono. Elige uno de la lista."
+   ],
    "badSlug": [
     "“",
     [
@@ -2845,6 +4377,22 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "”: “desde” es posterior a “hasta”."
    ],
+   "dateRangeFromMissing": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "”: falta el día “desde”."
+   ],
+   "dateRangeToMissing": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "”: falta el día “hasta”."
+   ],
    "timeOrder": [
     "“",
     [
@@ -2872,7 +4420,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "” tiene un valor no válido."
+    "” no puede ser “",
+    [
+     "a",
+     "value"
+    ],
+    "”. Permitidos: ",
+    [
+     "a",
+     "allowed"
+    ],
+    "."
    ],
    "badChoices": [
     "“",
@@ -2880,7 +4438,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "” tiene valores no válidos."
+    "” no puede contener ",
+    [
+     "a",
+     "values"
+    ],
+    ". Permitidos: ",
+    [
+     "a",
+     "allowed"
+    ],
+    "."
    ],
    "duplicateValues": [
     "“",
@@ -2982,6 +4550,40 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” aparece más de una vez."
    ],
+   "notRows": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "” necesita un objeto con una fila por clave de fila."
+   ],
+   "rowMissing": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "”: falta la fila “",
+    [
+     "a",
+     "row"
+    ],
+    "”."
+   ],
+   "unknownRow": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "”: no existe la fila “",
+    [
+     "a",
+     "row"
+    ],
+    "”."
+   ],
    "badRowId": [
     "“",
     [
@@ -3051,6 +4653,113 @@ export const compiled: Record<string, MessageTree> = {
      "label"
     ],
     "” no es un archivo válido."
+   ],
+   "changesList": "«$changes» es una lista de cambios, cada uno con «from» y «set».",
+   "changeShape": "Un cambio es un objeto con «from» y «set».",
+   "changeDay": [
+    "«",
+    [
+     "a",
+     "value"
+    ],
+    "» no es un día. Escribe «from» como AAAA-MM-DD, por ejemplo 2026-11-01."
+   ],
+   "changeEmpty": "Un cambio necesita al menos un campo en «set».",
+   "changeKey": [
+    "Un cambio no tiene «",
+    [
+     "a",
+     "key"
+    ],
+    "»: solo tiene «from», «until», «yearly», «name» y «set»."
+   ],
+   "changeYearly": "«yearly» solo admite true y necesita un final (until).",
+   "changeName": "El nombre de un cambio tiene de 1 a 60 caracteres y necesita un final (until).",
+   "changeNameControl": "El nombre contiene caracteres que no están permitidos (caracteres de control).",
+   "changeNameMain": "Los nombres por idioma necesitan un nombre en el idioma principal y solo idiomas del sitio.",
+   "changeYearlyLong": [
+    "Un cambio que vuelve cada año dura menos de un año: «until» (",
+    [
+     "a",
+     "until"
+    ],
+    ") está demasiado lejos de «from» (",
+    [
+     "a",
+     "from"
+    ],
+    ")."
+   ],
+   "changeYearlyLeapDay": "El 29 de febrero no existe todos los años: un cambio que vuelve cada año necesita más días, o quitar «yearly».",
+   "changeTwice": [
+    "Dos cambios tienen el día ",
+    [
+     "a",
+     "day"
+    ],
+    ". Escríbelos como un solo cambio."
+   ],
+   "changeUntilDay": [
+    "«",
+    [
+     "a",
+     "value"
+    ],
+    "» no es un día. Escribe «until» como AAAA-MM-DD, por ejemplo 2026-12-31."
+   ],
+   "changeUntilBefore": [
+    "El final de un cambio (",
+    [
+     "a",
+     "until"
+    ],
+    ") es anterior a su inicio (",
+    [
+     "a",
+     "from"
+    ],
+    ")."
+   ],
+   "changeSameStart": [
+    "Dos cambios con final empiezan el ",
+    [
+     "a",
+     "day"
+    ],
+    " y los dos fijan «",
+    [
+     "a",
+     "label"
+    ],
+    "». Da a uno otro inicio o escríbelos como uno solo."
+   ],
+   "changeFixed": [
+    "«",
+    [
+     "a",
+     "label"
+    ],
+    "» no puede empezar un día concreto: decide cuándo o dónde aparece la entrada."
+   ],
+   "changeTranslated": [
+    "«",
+    [
+     "a",
+     "label"
+    ],
+    "» tiene texto por idioma. Un cambio desde un día todavía no es posible para un campo así."
+   ],
+   "changeValue": [
+    "Cambio desde el ",
+    [
+     "a",
+     "day"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
    ]
   },
   "file": {
@@ -3137,6 +4846,39 @@ export const compiled: Record<string, MessageTree> = {
      "text"
     ],
     "” no es ni un enlace ni una imagen: falta “]” o la dirección entre paréntesis. Corchetes como texto: \\[ y \\]."
+   ],
+   "inNote": [
+    "Nota ",
+    [
+     "a",
+     "number"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
+   ],
+   "factUnknown": [
+    "No existe el dato «",
+    [
+     "a",
+     "fact"
+    ],
+    "». Este sitio tiene: ",
+    [
+     "a",
+     "facts"
+    ],
+    ". Se definen en facts en ginko.config.ts."
+   ],
+   "noFacts": [
+    "No existe el dato «",
+    [
+     "a",
+     "fact"
+    ],
+    "»: este sitio no tiene datos. Añádelo en facts en ginko.config.ts."
    ]
   },
   "component": {
@@ -3578,16 +5320,31 @@ export const compiled: Record<string, MessageTree> = {
     " ha cambiado."
    ],
    "pagesChanged": "Las páginas estáticas han cambiado.",
-   "agentsChanged": "Ha cambiado la revisión de los cambios de IA.",
-   "tasksChanged": "Las tareas han cambiado.",
-   "retiredBack": [
-    "“",
+   "roleAdded": [
+    "Rol «",
     [
      "a",
-     "path"
+     "key"
     ],
-    "” se retiró y no puede volver."
+    "» añadido."
    ],
+   "roleRemoved": [
+    "Rol «",
+    [
+     "a",
+     "key"
+    ],
+    "» eliminado."
+   ],
+   "roleChanged": [
+    "Rol «",
+    [
+     "a",
+     "key"
+    ],
+    "» cambiado."
+   ],
+   "tasksChanged": "Las tareas han cambiado.",
    "unretired": [
     "“",
     [
@@ -3595,22 +5352,6 @@ export const compiled: Record<string, MessageTree> = {
      "path"
     ],
     "” se retiró."
-   ],
-   "retiredRuleChanged": [
-    "La regla de “",
-    [
-     "a",
-     "path"
-    ],
-    "” no se puede cambiar."
-   ],
-   "retiredNow": [
-    "“",
-    [
-     "a",
-     "path"
-    ],
-    "” se está retirando."
    ],
    "migrationChanged": [
     "La migración “",
@@ -3647,7 +5388,25 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "” ya no está en la configuración."
+    "” ya no está en migrations/. La plataforma ya la aplicó."
+   ],
+   "oldNameStillAnswered": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” era el nombre de “",
+    [
+     "a",
+     "to"
+    ],
+    "” antes de un cambio de nombre, y los sitios web construidos antes todavía leen ese nombre. El nombre vuelve a estar libre el ",
+    [
+     "a",
+     "until"
+    ],
+    "."
    ],
    "brickRemoved": [
     "Falta el bloque “",
@@ -3704,6 +5463,30 @@ export const compiled: Record<string, MessageTree> = {
     "”: max no se puede reducir."
    ],
    "maxRaised": "max aumentado.",
+   "repeatsAdded": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: no se puede añadir `repeats` a una colección que ya existe: sus entradas pueden compartir una semana o no tener inicio."
+   ],
+   "repeatsStartChanged": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: `repeats.start` no puede cambiar: la semana de cada entrada se guarda en ese campo."
+   ],
+   "repeatsKeepLowered": [
+    "Las entradas cuya semana terminó hace más de ",
+    [
+     "a",
+     "keep"
+    ],
+    " semanas van a la papelera en la próxima ejecución diaria."
+   ],
    "routeAdded": "Páginas de detalle nuevas.",
    "routeAddedLocale": "Dirección para el idioma nuevo.",
    "routeChanged": [
@@ -3885,23 +5668,275 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "”: unique eliminado."
    ],
+   "rowAdded": [
+    "Fila nueva “",
+    [
+     "a",
+     "row"
+    ],
+    "” en “",
+    [
+     "a",
+     "at"
+    ],
+    "”, rellenada con los valores predeterminados de las columnas."
+   ],
+   "rowWithoutDefault": [
+    "Fila nueva “",
+    [
+     "a",
+     "row"
+    ],
+    "” en “",
+    [
+     "a",
+     "at"
+    ],
+    "”: una columna obligatoria no tiene valor predeterminado."
+   ],
+   "rowRemoved": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: falta la fila “",
+    [
+     "a",
+     "row"
+    ],
+    "”."
+   ],
+   "brickRemovedNamed": [
+    "El bloque “",
+    [
+     "a",
+     "key"
+    ],
+    "” y sus entradas se eliminan para siempre (migración “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "renamed": [
+    "“",
+    [
+     "a",
+     "from"
+    ],
+    "” pasa a llamarse “",
+    [
+     "a",
+     "to"
+    ],
+    "” (migración “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "removed": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” y sus valores se eliminan para siempre (migración “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "renameUnknown": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” renombra “",
+    [
+     "a",
+     "from"
+    ],
+    "”, que no existe en producción."
+   ],
+   "renameSourceKept": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” renombra “",
+    [
+     "a",
+     "from"
+    ],
+    "”, pero el archivo del sitio aún lo tiene."
+   ],
+   "renameTargetMissing": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” renombra “",
+    [
+     "a",
+     "from"
+    ],
+    "” a “",
+    [
+     "a",
+     "to"
+    ],
+    "”, que el archivo del sitio no define."
+   ],
+   "renameIntoExisting": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” renombra “",
+    [
+     "a",
+     "from"
+    ],
+    "” a “",
+    [
+     "a",
+     "to"
+    ],
+    "”, que ya existe en producción."
+   ],
+   "renameSlug": [
+    "Migración “",
+    [
+     "a",
+     "id"
+    ],
+    "”: el campo de dirección “",
+    [
+     "a",
+     "from"
+    ],
+    "” no se puede renombrar."
+   ],
+   "removeKept": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” elimina “",
+    [
+     "a",
+     "path"
+    ],
+    "”, pero el archivo del sitio aún lo tiene."
+   ],
+   "removeSlug": [
+    "Migración “",
+    [
+     "a",
+     "id"
+    ],
+    "”: el campo de dirección “",
+    [
+     "a",
+     "path"
+    ],
+    "” no se puede eliminar."
+   ],
+   "removeUnknown": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” elimina “",
+    [
+     "a",
+     "path"
+    ],
+    "”, que no existe en producción."
+   ],
+   "removeRowOrColumn": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” elimina “",
+    [
+     "a",
+     "path"
+    ],
+    "”, que es a la vez una fila y una columna de “",
+    [
+     "a",
+     "field"
+    ],
+    "”: no está claro cuál se elimina."
+   ],
+   "fillTargetMissing": [
+    "La migración “",
+    [
+     "a",
+     "id"
+    ],
+    "” rellena “",
+    [
+     "a",
+     "target"
+    ],
+    "”, que el archivo del sitio no define."
+   ],
+   "fillSlug": [
+    "Migración “",
+    [
+     "a",
+     "id"
+    ],
+    "”: el campo de dirección “",
+    [
+     "a",
+     "target"
+    ],
+    "” toma su valor de otro campo y no se puede rellenar."
+   ],
+   "namedTwice": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” aparece más de una vez en las migraciones nuevas (",
+    [
+     "a",
+     "ids"
+    ],
+    ")."
+   ],
    "fix": {
-    "newField": "Añade un campo nuevo, rellénalo con una migración y lista el campo anterior en `retired`.",
-    "newFieldOnly": "Añade un campo nuevo.",
+    "newField": "Añade un campo nuevo y rellénalo en un archivo de migración; cuando las páginas lo lean, elimina el campo anterior en otro posterior.",
     "newSite": "Crea un sitio nuevo.",
     "moneyFields": "Añade campos de dinero nuevos con una `currency` fija.",
     "planMigration": "Planifica una migración con tu equipo de desarrollo.",
     "keepLocale": "Conserva el idioma; las páginas en ese idioma se pueden ocultar.",
     "keepLocaleOrder": "Conserva el orden de los idiomas existentes.",
     "keepTimezone": "Conserva la zona horaria.",
-    "keepRule": "Deja la regla como está.",
     "newMigrationId": "Una reparación recibe un ID nuevo.",
     "fillNewFieldsOnly": "Rellena solo campos nuevos; para uno existente, añade un campo nuevo.",
-    "retireBrick": "Lista el bloque en `retired` en lugar de eliminarlo.",
     "defaultOrOptional": "Define un valor `default` o haz el campo opcional.",
     "keepProperty": "Conserva la propiedad.",
     "keepMax": "Conserva max.",
     "keepRoute": "Conserva la dirección (route).",
+    "newBrick": "Crea un bloque nuevo.",
     "defaultMigrationOrOptional": "Define un valor `default`, escribe una migración o haz el campo opcional.",
     "keepDefinition": "Deja la definición como está; solo pueden cambiar los textos.",
     "keepDefault": "Conserva el valor predeterminado.",
@@ -3909,7 +5944,39 @@ export const compiled: Record<string, MessageTree> = {
     "minOnGrid": "Reduce min para que la diferencia sea un múltiplo de step.",
     "keepOption": "Conserva la opción; se puede renombrar (label).",
     "newList": "Añade una lista nueva y rellénala con una migración.",
-    "factInUse": "Quita primero el dato de esos textos o déjalo en `facts`."
+    "rowDefaults": "Da a cada columna obligatoria un valor predeterminado o hazla opcional.",
+    "factInUse": "Quita primero el dato de esos textos o déjalo en `facts`.",
+    "roleInUse": "Primero da a esas personas otro rol en el Studio y retira esas invitaciones, o deja el rol en `studio.roles`.",
+    "removeOrRename": "Conserva el campo, o nómbralo en remove o rename en un archivo de migración.",
+    "removeBrick": "Conserva el bloque, o nómbralo en remove en un archivo de migración: sus entradas se eliminan para siempre.",
+    "removeRow": [
+     "Conserva la fila, o escribe ",
+     [
+      "a",
+      "line"
+     ],
+     " en un archivo de migración: la publicación la quita entonces de todas las entradas guardadas."
+    ],
+    "renameExisting": "Renombra un campo que existe en producción.",
+    "takeOut": "Quítalo del archivo del sitio, o de la migración.",
+    "otherNameOrWait": [
+     "Da otro nombre al campo nuevo o añádelo el ",
+     [
+      "a",
+      "until"
+     ],
+     " o después."
+    ],
+    "defineTarget": "Define el campo nuevo en el archivo del sitio.",
+    "renameNew": "Renombra a una clave nueva en este bloque.",
+    "keepSlug": "Deja el campo de dirección como está.",
+    "nameOnce": "Nombra cada ruta una sola vez, en un archivo de migración.",
+    "removeExisting": "Elimina un campo, una fila o una columna que existe en producción.",
+    "rowOrColumn": "Conserva ambas, o elimina el campo entero y vuelve a crearlo con filas y columnas de nombres distintos.",
+    "rowsByMigration": "Deja el campo como lista, o pasa sus valores a un nuevo campo de filas con un archivo de migración.",
+    "addRole": "Añade a `studio.roles` un rol con exactamente estas tareas y publica de nuevo.",
+    "oneRole": "Deja en `studio.roles` un solo rol con estas tareas, o haz que los roles se distingan, y publica de nuevo.",
+    "publishHeld": "Publica o descarta esos cambios en el Studio, decide las solicitudes y retira los cambios planificados (vuelve a introducirlos después de publicar), luego publica de nuevo."
    },
    "factInUse": [
     "El dato «",
@@ -3941,6 +6008,213 @@ export const compiled: Record<string, MessageTree> = {
      "texts"
     ],
     "."
+   ],
+   "roleInUse": [
+    "El rol «",
+    [
+     "a",
+     "role"
+    ],
+    "» falta en `studio.roles`, pero aún está asignado a ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "una persona o invitación"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " personas e invitaciones"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsShape": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» pasa a filas (",
+    [
+     "a",
+     "rows"
+    ],
+    "), pero la lista guardada no tiene una columna de opción que nombre cada fila una vez."
+   ],
+   "upgradeRowsValue": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» pasa a filas (",
+    [
+     "a",
+     "rows"
+    ],
+    "), pero ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "una entrada no tiene"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " entradas no tienen"
+      ]
+     },
+     0
+    ],
+    " exactamente una fila por día."
+   ],
+   "upgradeRoleNone": [
+    [
+     "a",
+     "who"
+    ],
+    ": ningún rol de `studio.roles` tiene exactamente las tareas de esta persona (sola: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; con un sí: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", también para su clave de asistente"
+      ],
+      "other": [
+       ", también para sus ",
+       [
+        "#"
+       ],
+       " claves de asistente"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". Ya no es una tarea: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRoleSeveral": [
+    [
+     "a",
+     "who"
+    ],
+    ": varios roles de `studio.roles` tienen exactamente las tareas de esta persona (",
+    [
+     "a",
+     "roles"
+    ],
+    "; sola: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; con un sí: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", también para su clave de asistente"
+      ],
+      "other": [
+       ", también para sus ",
+       [
+        "#"
+       ],
+       " claves de asistente"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". Ya no es una tarea: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsHeld": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» pasa a filas, pero ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "un cambio sin publicar, una solicitud abierta o un cambio planificado aún tiene"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " cambios sin publicar, solicitudes abiertas o cambios planificados aún tienen"
+      ]
+     },
+     0
+    ],
+    " la lista antigua."
    ]
   },
   "preview": {
@@ -4059,6 +6333,22 @@ export const compiled: Record<string, MessageTree> = {
     ],
     " » n’a pas un format valide."
    ],
+   "badLink": [
+    "« ",
+    [
+     "a",
+     "label"
+    ],
+    " » doit commencer par / (une page de ce site) ou être une adresse comme https://…"
+   ],
+   "iconUnknown": [
+    "« ",
+    [
+     "a",
+     "name"
+    ],
+    " » n’est pas une icône. Choisissez-en une dans la liste."
+   ],
    "badSlug": [
     "« ",
     [
@@ -4162,6 +6452,22 @@ export const compiled: Record<string, MessageTree> = {
     ],
     " » : « du » est après « au »."
    ],
+   "dateRangeFromMissing": [
+    "« ",
+    [
+     "a",
+     "label"
+    ],
+    " » : le jour « du » manque."
+   ],
+   "dateRangeToMissing": [
+    "« ",
+    [
+     "a",
+     "label"
+    ],
+    " » : le jour « au » manque."
+   ],
    "timeOrder": [
     "« ",
     [
@@ -4184,20 +6490,40 @@ export const compiled: Record<string, MessageTree> = {
     " » doit être le premier jour d’une semaine."
    ],
    "badChoice": [
-    "« ",
+    "« ",
     [
      "a",
      "label"
     ],
-    " » a une valeur non valide."
+    " » ne peut pas être « ",
+    [
+     "a",
+     "value"
+    ],
+    " ». Valeurs autorisées : ",
+    [
+     "a",
+     "allowed"
+    ],
+    "."
    ],
    "badChoices": [
-    "« ",
+    "« ",
     [
      "a",
      "label"
     ],
-    " » a des valeurs non valides."
+    " » ne peut pas contenir ",
+    [
+     "a",
+     "values"
+    ],
+    ". Valeurs autorisées : ",
+    [
+     "a",
+     "allowed"
+    ],
+    "."
    ],
    "duplicateValues": [
     "« ",
@@ -4299,6 +6625,40 @@ export const compiled: Record<string, MessageTree> = {
     ],
     " » apparaît plusieurs fois."
    ],
+   "notRows": [
+    "« ",
+    [
+     "a",
+     "label"
+    ],
+    " » exige un objet avec une ligne par clé de ligne."
+   ],
+   "rowMissing": [
+    "« ",
+    [
+     "a",
+     "label"
+    ],
+    " » : la ligne « ",
+    [
+     "a",
+     "row"
+    ],
+    " » est manquante."
+   ],
+   "unknownRow": [
+    "« ",
+    [
+     "a",
+     "label"
+    ],
+    " » : il n’existe pas de ligne « ",
+    [
+     "a",
+     "row"
+    ],
+    " »."
+   ],
    "badRowId": [
     "« ",
     [
@@ -4368,6 +6728,113 @@ export const compiled: Record<string, MessageTree> = {
      "label"
     ],
     " » n’est pas un fichier valide."
+   ],
+   "changesList": "« $changes » est une liste de modifications, chacune avec « from » et « set ».",
+   "changeShape": "Une modification est un objet avec « from » et « set ».",
+   "changeDay": [
+    "« ",
+    [
+     "a",
+     "value"
+    ],
+    " » n’est pas un jour. Écris « from » sous la forme AAAA-MM-JJ, par exemple 2026-11-01."
+   ],
+   "changeEmpty": "Une modification a besoin d’au moins un champ dans « set ».",
+   "changeKey": [
+    "Une modification n’a pas de « ",
+    [
+     "a",
+     "key"
+    ],
+    " » : elle n’a que « from », « until », « yearly », « name » et « set »."
+   ],
+   "changeYearly": "« yearly » ne prend que true et a besoin d’une fin (until).",
+   "changeName": "Le nom d’une modification a de 1 à 60 caractères et a besoin d’une fin (until).",
+   "changeNameControl": "Le nom contient des caractères qui ne sont pas autorisés (caractères de contrôle).",
+   "changeNameMain": "Les noms par langue ont besoin d’un nom dans la langue principale, et seulement de langues du site.",
+   "changeYearlyLong": [
+    "Une modification qui revient chaque année dure moins d’un an : « until » (",
+    [
+     "a",
+     "until"
+    ],
+    ") est trop loin après « from » (",
+    [
+     "a",
+     "from"
+    ],
+    ")."
+   ],
+   "changeYearlyLeapDay": "Le 29 février n’existe pas chaque année : une modification qui revient chaque année a besoin d’autres jours, ou pas de « yearly ».",
+   "changeTwice": [
+    "Deux modifications ont le jour ",
+    [
+     "a",
+     "day"
+    ],
+    ". Écris-les comme une seule modification."
+   ],
+   "changeUntilDay": [
+    "« ",
+    [
+     "a",
+     "value"
+    ],
+    " » n’est pas un jour. Écris « until » sous la forme AAAA-MM-JJ, par exemple 2026-12-31."
+   ],
+   "changeUntilBefore": [
+    "La fin d’une modification (",
+    [
+     "a",
+     "until"
+    ],
+    ") est avant son début (",
+    [
+     "a",
+     "from"
+    ],
+    ")."
+   ],
+   "changeSameStart": [
+    "Deux modifications avec une fin commencent le ",
+    [
+     "a",
+     "day"
+    ],
+    " et fixent toutes deux « ",
+    [
+     "a",
+     "label"
+    ],
+    " ». Donne à l’une un autre début, ou écris-les comme une seule."
+   ],
+   "changeFixed": [
+    "« ",
+    [
+     "a",
+     "label"
+    ],
+    " » ne peut pas commencer à un jour donné : ce champ décide quand ou où l’entrée apparaît."
+   ],
+   "changeTranslated": [
+    "« ",
+    [
+     "a",
+     "label"
+    ],
+    " » a un texte par langue. Une modification à partir d’un jour n’est pas encore possible pour un tel champ."
+   ],
+   "changeValue": [
+    "Modification à partir du ",
+    [
+     "a",
+     "day"
+    ],
+    " : ",
+    [
+     "a",
+     "problem"
+    ]
    ]
   },
   "file": {
@@ -4454,6 +6921,39 @@ export const compiled: Record<string, MessageTree> = {
      "text"
     ],
     " » n’est ni un lien ni une image : il manque un « ] » ou l’adresse entre parenthèses. Crochets en tant que texte : \\[ et \\]."
+   ],
+   "inNote": [
+    "Note ",
+    [
+     "a",
+     "number"
+    ],
+    " : ",
+    [
+     "a",
+     "problem"
+    ]
+   ],
+   "factUnknown": [
+    "La donnée « ",
+    [
+     "a",
+     "fact"
+    ],
+    " » n’existe pas. Ce site a : ",
+    [
+     "a",
+     "facts"
+    ],
+    ". Elles sont définies sous facts dans ginko.config.ts."
+   ],
+   "noFacts": [
+    "La donnée « ",
+    [
+     "a",
+     "fact"
+    ],
+    " » n’existe pas : ce site n’a aucune donnée. Ajoutez-la sous facts dans ginko.config.ts."
    ]
   },
   "component": {
@@ -4894,16 +7394,31 @@ export const compiled: Record<string, MessageTree> = {
     " a changé."
    ],
    "pagesChanged": "Les pages statiques ont changé.",
-   "agentsChanged": "La relecture des modifications par IA a changé.",
-   "tasksChanged": "Les tâches ont changé.",
-   "retiredBack": [
-    "« ",
+   "roleAdded": [
+    "Rôle « ",
     [
      "a",
-     "path"
+     "key"
     ],
-    " » a été retiré et ne peut pas revenir."
+    " » ajouté."
    ],
+   "roleRemoved": [
+    "Rôle « ",
+    [
+     "a",
+     "key"
+    ],
+    " » supprimé."
+   ],
+   "roleChanged": [
+    "Rôle « ",
+    [
+     "a",
+     "key"
+    ],
+    " » modifié."
+   ],
+   "tasksChanged": "Les tâches ont changé.",
    "unretired": [
     "« ",
     [
@@ -4911,22 +7426,6 @@ export const compiled: Record<string, MessageTree> = {
      "path"
     ],
     " » a été retiré."
-   ],
-   "retiredRuleChanged": [
-    "La règle de « ",
-    [
-     "a",
-     "path"
-    ],
-    " » ne peut pas être modifiée."
-   ],
-   "retiredNow": [
-    "« ",
-    [
-     "a",
-     "path"
-    ],
-    " » est en cours de retrait."
    ],
    "migrationChanged": [
     "La migration « ",
@@ -4958,12 +7457,30 @@ export const compiled: Record<string, MessageTree> = {
     " »."
    ],
    "migrationDropped": [
-    "La migration « ",
+    "La migration « ",
     [
      "a",
      "id"
     ],
-    " » n’est plus dans la configuration."
+    " » n’est plus dans migrations/. La plateforme l’a déjà appliquée."
+   ],
+   "oldNameStillAnswered": [
+    "« ",
+    [
+     "a",
+     "path"
+    ],
+    " » était le nom de « ",
+    [
+     "a",
+     "to"
+    ],
+    " » avant un changement de nom, et les sites web construits avant lisent encore ce nom. Le nom est de nouveau libre le ",
+    [
+     "a",
+     "until"
+    ],
+    "."
    ],
    "brickRemoved": [
     "Le bloc « ",
@@ -5020,6 +7537,30 @@ export const compiled: Record<string, MessageTree> = {
     " » : max ne peut pas être abaissé."
    ],
    "maxRaised": "max a été relevé.",
+   "repeatsAdded": [
+    "« ",
+    [
+     "a",
+     "at"
+    ],
+    " » : `repeats` ne peut pas être ajouté à une collection existante : ses entrées peuvent partager une semaine ou ne pas avoir de début."
+   ],
+   "repeatsStartChanged": [
+    "« ",
+    [
+     "a",
+     "at"
+    ],
+    " » : `repeats.start` ne peut pas changer : la semaine de chaque entrée est enregistrée dans ce champ."
+   ],
+   "repeatsKeepLowered": [
+    "Les entrées dont la semaine s’est terminée il y a plus de ",
+    [
+     "a",
+     "keep"
+    ],
+    " semaines vont à la corbeille lors du prochain passage quotidien."
+   ],
    "routeAdded": "Nouvelles pages de détail.",
    "routeAddedLocale": "Adresse pour la nouvelle langue.",
    "routeChanged": [
@@ -5201,23 +7742,275 @@ export const compiled: Record<string, MessageTree> = {
     ],
     " » : unique a été retiré."
    ],
+   "rowAdded": [
+    "Nouvelle ligne « ",
+    [
+     "a",
+     "row"
+    ],
+    " » dans « ",
+    [
+     "a",
+     "at"
+    ],
+    " », remplie avec les valeurs par défaut des colonnes."
+   ],
+   "rowWithoutDefault": [
+    "Nouvelle ligne « ",
+    [
+     "a",
+     "row"
+    ],
+    " » dans « ",
+    [
+     "a",
+     "at"
+    ],
+    " » : une colonne obligatoire n’a pas de valeur par défaut."
+   ],
+   "rowRemoved": [
+    "« ",
+    [
+     "a",
+     "at"
+    ],
+    " » : la ligne « ",
+    [
+     "a",
+     "row"
+    ],
+    " » est manquante."
+   ],
+   "brickRemovedNamed": [
+    "Le bloc « ",
+    [
+     "a",
+     "key"
+    ],
+    " » et ses entrées sont supprimés définitivement (migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " »)."
+   ],
+   "renamed": [
+    "« ",
+    [
+     "a",
+     "from"
+    ],
+    " » devient « ",
+    [
+     "a",
+     "to"
+    ],
+    " » (migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " »)."
+   ],
+   "removed": [
+    "« ",
+    [
+     "a",
+     "path"
+    ],
+    " » et ses valeurs sont supprimés définitivement (migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " »)."
+   ],
+   "renameUnknown": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » renomme « ",
+    [
+     "a",
+     "from"
+    ],
+    " », qui n’existe pas en production."
+   ],
+   "renameSourceKept": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » renomme « ",
+    [
+     "a",
+     "from"
+    ],
+    " », mais le fichier du site le contient encore."
+   ],
+   "renameTargetMissing": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » renomme « ",
+    [
+     "a",
+     "from"
+    ],
+    " » en « ",
+    [
+     "a",
+     "to"
+    ],
+    " », que le fichier du site ne définit pas."
+   ],
+   "renameIntoExisting": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » renomme « ",
+    [
+     "a",
+     "from"
+    ],
+    " » en « ",
+    [
+     "a",
+     "to"
+    ],
+    " », qui existe déjà en production."
+   ],
+   "renameSlug": [
+    "Migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » : le champ d’adresse « ",
+    [
+     "a",
+     "from"
+    ],
+    " » ne peut pas être renommé."
+   ],
+   "removeKept": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » supprime « ",
+    [
+     "a",
+     "path"
+    ],
+    " », mais le fichier du site le contient encore."
+   ],
+   "removeSlug": [
+    "Migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » : le champ d’adresse « ",
+    [
+     "a",
+     "path"
+    ],
+    " » ne peut pas être supprimé."
+   ],
+   "removeUnknown": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » supprime « ",
+    [
+     "a",
+     "path"
+    ],
+    " », qui n’existe pas en production."
+   ],
+   "removeRowOrColumn": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » supprime « ",
+    [
+     "a",
+     "path"
+    ],
+    " », qui est à la fois une ligne et une colonne de « ",
+    [
+     "a",
+     "field"
+    ],
+    " » : on ne sait pas laquelle disparaît."
+   ],
+   "fillTargetMissing": [
+    "La migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » remplit « ",
+    [
+     "a",
+     "target"
+    ],
+    " », que le fichier du site ne définit pas."
+   ],
+   "fillSlug": [
+    "Migration « ",
+    [
+     "a",
+     "id"
+    ],
+    " » : le champ d’adresse « ",
+    [
+     "a",
+     "target"
+    ],
+    " » prend sa valeur d’un autre champ et ne peut pas être rempli."
+   ],
+   "namedTwice": [
+    "« ",
+    [
+     "a",
+     "path"
+    ],
+    " » est nommé plus d’une fois par les nouvelles migrations (",
+    [
+     "a",
+     "ids"
+    ],
+    ")."
+   ],
    "fix": {
-    "newField": "Ajoutez un nouveau champ, remplissez-le avec une migration et listez l’ancien champ sous `retired`.",
-    "newFieldOnly": "Ajoutez un nouveau champ.",
+    "newField": "Ajoutez un nouveau champ et remplissez-le dans un fichier de migration ; quand les pages le lisent, supprimez l’ancien champ dans un fichier ultérieur.",
     "newSite": "Créez un nouveau site.",
     "moneyFields": "Ajoutez de nouveaux champs monétaires avec une `currency` fixe.",
     "planMigration": "Prévoyez une migration avec votre équipe de développement.",
     "keepLocale": "Conservez la langue ; les pages dans cette langue peuvent être masquées.",
     "keepLocaleOrder": "Conservez l’ordre des langues existantes.",
     "keepTimezone": "Conservez le fuseau horaire.",
-    "keepRule": "Laissez la règle telle quelle.",
     "newMigrationId": "Une correction reçoit un nouvel identifiant.",
     "fillNewFieldsOnly": "Remplissez uniquement de nouveaux champs ; pour un champ existant, ajoutez un nouveau champ.",
-    "retireBrick": "Listez le bloc sous `retired` au lieu de le supprimer.",
     "defaultOrOptional": "Définissez une valeur `default` ou rendez le champ facultatif.",
     "keepProperty": "Conservez la propriété.",
     "keepMax": "Conservez max.",
     "keepRoute": "Conservez l’adresse (route).",
+    "newBrick": "Créez un nouveau bloc.",
     "defaultMigrationOrOptional": "Définissez une valeur `default`, écrivez une migration ou rendez le champ facultatif.",
     "keepDefinition": "Laissez la définition telle quelle ; seuls les textes peuvent changer.",
     "keepDefault": "Conservez la valeur par défaut.",
@@ -5225,7 +8018,39 @@ export const compiled: Record<string, MessageTree> = {
     "minOnGrid": "Abaissez min pour que la différence soit un multiple de step.",
     "keepOption": "Conservez l’option ; elle peut être renommée (label).",
     "newList": "Ajoutez une nouvelle liste et remplissez-la avec une migration.",
-    "factInUse": "Retirez d’abord la donnée de ces textes ou gardez-la dans `facts`."
+    "rowDefaults": "Donnez une valeur par défaut à chaque colonne obligatoire, ou rendez-la facultative.",
+    "factInUse": "Retirez d’abord la donnée de ces textes ou gardez-la dans `facts`.",
+    "roleInUse": "Donnez d’abord un autre rôle à ces personnes dans le Studio et retirez ces invitations, ou gardez le rôle dans `studio.roles`.",
+    "removeOrRename": "Conservez le champ, ou nommez-le sous remove ou rename dans un fichier de migration.",
+    "removeBrick": "Conservez le bloc, ou nommez-le sous remove dans un fichier de migration : ses entrées sont supprimées définitivement.",
+    "removeRow": [
+     "Conservez la ligne, ou écrivez ",
+     [
+      "a",
+      "line"
+     ],
+     " dans un fichier de migration : la publication la supprime alors de toutes les entrées enregistrées."
+    ],
+    "renameExisting": "Renommez un champ qui existe en production.",
+    "takeOut": "Retirez-le du fichier du site, ou de la migration.",
+    "otherNameOrWait": [
+     "Donnez un autre nom au nouveau champ, ou ajoutez-le le ",
+     [
+      "a",
+      "until"
+     ],
+     " ou après."
+    ],
+    "defineTarget": "Définissez le nouveau champ dans le fichier du site.",
+    "renameNew": "Renommez vers une clé nouvelle dans ce bloc.",
+    "keepSlug": "Laissez le champ d’adresse tel quel.",
+    "nameOnce": "Nommez chaque chemin une seule fois, dans un seul fichier de migration.",
+    "removeExisting": "Supprimez un champ, une ligne ou une colonne qui existe en production.",
+    "rowOrColumn": "Gardez les deux, ou supprimez tout le champ et recréez-le avec des lignes et des colonnes de noms différents.",
+    "rowsByMigration": "Garder le champ comme liste, ou déplacer ses valeurs vers un nouveau champ de lignes avec un fichier de migration.",
+    "addRole": "Ajouter à `studio.roles` un rôle avec exactement ces tâches, puis publier à nouveau.",
+    "oneRole": "Ne garder qu’un rôle avec ces tâches dans `studio.roles`, ou distinguer les rôles, puis publier à nouveau.",
+    "publishHeld": "Publier ou abandonner ces modifications dans le Studio, décider des demandes et retirer les changements prévus (les saisir à nouveau après la publication), puis publier à nouveau."
    },
    "factInUse": [
     "La donnée « ",
@@ -5257,6 +8082,213 @@ export const compiled: Record<string, MessageTree> = {
      "texts"
     ],
     "."
+   ],
+   "roleInUse": [
+    "Le rôle « ",
+    [
+     "a",
+     "role"
+    ],
+    " » manque dans `studio.roles`, mais il est encore attribué à ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "une personne ou invitation"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " personnes et invitations"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsShape": [
+    "« ",
+    [
+     "a",
+     "at"
+    ],
+    " » devient des lignes (",
+    [
+     "a",
+     "rows"
+    ],
+    "), mais la liste enregistrée n’a pas de colonne de choix qui nomme chaque ligne une fois."
+   ],
+   "upgradeRowsValue": [
+    "« ",
+    [
+     "a",
+     "at"
+    ],
+    " » devient des lignes (",
+    [
+     "a",
+     "rows"
+    ],
+    "), mais ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "une entrée n’a pas"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " entrées n’ont pas"
+      ]
+     },
+     0
+    ],
+    " exactement une ligne par jour."
+   ],
+   "upgradeRoleNone": [
+    [
+     "a",
+     "who"
+    ],
+    " : aucun rôle de `studio.roles` n’a exactement les tâches de cette personne (seule : ",
+    [
+     "a",
+     "alone"
+    ],
+    " ; avec un oui : ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", aussi pour sa clé d’assistant"
+      ],
+      "other": [
+       ", aussi pour ses ",
+       [
+        "#"
+       ],
+       " clés d’assistant"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". N’est plus une tâche : ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRoleSeveral": [
+    [
+     "a",
+     "who"
+    ],
+    " : plusieurs rôles de `studio.roles` ont exactement les tâches de cette personne (",
+    [
+     "a",
+     "roles"
+    ],
+    " ; seule : ",
+    [
+     "a",
+     "alone"
+    ],
+    " ; avec un oui : ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", aussi pour sa clé d’assistant"
+      ],
+      "other": [
+       ", aussi pour ses ",
+       [
+        "#"
+       ],
+       " clés d’assistant"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". N’est plus une tâche : ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsHeld": [
+    "« ",
+    [
+     "a",
+     "at"
+    ],
+    " » devient des lignes, mais ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "une modification non publiée, une demande ouverte ou un changement prévu contient"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " modifications non publiées, demandes ouvertes ou changements prévus contiennent"
+      ]
+     },
+     0
+    ],
+    " encore l’ancienne liste."
    ]
   },
   "preview": {
@@ -5375,6 +8407,22 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” non ha un formato valido."
    ],
+   "badLink": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "” deve iniziare con / (una pagina di questo sito) o essere un indirizzo come https://…"
+   ],
+   "iconUnknown": [
+    "“",
+    [
+     "a",
+     "name"
+    ],
+    "” non è un’icona. Scegline una dalla lista."
+   ],
    "badSlug": [
     "“",
     [
@@ -5478,6 +8526,22 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "”: “dal” viene dopo “al”."
    ],
+   "dateRangeFromMissing": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "”: manca il giorno “dal”."
+   ],
+   "dateRangeToMissing": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "”: manca il giorno “al”."
+   ],
    "timeOrder": [
     "“",
     [
@@ -5505,7 +8569,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "” ha un valore non valido."
+    "” non può essere “",
+    [
+     "a",
+     "value"
+    ],
+    "”. Consentiti: ",
+    [
+     "a",
+     "allowed"
+    ],
+    "."
    ],
    "badChoices": [
     "“",
@@ -5513,7 +8587,17 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "label"
     ],
-    "” ha valori non validi."
+    "” non può contenere ",
+    [
+     "a",
+     "values"
+    ],
+    ". Consentiti: ",
+    [
+     "a",
+     "allowed"
+    ],
+    "."
    ],
    "duplicateValues": [
     "“",
@@ -5615,6 +8699,40 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” compare più di una volta."
    ],
+   "notRows": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "” richiede un oggetto con una riga per chiave di riga."
+   ],
+   "rowMissing": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "”: manca la riga “",
+    [
+     "a",
+     "row"
+    ],
+    "”."
+   ],
+   "unknownRow": [
+    "“",
+    [
+     "a",
+     "label"
+    ],
+    "”: non esiste una riga “",
+    [
+     "a",
+     "row"
+    ],
+    "”."
+   ],
    "badRowId": [
     "“",
     [
@@ -5684,6 +8802,113 @@ export const compiled: Record<string, MessageTree> = {
      "label"
     ],
     "” non è un file valido."
+   ],
+   "changesList": "«$changes» è un elenco di modifiche, ciascuna con «from» e «set».",
+   "changeShape": "Una modifica è un oggetto con «from» e «set».",
+   "changeDay": [
+    "«",
+    [
+     "a",
+     "value"
+    ],
+    "» non è un giorno. Scrivi «from» come AAAA-MM-GG, per esempio 2026-11-01."
+   ],
+   "changeEmpty": "Una modifica ha bisogno di almeno un campo in «set».",
+   "changeKey": [
+    "Una modifica non ha «",
+    [
+     "a",
+     "key"
+    ],
+    "»: ha solo «from», «until», «yearly», «name» e «set»."
+   ],
+   "changeYearly": "«yearly» accetta solo true e richiede una fine (until).",
+   "changeName": "Il nome di una modifica ha da 1 a 60 caratteri e richiede una fine (until).",
+   "changeNameControl": "Il nome contiene caratteri non consentiti (caratteri di controllo).",
+   "changeNameMain": "I nomi per lingua richiedono un nome nella lingua principale e solo lingue del sito.",
+   "changeYearlyLong": [
+    "Una modifica che torna ogni anno dura meno di un anno: «until» (",
+    [
+     "a",
+     "until"
+    ],
+    ") è troppo lontano da «from» (",
+    [
+     "a",
+     "from"
+    ],
+    ")."
+   ],
+   "changeYearlyLeapDay": "Il 29 febbraio non esiste ogni anno: una modifica che torna ogni anno ha bisogno di altri giorni, oppure senza «yearly».",
+   "changeTwice": [
+    "Due modifiche hanno il giorno ",
+    [
+     "a",
+     "day"
+    ],
+    ". Scrivile come una sola modifica."
+   ],
+   "changeUntilDay": [
+    "«",
+    [
+     "a",
+     "value"
+    ],
+    "» non è un giorno. Scrivi «until» come AAAA-MM-GG, per esempio 2026-12-31."
+   ],
+   "changeUntilBefore": [
+    "La fine di una modifica (",
+    [
+     "a",
+     "until"
+    ],
+    ") è prima del suo inizio (",
+    [
+     "a",
+     "from"
+    ],
+    ")."
+   ],
+   "changeSameStart": [
+    "Due modifiche con una fine iniziano il ",
+    [
+     "a",
+     "day"
+    ],
+    " e impostano entrambe «",
+    [
+     "a",
+     "label"
+    ],
+    "». Dai a una un altro inizio o scrivile come una sola."
+   ],
+   "changeFixed": [
+    "«",
+    [
+     "a",
+     "label"
+    ],
+    "» non può iniziare da un giorno: decide quando o dove appare la voce."
+   ],
+   "changeTranslated": [
+    "«",
+    [
+     "a",
+     "label"
+    ],
+    "» ha un testo per lingua. Una modifica da un giorno non è ancora disponibile per un campo così."
+   ],
+   "changeValue": [
+    "Modifica dal ",
+    [
+     "a",
+     "day"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
    ]
   },
   "file": {
@@ -5770,6 +8995,39 @@ export const compiled: Record<string, MessageTree> = {
      "text"
     ],
     "” non è né un link né un’immagine: manca una “]” o l’indirizzo tra parentesi tonde. Parentesi quadre come testo: \\[ e \\]."
+   ],
+   "inNote": [
+    "Nota ",
+    [
+     "a",
+     "number"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
+   ],
+   "factUnknown": [
+    "Il dato «",
+    [
+     "a",
+     "fact"
+    ],
+    "» non esiste. Questo sito ha: ",
+    [
+     "a",
+     "facts"
+    ],
+    ". Sono definiti in facts in ginko.config.ts."
+   ],
+   "noFacts": [
+    "Il dato «",
+    [
+     "a",
+     "fact"
+    ],
+    "» non esiste: questo sito non ha dati. Aggiungilo in facts in ginko.config.ts."
    ]
   },
   "component": {
@@ -6211,16 +9469,31 @@ export const compiled: Record<string, MessageTree> = {
     " è cambiato."
    ],
    "pagesChanged": "Le pagine statiche sono cambiate.",
-   "agentsChanged": "La revisione delle modifiche dell’IA è cambiata.",
-   "tasksChanged": "Le attività sono cambiate.",
-   "retiredBack": [
-    "“",
+   "roleAdded": [
+    "Ruolo «",
     [
      "a",
-     "path"
+     "key"
     ],
-    "” è stato ritirato e non può tornare."
+    "» aggiunto."
    ],
+   "roleRemoved": [
+    "Ruolo «",
+    [
+     "a",
+     "key"
+    ],
+    "» rimosso."
+   ],
+   "roleChanged": [
+    "Ruolo «",
+    [
+     "a",
+     "key"
+    ],
+    "» modificato."
+   ],
+   "tasksChanged": "Le attività sono cambiate.",
    "unretired": [
     "“",
     [
@@ -6228,22 +9501,6 @@ export const compiled: Record<string, MessageTree> = {
      "path"
     ],
     "” è stato ritirato."
-   ],
-   "retiredRuleChanged": [
-    "La regola di “",
-    [
-     "a",
-     "path"
-    ],
-    "” non può essere modificata."
-   ],
-   "retiredNow": [
-    "“",
-    [
-     "a",
-     "path"
-    ],
-    "” sta per essere ritirato."
    ],
    "migrationChanged": [
     "La migrazione “",
@@ -6280,7 +9537,25 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "” non è più nella configurazione."
+    "” non è più in migrations/. La piattaforma l’ha già applicata."
+   ],
+   "oldNameStillAnswered": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” era il nome di “",
+    [
+     "a",
+     "to"
+    ],
+    "” prima di un cambio di nome, e i siti web costruiti prima leggono ancora quel nome. Il nome torna libero il ",
+    [
+     "a",
+     "until"
+    ],
+    "."
    ],
    "brickRemoved": [
     "Manca il blocco “",
@@ -6337,6 +9612,30 @@ export const compiled: Record<string, MessageTree> = {
     "”: max non può essere abbassato."
    ],
    "maxRaised": "max è stato alzato.",
+   "repeatsAdded": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: `repeats` non si può aggiungere a una raccolta che esiste già: le sue voci possono condividere una settimana o non avere un inizio."
+   ],
+   "repeatsStartChanged": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: `repeats.start` non può cambiare: la settimana di ogni voce è salvata in quel campo."
+   ],
+   "repeatsKeepLowered": [
+    "Le voci la cui settimana è finita più di ",
+    [
+     "a",
+     "keep"
+    ],
+    " settimane fa vanno nel cestino alla prossima esecuzione giornaliera."
+   ],
    "routeAdded": "Nuove pagine di dettaglio.",
    "routeAddedLocale": "Indirizzo per la nuova lingua.",
    "routeChanged": [
@@ -6518,23 +9817,275 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "”: unique è stato rimosso."
    ],
+   "rowAdded": [
+    "Nuova riga “",
+    [
+     "a",
+     "row"
+    ],
+    "” in “",
+    [
+     "a",
+     "at"
+    ],
+    "”, riempita con i valori predefiniti delle colonne."
+   ],
+   "rowWithoutDefault": [
+    "Nuova riga “",
+    [
+     "a",
+     "row"
+    ],
+    "” in “",
+    [
+     "a",
+     "at"
+    ],
+    "”: una colonna obbligatoria non ha un valore predefinito."
+   ],
+   "rowRemoved": [
+    "“",
+    [
+     "a",
+     "at"
+    ],
+    "”: manca la riga “",
+    [
+     "a",
+     "row"
+    ],
+    "”."
+   ],
+   "brickRemovedNamed": [
+    "Il blocco “",
+    [
+     "a",
+     "key"
+    ],
+    "” e le sue voci vengono rimossi per sempre (migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "renamed": [
+    "“",
+    [
+     "a",
+     "from"
+    ],
+    "” diventa “",
+    [
+     "a",
+     "to"
+    ],
+    "” (migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "removed": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” e i suoi valori vengono rimossi per sempre (migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "”)."
+   ],
+   "renameUnknown": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” rinomina “",
+    [
+     "a",
+     "from"
+    ],
+    "”, che in produzione non esiste."
+   ],
+   "renameSourceKept": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” rinomina “",
+    [
+     "a",
+     "from"
+    ],
+    "”, ma il file del sito lo contiene ancora."
+   ],
+   "renameTargetMissing": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” rinomina “",
+    [
+     "a",
+     "from"
+    ],
+    "” in “",
+    [
+     "a",
+     "to"
+    ],
+    "”, che il file del sito non definisce."
+   ],
+   "renameIntoExisting": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” rinomina “",
+    [
+     "a",
+     "from"
+    ],
+    "” in “",
+    [
+     "a",
+     "to"
+    ],
+    "”, che in produzione esiste già."
+   ],
+   "renameSlug": [
+    "Migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "”: il campo indirizzo “",
+    [
+     "a",
+     "from"
+    ],
+    "” non si può rinominare."
+   ],
+   "removeKept": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” rimuove “",
+    [
+     "a",
+     "path"
+    ],
+    "”, ma il file del sito lo contiene ancora."
+   ],
+   "removeSlug": [
+    "Migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "”: il campo indirizzo “",
+    [
+     "a",
+     "path"
+    ],
+    "” non si può rimuovere."
+   ],
+   "removeUnknown": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” rimuove “",
+    [
+     "a",
+     "path"
+    ],
+    "”, che in produzione non esiste."
+   ],
+   "removeRowOrColumn": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” rimuove “",
+    [
+     "a",
+     "path"
+    ],
+    "”, che è sia una riga sia una colonna di “",
+    [
+     "a",
+     "field"
+    ],
+    "”: non è chiaro quale venga rimossa."
+   ],
+   "fillTargetMissing": [
+    "La migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "” riempie “",
+    [
+     "a",
+     "target"
+    ],
+    "”, che il file del sito non definisce."
+   ],
+   "fillSlug": [
+    "Migrazione “",
+    [
+     "a",
+     "id"
+    ],
+    "”: il campo indirizzo “",
+    [
+     "a",
+     "target"
+    ],
+    "” prende il suo valore da un altro campo e non si può riempire."
+   ],
+   "namedTwice": [
+    "“",
+    [
+     "a",
+     "path"
+    ],
+    "” compare più di una volta nelle nuove migrazioni (",
+    [
+     "a",
+     "ids"
+    ],
+    ")."
+   ],
    "fix": {
-    "newField": "Aggiungi un nuovo campo, riempilo con una migrazione ed elenca il vecchio campo sotto `retired`.",
-    "newFieldOnly": "Aggiungi un nuovo campo.",
+    "newField": "Aggiungi un nuovo campo e riempilo in un file di migrazione; quando le pagine lo leggono, rimuovi il vecchio campo in uno successivo.",
     "newSite": "Crea un nuovo sito.",
     "moneyFields": "Aggiungi nuovi campi di denaro con una `currency` fissa.",
     "planMigration": "Pianifica una migrazione con il tuo team di sviluppo.",
     "keepLocale": "Mantieni la lingua; le pagine in quella lingua possono essere nascoste.",
     "keepLocaleOrder": "Mantieni l’ordine delle lingue esistenti.",
     "keepTimezone": "Mantieni il fuso orario.",
-    "keepRule": "Lascia la regola com’è.",
     "newMigrationId": "Una correzione riceve un nuovo ID.",
     "fillNewFieldsOnly": "Riempi solo campi nuovi; per un campo esistente, aggiungi un nuovo campo.",
-    "retireBrick": "Elenca il blocco sotto `retired` invece di eliminarlo.",
     "defaultOrOptional": "Imposta un valore `default` o rendi il campo facoltativo.",
     "keepProperty": "Mantieni la proprietà.",
     "keepMax": "Mantieni max.",
     "keepRoute": "Mantieni l’indirizzo (route).",
+    "newBrick": "Crea un nuovo blocco.",
     "defaultMigrationOrOptional": "Imposta un valore `default`, scrivi una migrazione o rendi il campo facoltativo.",
     "keepDefinition": "Lascia la definizione com’è; possono cambiare solo i testi.",
     "keepDefault": "Mantieni il valore predefinito.",
@@ -6542,7 +10093,39 @@ export const compiled: Record<string, MessageTree> = {
     "minOnGrid": "Abbassa min in modo che la differenza sia un multiplo di step.",
     "keepOption": "Mantieni l’opzione; può essere rinominata (label).",
     "newList": "Aggiungi un nuovo elenco e riempilo con una migrazione.",
-    "factInUse": "Togli prima il dato da questi testi o lascialo in `facts`."
+    "rowDefaults": "Dai a ogni colonna obbligatoria un valore predefinito o rendila facoltativa.",
+    "factInUse": "Togli prima il dato da questi testi o lascialo in `facts`.",
+    "roleInUse": "Prima dai a queste persone un altro ruolo nello Studio e ritira questi inviti, oppure lascia il ruolo in `studio.roles`.",
+    "removeOrRename": "Mantieni il campo, oppure nominalo sotto remove o rename in un file di migrazione.",
+    "removeBrick": "Mantieni il blocco, oppure nominalo sotto remove in un file di migrazione: le sue voci vanno via per sempre.",
+    "removeRow": [
+     "Mantieni la riga, oppure scrivi ",
+     [
+      "a",
+      "line"
+     ],
+     " in un file di migrazione: la pubblicazione la rimuove allora da tutte le voci salvate."
+    ],
+    "renameExisting": "Rinomina un campo che esiste in produzione.",
+    "takeOut": "Toglilo dal file del sito, oppure dalla migrazione.",
+    "otherNameOrWait": [
+     "Dai un altro nome al nuovo campo, oppure aggiungilo il ",
+     [
+      "a",
+      "until"
+     ],
+     " o dopo."
+    ],
+    "defineTarget": "Definisci il nuovo campo nel file del sito.",
+    "renameNew": "Rinomina in una chiave nuova in questo blocco.",
+    "keepSlug": "Lascia il campo indirizzo com’è.",
+    "nameOnce": "Nomina ogni percorso una sola volta, in un solo file di migrazione.",
+    "removeExisting": "Rimuovi un campo, una riga o una colonna che esiste in produzione.",
+    "rowOrColumn": "Tienile entrambe, oppure rimuovi l’intero campo e ricrealo con righe e colonne di nomi diversi.",
+    "rowsByMigration": "Tieni il campo come lista, o sposta i suoi valori in un nuovo campo a righe con un file di migrazione.",
+    "addRole": "Aggiungi a `studio.roles` un ruolo con esattamente questi compiti e pubblica di nuovo.",
+    "oneRole": "Lascia in `studio.roles` un solo ruolo con questi compiti, o rendi diversi i ruoli, e pubblica di nuovo.",
+    "publishHeld": "Pubblica o scarta queste modifiche nello Studio, decidi le richieste e ritira le modifiche pianificate (inseriscile di nuovo dopo la pubblicazione), poi pubblica di nuovo."
    },
    "factInUse": [
     "Il dato «",
@@ -6574,6 +10157,213 @@ export const compiled: Record<string, MessageTree> = {
      "texts"
     ],
     "."
+   ],
+   "roleInUse": [
+    "Il ruolo «",
+    [
+     "a",
+     "role"
+    ],
+    "» manca in `studio.roles`, ma è ancora assegnato a ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "una persona o un invito"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " persone e inviti"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsShape": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» diventa righe (",
+    [
+     "a",
+     "rows"
+    ],
+    "), ma la lista salvata non ha una colonna di scelta che nomini ogni riga una volta."
+   ],
+   "upgradeRowsValue": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» diventa righe (",
+    [
+     "a",
+     "rows"
+    ],
+    "), ma ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "una voce non ha"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " voci non hanno"
+      ]
+     },
+     0
+    ],
+    " esattamente una riga per giorno."
+   ],
+   "upgradeRoleNone": [
+    [
+     "a",
+     "who"
+    ],
+    ": nessun ruolo in `studio.roles` ha esattamente i compiti di questa persona (da sola: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; con un sì: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", anche per la sua chiave assistente"
+      ],
+      "other": [
+       ", anche per le sue ",
+       [
+        "#"
+       ],
+       " chiavi assistente"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". Non è più un compito: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRoleSeveral": [
+    [
+     "a",
+     "who"
+    ],
+    ": più ruoli in `studio.roles` hanno esattamente i compiti di questa persona (",
+    [
+     "a",
+     "roles"
+    ],
+    "; da sola: ",
+    [
+     "a",
+     "alone"
+    ],
+    "; con un sì: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       ", anche per la sua chiave assistente"
+      ],
+      "other": [
+       ", anche per le sue ",
+       [
+        "#"
+       ],
+       " chiavi assistente"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". Non è più un compito: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsHeld": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» diventa righe, ma ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "una modifica non pubblicata, una richiesta aperta o una modifica pianificata contiene"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " modifiche non pubblicate, richieste aperte o modifiche pianificate contengono"
+      ]
+     },
+     0
+    ],
+    " ancora la vecchia lista."
    ]
   },
   "preview": {
@@ -6726,6 +10516,22 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "» غير صالح."
    ],
+   "badLink": [
+    "يجب أن يبدأ «",
+    [
+     "a",
+     "label"
+    ],
+    "» بـ / (صفحة من هذا الموقع) أو أن يكون عنوانًا مثل https://…"
+   ],
+   "iconUnknown": [
+    "«",
+    [
+     "a",
+     "name"
+    ],
+    "» ليست أيقونة. اختر واحدة من القائمة."
+   ],
    "badSlug": [
     "«",
     [
@@ -6829,6 +10635,22 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "»: تاريخ «من» بعد تاريخ «إلى»."
    ],
+   "dateRangeFromMissing": [
+    "«",
+    [
+     "a",
+     "label"
+    ],
+    "»: تاريخ «من» مفقود."
+   ],
+   "dateRangeToMissing": [
+    "«",
+    [
+     "a",
+     "label"
+    ],
+    "»: تاريخ «إلى» مفقود."
+   ],
    "timeOrder": [
     "يجب أن يكون «",
     [
@@ -6851,20 +10673,40 @@ export const compiled: Record<string, MessageTree> = {
     "» اليوم الأول من أسبوع."
    ],
    "badChoice": [
-    "قيمة «",
+    "لا يمكن أن تكون قيمة «",
     [
      "a",
      "label"
     ],
-    "» غير صالحة."
+    "» «",
+    [
+     "a",
+     "value"
+    ],
+    "». المسموح: ",
+    [
+     "a",
+     "allowed"
+    ],
+    "."
    ],
    "badChoices": [
-    "قيم «",
+    "لا يمكن أن يحتوي «",
     [
      "a",
      "label"
     ],
-    "» غير صالحة."
+    "» على ",
+    [
+     "a",
+     "values"
+    ],
+    ". المسموح: ",
+    [
+     "a",
+     "allowed"
+    ],
+    "."
    ],
    "duplicateValues": [
     "يحتوي «",
@@ -7000,6 +10842,40 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "» تتكرّر أكثر من مرة."
    ],
+   "notRows": [
+    "يحتاج «",
+    [
+     "a",
+     "label"
+    ],
+    "» إلى كائن فيه صف لكل مفتاح صف."
+   ],
+   "rowMissing": [
+    "«",
+    [
+     "a",
+     "label"
+    ],
+    "»: الصف «",
+    [
+     "a",
+     "row"
+    ],
+    "» مفقود."
+   ],
+   "unknownRow": [
+    "«",
+    [
+     "a",
+     "label"
+    ],
+    "»: لا يوجد صف «",
+    [
+     "a",
+     "row"
+    ],
+    "»."
+   ],
    "badRowId": [
     "«",
     [
@@ -7069,6 +10945,113 @@ export const compiled: Record<string, MessageTree> = {
      "label"
     ],
     "» ليس ملفًّا صالحًا."
+   ],
+   "changesList": "«$changes» قائمة تغييرات، لكل منها «from» و«set».",
+   "changeShape": "التغيير كائن فيه «from» و«set».",
+   "changeDay": [
+    "«",
+    [
+     "a",
+     "value"
+    ],
+    "» ليس يومًا. اكتب «from» بالشكل YYYY-MM-DD، مثل 2026-11-01."
+   ],
+   "changeEmpty": "يحتاج التغيير إلى حقل واحد على الأقل في «set».",
+   "changeKey": [
+    "لا يوجد «",
+    [
+     "a",
+     "key"
+    ],
+    "» في التغيير: فيه «from» و«until» و«yearly» و«name» و«set» فقط."
+   ],
+   "changeYearly": "«yearly» يقبل القيمة true فقط ويحتاج إلى نهاية (until).",
+   "changeName": "اسم التغيير من 1 إلى 60 حرفًا ويحتاج إلى نهاية (until).",
+   "changeNameControl": "يحتوي الاسم على أحرف غير مسموح بها (أحرف تحكّم).",
+   "changeNameMain": "تحتاج الأسماء لكل لغة إلى اسم باللغة الرئيسية، وإلى لغات الموقع فقط.",
+   "changeYearlyLong": [
+    "التغيير الذي يتكرر كل عام يستمر أقل من عام: «until» (",
+    [
+     "a",
+     "until"
+    ],
+    ") بعيد جدًا عن «from» (",
+    [
+     "a",
+     "from"
+    ],
+    ")."
+   ],
+   "changeYearlyLeapDay": "يوم 29 فبراير لا يوجد كل عام: التغيير الذي يتكرر كل عام يحتاج إلى أيام أخرى، أو بدون «yearly».",
+   "changeTwice": [
+    "تغييران لهما اليوم ",
+    [
+     "a",
+     "day"
+    ],
+    ". اكتبهما كتغيير واحد."
+   ],
+   "changeUntilDay": [
+    "«",
+    [
+     "a",
+     "value"
+    ],
+    "» ليس يومًا. اكتب «until» بالشكل YYYY-MM-DD، مثل 2026-12-31."
+   ],
+   "changeUntilBefore": [
+    "نهاية التغيير (",
+    [
+     "a",
+     "until"
+    ],
+    ") تسبق بدايته (",
+    [
+     "a",
+     "from"
+    ],
+    ")."
+   ],
+   "changeSameStart": [
+    "تغييران لهما نهاية يبدآن في ",
+    [
+     "a",
+     "day"
+    ],
+    " ويحدد كلاهما «",
+    [
+     "a",
+     "label"
+    ],
+    "». اجعل لأحدهما بداية أخرى أو اكتبهما كتغيير واحد."
+   ],
+   "changeFixed": [
+    "لا يمكن أن يبدأ «",
+    [
+     "a",
+     "label"
+    ],
+    "» من يوم معيّن: فهو يحدد متى أو أين يظهر الإدخال."
+   ],
+   "changeTranslated": [
+    "في «",
+    [
+     "a",
+     "label"
+    ],
+    "» نص لكل لغة. التغيير من يوم معيّن غير متاح بعد لمثل هذا الحقل."
+   ],
+   "changeValue": [
+    "التغيير من ",
+    [
+     "a",
+     "day"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
    ]
   },
   "file": {
@@ -7189,6 +11172,39 @@ export const compiled: Record<string, MessageTree> = {
      "text"
     ],
     "» ليس رابطًا ولا صورة: ينقص «]» أو العنوان بين قوسين دائريين. لكتابة الأقواس المربعة كنص: \\[ و\\]."
+   ],
+   "inNote": [
+    "الحاشية ",
+    [
+     "a",
+     "number"
+    ],
+    ": ",
+    [
+     "a",
+     "problem"
+    ]
+   ],
+   "factUnknown": [
+    "المعلومة «",
+    [
+     "a",
+     "fact"
+    ],
+    "» غير موجودة. لدى هذا الموقع: ",
+    [
+     "a",
+     "facts"
+    ],
+    ". تُحدَّد في facts في ginko.config.ts."
+   ],
+   "noFacts": [
+    "المعلومة «",
+    [
+     "a",
+     "fact"
+    ],
+    "» غير موجودة: لا يحتوي هذا الموقع على معلومات. أضفها في facts في ginko.config.ts."
    ]
   },
   "component": {
@@ -7713,34 +11729,33 @@ export const compiled: Record<string, MessageTree> = {
     "."
    ],
    "pagesChanged": "تغيّرت الصفحات الثابتة.",
-   "agentsChanged": "تغيّرت مراجعة تغييرات الذكاء الاصطناعي.",
-   "tasksChanged": "تغيّرت المهام.",
-   "retiredBack": [
-    "تم إيقاف «",
+   "roleAdded": [
+    "أُضيف الدور „",
     [
      "a",
-     "path"
+     "key"
     ],
-    "» ولا يمكن إعادته."
+    "“."
    ],
+   "roleRemoved": [
+    "أُزيل الدور „",
+    [
+     "a",
+     "key"
+    ],
+    "“."
+   ],
+   "roleChanged": [
+    "تغيّر الدور „",
+    [
+     "a",
+     "key"
+    ],
+    "“."
+   ],
+   "tasksChanged": "تغيّرت المهام.",
    "unretired": [
     "تم إيقاف «",
-    [
-     "a",
-     "path"
-    ],
-    "»."
-   ],
-   "retiredRuleChanged": [
-    "لا يمكن تغيير قاعدة «",
-    [
-     "a",
-     "path"
-    ],
-    "»."
-   ],
-   "retiredNow": [
-    "يجري إيقاف «",
     [
      "a",
      "path"
@@ -7782,7 +11797,25 @@ export const compiled: Record<string, MessageTree> = {
      "a",
      "id"
     ],
-    "» لم يعد في الإعدادات."
+    "» لم يعد في migrations/. لقد طبّقته المنصة بالفعل."
+   ],
+   "oldNameStillAnswered": [
+    "كان «",
+    [
+     "a",
+     "path"
+    ],
+    "» اسم «",
+    [
+     "a",
+     "to"
+    ],
+    "» قبل إعادة تسمية، ولا تزال المواقع التي بُنيت قبلها تقرأ هذا الاسم. يصبح الاسم متاحًا مجددًا في ",
+    [
+     "a",
+     "until"
+    ],
+    "."
    ],
    "brickRemoved": [
     "الكتلة «",
@@ -7839,6 +11872,30 @@ export const compiled: Record<string, MessageTree> = {
     "»: لا يمكن خفض max."
    ],
    "maxRaised": "تم رفع max.",
+   "repeatsAdded": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "»: لا يمكن إضافة `repeats` إلى مجموعة موجودة: قد تشترك مدخلاتها في أسبوع واحد أو تكون بلا بداية."
+   ],
+   "repeatsStartChanged": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "»: لا يمكن تغيير `repeats.start`: أسبوع كل مدخل محفوظ في هذا الحقل."
+   ],
+   "repeatsKeepLowered": [
+    "المدخلات التي انتهى أسبوعها قبل أكثر من ",
+    [
+     "a",
+     "keep"
+    ],
+    " أسابيع تنتقل إلى سلة المحذوفات في التشغيل اليومي التالي."
+   ],
    "routeAdded": "صفحات تفاصيل جديدة.",
    "routeAddedLocale": "عنوان للغة الجديدة.",
    "routeChanged": [
@@ -8020,23 +12077,275 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "»: تمت إزالة unique."
    ],
+   "rowAdded": [
+    "صف جديد «",
+    [
+     "a",
+     "row"
+    ],
+    "» في «",
+    [
+     "a",
+     "at"
+    ],
+    "»، مملوء بالقيم الافتراضية للأعمدة."
+   ],
+   "rowWithoutDefault": [
+    "صف جديد «",
+    [
+     "a",
+     "row"
+    ],
+    "» في «",
+    [
+     "a",
+     "at"
+    ],
+    "»: عمود مطلوب بلا قيمة افتراضية."
+   ],
+   "rowRemoved": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "»: الصف «",
+    [
+     "a",
+     "row"
+    ],
+    "» مفقود."
+   ],
+   "brickRemovedNamed": [
+    "تُزال الكتلة «",
+    [
+     "a",
+     "key"
+    ],
+    "» وإدخالاتها نهائيًا (الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "»)."
+   ],
+   "renamed": [
+    "يصبح «",
+    [
+     "a",
+     "from"
+    ],
+    "» باسم «",
+    [
+     "a",
+     "to"
+    ],
+    "» (الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "»)."
+   ],
+   "removed": [
+    "يُزال «",
+    [
+     "a",
+     "path"
+    ],
+    "» وقيمه نهائيًا (الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "»)."
+   ],
+   "renameUnknown": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يعيد تسمية «",
+    [
+     "a",
+     "from"
+    ],
+    "» وهو غير موجود في الإنتاج."
+   ],
+   "renameSourceKept": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يعيد تسمية «",
+    [
+     "a",
+     "from"
+    ],
+    "» لكن ملف الموقع ما زال يحتويه."
+   ],
+   "renameTargetMissing": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يعيد تسمية «",
+    [
+     "a",
+     "from"
+    ],
+    "» إلى «",
+    [
+     "a",
+     "to"
+    ],
+    "» وملف الموقع لا يعرّفه."
+   ],
+   "renameIntoExisting": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يعيد تسمية «",
+    [
+     "a",
+     "from"
+    ],
+    "» إلى «",
+    [
+     "a",
+     "to"
+    ],
+    "» وهو موجود بالفعل في الإنتاج."
+   ],
+   "renameSlug": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "»: لا يمكن إعادة تسمية حقل العنوان «",
+    [
+     "a",
+     "from"
+    ],
+    "»."
+   ],
+   "removeKept": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يزيل «",
+    [
+     "a",
+     "path"
+    ],
+    "» لكن ملف الموقع ما زال يحتويه."
+   ],
+   "removeSlug": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "»: لا يمكن إزالة حقل العنوان «",
+    [
+     "a",
+     "path"
+    ],
+    "»."
+   ],
+   "removeUnknown": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يزيل «",
+    [
+     "a",
+     "path"
+    ],
+    "» وهو غير موجود في الإنتاج."
+   ],
+   "removeRowOrColumn": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يزيل «",
+    [
+     "a",
+     "path"
+    ],
+    "» وهو صف وعمود في «",
+    [
+     "a",
+     "field"
+    ],
+    "» معًا: ليس واضحًا أيهما يُزال."
+   ],
+   "fillTargetMissing": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "» يملأ «",
+    [
+     "a",
+     "target"
+    ],
+    "» وملف الموقع لا يعرّفه."
+   ],
+   "fillSlug": [
+    "الترحيل «",
+    [
+     "a",
+     "id"
+    ],
+    "»: حقل العنوان «",
+    [
+     "a",
+     "target"
+    ],
+    "» يأخذ قيمته من حقل آخر ولا يمكن ملؤه."
+   ],
+   "namedTwice": [
+    "«",
+    [
+     "a",
+     "path"
+    ],
+    "» مذكور أكثر من مرة في الترحيلات الجديدة (",
+    [
+     "a",
+     "ids"
+    ],
+    ")."
+   ],
    "fix": {
-    "newField": "أضِف حقلًا جديدًا، واملأه بترحيل، وأدرج الحقل القديم تحت `retired`.",
-    "newFieldOnly": "أضِف حقلًا جديدًا.",
+    "newField": "أضِف حقلًا جديدًا واملأه في ملف ترحيل؛ وعندما تقرؤه الصفحات أزِل الحقل القديم في ملف لاحق.",
     "newSite": "أنشئ موقعًا جديدًا.",
     "moneyFields": "أضِف حقول مال جديدة بعملة `currency` ثابتة.",
     "planMigration": "خطّط لترحيل مع فريق التطوير لديك.",
     "keepLocale": "أبقِ اللغة؛ يمكن إخفاء الصفحات بهذه اللغة.",
     "keepLocaleOrder": "أبقِ ترتيب اللغات الحالية.",
     "keepTimezone": "أبقِ المنطقة الزمنية.",
-    "keepRule": "اترك القاعدة كما هي.",
     "newMigrationId": "يحصل الإصلاح على معرّف جديد.",
     "fillNewFieldsOnly": "املأ الحقول الجديدة فقط؛ وللحقل الموجود أضِف حقلًا جديدًا.",
-    "retireBrick": "أدرج الكتلة تحت `retired` بدلًا من حذفها.",
     "defaultOrOptional": "عيّن قيمة `default` أو اجعل الحقل اختياريًّا.",
     "keepProperty": "أبقِ الخاصية.",
     "keepMax": "أبقِ max.",
     "keepRoute": "أبقِ العنوان (route).",
+    "newBrick": "أنشئ كتلة جديدة.",
     "defaultMigrationOrOptional": "عيّن قيمة `default` أو اكتب ترحيلًا أو اجعل الحقل اختياريًّا.",
     "keepDefinition": "اترك التعريف كما هو؛ يمكن تغيير النصوص فقط.",
     "keepDefault": "أبقِ القيمة الافتراضية.",
@@ -8044,7 +12353,39 @@ export const compiled: Record<string, MessageTree> = {
     "minOnGrid": "اخفض min بحيث يكون الفرق مضاعفًا لـ step.",
     "keepOption": "أبقِ الخيار؛ يمكن إعادة تسميته (label).",
     "newList": "أضِف قائمة جديدة واملأها بترحيل.",
-    "factInUse": "احذف المعلومة من هذه النصوص أولًا، أو أبقِها في `facts`."
+    "rowDefaults": "أعطِ كل عمود مطلوب قيمة افتراضية أو اجعله اختياريًا.",
+    "factInUse": "احذف المعلومة من هذه النصوص أولًا، أو أبقِها في `facts`.",
+    "roleInUse": "امنح هؤلاء الأشخاص دورًا آخر في الاستوديو أولًا واسحب هذه الدعوات، أو أبقِ الدور في `studio.roles`.",
+    "removeOrRename": "أبقِ الحقل، أو اذكره تحت remove أو rename في ملف ترحيل.",
+    "removeBrick": "أبقِ الكتلة، أو اذكرها تحت remove في ملف ترحيل: تُزال إدخالاتها نهائيًا.",
+    "removeRow": [
+     "أبقِ الصف، أو اكتب ",
+     [
+      "a",
+      "line"
+     ],
+     " في ملف ترحيل: عندها يزيله الإصدار من كل الإدخالات المحفوظة."
+    ],
+    "renameExisting": "أعد تسمية حقل موجود في الإنتاج.",
+    "takeOut": "أزِله من ملف الموقع، أو من الترحيل.",
+    "otherNameOrWait": [
+     "أعطِ الحقل الجديد اسمًا آخر، أو أضفه في ",
+     [
+      "a",
+      "until"
+     ],
+     " أو بعده."
+    ],
+    "defineTarget": "عرّف الحقل الجديد في ملف الموقع.",
+    "renameNew": "أعد التسمية إلى مفتاح جديد في هذه الكتلة.",
+    "keepSlug": "اترك حقل العنوان كما هو.",
+    "nameOnce": "اذكر كل مسار مرة واحدة، في ملف ترحيل واحد.",
+    "removeExisting": "أزِل حقلًا أو صفًا أو عمودًا موجودًا في الإنتاج.",
+    "rowOrColumn": "أبقِ الاثنين، أو أزِل الحقل كله وأنشئه من جديد بصفوف وأعمدة بأسماء مختلفة.",
+    "rowsByMigration": "أبقِ الحقل قائمة، أو انقل قيمه إلى حقل صفوف جديد بملف ترحيل.",
+    "addRole": "أضف إلى `studio.roles` دورًا له هذه المهام بالضبط، ثم انشر مرة أخرى.",
+    "oneRole": "أبقِ في `studio.roles` دورًا واحدًا بهذه المهام، أو اجعل الأدوار مختلفة، ثم انشر مرة أخرى.",
+    "publishHeld": "انشر هذه التغييرات أو تجاهلها في الاستوديو، وقرّر الطلبات، واسحب التغييرات المخطط لها (أدخلها مجددًا بعد النشر)، ثم انشر مرة أخرى."
    },
    "factInUse": [
     "المعلومة «",
@@ -8076,6 +12417,213 @@ export const compiled: Record<string, MessageTree> = {
      "texts"
     ],
     "."
+   ],
+   "roleInUse": [
+    "الدور «",
+    [
+     "a",
+     "role"
+    ],
+    "» غير موجود في `studio.roles`، لكنه ما زال مُسندًا إلى ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "شخص أو دعوة"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " من الأشخاص والدعوات"
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsShape": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» يصبح صفوفًا (",
+    [
+     "a",
+     "rows"
+    ],
+    ")، لكن القائمة المحفوظة ليس فيها عمود اختيار يسمّي كل صف مرة واحدة."
+   ],
+   "upgradeRowsValue": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» يصبح صفوفًا (",
+    [
+     "a",
+     "rows"
+    ],
+    ")، لكن ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "إدخالًا واحدًا لا يحمل"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " إدخالات لا تحمل"
+      ]
+     },
+     0
+    ],
+    " صفًا واحدًا بالضبط لكل يوم."
+   ],
+   "upgradeRoleNone": [
+    [
+     "a",
+     "who"
+    ],
+    ": لا يوجد دور في `studio.roles` له مهام هذا الشخص بالضبط (وحده: ",
+    [
+     "a",
+     "alone"
+    ],
+    "؛ بموافقة: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       "، وكذلك لمفتاح المساعد الخاص به"
+      ],
+      "other": [
+       "، وكذلك لمفاتيح المساعد الـ",
+       [
+        "#"
+       ],
+       " الخاصة به"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". لم تعد مهمة: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRoleSeveral": [
+    [
+     "a",
+     "who"
+    ],
+    ": عدة أدوار في `studio.roles` لها مهام هذا الشخص بالضبط (",
+    [
+     "a",
+     "roles"
+    ],
+    "؛ وحده: ",
+    [
+     "a",
+     "alone"
+    ],
+    "؛ بموافقة: ",
+    [
+     "a",
+     "withYes"
+    ],
+    ")",
+    [
+     "p",
+     "keys",
+     0,
+     {
+      "=0": [],
+      "one": [
+       "، وكذلك لمفتاح المساعد الخاص به"
+      ],
+      "other": [
+       "، وكذلك لمفاتيح المساعد الـ",
+       [
+        "#"
+       ],
+       " الخاصة به"
+      ]
+     },
+     0
+    ],
+    [
+     "p",
+     "goneCount",
+     0,
+     {
+      "=0": [],
+      "other": [
+       ". لم تعد مهمة: ",
+       [
+        "a",
+        "gone"
+       ]
+      ]
+     },
+     0
+    ],
+    "."
+   ],
+   "upgradeRowsHeld": [
+    "«",
+    [
+     "a",
+     "at"
+    ],
+    "» يصبح صفوفًا، لكن ",
+    [
+     "p",
+     "count",
+     0,
+     {
+      "one": [
+       "تغييرًا غير منشور أو طلبًا مفتوحًا أو تغييرًا مخططًا له لا يزال يحمل"
+      ],
+      "other": [
+       [
+        "#"
+       ],
+       " تغييرات غير منشورة أو طلبات مفتوحة أو تغييرات مخطط لها لا تزال تحمل"
+      ]
+     },
+     0
+    ],
+    " القائمة القديمة."
    ]
   },
   "preview": {

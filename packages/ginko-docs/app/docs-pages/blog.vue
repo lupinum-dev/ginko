@@ -2,8 +2,7 @@
 // The blog: all posts, newest first (the collection's order).
 const { t, language } = useI18n()
 const blog = useDocsBlog()
-const langOf = useGinkoLang()
-const posts = blog.posts()
+const posts = await blog.posts()
 // A list page: CollectionPage JSON-LD, so search engines read it as the index of its entries.
 const site = useGinkoSite()
 const route = useRoute()
@@ -28,22 +27,21 @@ if (import.meta.server) useResponseHeader('x-nitro-prerender').value = blog.feed
         <a :href="blog.feedPath.value" type="application/rss+xml"><DocsIcon name="lucide:rss" class="docs-icon" />{{ t('docs.rss') }}</a>
       </header>
       <ul class="docs-posts">
-        <li v-for="post in posts.items" :key="post.id">
+        <li v-for="post in posts.items" :key="post.id" v-ginko="post">
           <div class="docs-post-side">
             <p class="docs-meta"><time :datetime="post.data.date">{{ blog.formatDate(post.data.date) }}</time></p>
-            <p v-if="blog.authorsOf(post).length" class="docs-authors">
-              <template v-for="a in blog.authorsOf(post)" :key="a.id">
+            <p v-if="(post.data.authors ?? []).length" class="docs-authors">
+              <template v-for="a in (post.data.authors ?? [])" :key="a.id">
                 <GinkoImage v-if="a.data.avatar" :image="a.data.avatar" class="docs-avatar" />
               </template>
-              {{ blog.authorsOf(post).map((a) => a.data.name).join(', ') }}
+              {{ (post.data.authors ?? []).map((a) => a.data.name).join(', ') }}
             </p>
           </div>
           <div class="docs-post-main">
             <h2>
               <NuxtLink :to="post.url">{{ post.data.title }}</NuxtLink>
-              <span v-if="blog.isDraft(post)" class="docs-tag docs-tag-draft">{{ t('docs.draft') }}</span>
             </h2>
-            <p v-if="post.data.description" class="docs-post-teaser" :lang="langOf(post, 'description')">{{ post.data.description }}</p>
+            <p v-if="post.data.description" class="docs-post-teaser" :lang="post.lang.description">{{ post.data.description }}</p>
             <p v-if="post.data.tags?.length" class="docs-tags">
               <span v-for="tag in post.data.tags" :key="tag.tag" class="docs-tag">{{ tag.tag }}</span>
             </p>

@@ -55,8 +55,8 @@ links. Other builds (CI, your computer) only print a warning.
 
 **Static files.** This site can also be built as static files for any web host (`npm run generate`, output in
 `.output/public/`). Nothing on it depends on today's date except the notices and the releases: with static files, a
-notice leaves the site with the next build after its last day, not at midnight, and a release dated after the build day
-appears with the first build on or after that date. `draft: true` in a release file holds that release back. Rebuild
+notice leaves the site with the next build after its last day, not at midnight, and a release with `$publishAt`
+appears with the first build at or after that time. `$draft: true` in a release file holds that release back. Rebuild
 when you change a notice or a release, and add a daily rebuild (for example a Vercel cron job or a scheduled GitHub
 Action).
 
@@ -99,7 +99,8 @@ a translation with a different number of rows.
 | Changelog | `content/changelog/v<version>.md` (`v4-6-0.md`: a dot in a file name reads as a language): `version`, `date`, then the text: one sentence (the summary on the home page and in the feed), a line `<!-- more -->`, and the changes under `### New`, `### Improved` and `### Fixed` |
 | FAQ | `content/faq/<n>.<name>.md`: `question`, `answer`; the pricing page shows the first three, so keep billing, cancellation and data export at the top |
 | Help center (`/help`) | `content/docs/<n>.<name>.md`: `title`, `description` (the line on the start page's card), `section` (a heading in the navigation; the pages after it belong to it), then the text; each translation sets its own address with `slug:`. Steps, notes and tables are Markdown components (`::steps`, `::callout`). The box under every help page is `app/components/DocsPageEnd.vue`, the start page `app/pages/help/index.vue` |
-| Blog | `content/posts/<name>.md`: `title`, `description` (the summary), `date`, `authors` (people by id, `[people/lena-hartmann]`), `tags`, `image` (the cover, 3:2); `draft: true` keeps a post off the site |
+| Developer docs (`/developers`) | `content/developers/<n>.<name>.md`, the same fields as the help pages. A second documentation with its own navigation and search area; `/developers` leads to its first page, the header links to that page (`nav` in `app/app.config.ts`) |
+| Blog | `content/posts/<name>.md`: `title`, `description` (the summary), `date`, `authors` (people by id, `[people/lena-hartmann]`), `tags`, `image` (the cover, 3:2); `$draft: true` keeps a post off the site |
 | Authors of the blog | `content/people/<n>.<name>.md`: `name`, `role`, `bio`; no photo needed, the site shows initials |
 | Customer logos | `content/logos/<n>.<name>.md`: `name`, `image` (an SVG or PNG in `public/logos/`), `url` |
 | Quote on the home page | `content/quotes/<n>.<name>.md`: `text`, `name`, `role`; the home page shows the first |
@@ -162,8 +163,8 @@ Notices show in file-number order, smallest first: give the newest a smaller num
   site.
 - **Organisation type.** `organization: 'Organization'` in `app/app.config.ts` tells search engines what you are;
   address and contact come from `content/site.md`, the country from `country` in `ginko.config.ts`.
-- **Addresses.** The words of the addresses per language (`pricing` → `preise`, `tarifs`; `changelog` →
-  `neuerungen`, `nouveautes`) are in `app/routes.ts`. Change a word there; the pages, the menu and the links follow.
+- **Addresses.** The address of each page per language (`pricing` → `preise`, `tarifs`; `changelog` →
+  `neuerungen`, `nouveautes`) is in `pages` and `entries` of `ginko.config.ts`. Change a path there; the pages, the menu and the links follow.
 
 `DESIGN.md` explains the tokens and components. The parts in `app/components/ui/` are
 [shadcn-vue](https://www.shadcn-vue.com) components.
@@ -177,19 +178,18 @@ in `4.integrations.de.md` gives `/de/schnittstellen`). Add `{ entry: 'pages/inte
 
 **A page with its own layout:** add a Vue file in `app/pages/`, for example `app/pages/customers.vue`. Start it with
 `<BlockPageHeader>` and call `usePageSeo()`, like `app/pages/faq.vue`. Register it in `ginko.config.ts` under `pages`
-(`customers: localized('/customers')`) and add the words of its address per language to `segments` in
-`app/routes.ts` (`customers: { en: 'customers', de: 'kunden', fr: 'clients' }`). It then answers at `/customers`,
+(`customers: { en: '/customers', de: '/kunden', fr: '/clients' }`, without the language prefix). It then answers at `/customers`,
 `/de/kunden` and `/fr/clients`, and `useGinkoPath()('customers')` links to it.
 
 ## Add or remove a language
 
-The languages are the `locales` list in `app/routes.ts`; the first is the main language, whose addresses have no
+The languages are the `locales` list in `ginko.config.ts`; the first is the main language, whose addresses have no
 prefix.
 
 - **Remove one:** start fresh with `npm create ginko@latest my-site -- --template saas --locales en,de`, or delete it
-  from `locales` and from the maps in `app/routes.ts` and `languages` in `ginko.config.ts`, then delete its files
+  from `locales` and from `languages` and the path maps in `pages` and `entries` of `ginko.config.ts`, then delete its files
   (`*.fr.md`, `i18n/fr.json`, `i18n/*/fr.json`) and its labels in `app/app.config.ts`.
-- **Add one** (for example Italian): add `'it'` to `locales` and a word per address in `app/routes.ts`, its tag to
+- **Add one** (for example Italian): add `'it'` to `locales` and a path to each map in `pages` and `entries`, its tag to
   `languages` in `ginko.config.ts` (`it: 'it-IT'`), and the Italian labels of `nav` and `tagline` in
   `app/app.config.ts` (without them they show in the main language). Add `i18n/it.json` and the texts of every
   `i18n/<feature>/en.json` translated as `i18n/<feature>/it.json`.
@@ -212,10 +212,11 @@ Links in the content name pages by their key (`[changelog]($page.changelog)`). A
 | Feature | Delete |
 |---|---|
 | Pricing | `content/pricing/`, the `pricing` brick and `pages.pricing` in `ginko.config.ts`, its `nav` item, the hero's second button and the price note under it in `app/pages/index.vue` (`useLowestPrice()`, `usePricingVat()`, and `path` from `useGinkoPath()`; `heroNote` keeps only `t('home.trialNote')`), the sentence about the pricing page in `content/legal/2.terms*.md`, `app/pages/pricing.vue`, `app/components/pricing/`, `app/bricks/pricing.ts`, `app/composables/usePricing.ts`, `i18n/pricing/`, the `pricing` keys in `i18n/<language>.json`, and `"pricing"` in `package.json` → `ginko.features` |
-| Changelog | `content/changelog/`, the `changelog` brick and `pages.changelog`, its `nav` item, the "Latest changes" section and `useLatestReleases` in `app/pages/index.vue`, `app/pages/changelog.vue`, `app/components/changelog/`, `app/composables/useChangelog.ts`, `app/utils/changelog.ts`, `server/middleware/changelog-feed.ts`, `i18n/changelog/`, the `changelog` keys in `i18n/<language>.json`, `"changelog"` in `ginko.features`; the links to `$page.changelog` in `content/posts/swap-requests*.md` and `content/pages/2.about*.md` |
+| Changelog | `content/changelog/`, the `changelog` brick and `pages.changelog`, its `nav` item, the "Latest changes" section and `useLatestReleases` in `app/pages/index.vue`, `app/pages/changelog.vue`, `app/components/changelog/`, `app/composables/useChangelog.ts`, `shared/utils/changelog.ts`, the `feeds.changelog` line in `ginko.config.ts`, `i18n/changelog/`, the `changelog` keys in `i18n/<language>.json`, `"changelog"` in `ginko.features`; the links to `$page.changelog` in `content/posts/swap-requests*.md` and `content/pages/2.about*.md` |
 | FAQ | `content/faq/`, the `faq` brick and `pages.faq`, its `nav` item, `app/pages/faq.vue`, `app/components/pricing/More.vue` (the questions below the plans), `app/components/block/Faq.vue`, `app/components/ui/accordion/`, `i18n/faq/`, the `faq` and `pricing.questions` keys in `i18n/<language>.json`, `"faq"` in `ginko.features`; the links to `$page.faq` in `content/pages/3.contact*.md` |
-| Blog | `content/posts/`, `content/people/`, the `posts` and `people` bricks and `pages.news`, `news` in `segments` of `app/routes.ts`, its `nav` item, `app/pages/news/`, `app/components/InitialsAvatar.vue`, `people` and `posts` in the import of `ginko.config.ts`, `app/components/blog/`, `app/composables/useBlog.ts`, `server/middleware/news-feed.ts`, the team on the About page in `app/components/pages/Top.vue` (and its `about` keys in `i18n/<language>.json`), the "Responsible for the blog" section of `content/legal/3.imprint*.md`, `i18n/blog/`, the `blog` keys in `i18n/<language>.json`, `"blog"` in `ginko.features` |
+| Blog | `content/posts/`, `content/people/`, the `posts` and `people` bricks and `pages.news`, its `nav` item, `app/pages/news/`, `app/components/InitialsAvatar.vue`, `people` and `posts` in the import of `ginko.config.ts`, `app/components/blog/`, `app/composables/useBlog.ts`, the `feeds.posts` line in `ginko.config.ts`, the team on the About page in `app/components/pages/Top.vue` (and its `about` keys in `i18n/<language>.json`), the "Responsible for the blog" section of `content/legal/3.imprint*.md`, `i18n/blog/`, the `blog` keys in `i18n/<language>.json`, `"blog"` in `ginko.features` |
 | Help center | `content/docs/`, the `docs` brick and `pages.help`, its `nav` item, `@lupinum/ginko-docs` in `extends` of `nuxt.config.ts` and in `package.json`, `components` in `ginko.config.ts`, `app/pages/help/`, `app/components/help/`, `app/components/DocsPageEnd.vue`, the `--docs-*` lines in `app/assets/css/main.css`, the `help` and `docs` keys in `i18n/<language>.json`; the links to `$page.help` in `content/pages/3.contact*.md` |
+| Developer docs | `content/developers/`, the `developers` brick and its line in `entries`, its `nav` item |
 | Logos and quotes | `content/logos/`, `content/quotes/`, `public/logos/`, the `logos` and `quotes` bricks and their import in `ginko.config.ts`, the "Customers" section of `app/pages/index.vue` (`useGinko('logos')`, `useGinko('quotes')`, `quote`, and the section with `BlockLogos` and `BlockQuote`), `app/bricks/logos-quotes.ts`, `app/components/block/Logos.vue`, `Quote.vue`, `"logos-quotes"` in `ginko.features` |
 | Notices | `content/notices/`, the `notices` brick, `<SiteNotice />` in `app/layouts/default.vue`, `app/components/site/Notice.vue` |
 | A language | see "Add or remove a language" |
@@ -245,8 +246,8 @@ Links in the content name pages by their key (`[changelog]($page.changelog)`). A
 Ginko Studio is the editor of the Ginko platform: your team adds a changelog entry or a notice from the browser,
 changes a price or answers a new question, and the Today page shows how old the newest changelog entry is. You host
 the platform yourself: see [Host the platform](https://ginko.lupinum.com/docs/host-the-platform). The site stays the
-same code: each brick in `ginko.config.ts` loses its `source: 'files'` (the help center's `docsCollection` gets
-`source: 'platform'`), and its content then comes from the Studio. The help center's search box finds a help page from
+same code: name a brick in `studio.bricks` in `ginko.config.ts` (the help center's brick is `docs`), and its content
+then comes from the Studio. The help center's search box finds a help page from
 the Studio within a minute of its publication. Until you move, everything here works without it.
 
 ## Updating
