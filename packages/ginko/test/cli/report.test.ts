@@ -14,7 +14,8 @@ describe('ginko check report', () => {
   it('prints schema changes and fixes in English', () => {
     const prod = site({ a: f.text('A'), b: f.text('B') })
     const { rejected } = diffSchema(prod, site({ a: f.text('A') }))
-    const { changes } = diffSchema(prod, site({ a: f.text('A'), b: f.text('B'), c: f.text('C', { optional: true }) }))
+    // Wrong behaviour caught: "+ Text changed." alone, so nobody can tell which label of the site changed.
+    const { changes } = diffSchema(prod, site({ a: f.text('A'), b: f.text('Anders'), c: f.text('C', { optional: true }) }))
     expect([...explainRejected(rejected), ...explainChanges(changes)]).toMatchInlineSnapshot(`
       [
         "The schema changes in a way that is not allowed:",
@@ -27,6 +28,7 @@ describe('ginko check report', () => {
         "      export default defineMigration({",
         "        remove: ['menu.b'], // or rename: { 'menu.b': '<new key>' }",
         "      })",
+        "  + menu.b: Text changed.",
         "  + New field “menu.c”.",
       ]
     `)

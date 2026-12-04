@@ -60,6 +60,7 @@ const listed = (names: readonly string[]) => names.slice(0, 10).join(', ') + (na
 function upgradeLines(state: ReleaseState, up: UpgradePlan): string[] {
   const lines = [`The stored model has no format number: this release upgrades it to format ${SCHEMA_FORMAT}.`]
   for (const { brick, field, entries } of up.rows) lines.push(`“${brick}.${field}” becomes rows in ${entries} ${entries === 1 ? 'entry' : 'entries'}.`)
+  for (const path of up.icons) lines.push(`“${path}” becomes an icon field; its stored texts stay as they are.`)
   if (up.names.size) lines.push(`Entries named: ${up.names.size}${up.numbered ? ` (${up.numbered} of them share a name with another and get a number)` : ''}.`)
   // One line per result: people with the same role and the same tasks dropped and added share it.
   const byResult = new Map<string, string[]>()

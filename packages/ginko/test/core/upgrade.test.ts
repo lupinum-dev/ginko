@@ -82,6 +82,26 @@ describe('planUpgrade: what the release does besides storing the new model', () 
     expect(plan.refused.map(en)).toEqual(['“hours.week” becomes rows (mo, tu, we, th, fr, sa, su), but one entry does not hold exactly one row per day.'])
   })
 
+  // Wrong behaviour caught: the first release on 0.19 refuses every docs site ("format cannot be changed"), because the
+  // docs pattern made its icon texts icon fields; or the upgrade takes over a format that checks the stored values.
+  it('takes `format: icon` of a text from the site file, in a list too, and no other format', () => {
+    const icon = { type: 'text', label: 'Icon', optional: true, translate: false, pos: 1 }
+    const stored = oldSite({ docs: { kind: 'collection', label: 'Doku', pos: 0, fields: {
+      title: text, icon, home: { ...text, translate: false, pos: 2 },
+      features: { type: 'list', label: 'Features', itemLabel: 'Feature', of: { icon: { ...icon, pos: 0 } }, pos: 3 },
+    } } })
+    const s = upgradeStored(stored)
+    const fields = s.bricks.docs!.fields as unknown as Record<string, Raw>
+    const withFormats = { ...s, bricks: { docs: { ...s.bricks.docs!, fields: {
+      ...fields, icon: { ...fields.icon, format: 'icon' }, home: { ...fields.home, format: 'url' },
+      features: { ...fields.features, of: { icon: { ...(fields.features!.of as Raw).icon as Raw, format: 'icon' } } },
+    } } } } as unknown as Schema
+    const plan = planUpgrade(stored, withFormats, [], [])
+    expect(plan.icons).toEqual(['docs.icon', 'docs.features.icon'])
+    expect(diffSchema(plan.schema, withFormats).rejected.map((r) => [r.path, r.kind])).toEqual([['docs.home', 'formatChanged']])
+    expect(JSON.stringify(stored)).not.toContain('"format"')
+  })
+
   // Wrong behaviour caught: two entries with the same title get the same name (the bundle and the door could not tell
   // them apart), or an entry that has a name gets another.
   it('names every collection entry without a name, numbering a clash, and counts the clashes', () => {

@@ -7,7 +7,7 @@ import { ordered, roleTasks, KEEP_OLD } from './schema.ts'
 import { namesOf } from './slug.ts'
 import { rowKeysOf } from './fields.ts'
 import { DAY_KEYS } from './time.ts'
-import { SCHEMA_FORMAT, type Field, type Json, type ListField, type MigrationDescriptor, type RowsField, type Schema } from './types.ts'
+import { SCHEMA_FORMAT, type Field, type Fields, type Json, type ListField, type MigrationDescriptor, type RowsField, type Schema } from './types.ts'
 import type { SchemaChange } from './diff.ts'
 
 type Raw = Record<string, unknown>
@@ -94,6 +94,8 @@ export interface UpgradePlan {
   schema: Schema
   /** Each list field that becomes rows, with the number of entries whose value converts. */
   rows: { brick: string; field: string; entries: number }[]
+  /** Each text field that becomes an icon field (`format: 'icon'` in the site file), as its path. No value changes. */
+  icons: string[]
   /** Entry id → the converted values of those fields. */
   values: Map<string, Record<string, Json>>
   /** Entry id → the name made for a collection entry that has none (fixed, as an import fixes made names). */
@@ -154,6 +156,23 @@ export function planUpgrade(old: Raw, next: Schema, entries: readonly OldEntry[]
     }
   }
 
+  // A plain text becomes an icon field where the site file says so (the docs pattern's icons since 0.19): the stored
+  // value stays the text it is, so the converted model takes the format. The diff of a later release refuses a
+  // changed format, and without this it would refuse the upgrade of every docs site.
+  const icons: string[] = []
+  const withIcons = (stored: Fields, target: Fields, at: string): Fields => Object.fromEntries(Object.entries(stored).map(([name, field]) => {
+    const to = Object.hasOwn(target, name) ? target[name]! : undefined
+    if (field.type === 'text' && to?.type === 'text' && field.format === undefined && to.format === 'icon') {
+      icons.push(`${at}.${name}`)
+      return [name, { ...field, format: 'icon' as const }]
+    }
+    if ((field.type === 'list' || field.type === 'rows') && (to?.type === 'list' || to?.type === 'rows')) return [name, { ...field, of: withIcons(field.of, to.of, `${at}.${name}`) }]
+    return [name, field]
+  }))
+  for (const [brickKey, brick] of Object.entries(schema.bricks)) {
+    if (Object.hasOwn(next.bricks, brickKey)) Object.assign(brick.fields, withIcons(brick.fields, next.bricks[brickKey]!.fields, brickKey))
+  }
+
   // A name for every collection entry without one, from the new model's address or list title (D96).
   const names = new Map<string, string>()
   let numbered = 0
@@ -193,7 +212,7 @@ export function planUpgrade(old: Raw, next: Schema, entries: readonly OldEntry[]
       ? no(`roles`, 'upgradeRoleNone', msg('diff.upgradeRoleNone', params), msg('diff.fix.addRole'))
       : no(`roles`, 'upgradeRoleSeveral', msg('diff.upgradeRoleSeveral', { ...params, roles: fits.join(', ') }), msg('diff.fix.oneRole')))
   }
-  return { schema, rows, values, names, numbered, roles, refused }
+  return { schema, rows, icons, values, names, numbered, roles, refused }
 }
 
 /** A list with one row per row key (named by its `by` column) as rows; undefined when it is not exactly that. */

@@ -23,8 +23,12 @@ export function explainProblems(problems: readonly { message: string }[]): strin
   return ['The release would not be accepted:', ...problems.map((p) => `  ✗ ${p.message}`)]
 }
 
+/** One line per allowed change. A text that does not name its place ("Text changed.") gets the path in front. */
 export function explainChanges(changes: SchemaChange[]): string[] {
-  return changes.map((c) => `  + ${english(c)}`)
+  return changes.map((c) => {
+    const text = english(c)
+    return `  + ${text.includes(c.path) ? '' : `${c.path}: `}${text}`
+  })
 }
 
 export function kib(bytes: number): string {
