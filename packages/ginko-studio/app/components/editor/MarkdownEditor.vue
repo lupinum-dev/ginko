@@ -499,6 +499,8 @@ const frame = 'relative rounded-lg border border-input/80 bg-background dark:bor
 .ginko-editor :deep(hr.ProseMirror-selectednode) { border-top-color: var(--ring); }
 /* Pictures in the text keep their shape; the pictures of a block card fill their frame (ComponentView). */
 .ginko-editor :deep(img:not(.ginko-card-img)) { max-width: 100%; height: auto; }
+/* A picture the site takes off small screens (the image menu's "Auf kleinen Bildschirmen ausblenden"): paler, in a dashed line. */
+.ginko-editor :deep(.ginko-image[data-hide='small'] img) { opacity: 0.55; outline: 2px dashed var(--muted-foreground); outline-offset: 2px; }
 /* A selected picture (with a library file the node view's span is selected, else the img itself). */
 .ginko-editor :deep(:is(.ginko-image.ProseMirror-selectednode img, img.ProseMirror-selectednode)) { outline: 2px solid var(--ring); outline-offset: 2px; }
 /* Every cell has room to type in; a table wider than the text scrolls sideways inside it (display: block keeps the

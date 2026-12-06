@@ -6,7 +6,7 @@ import { Slice } from '@tiptap/pm/model'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { describe, expect, test, vi } from 'vitest'
 import {
-  cancelUpload, createGinkoEditor, docProblems, figureTag, finishUpload, footnoteNumber, imageFrameOf, isUploading, linkCardTag, makeFigure, makeLinkCard, setImageFrame, sourceProblems, startUpload,
+  cancelUpload, createGinkoEditor, docProblems, figureTag, finishUpload, footnoteNumber, imageFrameOf, imageHiddenOnSmall, isUploading, linkCardTag, makeFigure, makeLinkCard, setImageFrame, setImageHiddenOnSmall, sourceProblems, startUpload,
   type GinkoEditorOptions, type GinkoRichEditor,
 } from '../src/core/index.ts'
 
@@ -151,6 +151,21 @@ describe('the frame of a picture in a text', () => {
     expect(handle.editor.state.selection.from).toBe(pos)
     expect(await handle.markdown()).toBe('Eins ![Hof](/hof.png){aspect="16:9"}\n')
     setImageFrame(handle.editor, pos, { aspect: undefined, fit: 'contain' })
+    expect(await handle.markdown()).toBe('Eins ![Hof](/hof.png)\n')
+  })
+
+  // Wrong behaviour caught: "hide on small screens" from the image menu that is lost on save, that takes the picture's
+  // frame with it (or goes when the frame goes), or that stays in the text after it is switched off.
+  test('hiding on small screens is written beside the frame and removed alone', async () => {
+    const handle = await open('Eins ![Hof](/hof.png){aspect="4:3"}\n', 'rich')
+    const pos = imageAt(handle)
+    setImageHiddenOnSmall(handle.editor, pos, true)
+    expect(imageHiddenOnSmall(handle.editor.state.doc.nodeAt(pos)!)).toBe(true)
+    expect(handle.editor.state.selection.from).toBe(pos)
+    expect(await handle.markdown()).toBe('Eins ![Hof](/hof.png){aspect="4:3" hide="small"}\n')
+    setImageFrame(handle.editor, pos, { aspect: undefined, fit: 'cover' })
+    expect(await handle.markdown()).toBe('Eins ![Hof](/hof.png){hide="small"}\n')
+    setImageHiddenOnSmall(handle.editor, pos, false)
     expect(await handle.markdown()).toBe('Eins ![Hof](/hof.png)\n')
   })
 

@@ -1,6 +1,10 @@
 /* Styles of the media components: figure, img, video. Plain CSS, class prefix `ginko-`; colours read shadcn-style tokens with fallbacks. */
 
 .ginko-img { max-width: 100%; height: auto; }
+/* A picture the text takes off small screens (`![…](…){hide="small"}`): @lupinum/ginko writes `data-hide="small"` on
+   it, and on a paragraph that holds nothing else. Outside columns the screen decides; inside columns the picture is
+   gone for as long as they are stacked (components.css). */
+@media not all and (min-width: 48rem) { [data-hide='small']:not(.ginko-layout *) { display: none; } }
 
 /* --- Figure --- */
 .ginko-figure { margin: 1.5rem 0; }

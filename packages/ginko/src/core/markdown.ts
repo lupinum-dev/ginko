@@ -99,7 +99,8 @@ const shikiStyle: ValueCheck = (value) => typeof value === 'string' && value.spl
 const TAG_ATTRIBUTES: Readonly<Record<string, Readonly<Record<string, ValueCheck>>>> = {
   a: { href: anyValue, target: oneOf(['_blank']), rel, id: footnoteId, class: classes('footnote-backref') },
   // `aspect` and `fit` crop the picture to a frame (`{aspect="4:3" fit="contain"}`); `focal` is its file's focus point (resolveFileRefs).
-  img: { src: anyValue, alt: anyValue, width: anyValue, height: anyValue, srcset: anyValue, sizes: anyValue, aspect: (value) => aspectRatio(value) !== undefined, fit: oneOf(FRAME_FILLS), focal: FOCAL },
+  // `hide="small"` takes the picture off small screens: the renderer writes it as `data-hide`, the site's styles hide it.
+  img: { src: anyValue, alt: anyValue, width: anyValue, height: anyValue, srcset: anyValue, sizes: anyValue, aspect: (value) => aspectRatio(value) !== undefined, fit: oneOf(FRAME_FILLS), focal: FOCAL, hide: oneOf(['small']) },
   input: { type: oneOf(['checkbox']), checked: anyValue, disabled: anyValue, class: classes('task-list-item-checkbox') },
   ul: { class: classes('contains-task-list') },
   ol: { start: anyValue, class: classes('contains-task-list', 'footnotes-list') },
