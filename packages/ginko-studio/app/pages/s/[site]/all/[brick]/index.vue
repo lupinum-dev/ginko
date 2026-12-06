@@ -12,6 +12,7 @@ import { opErrorOf } from '../../../../../composables/useOps'
 import { useCrumbs } from '../../../../../composables/usePageHeader'
 import { Badge } from '@studio/components/ui/badge'
 import { Button } from '@studio/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@studio/components/ui/dropdown-menu'
 import { Skeleton } from '@studio/components/ui/skeleton'
 
 definePageMeta({ layout: 'site' })
@@ -65,6 +66,8 @@ const tree = computed(() => !!brick.value && !!treeOf(brick.value) && !narrowed.
 // language (D12); headings, labels and badges follow this language (headings are renamed in it).
 const treeLanguage = computed(() => s.schema.value?.locales.find((l) => l === uiLocale.value) ?? s.main.value)
 const canCreate = computed(() => !!access.value && (access.value.all || !!access.value.create))
+// The tree on screen: "New" starts its sections and tabs through it.
+const navTree = ref<{ startHeading: (field: 'section' | 'tab') => void; hasTabs: boolean }>()
 
 // A repeating collection names each entry by its period ("Woche vom 23. bis 29. Nov."), never by its first day.
 const repeats = computed(() => repeatsOf(brick.value))
@@ -157,6 +160,17 @@ const ops = useOps(s.slug)
           <Button type="button" aria-disabled="true" aria-describedby="none-free"><PlusIcon aria-hidden="true" />{{ t('site.all.new') }}</Button>
           <p id="none-free" class="basis-full text-sm text-muted-foreground" data-test="none-free">{{ t('period.noneFree') }}</p>
         </template>
+        <!-- A navigation tree's "New" also starts a section or a tab (owners and admins; the tree holds the dialog). -->
+        <DropdownMenu v-else-if="canCreate && s.isManager.value && navTree">
+          <DropdownMenuTrigger as-child>
+            <Button type="button"><PlusIcon aria-hidden="true" />{{ t('site.all.new') }}<ChevronDownIcon class="opacity-70" aria-hidden="true" /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" class="min-w-44">
+            <DropdownMenuItem @select="navigateTo(`/s/${s.slug.value}/all/${key}/new`)">{{ t('site.tree.menuPage') }}</DropdownMenuItem>
+            <DropdownMenuItem @select="navTree?.startHeading('section')">{{ t('site.tree.menuSection') }}</DropdownMenuItem>
+            <DropdownMenuItem v-if="navTree.hasTabs" @select="navTree?.startHeading('tab')">{{ t('site.tree.menuTab') }}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Button v-else-if="canCreate" as-child><NuxtLink :to="`/s/${s.slug.value}/all/${key}/new`"><PlusIcon aria-hidden="true" />{{ t('site.all.new') }}</NuxtLink></Button>
       </header>
       <!-- While the shown page is not the answer to the current arguments (loading, or that answer failed), it can be an
@@ -173,7 +187,7 @@ const ops = useOps(s.slug)
       <p v-else-if="!total && !asked" class="rounded-xl border bg-card px-4 py-8 text-center text-muted-foreground min-[900px]:text-sm">{{ t('site.all.noEntries') }}</p>
       <p v-else-if="!total" class="rounded-xl border bg-card px-4 py-8 text-center text-muted-foreground min-[900px]:text-sm">{{ t('basics.views.noMatch') }}</p>
       <NavTree
-        v-else-if="tree && brick.kind === 'collection'"
+        v-else-if="tree && brick.kind === 'collection'" ref="navTree"
         :slug="s.slug.value" :brick-key="key" :brick="brick" :can-arrange="s.isManager.value" :can-create="canCreate" :language="treeLanguage"
       />
       <template v-else>

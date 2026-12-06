@@ -12,6 +12,8 @@ import { Button } from '@studio/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@studio/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@studio/components/ui/dropdown-menu'
 import { Input } from '@studio/components/ui/input'
+import { Label } from '@studio/components/ui/label'
+import { NativeSelect, NativeSelectOption } from '@studio/components/ui/native-select'
 
 const props = defineProps<{
   slug: string
@@ -74,12 +76,24 @@ function warningOf(p: Page): { short: string; text: string } | undefined {
   const parent = p.parent ? byId.value.get(p.parent) : undefined
   if (parent && parent.state !== 'live' && p.state === 'live') return { short: t('site.tree.elsewhere'), text: t('site.tree.draftParent', { parent: parent.label || parent.title || '' }) }
   if (parent && p.section) return { short: t('site.tree.unusedSection'), text: t('site.tree.unusedSectionText', { section: p.sectionLabel ?? p.section }) }
-  // The website does not show a draft, so a heading it starts is not there either until it is published. (A copy of
-  // the next live page's heading counts: the draft leads that section, Ginko shows it there.)
-  const node = nodes.value.get(p.id)
-  const held = p.section && node?.section !== p.section ? (p.sectionLabel ?? p.section) : p.tab && node?.tab !== p.tab ? (p.tabLabel ?? p.tab) : undefined
-  if (!parent && p.draft && held) return { short: t('site.tree.draftHeading'), text: t('site.tree.draftHeadingText', { name: held }) }
   return undefined
+}
+/**
+ * The headings a draft holds that the website does not show yet: a draft is not there, so a heading it starts is not
+ * either until it is published. They show as a muted line above the draft, so a heading just started is seen. (A copy
+ * of the next live page's heading counts: the draft leads that section, and the tree shows it there.)
+ */
+function waitingOf(id: string): { field: 'section' | 'tab'; name: string; words: string }[] {
+  const p = byId.value.get(id)
+  const node = nodes.value.get(id)
+  if (!p?.draft || !node || parentOf.value.has(id)) return []
+  const title = titleOf(id)
+  const out: { field: 'section' | 'tab'; name: string; words: string }[] = []
+  // A tab also needs a second one to show (core `navTabs`): the line says so while the website has no other.
+  const alone = !tree.value.some((r) => r.tab && r.tab !== p.tab)
+  if (p.tab && node.tab !== p.tab) out.push({ field: 'tab', name: p.tabLabel ?? p.tab, words: t(alone ? 'site.tree.waitingTabAlone' : 'site.tree.waitingTab', { title }) })
+  if (p.section && node.section !== p.section) out.push({ field: 'section', name: p.sectionLabel ?? p.section, words: t('site.tree.waitingSection', { title }) })
+  return out
 }
 
 // ---- moving ----
@@ -362,14 +376,80 @@ const headingOf = (id: string, field: 'section' | 'tab') => {
   const starts = field === 'section' ? sectionHolder(runOf(id)?.section.nodes ?? [], own) === id : tabHolder(own) === id
   return starts ? { remove: labelOf(field, own) } : { start: true }
 }
-const newHeading = ref<{ id: string; field: 'section' | 'tab'; text: string } | undefined>()
+
+// One dialog starts a section or a tab, from "New" above the list and from a row's menu (which names its page). A
+// heading is a field of the page it starts with, so the dialog asks for that page; "a new page" makes one first.
+const NEW_PAGE = '+new'
+const newHeading = ref<{ field: 'section' | 'tab'; text: string; start: string; lead: string } | undefined>()
+function startHeading(field: 'section' | 'tab', start = '') {
+  newHeading.value = { field, text: '', start: '', lead: '' }
+  // A row's menu names its page; it is chosen only when the heading can start there (not the page that takes the first tab's second name).
+  if (startPages.value.some((p) => p.id === start)) newHeading.value.start = start
+}
+defineExpose({ startHeading, hasTabs })
+/**
+ * The website shows tabs only from two (core `navTabs`), and pages before the first tab join it: one tab alone shows
+ * nothing. So while no page has a tab (a draft's counts: it waits), the first tab asks a name for the pages before it
+ * too, which the first page on the website then holds.
+ */
+const leadPage = computed(() => (newHeading.value?.field === 'tab' && !tree.value.some((r) => r.row.tab) ? tree.value.find((r) => !r.row.draft)?.row.id : undefined))
+/** The one tab of the website's pages, which the website does not show: the tree shows it with the reason. */
+const loneTab = computed(() => {
+  const names = [...new Set(tree.value.map((r) => r.tab).filter((x): x is string => !!x))]
+  return names.length === 1 ? names[0] : undefined
+})
+/** The top-level pages a heading can start with: not one that starts such a heading already (or holds one that waits), nor the page that takes the name for the pages before. */
+const startPages = computed(() => {
+  const h = newHeading.value
+  if (!h) return []
+  const free = (id: string) => headingOf(id, h.field)?.start && !waitingOf(id).some((w) => w.field === h.field) && id !== leadPage.value
+  return tree.value.filter((r) => free(r.row.id)).map((r) => ({ id: r.row.id, title: titleOf(r.row.id), draft: !!r.row.draft }))
+})
+/** The pages the heading will hold: from its first page to the next page that starts one (a draft's waits, and counts; a section also ends with its tab). */
+const belonging = computed(() => {
+  const h = newHeading.value
+  const at = h ? tree.value.findIndex((r) => r.row.id === h.start) : -1
+  if (!h || at < 0) return []
+  const out = [tree.value[at]!]
+  for (const r of tree.value.slice(at + 1)) {
+    if (r.row[h.field] || (h.field === 'section' && !r.row.draft && r.tab !== out[0]!.tab)) break
+    out.push(r)
+  }
+  return out.map((r) => titleOf(r.row.id))
+})
+/** Says what the choice does before it is made: which pages belong, and when the heading shows. */
+const headingNote = computed(() => {
+  const h = newHeading.value
+  if (!h?.start) return ''
+  const kind = h.field === 'tab' ? 'Tab' : 'Section'
+  if (h.start === NEW_PAGE) return t(`site.tree.newPage${kind}Note`)
+  const titles = belonging.value
+  const pages = titles.slice(0, 3).map((x) => t('site.tree.quoted', { title: x })).join(', ')
+  const belong = titles.length > 3 ? t('site.tree.belongMore', { pages, count: titles.length - 3 }) : t('site.tree.belong', { pages })
+  return byId.value.get(h.start)?.draft ? `${belong} ${t(`site.tree.draft${kind}Note`, { title: titleOf(h.start) })}` : belong
+})
+const headingReady = computed(() => {
+  const h = newHeading.value
+  return !!h && !!h.text.trim() && (h.start === NEW_PAGE || startPages.value.some((p) => p.id === h.start)) && (!leadPage.value || !!h.lead.trim())
+})
 const dropHeading = ref<{ id: string; field: 'section' | 'tab'; name: string } | undefined>()
 async function confirmNewHeading() {
   const h = newHeading.value
-  const page = h && byId.value.get(h.id)
-  if (!h || !page || !h.text.trim()) return
+  if (!h || !headingReady.value) return
+  const name = h.text.trim()
+  const lead = leadPage.value ? byId.value.get(leadPage.value) : undefined
+  // A section's new page goes to the end of the tab shown, a tab's to the end of the list.
+  const last = h.field === 'tab' ? tree.value.at(-1)?.row.id : shownTab.value.sections.at(-1)?.nodes.at(-1)?.row.id
   newHeading.value = undefined
-  await ops.setHeading(h.id, page.rev, h.field, props.language, h.text, t(h.field === 'tab' ? 'site.tree.tabStarted' : 'site.tree.sectionStarted', { name: h.text.trim(), title: titleOf(h.id) }))
+  if (lead && !(await ops.setHeading(lead.id, lead.rev, 'tab', props.language, h.lead))) return
+  if (h.start === NEW_PAGE) {
+    // The new-page form puts the page at its place and starts the heading there once the page exists.
+    await navigateTo({ path: `/s/${props.slug}/all/${props.brickKey}/new`, query: { ...(last ? { place: JSON.stringify({ after: last } satisfies Place) } : {}), heading: JSON.stringify({ field: h.field, text: name, locale: props.language }) } })
+    return
+  }
+  const page = byId.value.get(h.start)
+  if (!page) return
+  await ops.setHeading(h.start, page.rev, h.field, props.language, name, t(h.field === 'tab' ? 'site.tree.tabStarted' : 'site.tree.sectionStarted', { name, title: titleOf(h.start) }))
 }
 async function confirmDropHeading() {
   const h = dropHeading.value
@@ -420,6 +500,11 @@ async function finishRename(save: boolean) {
           <PencilIcon aria-hidden="true" />
         </Button>
       </div>
+      <!-- One tab: the website shows none, so the tree shows it with the reason instead of hiding it too. -->
+      <div v-else-if="loneTab" class="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 pt-1" data-tree-lone-tab>
+        <span class="flex h-8 items-center rounded-md bg-muted px-3 text-sm font-medium">{{ labelOf('tab', loneTab) }}</span>
+        <span class="text-[13px] text-muted-foreground italic">{{ t('site.tree.loneTab') }}</span>
+      </div>
 
       <div v-for="(sec, si) in shownTab.sections" :key="si" role="group" :aria-label="sec.title ? labelOf('section', sec.title) : undefined">
         <!-- The heading: rename in place, a new page in it, and a drop target for "first in this section". -->
@@ -450,8 +535,17 @@ async function finishRename(save: boolean) {
         </div>
 
         <ul class="m-0 list-none p-0" role="tree">
+          <template v-for="{ node, depth } in rowsOf(sec.nodes)" :key="node.row.id">
+          <!-- A heading the draft below holds: not on the website yet, so it is no heading of the tree, but it is seen. -->
           <li
-            v-for="{ node, depth } in rowsOf(sec.nodes)" :key="node.row.id" role="treeitem" :aria-level="depth + 1"
+            v-for="w in waitingOf(node.row.id)" :key="w.field" role="none" data-tree-waiting
+            class="mt-2 flex flex-wrap items-baseline gap-x-2 border-t border-dashed px-2 pt-2 pb-1 text-muted-foreground"
+          >
+            <span class="text-xs font-semibold tracking-wide uppercase">{{ w.name }}</span>
+            <span class="text-[13px] italic">{{ w.words }}</span>
+          </li>
+          <li
+            role="treeitem" :aria-level="depth + 1"
             :aria-expanded="node.children.length ? !collapsed.has(node.row.id) : undefined"
             class="group/row relative flex min-h-10 items-center gap-1 rounded-md pr-1 hover:bg-foreground/[0.03] focus-within:bg-foreground/[0.03] pointer-coarse:min-h-12"
             :class="{ 'opacity-40': dragging === node.row.id, 'bg-accent! ring-2 ring-primary ring-inset': drop?.zone === 'inside' && drop.row === node.row.id }"
@@ -502,10 +596,10 @@ async function finishRename(save: boolean) {
                 <DropdownMenuItem @select="openMoveTo(node.row.id)">{{ t('site.tree.moveTo') }}</DropdownMenuItem>
                 <template v-if="!parentOf.has(node.row.id)">
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem v-if="headingOf(node.row.id, 'section')?.start" @select="newHeading = { id: node.row.id, field: 'section', text: '' }">{{ t('site.tree.startSection') }}</DropdownMenuItem>
+                  <DropdownMenuItem v-if="headingOf(node.row.id, 'section')?.start" @select="startHeading('section', node.row.id)">{{ t('site.tree.startSection') }}</DropdownMenuItem>
                   <DropdownMenuItem v-else @select="dropHeading = { id: node.row.id, field: 'section', name: headingOf(node.row.id, 'section')!.remove! }">{{ t('site.tree.removeSection') }}</DropdownMenuItem>
                   <template v-if="hasTabs">
-                    <DropdownMenuItem v-if="headingOf(node.row.id, 'tab')?.start" @select="newHeading = { id: node.row.id, field: 'tab', text: '' }">{{ t('site.tree.startTab') }}</DropdownMenuItem>
+                    <DropdownMenuItem v-if="headingOf(node.row.id, 'tab')?.start" @select="startHeading('tab', node.row.id)">{{ t('site.tree.startTab') }}</DropdownMenuItem>
                     <DropdownMenuItem v-else @select="dropHeading = { id: node.row.id, field: 'tab', name: headingOf(node.row.id, 'tab')!.remove! }">{{ t('site.tree.removeTab') }}</DropdownMenuItem>
                   </template>
                 </template>
@@ -517,6 +611,7 @@ async function finishRename(save: boolean) {
               </DropdownMenuContent>
             </DropdownMenu>
           </li>
+          </template>
         </ul>
       </div>
     </div>
@@ -557,13 +652,33 @@ async function finishRename(save: boolean) {
       <DialogContent class="sm:max-w-md">
         <form class="grid gap-4" @submit.prevent="confirmNewHeading">
           <DialogHeader>
-            <DialogTitle>{{ newHeading?.field === 'tab' ? t('site.tree.startTab') : t('site.tree.startSection') }}</DialogTitle>
-            <DialogDescription>{{ t(newHeading?.field === 'tab' ? 'site.tree.startTabText' : 'site.tree.startSectionText', { title: newHeading ? titleOf(newHeading.id) : '' }) }}</DialogDescription>
+            <DialogTitle>{{ newHeading?.field === 'tab' ? t('site.tree.newTab') : t('site.tree.newSection') }}</DialogTitle>
+            <DialogDescription>{{ newHeading?.field === 'tab' ? t('site.tree.newTabText') : t('site.tree.newSectionText') }}</DialogDescription>
           </DialogHeader>
-          <Input v-if="newHeading" v-model="newHeading.text" :aria-label="t('site.tree.heading')" :maxlength="newHeading.field === 'tab' ? 30 : undefined" autofocus />
+          <template v-if="newHeading">
+            <div class="grid gap-1.5">
+              <Label for="heading-name">{{ t('site.tree.headingName') }}</Label>
+              <Input id="heading-name" v-model="newHeading.text" :maxlength="newHeading.field === 'tab' ? 30 : undefined" autofocus />
+            </div>
+            <!-- The select's wrapper fits its text by default; here it is as wide as the name above it. -->
+            <div class="grid gap-1.5 [&_[data-slot=native-select-wrapper]]:w-full">
+              <Label for="heading-start">{{ t('site.tree.startsWith') }}</Label>
+              <NativeSelect id="heading-start" v-model="newHeading.start" class="w-full" aria-describedby="heading-note">
+                <NativeSelectOption value="" disabled>{{ t('site.tree.choosePage') }}</NativeSelectOption>
+                <NativeSelectOption v-for="p in startPages" :key="p.id" :value="p.id">{{ p.draft ? t('site.tree.draftOption', { title: p.title }) : p.title }}</NativeSelectOption>
+                <NativeSelectOption v-if="canCreate" :value="NEW_PAGE">{{ t('site.tree.newPageOption') }}</NativeSelectOption>
+              </NativeSelect>
+              <p id="heading-note" class="m-0 min-h-5 text-[13px] text-muted-foreground" aria-live="polite">{{ headingNote }}</p>
+            </div>
+            <div v-if="leadPage" class="grid gap-1.5">
+              <Label for="heading-lead">{{ t('site.tree.leadName') }}</Label>
+              <Input id="heading-lead" v-model="newHeading.lead" maxlength="30" aria-describedby="heading-lead-note" />
+              <p id="heading-lead-note" class="m-0 text-[13px] text-muted-foreground">{{ t('site.tree.leadNote', { title: titleOf(leadPage) }) }}</p>
+            </div>
+          </template>
           <DialogFooter>
             <Button type="button" variant="outline" @click="newHeading = undefined">{{ t('site.common.cancel') }}</Button>
-            <Button type="submit" :disabled="!newHeading?.text.trim()">{{ t('site.tree.startConfirm') }}</Button>
+            <Button type="submit" :disabled="!headingReady">{{ newHeading?.start === NEW_PAGE ? t('site.tree.continueNewPage') : t('site.tree.createConfirm') }}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

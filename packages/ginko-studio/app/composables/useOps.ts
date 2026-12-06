@@ -298,12 +298,12 @@ export function useOps(site: Ref<string> | ComputedRef<string>) {
 
   /**
    * Starts, renames or (empty `text`) removes a section or tab heading on a top-level page (navigation.heading);
-   * `message` is shown on success. True when it is done.
+   * `message` is shown on success (quiet without one: a step of a larger action). True when it is done.
    */
-  async function setHeading(entry: string, baseRev: number, field: 'section' | 'tab', locale: string, text: string, message: string) {
+  async function setHeading(entry: string, baseRev: number, field: 'section' | 'tab', locale: string, text: string, message?: string) {
     try {
       await headingInTree.mutate({ site: site.value, opId: opId(), entry, baseRev, field, locale, text })
-      show(message)
+      if (message) show(message)
       return true
     } catch (error) {
       show(opErrorOf(error).message, { tone: 'err' })
