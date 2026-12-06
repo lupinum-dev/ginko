@@ -73,6 +73,30 @@ test.each([
   }
 })
 
+// Wrong behaviour caught: "New section" with a new page (NavTree) loses its heading on the way: the page is made and
+// placed, but the section is never started, or it is started before the page is at its place.
+test('a new page made for a new section is placed, then starts the heading its address names', async () => {
+  const calls: unknown[][] = []
+  const navigateTo = vi.fn()
+  vi.stubGlobal('navigateTo', navigateTo)
+  vi.stubGlobal('useRoute', () => ({ params: { site: 'restaurant', brick: 'dishes', entry: 'new' }, query: { place: '{"after":"e7"}', heading: '{"field":"section","text":"Anhang","locale":"de"}' } }))
+  vi.stubGlobal('useOps', () => ({ placeEntry: async (...args: unknown[]) => { calls.push(['place', ...args]); return true }, setHeading: async (...args: unknown[]) => { calls.push(['heading', ...args]); return true } }))
+  vi.stubGlobal('useConvexQuery', () => ({ data: ref(null), error: ref() }))
+  try {
+    const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(EntryPage) }) }), {
+      global: { stubs: { AllShell: { template: '<div><slot /></div>' }, EntryEditor: { name: 'EntryEditor', emits: ['created'], template: '<div />' } } },
+    })
+    await flushPromises()
+    wrapper.findComponent({ name: 'EntryEditor' }).vm.$emit('created', 'e9')
+    await flushPromises()
+    expect(calls).toEqual([['place', 'e9', 1, { after: 'e7' }], ['heading', 'e9', 1, 'section', 'de', 'Anhang']])
+    expect(navigateTo).toHaveBeenCalledWith('/s/restaurant/all/dishes/e9', { replace: true })
+  } finally {
+    vi.stubGlobal('useRoute', () => ({ params: { site: 'restaurant', brick: 'dishes', entry: 'e1' }, query: {} }))
+    vi.stubGlobal('useOps', () => ({}))
+  }
+})
+
 // Slice 4, R2. Wrong behaviour caught: after a no to their add, a person with only the add task finds no way to delete
 // the draft in the editor (the server allows it); or the editor offers it for an entry the server would refuse.
 test.each([
