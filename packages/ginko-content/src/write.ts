@@ -456,7 +456,9 @@ export function splitFrontMatter(text: string): { front: string; after: string }
 /** The body text the reader stores for `after`: without the line break that ends the `---` line and the blank line after it. */
 export const bodyOfAfter = (after: string) => after.replace(/^\r?\n/, '').replace(/^\r?\n/, '')
 
-const KEY_LINE = /^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s#"'\-?:,[\]{}][^:]*?)\s*:(?:\s|$)/
+// A plain key ends at its last character that is no space, so the spaces before the colon are read once (a lazy
+// `[^:]*?` before `\s*` reads them again for every length it tries).
+const KEY_LINE = /^("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s#"'\-?:,[\]{}](?:[^:]*[^:\s])?)\s*:(?:\s|$)/
 
 function blocksOf(lines: string[]): { blocks: Block[]; tail: string[] } {
   const blocks: Block[] = []
@@ -608,7 +610,10 @@ function renamedBody(text: string, input: BodyInput): string {
   const dir = dirname(join(root, input.file))
   const byPath = new Map([...input.images].map(([url, abs]) => [abs, url]))
   const renames = new Map<string, string>()
-  for (const match of text.matchAll(/!\[[^\]]*\]\(<?([^)\s>]+)|[\w-]+="([^"]+)"/g)) {
+  // Each character is read once: an alt text stops at the next `![` (the image starts there, as Markdown reads it,
+  // and the text before it is searched for attributes like any other), and an attribute name starts only at the
+  // start of its word.
+  for (const match of text.matchAll(/!\[(?:[^\]!]|!(?!\[))*\]\(<?([^)\s>]+)|(?<![\w-])[\w-]+="([^"]+)"/g)) {
     const src = match[1] ?? match[2]!
     if (/^([a-z][a-z0-9+.-]*:|\/)/i.test(src)) continue
     let path: string

@@ -6,7 +6,9 @@
 /** The address to use, without a trailing slash: `url: siteUrl('https://www.my-site.com')` in ginko.config.ts. */
 export function siteUrl(fallback: string): string {
   const env = process.env.NUXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '')
-  return (env || fallback).replace(/\/+$/, '')
+  let url = env || fallback
+  while (url.endsWith('/')) url = url.slice(0, -1)
+  return url
 }
 
 /**
