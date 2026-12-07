@@ -265,7 +265,7 @@ function diffBrick(key: string, before: Brick, after: Brick, newLocales: Set<str
     if (!before.route && after.route) ok(`${key}.route`, 'routeAdded', msg('diff.routeAdded'))
     else if (before.route && !after.route) no(`${key}.route`, 'routeRemoved', msg('diff.routeRemoved', { key }), fx('keepRoute'))
     // An address may move (D192). What keeps the old one working is not in the model: the site's `redirects`, which the
-    // CLI asks for (movesWithoutRedirect); the platform refuses a new address that is taken (release.ts).
+    // CLI asks for (routeMoveProblems); the platform refuses a new address that is taken (release.ts).
     else for (const locale of new Set([...Object.keys(before.route ?? {}), ...Object.keys(after.route ?? {})])) {
       const [from, to] = [before.route?.[locale], after.route?.[locale]]
       if (from === to) continue
@@ -315,19 +315,25 @@ export function routeMoves(prod: Schema, next: Schema): RouteMove[] {
 }
 
 /**
- * A moved address needs a rule in the site's `redirects` that sends the old one to the new one (D192): one rejection
- * per move without it. `ginko check` and `ginko release` ask this; the platform does not know a site's redirects.
+ * What the site's `redirects` must do for a moved address (D192), one rejection per move that fails it: a rule sends
+ * the old address to the new one, and no rule matches the new one. `ginko check` and `ginko release` ask this; the
+ * platform does not know a site's redirects.
  */
-export function movesWithoutRedirect(prod: Schema, next: Schema, redirects: readonly Redirect[]): SchemaChange[] {
+export function routeMoveProblems(prod: Schema, next: Schema, redirects: readonly Redirect[]): SchemaChange[] {
   // Any slug shows whether a rule carries the slug over: the rule matches a path, not the entries that exist.
   const at = (route: string) => trimPath(route.replace('[slug]', 'a-slug'))
-  const fix = fx('redirectRoute')
-  return routeMoves(prod, next)
-    .filter(({ from, to }) => trimPath(matchRedirect(redirects, at(from))?.to ?? '') !== at(to))
-    .map(({ brick, from, to }) => ({
-      path: `${brick}.route`, kind: 'routeNotRedirected', ...msg('diff.routeNotRedirected', { key: brick, from, to }), fix: fix.message, fixMsg: bare(fix),
-      snippet: ['// ginko.config.ts', 'redirects: [', `  { from: '${from.replace('[slug]', ':slug')}', to: '${to.replace('[slug]', ':slug')}' },`, '],'].join('\n'),
-    }))
+  const rejected: SchemaChange[] = []
+  const no = (brick: string, kind: string, m: Described, fix: Described, snippet?: string) => rejected.push({ path: `${brick}.route`, kind, ...m, fix: fix.message, fixMsg: bare(fix), ...(snippet ? { snippet } : {}) })
+  for (const { brick, from, to } of routeMoves(prod, next)) {
+    // The site answers a rule before a page: a rule that matches the new address hides every page there. It is the
+    // rule of an earlier move when a collection goes back, and then the two rules send a visitor in a circle.
+    if (matchRedirect(redirects, at(to))) no(brick, 'routeRedirected', msg('diff.routeRedirected', { key: brick, to }), fx('dropRedirect'))
+    else if (trimPath(matchRedirect(redirects, at(from))?.to ?? '') !== at(to)) {
+      no(brick, 'routeNotRedirected', msg('diff.routeNotRedirected', { key: brick, from, to }), fx('redirectRoute'),
+        ['// ginko.config.ts', 'redirects: [', `  { from: '${from.replace('[slug]', ':slug')}', to: '${to.replace('[slug]', ':slug')}' },`, '],'].join('\n'))
+    }
+  }
+  return rejected
 }
 
 /**

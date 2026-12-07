@@ -4,7 +4,7 @@ import restaurant from '../../../../sites/restaurant/ginko.config.ts'
 import { plan } from '../../src/cli/plan.ts'
 import { defineSite as defineWritten } from '../../src/index.ts'
 import {
-  buildBundle, checkSchema, checkSite, isShown, collection, defineComponents, defineSite, diffSchema, f, grantGroups, roleSummary, roleTasks, isCurrency, isLocale, labelOf, movesWithoutRedirect, platformSchema, serializeSchema, single, validate,
+  buildBundle, checkSchema, checkSite, isShown, collection, defineComponents, defineSite, diffSchema, f, grantGroups, roleSummary, roleTasks, isCurrency, isLocale, labelOf, platformSchema, routeMoveProblems, serializeSchema, single, validate,
   type Fields, type RouteTemplate, type Schema, type SiteInput,
 } from '../../src/core/index.ts'
 
@@ -337,17 +337,22 @@ describe('8. diffSchema', () => {
       expect(changes.filter((c) => c.kind === 'routeMoved').map((c) => c.message)).toEqual(['Adressen ziehen von /veranstaltungen/[slug] nach /termine/[slug] um.'])
     })
 
-    // Wrong behaviour caught: a release that leaves every old address of the collection dead, or sends it to another page.
-    it.each<[string, { from: string; to: string }[], boolean]>([
-      ['no rule', [], false],
-      ['a rule that carries the slug over', [{ from: '/veranstaltungen/:slug', to: '/termine/:slug' }], true],
-      ['a rule with another parameter name and a slash at the end', [{ from: '/veranstaltungen/:page', to: '/termine/:page/' }], true],
-      ['a rule that sends every old address to one page', [{ from: '/veranstaltungen/:slug', to: '/termine' }], false],
-      ['a rule that an earlier rule hides', [{ from: '/veranstaltungen/*', to: '/' }, { from: '/veranstaltungen/:slug', to: '/termine/:slug' }], false],
-    ])('asks for a redirect from the old addresses: %s', (_name, redirects, covered) => {
-      const found = movesWithoutRedirect(base(), moved(), redirects)
-      expect(found.map((r) => r.kind)).toEqual(covered ? [] : ['routeNotRedirected'])
-      if (!covered) expect(found[0]!.snippet).toContain("{ from: '/veranstaltungen/:slug', to: '/termine/:slug' },")
+    // Wrong behaviour caught: a release that leaves every old address of the collection dead or sends it to another
+    // page; or one whose new pages never show, because a rule (of an earlier move the other way) answers before them.
+    const rule = { from: '/veranstaltungen/:slug', to: '/termine/:slug' }
+    it.each<[string, { from: string; to: string }[], string[]]>([
+      ['no rule', [], ['routeNotRedirected']],
+      ['a rule that carries the slug over', [rule], []],
+      ['a rule with another parameter name and a slash at the end', [{ from: '/veranstaltungen/:page', to: '/termine/:page/' }], []],
+      ['a rule that sends every old address to one page', [{ from: '/veranstaltungen/:slug', to: '/termine' }], ['routeNotRedirected']],
+      ['a rule that an earlier rule hides', [{ from: '/veranstaltungen/*', to: '/' }, rule], ['routeNotRedirected']],
+      ['the rule of an earlier move back, which makes a circle', [rule, { from: '/termine/:slug', to: '/veranstaltungen/:slug' }], ['routeRedirected']],
+      ['a rule that sends the new addresses to one page', [rule, { from: '/termine/*', to: '/' }], ['routeRedirected']],
+    ])('asks what the redirects do for the move: %s', (_name, redirects, kinds) => {
+      const found = routeMoveProblems(base(), moved(), redirects)
+      expect(found.map((r) => r.kind)).toEqual(kinds)
+      for (const r of found) expect(r.fix?.trim()).toBeTruthy()
+      if (kinds[0] === 'routeNotRedirected') expect(found[0]!.snippet).toContain("{ from: '/veranstaltungen/:slug', to: '/termine/:slug' },")
     })
 
     it('plan() refuses the move until the site file has the redirect', async () => {
