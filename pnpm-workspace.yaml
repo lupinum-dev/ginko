@@ -74,7 +74,6 @@ auditConfig:
     - GHSA-jmj2-9c5q-vw73
     - GHSA-mhqm-9wj8-w7r4
     - GHSA-mpg7-vg3p-wc3m
-    - GHSA-ph3c-p786-j4rp
     - GHSA-qv2w-fc3h-pm27
     - GHSA-rgjp-p5j7-w36x
     - GHSA-wpwg-r92p-fjjh
