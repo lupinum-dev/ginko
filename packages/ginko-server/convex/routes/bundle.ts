@@ -37,7 +37,11 @@ const bundle = httpAction(async (ctx, request) => {
     }
 
     const token = request.headers.get(SITE_TOKEN_HEADER) ?? undefined
-    const admitted = await ctx.runMutation(internal.bundle.admit, { slug, token })
+    // The counter is one row per site and minute, so requests that arrive at once conflict on it, and Convex gives up
+    // on a mutation after its retries. A request that could not be counted is let through (D193): a page must not
+    // fail because of the counter. A flood is still stopped: the requests that are counted fill the window, and a
+    // full window is refused without a write, so without a conflict. An unknown site is the query's answer below.
+    const admitted = await ctx.runMutation(internal.bundle.admit, { slug, token }).catch(() => 'OK' as const)
     if (admitted === 'SITE_NOT_FOUND') return failure(404, 'SITE_NOT_FOUND', 'This site does not exist.')
     if (admitted === 'RATE_LIMITED') return failure(429, 'RATE_LIMITED', 'Too many requests. Please wait a minute.')
 
