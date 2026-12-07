@@ -457,6 +457,40 @@ describe('devPush on a fresh local backend', () => {
   })
 })
 
+describe('a collection moves to another address (D192)', () => {
+  const moved = async (s: Setup, de: string): Promise<Schema> => {
+    const schema = copy(await storedSchema(s))
+    const events = schema.bricks.events!
+    if (events.kind === 'collection') events.route = { ...events.route, de }
+    return schema
+  }
+  const addresses = async (s: Setup) => {
+    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json()) as { bricks: { events: { items: { urls?: Record<string, string> }[] } } }
+    return bundle.bricks.events.items.map((item) => item.urls?.de)
+  }
+
+  // Wrong behaviour caught: after the move an event's page and a static page answer at one address; or the platform
+  // still gives the site the old addresses, so every link to an event leads to a redirect.
+  it('refuses an address that a page already has, and gives every entry its new address', async () => {
+    const s = await setup()
+    const before = await addresses(s)
+    expect(before.length).toBeGreaterThan(0)
+    const slug = before[0]!.slice('/veranstaltungen/'.length)
+
+    // The same release adds a static page at the address the first event would get.
+    const taken = await moved(s, '/termine/[slug]')
+    taken.pages.tasting = { de: `/termine/${slug}`, en: '/en/tasting' }
+    expect(await errorOf(release(s, { schema: taken }))).toMatchObject({
+      code: 'SCHEMA_REJECTED',
+      details: { rejected: [expect.objectContaining({ path: 'events.route', kind: 'routeTaken', message: expect.stringContaining(`/termine/${slug}`) })] },
+    })
+    expect((await storedSite(s)).schemaRev).toBe(1)
+
+    await release(s, { schema: await moved(s, '/termine/[slug]') })
+    expect(await addresses(s)).toEqual(before.map((url) => url!.replace('/veranstaltungen/', '/termine/')))
+  })
+})
+
 describe('a site changes its workdays (f.rows)', () => {
   // Convex stores object keys sorted, so the row set is compared sorted; the field's own order is rowKeysOf.
   const daysOf = async (s: Setup, brick: string) => Object.keys((await rowsOf(s, brick))[0]!.data.days as Record<string, Json>).sort()

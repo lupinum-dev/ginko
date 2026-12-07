@@ -4,7 +4,7 @@ import restaurant from '../../../../sites/restaurant/ginko.config.ts'
 import { plan } from '../../src/cli/plan.ts'
 import { defineSite as defineWritten } from '../../src/index.ts'
 import {
-  buildBundle, checkSchema, checkSite, isShown, collection, defineComponents, defineSite, diffSchema, f, grantGroups, roleSummary, roleTasks, isCurrency, isLocale, labelOf, platformSchema, serializeSchema, single, validate,
+  buildBundle, checkSchema, checkSite, isShown, collection, defineComponents, defineSite, diffSchema, f, grantGroups, roleSummary, roleTasks, isCurrency, isLocale, labelOf, platformSchema, routeMoveProblems, serializeSchema, single, validate,
   type Fields, type RouteTemplate, type Schema, type SiteInput,
 } from '../../src/core/index.ts'
 
@@ -317,11 +317,52 @@ describe('8. diffSchema', () => {
     })
 
     it.each([
-      ['changes the route of an existing language', (r: Record<string, string>) => ({ ...r, de: '/termine/[slug]', it: '/it/e/[slug]' })],
-      ['adds a route for a language that is not new', (r: Record<string, string>) => ({ ...r, fr: '/fr/e/[slug]', it: '/it/e/[slug]' })],
-      ['drops the route of an existing language', (r: Record<string, string>) => ({ de: r.de!, it: '/it/e/[slug]' })],
-    ])('still refuses a release that %s', (_name, change) => {
-      expect(diffSchema(base(), withIt(change(old()))).rejected.map((r) => r.kind)).toEqual(['routeChanged'])
+      ['adds a route for a language that is not new', (r: Record<string, string>) => ({ ...r, fr: '/fr/e/[slug]', it: '/it/e/[slug]' }), 'routeChanged'],
+      ['drops the route of an existing language', (r: Record<string, string>) => ({ de: r.de!, it: '/it/e/[slug]' }), 'routeRemoved'],
+    ])('still refuses a release that %s', (_name, change, kind) => {
+      expect(diffSchema(base(), withIt(change(old()))).rejected.map((r) => r.kind)).toEqual([kind])
+    })
+  })
+
+  describe('a collection moves to another address (D192)', () => {
+    const moved = (): Schema => {
+      const next = base()
+      node(next, 'bricks.events.route').de = '/termine/[slug]'
+      return next
+    }
+
+    it('names the move as a change, per language', () => {
+      const { rejected, changes } = diffSchema(base(), moved())
+      expect(rejected).toEqual([])
+      expect(changes.filter((c) => c.kind === 'routeMoved').map((c) => c.message)).toEqual(['Adressen ziehen von /veranstaltungen/[slug] nach /termine/[slug] um.'])
+    })
+
+    // Wrong behaviour caught: a release that leaves every old address of the collection dead or sends it to another
+    // page; or one whose new pages never show, because a rule (of an earlier move the other way) answers before them.
+    const rule = { from: '/veranstaltungen/:slug', to: '/termine/:slug' }
+    it.each<[string, { from: string; to: string }[], string[]]>([
+      ['no rule', [], ['routeNotRedirected']],
+      ['a rule that carries the slug over', [rule], []],
+      ['a rule with another parameter name and a slash at the end', [{ from: '/veranstaltungen/:page', to: '/termine/:page/' }], []],
+      ['a rule that sends every old address to one page', [{ from: '/veranstaltungen/:slug', to: '/termine' }], ['routeNotRedirected']],
+      ['a rule that an earlier rule hides', [{ from: '/veranstaltungen/*', to: '/' }, rule], ['routeNotRedirected']],
+      ['the rule of an earlier move back, which makes a circle', [rule, { from: '/termine/:slug', to: '/veranstaltungen/:slug' }], ['routeRedirected']],
+      ['a rule that sends the new addresses to one page', [rule, { from: '/termine/*', to: '/' }], ['routeRedirected']],
+    ])('asks what the redirects do for the move: %s', (_name, redirects, kinds) => {
+      const found = routeMoveProblems(base(), moved(), redirects)
+      expect(found.map((r) => r.kind)).toEqual(kinds)
+      for (const r of found) expect(r.fix?.trim()).toBeTruthy()
+      if (kinds[0] === 'routeNotRedirected') expect(found[0]!.snippet).toContain("{ from: '/veranstaltungen/:slug', to: '/termine/:slug' },")
+    })
+
+    it('plan() refuses the move until the site file has the redirect', async () => {
+      const state = { site: 'restaurant', schema: serializeSchema(restaurant), schemaRev: 1, contentRev: 1, migrations: [], entries: [] }
+      const events = restaurant.bricks.events
+      const input = { ...restaurant, bricks: { ...restaurant.bricks, events: { ...events, route: { ...events.route, de: '/termine/[slug]' } } } } as unknown as SiteInput
+      expect((await plan(state, input)).rejected.map((r) => r.kind)).toEqual(['routeNotRedirected'])
+      const withRule = await plan(state, { ...input, redirects: [{ from: '/veranstaltungen/:slug', to: '/termine/:slug' }] })
+      expect(withRule.rejected).toEqual([])
+      expect(withRule.candidate?.problems).toEqual([])
     })
   })
 

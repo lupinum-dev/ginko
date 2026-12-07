@@ -1,10 +1,10 @@
 // An entry's names and addresses: free slugs and names, a draft's name that follows its title, slug rows on a move or
 // an undo, and `changeSlug`.
 import type { Brick, CollectionBrick, Json, Locale } from '@lupinum/ginko'
-import { blockedSlugs, nameBase, nameSource, numberedName, SLUG_PATTERN, isTranslatable, slugBases, slugify, slugKeyOf, uniqueSlug, urlsFor, type Schema } from '@lupinum/ginko/internal'
+import { blockedSlugs, msg as coreMsg, nameBase, nameSource, numberedName, routeMoves, SLUG_PATTERN, isTranslatable, slugBases, slugify, slugKeyOf, uniqueSlug, urlsFor, type Schema, type SchemaChange } from '@lupinum/ginko/internal'
 import { v, type ObjectType } from 'convex/values'
 import type { Doc, Id } from '../../_generated/dataModel'
-import type { MutationCtx } from '../../_generated/server'
+import type { MutationCtx, QueryCtx } from '../../_generated/server'
 import { actorFor, entryOf, fail, idempotent, type Actor } from '../access'
 import type { Data, Prints } from '../content'
 import { msg, recorded } from '../history'
@@ -123,6 +123,25 @@ async function slugsTaken(ctx: MutationCtx, actor: Actor, brick: string, locale:
   for (const [key, other] of Object.entries(schema.bricks)) if (key !== brick && other.kind === 'collection' && other.route) others[key] = (await rowsOf(key)).map((r) => r.slug)
   for (const slug of blockedSlugs(schema, brick, locale, others)) taken.add(slug)
   return taken
+}
+
+/**
+ * The addresses a release moves (D192) onto one that a static page or another brick's entry has in `next`: a release
+ * refuses them, as a save refuses such a slug (`slugsTaken`). Old forwarding rows count: they are addresses too.
+ */
+export async function movedOntoTaken(ctx: QueryCtx, site: Doc<'sites'>, stored: Schema, next: Schema): Promise<SchemaChange[]> {
+  const rejected: SchemaChange[] = []
+  for (const { brick, locale, to } of routeMoves(stored, next)) {
+    const rowsOf = (key: string) => ctx.db.query('slugs').withIndex('by_key', (q) => q.eq('site', site._id).eq('brick', key).eq('locale', locale)).collect()
+    const others: Record<string, string[]> = {}
+    for (const [key, other] of Object.entries(next.bricks)) if (key !== brick && other.kind === 'collection' && other.route) others[key] = (await rowsOf(key)).map((r) => r.slug)
+    const blocked = blockedSlugs(next, brick, locale, others)
+    const hit = (await rowsOf(brick)).find((r) => blocked.has(r.slug))
+    if (!hit) continue
+    const fix = coreMsg('diff.fix.freeAddress')
+    rejected.push({ path: `${brick}.route`, kind: 'routeTaken', ...coreMsg('diff.routeTaken', { key: brick, url: to.replace('[slug]', hit.slug) }), fix: fix.message, fixMsg: { key: fix.key } })
+  }
+  return rejected
 }
 
 /** The first free slug from `base` in one brick and locale (`slugsTaken`). `own` is the entry the slug is for: its own slug in that locale is free for it. */

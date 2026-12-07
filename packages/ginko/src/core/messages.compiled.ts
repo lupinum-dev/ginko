@@ -1341,13 +1341,70 @@ export const compiled: Record<string, MessageTree> = {
    ],
    "routeAdded": "Detailseiten neu.",
    "routeAddedLocale": "Adresse für die neue Sprache.",
-   "routeChanged": [
+   "routeMoved": [
+    "Adressen ziehen von ",
+    [
+     "a",
+     "from"
+    ],
+    " nach ",
+    [
+     "a",
+     "to"
+    ],
+    " um."
+   ],
+   "routeRemoved": [
     "„",
     [
      "a",
      "key"
     ],
-    "“: Adressen (route) können nicht geändert werden."
+    "“: Adressen (route) können nicht entfernt werden."
+   ],
+   "routeNotRedirected": [
+    "„",
+    [
+     "a",
+     "key"
+    ],
+    "“: Die Adressen ziehen von ",
+    [
+     "a",
+     "from"
+    ],
+    " nach ",
+    [
+     "a",
+     "to"
+    ],
+    " um, aber keine Weiterleitung führt von den alten dorthin."
+   ],
+   "routeRedirected": [
+    "„",
+    [
+     "a",
+     "key"
+    ],
+    "“: Eine Regel in `redirects` trifft die neuen Adressen (",
+    [
+     "a",
+     "to"
+    ],
+    ") und leitet sie weiter; ihre Seiten wären nie zu sehen."
+   ],
+   "routeTaken": [
+    "„",
+    [
+     "a",
+     "key"
+    ],
+    "“: Die neue Adresse ",
+    [
+     "a",
+     "url"
+    ],
+    " gehört schon einer anderen Seite."
    ],
    "fieldRemoved": [
     "Feld „",
@@ -1788,6 +1845,9 @@ export const compiled: Record<string, MessageTree> = {
     "keepProperty": "Eigenschaft beibehalten.",
     "keepMax": "max beibehalten.",
     "keepRoute": "Route beibehalten.",
+    "redirectRoute": "In `redirects` eine Regel ergänzen, die die alten Adressen zu den neuen führt.",
+    "dropRedirect": "Diese Regel entfernen oder ihr `from` ändern.",
+    "freeAddress": "Eine andere Route wählen oder die Adresse der anderen Seite zuerst ändern.",
     "newBrick": "Einen neuen Baustein anlegen.",
     "defaultMigrationOrOptional": "`default` angeben, eine Migration schreiben oder das Feld optional machen.",
     "keepDefinition": "Definition unverändert lassen; nur Texte dürfen sich ändern.",
@@ -3414,13 +3474,70 @@ export const compiled: Record<string, MessageTree> = {
    ],
    "routeAdded": "New detail pages.",
    "routeAddedLocale": "Address for the new language.",
-   "routeChanged": [
+   "routeMoved": [
+    "Addresses move from ",
+    [
+     "a",
+     "from"
+    ],
+    " to ",
+    [
+     "a",
+     "to"
+    ],
+    "."
+   ],
+   "routeRemoved": [
     "“",
     [
      "a",
      "key"
     ],
-    "”: addresses (route) cannot be changed."
+    "”: addresses (route) cannot be removed."
+   ],
+   "routeNotRedirected": [
+    "“",
+    [
+     "a",
+     "key"
+    ],
+    "”: the addresses move from ",
+    [
+     "a",
+     "from"
+    ],
+    " to ",
+    [
+     "a",
+     "to"
+    ],
+    ", but no redirect sends the old ones there."
+   ],
+   "routeRedirected": [
+    "“",
+    [
+     "a",
+     "key"
+    ],
+    "”: a rule in `redirects` matches the new addresses (",
+    [
+     "a",
+     "to"
+    ],
+    ") and sends them on, so their pages would never show."
+   ],
+   "routeTaken": [
+    "“",
+    [
+     "a",
+     "key"
+    ],
+    "”: the new address ",
+    [
+     "a",
+     "url"
+    ],
+    " already belongs to another page."
    ],
    "fieldRemoved": [
     "Field “",
@@ -3861,6 +3978,9 @@ export const compiled: Record<string, MessageTree> = {
     "keepProperty": "Keep the property.",
     "keepMax": "Keep max.",
     "keepRoute": "Keep the route.",
+    "redirectRoute": "Add a rule to `redirects` that sends the old addresses to the new ones.",
+    "dropRedirect": "Remove that rule or change its `from`.",
+    "freeAddress": "Choose another route, or change the address of the other page first.",
     "newBrick": "Make a new brick.",
     "defaultMigrationOrOptional": "Set a `default`, write a migration or make the field optional.",
     "keepDefinition": "Leave the definition as it is; only texts may change.",
@@ -5489,13 +5609,70 @@ export const compiled: Record<string, MessageTree> = {
    ],
    "routeAdded": "Páginas de detalle nuevas.",
    "routeAddedLocale": "Dirección para el idioma nuevo.",
-   "routeChanged": [
+   "routeMoved": [
+    "Las direcciones pasan de ",
+    [
+     "a",
+     "from"
+    ],
+    " a ",
+    [
+     "a",
+     "to"
+    ],
+    "."
+   ],
+   "routeRemoved": [
     "“",
     [
      "a",
      "key"
     ],
-    "”: las direcciones (route) no se pueden cambiar."
+    "”: las direcciones (route) no se pueden quitar."
+   ],
+   "routeNotRedirected": [
+    "“",
+    [
+     "a",
+     "key"
+    ],
+    "”: las direcciones pasan de ",
+    [
+     "a",
+     "from"
+    ],
+    " a ",
+    [
+     "a",
+     "to"
+    ],
+    ", pero ninguna redirección lleva de las antiguas a las nuevas."
+   ],
+   "routeRedirected": [
+    "“",
+    [
+     "a",
+     "key"
+    ],
+    "”: una regla de `redirects` coincide con las direcciones nuevas (",
+    [
+     "a",
+     "to"
+    ],
+    ") y las redirige; sus páginas no se verían nunca."
+   ],
+   "routeTaken": [
+    "“",
+    [
+     "a",
+     "key"
+    ],
+    "”: la dirección nueva ",
+    [
+     "a",
+     "url"
+    ],
+    " ya pertenece a otra página."
    ],
    "fieldRemoved": [
     "Falta el campo “",
@@ -5936,6 +6113,9 @@ export const compiled: Record<string, MessageTree> = {
     "keepProperty": "Conserva la propiedad.",
     "keepMax": "Conserva max.",
     "keepRoute": "Conserva la dirección (route).",
+    "redirectRoute": "Añade a `redirects` una regla que lleve las direcciones antiguas a las nuevas.",
+    "dropRedirect": "Quita esa regla o cambia su `from`.",
+    "freeAddress": "Elige otra dirección (route) o cambia primero la dirección de la otra página.",
     "newBrick": "Crea un bloque nuevo.",
     "defaultMigrationOrOptional": "Define un valor `default`, escribe una migración o haz el campo opcional.",
     "keepDefinition": "Deja la definición como está; solo pueden cambiar los textos.",
@@ -7563,13 +7743,70 @@ export const compiled: Record<string, MessageTree> = {
    ],
    "routeAdded": "Nouvelles pages de détail.",
    "routeAddedLocale": "Adresse pour la nouvelle langue.",
-   "routeChanged": [
+   "routeMoved": [
+    "Les adresses passent de ",
+    [
+     "a",
+     "from"
+    ],
+    " à ",
+    [
+     "a",
+     "to"
+    ],
+    "."
+   ],
+   "routeRemoved": [
     "« ",
     [
      "a",
      "key"
     ],
-    " » : les adresses (route) ne peuvent pas être modifiées."
+    " » : les adresses (route) ne peuvent pas être supprimées."
+   ],
+   "routeNotRedirected": [
+    "« ",
+    [
+     "a",
+     "key"
+    ],
+    " » : les adresses passent de ",
+    [
+     "a",
+     "from"
+    ],
+    " à ",
+    [
+     "a",
+     "to"
+    ],
+    ", mais aucune redirection ne mène des anciennes aux nouvelles."
+   ],
+   "routeRedirected": [
+    "« ",
+    [
+     "a",
+     "key"
+    ],
+    " » : une règle de `redirects` correspond aux nouvelles adresses (",
+    [
+     "a",
+     "to"
+    ],
+    ") et les redirige, si bien que leurs pages ne s’afficheraient jamais."
+   ],
+   "routeTaken": [
+    "« ",
+    [
+     "a",
+     "key"
+    ],
+    " » : la nouvelle adresse ",
+    [
+     "a",
+     "url"
+    ],
+    " appartient déjà à une autre page."
    ],
    "fieldRemoved": [
     "Le champ « ",
@@ -8010,6 +8247,9 @@ export const compiled: Record<string, MessageTree> = {
     "keepProperty": "Conservez la propriété.",
     "keepMax": "Conservez max.",
     "keepRoute": "Conservez l’adresse (route).",
+    "redirectRoute": "Ajoutez à `redirects` une règle qui mène les anciennes adresses aux nouvelles.",
+    "dropRedirect": "Supprimez cette règle ou modifiez son `from`.",
+    "freeAddress": "Choisissez une autre route ou modifiez d’abord l’adresse de l’autre page.",
     "newBrick": "Créez un nouveau bloc.",
     "defaultMigrationOrOptional": "Définissez une valeur `default`, écrivez une migration ou rendez le champ facultatif.",
     "keepDefinition": "Laissez la définition telle quelle ; seuls les textes peuvent changer.",
@@ -9638,13 +9878,70 @@ export const compiled: Record<string, MessageTree> = {
    ],
    "routeAdded": "Nuove pagine di dettaglio.",
    "routeAddedLocale": "Indirizzo per la nuova lingua.",
-   "routeChanged": [
+   "routeMoved": [
+    "Gli indirizzi passano da ",
+    [
+     "a",
+     "from"
+    ],
+    " a ",
+    [
+     "a",
+     "to"
+    ],
+    "."
+   ],
+   "routeRemoved": [
     "“",
     [
      "a",
      "key"
     ],
-    "”: gli indirizzi (route) non possono essere modificati."
+    "”: gli indirizzi (route) non possono essere rimossi."
+   ],
+   "routeNotRedirected": [
+    "“",
+    [
+     "a",
+     "key"
+    ],
+    "”: gli indirizzi passano da ",
+    [
+     "a",
+     "from"
+    ],
+    " a ",
+    [
+     "a",
+     "to"
+    ],
+    ", ma nessun reindirizzamento porta dai vecchi ai nuovi."
+   ],
+   "routeRedirected": [
+    "“",
+    [
+     "a",
+     "key"
+    ],
+    "”: una regola di `redirects` corrisponde ai nuovi indirizzi (",
+    [
+     "a",
+     "to"
+    ],
+    ") e li reindirizza; le loro pagine non si vedrebbero mai."
+   ],
+   "routeTaken": [
+    "“",
+    [
+     "a",
+     "key"
+    ],
+    "”: il nuovo indirizzo ",
+    [
+     "a",
+     "url"
+    ],
+    " appartiene già a un’altra pagina."
    ],
    "fieldRemoved": [
     "Manca il campo “",
@@ -10085,6 +10382,9 @@ export const compiled: Record<string, MessageTree> = {
     "keepProperty": "Mantieni la proprietà.",
     "keepMax": "Mantieni max.",
     "keepRoute": "Mantieni l’indirizzo (route).",
+    "redirectRoute": "Aggiungi a `redirects` una regola che porti i vecchi indirizzi ai nuovi.",
+    "dropRedirect": "Rimuovi quella regola o cambia il suo `from`.",
+    "freeAddress": "Scegli un altro indirizzo (route) o cambia prima l’indirizzo dell’altra pagina.",
     "newBrick": "Crea un nuovo blocco.",
     "defaultMigrationOrOptional": "Imposta un valore `default`, scrivi una migrazione o rendi il campo facoltativo.",
     "keepDefinition": "Lascia la definizione com’è; possono cambiare solo i testi.",
@@ -11898,13 +12198,70 @@ export const compiled: Record<string, MessageTree> = {
    ],
    "routeAdded": "صفحات تفاصيل جديدة.",
    "routeAddedLocale": "عنوان للغة الجديدة.",
-   "routeChanged": [
+   "routeMoved": [
+    "تنتقل العناوين من ",
+    [
+     "a",
+     "from"
+    ],
+    " إلى ",
+    [
+     "a",
+     "to"
+    ],
+    "."
+   ],
+   "routeRemoved": [
     "«",
     [
      "a",
      "key"
     ],
-    "»: لا يمكن تغيير العناوين (route)."
+    "»: لا يمكن إزالة العناوين (route)."
+   ],
+   "routeNotRedirected": [
+    "«",
+    [
+     "a",
+     "key"
+    ],
+    "»: تنتقل العناوين من ",
+    [
+     "a",
+     "from"
+    ],
+    " إلى ",
+    [
+     "a",
+     "to"
+    ],
+    "، لكن لا توجد إعادة توجيه من العناوين القديمة إلى الجديدة."
+   ],
+   "routeRedirected": [
+    "«",
+    [
+     "a",
+     "key"
+    ],
+    "»: قاعدة في `redirects` تطابق العناوين الجديدة (",
+    [
+     "a",
+     "to"
+    ],
+    ") وتعيد توجيهها، فلن تظهر صفحاتها أبدًا."
+   ],
+   "routeTaken": [
+    "«",
+    [
+     "a",
+     "key"
+    ],
+    "»: العنوان الجديد ",
+    [
+     "a",
+     "url"
+    ],
+    " يخص صفحة أخرى بالفعل."
    ],
    "fieldRemoved": [
     "الحقل «",
@@ -12345,6 +12702,9 @@ export const compiled: Record<string, MessageTree> = {
     "keepProperty": "أبقِ الخاصية.",
     "keepMax": "أبقِ max.",
     "keepRoute": "أبقِ العنوان (route).",
+    "redirectRoute": "أضف إلى `redirects` قاعدة توجّه العناوين القديمة إلى الجديدة.",
+    "dropRedirect": "احذف تلك القاعدة أو غيّر `from` فيها.",
+    "freeAddress": "اختر عنوانًا آخر (route) أو غيّر عنوان الصفحة الأخرى أولًا.",
     "newBrick": "أنشئ كتلة جديدة.",
     "defaultMigrationOrOptional": "عيّن قيمة `default` أو اكتب ترحيلًا أو اجعل الحقل اختياريًّا.",
     "keepDefinition": "اترك التعريف كما هو؛ يمكن تغيير النصوص فقط.",
