@@ -160,6 +160,18 @@ describe('GinkoMarkdown (plain Vue)', () => {
     expect(html).toContain('<img src="/a.jpg" alt="A" width="1600" height="900" style="aspect-ratio: 16 / 9; object-fit: cover; object-position: 25% 60%;">')
     expect(html).toContain('<img src="/b.jpg" alt="B" style="aspect-ratio: 1 / 1; object-fit: contain;">')
   })
+
+  // Wrong behaviour caught: "hide on small screens" from the image menu is refused when the text is saved, reaches the
+  // page without the mark the site's styles hide by, leaves an empty line where a picture stood alone, or takes the
+  // words beside a picture off the page with it.
+  test('a picture hidden on small screens carries the mark, and so does a paragraph that holds nothing else', async () => {
+    const { value, problems } = await parseMarkdown('![A](/a.jpg){hide="small"}\n\nText ![B](/b.jpg){hide="small"}\n\n![C](/c.jpg){hide="large"}\n')
+    expect(problems).toEqual(['Die Eigenschaft „hide“ ist nicht erlaubt.'])
+    const html = await render(value)
+    expect(html).toContain('<p data-hide="small"><img src="/a.jpg" alt="A" data-hide="small"></p>')
+    expect(html).toContain('<p>Text <img src="/b.jpg" alt="B" data-hide="small"></p>')
+    expect(html).toContain('<p><img src="/c.jpg" alt="C"></p>')
+  })
 })
 
 describe('GinkoMarkdown footnotes', () => {

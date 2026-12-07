@@ -99,12 +99,22 @@ function unwrapRouteLinks(node: Tree): Tree[] {
  * the photo cut around its focus point (`focal`, from its library file) or, with `fit="contain"`, shown whole. Its
  * `height` takes the frame's shape too, so the browser keeps the right space free. Runs after `dropUnsafe`: the values
  * passed the allowlist, and `style` is written here, never taken from the text.
+ *
+ * A picture the text takes off small screens (`{hide="small"}`) gets `data-hide="small"`, and so does a paragraph that
+ * holds nothing but such pictures, so it leaves no empty line. The renderer has no stylesheet: the site's styles hide
+ * what carries the attribute (@lupinum/ginko-components does).
  */
 function frameImages(node: Tree): Tree {
   if (!Array.isArray(node)) return node
   const [tag, props, ...children] = node as [string | null, Record<string, Tree>, ...Tree[]]
-  if (tag !== 'img') return [tag, props, ...children.map(frameImages)] as Tree
-  const { aspect, fit, focal, ...rest } = props
+  if (tag !== 'img') {
+    const shown = children.map(frameImages)
+    const hidden = (child: Tree) => Array.isArray(child) && child[0] === 'img' && (child[1] as Record<string, unknown>)['data-hide'] === 'small'
+    const onlyHidden = tag === 'p' && shown.some(hidden) && shown.every((child) => (typeof child === 'string' ? !child.trim() : hidden(child)))
+    return [tag, onlyHidden ? { ...props, 'data-hide': 'small' } : props, ...shown] as Tree
+  }
+  const { aspect, fit, focal, hide, ...own } = props
+  const rest = hide === 'small' ? { ...own, 'data-hide': 'small' } : own
   const position = typeof focal === 'string' ? focal : undefined
   if (!isAspectRatio(aspect)) return (position ? [tag, { ...rest, style: { objectPosition: position } }] : [tag, rest]) as unknown as Tree
   const width = Number(rest.width)

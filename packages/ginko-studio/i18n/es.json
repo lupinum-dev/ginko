@@ -967,7 +967,8 @@
       "formatOriginal": "Original",
       "fit": "Recorte",
       "fitCover": "Rellenar",
-      "fitContain": "Ajustar"
+      "fitContain": "Ajustar",
+      "hideOnSmall": "Ocultar en pantallas pequeñas"
     },
     "text": {
       "tooLong": "El texto es demasiado largo (máximo {max} caracteres).",
