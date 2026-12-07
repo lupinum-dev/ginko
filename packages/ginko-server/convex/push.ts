@@ -5,7 +5,7 @@
 // the call as they are. Every write goes through the Studio's own paths (create, save, changeSlug, remove, dated save
 // and cancel), so validation, history, file refs and prints stay in one place.
 import type { CollectionBrick, Fields, Json } from '@lupinum/ginko'
-import { isEntryName, remapEntryRefs, sha256, SLUG_PATTERN, slugKeyOf, stableJson, storedName, type Schema } from '@lupinum/ginko/internal'
+import { isEntryName, remapEntryRefs, sha256, slugKeyOf, slugOfAddress, stableJson, storedName, type Schema } from '@lupinum/ginko/internal'
 import { v, type Infer } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server'
@@ -173,23 +173,15 @@ async function storedRefs(ctx: QueryCtx, actor: Actor, fields: Fields, data: Dat
   return map.size ? remapEntryRefs(fields, data as Record<string, Json>, map) as Data : data
 }
 
-/** The locale and slug an old path names, by the brick's routes (`/en/things/[slug]` → `en`, the slug). */
-function slugOfPath(brick: CollectionBrick, path: string): { locale: string; slug: string } | undefined {
-  for (const [locale, route] of Object.entries(brick.route ?? {})) {
-    if (!route) continue
-    const [head, tail = ''] = route.split('[slug]')
-    if (head === undefined || !path.startsWith(head) || !path.endsWith(tail)) continue
-    const slug = path.slice(head.length, path.length - tail.length)
-    if (SLUG_PATTERN.test(slug)) return { locale, slug }
-  }
-  return undefined
-}
-
-/** Makes the entry's old addresses exactly `paths`: a new one becomes an old slug row, a dropped one goes. */
+/**
+ * Makes the entry's old addresses exactly `paths`: a new one becomes an old slug row, a dropped one goes. Each path is
+ * an address of the collection as its routes are now (`slugOfAddress`); the CLI turns a path of a former address into
+ * one with the site's `redirects` before it sends (D194).
+ */
 async function setRedirects(ctx: MutationCtx, entry: Doc<'entries'>, brick: CollectionBrick, paths: string[]) {
   const wanted = new Map<string, { locale: string; slug: string }>()
   for (const path of paths) {
-    const at = slugOfPath(brick, path)
+    const at = slugOfAddress(brick.route, path)
     if (!at) fail('INVALID', 'errors.addressFormat')
     wanted.set(`${at.locale}:${at.slug}`, at)
   }

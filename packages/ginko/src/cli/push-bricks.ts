@@ -14,8 +14,8 @@ import { readFile } from 'node:fs/promises'
 import { basename, join, resolve, sep } from 'node:path'
 import type { Field, Fields, Json } from '../core/types.ts'
 import {
-  entryLinkRefs, imageInfo, imagePropsOf, mapMarkdownTexts, remapFileIds, rewriteEntryLinks, serializeSchema, slugKeyOf, zonedDateTime,
-  type Change, type Schema, type SiteInput,
+  entryLinkRefs, imageInfo, imagePropsOf, mapMarkdownTexts, matchRedirect, remapFileIds, rewriteEntryLinks, serializeSchema, slugKeyOf, slugOfAddress, trimPath, zonedDateTime,
+  type Change, type Redirect, type Schema, type SiteInput,
 } from '../core/index.ts'
 import { localSources, toFileRefs } from './files-export.ts'
 import { CliError, isObject } from './model.ts'
@@ -54,6 +54,28 @@ export interface PushInput {
   now?: Date
   /** Waits between two looks at an upload that is still being processed. */
   sleep?: (ms: number) => Promise<void>
+}
+
+/**
+ * An entry's old paths (`$redirectFrom`) as the Studio takes them: addresses of its collection, of which it keeps the
+ * slug. A path that is none, and that the site's `redirects` forward to one, is sent as that address (D194): after a
+ * collection moved (D192) the files still name the paths of the old address, and the rule the move asked for leads
+ * them to the new one. `moved` names those; `unknown` the paths that are no address either way. `route` is the
+ * collection's route on the platform, which reads the paths: a route the site file changed and no release sent yet
+ * is not it. A slash at the end of a path or of a rule's target does not count, as on the site.
+ */
+export function oldAddresses(route: Partial<Record<string, string>> | undefined, redirects: readonly Redirect[], paths: readonly string[]) {
+  const sent = new Set<string>()
+  const moved: { from: string; to: string }[] = []
+  const unknown: string[] = []
+  for (const path of paths) {
+    const at = trimPath(path)
+    if (slugOfAddress(route, at)) { sent.add(at); continue }
+    const to = matchRedirect(redirects, at)?.to
+    if (to !== undefined && slugOfAddress(route, trimPath(to))) { sent.add(trimPath(to)); moved.push({ from: path, to: trimPath(to) }) }
+    else unknown.push(path)
+  }
+  return { sent: [...sent].sort(), moved, unknown }
 }
 
 /** The most entries one POST /push takes (the platform's PUSH_MAX). */
@@ -190,6 +212,11 @@ export async function pushBricks(input: PushInput) {
   const note: Note = (await readNote(root, schema.site)) ?? { format: 1, site: schema.site, bricks: {} }
   const answer = await platform.pull()
   const live = answer.entries.filter((e) => e.deletedAt === undefined)
+  /** A collection's route as the Studio has it: the platform reads an entry's old paths by it (oldAddresses). */
+  const studioRoute = (brickKey: string) => {
+    const brick = answer.schema.bricks[brickKey]
+    return brick?.kind === 'collection' ? brick.route : undefined
+  }
   const studioByKey = new Map(live.map((e) => [schema.bricks[e.brick]?.kind === 'collection' ? `${e.brick}/${e.name}` : e.brick, e]))
   const studioById = new Map(answer.entries.map((e) => [e.id, e]))
   const imageProps = imagePropsOf(input.config.components)
@@ -222,6 +249,17 @@ export async function pushBricks(input: PushInput) {
     const keyOf = (name: string) => (collection ? `${brickKey}/${name}` : brickKey)
     const fileOf = (name: string, locale?: string) => files.find((f) => f.name === name && f.locale === locale)?.rel
     const brickPlans: Planned[] = []
+    // An old path the Studio could not keep holds back its entry and is named (the platform would refuse the entry).
+    const oldPathProblem = (name: string, entry: FileEntry): string | undefined => {
+      if (brick.kind !== 'collection' || !entry.redirectFrom?.length) return undefined
+      const at = fileOf(name) ? `content/${fileOf(name)}` : keyOf(name)
+      const route = studioRoute(brickKey)
+      if (!route) return `${at}: ${brickKey} has no pages in the Studio (no line in \`entries\`), so its entries have no old paths. Remove $redirectFrom.`
+      const { unknown } = oldAddresses(route, input.config.redirects ?? [], entry.redirectFrom)
+      if (!unknown.length) return undefined
+      const [is, it] = unknown.length === 1 ? ['is', 'it'] : ['are', 'them']
+      return `${at}: ${unknown.map((p) => `“${p}”`).join(', ')} in $redirectFrom ${is} not an address of ${brickKey} (${[...new Set(Object.values(route))].join(', ')}), and \`redirects\` in ginko.config.ts does not forward ${it} to one. Write the old address of the entry, or add the rule.`
+    }
 
     for (const entry of entries) {
       const name = nameOf(entry)
@@ -232,6 +270,8 @@ export async function pushBricks(input: PushInput) {
       const plan: Planned = { brick: brickKey, name, key, kind: before ? 'change' : 'new', roots: [], read: entry, paths: [], index: index++ }
       if (!before) {
         if (!collection) { refused.push(`${key}: the Studio has this single and there is no note of it. Pull it first (ginko pull ${brickKey}), then push.`); held.add(key); continue }
+        const problem = oldPathProblem(name, entry)
+        if (problem) { refused.push(problem); held.add(key); continue }
         brickPlans.push(plan)
         continue
       }
@@ -257,6 +297,8 @@ export async function pushBricks(input: PushInput) {
       if (lost.length && !input.remove) for (const path of lost) problems.push(`content/${path} is missing. Restore the file, or push --remove to remove its language of ${key} in the Studio.`)
       const state = plan.roots.filter((r) => (STATE_ROOTS as readonly string[]).includes(r))
       if (state.length) problems.push(`${fileOf(name) ? `content/${fileOf(name)}` : key}: ${state.join(' and ')} changed. The Studio keeps the state of an entry it has: publish, unpublish or schedule it there, then pull.`)
+      const oldPath = plan.roots.includes('$redirectFrom') ? oldPathProblem(name, entry) : undefined
+      if (oldPath) problems.push(oldPath)
       brickPlans.push(plan)
       if (problems.length) { refused.push(...problems); held.add(key); plan.roots = [] }
     }
@@ -410,12 +452,20 @@ export async function pushBricks(input: PushInput) {
     sending.splice(0, sending.length, ...kept)
   }
 
+  /** Said with the entry: the old paths of a former address in its list, and the address each one is sent as. */
+  const forwarded = (plan: Planned) => {
+    const brick = schema.bricks[plan.brick]!
+    if (brick.kind !== 'collection' || plan.kind === 'remove' || !(plan.kind === 'new' || plan.roots.includes('$redirectFrom'))) return ''
+    const { moved } = oldAddresses(studioRoute(plan.brick), input.config.redirects ?? [], plan.read!.redirectFrom ?? [])
+    return moved.length ? ` (old paths as \`redirects\` forwards them: ${moved.map((m) => `${m.from} → ${m.to}`).join(', ')})` : ''
+  }
+
   // The list.
   const lines: string[] = []
   for (const plan of sending) {
     const where = plan.kind === 'remove' ? 'remove' : plan.kind === 'new' ? 'new' : plan.roots.length || plan.confirm ? 'change' : 'move'
     const what = plan.kind === 'change' ? [...plan.roots, ...(plan.after !== undefined ? ['order'] : []), ...(plan.confirm ?? []).map((c) => `still right in ${c.locale}: ${c.leaves.join(', ')}`)].join(', ') : ''
-    lines.push(`${where} ${plan.key}${what ? `: ${what}` : ''}`)
+    lines.push(`${where} ${plan.key}${what ? `: ${what}` : ''}${forwarded(plan)}`)
   }
   for (const f of focusPlan) lines.push(f.focus ? `focus public${f.path}: { x: ${f.focus.x}, y: ${f.focus.y} }` : `focus public${f.path}: none`)
   const summary = {
@@ -502,7 +552,10 @@ export async function pushBricks(input: PushInput) {
         if (plan.kind === 'change' || changes.length) item.changes = changes.map(({ from, until, yearly, name, set }) => ({ from, ...(until ? { until } : {}), ...(yearly ? { yearly } : {}), ...(name ? { name } : {}), set }) as Change)
       }
       if (plan.kind === 'new' || plan.roots.includes('$redirectFrom')) {
-        if (plan.kind === 'change' || entry.redirectFrom?.length) item.redirectFrom = [...(entry.redirectFrom ?? [])].sort()
+        // A path of a collection's former address goes as the address the site's `redirects` give it (oldAddresses).
+        const brick = schema.bricks[plan.brick]!
+        const paths = brick.kind === 'collection' ? oldAddresses(studioRoute(plan.brick), input.config.redirects ?? [], entry.redirectFrom ?? []).sent : [...(entry.redirectFrom ?? [])].sort()
+        if (plan.kind === 'change' || paths.length) item.redirectFrom = paths
       }
       if (plan.after !== undefined) item.after = plan.after
       if (plan.confirm) item.confirm = plan.confirm
@@ -537,7 +590,7 @@ export async function pushBricks(input: PushInput) {
             progress = true
             results.set(plan.key, { id: outcome.id, rev: outcome.rev })
             if (plan.kind === 'new') linkIds.set(plan.key, outcome.id)
-            log(`${plan.kind === 'remove' ? 'removed' : plan.kind === 'new' ? 'created' : 'sent'} ${plan.key}`)
+            log(`${plan.kind === 'remove' ? 'removed' : plan.kind === 'new' ? 'created' : 'sent'} ${plan.key}${forwarded(plan)}`)
           } else if (outcome.status === 'proposed') {
             progress = true
             proposed += outcome.proposals
