@@ -22,7 +22,7 @@ export { dataOn, holdingOn, isException, keptChanges, occurrence, sizeDays, star
 export { withMarkdownRefs, fileMarkdownRef, platformMarkdownRef, type MarkdownRefOf } from './markdown-refs.ts'
 export { isSafeHref, safeHref } from './href.ts'
 export { withoutTrailingSlashes, trimPath } from './path.ts'
-export { slugify, slugBases, uniqueSlug, SLUG_PATTERN, ENTRY_NAME_MAX, ENTRY_NAME_RULE, isEntryName, nameSource, nameBase, namesOf, numberedName } from './slug.ts'
+export { slugify, slugBases, uniqueSlug, SLUG_PATTERN, slugOfAddress, ENTRY_NAME_MAX, ENTRY_NAME_RULE, isEntryName, nameSource, nameBase, namesOf, numberedName } from './slug.ts'
 // The one-time upgrade of a stored model without a format number (checkpoint 6, temporary: internals/migrations.md).
 export { beforeFormats, upgradeStored, planUpgrade, type OldEntry, type OldPerson, type UpgradePlan } from './upgrade.ts'
 export { todayIn, wallClockIn, zonedDateTime, startOfWeek, workWeekOf, weekInfo, DAY_KEYS, daysOf, workdaysOf, addDays, resolveToken, type WeekInfo, type SiteWeek, type DayKey } from './time.ts'

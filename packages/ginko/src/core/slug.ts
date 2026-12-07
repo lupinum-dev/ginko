@@ -31,6 +31,21 @@ export function trimDashes(text: string): string {
 
 export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
+/**
+ * The locale and slug a path names by a collection's `route` (`/en/things/[slug]` → `en`, the slug). Undefined: the
+ * path is no address of the collection.
+ */
+export function slugOfAddress(route: Partial<Record<string, string>> | undefined, path: string): { locale: string; slug: string } | undefined {
+  for (const [locale, pattern] of Object.entries(route ?? {})) {
+    if (!pattern) continue
+    const [head, tail = ''] = pattern.split('[slug]')
+    if (head === undefined || !path.startsWith(head) || !path.endsWith(tail)) continue
+    const slug = path.slice(head.length, path.length - tail.length)
+    if (SLUG_PATTERN.test(slug)) return { locale, slug }
+  }
+  return undefined
+}
+
 /** The longest entry name. */
 export const ENTRY_NAME_MAX = 100
 

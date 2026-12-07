@@ -710,3 +710,43 @@ describe('a rename between pull and push (D4)', () => {
     expect(await text(root, 'content/contact.md')).toMatch(/^telephone: "?\+43 662 222 222"?$/m)
   }, 60_000)
 })
+
+describe('a collection moved between pull and push (D192, D194)', () => {
+  // Wrong behaviour caught: after a collection moved, the files still name old paths under its former address, and a
+  // push of a changed list fails with the sentence about a slug's letters, while a pull refuses the changed file.
+  it('sends an old path of the former address as the address the site forwards it to, and names one that leads nowhere', async () => {
+    const s = await setup()
+    const first = await siteFolder()
+    const { name, file } = await eventWithImage(s, first)
+    const rel = `content/events/${file}`
+    await writeFile(join(first, rel), (await text(first, rel)).replace('---\n', '---\n$redirectFrom:\n  - /veranstaltungen/altes-fest\n'))
+    expect((await push(s, first, 'events', '--yes')).code).toBe(0)
+
+    // The site file moves the events to /termine and forwards the old address, in a folder of its own (see `renamed`).
+    const root = await mkdtemp(join(tmpdir(), 'ginko-pull-'))
+    dirs.push(root)
+    for (const folder of ['content', '.ginko', 'public']) await cp(join(first, folder), join(root, folder), { recursive: true })
+    const url = JSON.stringify(pathToFileURL(RESTAURANT).href)
+    await writeFile(join(root, 'ginko.config.ts'), `import site from ${url}\nexport default { ...site, bricks: { ...site.bricks, events: { ...site.bricks.events, route: { ...site.bricks.events.route, de: '/termine/[slug]' } } }, redirects: [...(site.redirects ?? []), { from: '/veranstaltungen/:slug', to: '/termine/:slug' }] }\n`)
+    const configPath = join(root, 'ginko.config.ts')
+    const oldSlugs = () => s.t.run(async (ctx) => (await ctx.db.query('slugs').collect()).filter((r) => r.old).map((r) => `${r.locale}:${r.slug}`).sort())
+    const add = async (path: string) => writeFile(join(root, rel), `${(await text(root, rel)).replace(/(\$redirectFrom:\n(?: {2}- .*\n)+)/, `$1  - ${path}\n`)}`)
+
+    // No release yet: the Studio still has the old address, so a path under it goes as it is.
+    await add('/veranstaltungen/vor-dem-umzug')
+    const early = await push(s, root, 'events', '--yes')
+    expect([early.code, early.logs]).toEqual([0, [`sent events/${name}`]])
+
+    const { key } = await s.as.owner.mutation(api.release.createPushKey, { site: 'restaurant', label: 'CI', scopes: ['release'] })
+    await release({ config: await loadConfig(configPath), migrations: await loadMigrations(configPath), commit: COMMIT, platform: createPlatform({ url: PLATFORM, key, fetch: fetchOf(s) }), branchHead: async () => COMMIT, sleep: async () => undefined, log: () => undefined })
+    await add('/veranstaltungen/noch-aelter')
+    const sent = await push(s, root, 'events', '--yes')
+    expect([sent.code, sent.logs]).toEqual([0, [`sent events/${name} (old paths as \`redirects\` forwards them: /veranstaltungen/altes-fest → /termine/altes-fest, /veranstaltungen/vor-dem-umzug → /termine/vor-dem-umzug, /veranstaltungen/noch-aelter → /termine/noch-aelter)`]])
+    expect(await oldSlugs()).toEqual(['de:altes-fest', 'de:noch-aelter', 'de:vor-dem-umzug'])
+
+    await add('/archiv/fest-2019')
+    const refused = await push(s, root, 'events', '--yes')
+    expect([refused.code, refused.result.refused]).toEqual([1, [`${rel}: “/archiv/fest-2019” in $redirectFrom is not an address of events (/termine/[slug], /en/events/[slug]), and \`redirects\` in ginko.config.ts does not forward it to one. Write the old address of the entry, or add the rule.`]])
+    expect(await oldSlugs()).toEqual(['de:altes-fest', 'de:noch-aelter', 'de:vor-dem-umzug'])
+  }, 60_000)
+})
