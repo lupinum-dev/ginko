@@ -1,6 +1,6 @@
 // SPEC 5.1 steps 2–4 as one pure function: the local schema against the stored state. Used by
 // `ginko release` (then sends it) and `ginko check` (then only reports it).
-import { beforeFormats, checkSchema, diffSchema, planUpgrade, SCHEMA_FORMAT, linkTargets, migrationSteps, oldNameRejection, platformSchema, serializeSchema, todayIn, type Json, type Migration, type MigrationDescriptor, type Schema, type SchemaChange, type SiteInput, type UpgradePlan } from '../core/index.ts'
+import { beforeFormats, checkSchema, diffSchema, movesWithoutRedirect, planUpgrade, SCHEMA_FORMAT, linkTargets, migrationSteps, oldNameRejection, platformSchema, serializeSchema, todayIn, type Json, type Migration, type MigrationDescriptor, type Schema, type SchemaChange, type SiteInput, type UpgradePlan } from '../core/index.ts'
 import { buildCandidate } from './candidate.ts'
 import type { Candidate, ReleaseState } from './model.ts'
 import { statusRules } from '../patterns/rules.ts'
@@ -41,6 +41,8 @@ export async function plan(given: ReleaseState, site: SiteInput, migrations: Rea
   const dated = [...state.migrations.flatMap((m) => (m.at === undefined ? [] : [{ ...m, at: m.at }])).sort((a, b) => a.at - b.at), ...schema.migrations.filter((m) => !known.has(m.id)).map((m) => ({ ...m, at: Date.now() }))]
   const reused = oldNameRejection(dated, schema, todayIn(schema.timeZone))
   if (reused) rejected.push(reused)
+  // A moved address keeps its old one working through the site's own redirects, which only the site file holds (D192).
+  rejected.push(...movesWithoutRedirect(state.schema, schema, site.redirects ?? []))
   if (up) rejected.push(...up.refused)
   const removals = removalLines(state, schema, schema.migrations.filter((m) => !known.has(m.id)))
   if (rejected.length > 0) return { schema, changes, rejected, candidate: null, removals, upgrade }

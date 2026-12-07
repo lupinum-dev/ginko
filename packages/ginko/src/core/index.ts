@@ -10,7 +10,7 @@ export { SITE_BUDGET, byteSize, entryBytes, fitsBudget, largestEntryBytes, large
 export { parseMarkdown, plainText, wordsOf, textBlocks, URL_PROPS, UNSAFE_LINK, type TextBlock, describeProfile, profileCovers, MARKDOWN_PROFILES, type MarkdownProfile, type AttributeRegistry, type MarkdownToc, type MarkdownTree, type MarkdownValue, type ParsedMarkdown, type ParseOptions, type TocLink } from './markdown.ts'
 export { markdownBlocks, serializeMarkdown, isStableMarkdown, type MarkdownBlock, type MarkdownBlocks, type SerializeOptions } from './markdown-serialize.ts'
 export { validate, isDate, fileProblem, SHAPE_CODES, type ValidateOptions, type ValidationResult } from './validate.ts'
-export { diffSchema, type SchemaChange, type SchemaDiff } from './diff.ts'
+export { diffSchema, movesWithoutRedirect, routeMoves, type RouteMove, type SchemaChange, type SchemaDiff } from './diff.ts'
 export { rowDiffs, keyedRowDiffs, mergeRows, mergeKeyedRows, type RowDiff } from './rows.ts'
 export { releaseData, recheckAll, withPublishedOn, planDay } from './release.ts'
 export { resolveEntry, upcomingOf, holdingOf, withHolding, buildBundle, servedBundle, applyDefaults, defaultsFor, shownOn, shownUntil, shownBundle, deletesEnded, sortEntries, untranslatedMode, routeUrls, urlsFor, urlClashes, blockedSlugs, type UrlClash, printOf, type StoredEntry, type FileInfo, type ResolveContext, type BuildBundleInput } from './resolve.ts'

@@ -228,9 +228,9 @@ const rejected: RejectedRow[] = [
   { name: 'money currency changed', mutate: (s) => { field(s, 'menu.price').currency = 'CHF' }, kind: 'currencyChanged' },
   { name: 'a locale removed', mutate: (s) => { s.locales = ['de'] }, kind: 'localeRemoved' },
   {
-    name: 'a route changed',
-    mutate: (s) => { node(s, 'bricks.events.route').de = '/termine/[slug]' },
-    kind: 'routeChanged',
+    name: 'a route removed',
+    mutate: (s) => { delete node(s, 'bricks.events').route },
+    kind: 'routeRemoved',
   },
   {
     name: 'a field retired in a stored model, kept live in the site file',

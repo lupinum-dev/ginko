@@ -2,6 +2,8 @@ import { effectiveMax, effectiveMin, isTranslatable, rowDefaults, rowKeysOf } fr
 import { BRICK_KEYS, FIELD_KEYS, SCHEMA_KEYS } from './schema.ts'
 import { sameLabel } from './labels.ts'
 import { bare, msg, type CoreKey, type Described, type Msg } from './messages.ts'
+import { matchRedirect, type Redirect } from './redirects.ts'
+import { trimPath } from './path.ts'
 import { stableJson } from './sha256.ts'
 import type { SiteWeek } from './time.ts'
 import type { Brick, Currency, Field, Fields, Json, MigrationDescriptor, Schema } from './types.ts'
@@ -260,10 +262,18 @@ function diffBrick(key: string, before: Brick, after: Brick, newLocales: Set<str
     const [was, now] = [before.max ?? Infinity, after.max ?? Infinity]
     if (now < was) no(`${key}.max`, 'maxLowered', msg('diff.maxLowered', { at: key }), fx('keepMax'))
     else if (now > was) ok(`${key}.max`, 'maxRaised', msg('diff.maxRaised'))
-    if (stableJson(before.route ?? null) !== stableJson(after.route ?? null)) {
-      if (!before.route) ok(`${key}.route`, 'routeAdded', msg('diff.routeAdded'))
-      else if (onlyNewLocalesAdded(before.route, after.route, newLocales)) ok(`${key}.route`, 'routeAdded', msg('diff.routeAddedLocale'))
-      else no(`${key}.route`, 'routeChanged', msg('diff.routeChanged', { key }), fx('keepRoute'))
+    if (!before.route && after.route) ok(`${key}.route`, 'routeAdded', msg('diff.routeAdded'))
+    else if (before.route && !after.route) no(`${key}.route`, 'routeRemoved', msg('diff.routeRemoved', { key }), fx('keepRoute'))
+    // An address may move (D192). What keeps the old one working is not in the model: the site's `redirects`, which the
+    // CLI asks for (movesWithoutRedirect); the platform refuses a new address that is taken (release.ts).
+    else for (const locale of new Set([...Object.keys(before.route ?? {}), ...Object.keys(after.route ?? {})])) {
+      const [from, to] = [before.route?.[locale], after.route?.[locale]]
+      if (from === to) continue
+      if (!from && newLocales.has(locale)) ok(`${key}.route`, 'routeAdded', msg('diff.routeAddedLocale'))
+      // An address for a language that is not new in this release: none of the site's languages, or a stored model no check has passed.
+      else if (!from) no(`${key}.route`, 'routeChanged', msg('diff.unknownChange', { at: key, prop: `route.${locale}` }), fx('keepProperty'))
+      else if (!to) no(`${key}.route`, 'routeRemoved', msg('diff.routeRemoved', { key }), fx('keepRoute'))
+      else ok(`${key}.route`, 'routeMoved', msg('diff.routeMoved', { from, to }))
     }
     for (const k of ['order', 'showUntil', 'untranslated', 'publishedOn'] as const) {
       if (stableJson(before[k] ?? null) !== stableJson(after[k] ?? null)) ok(`${key}.${k}`, k, msg('diff.valueChanged', { name: k }))
@@ -287,11 +297,37 @@ function diffRepeats(key: string, before: Repeats | undefined, after: Repeats | 
   if (!lowered || stableJson({ ...before, keep: null } as never) !== stableJson({ ...after, keep: null } as never)) ok(`${key}.repeats`, 'repeats', msg('diff.valueChanged', { name: 'repeats' }))
 }
 
-/** The existing addresses stay as they are; the only difference is an address for a language that is new in this release. */
-function onlyNewLocalesAdded(before: Record<string, string | undefined>, after: Record<string, string | undefined> | undefined, newLocales: Set<string>): boolean {
-  if (!after) return false
-  if (Object.entries(before).some(([locale, route]) => after[locale] !== route)) return false
-  return Object.keys(after).every((locale) => Object.hasOwn(before, locale) || newLocales.has(locale))
+/** A collection whose entries' pages get another address in one language: `from` and `to` are routes (`/news/[slug]`). */
+export interface RouteMove { brick: string; locale: string; from: string; to: string }
+
+/** The addresses `next` moves (D192), per collection and language. A first address and a removed one are no move. */
+export function routeMoves(prod: Schema, next: Schema): RouteMove[] {
+  const moves: RouteMove[] = []
+  for (const [brick, before] of Object.entries(prod.bricks)) {
+    const after = next.bricks[brick]
+    if (before.kind !== 'collection' || after?.kind !== 'collection') continue
+    for (const [locale, from] of Object.entries(before.route ?? {})) {
+      const to = after.route?.[locale]
+      if (from && to && from !== to) moves.push({ brick, locale, from, to })
+    }
+  }
+  return moves
+}
+
+/**
+ * A moved address needs a rule in the site's `redirects` that sends the old one to the new one (D192): one rejection
+ * per move without it. `ginko check` and `ginko release` ask this; the platform does not know a site's redirects.
+ */
+export function movesWithoutRedirect(prod: Schema, next: Schema, redirects: readonly Redirect[]): SchemaChange[] {
+  // Any slug shows whether a rule carries the slug over: the rule matches a path, not the entries that exist.
+  const at = (route: string) => trimPath(route.replace('[slug]', 'a-slug'))
+  const fix = fx('redirectRoute')
+  return routeMoves(prod, next)
+    .filter(({ from, to }) => trimPath(matchRedirect(redirects, at(from))?.to ?? '') !== at(to))
+    .map(({ brick, from, to }) => ({
+      path: `${brick}.route`, kind: 'routeNotRedirected', ...msg('diff.routeNotRedirected', { key: brick, from, to }), fix: fix.message, fixMsg: bare(fix),
+      snippet: ['// ginko.config.ts', 'redirects: [', `  { from: '${from.replace('[slug]', ':slug')}', to: '${to.replace('[slug]', ':slug')}' },`, '],'].join('\n'),
+    }))
 }
 
 /**

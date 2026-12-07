@@ -18,6 +18,7 @@ import { putTrees } from './lib/trees'
 import { BUDGET, checkNewFiles, checkNewLinks, entryUses, overBudget, same, sizeText, syncEntryRefs } from './lib/write'
 import { entryLabel as labelOf } from './lib/list'
 import { droppedFactsInUse } from './facts'
+import { movedOntoTaken } from './lib/entries/names'
 import { droppedRolesInUse } from './members'
 import { oldPeople, upgradeDocuments, upgradeOf, writeUpgrade } from './lib/upgrade'
 import { statusRules } from '@lupinum/ginko/patterns'
@@ -244,7 +245,7 @@ export const release = internalMutation({
     // An old name a website built before its rename still reads is no name for a new field until its day (D4, keepOld).
     const dated = [...await datedLedger(ctx, args.site), ...next.migrations.filter((m) => !applied.has(m.id)).map((m) => ({ ...m, at: Date.now() }))]
     const reused = oldNameRejection(dated, next, todayIn(next.timeZone))
-    const rejected = [...diffSchema({ ...stored, migrations: [...applied.values()] }, next).rejected, ...(reused ? [reused] : []), ...await droppedFactsInUse(ctx, site, next), ...await droppedRolesInUse(ctx, site, next), ...(upgrade?.plan.refused ?? [])]
+    const rejected = [...diffSchema({ ...stored, migrations: [...applied.values()] }, next).rejected, ...(reused ? [reused] : []), ...await droppedFactsInUse(ctx, site, next), ...await droppedRolesInUse(ctx, site, next), ...await movedOntoTaken(ctx, site, stored, next), ...(upgrade?.plan.refused ?? [])]
     const changedMigrations = rejected.filter((r) => r.kind === 'migrationChanged')
     if (changedMigrations.length) fail('MIGRATION_CHANGED', 'errors.knownMigrationChanged', undefined, { rejected: changedMigrations as unknown as Json })
     if (rejected.length) fail('SCHEMA_REJECTED', 'errors.schemaBreaksChangeRules', undefined, { rejected: rejected as unknown as Json })
