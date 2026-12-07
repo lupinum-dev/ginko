@@ -142,7 +142,7 @@ export function usesOfDeleted(root: string, deleted: readonly string[]): Feature
     }
     for (const { name, of } of autoImports) {
       if (imported.has(name)) continue
-      const word = name.replace(/\$/g, '\\$')
+      const word = name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
       if (new RegExp(`(?:^|[^\\w$.])${word}(?![\\w$])`).test(code) && !new RegExp(`\\b(?:function|const|let|var|class)\\s+${word}(?![\\w$])`).test(code)) add(name, of)
     }
     uses.push(...found.values())
