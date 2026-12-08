@@ -50,6 +50,19 @@ export function publishQuestion(brick: Brick, data: Data, locale: Locale, t: Wor
   return name ? t('entry.publish.whenOnline', { title: name }) : t('entry.publish.whenOnlineUntitled')
 }
 
+/**
+ * The brick's `publishedOn` field while the day typed into it is after `today` (the site's day): its label and that
+ * day. The field never holds an entry back (D108), so an entry published now shows at once with a day to come; the
+ * publish step says so and offers that day as the time to go online (D196). Undefined for any other brick or day.
+ */
+export function publishedOnAhead(brick: Brick, data: Data, today: string, main: Locale): { field: string; day: string } | undefined {
+  const key = brick.kind === 'collection' ? brick.publishedOn : undefined
+  const field = key !== undefined && Object.hasOwn(brick.fields, key) ? brick.fields[key] : undefined
+  const day = key === undefined ? undefined : data[key]
+  if (!field || typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day <= today) return undefined
+  return { field: shownLabel(field.label, main), day }
+}
+
 /** The name of a list row: its first filled text or choice column ("Dienstag", a dish). `key` tells which column it is. */
 export function rowTitle(columns: Fields, row: unknown, locale: Locale, words: ValueWords): { key: string; text: string } | undefined {
   if (!row || typeof row !== 'object') return undefined

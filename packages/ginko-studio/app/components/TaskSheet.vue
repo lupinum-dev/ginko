@@ -29,7 +29,7 @@ import { XIcon } from '@lucide/vue'
 import { ConfigProvider, injectConfigProviderContext } from 'reka-ui'
 import { PROBLEM, SHEET_DIALOG } from '../utils/sheetDialog'
 import type { Entry } from '../composables/useSiteData'
-import { hasTranslation, hidesUntranslated, languageName, leafTranslation, leafValue, taskFields, taskRef, taskTouches, titleOf, type Data, type Task } from '../utils/content'
+import { hasTranslation, hidesUntranslated, languageName, leafTranslation, leafValue, publishedOnAhead, taskFields, taskRef, taskTouches, titleOf, type Data, type Task } from '../utils/content'
 import { shownLabel } from '../utils/labels'
 import { opErrorOf } from '../composables/useOps'
 import { useTaskDays, type Step } from '../composables/useTaskDays'
@@ -416,11 +416,16 @@ const at = ref('')
 const picked = ref<number>()
 const laterProblem = ref('')
 const HOUR = 60 * 60 * 1000
-/** "Später veröffentlichen" opens the date and time, suggested as tomorrow 9:00 at the site, like the publish panel of Alles bearbeiten. */
+/**
+ * The new entry's date field (`publishedOn`) carries a day to come: a line above the buttons says the date holds
+ * nothing back (D196), while "Später veröffentlichen" is not open. As the publish panel of Alles bearbeiten.
+ */
+const ahead = computed(() => (laterOffered.value ? publishedOnAhead(props.brick, draft.value, today.value, props.main) : undefined))
+/** "Später veröffentlichen" opens the date and time, suggested as 9:00 at the site on the day to come the entry's date names, else tomorrow, like the publish panel of Alles bearbeiten. */
 function toggleLater() {
   later.value = !later.value
   laterProblem.value = ''
-  if (later.value && !at.value) at.value = `${msToZoned(Date.now() + 24 * HOUR, props.schema.timeZone).slice(0, 10)}T09:00`
+  if (later.value && !at.value) at.value = `${ahead.value?.day ?? msToZoned(Date.now() + 24 * HOUR, props.schema.timeZone).slice(0, 10)}T09:00`
   if (later.value) nextTick(() => document.getElementById('sheet-publish-at')?.focus())
 }
 
@@ -723,6 +728,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           <template v-else>
             <p v-if="shrunk.length" id="sheet-shrunk" class="basis-full text-sm text-muted-foreground">{{ shrunk.join(' ') }}</p>
             <p v-if="unchangedHere" id="sheet-unchanged" class="basis-full text-sm font-medium text-warning" role="status">{{ t('dated.nothingChanged') }}</p>
+            <p v-if="ahead && !later" class="basis-full rounded-md bg-warning/10 px-3 py-2.5 text-sm font-medium text-warning" role="status" data-test="date-ahead">{{ t('entry.publish.dateAhead', { field: ahead.field, day: shortDay(ahead.day), later: t('entry.publish.laterOpen') }) }}</p>
             <div v-if="publishStep && later" class="grid basis-full gap-2" data-test="publish-later" @keydown.enter.prevent="save('later')">
               <label for="sheet-publish-at" class="text-sm font-medium">{{ t('entry.publish.dateTime') }}</label>
               <ScheduleField v-model:local="at" v-model:picked="picked" :zone="schema.timeZone" input-id="sheet-publish-at" />

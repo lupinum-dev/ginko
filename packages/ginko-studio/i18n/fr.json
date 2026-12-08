@@ -228,7 +228,8 @@
       "asDraft": "Enregistrer comme brouillon",
       "laterOpen": "Publier plus tard",
       "changesWhen": "Quand les modifications de « {title} » doivent-elles passer en ligne ?",
-      "laterDay": "À partir d’un jour ultérieur"
+      "laterDay": "À partir d’un jour ultérieur",
+      "dateAhead": "« {field} » est dans le futur ({day}). L’entrée est quand même visible sur le site web dès sa publication. Pour qu’elle n’apparaisse que ce jour-là, choisissez « {later} »."
     },
     "unpublish": {
       "button": "Mettre hors ligne",

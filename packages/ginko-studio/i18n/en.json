@@ -228,7 +228,8 @@
       "asDraft": "Save as draft",
       "laterOpen": "Publish later",
       "changesWhen": "When should the changes to “{title}” go online?",
-      "laterDay": "From a later day"
+      "laterDay": "From a later day",
+      "dateAhead": "“{field}” is in the future ({day}). The entry still shows on the website as soon as it is published. To hold it back until that day, choose “{later}”."
     },
     "unpublish": {
       "button": "Take offline",

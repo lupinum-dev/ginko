@@ -8,7 +8,7 @@ import type { Brick, CollectionBrick, Fields, Json, Label as LabelText, Locale }
 import { SITE_BUDGET, defaultsFor, entryBytes, entryPeriod, isShown, ordered, routeUrls, slugKeyOf, textIn, todayIn, treeFields, treeOf, untranslatedMode, urlsFor, shownUntil, statusOf, type Place, type Schema } from '@lupinum/ginko/internal'
 import type { Entry } from '../composables/useSiteData'
 import { api } from '#convex/api'
-import { draftSlugs, formatDay, hasTranslation, hidesUntranslated, languageName, leafTranslation, leafValue, missingNote, pageOf, previewFileIds, publishQuestion, publishWaits, taskRef, titleOf, translationLines, type Data, type Task } from '../utils/content'
+import { draftSlugs, formatDay, hasTranslation, hidesUntranslated, languageName, leafTranslation, leafValue, missingNote, pageOf, previewFileIds, publishQuestion, publishWaits, publishedOnAhead, taskRef, titleOf, translationLines, type Data, type Task } from '../utils/content'
 import { COVERED, coveredHint, type DatedRow } from '../utils/datedLines'
 import { shownLabel } from '../utils/labels'
 import { msToZoned, scheduleProblem, whenText } from '../utils/when'
@@ -641,12 +641,19 @@ const dayError = ref('')
 watch(day, () => { dayError.value = '' })
 const HOUR = 60 * 60 * 1000
 
+/**
+ * The entry's date field (`publishedOn`) carries a day to come: the panel says under "Jetzt" that the date holds
+ * nothing back (D196). Not for the changes of an online entry: it shows on the website already.
+ */
+const ahead = computed(() => (keepsChanges.value ? undefined : publishedOnAhead(props.brick, draft.value, today.value, main.value)))
+
 function openPublish() {
   const now = Date.now()
   const scheduled = scheduledAt.value
   when.value = scheduled ? 'later' : 'now'
-  // A suggestion for "Online ab": tomorrow 9:00 at the site, or the time already planned.
-  at.value = scheduled ? msToZoned(scheduled, timeZone.value) : `${msToZoned(now + 24 * HOUR, timeZone.value).slice(0, 10)}T09:00`
+  // A suggestion for "Online ab": the time already planned, else 9:00 at the site on the day to come the entry's date
+  // names, else tomorrow.
+  at.value = scheduled ? msToZoned(scheduled, timeZone.value) : `${ahead.value?.day ?? msToZoned(now + 24 * HOUR, timeZone.value).slice(0, 10)}T09:00`
   picked.value = scheduled
   day.value = ''
   dayError.value = ''
@@ -886,7 +893,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
         <template v-if="bar && !sideMode">
           <EntryPublishPanel
             v-if="publishing" v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
-            :time-zone="timeZone" :scheduled="!!scheduledAt" :busy="publishBusy || busy" :error="publishError" :by-day="keepsChanges" :day-error="dayError" :review="publishReviewed"
+            :time-zone="timeZone" :scheduled="!!scheduledAt" :busy="publishBusy || busy" :error="publishError" :by-day="keepsChanges" :day-error="dayError" :review="publishReviewed" :ahead="ahead"
             @publish="doPublish" @clear-schedule="doUnpublish" @cancel="publishing = false"
           />
           <div v-if="askUnpublish" class="grid gap-2.5 rounded-lg border bg-sidebar p-3.5">
@@ -988,7 +995,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
             </template>
             <EntryPublishPanel
               v-if="publishing" v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
-              :time-zone="timeZone" :scheduled="!!scheduledAt" :busy="publishBusy || busy" :error="publishError" :by-day="keepsChanges" :day-error="dayError" :review="publishReviewed"
+              :time-zone="timeZone" :scheduled="!!scheduledAt" :busy="publishBusy || busy" :error="publishError" :by-day="keepsChanges" :day-error="dayError" :review="publishReviewed" :ahead="ahead"
               @publish="doPublish" @clear-schedule="doUnpublish" @cancel="publishing = false"
             />
           </template>
@@ -1017,7 +1024,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
           </Popover>
           <EntryPublishPanel
             v-if="publishing" v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
-            :time-zone="timeZone" :scheduled="!!scheduledAt" :busy="publishBusy || busy" :error="publishError" :by-day="keepsChanges" :day-error="dayError" :review="publishReviewed"
+            :time-zone="timeZone" :scheduled="!!scheduledAt" :busy="publishBusy || busy" :error="publishError" :by-day="keepsChanges" :day-error="dayError" :review="publishReviewed" :ahead="ahead"
             @publish="doPublish" @clear-schedule="doUnpublish" @cancel="publishing = false"
           />
           <div v-else-if="!removed" class="flex flex-wrap gap-2">

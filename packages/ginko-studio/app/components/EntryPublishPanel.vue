@@ -11,8 +11,11 @@ import { RADIO_CARD } from './fields/sizes'
 import { shortDay } from '../utils/when'
 import { todayIn } from '@lupinum/ginko/internal'
 
-/** `review`: the publish goes to approval; a day's button then says so with the day (H1). */
-const props = defineProps<{ question: string; timeZone: string; scheduled: boolean; busy: boolean; error: string; byDay?: boolean; dayError?: string; review?: boolean }>()
+/**
+ * `review`: the publish goes to approval; a day's button then says so with the day (H1).
+ * `ahead`: the entry's date field carries a day to come (`publishedOnAhead`): "Jetzt" says that this holds nothing back.
+ */
+const props = defineProps<{ question: string; timeZone: string; scheduled: boolean; busy: boolean; error: string; byDay?: boolean; dayError?: string; review?: boolean; ahead?: { field: string; day: string } }>()
 const when = defineModel<'now' | 'later'>('when', { required: true })
 const at = defineModel<string>('at', { required: true })
 const picked = defineModel<number | undefined>('picked')
@@ -24,6 +27,7 @@ const action = computed(() => {
   if (props.review && props.byDay && day.value) return t('dated.reviewFrom', { day: shortDay(day.value, format, todayIn(props.timeZone)) })
   return t('entry.publish.schedule')
 })
+const aheadNote = computed(() => (props.ahead && when.value === 'now' ? t('entry.publish.dateAhead', { field: props.ahead.field, day: shortDay(props.ahead.day, format, todayIn(props.timeZone)), later: t('entry.publish.later') }) : ''))
 </script>
 
 <template>
@@ -34,6 +38,7 @@ const action = computed(() => {
       <Label for="publish-now" :class="RADIO_CARD"><RadioGroupItem id="publish-now" value="now" />{{ t('entry.publish.now') }}</Label>
       <Label for="publish-later" :class="RADIO_CARD"><RadioGroupItem id="publish-later" value="later" />{{ byDay ? t('entry.publish.laterDay') : t('entry.publish.later') }}</Label>
     </RadioGroup>
+    <p v-if="aheadNote" class="rounded-md bg-warning/10 px-3 py-2.5 font-medium text-warning" role="status" data-test="date-ahead">{{ aheadNote }}</p>
     <StartsOnField v-if="when === 'later' && byDay" id="publish-day" v-model="day" class="max-w-80" :time-zone="timeZone" :error="dayError" />
     <div v-else-if="when === 'later'" class="grid max-w-80 gap-1.5">
       <Label for="publish-at" class="font-medium">{{ t('entry.publish.dateTime') }}</Label>

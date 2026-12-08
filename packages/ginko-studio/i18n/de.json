@@ -228,7 +228,8 @@
       "asDraft": "Als Entwurf speichern",
       "laterOpen": "Später veröffentlichen",
       "changesWhen": "Wann sollen die Änderungen an „{title}“ online gehen?",
-      "laterDay": "Ab einem späteren Tag"
+      "laterDay": "Ab einem späteren Tag",
+      "dateAhead": "„{field}“ liegt in der Zukunft ({day}). Der Eintrag ist trotzdem gleich nach dem Veröffentlichen auf der Website zu sehen. Soll er erst an dem Tag erscheinen, wähle „{later}“."
     },
     "unpublish": {
       "button": "Offline nehmen",

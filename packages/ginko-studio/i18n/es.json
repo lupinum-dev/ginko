@@ -228,7 +228,8 @@
       "asDraft": "Guardar como borrador",
       "laterOpen": "Publicar más tarde",
       "changesWhen": "¿Cuándo deben publicarse los cambios en “{title}”?",
-      "laterDay": "Desde un día posterior"
+      "laterDay": "Desde un día posterior",
+      "dateAhead": "“{field}” está en el futuro ({day}). La entrada se ve igualmente en el sitio web en cuanto se publica. Para que aparezca solo ese día, elige “{later}”."
     },
     "unpublish": {
       "button": "Quitar de la web",
