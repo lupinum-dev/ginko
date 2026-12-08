@@ -37,7 +37,7 @@ const tile = 'relative grid h-8 w-14 place-items-center rounded-[10px] group-ari
           {{ t('nav.more') }}
         </button>
       </SheetTrigger>
-      <SheetContent side="bottom" class="rounded-t-2xl px-2 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <SheetContent side="bottom" class="px-2 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <SheetHeader class="px-3 pt-2 pb-1"><SheetTitle>{{ t('nav.more') }}</SheetTitle></SheetHeader>
         <nav class="grid gap-0.5" :aria-label="t('nav.more')">
           <NuxtLink

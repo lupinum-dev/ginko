@@ -19,6 +19,8 @@ const props = withDefaults(
   defineProps<SelectContentProps & { class?: HTMLAttributes["class"] }>(),
   {
     position: "popper",
+    // A popup keeps this far from the window's edges, also when it is moved or cut to fit.
+    collisionPadding: 8,
   },
 )
 const emits = defineEmits<SelectContentEmits>()
