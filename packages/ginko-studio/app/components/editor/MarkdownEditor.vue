@@ -20,7 +20,7 @@ import { Alert } from '@studio/components/ui/alert'
 import { Button } from '@studio/components/ui/button'
 import { Textarea } from '@studio/components/ui/textarea'
 import { TooltipProvider } from '@studio/components/ui/tooltip'
-import { canHover, createSettingsBus, EDITOR_COMPONENTS, EDITOR_FILES, isCoarsePointer, useEditorTick } from './context.ts'
+import { canHover, createSettingsBus, EDITOR_BARS, EDITOR_COMPONENTS, EDITOR_FILES, isCoarsePointer, useEditorTick, type EditorBars } from './context.ts'
 import EditorBubble from './EditorBubble.vue'
 import EditorToolbar from './EditorToolbar.vue'
 import FindBar from './FindBar.vue'
@@ -249,16 +249,19 @@ watch(() => props.modelValue, (value) => {
  */
 /** The sticky bar above the text: the toolbar and the open search. Not while it is docked at the bottom of a phone screen. */
 const toolbarEl = () => frameEl.value?.querySelector<HTMLElement>('[data-toolbar-bar]:not([data-docked])')
+/** What the sticky bars cover of the window right now. The settings of a block stay clear of it too (EDITOR_BARS). */
+function bars(): EditorBars {
+  const el = frameEl.value
+  const raw = el ? getComputedStyle(el).getPropertyValue('--studio-header-height').trim() : ''
+  const header = (Number.parseFloat(raw) || 0) * (raw.endsWith('rem') ? 16 : 1)
+  return { top: header + (toolbarEl()?.offsetHeight ?? 0), bottom: el?.querySelector<HTMLElement>('[data-docked]')?.offsetHeight ?? 0 }
+}
+provide(EDITOR_BARS, bars)
 const scrollMargin = {
-  get top() {
-    const el = frameEl.value
-    const raw = el ? getComputedStyle(el).getPropertyValue('--studio-header-height').trim() : ''
-    const header = (Number.parseFloat(raw) || 0) * (raw.endsWith('rem') ? 16 : 1)
-    return header + (toolbarEl()?.offsetHeight ?? 0) + 16
-  },
+  get top() { return bars().top + 16 },
   get bottom() {
     const save = typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches ? 72 : 120
-    return Math.max(save, (frameEl.value?.querySelector<HTMLElement>('[data-docked]')?.offsetHeight ?? 0) + 16)
+    return Math.max(save, bars().bottom + 16)
   },
   left: 0,
   right: 0,

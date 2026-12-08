@@ -17,6 +17,8 @@ const props = withDefaults(
   defineProps<DropdownMenuContentProps & { class?: HTMLAttributes["class"] }>(),
   {
     sideOffset: 4,
+    // A popup keeps this far from the window's edges, also when it is moved or cut to fit.
+    collisionPadding: 8,
   },
 )
 const emits = defineEmits<DropdownMenuContentEmits>()

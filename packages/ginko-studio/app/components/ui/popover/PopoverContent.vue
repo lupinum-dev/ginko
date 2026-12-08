@@ -18,6 +18,8 @@ const props = withDefaults(
   {
     align: "center",
     sideOffset: 4,
+    // A popup keeps this far from the window's edges, also when it is moved or cut to fit.
+    collisionPadding: 8,
   },
 )
 const emits = defineEmits<PopoverContentEmits>()
