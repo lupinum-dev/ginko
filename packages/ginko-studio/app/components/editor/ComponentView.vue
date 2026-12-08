@@ -60,16 +60,19 @@ function laterChild() {
 }
 const explains = () => empty.value && !!describe.value && !pictures.value.length && !summary.value.title && !laterChild()
 /**
- * A container whose children are all pictures without text (a gallery of figures) lays them out as a grid. A child
- * with a picture is a photo tile and drops its own head there; a child still without a picture keeps its card, with
- * the block label and the settings button (see the style below).
+ * A container that names its children (a gallery of figures) and holds only pictures without text lays them out as a
+ * grid. A child with a picture is a photo tile and drops its own head there; a child still without a picture keeps
+ * its card, with the block label and the settings button (see the style below). A container for any content (a
+ * column) is no gallery: a picture alone in it keeps the full width.
  */
 const photoGrid = computed(() => {
   const registry = options.components
-  if (!registry || props.node.childCount === 0) return false
+  const named = def.value?.children
+  if (!registry || !named || props.node.childCount === 0) return false
   let all = true
   props.node.forEach((child) => {
-    const childDef = child.type.name === 'component' && Object.hasOwn(registry, String(child.attrs.tag)) ? registry[String(child.attrs.tag)] : undefined
+    const childTag = child.type.name === 'component' ? String(child.attrs.tag) : undefined
+    const childDef = childTag !== undefined && named.includes(childTag) && Object.hasOwn(registry, childTag) ? registry[childTag] : undefined
     if (!childDef || child.childCount > 0 || !Object.values(childDef.props).some((field) => field.type === 'image')) all = false
   })
   return all
@@ -195,7 +198,10 @@ function noFollow(event: MouseEvent) {
                 class="h-8 min-w-8 gap-1.5 bg-background/80 px-2 text-muted-foreground backdrop-blur-sm [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11"
               >
                 <Settings2 />
-                <span v-if="selected" class="text-xs">{{ t('editor.block.settings') }}</span>
+                <!-- No pointer events: a press on the word must hit the button itself. The editor leaves a press on a
+                     button alone; a press on the word moved the selection, the word went away with it, and the
+                     browser then sent no click. -->
+                <span v-if="selected" class="pointer-events-none text-xs">{{ t('editor.block.settings') }}</span>
               </Button>
             </PopoverTrigger>
           </div>
