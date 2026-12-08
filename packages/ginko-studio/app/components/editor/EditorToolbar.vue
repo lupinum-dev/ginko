@@ -200,7 +200,8 @@ const style = computed(() => (place.value ? { transform: `translate(${place.valu
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" @close-auto-focus="menuClosed">
             <template v-for="m in fit.menu" :key="m.name">
-              <DropdownMenuItem v-if="m.opens && m.name !== 'find'" class="min-h-9 pointer-coarse:min-h-11" @select="fromMenu(m)">
+              <!-- inset: the same room on the left as the check mark of the items below, so all icons stand in one line. -->
+              <DropdownMenuItem v-if="m.opens && m.name !== 'find'" inset class="min-h-9 pointer-coarse:min-h-11" @select="fromMenu(m)">
                 <component :is="m.icon" aria-hidden="true" />{{ m.label }}
               </DropdownMenuItem>
               <DropdownMenuCheckboxItem v-else :model-value="m.pressed()" class="min-h-9 pointer-coarse:min-h-11" @select="fromMenu(m)">
