@@ -260,6 +260,19 @@ describe('problems at the block', () => {
       ['editor.prop.missing', { label: 'Link' }, 'Link is missing.'],
       ['editor.problem.imageNoDescription', undefined, 'The image has no description.'],
     ])
+    // Each problem points at its own node: "Beheben" opens that one. The picture sits inside a paragraph.
+    expect(found.map((p) => handle.editor.state.doc.nodeAt(p.pos)?.type.name)).toEqual(['component', 'image'])
+  })
+
+  // Wrong behaviour caught: "Beheben" at a figure inside a column opened the settings of the column around it.
+  test('a problem inside a container points at the inner block, not at the block around it', async () => {
+    const handle = await open('::::layout\n:::column\n::figure{src="/a.png" alt="A"}\n::\n:::\n::::\n', 'page')
+    handle.editor.commands.command(({ tr }) => {
+      tr.doc.descendants((node, pos) => { if (node.type.name === 'component' && node.attrs.tag === 'figure') tr.setNodeMarkup(pos, undefined, { ...node.attrs, props: { src: '/a.png' } }) })
+      return true
+    })
+    const found = docProblems(handle.editor.state.doc, components)
+    expect(found.map((p) => handle.editor.state.doc.nodeAt(p.pos)?.attrs.tag)).toEqual(['figure'])
   })
 
   test('a tag the registry does not have: key and params, English from the catalog', async () => {

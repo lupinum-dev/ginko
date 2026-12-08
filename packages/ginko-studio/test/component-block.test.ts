@@ -280,6 +280,15 @@ describe('containers', () => {
     await until(() => dialog() !== null)
     expect(dialog()!.querySelector(`section [data-prop="${prop}"]`)).not.toBeNull()
   })
+
+  // Wrong behaviour caught: a picture alone in a column was laid out as a gallery tile, a quarter of the column wide.
+  test.each([
+    ['a gallery that names its photos is a photo grid', ':::gallery\n::photo{src="/a.png"}\n::\n:::\n', 'gallery', true],
+    ['a column that holds one figure is not', '::::layout\n:::column\n::figure{src="/a.png" alt="A"}\n::\n:::\n::::\n', 'column', false],
+  ])('%s', async (_name, source, tag, grid) => {
+    const wrapper = await mounted(source, withGallery)
+    expect(wrapper.get(`[data-component="${tag}"] > .ginko-block-frame > .ginko-block-card > .ginko-block-content`).classes('ginko-photo-grid')).toBe(grid)
+  })
 })
 
 describe('inline components', () => {
