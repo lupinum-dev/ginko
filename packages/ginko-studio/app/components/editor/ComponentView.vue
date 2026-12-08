@@ -1,17 +1,17 @@
 <!-- Node view of a Markdown component (`::callout`). Two looks, chosen by `componentMode` from the registry:
      live = the real Vue component of @lupinum/ginko-components with the editable text in its default slot;
      card = a frame with the label and a one-line summary of the props, the editable content below.
-     Both get the settings button and popover (ComponentSettings), and can be selected as a block. -->
+     Both get the settings button and the settings panel (ComponentSettings), and can be selected as a block. -->
 <script setup lang="ts">
-import { computed, inject, nextTick, onMounted, onUpdated, ref, toRaw, useId, watch, watchEffect } from 'vue'
+import { computed, inject, nextTick, onMounted, onUpdated, ref, toRaw, watch, watchEffect } from 'vue'
 import { useI18n } from '#imports'
 import { ImageOff, Plus, Settings2 } from '@lucide/vue'
 import type { ComponentRegistry } from '@lupinum/ginko/internal'
 import { blockSummary, componentMode, GINKO_ASSETS, insertComponent, shownSrc, type ComponentProps } from '@lupinum/ginko-editor'
 import { NodeViewContent, NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 import { Button } from '@studio/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@studio/components/ui/popover'
-import { EDITOR_BARS, EDITOR_FILES, type SettingsBus } from './context.ts'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@studio/components/ui/sheet'
+import { EDITOR_FILES, isPhoneWidth, type SettingsBus } from './context.ts'
 import ComponentSettings from './ComponentSettings.vue'
 import { useStudioSite } from '../../utils/labels'
 import { EDITOR_PROPS, LIVE_COMPONENTS, LIVE_TAGS } from './liveComponents.ts'
@@ -88,17 +88,13 @@ const liveProps = computed(() => ({
 const editable = props.editor.isEditable
 const open = ref(false)
 const requiredFirst = ref(false)
-const titleId = useId()
 const frame = ref<HTMLElement>()
 
-// The settings open at their button and stay inside the part of the window that shows the text: 8px from its edges
-// and clear of the sticky bars above and below. Read when they open, so it follows the layout.
-const bars = inject(EDITOR_BARS, undefined)
-const clear = ref({ top: 8, right: 8, bottom: 8, left: 8 })
+// Where the settings panel sits: at the right edge of the window, on a phone from below. Read when it opens.
+const side = ref<'right' | 'bottom'>('right')
 watch(open, (isOpen) => {
   if (!isOpen) { requiredFirst.value = false; return }
-  const covered = bars?.() ?? { top: 0, bottom: 0 }
-  clear.value = { top: covered.top + 8, right: 8, bottom: covered.bottom + 8, left: 8 }
+  side.value = isPhoneWidth() ? 'bottom' : 'right'
 })
 
 // Asked by the slash menu (after an insert) and by Enter on the selected block.
@@ -106,8 +102,8 @@ watch(() => options.bus?.request, (request) => {
   if (!request || request.pos !== props.getPos()) return
   requiredFirst.value = request.missing.length > 0
   if (options.bus) options.bus.request = null
-  // After an insert, TipTap's `focus()` moves the focus into the text on the next frame; a popover opened before
-  // that would count it as a click outside and close.
+  // After an insert, TipTap's `focus()` moves the focus into the text on the next frame; a panel opened before
+  // that would count it as a focus outside and close.
   setTimeout(() => { open.value = true }, 100)
 }, { immediate: true, flush: 'post' })
 
@@ -123,7 +119,7 @@ function convert(target: string, next: ComponentProps) {
 /** The editor itself: Vue wraps `props.editor` in a reactive proxy, and a transaction from the proxy does not fit the state of the editor. */
 const editor = () => toRaw(props.editor)
 
-/** Closes the popover first, so the focus it hands back does not land in the middle of the deletion. */
+/** Closes the panel first, so the focus it hands back does not land in the middle of the deletion. */
 async function remove() {
   open.value = false
   await nextTick()
@@ -195,11 +191,13 @@ function noFollow(event: MouseEvent) {
     class="ginko-block group/block relative my-3 rounded-md" :data-selected="selected || undefined" :data-component="tag" :data-mode="mode"
     @click="select"
   >
-    <Popover v-model:open="open">
+    <!-- Not modal: the text stays in view and is not dimmed, so a change shows in the block at once; a click in the
+         text closes the panel. -->
+    <Sheet v-model:open="open" :modal="false">
       <div ref="frame" class="ginko-block-frame relative">
         <!-- contenteditable=false: the button is not part of the text. Visible on hover, on focus, while selected or open, and on touch. -->
         <div v-if="editable" class="ginko-settings absolute top-1.5 right-1.5 z-10" contenteditable="false">
-          <PopoverTrigger as-child>
+          <SheetTrigger as-child>
             <Button
               type="button" variant="ghost" size="sm" :aria-label="t('editor.block.settingsFor', { label })"
               class="h-8 min-w-8 gap-1.5 bg-background/80 px-2 text-muted-foreground backdrop-blur-sm [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11"
@@ -210,7 +208,7 @@ function noFollow(event: MouseEvent) {
                    browser then sent no click. -->
               <span v-if="selected" class="pointer-events-none text-xs">{{ t('editor.block.settings') }}</span>
             </Button>
-          </PopoverTrigger>
+          </SheetTrigger>
         </div>
 
         <component :is="live" v-if="live" v-bind="liveProps" class="ginko-live" @click.capture="noFollow">
@@ -256,19 +254,26 @@ function noFollow(event: MouseEvent) {
           </div>
         </div>
       </div>
-      <!-- At the settings button, not around the whole block: under a tall block (columns) there was no room, and the
-           settings then went to the top of the window, over the Studio's bar and the toolbar. -->
-      <PopoverContent
-        align="end" :collision-padding="clear" class="w-80 max-h-[min(32rem,var(--reka-popover-content-available-height))] overflow-y-auto" role="dialog"
-        :aria-labelledby="titleId"
+      <!-- A panel at the window's edge, not a popover at the button: the settings of a figure are some 1200px of
+           fields, and a popover showed 340px of them. The name stays on top, the fields scroll under it. -->
+      <SheetContent
+        :side="side"
+        :class="['gap-0 data-[state=closed]:duration-200 data-[state=open]:duration-300', side === 'bottom' && 'max-h-[85dvh] pb-[env(safe-area-inset-bottom)]']"
+        v-bind="describe ? {} : { 'aria-describedby': 'undefined' }"
       >
-        <ComponentSettings
-          v-if="options.components"
-          :tag="tag" :registry="options.components" :values="values" :required-first="requiredFirst" :title-id="titleId"
-          @update="update" @convert="convert" @remove="remove"
-        />
-      </PopoverContent>
-    </Popover>
+        <SheetHeader class="border-b py-3 pr-14">
+          <SheetTitle>{{ label }}</SheetTitle>
+          <SheetDescription v-if="describe">{{ describe }}</SheetDescription>
+        </SheetHeader>
+        <div class="min-h-0 flex-1 overflow-y-auto p-4">
+          <ComponentSettings
+            v-if="options.components"
+            :tag="tag" :registry="options.components" :values="values" :required-first="requiredFirst" hide-heading
+            @update="update" @convert="convert" @remove="remove"
+          />
+        </div>
+      </SheetContent>
+    </Sheet>
   </NodeViewWrapper>
 </template>
 

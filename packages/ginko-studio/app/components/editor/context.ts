@@ -35,13 +35,6 @@ export const LOOKS_LIKE_ADDRESS = /^(https?:|mailto:|tel:|www\.|[/#$])|@|^\S+\.[
 export interface EditorFiles { images: FileImages; locale: () => string }
 export const EDITOR_FILES: InjectionKey<EditorFiles> = Symbol('ginko:editor-files')
 
-/**
- * Provided by a Markdown editor for its parts (the settings of a block): how much of the window its sticky bars cover
- * right now, in px. `top` is the Studio's top bar and the toolbar under it; `bottom` is the toolbar docked on a phone.
- */
-export interface EditorBars { top: number; bottom: number }
-export const EDITOR_BARS: InjectionKey<() => EditorBars> = Symbol('ginko:editor-bars')
-
 /** Rises after every transaction of `editor`; read it inside a computed to make it follow the selection. */
 export function useEditorTick(editor: () => Editor | undefined): Ref<number> {
   const tick = ref(0)
@@ -72,6 +65,9 @@ export function keepOpenOnTextFocus(editor: () => Editor, open: () => boolean) {
 }
 
 export const isCoarsePointer = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+
+/** A window as narrow as a phone (under 640px): a panel comes from below there, not from the side (as the library picker). */
+export const isPhoneWidth = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && !window.matchMedia('(min-width: 640px)').matches
 
 /** A pointer that can hover (mouse, trackpad): the drag handle at a block needs it; phones keep plain editing. */
 export const canHover = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover)').matches

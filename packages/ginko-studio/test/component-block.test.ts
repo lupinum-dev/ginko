@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Component blocks in the Markdown editor: which ones are drawn live, the settings popover, and the required props after an insert.
+// Component blocks in the Markdown editor: which ones are drawn live, the settings panel, and the required props after an insert.
 import { components } from '@lupinum/ginko-components/registry'
 import { f } from '@lupinum/ginko/internal'
 import { defineComponents, type ComponentRegistry } from '@lupinum/ginko/internal'
@@ -133,7 +133,7 @@ describe('live or card', () => {
   })
 })
 
-describe('settings popover', () => {
+describe('settings panel', () => {
   test('a change of a choice prop is written to the block and saved; an untouched block stays as written', async () => {
     const source = '- a\n- b\n\n::callout{type="info" title="A"}\nText\n::\n\n**fett**   text\n'
     const wrapper = await mounted(source)
@@ -232,6 +232,10 @@ describe('required props after an insert', () => {
     const wrapper = await mounted('', testRegistry)
     await insert(wrapper, 'component:link-box')
     await until(() => dialog() !== null)
+    // The panel carries the block's name (once) and its description.
+    expect(document.getElementById(dialog()!.getAttribute('aria-labelledby')!)!.textContent).toBe('Linkbox')
+    expect(document.getElementById(dialog()!.getAttribute('aria-describedby')!)!.textContent).toBe('Ein Kasten mit einem Link.')
+    expect(dialog()!.querySelectorAll('h2')).toHaveLength(1)
     const text = dialog()!.textContent!
     expect(text).toContain('Pflichtangaben')
     expect(dialog()!.querySelector('[data-prop="href"]')).not.toBeNull()
