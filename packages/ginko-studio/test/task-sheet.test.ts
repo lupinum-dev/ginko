@@ -454,7 +454,7 @@ describe('publish step', () => {
     pages: { home: { de: '/' } },
     bricks: {
       posts: collection({
-        label: 'Beiträge', max: 50, order: 'manual', listing: { title: 'title' }, fields: { title: f.text('Titel', { translate: false }) },
+        label: 'Beiträge', max: 50, order: 'manual', listing: { title: 'title' }, publishedOn: 'date', fields: { title: f.text('Titel', { translate: false }), date: f.date('Datum', { optional: true }) },
         tasks: [{ id: 'write', label: 'Beitrag schreiben', kind: 'create' }, { id: 'fix', label: 'Beitrag ändern', kind: 'edit', fields: ['title'], pick: true }],
       }),
     },
@@ -546,6 +546,26 @@ describe('publish step', () => {
       await flushPromises()
       expect(wrapper.get('[data-test="publish-later"] [role="alert"]').text()).toBe('Bitte einen Zeitpunkt in der Zukunft wählen.')
       expect(ops.createEntry).not.toHaveBeenCalled()
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // Wrong behaviour caught (D196): the sheet where a post is written put one dated in the future online at once without
+  // a word, or "Später veröffentlichen" suggested tomorrow, not the post's own day.
+  test('a new entry dated in the future gets a note above the buttons, and its day is the one suggested', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.parse('2026-10-15T10:00:00Z'))
+    try {
+      const wrapper = mountStep('posts')
+      await open(wrapper)
+      expect(wrapper.find('[data-test="date-ahead"]').exists()).toBe(false)
+      await wrapper.get('input[name="date"]').setValue('2026-10-20')
+      expect(wrapper.get('[data-test="date-ahead"]').text()).toBe('„Datum“ liegt in der Zukunft (Di., 20. Okt.). Der Eintrag ist trotzdem gleich nach dem Veröffentlichen auf der Website zu sehen. Soll er erst an dem Tag erscheinen, wähle „Später veröffentlichen“.')
+      await press(wrapper, 'Später veröffentlichen')
+      expect(wrapper.find('[data-test="date-ahead"]').exists()).toBe(false)
+      expect((wrapper.get('#sheet-publish-at').element as HTMLInputElement).value).toBe('2026-10-20T09:00')
       wrapper.unmount()
     } finally {
       vi.useRealTimers()

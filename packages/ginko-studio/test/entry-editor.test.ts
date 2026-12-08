@@ -52,6 +52,46 @@ test('a never saved draft is asked about by the title typed so far', async () =>
   expect(wrapper.get('#publish-title').text()).toBe('Wann soll „Herbstfest“ online gehen?')
 })
 
+// Wrong behaviour caught (D196): a post dated in the future went online at once under "Jetzt" without a word, the note
+// showed for a post dated today (every new post), or "An einem Tag …" suggested tomorrow, not the post's own day.
+test('a date to come gets a note under "Jetzt" and is the day suggested to go online', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(Date.parse('2026-10-15T10:00:00Z'))
+  try {
+    const dated = serializeSchema(defineSite({
+      site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR',
+      pages: { home: { de: '/' } },
+      bricks: { blog: collection({ untranslated: 'fallback', label: 'Blog', max: 50, order: 'manual', listing: { title: 'title' }, publishedOn: 'date', fields: { title: f.text('Titel'), date: f.date('Datum') } }) },
+    }))
+    const wrapper = mount(EntryEditor, {
+      props: { site: { slug: 'restaurant', url: 'https://restaurant.test', previewOrigins: [], schemaRev: 1, contentRev: 1, name: 'Restaurant' }, schema: dated, brickKey: 'blog', brick: dated.bricks.blog!, canRemove: false },
+      global: { stubs: { EntryFields: true, PreviewPane: true, NuxtLink: true } },
+    })
+    const click = async (text: string) => { await wrapper.findAll('button').find((b) => b.text() === text)!.trigger('click'); await flushPromises() }
+    const openWith = async (day: string) => {
+      wrapper.findComponent({ name: 'EntryFields' }).vm.$emit('update', 'date', day)
+      await flushPromises()
+      await click('Veröffentlichen …')
+    }
+    const later = async () => {
+      await wrapper.get('#publish-later').trigger('click')
+      await flushPromises()
+      return [wrapper.find('[data-test="date-ahead"]').exists(), (wrapper.get('#publish-at').element as HTMLInputElement).value]
+    }
+
+    await openWith('2026-10-20')
+    expect(wrapper.get('[data-test="date-ahead"]').text()).toBe('„Datum“ liegt in der Zukunft (Di., 20. Okt.). Der Eintrag ist trotzdem gleich nach dem Veröffentlichen auf der Website zu sehen. Soll er erst an dem Tag erscheinen, wähle „An einem Tag …“.')
+    expect(await later()).toEqual([false, '2026-10-20T09:00'])
+
+    await click('Abbrechen')
+    await openWith('2026-10-15')
+    expect(wrapper.find('[data-test="date-ahead"]').exists()).toBe(false)
+    expect(await later()).toEqual([false, '2026-10-16T09:00'])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 // Wrong behaviour caught (E4): an entry taken offline keeps its planned changes, which go into the draft on their day,
 // but the draft's editor showed none of them, so nobody could see, move or cancel them.
 test('a draft shows its planned changes', () => {
