@@ -90,11 +90,15 @@ const open = ref(false)
 const requiredFirst = ref(false)
 const frame = ref<HTMLElement>()
 
-// Where the settings panel sits: at the right edge of the window, on a phone from below. Read when it opens.
+// Where the settings panel sits, read when it opens: at the right edge of the window under the Studio's top bar (the
+// panel is not modal, so the bar's buttons stay in reach), on a phone from below. The bar's height is a custom
+// property of the page and does not reach the panel's portal; inside a task sheet it is 0.
 const side = ref<'right' | 'bottom'>('right')
+const top = ref('0px')
 watch(open, (isOpen) => {
   if (!isOpen) { requiredFirst.value = false; return }
   side.value = isPhoneWidth() ? 'bottom' : 'right'
+  top.value = (frame.value && getComputedStyle(frame.value).getPropertyValue('--studio-header-height').trim()) || '0px'
 })
 
 // Asked by the slash menu (after an insert) and by Enter on the selected block.
@@ -255,9 +259,11 @@ function noFollow(event: MouseEvent) {
         </div>
       </div>
       <!-- A panel at the window's edge, not a popover at the button: the settings of a figure are some 1200px of
-           fields, and a popover showed 340px of them. The name stays on top, the fields scroll under it. -->
+           fields, and a popover showed 340px of them. The name stays on top, the fields scroll under it.
+           `--scrollbar-width` is set while a list or a dialog opened from the panel locks the page's scrolling: the
+           panel then stays where it was and does not jump into the scrollbar's place. -->
       <SheetContent
-        :side="side"
+        :side="side" :style="side === 'right' ? { top, height: 'auto', right: 'var(--scrollbar-width, 0px)' } : undefined"
         :class="['gap-0 data-[state=closed]:duration-200 data-[state=open]:duration-300', side === 'bottom' && 'max-h-[85dvh] pb-[env(safe-area-inset-bottom)]']"
         v-bind="describe ? {} : { 'aria-describedby': 'undefined' }"
       >
