@@ -5,8 +5,8 @@
 // owner writes them once; the text below adds what site.md cannot hold. A detail site.md does not have is left out.
 // Email and phone are links (mailto:, tel:), like on the contact page.
 const route = useRoute()
-const entry = useGinkoEntry('legal', () => route.params.slug)
-const site = useGinko('site')
+const entry = await useGinkoEntry('legal', () => route.params.slug)
+const site = await useGinko('site')
 const { t, format } = useI18n('site')
 const details = computed(() => {
   const d = site.value.data
@@ -20,11 +20,11 @@ const details = computed(() => {
   ]
   return rows.filter((row) => row.value)
 })
-usePageSeo(() => ({ title: entry.value.data.title, description: entry.value.data.description }))
+await usePageSeo(() => ({ title: entry.value.data.title, description: entry.value.data.description }))
 </script>
 
 <template>
-  <div>
+  <div v-ginko="entry">
     <BlockPageHeader
       :title="entry.data.title"
       :lead="entry.data.description"
@@ -32,7 +32,7 @@ usePageSeo(() => ({ title: entry.value.data.title, description: entry.value.data
     />
     <!-- Each value keeps the direction of its own text (bdi), as in the footer. A link gets its 44 px tap height from
          padding with a negative margin, so it stays on its label's line. -->
-    <dl v-if="details.length" class="mx-auto grid max-w-page gap-x-8 gap-y-1 px-gutter pb-10 sm:grid-cols-[auto_1fr] sm:gap-y-3">
+    <dl v-if="details.length" v-ginko="site" class="mx-auto grid max-w-page gap-x-8 gap-y-1 px-gutter pb-10 sm:grid-cols-[auto_1fr] sm:gap-y-3">
       <template v-for="row in details" :key="row.label">
         <dt class="text-small text-muted-foreground max-sm:not-first:mt-3">{{ row.label }}</dt>
         <dd class="whitespace-pre-line">

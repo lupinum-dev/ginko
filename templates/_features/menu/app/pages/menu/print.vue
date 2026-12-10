@@ -6,15 +6,14 @@ import { ArrowLeft, Printer } from '@lucide/vue'
 // the address and the day it was printed ("As of"), so an old printout shows its age. Not in the sitemap and not
 // indexed: the menu page is the one to find.
 definePageMeta({ layout: 'print' })
-const { groups, allergens } = useMenu()
-const site = useGinko('site')
+const { groups, allergens } = await useMenu()
+const site = await useGinko('site')
 const { name } = useGinkoSite()
 const { t, format, language } = useI18n('menu')
 const today = useGinkoToday()
 const path = useGinkoPath()
-const langOf = useGinkoLang()
 const contact = computed(() => site.value.data)
-usePageSeo(() => ({ title: t('title'), noindex: true }))
+await usePageSeo(() => ({ title: t('title'), noindex: true }))
 const print = () => window.print()
 const diet = (veg: unknown) => (veg === 'vegan' ? t('diet.vegan') : veg === 'vegetarian' ? t('diet.vegetarian') : undefined)
 </script>
@@ -40,14 +39,14 @@ const diet = (veg: unknown) => (veg === 'vegan' ? t('diet.vegan') : veg === 'veg
     <section v-for="group in groups" :key="group.category" class="mt-8" :aria-labelledby="`print-${group.category}`">
       <h2 :id="`print-${group.category}`" class="text-h3">{{ t(`categories.${group.category}`) }}</h2>
       <ul class="mt-2 flex flex-col divide-y border-y">
-        <li v-for="dish in group.dishes" :key="dish.item.id" class="flex items-baseline justify-between gap-6 py-2.5 break-inside-avoid">
+        <li v-for="dish in group.dishes" :key="dish.item.id" v-ginko="dish.item" class="flex items-baseline justify-between gap-6 py-2.5 break-inside-avoid">
           <div class="flex flex-col">
             <p class="font-medium">
-              <span :lang="langOf(dish.item, 'name')">{{ dish.item.data.name }}</span>
+              <span :lang="dish.item.lang.name">{{ dish.item.data.name }}</span>
               <span v-if="diet(dish.item.data.veg)" class="ms-2 text-small font-normal text-muted-foreground">{{ diet(dish.item.data.veg) }}</span>
               <span v-if="dish.item.data.allergens.length" class="ms-2 text-small font-normal tracking-wide text-muted-foreground">{{ allergenList(dish.item.data.allergens.map(String)).join(' ') }}</span>
             </p>
-            <p v-if="dish.item.data.description" class="text-small text-muted-foreground" :lang="langOf(dish.item, 'description')">{{ dish.item.data.description }}</p>
+            <p v-if="dish.item.data.description" class="text-small text-muted-foreground" :lang="dish.item.lang.description">{{ dish.item.data.description }}</p>
           </div>
           <p class="shrink-0 tabular-nums">{{ formatMoney(dish.price, language) }}</p>
         </li>
@@ -61,7 +60,7 @@ const diet = (veg: unknown) => (veg === 'vegan' ? t('diet.vegan') : veg === 'veg
     </section>
 
     <footer class="mt-10 flex flex-wrap justify-between gap-x-6 gap-y-1 border-t pt-3 text-small text-muted-foreground">
-      <p>{{ name }}<template v-if="contact.street">, {{ contact.street }}</template><template v-if="contact.city">, {{ contact.postalCode }} {{ contact.city }}</template><template v-if="contact.phone">, <span class="tabular-nums">{{ contact.phone }}</span></template></p>
+      <p v-ginko="site">{{ name }}<template v-if="contact.street">, {{ contact.street }}</template><template v-if="contact.city">, {{ contact.postalCode }} {{ contact.city }}</template><template v-if="contact.phone">, <span class="tabular-nums">{{ contact.phone }}</span></template></p>
       <p class="tabular-nums">{{ t('prices') }} {{ t('asOf', { date: format.date(today, { day: 'numeric', month: 'long', year: 'numeric' }) }) }}</p>
     </footer>
   </div>

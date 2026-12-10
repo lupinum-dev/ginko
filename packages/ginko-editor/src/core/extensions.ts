@@ -3,7 +3,7 @@
 //
 // Node and mark names are TipTap's own where there is one (paragraph, heading, bold, italic, strike, code,
 // link, bulletList, orderedList, listItem, blockquote, codeBlock, horizontalRule, hardBreak, image, table...).
-// Ginko's own: alert, taskCheckbox, mathBlock, mathInline, mermaid, component, inlineComponent, slot, raw.
+// Ginko's own: alert, taskCheckbox, mathBlock, mathInline, mermaid, component, inlineComponent, slot, raw, footnote.
 // The attributes that carry what the editor has no field for are described in ./convert.ts.
 import type { ComponentRegistry, MarkdownProfile } from '@lupinum/ginko/internal'
 import { isSafeHref, profileCovers } from '@lupinum/ginko/internal'
@@ -18,6 +18,7 @@ import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Editor
 import StarterKit from '@tiptap/starter-kit'
 import type { FileImages } from '../assets.ts'
 import { fileImageView } from './file-images.ts'
+import { Footnote } from './footnote.ts'
 import { MoveExtension } from './move.ts'
 import { pasteExtension, type PasteOptions } from './paste.ts'
 import { SearchExtension } from './search.ts'
@@ -403,7 +404,7 @@ export function ginkoExtensions(options: GinkoExtensionsOptions): AnyExtension[]
   // A list item or quote may start with a nested list, or be empty (`- [ ]`). A table cell always holds a paragraph, even
   // an empty one, so the cursor can go into a new row or column (convert.ts adds and drops it).
   if (basic) extensions.push(ListItem.extend({ content: 'block*' }), Blockquote.extend({ content: 'block*' }))
-  if (basic) extensions.push(Alert, Raw, TaskCheckbox)
+  if (basic) extensions.push(Alert, Raw, TaskCheckbox, Footnote)
   if (rich) {
     extensions.push(
       Table.configure({ resizable: false }), TableRow, TableHeader.extend({ content: 'block+' }), TableCell.extend({ content: 'block+' }), TableAlign, TableKeys,

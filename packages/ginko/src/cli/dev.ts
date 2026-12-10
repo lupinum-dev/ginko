@@ -240,7 +240,7 @@ export async function runDev(input: DevInput): Promise<number> {
 
   // Local platform and the site.
   platform.start('platform', 'pnpm', ['--filter', '@ginko/platform', 'dev'], repoDir)
-  // The site reads this local platform, also when its config names a hosted one (`platform`).
+  // The site reads this local platform, also when its config names a hosted one (`studio.url`).
   platform.start('site', 'pnpm', ['exec', 'nuxt', 'dev'], siteDir, { env: { NUXT_PUBLIC_GINKO_PLATFORM: 'http://localhost:3100' } })
 
   // Push the schema now and after every change of the config. A failed push is shown, the processes keep running.

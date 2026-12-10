@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { addDays, todayIn } from '@lupinum/ginko/internal'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { STATE } from './global-setup'
-import { pdfBytes, pngBytes, publishNow, resetContent, serverDir } from './local'
+import { pdfBytes, pngBytes, publishNow, resetContent, serverDir, todayTask } from './local'
 
 const today = () => todayIn('Europe/Vienna')
 const stamp = () => Date.now().toString(36)
@@ -118,7 +118,7 @@ test.describe('Dateien', () => {
     await uploadPhoto(page, photo)
 
     await open(page, '/s/restaurant')
-    await page.getByRole('button', { name: 'Veranstaltung hinzufügen' }).click()
+    await todayTask(page, 'Veranstaltung hinzufügen').click()
     const sheet = page.locator('dialog[open]')
     await sheet.getByLabel('Titel').fill(`Heute ${stamp()}`)
     await sheet.getByRole('button', { name: 'Aus der Bibliothek wählen' }).click()
@@ -144,7 +144,11 @@ test.describe('Dateien', () => {
     await open(page, '/s/restaurant/files')
     await uploadPdf(page, pdf)
 
+    // Lunch is a collection with an entry per week: the newest week's entry takes the PDF.
     await open(page, '/s/restaurant/all/lunch')
+    await page.locator('main ol > li').first().getByRole('link').first().click()
+    await page.waitForURL(/\/s\/restaurant\/all\/lunch\/[^/]+$/)
+    const entryPage = new URL(page.url()).pathname
     await pickFromLibrary(page, pdf)
     await publishNow(page)
     const entryLink = page.getByRole('link', { name: pdf })
@@ -153,7 +157,8 @@ test.describe('Dateien', () => {
     await open(page, '/s/restaurant/files')
     await page.getByRole('button', { name: pdf }).click()
     const panel = details(page)
-    await expect(panel.getByRole('link', { name: /^Alle Gerichte inklusive/ })).toBeVisible()
+    // The entry is named by its title, the server's label of the week (`entryLabel`).
+    await expect(panel.getByRole('link', { name: /^Woche ab \d{2}\.\d{2}\.\d{4}$/ })).toBeVisible()
     const download = panel.getByRole('link', { name: 'Herunterladen' })
     await expect(download).toHaveAttribute('href', oldUrl!)
     await panel.locator('input[type=file]').setInputFiles({ name: `ersatz-${pdf}`, mimeType: 'application/pdf', buffer: pdfBytes(`neu ${pdf}`) })
@@ -161,7 +166,7 @@ test.describe('Dateien', () => {
     const newUrl = await download.getAttribute('href')
 
     // The entry that used it links the new file; the file keeps its name and is still in use, not in the trash.
-    await open(page, '/s/restaurant/all/lunch')
+    await open(page, entryPage)
     await expect(page.getByRole('link', { name: pdf })).toHaveAttribute('href', newUrl!)
     await open(page, '/s/restaurant/files')
     await openView(page, 'Papierkorb')
@@ -185,7 +190,7 @@ test.describe('Dateien', () => {
     await details(page).getByRole('button', { name: 'Entfernen …' }).click()
     const dialog = page.getByRole('dialog', { name: 'Entfernen …' })
     await expect(dialog.getByText(`${photo} wird an 1 Stelle verwendet.`)).toBeVisible()
-    await expect(dialog.getByRole('link', { name: 'Gasthaus zur Linde, Salzburg' })).toBeVisible()
+    await expect(dialog.getByRole('link', { name: 'Suchmaschinen', exact: true })).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Entfernen', exact: true })).toHaveCount(0)
     await dialog.locator('[data-slot=dialog-footer]').getByRole('button', { name: 'Schließen' }).click()
     await expect(dialog).toHaveCount(0)
@@ -258,21 +263,21 @@ test.describe('Dateien', () => {
   })
 })
 
-// ---- Review, History, ⌘K, "Why not on the website?" ----
+// ---- Changes (the old Review and History pages), ⌘K, "Why not on the website?" ----
 
 /** The words of the Studio that the tests read, in both languages (packages/ginko-studio/i18n, ginko-server/i18n, the gastro preset). */
 const WORDS = {
   de: {
-    locale: 'de-DE', lunchTask: 'Mittagsmenü dieser Woche', tuesday: 'Dienstag', dish: 'Gericht', rightAgain: 'Ja, stimmt', send: 'Zur Prüfung senden', sent: 'Zur Freigabe gesendet.',
-    reviewLink: 'Prüfen (1 zu prüfen)', approve: 'Freigeben', approved: 'Freigegeben. Auf der Website in etwa einer Minute.', nothingWaits: 'Nichts wartet auf deine Entscheidung.',
-    search: 'Suche und Aktionen', rowChanged: /Kürbisgulasch/, waiting: 'Wartet auf Freigabe', palettePlaceholder: 'Einträge und Bereiche suchen …',
-    approvedByYou: 'Freigabe: Du',
+    locale: 'de-DE', lunchTask: 'Mittagsmenü dieser Woche', tuesday: 'Dienstag', dish: 'Gericht', rightAgain: 'Ja, stimmt', send: 'Für diese Woche zur Prüfung senden', sent: /Die Woche vom .+ ist gesendet und wartet auf ein Ja\./,
+    reviewLink: 'Änderungen (1 zu prüfen)', approve: 'Ja sagen', approved: 'Ja gesagt. Auf der Website in etwa einer Minute.', nothingWaits: 'Nichts wartet auf ein Ja.',
+    search: 'Suche und Aktionen', rowChanged: /Kürbisgulasch/, palettePlaceholder: 'Einträge und Bereiche suchen …',
+    approvedByYou: 'Ja: Du',
   },
   en: {
-    locale: 'en-US', lunchTask: 'This week’s lunch menu', tuesday: 'Tuesday', dish: 'Dish', rightAgain: 'Yes, correct', send: 'Send for review', sent: 'Sent for approval.',
-    reviewLink: 'Review (1 to review)', approve: 'Approve', approved: 'Approved. On the website in about a minute.', nothingWaits: 'Nothing waits for your decision.',
-    search: 'Search and actions', rowChanged: /Kürbisgulasch/, waiting: 'Waiting for approval', palettePlaceholder: 'Search entries and areas…',
-    approvedByYou: 'Approval: You',
+    locale: 'en-US', lunchTask: 'This week’s lunch menu', tuesday: 'Tuesday', dish: 'Dish', rightAgain: 'Yes, correct', send: 'Send this week for review', sent: /The week of .+ is sent and waits for a yes\./,
+    reviewLink: 'Changes (1 to review)', approve: 'Say yes', approved: 'Said yes. On the website in about a minute.', nothingWaits: 'Nothing waits for a yes.',
+    search: 'Search and actions', rowChanged: /Kürbisgulasch/, palettePlaceholder: 'Search entries and areas…',
+    approvedByYou: 'Yes: You',
   },
 }
 type Lang = keyof typeof WORDS
@@ -286,7 +291,7 @@ async function contextOf(browser: Browser, who: 'owner' | 'cook', lang: Lang, vi
 async function cookProposes(page: Page, w: (typeof WORDS)[Lang], dish: string) {
   await open(page, '/s/restaurant')
   await page.getByRole('heading', { level: 2 }).first().waitFor()
-  await page.getByRole('button', { name: w.lunchTask }).click()
+  await todayTask(page, w.lunchTask).click()
   const sheet = page.getByRole('dialog')
   const tuesday = sheet.locator('li', { has: page.getByRole('heading', { name: w.tuesday }) })
   await tuesday.getByLabel(w.dish).fill(dish)
@@ -295,16 +300,19 @@ async function cookProposes(page: Page, w: (typeof WORDS)[Lang], dish: string) {
   await expect(toast(page)).toContainText(w.sent)
 }
 
-/** The owner's way into Review: the "To review (n)" link in the header. */
+/** The owner's way into Changes: the "Changes (n to review)" link in the navigation. */
 async function openReview(page: Page, w: (typeof WORDS)[Lang]) {
   await open(page, '/s/restaurant')
-  // The review view in the rail (wide) or the tab bar (phone), with its count.
+  // The Changes view in the rail (wide) or the tab bar (phone), with its count.
   await page.getByRole('link', { name: w.reviewLink }).click()
-  await page.waitForURL(/\/s\/restaurant\/review$/)
+  await page.waitForURL(/\/s\/restaurant\/changes$/)
 }
 
-/** The loose open proposals of the inbox (the labelled queue list, not the release members), one `li` each, oldest first. */
+/** The open requests of "Wartet auf eine Person" (the labelled queue list), one `li` each, oldest first. */
 const proposalRows = (page: Page) => page.locator('main ul[aria-label] > li[data-proposal]')
+
+/** The rows of "Erledigt" (the change log), newest first; the planned group is an `ol` too, so this is scoped to its section. */
+const doneRows = (page: Page) => page.locator('section[aria-labelledby="changes-done"] ol > li')
 
 /**
  * Opens the oldest proposal and returns where its diff and decisions are: on wide screens the oldest is selected by
@@ -318,19 +326,19 @@ async function openOldest(page: Page) {
 
 /**
  * Rejects every open proposal. The content reset keeps proposals (the seed knows entries, changes and ops only), and the
- * proposals of earlier runs would count as "Zu prüfen". They are all stale after a reset, so Ablehnen… is all the page offers.
+ * proposals of earlier runs would count as "Zu prüfen". They are all stale after a reset, so Nein sagen… is all the page offers.
  */
 async function emptyReview(browser: Browser, baseURL: string | undefined, viewport: { width: number; height: number }) {
   const owner = await contextOf(browser, 'owner', 'de', viewport, baseURL)
   const page = await owner.newPage()
-  await open(page, '/s/restaurant/review')
+  await open(page, '/s/restaurant/changes')
   const rows = proposalRows(page)
   await expect(rows.or(page.getByText(WORDS.de.nothingWaits))).not.toHaveCount(0)
   for (let left = await rows.count(); left > 0; left = await rows.count()) {
     const row = await openOldest(page)
-    await row.getByRole('button', { name: 'Ablehnen…' }).click()
+    await row.getByRole('button', { name: 'Nein sagen…' }).click()
     await row.getByRole('textbox').fill('Aufgeräumt vor dem Test.')
-    await row.getByRole('button', { name: 'Ablehnen', exact: true }).click()
+    await row.getByRole('button', { name: 'Nein sagen', exact: true }).click()
     await expect(rows).toHaveCount(left - 1)
   }
   await owner.close()
@@ -360,25 +368,26 @@ for (const lang of ['de', 'en'] as const) {
       await row.getByRole('button', { name: w.approve, exact: true }).click()
       await expect(toast(ownerPage)).toContainText(w.approved)
       await expect(ownerPage.getByText(w.nothingWaits)).toBeVisible()
-      // The review link no longer counts anything waiting (its name is "Prüfen (1 zu prüfen)" while one waits).
+      // The review link no longer counts anything waiting (its name is "Änderungen (1 zu prüfen)" while one waits).
       await expect(ownerPage.getByRole('link', { name: /(zu prüfen|to review)\)$/ })).toHaveCount(0)
 
-      // Live: the lunch task shows the dish now. From Saturday "this week" is the next work week, and the task edits the
-      // week planned ahead (lunchPlans) instead of the lunch entry, so the dish is read back through the same task.
+      // Live: the lunch task shows the dish now. The task finds the week's entry by its period (from Saturday the next
+      // work week, `early: 'afterWorkdays'`), so the dish is read back through the same task.
       await open(ownerPage, '/s/restaurant')
       await ownerPage.getByRole('heading', { level: 2 }).first().waitFor()
-      await ownerPage.getByRole('button', { name: w.lunchTask }).click()
+      await todayTask(ownerPage, w.lunchTask).click()
       await expect(ownerPage.getByRole('dialog').locator('li', { has: ownerPage.getByRole('heading', { name: w.tuesday }) }).getByLabel(w.dish)).toHaveValue(dish)
-      // The owner's History names who made the change (an owner sees the cook's address) and the owner as the approver.
-      await open(ownerPage, '/s/restaurant/history')
-      await expect(ownerPage.locator('main ol li').first()).toContainText('koch@example.test')
-      await expect(ownerPage.locator('main ol li').first()).toContainText(w.approvedByYou)
+      // The owner's "Erledigt" names who made the change (an owner sees the cook's address) and the owner as the approver.
+      await open(ownerPage, '/s/restaurant/changes')
+      await expect(doneRows(ownerPage).first()).toContainText('koch@example.test')
+      await expect(doneRows(ownerPage).first()).toContainText(w.approvedByYou)
       await owner.close()
 
-      // The cook's History: nothing waits any more, and the change is there as done, as their own ("Du", ce0c081d).
-      await open(cookPage, '/s/restaurant/history')
-      await expect(cookPage.getByRole('heading', { name: WORDS.de.waiting })).toHaveCount(0)
-      await expect(cookPage.locator('main ol li').first()).toContainText('Du · Freigabe: Ein Mitglied')
+      // The cook's Changes: nothing waits any more, and the change is there as done, as their own ("Du", ce0c081d).
+      await open(cookPage, '/s/restaurant/changes')
+      await expect(proposalRows(cookPage)).toHaveCount(0)
+      await expect(cookPage.getByText(WORDS.de.nothingWaits)).toBeVisible()
+      await expect(doneRows(cookPage).first()).toContainText('Du · Ja: Ein Mitglied')
       await cook.close()
     })
 
@@ -399,8 +408,8 @@ for (const lang of ['de', 'en'] as const) {
   })
 }
 
-test.describe('Prüfen und Verlauf', () => {
-  test('6. the owner rejects with a sentence; the cook sees the sentence in History', async ({ browser, baseURL, viewport }) => {
+test.describe('Änderungen: Nein und Erledigt', () => {
+  test('6. the owner rejects with a sentence; the cook sees the sentence on Changes', async ({ browser, baseURL, viewport }) => {
     const w = WORDS.de
     const sentence = `Das Gulasch ist schon vom Plan ${stamp()}.`
     await emptyReview(browser, baseURL, viewport!)
@@ -412,26 +421,26 @@ test.describe('Prüfen und Verlauf', () => {
     const ownerPage = await owner.newPage()
     await openReview(ownerPage, w)
     const row = await openOldest(ownerPage)
-    await row.getByRole('button', { name: 'Ablehnen…' }).click()
-    await row.getByLabel('Warum? Das sieht, wer die Änderung vorgeschlagen hat.').fill(sentence)
-    await row.getByRole('button', { name: 'Ablehnen', exact: true }).click()
-    await expect(toast(ownerPage)).toContainText('Abgelehnt.')
+    await row.getByRole('button', { name: 'Nein sagen…' }).click()
+    await row.getByLabel('Warum? Das sieht, wer die Änderung angefragt hat.').fill(sentence)
+    await row.getByRole('button', { name: 'Nein sagen', exact: true }).click()
+    await expect(toast(ownerPage)).toContainText('Nein gesagt.')
     await expect(ownerPage.getByText(w.nothingWaits)).toBeVisible()
     await owner.close()
 
-    await open(cookPage, '/s/restaurant/history')
-    await expect(cookPage.getByRole('heading', { name: w.waiting })).toHaveCount(0)
-    await expect(cookPage.getByText(sentence)).toBeVisible({ timeout: 5000 })
+    await open(cookPage, '/s/restaurant/changes')
+    await expect(proposalRows(cookPage)).toHaveCount(0)
+    await expect(cookPage.locator('li[data-rejected]').filter({ hasText: sentence })).toBeVisible({ timeout: 5000 })
     await cook.close()
   })
 
-  test.describe('7. History detail', () => {
+  test.describe('7. Changes: the done rows and their detail', () => {
     test.use({ storageState: STATE.owner })
 
     test('a reader in another time zone is told that the times are the site’s', async ({ browser, baseURL, viewport }) => {
       const away = await browser.newContext({ baseURL, viewport, storageState: STATE.owner, timezoneId: 'America/Los_Angeles' })
       const page = await away.newPage()
-      await open(page, '/s/restaurant/history')
+      await open(page, '/s/restaurant/changes')
       await expect(page.getByText('Alle Zeiten in der Zeitzone der Website (Europe/Vienna).')).toBeVisible()
       await away.close()
     })
@@ -440,15 +449,15 @@ test.describe('Prüfen und Verlauf', () => {
       const priceField = () => page.getByRole('textbox', { name: 'Preis', exact: true })
       const setPrice = async (value: string) => {
         await open(page, '/s/restaurant/all/menu')
-        await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+        await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
         await priceField().fill(value)
         await publishNow(page)
       }
       await setPrice('23,50')
       await setPrice('25,00')
 
-      await open(page, '/s/restaurant/history')
-      const rows = page.locator('main ol > li')
+      await open(page, '/s/restaurant/changes')
+      const rows = doneRows(page)
       // "Zurück zu dieser Version" is a button in the row when the undo is blocked, else it is in the row's menu; the question then opens in the row.
       const askRevert = async (row: typeof rows) => {
         const button = row.getByRole('button', { name: 'Zurück zu dieser Version' })
@@ -458,7 +467,7 @@ test.describe('Prüfen und Verlauf', () => {
       }
       // Newest first: the 25,00 save, then the 23,50 save. The fields show in the row, or in the right column on wide screens.
       await rows.nth(1).getByRole('button', { name: 'Änderungen anzeigen' }).click()
-      const detail = page.getByRole('region', { name: 'Änderungen', exact: true })
+      const detail = page.getByRole('region', { name: 'Vorher und Nachher', exact: true })
       await expect(detail).toContainText('Vorher')
       await expect(detail).toContainText('21,90')
       await expect(detail).toContainText('Nachher')
@@ -475,10 +484,10 @@ test.describe('Prüfen und Verlauf', () => {
 
       // A new save at the top, and the price is the old one.
       await open(page, '/s/restaurant/all/menu')
-      await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+      await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
       await expect(priceField()).toHaveValue('23,50')
 
-      await open(page, '/s/restaurant/history')
+      await open(page, '/s/restaurant/changes')
       await rows.first().getByRole('button', { name: 'Rückgängig' }).click()
       // Undo is a save of its own at the top; the row it undid is marked.
       await expect(rows.first()).toContainText('Rückgängig: ')
@@ -491,7 +500,7 @@ test.describe('Prüfen und Verlauf', () => {
 
       // After a later save the undo row is a step back (R6): going back to it shows what changes and saves it.
       await setPrice('26,00')
-      await open(page, '/s/restaurant/history')
+      await open(page, '/s/restaurant/changes')
       const undoRow = rows.nth(1)
       await expect(undoRow).toContainText('Rückgängig: ')
       await askRevert(undoRow)
@@ -502,7 +511,7 @@ test.describe('Prüfen und Verlauf', () => {
       await undoRow.getByRole('group').getByRole('button', { name: 'Zurück zu dieser Version' }).click()
       await expect(rows).toHaveCount(count + 1)
       await open(page, '/s/restaurant/all/menu')
-      await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb' }).click()
+      await page.getByRole('link', { name: 'Wiener Schnitzel vom Kalb', exact: true }).click()
       await expect(priceField()).toHaveValue('25,00')
     })
   })

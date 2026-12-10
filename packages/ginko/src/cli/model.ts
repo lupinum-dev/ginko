@@ -1,6 +1,7 @@
 // Shared shapes of the CLI: what the platform's release state looks like, what the CLI sends
 // back, and the error type that ends a command with an English message and a coded failure.
-import type { Json, Schema } from '../core/index.ts'
+import type { Change, Json, MigrationDescriptor, OldPerson, Schema } from '../core/index.ts'
+import type { ModelProblem } from '../core/model-problems.ts'
 
 /** GET /release/state (SPEC 5.1 step 2): the stored schema and the data of every entry, deleted ones too. */
 export interface ReleaseState {
@@ -8,8 +9,16 @@ export interface ReleaseState {
   schema: Schema
   schemaRev: number
   contentRev: number
-  migrations: { id: string; brick: string; fills: string; fingerprint: string; schemaRev: number }[]
-  entries: { id: string; brick: string; data: Record<string, Json>; deletedAt: number | null }[]
+  /** The ledger of applied migration files, each as stored (one from before migration files reads as a single fill), with
+   *  the time of the release that applied it (`at`, absent from an older platform). */
+  migrations: (MigrationDescriptor & { schemaRev: number; at?: number })[]
+  /**
+   * `state` and `publishAt` are absent from an older platform: such an entry is checked in full. `name`: a collection
+   * entry's name, absent for one without a name and from an older platform.
+   */
+  entries: { id: string; name?: string; brick: string; data: Record<string, Json>; deletedAt: number | null; state?: 'draft' | 'live'; publishAt?: number }[]
+  /** Only for a stored model without a format number: the members and open invitations the upgrade release gives roles. */
+  people?: OldPerson[]
 }
 
 /** One write of a migration result: the target values of one entry (SPEC 5.2 step 6). */
@@ -26,8 +35,8 @@ export interface Candidate {
   changed: { id: string; brick: string; data: Record<string, Json> }[]
   /** New singles, created from their defaults. */
   created: { brick: string; data: Record<string, Json> }[]
-  /** Messages in English. Empty when the candidate may be sent. */
-  problems: string[]
+  /** Messages in English with their code (`candidate.…`, `model.…` or an `issues.…` key). Empty when the candidate may be sent. */
+  problems: { code: string; message: string }[]
   bytes: { site: number; largest: number }
 }
 
@@ -38,13 +47,28 @@ export interface Candidate {
  */
 export type CliCode = 'INVALID' | 'USAGE' | 'UNAVAILABLE' | 'FORBIDDEN'
 
-/** A command that stops here. The message is shown as it is. */
+/**
+ * A command that stops here. The message is shown as it is. `fields` go into the JSON line beside `error`
+ * (`ginko check`'s `problems`).
+ */
 export class CliError extends Error {
   readonly code: CliCode
+  readonly fields: Record<string, unknown>
 
-  constructor(message: string, code: CliCode = 'INVALID') {
+  constructor(message: string, code: CliCode = 'INVALID', fields: Record<string, unknown> = {}) {
     super(message)
     this.code = code
+    this.fields = fields
+  }
+}
+
+/** The problems of a config that `defineSite` refused while it was loaded (`ConfigProblems` of authoring/site.ts). */
+export class ConfigLoadError extends CliError {
+  readonly problems: ModelProblem[]
+
+  constructor(message: string, problems: ModelProblem[]) {
+    super(message)
+    this.problems = problems
   }
 }
 
@@ -59,7 +83,7 @@ export function parseReleaseState(value: unknown): ReleaseState {
   if (!isObject(value)) throw new CliError('The platform did not return a valid state.', 'UNAVAILABLE')
   const { site, schema, schemaRev, contentRev, migrations, entries } = value
   const valid = typeof site === 'string'
-    && isObject(schema) && isObject(schema.bricks) && Array.isArray(schema.migrations) && isObject(schema.retired)
+    && isObject(schema) && isObject(schema.bricks) && Array.isArray(schema.migrations)
     && typeof schemaRev === 'number' && typeof contentRev === 'number'
     && Array.isArray(migrations) && Array.isArray(entries)
     && entries.every((e) => isObject(e) && typeof e.id === 'string' && typeof e.brick === 'string' && isObject(e.data))
@@ -102,6 +126,12 @@ export interface ExportEntry {
   prints: Record<string, Record<string, string>>
   rev: number
   deletedAt?: number
+  /** A collection entry's name (D96): the file name in a files export, the stored name in a platform export. */
+  name?: string
+  /** The name no longer follows the title: the entry was planned or online. */
+  nameFixed?: true
+  /** Its waiting dated changes (D128): `$changes` of a file, the waiting rows of a platform entry. */
+  changes?: Change[]
 }
 
 /** GET /export (SPEC 9, 12): the site with every entry (deleted ones too) and a signed URL per file. */
@@ -117,6 +147,14 @@ export interface ExportAnswer {
   /** Absent in older exports. */
   folders?: ExportFolder[]
   files: (ExportFileInfo & { url: string })[]
+  /** How many dated changes stopped on their day: they stay behind (D128). Absent when there are none. */
+  stoppedChanges?: number
+}
+
+/** The line that says how many stopped dated changes an export leaves behind, or nothing when there are none. */
+export function stoppedLine(count: number | undefined): string | undefined {
+  if (!count) return undefined
+  return `Warning: ${count === 1 ? '1 stopped change stays' : `${count} stopped changes stay`} behind: an export carries only the dated changes that still wait.`
 }
 
 /** `<dir>/export.json`: the answer without the URLs; each file lies at `path` below the folder. */
@@ -126,7 +164,7 @@ export interface SiteExport extends Omit<ExportAnswer, 'files'> {
 
 // The layout of an export folder. `ginko export` writes it, and the Studio's backup ZIP holds the same folder
 // (through @lupinum/ginko/internal), so one import reads both.
-const EXTENSIONS: Record<string, string> = {
+export const EXTENSIONS: Record<string, string> = {
   'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/avif': '.avif', 'application/pdf': '.pdf',
 }
 
@@ -155,15 +193,18 @@ export function parseExport(value: unknown, locator: 'url' | 'path', problem: st
     && typeof value.schemaRev === 'number' && typeof value.contentRev === 'number'
     && Array.isArray(value.entries) && value.entries.every((e) => isObject(e)
       && typeof e.id === 'string' && typeof e.brick === 'string' && (e.kind === 'single' || e.kind === 'item')
-      && typeof e.order === 'number' && isObject(e.data) && isObject(e.prints) && typeof e.rev === 'number' && optionalNumber(e.deletedAt))
+      && typeof e.order === 'number' && isObject(e.data) && isObject(e.prints) && typeof e.rev === 'number' && optionalNumber(e.deletedAt)
+      && optionalString(e.name) && (e.nameFixed === undefined || e.nameFixed === true)
+      && (e.changes === undefined || (Array.isArray(e.changes) && e.changes.every((c) => isObject(c) && typeof c.from === 'string' && isObject(c.set)))))
     && Array.isArray(value.files) && value.files.every((f) => isObject(f)
       && typeof f.id === 'string' && typeof f.name === 'string' && typeof f.mime === 'string' && typeof f.size === 'number'
       && typeof f[locator] === 'string' && optionalNumber(f.width) && optionalNumber(f.height)
-      && optionalString(f.folder) && optionalString(f.sha256) && (f.kept === undefined || typeof f.kept === 'boolean') && (f.original === undefined || f.original === true)
+      && optionalString(f.folder) && optionalString(f.sha256) && optionalString(f.originalSha256) && (f.kept === undefined || typeof f.kept === 'boolean') && (f.original === undefined || f.original === true)
       && (f.alt === undefined || (isObject(f.alt) && Object.values(f.alt).every((text) => typeof text === 'string')))
       && (f.focus === undefined || (isObject(f.focus) && typeof f.focus.x === 'number' && typeof f.focus.y === 'number')))
     && (value.folders === undefined || (Array.isArray(value.folders) && value.folders.every((f) => isObject(f)
       && typeof f.id === 'string' && typeof f.name === 'string' && optionalString(f.parent))))
+    && optionalNumber(value.stoppedChanges)
   if (!valid) throw new CliError(problem, locator === 'url' ? 'UNAVAILABLE' : 'INVALID')
   return value as unknown as ExportAnswer | SiteExport
 }

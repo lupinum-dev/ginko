@@ -195,7 +195,7 @@ export async function connect(input: { address: string | undefined; configPath?:
 
   const configPath = input.configPath ?? resolve(io.cwd(), 'ginko.config.ts')
   const configured = await configuredSite(configPath)
-  if (configured !== site) deps.log(`Set this in ${basename(configPath)}: site: '${site}',`)
+  if (configured !== site) deps.log(`Set this in ${basename(configPath)}: studio: { id: '${site}' },`)
 
   if (await storeOnGitHub({ io, log: deps.log, key, address })) return { site, stored: 'github' }
   deps.log('This is the publishing key. It is shown only now; store it as the secret GINKO_KEY of your CI:')

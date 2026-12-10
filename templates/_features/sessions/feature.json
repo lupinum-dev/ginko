@@ -1,0 +1,60 @@
+{
+  "summary": "A programme of sessions by day, speaker pages, and now and next on an event day.",
+  "needs": [
+    "ui",
+    "site",
+    "events",
+    "people"
+  ],
+  "files": [
+    "app/components/event/Programme.vue",
+    "app/components/session/NowNext.vue",
+    "app/components/session/Programme.vue",
+    "app/components/session/Row.vue",
+    "app/components/session/Speakers.vue",
+    "app/composables/useSessions.ts",
+    "app/pages/programme.vue",
+    "app/pages/speakers/[slug].vue",
+    "app/pages/speakers/index.vue",
+    "app/utils/sessions.ts",
+    "i18n/sessions/de.json",
+    "i18n/sessions/en.json"
+  ],
+  "imports": {
+    "@lupinum/ginko/patterns": [
+      "sessions"
+    ]
+  },
+  "bricks": {
+    "sessions": "sessions({ events: 'events', people: 'people' })"
+  },
+  "pages": {
+    "programme": {
+      "en": "/programme",
+      "de": "/programm"
+    },
+    "speakers": {
+      "en": "/speakers",
+      "de": "/vortragende"
+    }
+  },
+  "entries": {
+    "people": {
+      "en": "/speakers/[slug]",
+      "de": "/vortragende/[slug]"
+    }
+  },
+  "feeds": {},
+  "keys": [
+    "timeZone"
+  ],
+  "dependencies": [],
+  "leftForYou": [],
+  "needsBricks": {
+    "people": {
+      "expression": "people({ pages: true })",
+      "has": "pages: true",
+      "reason": "a page for each person"
+    }
+  }
+}

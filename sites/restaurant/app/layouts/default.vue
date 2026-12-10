@@ -3,7 +3,7 @@
 // without a layout until its bundle arrives by message. ginko-i18n writes lang, canonical and hreflang.
 const { otherLang } = useSite()
 const path = useGinkoPath()
-const seo = useGinko('seo')
+const seo = await useGinko('seo')
 const { alternates, t } = useI18n()
 
 // The same page in the other language; ginko-i18n falls back to that language's home page.

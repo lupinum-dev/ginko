@@ -6,7 +6,7 @@ import { api, components, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import schema from '../convex/schema'
 import { tick } from './clock'
-import { errorOf, firstPage, opId, setup, upload } from './setup'
+import { errorOf, firstPage, kitchen, opId, setRoles, setup, upload } from './setup'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -31,7 +31,7 @@ describe('delete account', () => {
     expect(await s.t.run((ctx) => ctx.db.query('memberships').collect())).toHaveLength(3)
 
     // With a second owner the first one may go.
-    await s.t.run((ctx) => ctx.db.insert('memberships', { site: s.site, user: 'u-neu', email: 'neu@example.com', role: 'owner', grants: [] }))
+    await s.t.run((ctx) => ctx.db.insert('memberships', { site: s.site, user: 'u-neu', email: 'neu@example.com', role: 'owner' }))
     await s.as.owner.mutation(api.account.deleteAccount, {})
     expect(await baUser(s, 'u-wirtin')).toBeNull()
   })
@@ -43,7 +43,7 @@ describe('delete account', () => {
     await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry, baseRev: 1, fields: { price: { amount: 1500 } } })
     await s.as.cook.mutation(api.account.setLocale, { locale: 'en' })
     await s.as.cook.mutation(api.views.save, { site: 'restaurant', brick: 'menu', name: 'Meine Ansicht', query: {} })
-    await s.t.run((ctx) => ctx.db.insert('invites', { site: s.other, email: 'koch@example.com', role: 'staff', grants: [], tokenHash: 'x', invitedBy: 'u-fremd', expiresAt: Date.now() + DAY }))
+    await s.t.run((ctx) => ctx.db.insert('invites', { site: s.other, email: 'koch@example.com', role: 'kitchen', tokenHash: 'x', invitedBy: 'u-fremd', expiresAt: Date.now() + DAY }))
     const whoBefore = async () => ((await s.as.owner.query(api.changes.list, { site: 'restaurant', paginationOpts: firstPage, by: undefined })).page.find((c) => c.actor === 'u-koch'))!.who
     expect(await whoBefore()).toEqual({ email: 'koch@example.com' })
 
@@ -89,7 +89,7 @@ describe('delete site', () => {
     const open = async () => ({
       studio: await s.as.owner.query(api.sites.meta, { site: 'restaurant' }).then(() => 'open', () => 'closed'),
       cook: await s.as.cook.query(api.entries.trash, { site: 'restaurant', paginationOpts: firstPage }).then(() => 'open', () => 'closed'),
-      bundle: (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).status,
+      bundle: (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).status,
       push: !!(await s.t.query(internal.release.pushKey, { hash: sha256(pushKey) })),
       agent: (await s.t.mutation(internal.agent.admit, { hash: sha256(agentKey.key) })).ok,
     })
@@ -102,7 +102,7 @@ describe('delete site', () => {
     const now = tick()
     const { at } = await s.as.owner.mutation(api.sites.startDeletion, { site: 'restaurant', confirm: 'restaurant' })
     expect(at).toBe(now + 7 * DAY)
-    const unknown = (await s.t.fetch('/bundle/nope?format=3&locale=de')).status
+    const unknown = (await s.t.fetch('/bundle/nope?format=4&locale=de')).status
     expect(await open()).toEqual({ studio: 'closed', cook: 'closed', bundle: unknown, push: false, agent: false })
     // Only the owner can see the deletion and cancel it.
     expect(await s.as.owner.query(api.sites.deletion, { site: 'restaurant' })).toEqual({ name: 'Gasthaus zur Linde', at })
@@ -147,6 +147,7 @@ describe('delete site', () => {
       await ctx.db.insert('fileRefs', { site: s.site, file, holder: 'change', holderId: 'x' })
       await ctx.db.insert('migrationsApplied', { site: s.site, id: 'm1', brick: 'menu', fills: 'x', fingerprint: 'f', schemaRev: 1 })
       await ctx.db.insert('revBumps', { site: s.site })
+      await ctx.db.insert('datedChanges', { site: s.site, entry: s.entries['menu-saibling']! as Id<'entries'>, brick: 'menu', from: '2026-11-01', fields: {}, prints: {}, revs: {}, at: Date.now() })
       await ctx.db.insert('reminders', { site: s.site, brick: 'lunch', week: '2026-W41', user: 'u-wirtin', at: Date.now() })
       return [row.storageId, processed, variant]
     })
@@ -155,24 +156,20 @@ describe('delete site', () => {
     await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry: s.entries['menu-frittaten']!, baseRev: 1, fields: { price: { amount: 999 } } })
     // A Markdown text stores its trees (entryTrees).
     await s.as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: s.entries.legal!, baseRev: 1, fields: { imprint: { de: '**Hallo**' } } })
-    await s.t.run(async (ctx) => {
-      const site = (await ctx.db.get(s.site))!
-      const menu = (site.schema as { bricks: Record<string, { tasks?: { needsApproval?: boolean }[] }> }).bricks.menu!
-      for (const task of menu.tasks ?? []) task.needsApproval = true
-      await ctx.db.patch(s.site, { schema: site.schema })
-    })
+    await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
     await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry: s.entries['menu-saibling']!, baseRev: 2, fields: { price: { amount: 1600 } } })
-    await s.as.owner.mutation(api.proposals.createRelease, { site: 'restaurant', name: 'R' })
+    // A retired group (D155): no write makes one now, but rows from before the migration are deleted with the site.
+    await s.t.run((ctx) => ctx.db.insert('releases', { site: s.site, name: 'R', status: 'open', createdBy: 'u-wirtin', createdAt: Date.now() }))
     // After the saves above: a save of an entry with unpublished changes adds to them instead of making a proposal.
     await s.t.run((ctx) => ctx.db.insert('pendingChanges', { site: s.site, entry: s.entries['menu-saibling']! as Id<'entries'>, brick: 'menu', fields: {}, prints: {}, revs: {}, by: 'u-wirtin', since: Date.now(), at: Date.now() }))
-    await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: [] })
+    await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'kitchen' })
     await s.as.owner.mutation(api.release.createPushKey, { site: 'restaurant', label: 'ci', scopes: ['release'] })
     await s.as.owner.mutation(api.agent.createKey, { site: 'restaurant', label: 'ai' })
     // An approved `ginko connect` request whose computer has not polled yet.
     await s.t.run((ctx) => ctx.db.insert('connectRequests', { deviceHash: 'h', userCode: 'RSTAURNT', label: 'linde-website', expiresAt: Date.now() + 60_000, state: 'approved', site: s.site, approvedBy: 'u-wirtin', approvedAt: Date.now() }))
     await s.as.owner.mutation(api.views.save, { site: 'restaurant', brick: 'menu', name: 'V', query: {} })
     await s.as.owner.mutation(api.uploads.prepare, { site: 'restaurant' })
-    await s.t.fetch('/bundle/restaurant?format=3&locale=de')
+    await s.t.fetch('/bundle/restaurant?format=4&locale=de')
     // The other site keeps everything.
     await s.as.stranger.mutation(api.files.createFolder, { site: 'andere', name: 'Bleibt' })
 
@@ -234,7 +231,7 @@ describe('daily clean-up of stale personal data', () => {
     await ba('verification', 'old-v', now - 1000)
     await ba('verification', 'new-v', now + 1000)
     const invite = (tag: string, expiresAt: number, acceptedAt?: number) =>
-      s.t.run((ctx) => ctx.db.insert('invites', { site: s.site, email: `${tag}@example.com`, role: 'staff', grants: [], tokenHash: tag, invitedBy: 'u-wirtin', expiresAt, ...(acceptedAt ? { acceptedAt } : {}) }))
+      s.t.run((ctx) => ctx.db.insert('invites', { site: s.site, email: `${tag}@example.com`, role: 'kitchen', tokenHash: tag, invitedBy: 'u-wirtin', expiresAt, ...(acceptedAt ? { acceptedAt } : {}) }))
     await invite('stale', now - 31 * DAY)
     await invite('stale-accepted', now - 40 * DAY, now - 45 * DAY)
     await invite('recent', now - 29 * DAY)

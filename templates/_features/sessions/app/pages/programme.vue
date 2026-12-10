@@ -3,8 +3,8 @@
 // session leaves the page after its day. During an event day a link jumps to what is on now. While tickets are on
 // sale, the ticket link of the event is this page's one main action. The Event JSON-LD with each session is on the
 // event's own page (useSessionsLd). The address per language comes from `pages.programme` in ginko.config.ts.
-const rows = useSessions()
-const events = useGinko('events')
+const rows = await useSessions()
+const events = await useGinko('events')
 const { t } = useI18n('sessions')
 const { shortDay } = useSessionText()
 const { at } = useSessionClock()
@@ -17,7 +17,7 @@ const tickets = computed(() => {
   const event = events.value.items.find((item) => rows.value.some((row) => row.event === item.id))
   return event ? booking(event.data) : undefined
 })
-usePageSeo(() => ({ title: t('programme.title'), description: t('programme.lead') }))
+await usePageSeo(() => ({ title: t('programme.title'), description: t('programme.lead') }))
 </script>
 
 <template>

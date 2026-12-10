@@ -1,6 +1,7 @@
 # Every pull request and push to main: types, unit tests, the demo sites' published schemas, and the
 # release gate (pack the released packages, install a new site from the tarballs, build and serve it).
-# Pull requests also run the platform e2e and the install of a new platform project.
+# Every run also tests the built sites in a browser (site e2e). Pull requests also run the platform e2e, the install
+# of a new platform project and each template's own gates.
 name: ci
 
 on:
@@ -134,10 +135,40 @@ jobs:
         run: pnpm i18n:browser
       - if: always() && steps.changed.outputs.i18n == 'true'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        # An evidence upload never fails a job (here and below): on 30 Nov 2026 the tests passed and the job went red
+        # on "Failed to CreateArtifact: ETIMEDOUT".
+        continue-on-error: true
         with:
           name: i18n-browser-evidence
           path: packages/ginko-i18n/browser/.evidence
           include-hidden-files: true
+          if-no-files-found: ignore
+
+  # Site e2e (playwright.config.ts): the built demo and docs sites against the fake platform (e2e/fake-platform.mjs),
+  # which moves the corpus dates to today. About 5 minutes on a laptop (build 1, tests 4). Traces of failed tests are kept.
+  site-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          check-latest: true
+          package-manager-cache: false
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm --filter './sites/*' build
+      - run: pnpm e2e
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        continue-on-error: true
+        with:
+          name: site-e2e-evidence
+          path: test-results
           if-no-files-found: ignore
 
   # Platform e2e (apps/platform/e2e, UI.md 9): the Studio against a fresh local Convex backend, with real sign-in
@@ -165,6 +196,7 @@ jobs:
           GINKO_E2E_LOGS: ${{ runner.temp }}/e2e-logs
       - if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        continue-on-error: true
         with:
           name: platform-e2e-evidence
           path: |
@@ -197,18 +229,66 @@ jobs:
           GINKO_PLATFORM_INSTALL_LOGS: ${{ runner.temp }}/platform-install
       - if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        continue-on-error: true
         with:
           name: platform-install-evidence
           path: ${{ runner.temp }}/platform-install
           if-no-files-found: ignore
 
+  # Each template's own gates (scripts/templates.ts): `test <name>` is gates 1 to 6, the site installed from packed
+  # tarballs outside the workspace; `test <name> --platform` is gate 7, the template's Studio jobs on a local platform.
+  # Until 29 Nov 2026 they ran only by hand, and three templates were red for weeks without anyone seeing it. In the
+  # needs of `ci` since 30 Nov 2026, after two green runs in a row on a pull request: a red template blocks a merge.
+  template-gates:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        template: [starter, restaurant, nonprofit, company, events, blog, portfolio, local-business, saas, docs]
+    steps:
+      # Gate 2 asks `changeset status` for the next version, and that compares with the local branch `main`: it needs
+      # the history and the branch, which a pull request's checkout does not have.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: git branch main origin/main
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          check-latest: true
+          package-manager-cache: false
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm templates test ${{ matrix.template }}
+        env:
+          GINKO_NO_LOAD_WAIT: '1'
+      # Also after a red step above: the two runs prove different things.
+      # The run's logs and the Playwright trace of a failed job go where the upload below finds them (without this
+      # they are in a temp folder and a red gate 7 leaves nothing to read).
+      - if: success() || failure()
+        run: pnpm templates test ${{ matrix.template }} --platform
+        env:
+          GINKO_NO_LOAD_WAIT: '1'
+          GINKO_PLATFORM_LOGS: ${{ github.workspace }}/test-results/templates/platform
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        continue-on-error: true
+        with:
+          name: template-gates-${{ matrix.template }}
+          path: test-results/templates
+          if-no-files-found: ignore
+
   # The one required status check for the main branch ruleset, and the check release.yml waits for
-  # before it publishes. i18n-browser, platform-e2e and platform-install are skipped outside pull requests, so `skipped`
-  # counts as passing.
+  # before it publishes. i18n-browser, platform-e2e, platform-install and template-gates are skipped outside pull
+  # requests, so `skipped` counts as passing.
   ci:
     name: ci
     if: always()
-    needs: [check, server-codegen, audit, nuxt5, i18n-browser, platform-e2e, platform-install]
+    needs: [check, server-codegen, audit, nuxt5, i18n-browser, site-e2e, platform-e2e, platform-install, template-gates]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

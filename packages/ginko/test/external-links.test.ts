@@ -8,7 +8,7 @@ import { checkExternalLinks, externalCacheFile, type Fetch } from '../src/nuxt/e
 
 const link = (href: string) => ['p', {}, ['a', { href }, 'x']]
 const bundles = (...hrefs: string[]): Bundle[] => [{
-  format: 3, site: 's', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '',
+  format: 4, site: 's', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '',
   bricks: { blog: { kind: 'collection', items: [{ id: 'blog/a', data: { slug: 'a', body: { nodes: hrefs.map(link) } }, fallback: [] }] } },
 } as unknown as Bundle]
 
@@ -92,8 +92,8 @@ describe('cache', () => {
 
 describe('without linkCheck.external', () => {
   const config = defineSite({
-    site: 'linde', name: 'Linde', url: 'https://linde.example', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', pages: { home: '/' },
-    bricks: { docs: collection({ label: 'Doku', source: 'files', max: 50, order: 'manual', route: { de: '/doku/[slug]' }, fields: { title: f.text('Titel'), slug: f.slug('Adresse', { from: 'title' }), body: f.markdown('Text') } }) },
+    site: 'linde', name: 'Linde', url: 'https://linde.example', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: { home: '/' },
+    bricks: { docs: collection({ body: 'body', listing: { title: 'title' }, label: 'Doku', source: 'files', max: 50, order: 'manual', route: { de: '/doku/[slug]' }, fields: { title: f.text('Titel'), slug: f.slug('Adresse', { from: 'title' }), body: f.markdown('Text') } }) },
   })
   const site = (links: object | undefined) => {
     const root = tmp()
@@ -107,7 +107,7 @@ describe('without linkCheck.external', () => {
     for (const links of [undefined, { external: 'off' }, { broken: 'error' }]) {
       const { fn, calls } = fake({ 'HEAD https://dead.example/': 404 })
       const lines: string[] = []
-      expect(await checkFileLinks({ ...site(links), log: (l) => lines.push(l), fetch: fn })).toBe(true)
+      expect(await checkFileLinks({ ...site(links), log: (l) => lines.push(l), fetch: fn, problems: [] })).toBe(true)
       expect(calls).toEqual([])
       expect(lines).toEqual([])
     }
@@ -116,7 +116,7 @@ describe('without linkCheck.external', () => {
   it('`ginko check` fails on a dead link when the option is `error`', async () => {
     const { fn } = fake({ 'HEAD https://dead.example/': 404 })
     const lines: string[] = []
-    expect(await checkFileLinks({ ...site({ external: 'error' }), log: (l) => lines.push(l), fetch: fn })).toBe(false)
+    expect(await checkFileLinks({ ...site({ external: 'error' }), log: (l) => lines.push(l), fetch: fn, problems: [] })).toBe(false)
     expect(lines).toEqual(['[ginko] external links: 1 checked, 0 from cache, 1 broken', 'content/docs/a: External link https://dead.example/ is broken (404).'])
   })
 })

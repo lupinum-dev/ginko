@@ -1,32 +1,32 @@
 <!-- Reception today: staffed with times, closed with a reason, or weekend. Next to it the address and phone. -->
 <script setup lang="ts">
-import { telHref, todayState, type DayHours, type Exception } from '../utils/site'
+import { telHref, todayState, type HoursItem } from '../utils/site'
 
-const langOf = useGinkoLang()
 const { t, format } = useI18n()
 
 const { lang, today } = useSite()
-const hours = useGinko('hours')
-const company = useGinko('company')
+// An exception's reason is translated (its `field`); a change's name ("Heute geschlossen" with a reason) has `lang` when
+// it is the main language's text.
+const hours = await useGinko('hours')
+const company = await useGinko('company')
 
-const h = computed(() => hours.value.data as unknown as { week: DayHours[]; exceptions: Exception[]; closedOn?: string; closedNote?: string })
-const state = computed(() => todayState(h.value, today.value, t('and')))
+const state = computed(() => todayState(hours.value as unknown as HoursItem, today.value, t('and')))
 </script>
 
 <template>
   <div class="board">
     <div class="today">
       <p class="date mono">{{ format.date(today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) }}</p>
-      <p v-if="state.kind === 'open'" class="status" data-test="status">
+      <p v-if="state.kind === 'open'" v-ginko="hours" class="status" data-test="status">
         <span class="label">{{ t('openToday') }}</span>
         <span class="times mono">{{ state.times }}</span>
       </p>
-      <p v-else class="status" data-test="status">
+      <p v-else v-ginko="hours" class="status" data-test="status">
         <span class="label">{{ state.kind === 'weekend' ? t('weekend') : t('closedToday') }}</span>
-        <span v-if="state.kind === 'closed' && state.reason" class="reason" data-test="note" :lang="langOf(hours, state.field)">{{ state.reason }}</span>
+        <span v-if="state.kind === 'closed' && state.reason" class="reason" data-test="note" :lang="state.field ? hours.lang[state.field] : state.lang">{{ state.reason }}</span>
       </p>
     </div>
-    <address class="address">
+    <address v-ginko="company" class="address">
       <span>{{ company.data.street }}</span>
       <span>{{ company.data.city }}</span>
       <a :href="telHref(company.data.phone)" class="mono">{{ company.data.phone }}</a>

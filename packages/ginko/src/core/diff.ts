@@ -1,9 +1,13 @@
-import { effectiveMax, effectiveMin, isTranslatable } from './fields.ts'
-import { BRICK_KEYS, FIELD_KEYS, SCHEMA_KEYS, mirrorProblem } from './schema.ts'
+import { effectiveMax, effectiveMin, isTranslatable, rowDefaults, rowKeysOf } from './fields.ts'
+import { BRICK_KEYS, FIELD_KEYS, SCHEMA_KEYS } from './schema.ts'
 import { sameLabel } from './labels.ts'
 import { bare, msg, type CoreKey, type Described, type Msg } from './messages.ts'
+import { matchRedirect, type Redirect } from './redirects.ts'
+import { trimPath } from './path.ts'
 import { stableJson } from './sha256.ts'
-import type { Brick, Currency, Field, Fields, Json, Schema } from './types.ts'
+import type { SiteWeek } from './time.ts'
+import type { Brick, Currency, Field, Fields, Json, MigrationDescriptor, Schema } from './types.ts'
+import type { Repeats } from './periods.ts'
 
 /** A change with its catalog key and parameters (`key`, `params`) next to the German `message`. */
 export interface SchemaChange extends Described {
@@ -26,8 +30,9 @@ const fx = (key: Extract<CoreKey, `diff.fix.${string}`> extends `diff.fix.${infe
 const NEW_FIELD_FIX = /* @__PURE__ */ fx('newField')
 
 /**
- * Production schemas only grow (SPEC 2.4). Everything not explicitly allowed is rejected.
- * A new required field is allowed when a migration that is new in `next` fills it.
+ * Production schemas only grow (SPEC 2.4), except where a migration file that is new in `next` says otherwise: it
+ * renames a root field, removes a field, a row or a brick, or fills a new required field. Everything not explicitly
+ * allowed is rejected.
  */
 export function diffSchema(prod: Schema, next: Schema): SchemaDiff {
   const changes: SchemaChange[] = []
@@ -37,6 +42,8 @@ export function diffSchema(prod: Schema, next: Schema): SchemaDiff {
   unknownChanges('Schema', prod, next, SCHEMA_KEYS, no)
 
   if (prod.site !== next.site) no('site', 'site', msg('diff.siteRenamed'), fx('newSite'))
+  // A release never changes the form of the stored model; the platform's upgrade does, for every site at once.
+  if (prod.format !== next.format) no('format', 'formatChanged', msg('diff.unknownChange', { at: 'Schema', prop: 'format' }), fx('keepProperty'))
   // A site without bricks has no content yet (sites.create, sites:bootstrap): its first release sets
   // currency, languages and time zone freely; from then on they are fixed (Astra 9).
   const fresh = Object.keys(prod.bricks).length === 0
@@ -62,50 +69,155 @@ export function diffSchema(prod: Schema, next: Schema): SchemaDiff {
   if (stableJson((prod.components ?? null) as Json) !== stableJson((next.components ?? null) as Json)) ok('components', 'components', msg('diff.valueChanged', { name: 'components' }))
   if ((prod.holidays ?? null) !== (next.holidays ?? null)) ok('holidays', 'holidays', msg('diff.valueChanged', { name: 'holidays' }))
   if (stableJson(prod.pages) !== stableJson(next.pages)) ok('pages', 'pages', msg('diff.pagesChanged'))
-  // A policy, not a data contract: switching agent review on or off changes no stored shape (SPEC 17).
-  if (stableJson((prod.agents ?? null) as Json) !== stableJson((next.agents ?? null) as Json)) ok('agents', 'agents', msg('diff.agentsChanged'))
-
-  for (const [path, rule] of Object.entries(prod.retired)) {
-    const now = next.retired[path]
-    if (!now) no(`retired.${path}`, 'unretired', msg('diff.retiredBack', { path }), fx('newFieldOnly'))
-    else if (stableJson(now) !== stableJson(rule)) no(`retired.${path}`, 'retiredChanged', msg('diff.retiredRuleChanged', { path }), fx('keepRule'))
+  // Who may do what changes no stored shape either; the server refuses a release that drops a role someone holds.
+  const before = prod.roles ?? {}
+  const after = next.roles ?? {}
+  for (const [key, role] of Object.entries(before)) {
+    if (!Object.hasOwn(after, key)) ok(`roles.${key}`, 'roles', msg('diff.roleRemoved', { key }))
+    else if (stableJson(role as unknown as Json) !== stableJson(after[key] as unknown as Json)) ok(`roles.${key}`, 'roles', msg('diff.roleChanged', { key }))
   }
-  for (const path of Object.keys(next.retired)) if (!prod.retired[path]) ok(`retired.${path}`, 'retired', msg('diff.retiredNow', { path }))
+  for (const key of Object.keys(after)) if (!Object.hasOwn(before, key)) ok(`roles.${key}`, 'roles', msg('diff.roleAdded', { key }))
 
-  // Migration descriptors: new ones are allowed when they fill a field production lacks;
-  // known IDs keep their identity; dropping old code from the config is harmless (SPEC 2.6).
+  // Migration files: a known id keeps its descriptor; a file a release applied may leave the site (D4).
   const prodMigrations = new Map(prod.migrations.map((m) => [m.id, m]))
   const newMigrations = next.migrations.filter((m) => !prodMigrations.has(m.id))
   for (const m of next.migrations) {
     const before = prodMigrations.get(m.id)
-    if (before && stableJson(before) !== stableJson(m)) no(`migrations.${m.id}`, 'migrationChanged', msg('diff.migrationChanged', { id: m.id }), fx('newMigrationId'))
+    if (before && stableJson(before as unknown as Json) !== stableJson(m as unknown as Json)) no(`migrations.${m.id}`, 'migrationChanged', msg('diff.migrationChanged', { id: m.id }), fx('newMigrationId'))
   }
-  for (const m of newMigrations) {
-    if (prod.bricks[m.brick]?.fields[m.fills]) no(`migrations.${m.id}`, 'migrationFillsExisting', msg('diff.migrationFillsExisting', { id: m.id, target: `${m.brick}.${m.fills}` }), fx('fillNewFieldsOnly'))
-    else ok(`migrations.${m.id}`, 'migrationAdded', msg('diff.migrationAdded', { id: m.id }))
-  }
+  for (const m of newMigrations) ok(`migrations.${m.id}`, 'migrationAdded', msg('diff.migrationAdded', { id: m.id }))
   for (const m of prod.migrations) if (!next.migrations.some((x) => x.id === m.id)) ok(`migrations.${m.id}`, 'migrationDropped', msg('diff.migrationDropped', { id: m.id }))
-  const newFills = new Set(newMigrations.map((m) => `${m.brick}.${m.fills}`))
+  const model = modelOf(prod, next, newMigrations, no)
 
   const newLocales = new Set(next.locales.filter((l) => !prod.locales.includes(l)))
   for (const [key, before] of Object.entries(prod.bricks)) {
     const after = next.bricks[key]
-    if (!after) { no(key, 'brickRemoved', msg('diff.brickRemoved', { key }), fx('retireBrick'), retireBrickSnippet(key)); continue }
-    diffBrick(key, before, after, newFills, newLocales, next.currency, ok, no)
+    if (!after) {
+      const id = model.removed.get(key)
+      if (id !== undefined) ok(key, 'removed', msg('diff.brickRemovedNamed', { key, id }))
+      else no(key, 'brickRemoved', msg('diff.brickRemoved', { key }), fx('removeBrick'), removeBrickSnippet(key))
+      continue
+    }
+    diffBrick(key, before, after, newLocales, next.currency, { weeks: [prod.week, next.week], model }, ok, no)
   }
   for (const [key, brick] of Object.entries(next.bricks)) {
     if (prod.bricks[key]) continue
     ok(key, 'brickAdded', msg('diff.brickAdded', { key }))
     if (brick.kind === 'single') {
       for (const [name, field] of Object.entries(brick.fields)) {
-        if (!field.optional && field.default === undefined) no(`${key}.${name}`, 'singleWithoutDefault', msg('diff.singleWithoutDefault', { name }), fx('defaultOrOptional'))
+        if (!field.optional && !hasStart(field)) no(`${key}.${name}`, 'singleWithoutDefault', msg('diff.singleWithoutDefault', { name }), fx('defaultOrOptional'))
       }
     }
   }
   return { changes, rejected }
 }
 
+/** What the new migration files of a release do, as diffFields reads it: only the parts production allows. */
+interface Model {
+  /** `brick.field` → the new key and the migration. */
+  renamed: Map<string, { to: string; id: string }>
+  /** `brick.newKey` of each rename: the new field is the old one under another key, not an added field. */
+  renamedTo: Set<string>
+  /** `brick`, `brick.field`, `brick.field.row` or `brick.field.column` → the migration. */
+  removed: Map<string, string>
+  /** `brick.field` that a new migration fills. */
+  fills: Set<string>
+  /** Every path the new migrations name, also a refused one: its refusal says it once, the field loop stays quiet. */
+  named: Set<string>
+}
+
+const fieldOf = (schema: Schema, brick: string, name: string): Field | undefined =>
+  Object.hasOwn(schema.bricks, brick) && Object.hasOwn(schema.bricks[brick]!.fields, name) ? schema.bricks[brick]!.fields[name] : undefined
+
+/**
+ * The renames, removals and fills of the new migration files against production, with the refusals: a rename needs a
+ * root field production has, out of the site file, into a new key the site file defines (the brick loop then diffs the
+ * two definitions, so a type change is refused there); an address (slug) field is never renamed or removed; each path is
+ * named once. A brick in neither model is skipped: it lives in files (ginko migrate changes those) or was never released.
+ * A removal of something production does not have is skipped too: there is nothing to remove.
+ */
+function modelOf(prod: Schema, next: Schema, fresh: MigrationDescriptor[], no: Report): Model {
+  const model: Model = { renamed: new Map(), renamedTo: new Set(), removed: new Map(), fills: new Set(), named: new Set() }
+  const named = new Map<string, string[]>()
+  const name = (path: string, id: string) => {
+    named.set(path, [...(named.get(path) ?? []), id])
+    model.named.add(path)
+  }
+  const known = (brick: string) => Object.hasOwn(prod.bricks, brick) || Object.hasOwn(next.bricks, brick)
+  for (const m of fresh) {
+    const at = `migrations.${m.id}`
+    for (const { from, to } of m.rename) {
+      const [brick = '', field = ''] = from.split('.')
+      if (!known(brick)) continue
+      const target = `${brick}.${to}`
+      name(from, m.id)
+      name(target, m.id)
+      const old = fieldOf(prod, brick, field)
+      if (!old) no(at, 'renameUnknown', msg('diff.renameUnknown', { id: m.id, from }), fx('renameExisting'))
+      else if (fieldOf(next, brick, field)) no(at, 'renameSourceKept', msg('diff.renameSourceKept', { id: m.id, from }), fx('takeOut'))
+      else if (!fieldOf(next, brick, to)) no(at, 'renameTargetMissing', msg('diff.renameTargetMissing', { id: m.id, from, to: target }), fx('defineTarget'))
+      else if (fieldOf(prod, brick, to)) no(at, 'renameIntoExisting', msg('diff.renameIntoExisting', { id: m.id, from, to: target }), fx('renameNew'))
+      else if (old.type === 'slug') no(at, 'renameSlug', msg('diff.renameSlug', { id: m.id, from }), fx('keepSlug'))
+      else {
+        model.renamed.set(from, { to, id: m.id })
+        model.renamedTo.add(target)
+      }
+    }
+    for (const path of m.remove) {
+      const [brick = '', field, row] = path.split('.')
+      if (field === undefined) {
+        if (!Object.hasOwn(prod.bricks, brick)) continue
+        name(path, m.id)
+        if (Object.hasOwn(next.bricks, brick)) no(at, 'removeKept', msg('diff.removeKept', { id: m.id, path }), fx('takeOut'))
+        else model.removed.set(path, m.id)
+        continue
+      }
+      const old = fieldOf(prod, brick, field)
+      const now = fieldOf(next, brick, field)
+      if (row === undefined) {
+        if (!old && !now) continue
+        name(path, m.id)
+        if (now) no(at, 'removeKept', msg('diff.removeKept', { id: m.id, path }), fx('takeOut'))
+        else if (old!.type === 'slug') no(at, 'removeSlug', msg('diff.removeSlug', { id: m.id, path }), fx('keepSlug'))
+        else model.removed.set(path, m.id)
+        continue
+      }
+      // Three parts: a row of a rows field, or a column of a list or rows field. Each such path is accepted or refused
+      // here, so the release never removes inner values the model did not accept (migrationSteps runs every path).
+      if (!old && !now) continue
+      name(path, m.id)
+      const isRow = old?.type === 'rows' && rowKeysOf(old, prod.week).includes(row)
+      const isColumn = (old?.type === 'list' || old?.type === 'rows') && Object.hasOwn(old.of, row)
+      const kept = isRow ? now?.type === 'rows' && rowKeysOf(now, next.week).includes(row) : (now?.type === 'list' || now?.type === 'rows') && Object.hasOwn(now.of, row)
+      if (isRow && isColumn) no(at, 'removeRowOrColumn', msg('diff.removeRowOrColumn', { id: m.id, path, field: `${brick}.${field}` }), fx('rowOrColumn'))
+      else if (!isRow && !isColumn) no(at, 'removeUnknown', msg('diff.removeUnknown', { id: m.id, path }), fx('removeExisting'))
+      else if (kept) no(at, 'removeKept', msg('diff.removeKept', { id: m.id, path }), fx('takeOut'))
+      else model.removed.set(path, m.id)
+    }
+    for (const { brick, field } of m.fill) {
+      if (!known(brick)) continue
+      const target = `${brick}.${field}`
+      name(target, m.id)
+      const now = fieldOf(next, brick, field)
+      if (fieldOf(prod, brick, field)) no(at, 'migrationFillsExisting', msg('diff.migrationFillsExisting', { id: m.id, target }), fx('fillNewFieldsOnly'))
+      else if (!now) no(at, 'fillTargetMissing', msg('diff.fillTargetMissing', { id: m.id, target }), fx('defineTarget'))
+      else if (now.type === 'slug') no(at, 'fillSlug', msg('diff.fillSlug', { id: m.id, target }), fx('keepSlug'))
+      else model.fills.add(target)
+    }
+  }
+  for (const [path, ids] of named) if (ids.length > 1) no('migrations', 'namedTwice', msg('diff.namedTwice', { path, ids: [...new Set(ids)].join(', ') }), fx('nameOnce'))
+  return model
+}
+
 type Report = (path: string, kind: string, message: Described, fix?: Described, snippet?: string) => void
+/**
+ * What a field's diff reads from the two schemas: the site's week in production and in the release (the days of a
+ * rows field of weekdays or workdays come from it), and what the new migration files rename, remove and fill.
+ */
+interface Sides { weeks: readonly [SiteWeek, SiteWeek]; model: Model }
+
+/** A value a new field starts with: its default, or for a rows field, rows its columns' defaults fill (`startValue`). */
+const hasStart = (field: Field) => field.default !== undefined || (field.type === 'rows' && rowDefaults(field.of) !== undefined)
 
 // Presentation only: texts, the config position (`pos`) and an image's frame never change stored data.
 const TEXT_KEYS = ['label', 'hint', 'unit', 'itemLabel', 'describe', 'group', 'pos', 'aspect']
@@ -129,64 +241,142 @@ function contract(field: Field, top = true): string {
   return stableJson(copy as never)
 }
 
-function diffBrick(key: string, before: Brick, after: Brick, newFills: Set<string>, newLocales: Set<string>, currency: Currency, ok: Report, no: Report) {
+function diffBrick(key: string, before: Brick, after: Brick, newLocales: Set<string>, currency: Currency, sides: Sides, ok: Report, no: Report) {
   if (before.kind !== after.kind) return no(key, 'kindChanged', msg('diff.kindChanged', { key }))
   unknownChanges(key, before, after, BRICK_KEYS, no)
-  if (before.retired && !after.retired) no(key, 'unretired', msg('diff.unretired', { path: key }))
+  if (before.retired && !after.retired) no(key, 'unretired', msg('diff.unretired', { path: key }), fx('removeBrick'))
   if (!sameLabel(before.label, after.label)) ok(`${key}.label`, 'text', msg('diff.textChanged'))
   if (!sameLabel(before.describe ?? '', after.describe ?? '')) ok(`${key}.describe`, 'text', msg('diff.textChanged'))
   if ((before.layout ?? 'sections') !== (after.layout ?? 'sections')) ok(`${key}.layout`, 'text', msg('diff.textChanged'))
   if (stableJson(before.tasks ?? []) !== stableJson(after.tasks ?? [])) ok(`${key}.tasks`, 'tasks', msg('diff.tasksChanged'))
   // A rule on stored values, not a stored shape: no value changes when it comes, goes or names other fields.
-  if (stableJson(before.planned ?? null) !== stableJson(after.planned ?? null)) ok(`${key}.planned`, 'planned', msg('diff.valueChanged', { name: 'planned' }))
+  if (stableJson(before.timeline ?? null) !== stableJson(after.timeline ?? null)) ok(`${key}.timeline`, 'timeline', msg('diff.valueChanged', { name: 'timeline' }))
   // Presentation only, like a label: the Today page's status line reads the data, it stores nothing.
   if (stableJson(before.status ?? null) !== stableJson(after.status ?? null)) ok(`${key}.status`, 'text', msg('diff.textChanged'))
+  // Presentation only: which field names an entry in a list changes no stored value.
+  if (before.kind === 'collection' && after.kind === 'collection' && stableJson(before.listing ?? null) !== stableJson(after.listing ?? null)) ok(`${key}.listing`, 'text', msg('diff.textChanged'))
+  if (before.kind === 'collection' && after.kind === 'collection' && stableJson(before.tree ?? null) !== stableJson(after.tree ?? null)) ok(`${key}.tree`, 'text', msg('diff.textChanged'))
+  if ((before.preview ?? null) !== (after.preview ?? null)) ok(`${key}.preview`, 'text', msg('diff.textChanged'))
   if (before.kind === 'collection' && after.kind === 'collection') {
-    if (after.max < before.max) no(`${key}.max`, 'maxLowered', msg('diff.maxLowered', { at: key }), fx('keepMax'))
-    else if (after.max > before.max) ok(`${key}.max`, 'maxRaised', msg('diff.maxRaised'))
-    if (stableJson(before.route ?? null) !== stableJson(after.route ?? null)) {
-      if (!before.route) ok(`${key}.route`, 'routeAdded', msg('diff.routeAdded'))
-      else if (onlyNewLocalesAdded(before.route, after.route, newLocales)) ok(`${key}.route`, 'routeAdded', msg('diff.routeAddedLocale'))
-      else no(`${key}.route`, 'routeChanged', msg('diff.routeChanged', { key }), fx('keepRoute'))
+    // A brick with `repeats` has no max (one entry per period): no limit to lower.
+    const [was, now] = [before.max ?? Infinity, after.max ?? Infinity]
+    if (now < was) no(`${key}.max`, 'maxLowered', msg('diff.maxLowered', { at: key }), fx('keepMax'))
+    else if (now > was) ok(`${key}.max`, 'maxRaised', msg('diff.maxRaised'))
+    if (!before.route && after.route) ok(`${key}.route`, 'routeAdded', msg('diff.routeAdded'))
+    else if (before.route && !after.route) no(`${key}.route`, 'routeRemoved', msg('diff.routeRemoved', { key }), fx('keepRoute'))
+    // An address may move (D192). What keeps the old one working is not in the model: the site's `redirects`, which the
+    // CLI asks for (routeMoveProblems); the platform refuses a new address that is taken (release.ts).
+    else for (const locale of new Set([...Object.keys(before.route ?? {}), ...Object.keys(after.route ?? {})])) {
+      const [from, to] = [before.route?.[locale], after.route?.[locale]]
+      if (from === to) continue
+      if (!from && newLocales.has(locale)) ok(`${key}.route`, 'routeAdded', msg('diff.routeAddedLocale'))
+      // An address for a language that is not new in this release: none of the site's languages, or a stored model no check has passed.
+      else if (!from) no(`${key}.route`, 'routeChanged', msg('diff.unknownChange', { at: key, prop: `route.${locale}` }), fx('keepProperty'))
+      else if (!to) no(`${key}.route`, 'routeRemoved', msg('diff.routeRemoved', { key }), fx('keepRoute'))
+      else ok(`${key}.route`, 'routeMoved', msg('diff.routeMoved', { from, to }))
     }
-    for (const k of ['order', 'visible', 'untranslated', 'plans'] as const) {
+    for (const k of ['order', 'showUntil', 'untranslated', 'publishedOn'] as const) {
       if (stableJson(before[k] ?? null) !== stableJson(after[k] ?? null)) ok(`${key}.${k}`, k, msg('diff.valueChanged', { name: k }))
     }
+    diffRepeats(key, before.repeats, after.repeats, ok, no)
   }
-  diffFields(key, before.fields, after.fields, newFills, ok, no, currency)
+  diffFields(key, before.fields, after.fields, ok, no, sides, currency)
 }
 
-/** The existing addresses stay as they are; the only difference is an address for a language that is new in this release. */
-function onlyNewLocalesAdded(before: Record<string, string | undefined>, after: Record<string, string | undefined> | undefined, newLocales: Set<string>): boolean {
-  if (!after) return false
-  if (Object.entries(before).some(([locale, route]) => after[locale] !== route)) return false
-  return Object.keys(after).every((locale) => Object.hasOwn(before, locale) || newLocales.has(locale))
+/**
+ * `repeats` of a collection that exists (P-5): adding it is refused (its entries may share a week or have no start), and
+ * so is another `start` (every entry's week is stored there). A lower `keep` sends old weeks to the trash at the next
+ * daily run, which its line says; the trash keeps them, as with `showUntil`. Every other change is a rule, not a shape.
+ */
+function diffRepeats(key: string, before: Repeats | undefined, after: Repeats | undefined, ok: Report, no: Report) {
+  if (stableJson((before ?? null) as never) === stableJson((after ?? null) as never)) return
+  if (!before) return no(`${key}.repeats`, 'repeatsAdded', msg('diff.repeatsAdded', { at: key }), fx('newBrick'))
+  if (after && after.start !== before.start) return no(`${key}.repeats.start`, 'repeatsStartChanged', msg('diff.repeatsStartChanged', { at: key }), fx('keepProperty'))
+  const lowered = after !== undefined && after.keep !== 'all' && (before.keep === 'all' || after.keep < before.keep)
+  if (lowered) ok(`${key}.repeats.keep`, 'repeatsKeepLowered', msg('diff.repeatsKeepLowered', { keep: after.keep as number }))
+  if (!lowered || stableJson({ ...before, keep: null } as never) !== stableJson({ ...after, keep: null } as never)) ok(`${key}.repeats`, 'repeats', msg('diff.valueChanged', { name: 'repeats' }))
 }
 
-/** `currency` is set for the top-level fields of a brick, which a rejection can replace with a new field (snippets). */
-function diffFields(path: string, before: Fields, after: Fields, newFills: Set<string>, ok: Report, no: Report, currency?: Currency) {
+/** A collection whose entries' pages get another address in one language: `from` and `to` are routes (`/news/[slug]`). */
+export interface RouteMove { brick: string; locale: string; from: string; to: string }
+
+/** The addresses `next` moves (D192), per collection and language. A first address and a removed one are no move. */
+export function routeMoves(prod: Schema, next: Schema): RouteMove[] {
+  const moves: RouteMove[] = []
+  for (const [brick, before] of Object.entries(prod.bricks)) {
+    const after = next.bricks[brick]
+    if (before.kind !== 'collection' || after?.kind !== 'collection') continue
+    for (const [locale, from] of Object.entries(before.route ?? {})) {
+      const to = after.route?.[locale]
+      if (from && to && from !== to) moves.push({ brick, locale, from, to })
+    }
+  }
+  return moves
+}
+
+/**
+ * What the site's `redirects` must do for a moved address (D192), one rejection per move that fails it: a rule sends
+ * the old address to the new one, and no rule matches the new one. `ginko check` and `ginko release` ask this; the
+ * platform does not know a site's redirects.
+ */
+export function routeMoveProblems(prod: Schema, next: Schema, redirects: readonly Redirect[]): SchemaChange[] {
+  // Any slug shows whether a rule carries the slug over: the rule matches a path, not the entries that exist.
+  const at = (route: string) => trimPath(route.replace('[slug]', 'a-slug'))
+  const rejected: SchemaChange[] = []
+  const no = (brick: string, kind: string, m: Described, fix: Described, snippet?: string) => rejected.push({ path: `${brick}.route`, kind, ...m, fix: fix.message, fixMsg: bare(fix), ...(snippet ? { snippet } : {}) })
+  for (const { brick, from, to } of routeMoves(prod, next)) {
+    // The site answers a rule before a page: a rule that matches the new address hides every page there. It is the
+    // rule of an earlier move when a collection goes back, and then the two rules send a visitor in a circle.
+    if (matchRedirect(redirects, at(to))) no(brick, 'routeRedirected', msg('diff.routeRedirected', { key: brick, to }), fx('dropRedirect'))
+    else if (trimPath(matchRedirect(redirects, at(from))?.to ?? '') !== at(to)) {
+      no(brick, 'routeNotRedirected', msg('diff.routeNotRedirected', { key: brick, from, to }), fx('redirectRoute'),
+        ['// ginko.config.ts', 'redirects: [', `  { from: '${from.replace('[slug]', ':slug')}', to: '${to.replace('[slug]', ':slug')}' },`, '],'].join('\n'))
+    }
+  }
+  return rejected
+}
+
+/**
+ * `currency` is set for the top-level fields of a brick, which a rejection can replace with a new field (snippets);
+ * `sides` for them too, since only a top-level field can be a rows field.
+ */
+function diffFields(path: string, before: Fields, after: Fields, ok: Report, no: Report, sides: Sides, currency?: Currency) {
   const topLevel = currency !== undefined
+  const { model } = sides
   for (const [name, old] of Object.entries(before)) {
     const at = `${path}.${name}`
     const next = after[name]
-    if (!next) { no(at, 'fieldRemoved', msg('diff.fieldRemoved', { at }), undefined, topLevel ? replaceSnippet(path, name, old) : undefined); continue }
+    if (!next) {
+      const renamed = topLevel ? model.renamed.get(at) : undefined
+      // A column of a list or rows field that a migration removes (`brick.field.column`) is named like a field.
+      const removed = model.removed.get(at)
+      if (renamed) {
+        // The values keep their meaning under the new key: its definition must hold every one of them, as for a kept field.
+        const to = `${path}.${renamed.to}`
+        ok(at, 'renamed', msg('diff.renamed', { from: at, to, id: renamed.id }))
+        diffField(to, old, after[renamed.to]!, ok, no, sides)
+      } else if (removed !== undefined) ok(at, 'removed', msg('diff.removed', { path: at, id: removed }))
+      else if (!(topLevel && model.named.has(at))) no(at, 'fieldRemoved', msg('diff.fieldRemoved', { at }), fx('removeOrRename'), topLevel ? replaceSnippet(path, name, old) : undefined)
+      continue
+    }
     // A changed data contract of a top-level field takes the way of a new field; the snippet spells it out.
-    const noField: Report = topLevel ? (p, kind, m, fix) => no(p, kind, m, fix, FIXED_DEFINITION.has(kind) ? undefined : replaceSnippet(path, name, old, next, currency)) : no
-    diffField(at, old, next, newFills, ok, noField)
+    const noField: Report = topLevel ? (p, kind, m, fix, snippet) => no(p, kind, m, fix, snippet ?? (FIXED_DEFINITION.has(kind) ? undefined : replaceSnippet(path, name, old, next))) : no
+    diffField(at, old, next, ok, noField, sides)
   }
   for (const [name, field] of Object.entries(after)) {
     if (before[name]) continue
     const at = `${path}.${name}`
+    if (topLevel && (model.renamedTo.has(at) || (model.named.has(at) && !model.fills.has(at)))) continue
     if (field.optional) ok(at, 'fieldAdded', msg('diff.fieldAdded', { at }))
-    else if (field.default !== undefined) ok(at, 'fieldAdded', msg('diff.fieldAddedDefault', { at }))
-    else if (topLevel && newFills.has(at)) ok(at, 'fieldAdded', msg('diff.fieldAddedMigration', { at }))
+    else if (hasStart(field)) ok(at, 'fieldAdded', msg('diff.fieldAddedDefault', { at }))
+    else if (topLevel && model.fills.has(at)) ok(at, 'fieldAdded', msg('diff.fieldAddedMigration', { at }))
     else no(at, 'requiredWithoutDefault', msg('diff.requiredWithoutDefault', { at }), fx('defaultMigrationOrOptional'), topLevel ? fillSnippet(path, name) : undefined)
   }
 }
 
-function diffField(at: string, old: Field, next: Field, newFills: Set<string>, ok: Report, no: Report) {
+function diffField(at: string, old: Field, next: Field, ok: Report, no: Report, sides: Sides) {
   if (old.type !== next.type) return no(at, 'typeChanged', msg('diff.typeChanged', { at, from: old.type, to: next.type }))
-  if (old.retired && !next.retired) no(at, 'unretired', msg('diff.unretired', { path: at }))
+  if (old.retired && !next.retired) no(at, 'unretired', msg('diff.unretired', { path: at }), fx('removeOrRename'))
   // Rollback contract (SPEC 2.5): retiring freezes the production definition; old code reads it.
   if ((old.retired || next.retired) && contract(old) !== contract(next)) {
     return no(at, 'retiredFieldChanged', msg('diff.retiredFieldChanged', { at }), fx('keepDefinition'))
@@ -219,7 +409,11 @@ function diffField(at: string, old: Field, next: Field, newFills: Set<string>, o
     else no(at, 'minOffGrid', msg('diff.minOffGrid', { at, step }), fx('minOnGrid'))
   }
   for (const k of ['step', 'format', 'currency', 'from', 'accept', 'to', 'multiple', 'after'] as const) {
-    if (stableJson(o[k] ?? null) !== stableJson(n[k] ?? null)) no(at, `${k}Changed`, msg('diff.propChanged', { at, prop: k }))
+    if (stableJson(o[k] ?? null) === stableJson(n[k] ?? null)) continue
+    // A slug's `from` and a time's `after` name a field of the brick: they may follow that field's rename in this
+    // release, and only that (stored slugs stay as they are).
+    if ((k === 'from' || k === 'after') && followsRename(at, o[k], n[k], sides.model)) continue
+    no(at, `${k}Changed`, msg('diff.propChanged', { at, prop: k }))
   }
   if ((old.type === 'choice' || old.type === 'choices') && (next.type === 'choice' || next.type === 'choices')) {
     for (const option of old.options) {
@@ -235,45 +429,75 @@ function diffField(at: string, old: Field, next: Field, newFills: Set<string>, o
       if (next.unique) no(at, 'uniqueChanged', msg('diff.uniqueChanged', { at }), fx('newList'))
       else ok(at, 'uniqueDropped', msg('diff.uniqueDropped', { at }))
     }
-    diffFields(at, old.of, next.of, newFills, ok, no)
+    diffFields(at, old.of, next.of, ok, no, sides)
   }
+  if (old.type === 'rows' && next.type === 'rows') {
+    // The rows each side stores, by its site's week (a changed week can change the workdays). The order is presentation.
+    const [before, after] = [rowKeysOf(old, sides.weeks[0]), rowKeysOf(next, sides.weeks[1])]
+    // A removed row is stored data, like a removed field: a migration file names it under `remove` (`brick.field.row`),
+    // and the release removes the row from every stored entry (releaseData). Without that line it is refused, so a
+    // changed week or row list never drops stored values unasked.
+    for (const row of before) {
+      if (after.includes(row)) continue
+      const path = `${at}.${row}`
+      const id = sides.model.removed.get(path)
+      if (id !== undefined) ok(at, 'removed', msg('diff.removed', { path, id }))
+      else no(at, 'rowRemoved', msg('diff.rowRemoved', { at, row }), msg('diff.fix.removeRow', { line: `\`remove: ['${path}']\`` }), migrationSnippet(`remove-${path}`, [`remove: ['${path}'],`]))
+    }
+    // An added row is a new value in every stored entry, like a new required field (diffFields): the release fills it
+    // from the columns' defaults (releaseData), or it is refused.
+    for (const row of after) {
+      if (before.includes(row)) continue
+      if (rowDefaults(next.of)) ok(at, 'rowAdded', msg('diff.rowAdded', { at, row }))
+      else no(at, 'rowWithoutDefault', msg('diff.rowWithoutDefault', { at, row }), fx('rowDefaults'))
+    }
+    if (stableJson(old.rows as Json) !== stableJson(next.rows as Json) && before.every((row) => after.includes(row)) && after.every((row) => before.includes(row))) ok(at, 'text', msg('diff.textChanged'))
+    diffFields(at, old.of, next.of, ok, no, sides)
+  }
+}
+
+/** `before` names a root field that a new migration renames to `after`; `at` is a root field of the same brick. */
+function followsRename(at: string, before: unknown, after: unknown, model: Model): boolean {
+  const [brick, , deeper] = at.split('.')
+  return deeper === undefined && typeof before === 'string' && model.renamed.get(`${brick}.${before}`)?.to === after
 }
 
 // Rejections whose fix is to keep the definition, not to move to a new field.
 const FIXED_DEFINITION = new Set(['unknownChange', 'retiredFieldChanged', 'unretired'])
 
-// The snippets are code, so they stay English in every locale. `YYYY-MM` is for the author to fill in.
-const migrationId = (brick: string, field: string) => `YYYY-MM-${`${brick}-${field}`.toLowerCase().replace(/[^a-z0-9-]/g, '-')}`
-
-function retireSnippet(brick: string, name: string, old: Field, from?: string): string {
-  const rule = from ? `{ from: '${from}' }` : old.optional ? '{ drop: true }' : '{ value: … }'
-  const why = from ? '' : old.optional ? '' : ' // required: a valid value that old site code reads'
-  return `retired: { '${brick}.${name}': ${rule} },${why}`
+// The snippets are code, so they stay English in every locale. `YYYY-MM-DD` is for the author to fill in.
+function migrationSnippet(name: string, body: string[]): string {
+  return [
+    `// migrations/YYYY-MM-DD-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.ts`,
+    "import { defineMigration } from '@lupinum/ginko'",
+    '',
+    'export default defineMigration({',
+    ...body.map((line) => `  ${line}`),
+    '})',
+  ].join('\n')
 }
 
-/** Retire `brick.name`; with `next`, first move its values into a new field with that definition. */
-function replaceSnippet(brick: string, name: string, old: Field, next?: Field, currency?: Currency): string {
-  if (!next) return [`// Keep “${name}” in bricks.${brick}.fields as it is in production; retired, it leaves the Studio.`, retireSnippet(brick, name, old)].join('\n')
+/** Remove or rename `brick.name`; with `next`, first move its values into a new field with that definition. */
+function replaceSnippet(brick: string, name: string, old: Field, next?: Field): string {
+  const path = `${brick}.${name}`
+  if (!next) {
+    return [
+      `// Keep “${name}” in bricks.${brick}.fields as it is in production, or remove it (or rename it) in a migration file:`,
+      migrationSnippet(`remove-${path}`, [`remove: ['${path}'], // or rename: { '${path}': '<new key>' }`]),
+    ].join('\n')
+  }
   const fresh = `${name}2`
   return [
-    `// To change it: keep “${name}” in bricks.${brick}.fields as it is in production and add the new definition as “${fresh}” (any new name).`,
-    'migrations: {',
-    `  '${migrationId(brick, fresh)}': { brick: '${brick}', fills: '${fresh}', compute: (entry) => entry.${name} },${old.type === next.type ? '' : ` // convert ${old.type} to ${next.type}`}`,
-    '},',
-    // Old code reads the new field's values when every one of them fits the old definition; otherwise nothing (optional) or a fixed value.
-    retireSnippet(brick, name, old, currency && mirrorProblem(old, next, currency) === null ? fresh : undefined),
+    `// To change it: keep “${name}” in bricks.${brick}.fields as it is in production, add the new definition as “${fresh}” (any new key)`,
+    `// and fill it in a migration file. Once the pages read “${fresh}”, remove “${name}” in a later one.`,
+    migrationSnippet(`fill-${brick}-${fresh}`, [`fill: { '${brick}.${fresh}': (entry) => entry.${name} },${old.type === next.type ? '' : ` // convert ${old.type} to ${next.type}`}`]),
   ].join('\n')
 }
 
 function fillSnippet(brick: string, name: string): string {
-  return [
-    '// Or fill it once for every stored entry:',
-    'migrations: {',
-    `  '${migrationId(brick, name)}': { brick: '${brick}', fills: '${name}', compute: (entry) => … },`,
-    '},',
-  ].join('\n')
+  return ['// Or fill it once for every stored entry:', migrationSnippet(`fill-${brick}-${name}`, [`fill: { '${brick}.${name}': (entry) => … },`])].join('\n')
 }
 
-function retireBrickSnippet(key: string): string {
-  return [`// Keep the brick “${key}” in bricks as it is in production; retired, it leaves the Studio.`, `retired: { '${key}': { drop: true } },`].join('\n')
+function removeBrickSnippet(key: string): string {
+  return [`// Keep the brick “${key}” in bricks as it is in production, or remove it and its entries for good:`, migrationSnippet(`remove-${key}`, [`remove: ['${key}'],`])].join('\n')
 }

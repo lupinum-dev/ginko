@@ -3,7 +3,7 @@ import { sha256 } from '@lupinum/ginko/internal'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import betterAuthSchema from '../convex/betterAuth/schema'
 import { api, components, internal } from '../convex/_generated/api'
-import { cookGrants, errorOf, firstPage, opId, people, setup } from './setup'
+import { errorOf, firstPage, opId, people, setRoles, setup } from './setup'
 
 beforeEach(() => {
   vi.stubEnv('GINKO_MAIL', 'outbox')
@@ -24,24 +24,30 @@ async function tokenMailedTo(t: Awaited<ReturnType<typeof setup>>['t'], email: s
 
 describe('invites.mine and acceptMine', () => {
   it('lists only open invites for the own address and drops them once accepted', async () => {
-    const { t, as } = await setup()
-    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: ['menu.price'] })
-    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'andere@example.com', role: 'staff', grants: [] })
+    const { t, as, site } = await setup()
+    await setRoles({ t, site }, { price: ['menu.price'] })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'price' })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'andere@example.com', role: 'kitchen' })
     const invited = t.withIdentity({ subject: 'u-neu', email: 'Neu@Example.com' })
     const [card, ...rest] = await invited.query(api.invites.mine, {})
     expect(rest).toEqual([])
-    expect(card).toMatchObject({ site: 'Gasthaus zur Linde', role: 'staff' })
+    expect(card).toMatchObject({ site: 'Gasthaus zur Linde', role: 'staff', roleLabel: 'price' })
     expect(await as.stranger.query(api.invites.mine, {})).toEqual([])
+    // Slice 3: a role the site file no longer has (an old `staff` invitation) gives no label; the card then names no role.
+    const setRole = (role: string) => t.run(async (ctx) => ctx.db.patch(ctx.db.normalizeId('invites', card!.invite)!, { role }))
+    await setRole('staff')
+    expect(await invited.query(api.invites.mine, {})).toMatchObject([{ role: 'staff', roleLabel: null }])
+    await setRole('price')
 
     await expect(invited.mutation(api.invites.acceptMine, { invite: card!.invite })).resolves.toEqual({ already: false, site: 'restaurant' })
     expect(await invited.query(api.invites.mine, {})).toEqual([])
     const membership = await t.run((ctx) => ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', 'u-neu')).unique())
-    expect(membership).toMatchObject({ role: 'staff', grants: ['menu.price'], email: 'neu@example.com' })
+    expect(membership).toMatchObject({ role: 'price', email: 'neu@example.com' })
   })
 
   it('another user cannot accept it and learns nothing; the invite stays open', async () => {
     const { t, as } = await setup()
-    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: [] })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'kitchen' })
     const invited = t.withIdentity({ subject: 'u-neu', email: 'neu@example.com' })
     const [card] = await invited.query(api.invites.mine, {})
     const stranger = t.withIdentity({ subject: 'u-anders', email: 'anders@example.com' })
@@ -53,7 +59,7 @@ describe('invites.mine and acceptMine', () => {
 
   it('an expired invite is not listed and cannot be accepted', async () => {
     const { t, as } = await setup()
-    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: [] })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'kitchen' })
     const invited = t.withIdentity({ subject: 'u-neu', email: 'neu@example.com' })
     const [card] = await invited.query(api.invites.mine, {})
     await t.run(async (ctx) => {
@@ -68,8 +74,9 @@ describe('invites.mine and acceptMine', () => {
 
 describe('invites.accept', () => {
   it('rejects a signed-in user with another email and keeps the invite open for the invited one', async () => {
-    const { t, as } = await setup()
-    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: ['menu.price'] })
+    const { t, as, site } = await setup()
+    await setRoles({ t, site }, { price: ['menu.price'] })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'price' })
     const token = await tokenMailedTo(t, 'neu@example.com')
     const stranger = t.withIdentity({ subject: 'u-anders', email: 'anders@example.com' })
     expect((await errorOf(stranger.mutation(api.invites.accept, { token }))).code).toBe('FORBIDDEN')
@@ -80,15 +87,17 @@ describe('invites.accept', () => {
   // Break-it 9: the page before accepting names the site and the role, and says when the link is for another address.
   // Wrong behaviour caught (onboard-4): a signed-out invitee was sent to a bare sign-in page with no word about the
   // invite, typed another address and waited for a code that never came.
+  // Slice 3: the rights come as the role's two lists, so the page says which tasks wait for a yes.
   it('peek names site, address, role and rights, also signed out, tells whether the invite is for this address, and is null once used', async () => {
-    const { t, as } = await setup()
-    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: ['menu.add', 'menu.price'] })
+    const { t, as, site } = await setup()
+    await setRoles({ t, site }, { pricing: { alone: ['menu.add'], withYes: ['menu.price'] } })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'pricing' })
     const token = await tokenMailedTo(t, 'neu@example.com')
     const invited = t.withIdentity({ subject: 'u-neu', email: 'neu@example.com' })
     const stranger = t.withIdentity({ subject: 'u-anders', email: 'anders@example.com' })
-    const offer = { site: 'Gasthaus zur Linde', url: 'https://ginko-demo-restaurant.vercel.app', role: 'staff', rights: ['Speisekarte: Preis ändern, Gericht hinzufügen'] }
+    const offer = { site: 'Gasthaus zur Linde', url: 'https://ginko-demo-restaurant.vercel.app', role: 'staff', roleLabel: 'pricing', summary: { alone: ['Speisekarte: Gericht hinzufügen'], withYes: ['Speisekarte: Preis ändern'] } }
     expect(await t.query(api.invites.peek, { token })).toEqual({ ...offer, email: 'neu@example.com', forYou: false })
-    expect(await t.query(api.invites.peek, { token, language: 'en' })).toMatchObject({ rights: ['Menu: Change a price, Add a dish'] })
+    expect(await t.query(api.invites.peek, { token, language: 'en' })).toMatchObject({ summary: { alone: ['Menu: Add a dish'], withYes: ['Menu: Change a price'] } })
     expect(await invited.query(api.invites.peek, { token })).toEqual({ ...offer, forYou: true })
     expect(await stranger.query(api.invites.peek, { token })).toEqual({ ...offer, forYou: false })
     await invited.mutation(api.invites.accept, { token })
@@ -97,8 +106,9 @@ describe('invites.accept', () => {
   })
 
   it('a second accept of the same link is NOT_FOUND', async () => {
-    const { t, as } = await setup()
-    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: ['menu.price'] })
+    const { t, as, site } = await setup()
+    await setRoles({ t, site }, { price: ['menu.price'] })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'price' })
     const token = await tokenMailedTo(t, 'neu@example.com')
     const invited = t.withIdentity({ subject: 'u-neu', email: 'neu@example.com' })
     await invited.mutation(api.invites.accept, { token })
@@ -106,8 +116,9 @@ describe('invites.accept', () => {
   })
 
   it('an expired invite is NOT_FOUND', async () => {
-    const { t, as } = await setup()
-    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: ['menu.price'] })
+    const { t, as, site } = await setup()
+    await setRoles({ t, site }, { price: ['menu.price'] })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'price' })
     const token = await tokenMailedTo(t, 'neu@example.com')
     await t.run(async (ctx) => {
       const invite = await ctx.db.query('invites').withIndex('by_email', (q) => q.eq('email', 'neu@example.com')).unique()
@@ -117,23 +128,25 @@ describe('invites.accept', () => {
     expect((await errorOf(invited.mutation(api.invites.accept, { token }))).code).toBe('NOT_FOUND')
   })
 
-  it('an existing member gets { already: true } and keeps role and grants', async () => {
+  it('an existing member gets { already: true } and keeps their role', async () => {
     const { t, as, site } = await setup()
+    await setRoles({ t, site }, { price: ['menu.price'], add: ['menu.add'] })
     // Inviting a member is refused (F14), so the person joins by another way while the invite is open.
-    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: ['menu.add'] })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'add' })
     const token = await tokenMailedTo(t, 'neu@example.com')
-    await t.run((ctx) => ctx.db.insert('memberships', { site, user: 'u-neu', email: 'neu@example.com', role: 'staff', grants: cookGrants }))
+    await t.run((ctx) => ctx.db.insert('memberships', { site, user: 'u-neu', email: 'neu@example.com', role: 'kitchen' }))
     const invited = t.withIdentity({ subject: 'u-neu', email: 'neu@example.com' })
     await expect(invited.mutation(api.invites.accept, { token })).resolves.toEqual({ already: true, site: 'restaurant' })
     const membership = await t.run((ctx) => ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', 'u-neu')).unique())
-    expect(membership).toMatchObject({ role: 'staff', grants: cookGrants })
+    expect(membership).toMatchObject({ role: 'kitchen' })
   })
 
   it('a link that was replaced by a newer invite no longer works', async () => {
-    const { t, as } = await setup()
-    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: ['menu.price'] })
+    const { t, as, site } = await setup()
+    await setRoles({ t, site }, { price: ['menu.price'], add: ['menu.add'] })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'price' })
     const oldToken = await tokenMailedTo(t, 'neu@example.com')
-    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: ['menu.add'] })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'add' })
     const invited = t.withIdentity({ subject: 'u-neu', email: 'neu@example.com' })
     expect((await errorOf(invited.mutation(api.invites.accept, { token: oldToken }))).code).toBe('NOT_FOUND')
   })
@@ -142,49 +155,64 @@ describe('invites.accept', () => {
 describe('invites.create', () => {
   it('staff cannot invite', async () => {
     const { as } = await setup()
-    const call = as.cook.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: [] })
+    const call = as.cook.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'kitchen' })
     expect((await errorOf(call)).code).toBe('FORBIDDEN')
   })
 
   it('an owner cannot invite an owner', async () => {
     const { as } = await setup()
-    const call = as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'owner', grants: [] })
+    const call = as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'owner' })
     expect((await errorOf(call)).code).toBe('FORBIDDEN')
   })
 
-  it('grants with an unknown TaskRef are rejected', async () => {
+  it('a role the site model does not have is rejected', async () => {
     const { as } = await setup()
-    const call = as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: ['menu.nope'] })
-    expect(await errorOf(call)).toMatchObject({ code: 'INVALID', details: { grant: 'menu.nope' } })
+    const call = as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'nope' })
+    expect(await errorOf(call)).toMatchObject({ code: 'INVALID', details: { role: 'nope' } })
   })
 
   it('without a mail sink nothing is created: sending is off', async () => {
     vi.stubEnv('GINKO_MAIL', '')
     const { t, as } = await setup()
-    const call = as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: [] })
+    const call = as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'kitchen' })
     expect((await errorOf(call)).message).toBe('Anmeldung noch nicht eingerichtet.')
     expect(await t.run((ctx) => ctx.db.query('invites').collect())).toHaveLength(0)
   })
 
-  // Wrong behaviour caught (onboard-4, admin-7): a mail that names no sender, website or rights reads like phishing.
-  it('the invite mail names the inviter, the website and the rights, carries the link, and only the token hash is stored', async () => {
-    const { t, as } = await setup()
-    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'staff', grants: ['menu.price'] })
+  // Wrong behaviour caught (W1 of slice 3): a role whose areas are all in files mailed an empty list, or "you may" with
+  // nothing after it.
+  it('the invite mail of a role with no task in the Studio says so in one sentence', async () => {
+    const { t, as, site } = await setup()
+    await setRoles({ t, site }, { files: [] })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'files' })
+    const mail = (await t.run((ctx) => ctx.db.query('outbox').unique()))!
+    expect(mail.text).toContain('\n\nDiese Rolle hat im Studio noch keine Aufgabe. Ihre Bereiche pflegt bisher die Website-Betreuung.\n\n')
+  })
+
+  // Wrong behaviour caught (onboard-4, admin-7): a mail that names no sender, website or rights reads like phishing;
+  // (slice 3) a mail that says "you may" for a task that waits for a yes, or does not name the role.
+  it('the invite mail names the inviter, the website, the role and the rights, carries the link, and only the token hash is stored', async () => {
+    const { t, as, site } = await setup()
+    await setRoles({ t, site }, { price: { alone: ['menu.soldOut'], withYes: ['menu.price'] } })
+    await as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'neu@example.com', role: 'price' })
     const mails = await t.run((ctx) => ctx.db.query('outbox').collect())
     expect(mails).toHaveLength(1)
     expect(mails[0]).toMatchObject({ to: 'neu@example.com', subject: 'Einladung zu Gasthaus zur Linde von wirtin@example.com' })
     expect(mails[0]!.text).toContain('wirtin@example.com lädt dich ein, die Website Gasthaus zur Linde (https://ginko-demo-restaurant.vercel.app) zu bearbeiten.')
-    expect(mails[0]!.text).toContain('Du darfst:\n- Speisekarte: Preis ändern\n')
+    expect(mails[0]!.text).toContain('dieser Website.\n\nDeine Rolle: price.\n\nDas darfst du allein\n- Speisekarte: Gericht heute aus\n\nDas darfst du mit dem Ja eines Inhabers\n- Speisekarte: Preis ändern\n')
     const token = await tokenMailedTo(t, 'neu@example.com')
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/)
     const invite = await t.run((ctx) => ctx.db.query('invites').unique())
-    expect(invite).toMatchObject({ tokenHash: sha256(token), grants: ['menu.price'], role: 'staff' })
+    expect(invite).toMatchObject({ tokenHash: sha256(token), role: 'price' })
     expect(JSON.stringify(invite)).not.toContain(token)
+    await as.admin.mutation(api.invites.create, { site: 'restaurant', email: 'chefin@example.com', role: 'owner' })
+    const owner = (await t.run((ctx) => ctx.db.query('outbox').collect())).find((m) => m.to === 'chefin@example.com')!
+    expect(owner.text).toContain('dieser Website.\n\nDeine Rolle: Inhaber.\n\nAls Inhaber kannst du alles ändern und das Team verwalten.\n\n')
   })
 
   it('an owner sends 20 invites in an hour; the 21st is refused without a mail, a platform admin is not counted', async () => {
     const { t, as } = await setup()
-    const invite = (who: typeof as.owner, email: string) => who.mutation(api.invites.create, { site: 'restaurant', email, role: 'staff', grants: [] })
+    const invite = (who: typeof as.owner, email: string) => who.mutation(api.invites.create, { site: 'restaurant', email, role: 'kitchen' })
     const mails = async () => (await t.run((ctx) => ctx.db.query('outbox').collect())).length
     for (let i = 0; i < 20; i++) await invite(as.owner, `a${i}@example.com`)
     expect(await errorOf(invite(as.owner, 'a20@example.com'))).toMatchObject({ code: 'RATE_LIMITED', key: 'errors.tooManyInvites', params: { max: 20 } })
@@ -197,7 +225,7 @@ describe('invites.create', () => {
   })
 })
 
-describe('members.remove and setGrants', () => {
+describe('members.remove and setRole', () => {
   // Wrong behaviour caught (A17): the Team page cannot tell the caller's own row, so it offers an owner to remove themselves.
   it("members.list marks only the caller's own membership as you", async () => {
     const { as } = await setup()
@@ -207,16 +235,32 @@ describe('members.remove and setGrants', () => {
     expect(await rows(as.admin)).toEqual([['wirtin@example.com', false], ['koch@example.com', false]])
   })
 
+  // Wrong behaviour caught (slice 3): the owner could not see a person's AI assistants, saw revoked ones as live, or saw
+  // a switched-off key as waiting for a yes.
+  it("members.list gives each member their live AI assistants with the key's switch", async () => {
+    const { as } = await setup()
+    const used = await as.cook.mutation(api.agent.createKey, { site: 'restaurant', label: 'Claude' })
+    const gone = await as.cook.mutation(api.agent.createKey, { site: 'restaurant', label: 'Alt' })
+    await as.cook.mutation(api.agent.revokeKey, { site: 'restaurant', key: gone.id })
+    const own = await as.owner.mutation(api.agent.createKey, { site: 'restaurant', label: 'Cursor' })
+    await as.owner.mutation(api.agent.setKeyReview, { site: 'restaurant', key: own.id, review: false })
+    const rows = (await as.owner.query(api.members.list, { site: 'restaurant' })).members.map((m) => [m.email, m.assistants])
+    expect(rows).toEqual([
+      ['wirtin@example.com', [{ id: own.id, label: 'Cursor', review: false, createdAt: expect.any(Number), lastUsedAt: null }]],
+      ['koch@example.com', [{ id: used.id, label: 'Claude', review: true, createdAt: expect.any(Number), lastUsedAt: null }]],
+    ])
+  })
+
   it('the last owner cannot be removed', async () => {
     const { t, as } = await setup()
     const owner = await t.run((ctx) => ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', people.owner)).unique())
     expect(await errorOf(as.owner.mutation(api.members.remove, { site: 'restaurant', member: owner!._id }))).toMatchObject({ code: 'INVALID' })
   })
 
-  it('an owner cannot set grants on an owner', async () => {
+  it('an owner cannot set a role on an owner', async () => {
     const { t, as } = await setup()
     const owner = await t.run((ctx) => ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', people.owner)).unique())
-    expect((await errorOf(as.owner.mutation(api.members.setGrants, { site: 'restaurant', member: owner!._id, grants: ['menu.price'] }))).code).toBe('INVALID')
+    expect((await errorOf(as.owner.mutation(api.members.setRole, { site: 'restaurant', member: owner!._id, role: 'kitchen' }))).code).toBe('INVALID')
   })
 })
 
@@ -227,6 +271,17 @@ describe('sites and changes reads', () => {
     const result = await as.owner.query(api.sites.meta, { site: 'restaurant' })
     expect(result.site).not.toHaveProperty('refreshToken')
     expect(JSON.stringify(result)).not.toContain('vercel-bypass-secret')
+  })
+
+  // Wrong behaviour caught (slice 3): a person with a role could not see who says yes, or saw the owners' addresses.
+  it("sites.meta gives a person with a role the owners' names, never an address", async () => {
+    const { t, as, site } = await setup()
+    await t.run((ctx) => ctx.db.insert('memberships', { site, user: 'u-neu', email: 'neu@example.com', role: 'owner' }))
+    const names = async () => [(await as.cook.query(api.sites.meta, { site: 'restaurant' })).ownerNames, (await as.owner.query(api.sites.meta, { site: 'restaurant' })).ownerNames]
+    expect(await names()).toEqual([[], []])
+    await as.owner.mutation(api.account.setName, { name: 'Anna Wirtin' })
+    const result = await as.cook.query(api.sites.meta, { site: 'restaurant' })
+    expect([result.ownerNames, JSON.stringify(result).includes('@example.com'), (await names())[1]]).toEqual([['Anna Wirtin'], false, []])
   })
 
   it('sites.meta of another site is FORBIDDEN', async () => {
@@ -381,7 +436,7 @@ describe('sites.create and sites.bootstrap input (F05)', () => {
 describe('invites.create input (F14, F18)', () => {
   it('an address that is already in the team is INVALID, with no invite and no mail', async () => {
     const { t, as } = await setup()
-    const call = as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'Koch@Example.com', role: 'staff', grants: [] })
+    const call = as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'Koch@Example.com', role: 'kitchen' })
     expect(await errorOf(call)).toMatchObject({ code: 'INVALID', message: 'koch@example.com ist schon im Team.' })
     expect(await t.run((ctx) => ctx.db.query('invites').collect())).toHaveLength(0)
     expect(await t.run((ctx) => ctx.db.query('outbox').collect())).toHaveLength(0)
@@ -390,10 +445,10 @@ describe('invites.create input (F14, F18)', () => {
   it('an address over 254 characters is INVALID, and a nasty one is refused quickly', async () => {
     const { as } = await setup()
     const long = `${'a'.repeat(250)}@b.cd`
-    expect((await errorOf(as.owner.mutation(api.invites.create, { site: 'restaurant', email: long, role: 'staff', grants: [] }))).code).toBe('INVALID')
+    expect((await errorOf(as.owner.mutation(api.invites.create, { site: 'restaurant', email: long, role: 'kitchen' }))).code).toBe('INVALID')
     const started = Date.now()
     const nasty = `a@${'.'.repeat(200_000)}@`
-    expect((await errorOf(as.owner.mutation(api.invites.create, { site: 'restaurant', email: nasty, role: 'staff', grants: [] }))).code).toBe('INVALID')
+    expect((await errorOf(as.owner.mutation(api.invites.create, { site: 'restaurant', email: nasty, role: 'kitchen' }))).code).toBe('INVALID')
     expect(Date.now() - started).toBeLessThan(500)
   })
 })

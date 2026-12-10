@@ -1,16 +1,16 @@
 <!-- What a change did, field by field (UI.md 10.5): "Before" and "After" in the words of the list
      (displayValue). Long text shows only the changed paragraphs, a rich text its changed blocks formatted (a heading
      as a heading, a bullet as a bullet, a picture as a thumbnail), each with a visible − / + in front so the change
-     does not depend on colour. Shared by History and Review. -->
+     does not depend on colour. Shared by the groups of Changes. -->
 <script setup lang="ts">
 import { api } from '#convex/api'
 import { useI18n } from '#imports'
 import type { Fields, Json, Locale } from '@lupinum/ginko'
-import { fileRefOf, isShown, ordered } from '@lupinum/ginko/internal'
+import { fileRefOf, isShown, isTranslatable, ordered } from '@lupinum/ginko/internal'
 import { GinkoMarkdown } from '@lupinum/ginko/vue'
 import { computedAsync } from '@vueuse/core'
 import { computed, defineComponent, h } from 'vue'
-import { displayValue, rowTitle } from '../utils/content'
+import { displayValue, rowLabel, rowTitle } from '../utils/content'
 import { markdownDiff, pictureIdsOf, type BlockChange } from '../utils/markdownDiff'
 import { paragraphDiff } from '../utils/paragraphDiff'
 import { useStudioSite } from '../utils/labels'
@@ -20,7 +20,7 @@ import type { DiffField } from '../utils/review'
  *  plain value shows Before and After side by side once the diff is wide enough, on an inset surface (Review). */
 const props = defineProps<{ diff: readonly DiffField[]; fields?: Fields; locale: Locale; site?: string; split?: boolean }>()
 const { t, format } = useI18n()
-const { shown } = useStudioSite()
+const { shown, currency } = useStudioSite()
 
 interface Unit { tag?: string; before: Json | null; after: Json | null }
 
@@ -34,7 +34,7 @@ const items = computed(() => props.diff.map((d) => {
 /** A value like in the list; a field the schema no longer has shows plain text, or "changed" for anything bigger. */
 function show(d: DiffField, value: Json | null): string {
   const field = props.fields && Object.hasOwn(props.fields, d.field) ? props.fields[d.field] : undefined
-  if (field) return displayValue(field, value, props.locale, { t, format })
+  if (field) return displayValue(field, value, props.locale, { t, format, currency: currency() })
   if (value === null || value === '') return t('ops.value.empty')
   return typeof value === 'string' || typeof value === 'number' ? String(value) : t('ops.value.changed')
 }
@@ -44,40 +44,64 @@ interface Cell { key: string; label: string; before?: string; after?: string; ke
 
 function columnsOf(d: DiffField): Fields {
   const field = props.fields && Object.hasOwn(props.fields, d.field) ? props.fields[d.field] : undefined
-  return field?.type === 'list' ? field.of : {}
+  return field?.type === 'list' || field?.type === 'rows' ? field.of : {}
 }
 
 const filled = (value: Json | undefined) => value !== undefined && value !== null && value !== ''
 
-/** One cell value of a row; a column the schema no longer has shows plain text. */
-function cellText(columns: Fields, key: string, value: Json | undefined): string {
-  if (Object.hasOwn(columns, key)) return displayValue(columns[key]!, value ?? null, props.locale, { t, format })
+/**
+ * The languages a list or rows field is shown in: each language that has text in its translatable cells, the main one
+ * first, each tagged as a root field's language is (slice 4, R3). Only the main language, or no text: once, untagged.
+ */
+function rowLocales(d: DiffField): { locale: Locale; tag?: string }[] {
+  const columns = columnsOf(d)
+  const texts = Object.keys(columns).filter((key) => isTranslatable(columns[key]!))
+  const found = new Set<string>()
+  for (const row of d.rows ?? []) {
+    for (const side of [row.before, row.after]) {
+      const data = (side ?? {}) as Record<string, Json>
+      for (const key of texts) {
+        const value = data[key]
+        if (value && typeof value === 'object' && !Array.isArray(value)) for (const [locale, text] of Object.entries(value)) if (filled(text)) found.add(locale)
+      }
+    }
+  }
+  const locales = [...(found.has(props.locale) ? [props.locale] : []), ...[...found].filter((l) => l !== props.locale).sort()]
+  if (locales.length === 0 || (locales.length === 1 && locales[0] === props.locale)) return [{ locale: props.locale }]
+  return locales.map((locale) => ({ locale, tag: locale.toUpperCase() }))
+}
+
+/** One cell value of a row: a text in `locale`, any other value as in the main language; a column the schema no longer has shows plain text. */
+function cellText(columns: Fields, key: string, value: Json | undefined, locale: Locale): string {
+  if (Object.hasOwn(columns, key)) return displayValue(columns[key]!, value ?? null, isTranslatable(columns[key]!) ? locale : props.locale, { t, format, currency: currency() })
   return value === undefined || value === null || value === '' ? t('ops.value.empty') : typeof value === 'string' || typeof value === 'number' ? String(value) : t('ops.value.changed')
 }
 
 /** A changed row by its name (first text column, else the item label): its changed cells as old → new, then its other
- *  shown, filled cells as they stay (the allergens next to a new dish). Added and removed rows list their filled cells. */
-function rowView(d: DiffField, row: RowDiff) {
+ *  shown, filled cells as they stay (the allergens next to a new dish). Added and removed rows list their filled cells.
+ *  Cells follow the columns' order in the form (`ordered`), not the sorted keys of the stored data. */
+function rowView(d: DiffField, row: RowDiff, locale: Locale) {
   const columns = columnsOf(d)
   const list = props.fields && Object.hasOwn(props.fields, d.field) ? props.fields[d.field] : undefined
   const data = (row.after ?? row.before) as Record<string, Json> | null
-  const named = rowTitle(columns, row.before ?? row.after, props.locale, { t, format })
-  const title = named?.text || (list?.type === 'list' ? shown(list.itemLabel) : '')
+  // A row of a rows field is named by its row ("Montag"); a list row by its first text column.
+  const named = list?.type === 'rows' ? undefined : rowTitle(columns, row.before ?? row.after, locale, { t, format, currency: currency() })
+  const title = list?.type === 'rows' ? rowLabel(list, row.id, props.locale, { t, format }) : named?.text || (list?.type === 'list' ? shown(list.itemLabel) : '')
   const label = (key: string) => (Object.hasOwn(columns, key) ? shown(columns[key]!.label) : key)
-  const cells: Cell[] = row.change === 'changed' ? changedCells(columns, row, named?.key, label) : Object.keys(columns).filter((key) => key !== named?.key && data && filled(data[key])).map((key) => ({ key, label: label(key), after: cellText(columns, key, data![key]) }))
+  const cells: Cell[] = row.change === 'changed' ? changedCells(columns, row, named?.key, label, locale) : ordered(columns).map(([key]) => key).filter((key) => key !== named?.key && data && filled(data[key])).map((key) => ({ key, label: label(key), after: cellText(columns, key, data![key], locale) }))
   return { id: row.id, change: row.change, title, cells }
 }
 
-function changedCells(columns: Fields, row: RowDiff, titleKey: string | undefined, label: (key: string) => string): Cell[] {
+function changedCells(columns: Fields, row: RowDiff, titleKey: string | undefined, label: (key: string) => string, locale: Locale): Cell[] {
   const before = (row.before ?? {}) as Record<string, Json>
   const after = (row.after ?? {}) as Record<string, Json>
   const changed = new Set((row.fields ?? []).filter((k) => k !== '_id'))
   const keys = [...ordered(columns).map(([k]) => k), ...[...changed].filter((k) => !Object.hasOwn(columns, k))]
   return keys.flatMap((key): Cell[] => {
-    if (changed.has(key)) return [{ key, label: label(key), before: cellText(columns, key, before[key]), after: cellText(columns, key, after[key]) }]
+    if (changed.has(key)) return [{ key, label: label(key), before: cellText(columns, key, before[key], locale), after: cellText(columns, key, after[key], locale) }]
     const column = columns[key]
     if (key === '_id' || key === titleKey || !column || column.retired || !isShown(column, after) || (!filled(before[key]) && !filled(after[key]))) return []
-    return [{ key, label: label(key), after: cellText(columns, key, after[key]), kept: true }]
+    return [{ key, label: label(key), after: cellText(columns, key, after[key], locale), kept: true }]
   })
 }
 
@@ -105,7 +129,7 @@ const DiffPicture = defineComponent({
       const url = id ? pictures.data.value?.[id]?.url : undefined
       return h('span', { class: 'inline-grid max-w-full gap-1 align-top' }, [
         url ? h('img', { src: url, alt: '', class: 'h-24 w-auto max-w-full rounded-sm border object-cover' }) : null,
-        h('span', { class: 'text-xs text-muted-foreground' }, p.alt || t('review.diff.picture')),
+        h('span', { class: 'text-xs text-muted-foreground' }, p.alt || t('changes.diff.picture')),
       ])
     }
   },
@@ -144,15 +168,17 @@ const richParts = { img: DiffPicture, a: DiffLink }
             </p>
           </div>
           <dl v-else :class="['grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5', split && '@md:grid-flow-col @md:grid-cols-2 @md:grid-rows-[auto_auto] @md:max-w-md @md:gap-x-6']">
-            <dt :class="['text-muted-foreground', split && '@md:text-[13px]']">{{ t('review.diff.before') }}</dt>
+            <dt :class="['text-muted-foreground', split && '@md:text-[13px]']">{{ t('changes.diff.before') }}</dt>
             <dd>{{ show(d, u.before) }}</dd>
-            <dt :class="['text-muted-foreground', split && '@md:text-[13px]']">{{ t('review.diff.after') }}</dt>
+            <dt :class="['text-muted-foreground', split && '@md:text-[13px]']">{{ t('changes.diff.after') }}</dt>
             <dd class="font-medium">{{ show(d, u.after) }}</dd>
           </dl>
         </div>
       </template>
-      <ul v-if="d.rows?.length || d.reordered" :class="['grid gap-1.5 rounded-md px-3 py-2 text-sm', split ? 'bg-muted/50' : 'border bg-card']">
-        <li v-for="r in d.rows?.map((row) => rowView(d, row))" :key="r.id" class="grid gap-0.5">
+      <div v-for="(lang, n) in d.rows?.length || d.reordered ? rowLocales(d) : []" :key="lang.locale" :class="['grid gap-1.5 rounded-md px-3 py-2 text-sm', split ? 'bg-muted/50' : 'border bg-card']">
+        <p v-if="lang.tag" class="font-medium text-muted-foreground">{{ lang.tag }}</p>
+        <ul class="grid gap-1.5">
+        <li v-for="r in d.rows?.map((row) => rowView(d, row, lang.locale))" :key="r.id" class="grid gap-0.5">
           <p :class="r.change === 'removed' ? 'text-muted-foreground' : 'font-medium'">
             <del v-if="r.change === 'removed'">− {{ r.title }}</del>
             <template v-else>{{ r.change === 'added' ? '+ ' : '' }}{{ r.title }}</template>
@@ -167,8 +193,9 @@ const richParts = { img: DiffPicture, a: DiffLink }
             <span v-else :class="['truncate', c.kept && 'text-muted-foreground']">{{ c.after }}</span>
           </p>
         </li>
-        <li v-if="d.reordered">{{ t('review.diff.reordered') }}</li>
-      </ul>
+        <li v-if="d.reordered && n === 0">{{ t('changes.diff.reordered') }}</li>
+        </ul>
+      </div>
     </section>
   </div>
 </template>

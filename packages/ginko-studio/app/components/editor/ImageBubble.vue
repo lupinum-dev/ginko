@@ -7,10 +7,12 @@ import { GINKO_ASSETS, type FileImages } from '@lupinum/ginko-editor'
 import type { Editor } from '@tiptap/core'
 import { NodeSelection, type Selection } from '@tiptap/pm/state'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
-import { imageFrameOf, setImageFrame, TEXT_IMAGE_FRAMES } from '@lupinum/ginko-editor'
+import { imageFrameOf, imageHiddenOnSmall, setImageFrame, setImageHiddenOnSmall, TEXT_IMAGE_FRAMES } from '@lupinum/ginko-editor'
 import { fileRefOf, imageFrames, type FrameFill, type ImageFrame } from '@lupinum/ginko/internal'
+import { Smartphone } from '@lucide/vue'
 import { Button } from '@studio/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@studio/components/ui/native-select'
+import { Toggle } from '@studio/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@studio/components/ui/toggle-group'
 import { frameShape } from '../../utils/frames'
 import { useEditorTick } from './context.ts'
@@ -34,8 +36,15 @@ const isPicture = (selection: Selection): selection is NodeSelection => selectio
 const picture = computed(() => {
   void tick.value
   const { selection } = props.editor.state
-  return isPicture(selection) ? { pos: selection.from, src: String(selection.node.attrs.src ?? ''), alt: String(selection.node.attrs.alt ?? '').trim(), frame: imageFrameOf(selection.node) } : undefined
+  return isPicture(selection)
+    ? { pos: selection.from, src: String(selection.node.attrs.src ?? ''), alt: String(selection.node.attrs.alt ?? '').trim(), frame: imageFrameOf(selection.node), hidden: imageHiddenOnSmall(selection.node) }
+    : undefined
 })
+/** "Auf kleinen Bildschirmen ausblenden": the site leaves the picture out there (columns stacked take a lot of room). */
+function setHidden(value: boolean) {
+  const shown = picture.value
+  if (shown) setImageHiddenOnSmall(props.editor, shown.pos, value)
+}
 /** Format and Zuschnitt: the picture keeps its selection, so the menu stays for the next choice. */
 const aspectChoice = computed({
   get: () => picture.value?.frame.aspect ?? '',
@@ -134,6 +143,15 @@ const button = 'h-8 px-2 [@media(pointer:coarse)]:h-11'
           <ToggleGroupItem value="contain" class="h-7 px-2.5 text-[13px] pointer-coarse:h-11" @mousedown.prevent>{{ t('editor.image.fitContain') }}</ToggleGroupItem>
         </ToggleGroup>
         <Button v-if="canFrame" type="button" variant="ghost" size="sm" :class="button" @mousedown.prevent @click="openFrames">{{ t('fields.image.frames.open') }}</Button>
+      </div>
+      <!-- Where the picture shows: pressed, the site leaves it out on small screens. -->
+      <div v-if="picture" class="border-t px-1 pt-1.5 pb-0.5">
+        <Toggle
+          size="sm" variant="outline" class="h-8 px-2.5 text-[13px] [@media(pointer:coarse)]:h-11" data-image-hide-small
+          :model-value="picture.hidden" @mousedown.prevent @update:model-value="setHidden"
+        >
+          <Smartphone aria-hidden="true" />{{ t('editor.image.hideOnSmall') }}
+        </Toggle>
       </div>
     </div>
   </BubbleMenu>

@@ -4,21 +4,21 @@ import { ArrowRight } from '@lucide/vue'
 // The home page answers "what is new?" in the first screen: one line on what the blog is (content/home.md), then the
 // newest post with its photo, date, reading time and authors. Below: the next posts, the topics and the two writers.
 // The feed is in the footer of every page. A section whose list is empty is left out.
-const home = useGinko('home')
-const posts = useBlogPosts()
-const tags = useBlogTags()
-const people = useGinko('people')
+const home = await useGinko('home')
+const posts = await useBlogPosts()
+const tags = await useBlogTags()
+const people = await useGinko('people')
 const path = useGinkoPath()
 const locale = useGinkoLocale()
 const { t } = useI18n()
 const newest = computed(() => posts.value[0])
 const more = computed(() => posts.value.slice(1, 5))
-usePageSeo(() => ({ home: true, description: home.value.data.lead }))
+await usePageSeo(() => ({ home: true, description: home.value.data.lead }))
 </script>
 
 <template>
   <div>
-    <BlockHero :title="home.data.title" :lead="home.data.lead" />
+    <BlockHero v-ginko="home" :title="home.data.title" :lead="home.data.lead" />
 
     <div class="mx-auto max-w-page px-gutter pt-12 md:pt-16">
       <HomeLatestPost v-if="newest" :post="newest" />
@@ -38,7 +38,7 @@ usePageSeo(() => ({ home: true, description: home.value.data.lead }))
 
     <BlockSection v-if="people.items.length" :title="t('home.authors')">
       <ul class="grid gap-x-10 gap-y-8 sm:grid-cols-2">
-        <li v-for="person in people.items" :key="person.id" class="flex items-start gap-4">
+        <li v-for="person in people.items" :key="person.id" v-ginko="person" class="flex items-start gap-4">
           <InitialsAvatar :name="person.data.name" />
           <div class="flex flex-col gap-1">
             <h3 class="font-medium">

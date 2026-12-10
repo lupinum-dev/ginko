@@ -1,6 +1,7 @@
-// `ginko files-export` (and `pnpm local:files-export` in the monorepo): the Markdown/YAML files of a site as a
-// `ginko export` folder, so that `ginko-platform import` (or `pnpm local:import`) can load them into a site of a platform
-// and the Studio shows the site's file content.
+// `pnpm local:files-export` (monorepo only, internal): the Markdown/YAML files of a site as a `ginko export` folder, so
+// that `pnpm local:import` or `pnpm ops:import` loads them into a site of a platform (the template platform, the demo
+// site, the both-homes test). A website moves its content into the Studio with `ginko push` (push-bricks.ts), which
+// shares this file's Markdown helpers.
 // The files are read by the same code as the site's build (@lupinum/ginko-content readContent); nothing is parsed here.
 // Every brick of the config counts as file content from `content/<key>/` next to the config, whatever its `source` is:
 // the site will move those bricks to the platform afterwards, so the exported schema has no `source`.
@@ -50,8 +51,7 @@ export async function filesExport(input: FilesExportInput): Promise<{ dir: strin
     if ((error as { code?: string }).code !== 'ERR_MODULE_NOT_FOUND') throw error
     throw new CliError('Install @lupinum/ginko-content to read file content.', 'USAGE')
   }
-  // A file marked `draft: true` stays out, as in the site's build: an export entry has no draft state, and the
-  // platform refuses `draft` as a field.
+  // A file marked `$draft: true` stays out, as in the site's build: an export entry has no draft state.
   const result = await content.readContent(join(root, 'content'), publicDir, filesSchema, { markdown: 'text', drafts: false })
   if (result.errors.length > 0) throw new CliError(`The content has errors:\n${result.errors.map(content.errorLine).join('\n')}`)
   // The same read with drafts on tells which entries stayed out, so the owner is not left wondering.
@@ -61,12 +61,22 @@ export async function filesExport(input: FilesExportInput): Promise<{ dir: strin
 
   const entries: ExportEntry[] = []
   const bricks: Record<string, number> = {}
+  // An export has no place for `$redirectFrom`: each entry with old paths is named, so they are not lost without a word.
+  const forwards: string[] = []
   for (const [brick, list] of Object.entries(result.entries)) {
     bricks[brick] = list.length
     list.forEach((entry, index) => {
-      const { updatedAt: _updatedAt, sources: _sources, trees: _trees, ...rest } = entry
+      const { updatedAt: _updatedAt, sources: _sources, trees: _trees, redirectFrom, ...rest } = entry
+      if (redirectFrom?.length) forwards.push(`Warning: “${rest.id}” has $redirectFrom (${redirectFrom.join(', ')}), which the export does not carry. Add these paths to \`redirects\` in ginko.config.ts, or they stop forwarding once the entry lives on the platform.`)
       // `data` holds each translatable field as { de, en } and `prints` marks each translation as fresh: the shape of a platform entry.
-      entries.push({ id: rest.id, brick, kind: plain.bricks[brick]!.kind === 'single' ? 'single' : 'item', order: index, data: rest.data, prints: (rest.prints ?? {}) as ExportEntry['prints'], rev: 1 })
+      const item = plain.bricks[brick]!.kind !== 'single'
+      // An item's name is its file name (`posts/hello` → `hello`), and it is fixed: the file name is the name (D96).
+      const named = item ? { name: rest.id.slice(brick.length + 1), nameFixed: true as const } : {}
+      entries.push({
+        id: rest.id, brick, kind: item ? 'item' : 'single', order: index, data: rest.data, prints: (rest.prints ?? {}) as ExportEntry['prints'], rev: 1, ...named,
+        // The changes still ahead travel along; the read already wrote those whose day has come into the values (D128).
+        ...(rest.changes?.length ? { changes: rest.changes } : {}),
+      })
     })
   }
 
@@ -112,6 +122,8 @@ export async function filesExport(input: FilesExportInput): Promise<{ dir: strin
     out.push({
       id, name: basename(abs), mime, size: bytes.byteLength, ...(info ? { width: info.width, height: info.height } : {}),
       sha256: id, original: true, path, ...(folder ? { folder } : {}),
+      // The focus point a file's image value holds (D176): the Files library keeps it with the file.
+      ...(result.files[src]?.focus ? { focus: result.files[src]!.focus } : {}),
     })
   }
   const problems = [
@@ -123,6 +135,7 @@ export async function filesExport(input: FilesExportInput): Promise<{ dir: strin
   if (problems.length) throw new CliError(problems.join('\n'))
   await mkdir(join(dir, 'files'), { recursive: true })
   for (const [path, bytes] of bytesOf) await writeFile(join(dir, path), bytes)
+  for (const line of forwards) input.log(line)
   if (drafts.length) input.log(`Warning: ${drafts.length} entr${drafts.length === 1 ? 'y stays' : 'ies stay'} out of the export as drafts, scheduled for later or part of a draft (${drafts.slice(0, 3).join(', ')}); add them in the Studio.`)
   if (missing.length) input.log(`Warning: ${missing.length} image path(s) in Markdown texts point to no file under public/ (${missing.slice(0, 3).join(', ')}). They stay as they are.`)
 
@@ -135,6 +148,7 @@ export async function filesExport(input: FilesExportInput): Promise<{ dir: strin
     entry.data = mapMarkdownTexts(fields, remapFileIds(fields, entry.data, ids), (text) => toFileRefs(text, refs, imageProps))
     // The same pictures under their file IDs: translations read from the files stay current.
     entry.prints = carryPrints(fields, before, entry.data, entry.prints, schema.locales[0]!)
+    if (entry.changes) entry.changes = entry.changes.map((change) => ({ ...change, set: remapFileIds(fields, change.set as Record<string, Json>, ids) }))
     for (const text of markdownTexts(fields, entry.data)) kept += [...await localSources(text, imageProps)].filter((src) => ids.has(src)).length
   }
   if (kept > 0) input.log(`Warning: ${kept} image(s) inside Markdown texts keep their public/ path, written in a form this export cannot rewrite; the site must keep serving them.`)
@@ -161,14 +175,14 @@ function folderOf(src: string, folders: Map<string, ExportFolder>): string | und
 }
 
 /** Every Markdown text of an entry: each language, list rows included. */
-function markdownTexts(fields: Fields, data: Record<string, Json>): string[] {
+export function markdownTexts(fields: Fields, data: Record<string, Json>): string[] {
   const texts: string[] = []
   mapMarkdownTexts(fields, data, (text) => { texts.push(text); return text })
   return texts
 }
 
 /** The site paths (`/images/a.png`, `/_ginko/img/<hash>.png`) a text shows as an image or in a component image prop. */
-async function localSources(text: string, imageProps: Record<string, string[]>): Promise<Set<string>> {
+export async function localSources(text: string, imageProps: Record<string, string[]>): Promise<Set<string>> {
   const out = new Set<string>()
   const visit = (nodes: readonly Json[]) => {
     for (const node of nodes) {
@@ -187,7 +201,7 @@ async function localSources(text: string, imageProps: Record<string, string[]>):
 }
 
 /** The text with each path of `refs` replaced by its reference where it is an image destination or a component image prop. */
-function toFileRefs(text: string, refs: ReadonlyMap<string, string>, imageProps: Record<string, string[]>): string {
+export function toFileRefs(text: string, refs: ReadonlyMap<string, string>, imageProps: Record<string, string[]>): string {
   const names = [...new Set(Object.values(imageProps).flat())].map(escape)
   let out = text
   for (const [src, ref] of refs) {

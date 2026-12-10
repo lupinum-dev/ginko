@@ -35,7 +35,7 @@ describe('entries.create', () => {
     expect(await errorOf(as.owner.mutation(api.entries.create, { publish: {}, site: 'restaurant', opId: opId(), brick: 'notices', data: notice('Drei', '2026-10-30') }))).toMatchObject({ code: 'INVALID' })
   })
 
-  it('visible.deleteExpired: the expired notice is removed first, as a remove change of actor system', async () => {
+  it('showUntil.thenDelete: the expired notice is removed first, as a remove change of actor system', async () => {
     // A day on which notice-ausgebucht (until 2026-10-08) is still visible and notice-urlaub (2026-09-30) is not.
     vi.setSystemTime(new Date('2026-10-05T10:00:00Z'))
     const { t, as, entries } = await setup()
@@ -142,6 +142,18 @@ describe('entries.remove and restore', () => {
     expect(after.change).toMatchObject({ kind: 'purge', sentence: '„Heute sind wir ausgebucht.“ endgültig gelöscht' })
   })
 
+  // Wrong behaviour caught: the result said the entry came back online though its time is over (notice-ausgebucht ended
+  // on 2026-10-08), so the Studio promised a website line the website does not show.
+  it.each([
+    { name: 'an entry that is shown', today: '2026-10-05', entry: 'notice-ausgebucht', state: 'online' },
+    { name: 'a notice whose showUntil passed', today: '2026-10-12', entry: 'notice-ausgebucht', state: 'ended' },
+  ] as const)('a restore of $name says $state', async ({ today, entry, state }) => {
+    vi.setSystemTime(new Date(`${today}T10:00:00Z`))
+    const { as, entries } = await setup()
+    await as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: entries[entry]!, lifeRev: 1 })
+    expect(await as.owner.mutation(api.entries.restore, { site: 'restaurant', opId: opId(), entry: entries[entry]!, lifeRev: 2 })).toMatchObject({ state })
+  })
+
   it('a restore with a stale lifeRev is CHANGED_SINCE; the current lifeRev restores', async () => {
     const { as, entries } = await setup()
     const entry = entries['menu-saibling']!
@@ -186,7 +198,7 @@ describe('entries.remove and restore', () => {
 })
 
 describe('entries.move', () => {
-  const MENU = ['menu-saibling', 'menu-frittaten', 'menu-schnitzel', 'menu-risotto', 'menu-dal', 'menu-marillen', 'menu-veltliner', 'menu-topfen']
+  const MENU = ['menu-saibling', 'menu-frittaten', 'menu-schnitzel', 'menu-risotto', 'menu-dal', 'menu-marillen', 'menu-veltliner', 'menu-topfen', 'menu-spargel']
   const menuRows = (s: Awaited<ReturnType<typeof setup>>) => s.t.run(async (ctx) => (await ctx.db.query('entries').collect()).filter((e) => e.site === s.site && e.brick === 'menu').sort((a, b) => a.order - b.order))
   const move = (s: Awaited<ReturnType<typeof setup>>, entry: string, direction: 'up' | 'down', who: 'owner' | 'cook' = 'owner') =>
     s.as[who].mutation(api.entries.move, { site: 'restaurant', opId: opId(), entry, direction })
@@ -225,14 +237,14 @@ describe('entries.move', () => {
     const s = await setup()
     const before = await menuRows(s)
     expect(await move(s, s.entries['menu-saibling']!, 'up')).toEqual({ order: 1, contentRev: 1 })
-    expect(await move(s, s.entries['menu-topfen']!, 'down')).toEqual({ order: 8, contentRev: 1 })
+    expect(await move(s, s.entries['menu-spargel']!, 'down')).toEqual({ order: 9, contentRev: 1 })
     expect(await menuRows(s)).toEqual(before)
   })
 
   it('two moves of different entries at once both apply', async () => {
     const s = await setup()
     await Promise.all([move(s, s.entries['menu-frittaten']!, 'up'), move(s, s.entries['menu-topfen']!, 'up')])
-    expect((await menuRows(s)).map((r) => r._id)).toEqual(['menu-frittaten', 'menu-saibling', 'menu-schnitzel', 'menu-risotto', 'menu-dal', 'menu-marillen', 'menu-topfen', 'menu-veltliner'].map((k) => s.entries[k]))
+    expect((await menuRows(s)).map((r) => r._id)).toEqual(['menu-frittaten', 'menu-saibling', 'menu-schnitzel', 'menu-risotto', 'menu-dal', 'menu-marillen', 'menu-topfen', 'menu-veltliner', 'menu-spargel'].map((k) => s.entries[k]))
   })
 
   it('a removed entry is passed over: the next live one is the neighbour', async () => {
@@ -260,168 +272,6 @@ describe('tasks.prefill', () => {
     expect(values).toEqual({ text: { de: 'Heute sind wir ausgebucht.', en: 'We are fully booked today.' }, until: '2026-10-12' })
   })
 
-  // Wrong behaviour caught: reopening "Heute geschlossen" put today over the closure set for tomorrow, so saving
-  // closed today and dropped tomorrow's closure.
-  it.each([
-    ['a closure set for tomorrow stays', '2026-10-09', '2026-10-09'],
-    ['a closure set for today stays today', '2026-10-08', '2026-10-08'],
-    ['a past closure gives way to today', '2026-10-07', '2026-10-08'],
-  ])('closedToday: %s', async (_name, stored, expected) => {
-    const { t, as, entries } = await setup()
-    const hours = (await t.run((ctx) => ctx.db.get(entries.hours!)))!
-    await t.run((ctx) => ctx.db.patch(entries.hours!, { data: { ...hours.data, closedOn: stored } }))
-    const values = await as.owner.query(api.tasks.prefill, { site: 'restaurant', task: 'hours.closedToday', entry: entries.hours! })
-    expect(values).toMatchObject({ closedOn: expected })
-  })
-
-  it('lunchWeek: weekOf is the Monday of this week, the stored days stay', async () => {
-    vi.setSystemTime(new Date('2026-10-11T23:30:00Z'))
-    const { t, as, entries } = await setup()
-    const lunch = await t.run((ctx) => ctx.db.get(entries.lunch!))
-    const values = await as.cook.query(api.tasks.prefill, { site: 'restaurant', task: 'lunch.lunchWeek', entry: entries.lunch! })
-    expect(values).toEqual({ ...lunch!.data, weekOf: '2026-10-12' })
-  })
-
-  // Wrong behaviour caught: from the day of a planned price on, "Preis ändern" still opened on the old price, which the
-  // website no longer shows, so a change there did nothing visible; and the spent plan stayed stored.
-  it('menu.price opens on the planned price once its day has come, without the spent plan; saving it as it opened clears the plan', async () => {
-    const schnitzel = { price: { amount: 2190 }, nextPrice: { amount: 2290 }, priceFrom: '2026-10-18' }
-    vi.setSystemTime(new Date('2026-10-17T20:00:00Z'))
-    const { t, as, entries } = await setup()
-    const entry = entries['menu-schnitzel']!
-    expect(await as.cook.query(api.tasks.prefill, { site: 'restaurant', task: 'menu.price', entry })).toEqual(schnitzel)
-
-    // 22:00 UTC is already Sunday 18 October in Vienna.
-    vi.setSystemTime(new Date('2026-10-17T22:30:00Z'))
-    const due = { price: { amount: 2290 }, nextPrice: null, priceFrom: null }
-    expect(await as.cook.query(api.tasks.prefill, { site: 'restaurant', task: 'menu.price', entry })).toEqual(due)
-    await as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry, baseRev: 1, fields: due })
-    const data = (await t.run((ctx) => ctx.db.get(entry)))!.data
-    expect([data.price, data.nextPrice, data.priceFrom]).toEqual([{ amount: 2290 }, undefined, undefined])
-  })
-
-  // Wrong behaviour caught: the Studio said "On the website in about a minute" for a price planned for November and a
-  // week planned for next week, because the write did not say when it shows.
-  it('a save of only the planned price and a new planned week answer from when they show', async () => {
-    const { t, as, entries } = await setup()
-    const price = await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry: entries['menu-saibling']!, baseRev: 1, fields: { nextPrice: { amount: 2500 }, priceFrom: '2026-11-01' } })
-    expect(price).toMatchObject({ liveFrom: '2026-11-01' })
-    const kw42 = (await t.run((ctx) => ctx.db.get(entries['plan-kw42']!)))!.data
-    const week = await as.owner.mutation(api.entries.create, { publish: {}, site: 'restaurant', opId: opId(), task: 'lunchPlans.planNext', brick: 'lunchPlans', data: { ...kw42, weekOf: '2026-10-19' } })
-    // Thursday 8 October: the week of Monday 19 shows from Saturday 17.
-    expect(week).toMatchObject({ state: 'live', liveFrom: '2026-10-17' })
-    const now = await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry: entries['menu-saibling']!, baseRev: 2, fields: { price: { amount: 2400 } } })
-    expect(now).not.toHaveProperty('liveFrom')
-  })
-
-  // Wrong behaviour caught: a week planned for today is what the website shows, but the cook's weekly task could
-  // only edit the single, so the cook's change never appeared (or the cook was refused the planned week).
-  it('lunchWeek fills the week planned for this week; a week planned for later is not the task\'s', async () => {
-    vi.setSystemTime(new Date('2026-10-13T08:00:00Z'))
-    const { t, as, entries } = await setup()
-    const plan = entries['plan-kw42']!
-    const values = await as.cook.query(api.tasks.prefill, { site: 'restaurant', task: 'lunch.lunchWeek', entry: plan })
-    expect(values).toMatchObject({ weekOf: '2026-10-12' })
-    const days = (values as { days: { day: string }[] }).days
-    expect(days[1]).toMatchObject({ day: 'tu', dish: { de: 'Krautfleckerl mit Speck' } })
-    const fields = { days: days.map((d) => (d.day === 'tu' ? { ...d, dish: { de: 'Kürbisgulasch' } } : d)) }
-    // The task needs approval, also on the planned week: a proposal, then live once the owner says yes.
-    const proposed = await as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'lunch.lunchWeek', entry: plan, baseRev: 1, fields }) as { proposal: Id<'proposals'> }
-    expect(proposed).toMatchObject({ status: 'open' })
-    await as.owner.mutation(api.proposals.approve, { proposal: proposed.proposal })
-    expect(((await t.run((ctx) => ctx.db.get(plan)))!.data as { days: { dish: unknown }[] }).days[1]!.dish).toEqual({ de: 'Kürbisgulasch' })
-
-    // A week ahead the same week is a later one. A fresh backend: Convex time never goes back.
-    vi.setSystemTime(new Date('2026-10-06T08:00:00Z'))
-    const early = await setup()
-    const later = early.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'lunch.lunchWeek', entry: early.entries['plan-kw42']!, baseRev: 1, fields })
-    expect((await errorOf(later)).code).toBe('FORBIDDEN')
-  })
-})
-
-describe('the weekly task covers this week only', () => {
-  // Wrong behaviour caught: the cook saved "this week's lunch" for next Monday (or the owner approved it), so the
-  // website's lunch page lost the rest of this week; or a proposal made last week moved the week back when approved.
-  it('lunch.lunchWeek refuses next Monday, proposes this Monday, and goes stale when approved in another week', async () => {
-    // Friday: this week is the one of Monday 12 October.
-    vi.setSystemTime(new Date('2026-10-16T08:00:00Z'))
-    const { t, as, entries } = await setup()
-    const save = (weekOf: string) => as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'lunch.lunchWeek', entry: entries.lunch!, baseRev: 1, fields: { weekOf } })
-    expect(await errorOf(save('2026-10-19'))).toMatchObject({ code: 'INVALID', key: 'errors.weeklyTaskThisWeek' })
-    const proposed = await save('2026-10-12') as { proposal: Id<'proposals'>; status: string }
-    expect(proposed.status).toBe('open')
-
-    // Saturday 01:30 in Vienna: the work week is the coming one (`workWeekOf`), so the proposal no longer fits.
-    vi.setSystemTime(new Date('2026-10-16T23:30:00Z'))
-    expect(await as.owner.mutation(api.proposals.approve, { proposal: proposed.proposal })).toMatchObject({ status: 'stale' })
-    expect((await t.run((ctx) => ctx.db.get(entries.lunch!)))!.data.weekOf).toBe('2026-10-05')
-  })
-  // Wrong behaviour caught: "Zurück zu dieser Version" through the weekly task to a version of another week was refused
-  // with "Diese Aufgabe gilt nur für die laufende Woche …", which does not fit Verlauf.
-  it('going back to a version of another week through the weekly task brings back its values and keeps this week', async () => {
-    // Friday: this week is the one of Monday 12 October; on Saturday the work week is the coming one.
-    vi.setSystemTime(new Date('2026-10-16T08:00:00Z'))
-    const { t, as, entries } = await setup()
-    const lunch = entries.lunch!
-    const first = await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: lunch, baseRev: 1, fields: { note: { de: 'Alt' } } }) as { change: Id<'changes'>; rev: number }
-    vi.setSystemTime(new Date('2026-10-17T06:00:00Z'))
-    await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'lunch.lunchWeek', entry: lunch, baseRev: first.rev, fields: { weekOf: '2026-10-19', note: { de: 'Neu' } } })
-    await as.owner.mutation(api.entries.revert, { site: 'restaurant', opId: opId(), task: 'lunch.lunchWeek', entry: lunch, change: first.change })
-    const data = (await t.run((ctx) => ctx.db.get(lunch)))!.data
-    expect([data.weekOf, data.note]).toEqual(['2026-10-19', { de: 'Alt' }])
-  })
-
-  // Wrong behaviour caught: the preview of "Zurück zu dieser Version" showed the week changing back, but the save through
-  // the weekly task keeps this week, so staff were promised a change the save does not make.
-  it('the preview through the weekly task leaves out the week, as the revert does', async () => {
-    vi.setSystemTime(new Date('2026-10-16T08:00:00Z'))
-    const { t, as, entries } = await setup()
-    const lunch = entries.lunch!
-    const first = await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry: lunch, baseRev: 1, fields: { note: { de: 'Alt' } } }) as { change: Id<'changes'>; rev: number }
-    vi.setSystemTime(new Date('2026-10-17T06:00:00Z'))
-    await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'lunch.lunchWeek', entry: lunch, baseRev: first.rev, fields: { weekOf: '2026-10-19', note: { de: 'Neu' } } })
-    const preview = async (task?: string) => ((await as.owner.query(api.entries.versionAt, { site: 'restaurant', entry: lunch, change: first.change, ...(task ? { task } : {}) })) as unknown as { diff: { field: string }[] }).diff.map((d) => d.field)
-    expect(await preview()).toEqual(expect.arrayContaining(['weekOf', 'note']))
-    expect(await preview('lunch.lunchWeek')).toEqual(['note'])
-    // The preview names what the revert writes: the revert changes the note and keeps the new week.
-    await as.owner.mutation(api.entries.revert, { site: 'restaurant', opId: opId(), task: 'lunch.lunchWeek', entry: lunch, change: first.change })
-    const data = (await t.run((ctx) => ctx.db.get(lunch)))!.data
-    expect([data.weekOf, data.note]).toEqual(['2026-10-19', { de: 'Alt' }])
-  })
-})
-
-describe('one planned week per week', () => {
-  // Wrong behaviour caught: "Nächste Woche planen" saved a second plan for a week that was already planned, and the
-  // website silently showed only one of the two; moving another plan onto that week did the same.
-  it('a second plan for a planned week, made or moved there, is refused at the week field', async () => {
-    const { t, as, entries } = await setup()
-    const kw42 = (await t.run((ctx) => ctx.db.get(entries['plan-kw42']!)))!.data
-    const create = (weekOf: string) => as.owner.mutation(api.entries.create, { publish: {}, site: 'restaurant', opId: opId(), task: 'lunchPlans.planNext', brick: 'lunchPlans', data: { ...kw42, weekOf } })
-    const taken = { code: 'INVALID', details: { errors: [expect.objectContaining({ path: 'weekOf', key: 'errors.weekAlreadyPlanned' })] } }
-    expect(await errorOf(create('2026-10-12'))).toMatchObject(taken)
-    const next = await create('2026-10-19') as { entry: Id<'entries'> }
-    const move = as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'lunchPlans.edit', entry: next.entry, baseRev: 1, fields: { weekOf: '2026-10-12' } })
-    expect(await errorOf(move)).toMatchObject(taken)
-    // The plan itself keeps its week when other fields change.
-    await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'lunchPlans.edit', entry: next.entry, baseRev: 1, fields: { weekOf: '2026-10-19', note: { de: 'Mit Suppe' } } })
-  })
-
-  // Wrong behaviour caught: restoring a removed plan, or undoing the move of a plan, put a second plan on a week that had
-  // been planned again meanwhile, and the website silently showed only one of them.
-  it('restoring a plan or undoing its move onto a week planned again meanwhile is refused', async () => {
-    const { t, as, entries } = await setup()
-    const kw42 = (await t.run((ctx) => ctx.db.get(entries['plan-kw42']!)))!.data
-    const create = (weekOf: string) => as.owner.mutation(api.entries.create, { publish: {}, site: 'restaurant', opId: opId(), task: 'lunchPlans.planNext', brick: 'lunchPlans', data: { ...kw42, weekOf } }) as Promise<{ entry: Id<'entries'> }>
-    const taken = { code: 'INVALID', key: 'errors.weekAlreadyPlanned' }
-    const first = await create('2026-10-19')
-    const removed = await as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: first.entry, lifeRev: 1 }) as { lifeRev: number }
-    const second = await create('2026-10-19')
-    expect(await errorOf(as.owner.mutation(api.entries.restore, { site: 'restaurant', opId: opId(), entry: first.entry, lifeRev: removed.lifeRev }))).toMatchObject(taken)
-
-    const moved = await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'lunchPlans.edit', entry: second.entry, baseRev: 1, fields: { weekOf: '2026-10-26' } }) as { change: Id<'changes'> }
-    await create('2026-10-19')
-    expect(await errorOf(as.owner.mutation(api.entries.undo, { site: 'restaurant', opId: opId(), change: moved.change }))).toMatchObject(taken)
-  })
 })
 
 // Astra phase 5 review, findings in entries.ts.
@@ -442,7 +292,7 @@ describe('entries.create and lifecycle after the phase 5 review', () => {
       const site = (await ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'restaurant')).unique())!
       const schema = structuredClone(site.schema)
       schema.bricks.events.fields.booking.retired = true
-      schema.retired['events.booking'] = { drop: true }
+      schema.retired = { ...schema.retired, 'events.booking': { drop: true } }
       await ctx.db.patch(site._id, { schema })
     })
     const call = as.owner.mutation(api.entries.create, { publish: {}, site: 'restaurant', opId: opId(), brick: 'events', data: { ...pumpkin, booking: 'not a url but retired' } })

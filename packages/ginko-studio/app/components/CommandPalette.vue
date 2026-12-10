@@ -8,7 +8,7 @@ import { api } from '#convex/api'
 import { navigateTo, useConvexQuery, useI18n } from '#imports'
 import { computed, nextTick, onMounted, ref, watch, type Component } from 'vue'
 import { ListboxFilter } from 'reka-ui'
-import { CircleCheckIcon, FileTextIcon, FolderIcon, GlobeIcon, HistoryIcon, ImageIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from '@lucide/vue'
+import { FileTextIcon, FolderIcon, GlobeIcon, HistoryIcon, ImageIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from '@lucide/vue'
 import type { Schema } from '@lupinum/ginko/internal'
 import { Badge } from '@studio/components/ui/badge'
 import { Button } from '@studio/components/ui/button'
@@ -19,7 +19,7 @@ import { creatableBricks, entryPath } from '../utils/basics'
 import { shownLabel } from '../utils/labels'
 import { bySiteName, siteHost, siteMatches } from '../utils/sites'
 
-const props = defineProps<{ open: boolean; slug: string; schema: Schema | undefined; role: string | undefined; grants: readonly string[] }>()
+const props = defineProps<{ open: boolean; slug: string; schema: Schema | undefined; role: string | undefined; held: readonly string[] }>()
 const emit = defineEmits<{ 'update:open': [open: boolean]; update: [] }>()
 const { t, locale } = useI18n()
 
@@ -63,15 +63,14 @@ const site = (path: string) => `/s/${props.slug}${path}`
 interface Item { value: string; label: string; icon: Component; area?: string; state?: string; detail?: string; run: () => void }
 
 const actions = computed<Item[]>(() => [
-  ...creatableBricks(props.schema ?? ({ bricks: {} } as Schema), props.role, props.grants).map(([key, brick]) => ({
+  ...creatableBricks(props.schema ?? ({ bricks: {} } as Schema), props.role, props.held).map(([key, brick]) => ({
     value: `new:${key}`, icon: PlusIcon, label: t('basics.palette.newIn', { area: shownLabel(brick.label, main.value) }), run: () => go(site(`/all/${key}/new`)),
   })),
   { value: 'files', icon: ImageIcon, label: t('nav.files'), run: () => go(site('/files')) },
-  { value: 'history', icon: HistoryIcon, label: t('nav.history'), run: () => go(site('/history')) },
+  { value: 'changes', icon: HistoryIcon, label: t('nav.changes'), run: () => go(site('/changes')) },
   // Removed entries of every area; the page itself says what the person may restore.
   { value: 'trash', icon: Trash2Icon, label: t('basics.removed.link'), run: () => go(site('/all?removed')) },
   ...(manager.value ? [
-    { value: 'review', icon: CircleCheckIcon, label: t('basics.palette.review'), run: () => go(site('/review')) },
     { value: 'update', icon: RefreshCwIcon, label: t('basics.update.menu'), run: () => emit('update') },
   ] : []),
 ])

@@ -1,4 +1,4 @@
-// Shared by the tests of `ginko-platform import` and the demo site: a platform project in a temp folder and a fake
+// Used by the tests of the demo site: a platform project in a temp folder and a fake
 // `npx convex …` that answers like the platform.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -2,42 +2,41 @@
 import { priceText } from '../../utils/site'
 import { safeHref } from '@lupinum/ginko'
 
-const langOf = useGinkoLang()
 
 const { lang, labels } = useSite()
 const path = useGinkoPath()
 const { t, language } = useI18n()
 usePageSeo('home')
-const hero = useGinko('hero')
-const features = useGinko('features')
-const pricing = useGinko('pricing')
-const testimonials = useGinko('testimonials')
+const hero = await useGinko('hero')
+const features = await useGinko('features')
+const pricing = await useGinko('pricing')
+const testimonials = await useGinko('testimonials')
 const cta = computed(() => safeHref(hero.value.data.buttonUrl))
 const quotes = computed(() => testimonials.value.items.slice(0, 3))
 </script>
 
 <template>
   <div>
-    <section class="wrap hero" aria-labelledby="hero-title">
+    <section v-ginko="hero" class="wrap hero" aria-labelledby="hero-title">
       <div class="intro">
-        <h1 id="hero-title" :lang="langOf(hero, 'headline')">{{ hero.data.headline }}</h1>
-        <p class="text" :lang="langOf(hero, 'text')">{{ hero.data.text }}</p>
+        <h1 id="hero-title" :lang="hero.lang.headline">{{ hero.data.headline }}</h1>
+        <p class="text" :lang="hero.lang.text">{{ hero.data.text }}</p>
         <div class="actions">
-          <a v-if="cta" class="button" :href="cta" rel="noopener" :lang="langOf(hero, 'buttonText')">{{ hero.data.buttonText }}</a>
+          <a v-if="cta" class="button" :href="cta" rel="noopener" :lang="hero.lang.buttonText">{{ hero.data.buttonText }}</a>
           <NuxtLink class="button secondary" :to="path('pricing')">{{ t('seePricing') }}</NuxtLink>
         </div>
       </div>
       <Stempeluhr class="clock" />
     </section>
 
-    <section id="funktionen" class="wrap section" aria-labelledby="features-title">
+    <section id="funktionen" v-ginko="features" class="wrap section" aria-labelledby="features-title">
       <div class="section-head">
-        <h2 id="features-title" :lang="langOf(features, 'headline')">{{ features.data.headline || labels.nav.features }}</h2>
+        <h2 id="features-title" :lang="features.lang.headline">{{ features.data.headline || labels.nav.features }}</h2>
       </div>
       <ul class="features" :class="{ four: features.data.items.length % 4 === 0 }">
         <li v-for="item in features.data.items" :key="item._id" class="feature">
-          <h3 :lang="langOf(features, `items.${item._id}.title`)">{{ item.title }}</h3>
-          <p :lang="langOf(features, `items.${item._id}.text`)">{{ item.text }}</p>
+          <h3 :lang="features.lang[`items.${item._id}.title`]">{{ item.title }}</h3>
+          <p :lang="features.lang[`items.${item._id}.text`]">{{ item.text }}</p>
         </li>
       </ul>
     </section>
@@ -48,7 +47,7 @@ const quotes = computed(() => testimonials.value.items.slice(0, 3))
         <NuxtLink :to="path('pricing')">{{ t('allPrices') }}</NuxtLink>
       </div>
       <ul class="plans">
-        <li v-for="plan in pricing.items" :key="plan.id" class="plan">
+        <li v-for="plan in pricing.items" :key="plan.id" v-ginko="plan" class="plan">
           <span class="plan-name">{{ plan.data.name }}</span>
           <span class="plan-price mono">{{ priceText(plan.data.priceEur, language) }}</span>
           <span class="plan-period">{{ t('perMonth') }}</span>
@@ -59,11 +58,11 @@ const quotes = computed(() => testimonials.value.items.slice(0, 3))
     <section v-if="quotes.length" class="wrap section" aria-labelledby="voices-title">
       <div class="section-head"><h2 id="voices-title">{{ t('testimonials') }}</h2></div>
       <ul class="quotes">
-        <li v-for="item in quotes" :key="item.id">
+        <li v-for="item in quotes" :key="item.id" v-ginko="item">
           <figure class="quote">
-            <blockquote :lang="langOf(item, 'quote')">{{ item.data.quote }}</blockquote>
+            <blockquote :lang="item.lang.quote">{{ item.data.quote }}</blockquote>
             <figcaption>
-              <img v-if="safeHref(item.data.logo?.url)" class="logo" :src="safeHref(item.data.logo?.url)" :alt="item.data.logo!.alt" :lang="langOf(item, 'logo.alt')" :width="item.data.logo!.width" :height="item.data.logo!.height" loading="lazy">
+              <img v-if="safeHref(item.data.logo?.url)" class="logo" :src="safeHref(item.data.logo?.url)" :alt="item.data.logo!.alt" :lang="item.lang['logo.alt']" :width="item.data.logo!.width" :height="item.data.logo!.height" loading="lazy">
               <span class="name">{{ item.data.name }}</span>
               <span class="company">{{ item.data.company }}</span>
             </figcaption>

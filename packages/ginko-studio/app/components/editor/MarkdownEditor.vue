@@ -249,16 +249,18 @@ watch(() => props.modelValue, (value) => {
  */
 /** The sticky bar above the text: the toolbar and the open search. Not while it is docked at the bottom of a phone screen. */
 const toolbarEl = () => frameEl.value?.querySelector<HTMLElement>('[data-toolbar-bar]:not([data-docked])')
+/** What the sticky bars cover of the window right now, in px: the Studio's top bar and the toolbar under it; the toolbar docked on a phone. */
+function bars() {
+  const el = frameEl.value
+  const raw = el ? getComputedStyle(el).getPropertyValue('--studio-header-height').trim() : ''
+  const header = (Number.parseFloat(raw) || 0) * (raw.endsWith('rem') ? 16 : 1)
+  return { top: header + (toolbarEl()?.offsetHeight ?? 0), bottom: el?.querySelector<HTMLElement>('[data-docked]')?.offsetHeight ?? 0 }
+}
 const scrollMargin = {
-  get top() {
-    const el = frameEl.value
-    const raw = el ? getComputedStyle(el).getPropertyValue('--studio-header-height').trim() : ''
-    const header = (Number.parseFloat(raw) || 0) * (raw.endsWith('rem') ? 16 : 1)
-    return header + (toolbarEl()?.offsetHeight ?? 0) + 16
-  },
+  get top() { return bars().top + 16 },
   get bottom() {
     const save = typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches ? 72 : 120
-    return Math.max(save, (frameEl.value?.querySelector<HTMLElement>('[data-docked]')?.offsetHeight ?? 0) + 16)
+    return Math.max(save, bars().bottom + 16)
   },
   left: 0,
   right: 0,
@@ -499,6 +501,8 @@ const frame = 'relative rounded-lg border border-input/80 bg-background dark:bor
 .ginko-editor :deep(hr.ProseMirror-selectednode) { border-top-color: var(--ring); }
 /* Pictures in the text keep their shape; the pictures of a block card fill their frame (ComponentView). */
 .ginko-editor :deep(img:not(.ginko-card-img)) { max-width: 100%; height: auto; }
+/* A picture the site takes off small screens (the image menu's "Auf kleinen Bildschirmen ausblenden"): paler, in a dashed line. */
+.ginko-editor :deep(.ginko-image[data-hide='small'] img) { opacity: 0.55; outline: 2px dashed var(--muted-foreground); outline-offset: 2px; }
 /* A selected picture (with a library file the node view's span is selected, else the img itself). */
 .ginko-editor :deep(:is(.ginko-image.ProseMirror-selectednode img, img.ProseMirror-selectednode)) { outline: 2px solid var(--ring); outline-offset: 2px; }
 /* Every cell has room to type in; a table wider than the text scrolls sideways inside it (display: block keeps the

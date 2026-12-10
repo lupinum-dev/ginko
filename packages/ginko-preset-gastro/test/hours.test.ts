@@ -1,117 +1,195 @@
-// The "Heute" board and the hours table decide open or closed from one rule (`hoursOn`); a wrong order tells guests the house is open on a holiday.
+// The "Heute" board and the hours table decide open or closed from one rule (`hoursOn`); a wrong order tells guests the
+// house is open on a holiday. Slice 6: a closure and a season are dated changes of `closed` and `week`, read from the item
+// of the bundle (`data`, `upcoming`, `holding`) through `valuesOn`.
+import { readFileSync } from 'node:fs'
+import { defineSite } from '@lupinum/ginko'
+import { buildBundle, serializeSchema, type Change, type Holding, type Json, type Upcoming } from '@lupinum/ginko/internal'
 import { describe, expect, it } from 'vitest'
-import { austrianHolidays, holidayOn, hoursOn, noticesOn, todayState, upcomingClosures, upcomingPlans, weekOf, type DayHours, type Exception, type HourPlan, type HoursData } from '../src/hours.ts'
+import { hours as hoursBrick } from '../src/index.ts'
+import {
+  austrianHolidays, holidayOn, hoursOn, noticesOn, todayState, upcomingClosures, upcomingWeeks, weekOf,
+  type DayHours, type Exception, type HoursContext, type HoursData, type HoursItem, type WeekHours,
+} from '../src/hours.ts'
 
-const week: DayHours[] = [
-  { day: 'mo', closed: true },
-  { day: 'th', closed: false, from1: '11:30', to1: '14:00', from2: '17:30', to2: '22:00' },
-]
-const holiday: Exception = { _id: 'x1', when: { from: '2026-10-26', to: '2026-10-26' }, reason: 'Nationalfeiertag', closed: true }
-const winter: Exception = { _id: 'x2', when: { from: '2026-12-22', to: '2027-01-06' }, reason: 'Betriebsurlaub', closed: true }
+/** Thursday. The item of each test is made for this day unless it says otherwise. */
+const TODAY = '2026-10-08'
+
+const full: DayHours = { closed: false, from1: '11:30', to1: '14:00', from2: '17:30', to2: '22:00' }
+const weekWith = (overrides: WeekHours = {}): WeekHours =>
+  Object.fromEntries((['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'] as const).map((d) => [d, overrides[d] ?? (d === 'mo' ? { closed: true } : full)]))
+const standard = weekWith({ su: { closed: false, from1: '11:30', to1: '15:00' } })
+const winterWeek = weekWith({ su: { closed: true }, th: { closed: false, from1: '12:00', to1: '15:00' } })
+const normalTimes = [{ from: '11:30', to: '14:00' }, { from: '17:30', to: '22:00' }]
+const winterThursday = [{ from: '12:00', to: '15:00' }]
+
+/** An item as a page gets it: today's values, the changes still ahead and those that hold today. */
+const item = (data: Partial<HoursData> = {}, ahead: { upcoming?: Upcoming[]; holding?: Holding[] } = {}): HoursItem =>
+  ({ data: { week: standard, closed: false, exceptions: [], ...data }, ...ahead })
+const closure = (from: string, until: string, name?: string): Upcoming => ({ from, until, ...(name ? { name } : {}), data: { closed: true } })
+const season = (from: string, until: string | undefined, week: WeekHours, extra: { name?: string; yearly?: true } = {}): Upcoming =>
+  ({ from, ...(until ? { until } : {}), ...extra, data: { week } })
+/** A closure that holds today: today's values hold it, `holding` names it with the normal value. */
+const closedToday = (name?: string, from = TODAY, until = TODAY) => item({ closed: true }, { holding: [{ from, until, ...(name ? { name } : {}), data: { closed: true }, normal: { closed: false } }] })
+const ctx = (hours: HoursItem, over: Partial<HoursContext> = {}): HoursContext => ({ hours, ...over })
+
+const early: Exception = { _id: 'e1', when: { from: '2026-12-24', to: '2026-12-24' }, reason: 'Heiligabend', from1: '11:00', to1: '14:00' }
+const winter = season('2026-11-01', '2027-03-31', winterWeek, { name: 'Winterzeiten', yearly: true })
+
+describe('hoursOn: the order of one day', () => {
+  it.each<[string, HoursItem, string, object]>([
+    // 5. The week.
+    ['the week on a Thursday', item(), TODAY, { closed: false, times: normalTimes, source: 'week' }],
+    ['the weekly rest day', item(), '2026-10-05', { closed: true, source: 'week' }],
+    // 2. A closure: a dated change of `closed`, its name is the reason.
+    ['a closure for today only, with its name', closedToday('Krankheit'), TODAY, { closed: true, times: [], reason: 'Krankheit', source: 'closure' }],
+    ['a closure for today only, without a name', closedToday(), TODAY, { closed: true, source: 'closure' }],
+    // The read at 00:00 in the site's zone: the item of yesterday, read for the new day.
+    ['the day after a today-only closure: open again', closedToday('Krankheit'), '2026-10-09', { closed: false, times: normalTimes, source: 'week' }],
+    ['a closure whose last day is today: closed today', closedToday('Urlaub', '2026-10-06', TODAY), TODAY, { closed: true, reason: 'Urlaub', source: 'closure' }],
+    ['a closure whose last day is today: open tomorrow', closedToday('Urlaub', '2026-10-06', TODAY), '2026-10-09', { closed: false, source: 'week' }],
+    ['a closure that starts tomorrow: open today', item({}, { upcoming: [closure('2026-10-09', '2026-10-10', 'Betriebsurlaub')] }), TODAY, { closed: false, source: 'week' }],
+    ['a closure that starts tomorrow: closed tomorrow', item({}, { upcoming: [closure('2026-10-09', '2026-10-10', 'Betriebsurlaub')] }), '2026-10-09', { closed: true, reason: 'Betriebsurlaub', source: 'closure' }],
+    ['closed as the normal value: closed until switched back', item({ closed: true }), '2027-05-06', { closed: true, source: 'closure' }],
+    // 1. A closure wins over everything of that day.
+    ['a closure wins over other hours, a holiday and a season', item({ exceptions: [{ _id: 'e5', when: { from: '2026-10-26', to: '2026-10-26' }, reason: 'x', from1: '09:00', to1: '10:00' }] }, { upcoming: [closure('2026-10-26', '2026-10-26', 'Hochzeit'), season('2026-10-01', undefined, winterWeek)] }), '2026-10-26', { closed: true, reason: 'Hochzeit', source: 'closure' }],
+    ['a closure over a public holiday', item({}, { upcoming: [closure('2026-12-24', '2026-12-26', 'Weihnachten')] }), '2026-12-25', { closed: true, reason: 'Weihnachten', source: 'closure' }],
+    // 3. Other hours on single days (the list).
+    ['other hours beat a holiday', item({ exceptions: [{ _id: 'e2', when: { from: '2026-12-25', to: '2026-12-25' }, reason: 'Weihnachten', from1: '12:00', to1: '15:00' }] }), '2026-12-25', { closed: false, times: winterThursday, source: 'exception', reason: 'Weihnachten', field: 'exceptions.e2.reason' }],
+    ['other hours inside a season: closes early on 24.12.', item({ exceptions: [early] }, { upcoming: [winter] }), '2026-12-24', { closed: false, times: [{ from: '11:00', to: '14:00' }], source: 'exception', reason: 'Heiligabend' }],
+    ['an item of the list without times does nothing', item({ exceptions: [{ _id: 'e4', when: { from: TODAY, to: TODAY }, reason: 'x' }] }), TODAY, { closed: false, times: normalTimes, source: 'week' }],
+    // 4. A public holiday, by the setting.
+    ['a holiday uses the Sunday row', item(), '2026-10-26', { closed: false, times: [{ from: '11:30', to: '15:00' }], source: 'holiday', holiday: { de: 'Nationalfeiertag', en: 'Austrian National Day' } }],
+    ['a holiday inside a season uses the season\'s Sunday row', item({}, { upcoming: [winter] }), '2026-12-08', { closed: true, source: 'holiday', holiday: { en: 'Immaculate Conception' } }],
+    ['holiday setting closed', item({ holidays: 'closed' }), '2026-10-26', { closed: true, source: 'holiday' }],
+    ['holiday setting normal: the weekday\'s row', item({ holidays: 'normal' }), '2026-10-26', { closed: true, source: 'week' }],
+    ['a holiday beats the season\'s weekday', item({}, { upcoming: [winter] }), '2027-01-06', { closed: true, source: 'holiday', holiday: { en: 'Epiphany' } }],
+    // 5. A season: a dated change of `week`.
+    ['a season gives the week', item({}, { upcoming: [winter] }), '2026-11-05', { closed: false, times: winterThursday, source: 'season' }],
+    ['a season across 31 December, read in January', item({}, { upcoming: [winter] }), '2027-01-14', { closed: false, times: winterThursday, source: 'season' }],
+    ['a yearly season in a later year', item({}, { upcoming: [winter] }), '2028-02-10', { closed: false, times: winterThursday, source: 'season' }],
+    ['a yearly season is off in summer', item({}, { upcoming: [winter] }), '2027-07-08', { closed: false, times: normalTimes, source: 'week' }],
+    ['a yearly season that holds today, read in its next year', item({ week: winterWeek }, { holding: [{ ...winter, from: '2026-10-01', until: '2027-03-31', data: { week: winterWeek }, normal: { week: standard } }] }), '2027-11-04', { closed: false, times: winterThursday, source: 'season' }],
+    ['new hours for good from a day', item({}, { upcoming: [season('2026-11-02', undefined, weekWith({ th: { closed: false, from1: '10:00', to1: '12:00' } }))] }), '2031-03-06', { closed: false, times: [{ from: '10:00', to: '12:00' }], source: 'week' }],
+    // Ruling A-1: new hours for good that have come are the normal week, not a season (a day inside a season reads 'season', rows above).
+    ['the first day of a season the day after another ends (last day)', item({}, { upcoming: [season('2026-11-01', '2026-11-30', winterWeek), season('2026-12-01', '2027-01-31', weekWith({ th: { closed: true } }))] }), '2026-11-26', { closed: false, times: winterThursday, source: 'season' }],
+    ['the first day of a season the day after another ends (first day)', item({}, { upcoming: [season('2026-11-01', '2026-11-30', winterWeek), season('2026-12-01', '2027-01-31', weekWith({ th: { closed: true } }))] }), '2026-12-03', { closed: true, source: 'season' }],
+    ['two seasons overlap: the later start wins', item({}, { upcoming: [winter, season('2026-11-02', '2026-12-15', weekWith({ th: { closed: false, from1: '10:00', to1: '12:00' } }))] }), '2026-11-05', { closed: false, times: [{ from: '10:00', to: '12:00' }], source: 'season' }],
+    // A yearly season of an earlier first year inside a newer one: its time starts later, so it wins on its days (not the
+    // one with the later typed first day).
+    ['an older yearly season inside a newer one: its time starts later and wins', item({}, { upcoming: [season('2027-05-01', '2027-09-30', weekWith({ th: { closed: true } })), season('2027-06-01', '2027-08-31', winterWeek, { yearly: true })] }), '2027-07-01', { closed: false, times: winterThursday, source: 'season' }],
+  ])('%s', (_name, hours, day, expected) => {
+    expect(hoursOn(ctx(hours), day)).toMatchObject(expected)
+  })
+
+  it('a holiday rule carries no reason, only the names in both languages', () => {
+    expect(hoursOn(ctx(item()), '2026-10-26')).not.toHaveProperty('reason')
+  })
+
+  it('weekOf gives seven days from Monday with the season applied', () => {
+    const days = weekOf(ctx(item({}, { upcoming: [winter] })), '2026-11-02')
+    expect(days.map((d) => d.date)).toEqual(['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08'])
+    expect(days[3]).toMatchObject({ weekday: 'th', source: 'season', times: winterThursday })
+    expect(days[6]).toMatchObject({ weekday: 'su', closed: true })
+  })
+
+  // Round Q-1. Wrong behaviour caught: a day before the item's day reads that day's values, so after "Heute geschlossen"
+  // on a Wednesday the lunch week shows Monday and Tuesday closed with the reason.
+  it('the lunch week from Monday after a closure for Wednesday only: Monday and Tuesday keep their hours', () => {
+    const wednesday = '2026-10-07'
+    const hours = item({ week: weekWith({ mo: full }), closed: true }, { holding: [{ from: wednesday, until: wednesday, name: 'Krankheit', data: { closed: true }, normal: { closed: false } }] })
+    const days = weekOf(ctx(hours), '2026-10-05').slice(0, 4)
+    expect(days.map((d) => [d.date, d.closed, d.reason])).toEqual([
+      ['2026-10-05', false, undefined], ['2026-10-06', false, undefined], [wednesday, true, 'Krankheit'], ['2026-10-08', false, undefined],
+    ])
+  })
+
+  // Round Q-1. Wrong behaviour caught: closed today hides yesterday's span past midnight (yesterday read as closed too),
+  // so the page says "closed" at 01:00 while the bar is still open.
+  it('closed today, yesterday open past midnight: yesterday keeps its late span', () => {
+    const late = weekWith({ we: { closed: false, from1: '18:00', to1: '02:00' } })
+    const hours = item({ week: late, closed: true }, { holding: [{ from: TODAY, until: TODAY, data: { closed: true }, normal: { closed: false } }] })
+    expect(hoursOn(ctx(hours), '2026-10-07')).toMatchObject({ closed: false, times: [{ from: '18:00', to: '02:00' }], source: 'week' })
+  })
+})
 
 describe('todayState', () => {
-  it.each([
-    ['a normal Thursday is open with both times', { week, exceptions: [] }, '2026-10-08', { kind: 'open', times: [{ from: '11:30', to: '14:00' }, { from: '17:30', to: '22:00' }] }],
-    ['Monday is the weekly rest day', { week, exceptions: [] }, '2026-10-05', { kind: 'restDay' }],
-    ['the owner closed today, with her note', { week, exceptions: [], closedOn: '2026-10-08', closedNote: 'Hochzeit' }, '2026-10-08', { kind: 'closed', reason: 'Hochzeit', field: 'closedNote' }],
-    ['yesterday’s closing switch no longer counts', { week, exceptions: [], closedOn: '2026-10-07' }, '2026-10-08', { kind: 'open', times: [{ from: '11:30', to: '14:00' }, { from: '17:30', to: '22:00' }] }],
-    ['a closure spanning New Year covers a Thursday inside it', { week, exceptions: [winter] }, '2026-12-31', { kind: 'closed', reason: 'Betriebsurlaub', field: 'exceptions.x2.reason' }],
-  ] as const)('%s', (_name, hours, today, expected) => {
-    expect(todayState({ hours: hours as never }, today)).toEqual(expected)
+  it.each<[string, HoursItem, string, object]>([
+    ['a normal Thursday is open with both times', item(), TODAY, { kind: 'open', times: normalTimes }],
+    ['Monday is the weekly rest day', item(), '2026-10-05', { kind: 'restDay' }],
+    ['closed today, with the reason', closedToday('Hochzeit'), TODAY, { kind: 'closed', reason: 'Hochzeit' }],
+    ['closed today, without a reason', closedToday(), TODAY, { kind: 'closed' }],
+    ['the item of yesterday read today: yesterday\'s closure no longer counts', closedToday('Hochzeit', '2026-10-07', '2026-10-07'), TODAY, { kind: 'open', times: normalTimes }],
+    ['a closure over New Year covers a Thursday inside it', item({}, { upcoming: [closure('2026-12-22', '2027-01-06', 'Betriebsurlaub')] }), '2026-12-31', { kind: 'closed', reason: 'Betriebsurlaub' }],
+    ['other hours of the day, with the reason and its field', item({ exceptions: [early] }), '2026-12-24', { kind: 'open', times: [{ from: '11:00', to: '14:00' }], reason: 'Heiligabend', field: 'exceptions.e1.reason' }],
+    ['a closed holiday reports its names', item({ holidays: 'closed' }), '2026-10-26', { kind: 'holiday', holiday: { de: 'Nationalfeiertag', en: 'Austrian National Day' } }],
+    ['a season', item({}, { upcoming: [winter] }), '2026-11-05', { kind: 'open', times: winterThursday }],
+    // Wrong behaviour caught: a closure's name shown in the main language on an English page loses its language tag.
+    ['closed today, the name in the main language', item({ closed: true }, { holding: [{ from: TODAY, until: TODAY, name: 'Hochzeit', lang: { name: 'de-AT' }, data: { closed: true }, normal: { closed: false } }] }), TODAY, { kind: 'closed', reason: 'Hochzeit', lang: { reason: 'de-AT' } }],
+  ])('%s', (_name, hours, day, expected) => {
+    expect(todayState(ctx(hours), day)).toEqual(expected)
   })
 })
 
 // Wrong behaviour caught: under "Heute geschlossen" the board still said "Heute sind wir ausgebucht." (a notice that ends today).
 describe('noticesOn', () => {
   const notices = (today: string) => [{ id: 'n-today', data: { until: today } }, { id: 'n-later', data: { until: '2026-10-20' } }, { id: 'n-open', data: {} }]
-  it.each<[string, Partial<HoursData>, string, string[]]>([
-    ['the owner closed today: the notice that ends today goes', { closedOn: '2026-10-08' }, '2026-10-08', ['n-later', 'n-open']],
-    ['an open day keeps every notice', {}, '2026-10-08', ['n-today', 'n-later', 'n-open']],
-    ['a closing exception over today counts like the switch', { exceptions: [{ ...holiday, when: { from: '2026-10-07', to: '2026-10-09' } }] }, '2026-10-08', ['n-later', 'n-open']],
-    ['a closure set for another day hides nothing today', { closedOn: '2026-10-09' }, '2026-10-08', ['n-today', 'n-later', 'n-open']],
-    ['a rest day hides nothing', {}, '2026-10-05', ['n-today', 'n-later', 'n-open']],
-  ])('%s', (_name, extra, today, expected) => {
-    const ctx = { hours: { week, exceptions: [], ...extra }, calendar: 'none' as const }
-    expect(noticesOn(notices(today), ctx, today).map((n) => n.id)).toEqual(expected)
+  it.each<[string, HoursItem, string, string[]]>([
+    ['closed today: the notice that ends today goes', closedToday(), TODAY, ['n-later', 'n-open']],
+    ['an open day keeps every notice', item(), TODAY, ['n-today', 'n-later', 'n-open']],
+    ['a closure of several days over today counts the same', closedToday('Urlaub', '2026-10-07', '2026-10-09'), TODAY, ['n-later', 'n-open']],
+    ['a closure on another day hides nothing today', item({}, { upcoming: [closure('2026-10-09', '2026-10-09')] }), TODAY, ['n-today', 'n-later', 'n-open']],
+    ['a rest day hides nothing', item(), '2026-10-05', ['n-today', 'n-later', 'n-open']],
+  ])('%s', (_name, hours, day, expected) => {
+    expect(noticesOn(notices(day), ctx(hours, { calendar: 'none' }), day).map((n) => n.id)).toEqual(expected)
   })
 })
 
 describe('upcomingClosures', () => {
-  it('shows a closure only within the notice days and before it starts', () => {
-    const ctx = (exceptions: Exception[]) => ({ hours: { week, exceptions }, calendar: 'none' as const })
-    expect(upcomingClosures(ctx([winter, holiday]), '2026-10-12', 14).map((e) => e._id)).toEqual(['x1'])
-    expect(upcomingClosures(ctx([holiday]), '2026-10-26', 14)).toEqual([])
-    expect(upcomingClosures(ctx([holiday]), '2026-10-01', 14)).toEqual([])
+  const later = closure('2026-12-22', '2027-01-06', 'Betriebsurlaub')
+  const tomorrow = closure('2026-10-09', '2026-10-09', 'Hochzeit')
+  it.each<[string, HoursItem, string, number, object[]]>([
+    ['a closure within the notice days, with its name and days', item({}, { upcoming: [tomorrow, later] }), TODAY, 14, [{ _id: 'closure-2026-10-09', when: { from: '2026-10-09', to: '2026-10-09' }, closed: true, reason: 'Hochzeit' }]],
+    ['beyond the notice days it is not listed yet', item({}, { upcoming: [later] }), TODAY, 14, []],
+    ['a closure that holds today is today\'s state, not listed', closedToday('Krankheit'), TODAY, 14, []],
+    ['a closure without a name has no reason', item({}, { upcoming: [closure('2026-10-12', '2026-10-13')] }), TODAY, 14, [{ _id: 'closure-2026-10-12', when: { from: '2026-10-12', to: '2026-10-13' }, closed: true }]],
+    ['a yearly closure names its next days', item({}, { upcoming: [{ ...closure('2026-12-24', '2026-12-26', 'Weihnachten'), yearly: true }] }), '2026-12-15', 14, [{ _id: 'closure-2026-12-24', when: { from: '2026-12-24', to: '2026-12-26' }, closed: true, reason: 'Weihnachten', yearly: true }]],
+    ['a change of the week is not a closure', item({}, { upcoming: [winter] }), TODAY, 30, []],
+    ['a name in the main language keeps its tag', item({}, { upcoming: [{ ...tomorrow, lang: { name: 'de-AT' } }] }), TODAY, 14, [{ _id: 'closure-2026-10-09', when: { from: '2026-10-09', to: '2026-10-09' }, closed: true, reason: 'Hochzeit', lang: { reason: 'de-AT' } }]],
+  ])('%s', (_name, hours, day, days, expected) => {
+    expect(upcomingClosures(ctx(hours, { calendar: 'none' }), day, days)).toEqual(expected)
   })
 
-  // Wrong behaviour caught: a closure set for tomorrow ("Geschlossen am") was not announced until it was today.
+  // Wrong behaviour caught: the list of closures names a holiday on the weekly rest day (26 October 2026, a Monday),
+  // which closes nothing a guest could have come on.
+  it('adds holidays on which the house is closed, except on its rest day', () => {
+    expect(upcomingClosures(ctx(item({ holidays: 'closed' }, { upcoming: [later] })), '2026-10-12', 20).map((e) => e._id)).toEqual(['holiday-2026-11-01'])
+  })
+  it('does not list holidays on which the house opens like on Sunday', () => {
+    expect(upcomingClosures(ctx(item()), '2026-10-12', 20)).toEqual([])
+  })
+  // Wrong behaviour caught: the rest-day check reads the normal week instead of the season of that day (Immaculate
+  // Conception, Tuesday 8 December 2026).
   it.each([
-    ['tomorrow is announced, with the note and its field', '2026-10-09', [{ _id: 'closedOn', when: { from: '2026-10-09', to: '2026-10-09' }, reason: 'Hochzeit', closed: true, field: 'closedNote' }]],
-    ['today is not listed: today’s state shows it', '2026-10-08', []],
-    ['beyond the notice days it is not listed yet', '2026-10-30', []],
-  ] as const)('closedOn: %s', (_name, closedOn, expected) => {
-    expect(upcomingClosures({ hours: { week, exceptions: [], closedOn, closedNote: 'Hochzeit' }, calendar: 'none' }, '2026-10-08', 14)).toEqual(expected)
-  })
-
-  it('names the field of an exception’s reason, for its language', () => {
-    expect(upcomingClosures({ hours: { week, exceptions: [holiday] }, calendar: 'none' }, '2026-10-20', 14)).toEqual([{ ...holiday, field: 'exceptions.x1.reason' }])
+    ['the season closes that weekday: the holiday adds nothing', weekWith({ tu: { closed: true } }), standard, []],
+    ['the season opens that weekday although the normal week closes it: the holiday is listed', standard, weekWith({ tu: { closed: true } }), ['holiday-2026-12-08']],
+  ])('%s', (_name, seasonWeek, normalWeek, expected) => {
+    const hours = item({ week: normalWeek, holidays: 'closed' }, { upcoming: [season('2026-11-01', '2027-03-31', seasonWeek, { yearly: true })] })
+    expect(upcomingClosures(ctx(hours), '2026-12-01', 10).map((e) => e._id)).toEqual(expected)
   })
 })
 
-const full = (day: string, t: object = {}): DayHours => ({ day, closed: false, from1: '11:30', to1: '14:00', from2: '17:30', to2: '22:00', ...t })
-const weekWith = (overrides: Record<string, DayHours> = {}): DayHours[] =>
-  ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'].map((d) => overrides[d] ?? (d === 'mo' ? { day: d, closed: true } : full(d)))
-const sunday = { day: 'su', closed: false, from1: '11:30', to1: '15:00' }
-const standard = weekWith({ su: sunday })
-const baseHours = { week: standard, exceptions: [] as Exception[] }
-
-const winterPlan: HourPlan = { _id: 'p1', label: 'Winter', from: '2026-11-01', to: '2027-03-31', yearly: true, week: weekWith({ su: { day: 'su', closed: true }, th: { day: 'th', closed: false, from1: '12:00', to1: '15:00' } }) }
-const fromNovember: HourPlan = { _id: 'p2', label: 'Neu ab Nov', from: '2026-11-02', week: weekWith({ th: { day: 'th', closed: false, from1: '10:00', to1: '12:00' } }) }
-const summer: HourPlan = { _id: 'p3', from: '2026-06-01', to: '2026-08-31', yearly: true, week: standard }
-const early: Exception = { _id: 'e1', when: { from: '2026-12-24', to: '2026-12-24' }, reason: 'Heiligabend', closed: false, from1: '11:00', to1: '14:00' }
-
-const normalTimes = [{ from: '11:30', to: '14:00' }, { from: '17:30', to: '22:00' }]
-const winterThursday = [{ from: '12:00', to: '15:00' }]
-
-describe('hoursOn precedence', () => {
-  it.each([
-    ['standard week', '2026-10-08', {}, [], { closed: false, times: normalTimes, source: 'week' }],
-    ['standard rest day', '2026-10-05', {}, [], { closed: true, source: 'week' }],
-    ['plan beats week', '2026-11-05', {}, [winterPlan], { closed: false, times: winterThursday, source: 'plan' }],
-    ['plan ended: week again', '2027-04-01', {}, [winterPlan], { closed: false, times: normalTimes, source: 'week' }],
-    ['yearly winter plan wraps New Year (January)', '2027-01-14', {}, [winterPlan], { closed: false, times: winterThursday, source: 'plan' }],
-    ['yearly winter plan wraps New Year (December)', '2026-12-17', {}, [winterPlan], { closed: false, times: winterThursday, source: 'plan' }],
-    ['yearly plan repeats in later years', '2028-02-10', {}, [winterPlan], { closed: false, times: winterThursday, source: 'plan' }],
-    ['yearly plan does not apply before its first start', '2026-01-15', {}, [winterPlan], { closed: false, times: normalTimes, source: 'week' }],
-    ['yearly plan is off in summer', '2027-07-08', {}, [winterPlan], { closed: false, times: normalTimes, source: 'week' }],
-    ['two plans overlap: later from wins', '2026-11-05', {}, [winterPlan, fromNovember], { closed: false, times: [{ from: '10:00', to: '12:00' }], source: 'plan' }],
-    ['the order of the plans does not matter', '2026-11-05', {}, [fromNovember, winterPlan], { closed: false, times: [{ from: '10:00', to: '12:00' }], source: 'plan' }],
-    ['open-ended plan runs on', '2031-03-06', {}, [fromNovember], { closed: false, times: [{ from: '10:00', to: '12:00' }], source: 'plan' }],
-    ['open-ended plan has not started', '2026-10-29', {}, [fromNovember], { closed: false, times: normalTimes, source: 'week' }],
-    ['holiday uses Sunday of the standard week', '2026-10-26', {}, [], { closed: false, times: [{ from: '11:30', to: '15:00' }], source: 'holiday', holiday: { de: 'Nationalfeiertag', en: 'Austrian National Day' } }],
-    ['holiday uses the Sunday of the applicable plan (closed)', '2026-12-08', {}, [winterPlan], { closed: true, source: 'holiday', holiday: { en: 'Immaculate Conception' } }],
-    ['holiday setting closed', '2026-10-26', { holidays: 'closed' }, [], { closed: true, source: 'holiday' }],
-    ['holiday setting normal falls through to the Monday rule', '2026-10-26', { holidays: 'normal' }, [], { closed: true, source: 'week' }],
-    ['holiday beats the plan weekday', '2027-01-06', {}, [winterPlan], { closed: true, source: 'holiday', holiday: { en: 'Epiphany' } }],
-    ['exception with times beats holiday', '2026-12-25', { exceptions: [{ _id: 'e2', when: { from: '2026-12-25', to: '2026-12-25' }, reason: 'Weihnachten', closed: false, from1: '12:00', to1: '15:00' }] }, [], { closed: false, times: winterThursday, source: 'exception', reason: 'Weihnachten' }],
-    ['closing exception beats holiday and plan', '2027-01-06', { exceptions: [{ _id: 'e3', when: { from: '2026-12-22', to: '2027-01-10' }, reason: 'Urlaub', closed: true }] }, [winterPlan], { closed: true, source: 'exception', reason: 'Urlaub' }],
-    ['special hours: closes early on 24.12.', '2026-12-24', { exceptions: [early] }, [winterPlan], { closed: false, times: [{ from: '11:00', to: '14:00' }], source: 'exception', reason: 'Heiligabend' }],
-    ['a non-closed exception without times does nothing', '2026-10-08', { exceptions: [{ _id: 'e4', when: { from: '2026-10-08', to: '2026-10-08' }, reason: 'x', closed: false }] }, [], { closed: false, times: normalTimes, source: 'week' }],
-    ['closedOn beats exception, holiday and plan', '2026-10-26', { closedOn: '2026-10-26', closedNote: 'Hochzeit', exceptions: [{ _id: 'e5', when: { from: '2026-10-26', to: '2026-10-26' }, reason: 'x', closed: false, from1: '09:00', to1: '10:00' }] }, [winterPlan], { closed: true, source: 'today', reason: 'Hochzeit' }],
-  ] as const)('%s', (_name, date, extra, plans, expected) => {
-    const rule = hoursOn({ hours: { ...baseHours, ...(extra as object) } as never, plans: plans as never }, date)
-    expect(rule).toMatchObject(expected as object)
-  })
-
-  it('a holiday rule carries no German reason, only the names in both languages', () => {
-    expect(hoursOn({ hours: baseHours }, '2026-10-26')).not.toHaveProperty('reason')
-  })
-
-  it('weekOf returns seven days from Monday with the winter plan applied', () => {
-    const days = weekOf({ hours: baseHours, plans: [winterPlan] }, '2026-11-02')
-    expect(days.map((d) => d.date)).toEqual(['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08'])
-    expect(days[3]).toMatchObject({ weekday: 'th', source: 'plan', times: winterThursday })
-    expect(days[6]).toMatchObject({ weekday: 'su', closed: true })
+describe('upcomingWeeks', () => {
+  // Wrong behaviour caught: the site heads a coming season with its start only, ends it at the start of a later season
+  // (the paper: `ends` is the change's own last day), or lists a season that already holds.
+  it.each<[string, HoursItem, string, number, object[]]>([
+    ['a yearly season across New Year', item({}, { upcoming: [winter] }), '2026-10-15', 120, [{ starts: '2026-11-01', ends: '2027-03-31', name: 'Winterzeiten', yearly: true, week: winterWeek }]],
+    ['new hours for good have no end', item({}, { upcoming: [season('2026-11-01', undefined, winterWeek)] }), '2026-10-15', 120, [{ starts: '2026-11-01', week: winterWeek }]],
+    ['beyond the days it is not listed', item({}, { upcoming: [winter] }), TODAY, 14, []],
+    ['a season that holds is not listed', item({ week: winterWeek }, { holding: [{ ...winter, until: '2027-03-31', data: { week: winterWeek }, normal: { week: standard } }] }), '2026-11-05', 120, []],
+    ['two seasons in the order of their starts; the first keeps its own end', item({}, { upcoming: [season('2026-12-01', '2026-12-31', standard), season('2026-11-01', '2026-12-15', winterWeek)] }), TODAY, 120, [{ starts: '2026-11-01', ends: '2026-12-15', week: winterWeek }, { starts: '2026-12-01', ends: '2026-12-31', week: standard }]],
+    ['a closure is not a week', item({}, { upcoming: [closure('2026-10-12', '2026-10-13')] }), TODAY, 120, []],
+  ])('%s', (_name, hours, day, days, expected) => {
+    expect(upcomingWeeks(hours, day, days)).toEqual(expected)
   })
 })
 
@@ -127,64 +205,47 @@ describe('austrianHolidays', () => {
   })
 })
 
-describe('todayState with special hours, plans and holidays', () => {
-  it('shows the special times of a non-closed exception', () => {
-    expect(todayState({ hours: { ...baseHours, exceptions: [early] } }, '2026-12-24')).toEqual({ kind: 'open', times: [{ from: '11:00', to: '14:00' }], reason: 'Heiligabend', field: 'exceptions.e1.reason' })
-  })
-  it('a closed holiday reports its names', () => {
-    expect(todayState({ hours: { ...baseHours, holidays: 'closed' } }, '2026-10-26')).toEqual({ kind: 'holiday', holiday: { de: 'Nationalfeiertag', en: 'Austrian National Day' } })
-  })
-  it('uses plans when given', () => {
-    expect(todayState({ hours: baseHours, plans: [winterPlan] }, '2026-11-05')).toEqual({ kind: 'open', times: [{ from: '12:00', to: '15:00' }] })
-  })
-})
+// Number 2 of the paper: the demo's hours did not change. The fixture was written before slice 6 from the old `hoursOn` on
+// the demo's content (the hours with three exceptions and the yearly winter plan), one run per stretch of equal days,
+// 2026 to 2028. Here the same content as dated changes (the paper's table): the winter plan is a yearly change of `week`,
+// the two closing exceptions are changes of `closed` with their reasons as names, Heiligabend stays in the list. Read
+// from 1 January 2026, so that no day of the table lies before the day of the bundle. Differences: 0.
+describe('number 2: the demo\'s hours, 2026 to 2028', () => {
+  const runs = JSON.parse(readFileSync(new URL('./fixtures/demo-hours-2026-2028.json', import.meta.url), 'utf8')) as { from: string; until: string; closed: boolean; times: string; reason?: string }[]
+  const days = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'] as const
+  const row = (closed: boolean, ...times: string[]) => ({ closed, ...(times[0] ? { from1: times[0], to1: times[1] } : {}), ...(times[2] ? { from2: times[2], to2: times[3] } : {}) })
+  const demoWeek = Object.fromEntries(days.map((d) => [d, d === 'mo' ? row(true) : d === 'sa' ? row(false, '11:30', '22:00') : d === 'su' ? row(false, '11:30', '15:00') : row(false, '11:30', '14:00', '17:30', '22:00')]))
+  const winterDemo = Object.fromEntries(days.map((d) => [d, d === 'mo' || d === 'su' ? row(true) : d === 'sa' ? row(false, '11:30', '22:00') : row(false, '17:00', '21:30')]))
+  const stored: Record<string, Json> = {
+    week: demoWeek, closed: false, holidayNoticeDays: 14, holidays: 'sunday',
+    exceptions: [{ _id: 'exHeilAb01', when: { from: '2026-12-24', to: '2026-12-24' }, reason: { de: 'Heiligabend' }, from1: '11:00', to1: '14:00' }],
+  }
+  const changes: Change[] = [
+    { from: '2026-11-01', until: '2027-03-31', yearly: true, name: 'Winterzeiten', set: { week: winterDemo } },
+    { from: '2026-10-26', until: '2026-10-26', name: 'Nationalfeiertag', set: { closed: true } },
+    { from: '2026-12-27', until: '2027-01-06', name: 'Betriebsurlaub Winter', set: { closed: true } },
+  ]
 
-describe('upcomingClosures with holidays', () => {
-  // Wrong behaviour caught: the list of closures names a holiday on the weekly rest day (26 October 2026, a Monday),
-  // which closes nothing a guest could have come on.
-  it('adds holidays on which the house is closed, except on its rest day', () => {
-    const ctx = { hours: { ...baseHours, holidays: 'closed' as const } }
-    expect(upcomingClosures({ ...ctx, hours: { ...ctx.hours, exceptions: [winter] } }, '2026-10-12', 20).map((e) => e._id)).toEqual(['holiday-2026-11-01'])
-  })
-  it('does not list holidays on which the house opens like on Sunday', () => {
-    expect(upcomingClosures({ hours: baseHours }, '2026-10-12', 20)).toEqual([])
-  })
-  // Wrong behaviour caught: the rest-day check reads the standard week instead of the plan running on that date
-  // (Immaculate Conception, Tuesday 8 December 2026).
-  it.each([
-    ['the running plan closes that weekday: the holiday adds nothing', weekWith({ tu: { day: 'tu', closed: true } }), standard, []],
-    ['the running plan opens that weekday although the standard week closes it: the holiday is listed', standard, weekWith({ tu: { day: 'tu', closed: true } }), ['holiday-2026-12-08']],
-  ])('%s', (_name, planWeek, standardWeek, expected) => {
-    const plan: HourPlan = { _id: 'p4', from: '2026-11-01', to: '2027-03-31', yearly: true, week: planWeek }
-    const hours = { week: standardWeek, exceptions: [] as Exception[], holidays: 'closed' as const }
-    expect(upcomingClosures({ hours, plans: [plan] }, '2026-12-01', 10).map((e) => e._id)).toEqual(expected)
-  })
-})
-
-describe('upcomingPlans', () => {
-  it('finds the next start of a yearly plan and ignores plans already running', () => {
-    expect(upcomingPlans([winterPlan, summer], '2026-10-08', 60).map((p) => [p.plan._id, p.starts])).toEqual([['p1', '2026-11-01']])
-  })
-  // Wrong behaviour caught: the site heads a coming season with its start only, or ends a yearly season in the wrong year.
-  it.each([
-    ['yearly winter wraps into the next year', winterPlan, '2026-10-15', { starts: '2026-11-01', ends: '2027-03-31' }],
-    ['yearly winter, a later year', winterPlan, '2027-10-15', { starts: '2027-11-01', ends: '2028-03-31' }],
-    ['yearly summer ends in the same year', summer, '2027-05-01', { starts: '2027-06-01', ends: '2027-08-31' }],
-    ['one-off plan ends on its last day', { ...summer, yearly: false, from: '2026-11-01', to: '2026-12-15' }, '2026-10-15', { starts: '2026-11-01', ends: '2026-12-15' }],
-    ['new hours from a date have no end', { ...summer, yearly: false, from: '2026-11-01', to: undefined }, '2026-10-15', { starts: '2026-11-01', ends: undefined }],
-  ])('%s', (_, plan, today, expected) => {
-    const [found] = upcomingPlans([plan], today, 120)
-    expect({ starts: found?.starts, ends: found?.ends }).toEqual(expected)
-  })
-  // Wrong behaviour caught: the table shows a season to its nominal end although planOn gives the tail to a later plan
-  // (or cuts a newer plan because an older yearly one recurs inside it), so the table and the hours disagree.
-  const late = (_id: string, from: string, to: string): HourPlan => ({ ...summer, _id, from, to, yearly: false })
-  it.each([
-    ['no overlap', [summer], [['2027-06-01', '2027-08-31']]],
-    ['a later plan takes the tail', [summer, late('a', '2027-08-15', '2027-09-15')], [['2027-06-01', '2027-08-14'], ['2027-08-15', '2027-09-15']]],
-    ['a plan nested inside leaves the end alone', [summer, late('a', '2027-08-10', '2027-08-12')], [['2027-06-01', '2027-08-31'], ['2027-08-10', '2027-08-12']]],
-    ['the newer plan keeps its end though an older yearly plan recurs inside it', [summer, late('a', '2027-06-15', '2027-07-31')], [['2027-06-01', '2027-08-31'], ['2027-06-15', '2027-07-31']]],
-  ])('range: %s', (_, plans, expected) => {
-    expect(upcomingPlans(plans, '2027-05-01', 120).map((p) => [p.starts, p.ends])).toEqual(expected)
+  it('the new hoursOn on the converted content gives the same table', () => {
+    const site = defineSite({
+      name: 'Linde', url: 'https://linde.example', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', country: 'AT',
+      week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: { home: '/' }, bricks: { hours: hoursBrick() },
+    })
+    const today = '2026-01-01'
+    const bundle = buildBundle({ schema: serializeSchema(site), requestedLocale: 'de', files: () => undefined, schemaRev: 1, contentRev: 1, generatedAt: `${today}T10:00:00Z`, today, entries: { hours: [{ id: 'hours', data: stored, changes }] } })
+    const hours = bundle.bricks.hours as unknown as HoursItem
+    const differences: string[] = []
+    let checked = 0
+    for (const run of runs) {
+      for (let day = run.from; day <= run.until; day = new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)) {
+        const rule = hoursOn({ hours }, day)
+        const got = { closed: rule.closed, times: rule.times.map((s) => `${s.from}-${s.to}`).join(','), ...(rule.reason ? { reason: rule.reason } : {}) }
+        const want = { closed: run.closed, times: run.times, ...(run.reason ? { reason: run.reason } : {}) }
+        if (JSON.stringify(got) !== JSON.stringify(want)) differences.push(`${day} ${JSON.stringify(got)} ≠ ${JSON.stringify(want)}`)
+        checked++
+      }
+    }
+    expect(checked).toBe(1096)
+    expect(differences).toEqual([])
   })
 })

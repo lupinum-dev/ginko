@@ -7,13 +7,15 @@ import { appSchema, componentsForMarkdown } from './app-schema.ts'
 import { fileLinkIssues } from './external-links.ts'
 import { checkI18nOptions } from './i18n.ts'
 import { listsNuxtSeo, nuxtSeoDependencies, runsNuxtSeo } from './nuxt-seo.ts'
-import { unservedPaths } from './pages.ts'
+import { pagePaths, toConfigPath, toNuxtPath, unservedPaths } from './pages.ts'
+import { checkSiteUrl } from '../authoring/site-url.ts'
 import { platformBuildCheck } from './platform-check.ts'
 import { platformFileRoutes } from './platform-files.ts'
-import { prerenderRoutes } from './prerender.ts'
+import { feedRoutes, prerenderRoutes } from './prerender.ts'
 import { ginkoRouteRules, ginkoVercelConfig } from './route-rules.ts'
 import { rebuildOnContentChange, restartOnConfigChange } from './watch.ts'
 import { checkSite, siteForContent, coreMessage, entryRedirects, fileMarkdownRef, redirectProblems, serializeSchema, withMarkdownRefs, type Bundle, type Locale, type MarkdownTree, type Schema, type SiteInput } from '../core/index.ts'
+import { statusRules } from '../patterns/rules.ts'
 
 // Runtime files are .ts in the workspace and .mjs in the published build (dist/nuxt/runtime), so the extension follows this file's own.
 const runtimeExt = import.meta.url.endsWith('.mjs') ? 'mjs' : 'ts'
@@ -34,7 +36,7 @@ declare module '@nuxt/schema' {
  *   import ginko from './ginko.config.ts'
  *   export default defineNuxtConfig({ modules: ['@lupinum/ginko/nuxt'], ginko })
  *
- * The platform origin: `NUXT_PUBLIC_GINKO_PLATFORM`, else `platform` of the site, else in dev http://localhost:3100.
+ * The platform origin: `NUXT_PUBLIC_GINKO_PLATFORM`, else `studio.url` of the site, else in dev http://localhost:3100.
  */
 export default defineNuxtModule<SiteInput>({
   meta: { name: '@lupinum/ginko', configKey: 'ginko', compatibility: { nuxt: '^4.6.0 || ^5.0.0-0' } },
@@ -45,7 +47,7 @@ export default defineNuxtModule<SiteInput>({
     const site: SiteInput = siteForContent(options, process.env.GINKO_CONTENT)
     // The serialized schema is the site's own contract: checked at build (the same check as `ginko check`), used at runtime for defaults.
     const schema = serializeSchema(site)
-    const problems = checkSite(site, schema)
+    const problems = checkSite(site, statusRules, schema)
     if (problems.length) throw new Error(`[ginko] ginko.config.ts is invalid:\n- ${problems.join('\n- ')}`)
     // Dev: a saved ginko.config.ts restarts the dev server when it passes the checks above, and reports its error when it
     // does not (watch.ts). Texts in i18n/*.json reload by themselves (ginko-i18n).
@@ -83,7 +85,7 @@ export default defineNuxtModule<SiteInput>({
       // The language tag per locale (`languages`, else the code): numbers, money and dates of facts.
       languages: Object.fromEntries(schema.locales.map((code) => [code, site.languages?.[code] ?? code])),
       timeZone: schema.timeZone,
-      // ISO country code or ''; the hours rules of the basics take it as `country`, JSON-LD as `addressCountry`.
+      // ISO country code or ''; the hours rules of the patterns take it as `country`, JSON-LD as `addressCountry`.
       country: site.country ?? '',
       // The resolved holiday calendar (`schema.holidays`) or '': `custom` means the site passes its own `calendar`.
       holidays: schema.holidays ?? '',
@@ -91,6 +93,7 @@ export default defineNuxtModule<SiteInput>({
       agents: site.agents ?? {},
       sources,
       noindex: false,
+      feeds: Object.fromEntries(Object.entries(site.feeds ?? {}).map(([brick, feed]) => [brick, feed.paths])),
     } })
     // Languages come from ginko.config: ginko-i18n owns URLs, hreflang, canonical and the site's own texts
     // (i18n/<code>.json). The other `i18n` options in nuxt.config pass through; the ones Ginko sets fail.
@@ -103,7 +106,7 @@ export default defineNuxtModule<SiteInput>({
     // The server routes (sitemap hreflang, redirects, Markdown) read the config ginko-i18n resolved, with
     // its strategy, exclude and userLocale, so they never disagree with the module's own routes.
     addServerTemplate({ filename: '#ginko/locales', getContents: () => `export { config as default } from '#ginko-i18n/config.mjs'` })
-    // Redirect rules of the site config (patterns); entries add theirs from `redirectFrom` in the middleware.
+    // Redirect rules of the site config (patterns); file entries add theirs from `$redirectFrom` (bundle `oldUrls`) in the middleware.
     const redirects = site.redirects ?? []
     const redirectIssues = redirectProblems(redirects)
     if (redirectIssues.length) {
@@ -175,16 +178,27 @@ export default defineNuxtModule<SiteInput>({
       filename: 'types/ginko.d.ts',
       getContents: () => [
         `declare module ${JSON.stringify(composables)} { interface GinkoRegister { site: typeof import(${JSON.stringify(resolve(nuxt.options.rootDir, 'ginko.config'))}).default } }`,
+        // `v-ginko` in templates (runtime/mark.ts, registered by runtime/plugin.ts).
+        `declare module 'vue' { interface GlobalDirectives { vGinko: ReturnType<typeof import(${JSON.stringify(resolve(`./runtime/mark.${runtimeExt}`))}).ginkoMark> } }`,
         'export {}',
       ].join('\n'),
     })
 
     addServerHandler({ middleware: true, handler: resolve(`./runtime/server/headers.${runtimeExt}`) })
+    // RSS feeds (`feeds` of the site config): one handler for every feed address in every language.
+    const feeds = feedRoutes(site)
+    addServerTemplate({ filename: '#ginko/feeds', getContents: () => `export default ${JSON.stringify(feeds)}` })
+    for (const path of Object.keys(feeds)) addServerHandler({ route: path, handler: resolve(`./runtime/server/feed.${runtimeExt}`) })
     // Preview hosts are not indexable for the Nuxt SEO modules either; a no-op without nuxt-site-config.
     const siteConfigPlugin = resolve(`./runtime/server/site-config.${runtimeExt}`)
     addNitroPlugin({ nitro2: siteConfigPlugin, nitro3: siteConfigPlugin })
     // Decided when every module is installed, also those another module brings (nuxt-ai-ready brings @nuxtjs/sitemap).
     nuxt.hook('modules:done', () => {
+      // A preload link for the Latin file of each web font in the page's head; a no-op on a page without one. Added here,
+      // so it runs after @nuxt/fonts' plugin: that one puts the @font-face rules into the head in its own render:html
+      // hook, and a hook that runs before it finds no font.
+      const fontPreload = resolve(`./runtime/server/font-preload.${runtimeExt}`)
+      addNitroPlugin({ nitro2: fontPreload, nitro3: fontPreload })
       // robots.txt: the site's own public/robots.txt or @nuxtjs/robots wins. Preview hosts get Disallow (robots.ts) and X-Robots-Tag (headers.ts).
       if (!existsSync(join(nuxt.options.rootDir, 'public', 'robots.txt')) && !runsNuxtSeo('@nuxtjs/robots', nuxt)) addServerHandler({ route: '/robots.txt', handler: resolve(`./runtime/server/robots.${runtimeExt}`) })
       // With @nuxtjs/sitemap, that module owns /sitemap.xml and reads Ginko's URLs from /__ginko/sitemap.json (a source, see nuxt-seo.ts).
@@ -207,8 +221,24 @@ export default defineNuxtModule<SiteInput>({
     }
     // The search index: the build-time one of the file bricks, or one built at runtime when the site has platform bricks.
     addServerHandler({ route: '/__ginko/search/:file', handler: resolve(`./runtime/server/search.${runtimeExt}`) })
+    // Each Vue page's address per language from ginko.config.ts (pages.ts), set as `definePageMeta({ i18n: { paths } })`
+    // would. Before ginko-i18n localizes the pages (`pages:resolved`).
+    nuxt.hook('pages:extend', (pages) => {
+      for (const page of pages) {
+        if (page.meta?.i18n !== undefined) continue
+        const file = toConfigPath(page.path)
+        const paths = pagePaths(schema, file)
+        if (!paths || Object.values(paths).every((path) => path === file)) continue
+        page.meta = { ...page.meta, i18n: { paths: Object.fromEntries(Object.entries(paths).map(([locale, path]) => [locale, toNuxtPath(path)])) } }
+      }
+    })
+    // Sites made from a template before this module did the above have their own copy, whose words this module ignores.
+    if (nuxt.options.dev && existsSync(join(nuxt.options.rootDir, 'modules/page-paths')))
+      console.warn('[ginko] modules/page-paths/ is no longer needed: @lupinum/ginko gives each page its address per language. Fix: delete the folder, and give a nested page with its own word per language a line in `pages` of ginko.config.ts.')
     // ginko-i18n (installed above) localizes the pages first, so every locale's path is in the list here.
     nuxt.hook('pages:resolved', (pages) => { for (const warning of unservedPaths(schema, pages)) console.warn(`[ginko] ${warning}`) })
+    // A Vercel build with the example address stops; any other build warns (site-url.ts).
+    nuxt.hook('build:before', () => checkSiteUrl(schema.url))
     addPlugin(resolve(`./runtime/plugin.${runtimeExt}`))
     addPlugin({ src: resolve(`./runtime/today.client.${runtimeExt}`), mode: 'client' })
     // The preview shows drafts from the platform; a site whose bricks all come from files has nothing to preview.
@@ -236,12 +266,13 @@ export default defineNuxtModule<SiteInput>({
       })
       addServerHandler({ route: '/__ginko/platform/:locale/:rev/md/**', handler: resolve(`./runtime/server/platform-md.${runtimeExt}`) })
     }
-    for (const name of ['useGinko', 'useGinkoEntry', 'useGinkoQuery', 'useGinkoNeighbors', 'useGinkoNav', 'useGinkoBreadcrumbs', 'useGinkoToday', 'useGinkoWeek', 'useGinkoLocale', 'useGinkoSeo', 'useGinkoPath', 'useGinkoLang', 'useGinkoSite', 'useGinkoFact']) addImports({ name, from: composables })
-    for (const name of ['GinkoItem', 'GinkoPageKey', 'GinkoLocale', 'GinkoSeoInput']) addImports({ name, from: composables, type: true })
+    for (const name of ['useGinko', 'useGinkoEntry', 'useGinkoQuery', 'useGinkoNeighbors', 'useGinkoNav', 'useGinkoBreadcrumbs', 'useGinkoToday', 'useGinkoWeek', 'useGinkoLocale', 'useGinkoSeo', 'useGinkoPath', 'useGinkoFeedPath', 'useGinkoSite', 'useGinkoFact']) addImports({ name, from: composables })
+    for (const name of ['GinkoItem', 'GinkoPageKey', 'GinkoFeedKey', 'GinkoLocale', 'GinkoSeoInput']) addImports({ name, from: composables, type: true })
     addComponent({ name: 'GinkoMarkdown', export: 'GinkoMarkdown', filePath: resolve(`./runtime/GinkoMarkdown.${runtimeExt}`) })
     addComponent({ name: 'GinkoImage', export: 'GinkoImage', filePath: resolve(`./runtime/GinkoImage.${runtimeExt}`) })
     addComponent({ name: 'GinkoFact', export: 'GinkoFact', filePath: resolve(`./runtime/GinkoFact.${runtimeExt}`) })
     for (const name of ['useGinkoMarkdown', 'fetchGinkoMarkdown']) addImports({ name, from: resolve(`./runtime/markdown.${runtimeExt}`) })
+    addImports({ name: 'telHref', from: '@lupinum/ginko' })
     // Server routes of the site (a feed, a calendar) read entries with the same visibility rule as the pages.
     addServerImports([{ name: 'getGinkoItems', from: resolve(`./runtime/server/items.${runtimeExt}`) }, { name: 'GinkoServerItem', from: resolve(`./runtime/server/items.${runtimeExt}`), type: true }])
   },
@@ -284,10 +315,11 @@ async function useFiles(schema: Schema, site: SiteInput, nuxt: Nuxt) {
   const fileOptions = { keepSource: false }
   await nuxt.callHook('ginko:files', fileOptions)
   const build = async () => {
-    const result = await content.buildFileBundles({ contentDir, publicDir, schema, drafts: nuxt.options.dev, imageDir })
+    const result = await content.buildFileBundles({ contentDir, publicDir, rootDir: nuxt.options.rootDir, schema, drafts: nuxt.options.dev, imageDir })
     const report = result.errors.map((e) => `- ${content.errorLine(e)}`).join('\n')
     if (result.errors.length && !nuxt.options.dev) throw new Error(`[ginko] Errors in content/:\n${report}`)
     if (result.errors.length) console.error(`[ginko] Errors in content/ (these files are missing from the site):\n${report}`)
+    if (result.warnings.length) console.warn(`[ginko] Warnings in content/:\n${result.warnings.map((w) => `- ${content.errorLine(w)}`).join('\n')}`)
     // Link check (CONTENT.md): errors fail the build, warnings are printed. External links (opt-in) ask other servers,
     // so only on build / generate, never in dev.
     const links = await fileLinkIssues({ bundles: Object.values(result.bundles) as Bundle[], schema, site, publicDir, root: nuxt.options.rootDir, log: console.log, external: !nuxt.options.dev })
@@ -297,9 +329,8 @@ async function useFiles(schema: Schema, site: SiteInput, nuxt: Nuxt) {
     images = result.images
     writeImages(result.imageFiles)
     trees = new Map()
-    // What is served to everyone: no expired entries, no repo paths (kept only for the docs layer's "Edit this page" link).
-    const now = new Date()
-    bundles = Object.fromEntries(Object.entries(result.bundles).map(([locale, bundle]) => [locale, withMarkdownRefs(content.publicBundle(bundle!, schema, now, fileOptions), schema, trees, (brick, id, field) => fileMarkdownRef(locale, brick, id, field))]))
+    // What is served to everyone: no repo paths (kept only for the docs layer's "Edit this page" link).
+    bundles = Object.fromEntries(Object.entries(result.bundles).map(([locale, bundle]) => [locale, withMarkdownRefs(content.publicBundle(bundle!, fileOptions), schema, trees, (brick, id, field) => fileMarkdownRef(locale, brick, id, field))]))
     searches = Object.fromEntries(await Promise.all(Object.entries(bundles).map(async ([locale, bundle]) => [locale, await content.searchIndex(bundle!, trees, schema)])))
   }
   await build()
@@ -324,7 +355,7 @@ async function useFiles(schema: Schema, site: SiteInput, nuxt: Nuxt) {
       ...nuxt.options.nitro.prerender,
       crawlLinks: true,
       failOnError: true,
-      routes: [...(nuxt.options.nitro.prerender?.routes ?? []), ...prerenderRoutes(schema, bundles, trees.keys(), served)],
+      routes: [...(nuxt.options.nitro.prerender?.routes ?? []), ...prerenderRoutes(schema, bundles, trees.keys(), served, Object.keys(feedRoutes(site)))],
     }
   })
   addServerTemplate({ filename: '#ginko/files', getContents: () => `export default ${JSON.stringify(bundles)}` })

@@ -5,7 +5,7 @@ import { bannerInitScript, bannerKey } from '../lib/docsInit'
 
 const props = defineProps<{ id: string, href?: string }>()
 const { t } = useI18n()
-const { text, href: siteHref } = useDocsSite()
+const { text, href: siteHref } = await useDocsSite()
 useHead({ script: [{ key: 'docs-banner-init', innerHTML: bannerInitScript(props.id), tagPriority: 'critical' }] })
 const dismissed = ref(false)
 onMounted(() => {

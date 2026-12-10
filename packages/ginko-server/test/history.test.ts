@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { historyText, type HistoryMsg } from '../convex/lib/history'
-import { errorOf, firstPage, opId, setup } from './setup'
+import { approveSeen, errorOf, firstPage, kitchen, opId, setRoles, setup } from './setup'
 
 type Backend = Awaited<ReturnType<typeof setup>>
 type Diff = { field: string; label: string; kind: string; before: Json; after: Json; locales?: { locale: string; before: Json; after: Json }[]; rows?: { id: string; change: string; fields?: string[] }[] }
@@ -38,20 +38,15 @@ describe('changes.get diff', () => {
     }])
   })
 
-  it('a list shows added, removed and changed rows by _id', async () => {
+  it('a rows field shows its changed rows by row key', async () => {
     const s = await setup()
-    const entry = s.entries.lunch!
-    const days = ((await s.t.run((ctx) => ctx.db.get(entry)))!.data as { days: Record<string, Json>[] }).days
-    const next = days.filter((d) => d._id !== 'ldfr000000').map((d) => (d._id === 'ldmo000000' ? { ...d, price: { amount: 1200 } } : d))
-    next.push({ _id: 'ldnew00000', day: 'fr', dish: { de: 'Fisch' }, price: { amount: 1000 }, allergens: [] })
+    const entry = s.entries['week-2026-10-12']!
+    const days = ((await s.t.run((ctx) => ctx.db.get(entry)))!.data as { days: Record<string, Record<string, Json>> }).days
+    const next = { ...days, mo: { ...days.mo!, price: { amount: 1200 } } }
     const diff = await diffOf(s, await save(s, entry, { days: next }))
     expect(diff).toHaveLength(1)
-    expect(diff[0]).toMatchObject({ field: 'days', kind: 'list' })
-    expect(diff[0]!.rows).toEqual([
-      { id: 'ldmo000000', change: 'changed', fields: ['price'], before: days[0], after: next[0] },
-      { id: 'ldnew00000', change: 'added', before: null, after: next.at(-1) },
-      { id: 'ldfr000000', change: 'removed', before: days.find((d) => d._id === 'ldfr000000'), after: null },
-    ])
+    expect(diff[0]!.field).toBe('days')
+    expect(diff[0]!.rows).toEqual([{ id: 'mo', change: 'changed', fields: ['price'], before: days.mo, after: next.mo }])
   })
 
   it('a change of another site does not exist', async () => {
@@ -66,7 +61,7 @@ describe('changes.list filters', () => {
     const s = await setup()
     const saibling = await save(s, s.entries['menu-saibling']!, { price: { amount: 1450 } })
     const frittaten = await save(s, s.entries['menu-frittaten']!, { price: { amount: 900 } })
-    await save(s, s.entries.lunch!, { note: { de: 'Heute Suppe' } })
+    await save(s, s.entries['week-2026-10-12']!, { note: { de: 'Heute Suppe' } })
     const ids = async (extra: { entry?: string; brick?: string }) =>
       ((await s.as.owner.query(api.changes.list, { site: 'restaurant', paginationOpts: firstPage, ...extra })).page as { _id: string }[]).map((c) => c._id)
     expect(await ids({})).toHaveLength(3)
@@ -147,6 +142,96 @@ async function threeSaves(s: Backend) {
 
 const versionAt = (s: Backend, entry: Id<'entries'>, change: string) =>
   s.as.owner.query(api.entries.versionAt, { site: 'restaurant', entry, change }) as Promise<{ data: Record<string, Json>; fields: string[]; at: number }>
+
+describe('changes.recent (Today, "Seit gestern")', () => {
+  // Wrong behaviour caught: the group shows the reader's own presses or saves into a draft (nothing changed on the
+  // website), or it takes the newest rows first and filters after, so a few draft saves hide yesterday's changes; or a
+  // request of the reader that got a yes counts as their own press and goes missing.
+  // Review R5: a row is the reader's own when the last press of a person on it was theirs: the yes when there is one,
+  // else the change itself, unless their agent key made it. So the owner's yes to the cook's change is her press (left
+  // out for her), and a change her agent key made without a yes is not (shown to her).
+  it('keeps the website changes of others and own requests with a yes, filtered before the limit', async () => {
+    const s = await setup()
+    const saibling = s.entries['menu-saibling']!
+    const frittaten = s.entries['menu-frittaten']!
+    const since = Date.now() - 1
+    await save(s, frittaten, { price: { amount: 950 } })
+    await setRoles(s, { kitchen: { alone: ['menu.edit', 'menu.add', 'menu.remove'], withYes: ['menu.price'] } })
+    const asked = await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry: saibling, baseRev: 1, fields: { price: { amount: 1450 } } }) as { proposal: Id<'proposals'> }
+    await approveSeen(s, asked.proposal)
+    await setRoles(s, { kitchen: kitchen.alone })
+    await s.as.cook.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), task: 'menu.price', entry: frittaten, baseRev: 2, fields: { price: { amount: 990 } } })
+    const draft = await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'menu', data: { category: 'starters', name: { de: 'Entwurf' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } })
+    for (const amount of [910, 920, 930]) await save(s, draft.entry, { price: { amount } })
+    await s.t.run(async (ctx) => {
+      const site = (await ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'restaurant')).unique())!
+      await ctx.db.insert('changes', { site: site._id, entry: saibling, brick: 'menu', actor: 'u-wirtin', via: 'agent', opId: opId(), kind: 'save', sentence: 'save', contentRev: site.contentRev, at: Date.now() + 1 })
+    })
+    const recent = async (person: 'owner' | 'cook', limit: number) =>
+      ((await s.as[person].query(api.changes.recent, { site: 'restaurant', since, limit, notMine: true })).rows as { actor: string; entry?: string; approvedBy?: string }[])
+        .map((c) => `${c.actor}:${c.entry === saibling ? 'saibling' : c.entry === frittaten ? 'frittaten' : c.entry}${c.approvedBy ? `:yes ${c.approvedBy}` : ''}`)
+    expect(await recent('cook', 3)).toEqual(['u-wirtin:saibling', 'u-koch:saibling:yes u-wirtin', 'u-wirtin:frittaten'])
+    expect(await recent('owner', 5)).toEqual(['u-wirtin:saibling', 'u-koch:frittaten'])
+  })
+
+  // Lead ruling on D161: a new order (`reorder`) and a navigation write (`place`) change what the website shows. Wrong
+  // behaviour caught: a reorder of an online entry is left out, or either kind counts while the entry is a draft.
+  it.each<[string, 'live' | 'draft', boolean]>([
+    ['reorder', 'live', true],
+    ['reorder', 'draft', false],
+    ['place', 'live', true],
+    ['place', 'draft', false],
+  ])('a %s row of a %s entry shows: %s', async (kind, state, shown) => {
+    const s = await setup()
+    const since = Date.now() - 1
+    const entry = state === 'live'
+      ? s.entries['menu-saibling']!
+      : (await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'menu', data: { category: 'starters', name: { de: 'Entwurf' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } })).entry
+    await s.t.run(async (ctx) => {
+      const site = (await ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'restaurant')).unique())!
+      await ctx.db.insert('changes', { site: site._id, entry, brick: 'menu', actor: 'u-koch', opId: opId(), kind, sentence: kind, contentRev: site.contentRev, at: Date.now() })
+    })
+    const { rows, more } = await s.as.owner.query(api.changes.recent, { site: 'restaurant', since, limit: 5, notMine: true })
+    expect([rows.some((r) => r.kind === kind), more]).toEqual([shown, false])
+  })
+
+  // Review R7. Wrong behaviour caught: `limit: NaN` passes the cap (Math.min with NaN is NaN), and every row since comes back.
+  it('a limit that is no number is capped like any other', async () => {
+    const s = await setup()
+    const since = Date.now() - 1
+    await s.t.run(async (ctx) => {
+      const site = (await ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'restaurant')).unique())!
+      for (let i = 0; i < 25; i++) await ctx.db.insert('changes', { site: site._id, entry: s.entries['menu-saibling']!, brick: 'menu', actor: 'u-koch', opId: opId(), kind: 'reorder', sentence: 'reorder', contentRev: site.contentRev, at: Date.now() + i })
+    })
+    expect((await s.as.owner.query(api.changes.recent, { site: 'restaurant', since, limit: Number.NaN, notMine: true })).rows).toHaveLength(20)
+  })
+
+  // Review R6. Wrong behaviour caught: an online entry that was removed and then deleted for good reads as a draft, so
+  // its removal (which took it off the website) drops out of "Seit gestern" while its publish row still shows.
+  it('the removal of an online entry stays after the entry is deleted for good', async () => {
+    const s = await setup()
+    const since = Date.now() - 1
+    const entry = (await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'menu', data: { category: 'starters', name: { de: 'Neu' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' }, publish: {} })).entry
+    const { lifeRev } = (await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry, lifeRev: 1 })) as { lifeRev: number }
+    await s.as.owner.mutation(api.entries.purge, { site: 'restaurant', opId: opId(), entry, lifeRev })
+    const { rows } = await s.as.cook.query(api.changes.recent, { site: 'restaurant', since, limit: 5, notMine: true })
+    expect(rows.filter((r) => r.entry === entry).map((r) => r.kind)).toEqual(['remove', 'create'])
+  })
+
+  // Review R3. Wrong behaviour caught: many saves of a long text today fill the page's byte budget before yesterday is
+  // reached, and Today says "nothing happened since yesterday" though the page never looked there.
+  it('a page cut by its byte budget before `since` says there is more', async () => {
+    const s = await setup()
+    const since = Date.now() - 1
+    const draft = (await s.as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'menu', data: { category: 'starters', name: { de: 'Entwurf' }, price: { amount: 900 }, allergens: ['A'], veg: 'none' } })).entry
+    await s.t.run(async (ctx) => {
+      const site = (await ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', 'restaurant')).unique())!
+      // Three saves into the draft of 900 kB each: 2.7 MB, over the page's 2 MiB.
+      for (let i = 0; i < 3; i++) await ctx.db.insert('changes', { site: site._id, entry: draft, brick: 'menu', actor: 'u-koch', opId: opId(), kind: 'save', sentence: 'save', after: { name: { de: 'x'.repeat(900_000) } }, contentRev: site.contentRev, at: Date.now() + i + 1 })
+    })
+    expect(await s.as.owner.query(api.changes.recent, { site: 'restaurant', since, limit: 5, notMine: true })).toEqual({ rows: [], more: true })
+  })
+})
 
 describe('entries.versionAt', () => {
   it('after three saves of different fields it returns the right mix for each change', async () => {
@@ -230,11 +315,7 @@ describe('entries.revert', () => {
   it('staff on a task that needs approval propose the revert and write nothing', async () => {
     vi.stubEnv('GINKO_MAIL', 'outbox')
     const s = await setup()
-    await s.t.run(async (ctx) => {
-      const schema = (await ctx.db.get(s.site))!.schema as Schema
-      for (const task of schema.bricks.menu!.tasks ?? []) (task as { needsApproval?: boolean }).needsApproval = true
-      await ctx.db.patch(s.site, { schema })
-    })
+    await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
     const entry = s.entries['menu-saibling']!
     const c1 = await save(s, entry, { price: { amount: 1450 } })
     await save(s, entry, { price: { amount: 1500 } })
@@ -281,9 +362,9 @@ describe('history messages', () => {
   // Beilagensalat.“ geändert"), while the Studio names the same entry by its week.
   it('a planned week is named by its week, as the Studio names it', async () => {
     const s = await setup()
-    const entry = s.entries['plan-kw42']!
-    const days = ((await s.t.run((ctx) => ctx.db.get(entry)))!.data as { days: Record<string, Json>[] }).days
-    const change = await save(s, entry, { days: days.map((d, i) => (i === 0 ? { ...d, price: { amount: 1190 } } : d)) })
+    const entry = s.entries['week-2026-10-12']!
+    const days = ((await s.t.run((ctx) => ctx.db.get(entry)))!.data as { days: Record<string, Record<string, Json>> }).days
+    const change = await save(s, entry, { days: { ...days, mo: { ...days.mo!, price: { amount: 1190 } } } })
     expect((await changeRows(s)).find((r) => r._id === change)).toMatchObject({ sentence: 'Tage von „Woche ab 12.10.2026“ geändert' })
   })
 

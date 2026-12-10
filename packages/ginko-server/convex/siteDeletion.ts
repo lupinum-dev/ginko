@@ -34,12 +34,15 @@ export const purge = internalMutation({
     await sweep(BATCH, (n) => ctx.db.query('revBumps').withIndex('by_site', (q) => q.eq('site', id)).take(n))
     await sweep(BATCH, (n) => ctx.db.query('uploadTickets').withIndex('by_site', (q) => q.eq('site', id)).take(n))
     await sweep(BATCH, (n) => ctx.db.query('pendingChanges').withIndex('by_site', (q) => q.eq('site', id)).take(n))
+    // A dated change's job finds its row gone, or the site being deleted, and does nothing.
+    await sweep(BATCH, (n) => ctx.db.query('datedChanges').withIndex('by_site_brick', (q) => q.eq('site', id)).take(n))
     await sweep(BATCH, (n) => ctx.db.query('slugs').withIndex('by_key', (q) => q.eq('site', id)).take(n))
     // A part of an entry's trees holds up to about 900 KB.
     await sweep(TREE_BATCH, (n) => ctx.db.query('entryTrees').withIndex('by_site', (q) => q.eq('site', id)).take(n))
     await sweep(HEAVY_BATCH, (n) => ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', id)).take(n))
     await sweep(HEAVY_BATCH, (n) => ctx.db.query('changes').withIndex('by_site_at', (q) => q.eq('site', id)).take(n))
     await sweep(HEAVY_BATCH, (n) => ctx.db.query('proposals').withIndex('by_site', (q) => q.eq('site', id)).take(n))
+    // Retired groups (D155) until the contract step: a site deleted before `2026-11-29-no-groups` ran may still have some.
     await sweep(BATCH, (n) => ctx.db.query('releases').withIndex('by_site_status', (q) => q.eq('site', id)).take(n))
     await sweep(BATCH, (n) => ctx.db.query('ops').withIndex('by_site_actor_op', (q) => q.eq('site', id)).take(n))
     await sweep(BATCH, (n) => ctx.db.query('migrationsApplied').withIndex('by_site_id', (q) => q.eq('site', id)).take(n))

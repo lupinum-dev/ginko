@@ -29,3 +29,12 @@ export function enrichNav(tree: NavNode[], fieldsOf: (id: string) => DocFields |
   }
   return tree.map((n, i) => enrich(n, groups[i]!.tab, groups[i]!.section))
 }
+
+/**
+ * The page a click in the side navigation (DocsSidebar) leads to when it is on a section tab; undefined for any other
+ * click. The phone menus that hold the navigation stay open on that page: the reader goes on to pick a page there.
+ */
+export function clickedTabPage(event: MouseEvent): string | undefined {
+  const tab = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('.docs-tabs a, .docs-tabs-menu a') : null
+  return tab?.pathname
+}

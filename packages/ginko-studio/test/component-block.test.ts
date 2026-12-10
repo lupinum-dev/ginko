@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-// Component blocks in the Markdown editor: which ones are drawn live, the settings popover, and the required props after an insert.
+// Component blocks in the Markdown editor: which ones are drawn live, the settings panel, and the required props after an insert.
 import { components } from '@lupinum/ginko-components/registry'
-import { f } from '@lupinum/ginko'
+import { f } from '@lupinum/ginko/internal'
 import { defineComponents, type ComponentRegistry } from '@lupinum/ginko/internal'
 import { componentMode, GINKO_ASSETS, type GinkoAssets } from '@lupinum/ginko-editor'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -133,7 +133,7 @@ describe('live or card', () => {
   })
 })
 
-describe('settings popover', () => {
+describe('settings panel', () => {
   test('a change of a choice prop is written to the block and saved; an untouched block stays as written', async () => {
     const source = '- a\n- b\n\n::callout{type="info" title="A"}\nText\n::\n\n**fett**   text\n'
     const wrapper = await mounted(source)
@@ -232,6 +232,10 @@ describe('required props after an insert', () => {
     const wrapper = await mounted('', testRegistry)
     await insert(wrapper, 'component:link-box')
     await until(() => dialog() !== null)
+    // The panel carries the block's name (once) and its description.
+    expect(document.getElementById(dialog()!.getAttribute('aria-labelledby')!)!.textContent).toBe('Linkbox')
+    expect(document.getElementById(dialog()!.getAttribute('aria-describedby')!)!.textContent).toBe('Ein Kasten mit einem Link.')
+    expect(dialog()!.querySelectorAll('h2')).toHaveLength(1)
     const text = dialog()!.textContent!
     expect(text).toContain('Pflichtangaben')
     expect(dialog()!.querySelector('[data-prop="href"]')).not.toBeNull()
@@ -279,6 +283,15 @@ describe('containers', () => {
     expect(added).toEqual({ tag: child, props: {}, content })
     await until(() => dialog() !== null)
     expect(dialog()!.querySelector(`section [data-prop="${prop}"]`)).not.toBeNull()
+  })
+
+  // Wrong behaviour caught: a picture alone in a column was laid out as a gallery tile, a quarter of the column wide.
+  test.each([
+    ['a gallery that names its photos is a photo grid', ':::gallery\n::photo{src="/a.png"}\n::\n:::\n', 'gallery', true],
+    ['a column that holds one figure is not', '::::layout\n:::column\n::figure{src="/a.png" alt="A"}\n::\n:::\n::::\n', 'column', false],
+  ])('%s', async (_name, source, tag, grid) => {
+    const wrapper = await mounted(source, withGallery)
+    expect(wrapper.get(`[data-component="${tag}"] > .ginko-block-frame > .ginko-block-card > .ginko-block-content`).classes('ginko-photo-grid')).toBe(grid)
   })
 })
 

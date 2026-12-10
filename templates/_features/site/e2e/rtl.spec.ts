@@ -50,8 +50,12 @@ test.describe('right to left', () => {
     expect(loaded, 'faces of Noto Sans Arabic loaded for Arabic text').toBeGreaterThan(0)
     const card = await page.locator('meta[property="og:image"]').getAttribute('content')
     expect(card, 'og:image').toBeTruthy()
+    // Ginko's rule (useGinkoSeo in composables.ts): a card with a photo is a JPEG, one of text and colour a PNG. The page
+    // names the type it chose in og:image:type, and the card must be served as that type.
+    const type = await page.locator('meta[property="og:image:type"]').getAttribute('content')
+    expect(type, 'og:image:type').toMatch(/^image\/(png|jpeg)$/)
     const response = await request.get(new URL(card!).pathname + new URL(card!).search)
     expect(response.status(), 'share card').toBe(200)
-    expect(response.headers()['content-type']).toContain('image/png')
+    expect(response.headers()['content-type'], 'the card is served as the type the page names').toBe(type)
   })
 })

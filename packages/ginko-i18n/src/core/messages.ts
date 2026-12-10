@@ -46,30 +46,51 @@ function show(value: unknown): string {
   return value == null ? '' : String(value)
 }
 
+/** A value that ends in one full stop: a short form ("6. Jan.", "usw."), not an ellipsis ("..."). */
+const endsInStop = (text: string) => /(?<!\.)\.$/.test(text)
+
+/**
+ * The message's parts with the values put in. A value that ends in a full stop ("6. Jan.") directly before a full stop
+ * of the template gives one stop, not two, when that stop ends the message or a space follows it; `{a}.{b}` stays.
+ */
 export function formatParts(message: CompiledMessage, params: Params, language: string, options: FormatterOptions = {}): Part[] {
   if (typeof message === 'string') return [message]
   const format = createFormatters(language, options)
   const out: Part[] = []
+  // The last part was a value that ends in a stop; `lastStop` is a template stop alone after one, dropped if nothing follows.
+  let afterStop = false
+  let lastStop: Part[] | undefined
+  const value = (into: Part[], text: string) => {
+    lastStop = undefined
+    into.push(text)
+    afterStop = endsInStop(text)
+  }
+  const literal = (into: Part[], text: string) => {
+    lastStop = undefined
+    if (afterStop && text === '.') lastStop = into
+    into.push(afterStop && text[0] === '.' && /\s/.test(text[1] ?? '') ? text.slice(1) : text)
+    afterStop = false
+  }
   const walk = (nodes: Node[], pound: number | undefined, into: Part[]) => {
     for (const node of nodes) {
       if (typeof node === 'string') {
-        into.push(node)
+        literal(into, node)
         continue
       }
       switch (node[0]) {
         case 'a':
-          into.push(show(params[node[1]]))
+          value(into, show(params[node[1]]))
           break
         case 'n': {
-          const value = Number(params[node[1]])
-          into.push(Number.isFinite(value) ? format.number(value, node[2]) : show(params[node[1]]))
+          const number = Number(params[node[1]])
+          value(into, Number.isFinite(number) ? format.number(number, node[2]) : show(params[node[1]]))
           break
         }
         case 'd':
-          into.push(formatDate(format, params[node[1]], node[2]))
+          value(into, formatDate(format, params[node[1]], node[2]))
           break
         case '#':
-          into.push(pound === undefined ? '#' : format.number(pound))
+          value(into, pound === undefined ? '#' : format.number(pound))
           break
         case 'p': {
           const [, name, offset, cases, ordinal] = node
@@ -92,14 +113,19 @@ export function formatParts(message: CompiledMessage, params: Params, language: 
         }
         case 't': {
           const children: Part[] = []
+          afterStop = false
           walk(node[2], pound, children)
           into.push({ tag: node[1], children })
+          // The rule does not cross a tag: a slot may draw something else than the value inside it.
+          afterStop = false
+          if (lastStop === into) lastStop = undefined
           break
         }
       }
     }
   }
   walk(message, undefined, out)
+  lastStop?.pop()
   return out
 }
 

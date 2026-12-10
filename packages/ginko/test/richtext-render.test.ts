@@ -160,4 +160,47 @@ describe('GinkoMarkdown (plain Vue)', () => {
     expect(html).toContain('<img src="/a.jpg" alt="A" width="1600" height="900" style="aspect-ratio: 16 / 9; object-fit: cover; object-position: 25% 60%;">')
     expect(html).toContain('<img src="/b.jpg" alt="B" style="aspect-ratio: 1 / 1; object-fit: contain;">')
   })
+
+  // Wrong behaviour caught: "hide on small screens" from the image menu is refused when the text is saved, reaches the
+  // page without the mark the site's styles hide by, leaves an empty line where a picture stood alone, or takes the
+  // words beside a picture off the page with it.
+  test('a picture hidden on small screens carries the mark, and so does a paragraph that holds nothing else', async () => {
+    const { value, problems } = await parseMarkdown('![A](/a.jpg){hide="small"}\n\nText ![B](/b.jpg){hide="small"}\n\n![C](/c.jpg){hide="large"}\n')
+    expect(problems).toEqual(['Die Eigenschaft „hide“ ist nicht erlaubt.'])
+    const html = await render(value)
+    expect(html).toContain('<p data-hide="small"><img src="/a.jpg" alt="A" data-hide="small"></p>')
+    expect(html).toContain('<p>Text <img src="/b.jpg" alt="B" data-hide="small"></p>')
+    expect(html).toContain('<p><img src="/c.jpg" alt="C"></p>')
+  })
+})
+
+describe('GinkoMarkdown footnotes', () => {
+  const text = 'Eins[^1].\n\n[^1]: Siehe *dies*.\n'
+  const renderIn = async (value: MarkdownTree, locale?: string, mainLocale?: string) => {
+    const wrapper = mount(defineComponent({ render: () => h(Suspense, null, { default: () => h(GinkoMarkdown, { value, locale, mainLocale }) }) }))
+    await flushPromises()
+    return wrapper.html()
+  }
+
+  // Wrong behaviour caught: every site shows the plugin's English heading "Footnotes" above its notes.
+  test.each([
+    ['de', 'de', 'Fußnoten'],
+    ['es', 'de', 'Notas'],
+    ['fr', 'en', 'Notes'],
+    ['it', 'fr', 'Notes'],
+    ['it', 'it', 'Footnotes'],
+  ])('the notes heading in %s (main language %s) is "%s"', async (locale, main, heading) => {
+    const { value } = await parseMarkdown(text)
+    expect(await renderIn(value, locale, main)).toContain(`<h2 id="footnotes">${heading}</h2>`)
+  })
+
+  // Wrong behaviour caught: a tree stored before notes were parsed (the note as one string) breaks or loses its note.
+  test('a tree stored with the note as one string shows it as text, as before; a parsed note shows its Markdown', async () => {
+    const { value } = await parseMarkdown(text)
+    const old = structuredClone(value)
+    const list = (old.nodes.at(-1) as unknown[]).find((n) => Array.isArray(n) && n[0] === 'ol') as unknown[]
+    ;(list[2] as unknown[]).splice(2, (list[2] as unknown[]).length - 4, 'Siehe *dies*.')
+    expect(await renderIn(old, 'de', 'de')).toContain('Siehe *dies*.')
+    expect(await renderIn(value, 'de', 'de')).toContain('Siehe <em>dies</em>.')
+  })
 })

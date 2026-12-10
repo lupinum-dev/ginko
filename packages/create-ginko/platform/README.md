@@ -33,7 +33,7 @@ yarn and bun are not tested.
 - `vercel.json`: Vercel builds the project with `npm run build` (`ginko-platform build`). A production build deploys
   the backend first, then starts its data migrations, then builds the Studio.
 - `ginko-platform.json`: written by `ginko-platform setup`: the production deployment and the Studio address. It
-  holds no secret. `ginko-platform import --prod` imports into this deployment.
+  holds no secret.
 
 ## Put it online
 
@@ -76,21 +76,20 @@ A Ginko website that keeps its content in files (`content/`) can move it into a 
 the live website keeps showing its files until the content is on the platform:
 
 1. In the Studio, create the site with "New site". Its Team page shows the values that connect the website to it
-   (`GINKO_PLATFORM`, `GINKO_KEY`).
-2. In the website folder, save the content: `npx ginko files-export`. It writes the folder
-   `ginko-export-<site>-files`.
-3. On a new branch, for example `move-to-platform`, remove `source: 'files'` from every brick in `ginko.config.ts`.
+   (`GINKO_PLATFORM`, `GINKO_KEY`). Also make a key with the purpose “Publish, back up and write content” there:
+   the push in step 3 needs it.
+2. On a new branch, for example `move-to-platform`, remove `source: 'files'` from every brick in `ginko.config.ts`.
    Commit, push the branch (not `main`), and release it by hand:
    `GINKO_BRANCH=move-to-platform GINKO_COMMIT=$(git rev-parse HEAD) npx ginko release`, with `GINKO_PLATFORM` and
-   `GINKO_KEY` set. The release sends the schema; the import does not.
-4. In this folder: `npx ginko-platform import <path to the export folder> --site <identifier> --prod`. Without
-   `--prod`, it imports into the local backend of `npm run dev` (create the site there first, too).
-5. Merge the branch into `main`. Its release and deploy now find the content on the platform.
+   `GINKO_KEY` set. The release sends the schema and makes each single from its defaults.
+3. In the website folder, with `GINKO_KEY` set to the key that writes content: `npx ginko push --all` lists what it
+   would send, `npx ginko push --all --yes` sends the entries and the images they use.
+4. Merge the branch into `main`. Its release and deploy now find the content on the platform.
 
 Why a branch: `ginko release` releases only the newest commit of `GINKO_BRANCH` (default `main`), and the website
-deploys from `main`. So the schema reaches the platform while the live website still reads its files. Between steps 3
-and 5, a release from `main` fails (it would remove the moved bricks from the platform, which a release refuses), so
-keep that time short. The import takes only a site without content.
+deploys from `main`. So the schema reaches the platform while the live website still reads its files. Between steps 2
+and 4, a release from `main` fails (it would remove the moved bricks from the platform, which a release refuses), so
+keep that time short.
 
 Updates: raise the three `@lupinum/*` versions in `package.json` (always the same version), then run
 `vercel deploy --prod`, or push when the Vercel project is connected to Git. The build deploys the backend and then

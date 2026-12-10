@@ -16,7 +16,7 @@ const locale = useGinkoLocale()
 <template>
   <component :is="Own" v-if="Own" v-bind="$props" />
   <ul v-else class="grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-    <li v-for="(person, i) in items" :id="person.id.split('/').pop()" :key="person.id" class="flex flex-col gap-4 break-inside-avoid">
+    <li v-for="(person, i) in items" :id="person.id.split('/').pop()" :key="person.id" v-ginko="person" class="flex flex-col gap-4 break-inside-avoid">
       <GinkoImage
         v-if="person.data.photo"
         :eager="eager && i === 0"

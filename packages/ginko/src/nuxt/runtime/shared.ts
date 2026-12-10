@@ -18,6 +18,8 @@ export interface GinkoPublicConfig {
   /** True keeps every host of this deployment out of search, its own address included: a demo, or a site served on a
    *  preview address before its domain switch. Set per deployment with NUXT_PUBLIC_GINKO_NOINDEX=true. */
   noindex: boolean
+  /** The RSS feed addresses by collection and language (`feeds` of the site config, resolved), for `useGinkoFeedPath`. */
+  feeds: Record<string, Partial<Record<Locale, string>>>
 }
 
 /**
@@ -30,12 +32,4 @@ export function agentRequest(path: string): { page: string; asMarkdown: boolean 
   if (/^\/(__ginko|_nuxt|_ginko)(\/|$)/.test(path)) return undefined
   const page = markdownRequestPath(path)
   return page === undefined ? { page: path, asMarkdown: false } : { page, asMarkdown: true }
-}
-
-/**
- * The items of a routed brick, each with `url`: its address in `locale`. An entry without a page there (listed under
- * `untranslated: 'fallback'`) links to its page in the main language `main`.
- */
-export function withUrl<T extends { urls?: Partial<Record<string, string>> }>(items: T[], locale: Locale, main: Locale): (T & { url?: string })[] {
-  return items.map((item) => ({ ...item, url: item.urls?.[locale] ?? item.urls?.[main] }))
 }

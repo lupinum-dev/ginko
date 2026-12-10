@@ -3,7 +3,7 @@ import { companyName, telHref } from '../utils/site'
 const { t } = useI18n()
 
 const path = useGinkoPath()
-const company = useGinko('company')
+const company = await useGinko('company')
 const links = computed((): { key: GinkoPageKey; label: string }[] => [
   { key: 'products', label: t('nav.products') },
   { key: 'careers', label: t('nav.careers') },
@@ -17,7 +17,7 @@ const links = computed((): { key: GinkoPageKey; label: string }[] => [
 <template>
   <footer class="footer">
     <div class="wrap grid">
-      <div>
+      <div v-ginko="company">
         <p class="name">{{ companyName }}</p>
         <address>
           {{ company.data.street }}<br>{{ company.data.city }}<br>

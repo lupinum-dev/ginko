@@ -35,8 +35,8 @@ describe('platformFileRoutes', () => {
     const result = await platformFileRoutes({ platform: 'https://platform.test/', site: 'demo', locales: ['en', 'de'], siteToken: 'token-value' })
     expect(result).toEqual({ routes: [address(original), address(small)] })
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-      'https://platform.test/bundle/demo?format=3&locale=en&files=stable',
-      'https://platform.test/bundle/demo?format=3&locale=de&files=stable',
+      'https://platform.test/bundle/demo?format=4&locale=en&files=stable',
+      'https://platform.test/bundle/demo?format=4&locale=de&files=stable',
     ])
     expect(fetch.mock.calls[0]![1]!.headers).toEqual({ accept: 'application/json', 'x-ginko-site-token': 'token-value' })
   })

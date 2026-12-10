@@ -22,6 +22,7 @@ const columns = computed(() => (props.plans.length >= 4 ? 'md:grid-cols-2 lg:gri
     <li
       v-for="plan in plans"
       :key="plan.id"
+      v-ginko="plan.id"
       :data-plan="plan.id"
       class="flex flex-col gap-6 rounded-block border p-6 md:row-span-4 md:grid md:grid-rows-subgrid lg:p-8"
       :class="plan.recommended && 'border-primary'"

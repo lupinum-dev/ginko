@@ -5,11 +5,11 @@ import { ArrowRight } from '@lucide/vue'
 // the river photo, "Get involved" and "Donate", and the next date (content/events/) under them. Then the current
 // projects, the latest news, a quote, the partners and one closing band that invites to a cleanup. Donations go through the Donate
 // page (a link to a donation service, no payment form on this site). A section whose list is empty is left out.
-const home = useGinko('home')
-const quotes = useGinko('quotes')
-const logos = useGinko('logos')
-const posts = useBlogPosts()
-const projects = useProjectCards()
+const home = await useGinko('home')
+const quotes = await useGinko('quotes')
+const logos = await useGinko('logos')
+const posts = await useBlogPosts()
+const projects = await useProjectCards()
 const path = useGinkoPath()
 const { t } = useI18n()
 const links = useSiteLinks(() => [{ entry: 'pages/get-involved' }, { entry: 'pages/donate' }])
@@ -17,12 +17,13 @@ const link = (key: string) => links.value.find((l) => l.key === key)
 const latest = computed(() => posts.value.slice(0, 3))
 const quote = computed(() => quotes.value.items[0])
 // The tab and search result say what the group does and where; the share card keeps the mission as its title.
-usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.data.lead, image: home.value.data.image }))
+await usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.data.lead, image: home.value.data.image }))
 </script>
 
 <template>
   <div>
     <BlockHero
+      v-ginko="home"
       :title="home.data.title"
       :lead="home.data.lead"
       :image="home.data.image"
@@ -47,7 +48,7 @@ usePageSeo(() => ({ home: true, title: t('home.title'), description: home.value.
     </BlockSection>
 
     <BlockSection v-if="quote" :title="t('home.voices')">
-      <BlockQuote :text="quote.data.text" :name="quote.data.name" :role="quote.data.role" />
+      <BlockQuote v-ginko="quote" :text="quote.data.text" :name="quote.data.name" :role="quote.data.role" />
     </BlockSection>
 
     <BlockSection v-if="logos.items.length" :title="t('home.partners')">

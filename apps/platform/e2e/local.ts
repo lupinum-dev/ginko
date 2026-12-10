@@ -1,6 +1,7 @@
 // Helpers for the platform e2e tests (UI.md 9). They talk to the LOCAL Convex backend only: the
 // deployment in packages/ginko-server/.env.local must be the anonymous local one, or every helper refuses.
 import { execFileSync } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { deflateSync, crc32 } from 'node:zlib'
 import { expect, type Page } from '@playwright/test'
@@ -34,10 +35,90 @@ export function resetAll(): Record<string, string> {
   return Object.fromEntries(json.links.map((l) => [l.email, l.link]))
 }
 
-/** Resets the content only; members stay signed in and keep their rights. `many` adds copies (seed-local `--many`). */
-export function resetContent(many?: { brick: string; count: number }) {
+/** The price of a dish as it is online now (the stored entry, in cents), read from the local backend. */
+export function onlinePrice(dish: string): number | undefined {
+  return storedDish(dish)?.price?.amount
+}
+
+/** A dish's stored values in the local backend: what a change for certain days never writes. */
+export function storedDish(dish: string): { name?: { de?: string }; price?: { amount: number }; onMenu?: boolean; soldOut?: boolean } | undefined {
   assertLocal()
-  script('seed-local.ts', '--content', ...(many ? ['--many', `${many.brick}=${many.count}`] : []))
+  const rows = execFileSync('npx', ['convex', 'data', 'entries', '--limit', '500', '--format', 'jsonLines'], { cwd: serverDir, encoding: 'utf8' })
+  const entries = rows.trim().split('\n').map((l) => JSON.parse(l) as { brick: string; deletedAt?: number; data: { name?: { de?: string }; price?: { amount: number }; onMenu?: boolean; soldOut?: boolean } })
+  return entries.find((e) => e.brick === 'menu' && !e.deletedAt && e.data.name?.de === dish)?.data
+}
+
+/** The rows of a dish's changes with days in the local backend (waiting, holding and stopped ones). */
+export function datedRowsOf(dish: string): unknown[] {
+  assertLocal()
+  const read = (table: string) => execFileSync('npx', ['convex', 'data', table, '--limit', '500', '--format', 'jsonLines'], { cwd: serverDir, encoding: 'utf8' })
+    .trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>)
+  const entry = read('entries').find((e) => e.brick === 'menu' && !e.deletedAt && (e.data as { name?: { de?: string } }).name?.de === dish)
+  return entry ? read('datedChanges').filter((r) => r.entry === entry._id) : []
+}
+
+/**
+ * A dish as the website gets it now: the German bundle item from the local backend, with a change that holds for a time
+ * laid over its stored values (slice 3). `onlinePrice` reads the stored entry, which such a change never writes.
+ */
+export function shownDish(dish: string): { data: { price?: { amount: number }; onMenu?: boolean; soldOut?: boolean }; holding?: { from: string; until: string; data: Record<string, unknown> }[] } | undefined {
+  assertLocal()
+  const out = execFileSync('npx', ['convex', 'run', 'bundle:build', JSON.stringify({ slug: 'restaurant', locale: 'de' })], { cwd: serverDir, encoding: 'utf8' })
+  const bundle = JSON.parse(out.slice(out.indexOf('{'))) as { bricks: Record<string, { items?: { data: { name?: string; price?: { amount: number }; onMenu?: boolean } }[] }> }
+  return bundle.bricks.menu?.items?.find((item) => item.data.name === dish) as ReturnType<typeof shownDish>
+}
+
+/**
+ * Resets the content only; members stay signed in and keep their rights. `many` adds copies (seed-local `--many`):
+ * of the brick's first corpus entry, or of the corpus entry `from` with its dated changes.
+ */
+export function resetContent(many?: { brick: string; count: number; from?: string }) {
+  assertLocal()
+  script('seed-local.ts', '--content', ...(many ? ['--many', `${many.brick}=${many.count}${many.from ? `@${many.from}` : ''}`] : []))
+}
+
+/** The stored row of a dish in the local backend, by its German name. */
+function dishRow(dish: string): { _id: string; name?: string } {
+  assertLocal()
+  const rows = execFileSync('npx', ['convex', 'data', 'entries', '--limit', '500', '--format', 'jsonLines'], { cwd: serverDir, encoding: 'utf8' })
+  const found = rows.trim().split('\n').map((l) => JSON.parse(l) as { _id: string; brick: string; name?: string; deletedAt?: number; data: { name?: { de?: string } } })
+    .find((e) => e.brick === 'menu' && !e.deletedAt && e.data.name?.de === dish)
+  if (!found) throw new Error(`No dish "${dish}" in the local backend`)
+  return found
+}
+
+/** The stored id of a dish (Studio addresses use it). */
+export const dishId = (dish: string): string => dishRow(dish)._id
+
+/** The id of a dish at the assistant door and in a bundle (D163): `menu/<name>`, the stored id while it has no name. */
+export function dishBundleId(dish: string): string {
+  const row = dishRow(dish)
+  return row.name === undefined ? row._id : `menu/${row.name}`
+}
+
+/** An agent key of a member of the restaurant (local backend only); the token is what an assistant sends. */
+export function agentKeyFor(email: string): string {
+  assertLocal()
+  const token = `ginko_agent_${randomBytes(16).toString('hex')}`
+  const hash = createHash('sha256').update(token).digest('hex')
+  const out = execFileSync('npx', ['convex', 'run', 'agent:devKey', JSON.stringify({ site: 'restaurant', email, hash })], { cwd: serverDir, encoding: 'utf8', env: { ...process.env, CONVEX_AGENT_MODE: 'anonymous' } })
+  if (!out.includes('"ok": true') && !/ok:\s*true/.test(out)) throw new Error(`devKey for ${email} failed: ${out}`)
+  return token
+}
+
+/** One MCP `tools/call` as the key's person (agent door, POST /mcp); returns the tool's text parts. */
+export async function agentCall(token: string, tool: string, args: Record<string, unknown>): Promise<{ isError: boolean; text: string[] }> {
+  assertLocal()
+  const site = /^CONVEX_SITE_URL=(.+)$/m.exec(readFileSync(`${serverDir}.env.local`, 'utf8'))?.[1]?.trim()
+  if (!site) throw new Error('CONVEX_SITE_URL is missing in packages/ginko-server/.env.local')
+  const res = await fetch(`${site}/mcp`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }),
+  })
+  const body = await res.json() as { result?: { isError?: boolean; content: { text: string }[] }; error?: { message: string } }
+  if (!body.result) throw new Error(`MCP ${tool}: ${body.error?.message ?? res.status}`)
+  return { isError: !!body.result.isError, text: body.result.content.map((c) => c.text) }
 }
 
 /** The newest sign-in code mailed to `email` (local outbox, GINKO_MAIL=outbox). */
@@ -64,6 +145,13 @@ export async function openQuick(page: Page) {
   await page.goto('/s/restaurant', { waitUntil: 'networkidle' })
   await page.getByRole('heading', { level: 2 }).first().waitFor()
 }
+
+/**
+ * A task button of a card on Today (the cards of "Schnell ändern"): a due row of "Wartet auf dich" repeats the card's
+ * first task with the same label, so a page-wide match would find two. By the cards, not the group's name, so it works
+ * in every language of the Studio.
+ */
+export const todayTask = (page: Page, name: string) => page.locator('section[data-card]').getByRole('button', { name, exact: true })
 
 /** A small valid PNG; `shade` makes its bytes (and so its hash) differ from other photos. */
 /**

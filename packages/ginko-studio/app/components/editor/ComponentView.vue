@@ -1,17 +1,17 @@
 <!-- Node view of a Markdown component (`::callout`). Two looks, chosen by `componentMode` from the registry:
      live = the real Vue component of @lupinum/ginko-components with the editable text in its default slot;
      card = a frame with the label and a one-line summary of the props, the editable content below.
-     Both get the settings button and popover (ComponentSettings), and can be selected as a block. -->
+     Both get the settings button and the settings panel (ComponentSettings), and can be selected as a block. -->
 <script setup lang="ts">
-import { computed, inject, nextTick, onMounted, onUpdated, ref, toRaw, useId, watch, watchEffect } from 'vue'
+import { computed, inject, nextTick, onMounted, onUpdated, ref, toRaw, watch, watchEffect } from 'vue'
 import { useI18n } from '#imports'
 import { ImageOff, Plus, Settings2 } from '@lucide/vue'
 import type { ComponentRegistry } from '@lupinum/ginko/internal'
 import { blockSummary, componentMode, GINKO_ASSETS, insertComponent, shownSrc, type ComponentProps } from '@lupinum/ginko-editor'
 import { NodeViewContent, NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 import { Button } from '@studio/components/ui/button'
-import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@studio/components/ui/popover'
-import { EDITOR_FILES, type SettingsBus } from './context.ts'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@studio/components/ui/sheet'
+import { EDITOR_FILES, isPhoneWidth, type SettingsBus } from './context.ts'
 import ComponentSettings from './ComponentSettings.vue'
 import { useStudioSite } from '../../utils/labels'
 import { EDITOR_PROPS, LIVE_COMPONENTS, LIVE_TAGS } from './liveComponents.ts'
@@ -60,16 +60,19 @@ function laterChild() {
 }
 const explains = () => empty.value && !!describe.value && !pictures.value.length && !summary.value.title && !laterChild()
 /**
- * A container whose children are all pictures without text (a gallery of figures) lays them out as a grid. A child
- * with a picture is a photo tile and drops its own head there; a child still without a picture keeps its card, with
- * the block label and the settings button (see the style below).
+ * A container that names its children (a gallery of figures) and holds only pictures without text lays them out as a
+ * grid. A child with a picture is a photo tile and drops its own head there; a child still without a picture keeps
+ * its card, with the block label and the settings button (see the style below). A container for any content (a
+ * column) is no gallery: a picture alone in it keeps the full width.
  */
 const photoGrid = computed(() => {
   const registry = options.components
-  if (!registry || props.node.childCount === 0) return false
+  const named = def.value?.children
+  if (!registry || !named || props.node.childCount === 0) return false
   let all = true
   props.node.forEach((child) => {
-    const childDef = child.type.name === 'component' && Object.hasOwn(registry, String(child.attrs.tag)) ? registry[String(child.attrs.tag)] : undefined
+    const childTag = child.type.name === 'component' ? String(child.attrs.tag) : undefined
+    const childDef = childTag !== undefined && named.includes(childTag) && Object.hasOwn(registry, childTag) ? registry[childTag] : undefined
     if (!childDef || child.childCount > 0 || !Object.values(childDef.props).some((field) => field.type === 'image')) all = false
   })
   return all
@@ -85,18 +88,26 @@ const liveProps = computed(() => ({
 const editable = props.editor.isEditable
 const open = ref(false)
 const requiredFirst = ref(false)
-const titleId = useId()
 const frame = ref<HTMLElement>()
 
-watch(open, (isOpen) => { if (!isOpen) requiredFirst.value = false })
+// Where the settings panel sits, read when it opens: at the right edge of the window under the Studio's top bar (the
+// panel is not modal, so the bar's buttons stay in reach), on a phone from below. The bar's height is a custom
+// property of the page and does not reach the panel's portal; inside a task sheet it is 0.
+const side = ref<'right' | 'bottom'>('right')
+const top = ref('0px')
+watch(open, (isOpen) => {
+  if (!isOpen) { requiredFirst.value = false; return }
+  side.value = isPhoneWidth() ? 'bottom' : 'right'
+  top.value = (frame.value && getComputedStyle(frame.value).getPropertyValue('--studio-header-height').trim()) || '0px'
+})
 
 // Asked by the slash menu (after an insert) and by Enter on the selected block.
 watch(() => options.bus?.request, (request) => {
   if (!request || request.pos !== props.getPos()) return
   requiredFirst.value = request.missing.length > 0
   if (options.bus) options.bus.request = null
-  // After an insert, TipTap's `focus()` moves the focus into the text on the next frame; a popover opened before
-  // that would count it as a click outside and close.
+  // After an insert, TipTap's `focus()` moves the focus into the text on the next frame; a panel opened before
+  // that would count it as a focus outside and close.
   setTimeout(() => { open.value = true }, 100)
 }, { immediate: true, flush: 'post' })
 
@@ -112,7 +123,7 @@ function convert(target: string, next: ComponentProps) {
 /** The editor itself: Vue wraps `props.editor` in a reactive proxy, and a transaction from the proxy does not fit the state of the editor. */
 const editor = () => toRaw(props.editor)
 
-/** Closes the popover first, so the focus it hands back does not land in the middle of the deletion. */
+/** Closes the panel first, so the focus it hands back does not land in the middle of the deletion. */
 async function remove() {
   open.value = false
   await nextTick()
@@ -184,76 +195,91 @@ function noFollow(event: MouseEvent) {
     class="ginko-block group/block relative my-3 rounded-md" :data-selected="selected || undefined" :data-component="tag" :data-mode="mode"
     @click="select"
   >
-    <Popover v-model:open="open">
-      <PopoverAnchor as-child>
-        <div ref="frame" class="ginko-block-frame relative">
-          <!-- contenteditable=false: the button is not part of the text. Visible on hover, on focus, while selected or open, and on touch. -->
-          <div v-if="editable" class="ginko-settings absolute top-1.5 right-1.5 z-10" contenteditable="false">
-            <PopoverTrigger as-child>
-              <Button
-                type="button" variant="ghost" size="sm" :aria-label="t('editor.block.settingsFor', { label })"
-                class="h-8 min-w-8 gap-1.5 bg-background/80 px-2 text-muted-foreground backdrop-blur-sm [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11"
-              >
-                <Settings2 />
-                <span v-if="selected" class="text-xs">{{ t('editor.block.settings') }}</span>
-              </Button>
-            </PopoverTrigger>
-          </div>
-
-          <component :is="live" v-if="live" v-bind="liveProps" class="ginko-live" @click.capture="noFollow">
-            <NodeViewContent class="ginko-live-content" />
-          </component>
-
-          <div v-else class="ginko-block-card rounded-lg border bg-card text-card-foreground" :class="[photoGrid && 'is-photo-grid', pictures.length > 0 && 'has-picture']">
-            <div class="ginko-block-head flex min-h-10 cursor-pointer items-baseline gap-2 border-b py-2.5 pl-3 text-[13px] leading-5 select-none" :class="selected ? 'pr-36' : 'pr-12'" contenteditable="false">
-              <span class="shrink-0 whitespace-nowrap text-muted-foreground">{{ label }}</span>
-              <span v-if="summary.title" class="min-w-0 truncate font-medium text-foreground" :title="summary.title">{{ summary.title }}</span>
-              <span v-if="summary.facts.length" class="min-w-0 shrink-[2] truncate text-muted-foreground">{{ summary.facts.join(' · ') }}</span>
-            </div>
-            <!-- One picture at the card's width; several as tiles. Not part of the text, and a click on it opens the settings. -->
-            <div
-              v-if="pictures.length" class="ginko-block-media grid cursor-pointer gap-2 px-3 pt-3" :class="[pictures.length > 1 && 'grid-cols-2 sm:grid-cols-4', empty && 'pb-3']"
-              contenteditable="false"
+    <!-- Not modal: the text stays in view and is not dimmed, so a change shows in the block at once; a click in the
+         text closes the panel. -->
+    <Sheet v-model:open="open" :modal="false">
+      <div ref="frame" class="ginko-block-frame relative">
+        <!-- contenteditable=false: the button is not part of the text. Visible on hover, on focus, while selected or open, and on touch. -->
+        <div v-if="editable" class="ginko-settings absolute top-1.5 right-1.5 z-10" contenteditable="false">
+          <SheetTrigger as-child>
+            <Button
+              type="button" variant="ghost" size="sm" :aria-label="t('editor.block.settingsFor', { label })"
+              class="h-8 min-w-8 gap-1.5 bg-background/80 px-2 text-muted-foreground backdrop-blur-sm [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11"
             >
-              <figure v-for="p in pictures" :key="p.key" class="m-0 grid min-w-0 gap-1.5">
-                <div
-                  class="ginko-picture relative w-full overflow-hidden rounded-md bg-muted"
-                  :class="p.url === null ? 'h-16' : pictures.length > 1 ? 'aspect-[4/3]' : 'aspect-video max-h-40'"
-                >
-                  <img v-if="p.url" :src="p.url" alt="" class="ginko-card-img absolute inset-0 size-full" :class="crop" :style="p.position && { objectPosition: p.position }" @error="hidePicture(p.url)">
-                  <p v-else-if="p.url === null" class="flex size-full items-center justify-center gap-2 p-3 text-[13px] text-muted-foreground">
-                    <ImageOff class="size-4 shrink-0" aria-hidden="true" />{{ t('editor.image.missing') }}
-                  </p>
-                </div>
-                <figcaption v-if="p.note" class="ginko-picture-note truncate text-[13px] text-muted-foreground" :title="p.note">{{ p.note }}</figcaption>
-                <!-- In a gallery grid the tile has no head: its title is the line under the photo. -->
-                <figcaption v-if="summary.title" class="ginko-tile-title hidden truncate text-[13px] text-muted-foreground" :title="summary.title">{{ summary.title }}</figcaption>
-              </figure>
-            </div>
-            <p v-if="explains()" class="px-3 py-2.5 text-sm text-muted-foreground" contenteditable="false">{{ describe }}</p>
-            <!-- It stays the editor's place for the content even when hidden. -->
-            <NodeViewContent class="ginko-block-content p-3" :class="[empty && 'hidden', photoGrid && 'ginko-photo-grid']" />
-            <div v-if="childTags.length" class="flex flex-wrap gap-2 border-t px-3 py-2" contenteditable="false">
-              <Button
-                v-for="child in childTags" :key="child" type="button" variant="outline" size="sm" class="[@media(pointer:coarse)]:h-11"
-                @click.stop="addChild(child)"
+              <Settings2 />
+              <!-- No pointer events: a press on the word must hit the button itself. The editor leaves a press on a
+                   button alone; a press on the word moved the selection, the word went away with it, and the
+                   browser then sent no click. -->
+              <span v-if="selected" class="pointer-events-none text-xs">{{ t('editor.block.settings') }}</span>
+            </Button>
+          </SheetTrigger>
+        </div>
+
+        <component :is="live" v-if="live" v-bind="liveProps" class="ginko-live" @click.capture="noFollow">
+          <NodeViewContent class="ginko-live-content" />
+        </component>
+
+        <div v-else class="ginko-block-card rounded-lg border bg-card text-card-foreground" :class="[photoGrid && 'is-photo-grid', pictures.length > 0 && 'has-picture']">
+          <div class="ginko-block-head flex min-h-10 cursor-pointer items-baseline gap-2 border-b py-2.5 pl-3 text-[13px] leading-5 select-none" :class="selected ? 'pr-36' : 'pr-12'" contenteditable="false">
+            <span class="shrink-0 whitespace-nowrap text-muted-foreground">{{ label }}</span>
+            <span v-if="summary.title" class="min-w-0 truncate font-medium text-foreground" :title="summary.title">{{ summary.title }}</span>
+            <span v-if="summary.facts.length" class="min-w-0 shrink-[2] truncate text-muted-foreground">{{ summary.facts.join(' · ') }}</span>
+          </div>
+          <!-- One picture at the card's width; several as tiles. Not part of the text, and a click on it opens the settings. -->
+          <div
+            v-if="pictures.length" class="ginko-block-media grid cursor-pointer gap-2 px-3 pt-3" :class="[pictures.length > 1 && 'grid-cols-2 sm:grid-cols-4', empty && 'pb-3']"
+            contenteditable="false"
+          >
+            <figure v-for="p in pictures" :key="p.key" class="m-0 grid min-w-0 gap-1.5">
+              <div
+                class="ginko-picture relative w-full overflow-hidden rounded-md bg-muted"
+                :class="p.url === null ? 'h-16' : pictures.length > 1 ? 'aspect-[4/3]' : 'aspect-video max-h-40'"
               >
-                <Plus aria-hidden="true" />{{ t('editor.block.addChild', { label: childLabel(child) }) }}
-              </Button>
-            </div>
+                <img v-if="p.url" :src="p.url" alt="" class="ginko-card-img absolute inset-0 size-full" :class="crop" :style="p.position && { objectPosition: p.position }" @error="hidePicture(p.url)">
+                <p v-else-if="p.url === null" class="flex size-full items-center justify-center gap-2 p-3 text-[13px] text-muted-foreground">
+                  <ImageOff class="size-4 shrink-0" aria-hidden="true" />{{ t('editor.image.missing') }}
+                </p>
+              </div>
+              <figcaption v-if="p.note" class="ginko-picture-note truncate text-[13px] text-muted-foreground" :title="p.note">{{ p.note }}</figcaption>
+              <!-- In a gallery grid the tile has no head: its title is the line under the photo. -->
+              <figcaption v-if="summary.title" class="ginko-tile-title hidden truncate text-[13px] text-muted-foreground" :title="summary.title">{{ summary.title }}</figcaption>
+            </figure>
+          </div>
+          <p v-if="explains()" class="px-3 py-2.5 text-sm text-muted-foreground" contenteditable="false">{{ describe }}</p>
+          <!-- It stays the editor's place for the content even when hidden. -->
+          <NodeViewContent class="ginko-block-content p-3" :class="[empty && 'hidden', photoGrid && 'ginko-photo-grid']" />
+          <div v-if="childTags.length" class="flex flex-wrap gap-2 border-t px-3 py-2" contenteditable="false">
+            <Button
+              v-for="child in childTags" :key="child" type="button" variant="outline" size="sm" class="[@media(pointer:coarse)]:h-11"
+              @click.stop="addChild(child)"
+            >
+              <Plus aria-hidden="true" />{{ t('editor.block.addChild', { label: childLabel(child) }) }}
+            </Button>
           </div>
         </div>
-      </PopoverAnchor>
-      <PopoverContent
-        align="end" class="w-80 max-h-[min(32rem,var(--reka-popover-content-available-height))] overflow-y-auto" role="dialog" :aria-labelledby="titleId"
+      </div>
+      <!-- A panel at the window's edge, not a popover at the button: the settings of a figure are some 1200px of
+           fields, and a popover showed 340px of them. The name stays on top, the fields scroll under it.
+           `--scrollbar-width` is set while a list or a dialog opened from the panel locks the page's scrolling: the
+           panel then stays where it was and does not jump into the scrollbar's place. -->
+      <SheetContent
+        :side="side" :style="side === 'right' ? { top, height: 'auto', right: 'var(--scrollbar-width, 0px)' } : undefined"
+        :class="['gap-0 data-[state=closed]:duration-200 data-[state=open]:duration-300', side === 'bottom' && 'max-h-[85dvh] pb-[env(safe-area-inset-bottom)]']"
+        v-bind="describe ? {} : { 'aria-describedby': 'undefined' }"
       >
-        <ComponentSettings
-          v-if="options.components"
-          :tag="tag" :registry="options.components" :values="values" :required-first="requiredFirst" :title-id="titleId"
-          @update="update" @convert="convert" @remove="remove"
-        />
-      </PopoverContent>
-    </Popover>
+        <SheetHeader class="border-b py-3 pr-14">
+          <SheetTitle>{{ label }}</SheetTitle>
+          <SheetDescription v-if="describe">{{ describe }}</SheetDescription>
+        </SheetHeader>
+        <div class="min-h-0 flex-1 overflow-y-auto p-4">
+          <ComponentSettings
+            v-if="options.components"
+            :tag="tag" :registry="options.components" :values="values" :required-first="requiredFirst" hide-heading
+            @update="update" @convert="convert" @remove="remove"
+          />
+        </div>
+      </SheetContent>
+    </Sheet>
   </NodeViewWrapper>
 </template>
 

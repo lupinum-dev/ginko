@@ -99,12 +99,22 @@ function unwrapRouteLinks(node: Tree): Tree[] {
  * the photo cut around its focus point (`focal`, from its library file) or, with `fit="contain"`, shown whole. Its
  * `height` takes the frame's shape too, so the browser keeps the right space free. Runs after `dropUnsafe`: the values
  * passed the allowlist, and `style` is written here, never taken from the text.
+ *
+ * A picture the text takes off small screens (`{hide="small"}`) gets `data-hide="small"`, and so does a paragraph that
+ * holds nothing but such pictures, so it leaves no empty line. The renderer has no stylesheet: the site's styles hide
+ * what carries the attribute (@lupinum/ginko-components does).
  */
 function frameImages(node: Tree): Tree {
   if (!Array.isArray(node)) return node
   const [tag, props, ...children] = node as [string | null, Record<string, Tree>, ...Tree[]]
-  if (tag !== 'img') return [tag, props, ...children.map(frameImages)] as Tree
-  const { aspect, fit, focal, ...rest } = props
+  if (tag !== 'img') {
+    const shown = children.map(frameImages)
+    const hidden = (child: Tree) => Array.isArray(child) && child[0] === 'img' && (child[1] as Record<string, unknown>)['data-hide'] === 'small'
+    const onlyHidden = tag === 'p' && shown.some(hidden) && shown.every((child) => (typeof child === 'string' ? !child.trim() : hidden(child)))
+    return [tag, onlyHidden ? { ...props, 'data-hide': 'small' } : props, ...shown] as Tree
+  }
+  const { aspect, fit, focal, hide, ...own } = props
+  const rest = hide === 'small' ? { ...own, 'data-hide': 'small' } : own
   const position = typeof focal === 'string' ? focal : undefined
   if (!isAspectRatio(aspect)) return (position ? [tag, { ...rest, style: { objectPosition: position } }] : [tag, rest]) as unknown as Tree
   const width = Number(rest.width)
@@ -125,6 +135,21 @@ function prefixIds(node: Tree, prefix: string): Tree {
   return [tag, next, ...children.map((child) => prefixIds(child, prefix))] as Tree
 }
 
+/** The heading above the notes of a text, by language. The parser stores the plugin's English one in every tree. */
+const FOOTNOTES_HEADINGS: Record<string, string> = { de: 'Fußnoten', en: 'Footnotes', es: 'Notas', fr: 'Notes' }
+
+/** The notes heading in the reader's language, else the site's main language, else English. */
+export function footnotesHeading(locale: string, mainLocale: string): string {
+  const base = (code: string) => code.split('-')[0]!.toLowerCase()
+  return FOOTNOTES_HEADINGS[base(locale)] ?? FOOTNOTES_HEADINGS[base(mainLocale)] ?? FOOTNOTES_HEADINGS.en!
+}
+
+/** The notes section's heading (`section.footnotes > h2#footnotes`) gets `heading`; a stored tree's "Footnotes" too. */
+function headFootnotes(node: Tree, heading: string): Tree {
+  if (!Array.isArray(node) || node[0] !== 'section' || (node[1] as Record<string, unknown> | undefined)?.class !== 'footnotes') return node
+  return node.map((child, i) => (i > 1 && Array.isArray(child) && child[0] === 'h2' ? [child[0], child[1], heading] : child)) as Tree
+}
+
 export const GinkoMarkdown = defineComponent({
   name: 'GinkoMarkdown',
   props: {
@@ -135,6 +160,9 @@ export const GinkoMarkdown = defineComponent({
     registry: { type: Object as PropType<AttributeRegistry>, default: undefined },
     /** Puts `idPrefix-` before every id and `#` link of this body, for a page that shows several bodies. The tree's table of contents keeps the plain ids. */
     idPrefix: { type: String, default: '' },
+    /** The reader's language and the site's main language: the heading above a text's footnotes follows them (footnotesHeading). */
+    locale: { type: String, default: '' },
+    mainLocale: { type: String, default: '' },
   },
   setup(props) {
     // The tree is plain JSON; comark's renderer takes the same `{ nodes }` shape.
@@ -142,6 +170,7 @@ export const GinkoMarkdown = defineComponent({
       if (!props.value) return null
       const components = { ...sourceOnly, ...props.components }
       const safe = props.value.nodes.flatMap((node) => dropUnsafe(node, components, props.registry)).flatMap(unwrapRouteLinks).map(labelCheckboxes).map(frameImages)
+        .map((node) => headFootnotes(node, footnotesHeading(props.locale, props.mainLocale)))
       const nodes = props.idPrefix ? safe.map((node) => prefixIds(node, props.idPrefix)) : safe
       return h(MarkdownDocument, { value: { nodes: nodes as never }, components })
     }

@@ -3,8 +3,8 @@ import { companyName, telHref } from '../../utils/site'
 const { t } = useI18n()
 
 const { head } = useSite()
-const company = useGinko('company')
-const contacts = useGinko('contacts')
+const company = await useGinko('company')
+const contacts = await useGinko('contacts')
 head(() => t('contact'), 'contact')
 </script>
 
@@ -13,7 +13,7 @@ head(() => t('contact'), 'contact')
     <h1 class="page-title">{{ t('contact') }}</h1>
 
     <div class="top page-body">
-      <section aria-labelledby="company-title">
+      <section v-ginko="company" aria-labelledby="company-title">
         <h2 id="company-title">{{ t('company') }}</h2>
         <address>
           <span class="name">{{ companyName }}</span>

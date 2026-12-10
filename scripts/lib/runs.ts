@@ -8,6 +8,7 @@
 //   child as the leader of its own process group, so one signal stops a child and everything it started. A state file
 //   names the groups and the copy, so the next run cleans up after a run that was killed (`recoverCrashedRun`). The end
 //   of the run, a signal and the time limit stop everything the same way and put the state back.
+// - A work folder (`workFolder`) that goes at the end of the run, also when it fails or is stopped.
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
@@ -138,6 +139,32 @@ export async function waitForCalm({ maxWaitMs = 15 * 60_000, pollMs = 15_000, lo
     told = true
     await sleep(pollMs)
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Work folders
+
+/**
+ * A temporary work folder (`pnpm templates test`, `pnpm check:pack`) that goes when the run ends, however it ends: done,
+ * failed, an uncaught error, or SIGINT/SIGTERM/SIGHUP. A folder left behind holds installed sites (gigabytes), and a few
+ * stopped runs filled the disk. GINKO_KEEP_WORK=1 keeps it for a look and prints where. `remove` ends it early, for a
+ * run that goes on in the same process. A signal exits with its usual code, unless another handler of that signal (a
+ * `startSession`) still has a cleanup of its own to finish and exits itself.
+ */
+export function workFolder(prefix: string, { env = process.env, log = console.log }: { env?: NodeJS.ProcessEnv; log?: (line: string) => void } = {}) {
+  const path = mkdtempSync(join(tmpdir(), prefix))
+  let ended = false
+  const remove = () => {
+    if (ended) return
+    ended = true
+    if (env.GINKO_KEEP_WORK) log(`Kept the work folder (GINKO_KEEP_WORK): ${path}`)
+    else rmSync(path, { recursive: true, force: true })
+  }
+  process.on('exit', remove)
+  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]] as const) {
+    process.once(signal, () => { remove(); if (!process.listenerCount(signal)) process.exit(code) })
+  }
+  return { path, remove }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -278,16 +305,48 @@ export function startSession({ name, base, touched, fresh, scratch = [], logs, t
 /** What the last probe saw, named in the timeout message. */
 let lastSeen = ''
 
-/** Waits until `ready` says yes. Fails at the wall-clock deadline, or at once when the watched process ends. */
-export async function waitFor(what: string, ready: () => Promise<boolean>, seconds: number, watch?: ChildProcess) {
+/** The last lines of a process's log, for the message of a failed start: in CI the log itself is inside an artifact. */
+function tailOf(log: string | undefined, lines = 30): string {
+  if (!log || !existsSync(log)) return ''
+  const last = readFileSync(log, 'utf8').trimEnd().split('\n').slice(-lines).join('\n')
+  return last ? `\nThe last lines of ${log}:\n${last}` : ''
+}
+
+/**
+ * Waits until `ready` says yes. Fails at the wall-clock deadline, or at once when the watched process ends; the message
+ * then carries the last lines of `log`, the file that process writes to.
+ */
+export async function waitFor(what: string, ready: () => Promise<boolean>, seconds: number, watch?: ChildProcess, log?: string) {
   lastSeen = ''
   const deadline = Date.now() + seconds * 1000
   while (Date.now() < deadline) {
-    if (watch && !alive(watch)) throw new Error(`${what}: its process ended (${watch.signalCode ?? `exit ${watch.exitCode}`}) before it was ready. See its log.${lastSeen ? ` Last answer: ${lastSeen}` : ''}`)
+    if (watch && !alive(watch)) throw new Error(`${what}: its process ended (${watch.signalCode ?? `exit ${watch.exitCode}`}) before it was ready. See its log.${lastSeen ? ` Last answer: ${lastSeen}` : ''}${tailOf(log)}`)
     if (await ready()) return
     await sleep(500)
   }
   throw new Error(`${what} was not ready after ${seconds} s${lastSeen ? ` (last answer: ${lastSeen})` : ''}`)
+}
+
+/**
+ * Starts a server with `begin` and waits until it is ready. A start whose process ends before that is tried again, at
+ * most `starts` times in all; each failed start is said with the last lines of its log. A server that runs but is not
+ * ready in time is not started again.
+ *
+ * Why: on a machine without `~/.cache/convex` (every CI job), `convex dev` downloads its backend and its dashboard from
+ * GitHub, and ends with exit 1 when one download does not answer 200. It has no second try of its own.
+ */
+export async function startReady(what: string, begin: () => { child: ChildProcess; ready: () => boolean }, seconds: number, log: string, { starts = 3, pauseMs = 5_000, say = console.log }: { starts?: number; pauseMs?: number; say?: (line: string) => void } = {}): Promise<ChildProcess> {
+  for (let n = 1; ; n++) {
+    const { child, ready } = begin()
+    try {
+      await waitFor(what, async () => ready(), seconds, child, log)
+      return child
+    } catch (error) {
+      if (n >= starts || alive(child)) throw error
+      say(`${error instanceof Error ? error.message : String(error)}\n${what}: start ${n} of ${starts} failed, starting it again.`)
+      await sleep(pauseMs)
+    }
+  }
 }
 
 /** Ready when the URL answers with a 2xx. */

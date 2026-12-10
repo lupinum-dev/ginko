@@ -3,7 +3,7 @@
 // in one account (the owner), and an owner publishes without approval; a volunteer's "send for review" needs a staff
 // account (Studio gaps in the gate-7 report). Not synced into a template; run by `pnpm templates test <name> --platform`.
 import { expect, test } from '@playwright/test'
-import { job, studio } from '../../../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask } from '../../../../../scripts/templates/e2e/studio.ts'
 
 // The template's names for this job come from "news": { task, path } in templates/_studio/<template>/jobs.json: the
 // label of the posts brick's create task and the news list's address.
@@ -12,7 +12,7 @@ const NEWS = job('news', ['task', 'path'])
 test('the owner writes a news post and publishes it, and the news list shows it', async ({ page }) => {
   const title = `Gate seven news ${Date.now()}`
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: NEWS.task, exact: true }).click()
+  await todayTask(page, NEWS.task).click()
   const sheet = page.getByRole('dialog')
   await sheet.getByLabel('Titel', { exact: true }).fill(title)
   const date = sheet.getByLabel(/^Datum/)

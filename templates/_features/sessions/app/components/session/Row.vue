@@ -23,6 +23,7 @@ const { t } = useI18n('sessions')
 
 <template>
   <div
+    v-ginko="session"
     class="grid break-inside-avoid gap-x-8 gap-y-1 py-5 sm:grid-cols-[10rem_minmax(0,1fr)]"
     :class="clock === 'past' && 'text-muted-foreground'"
     :aria-current="clock === 'now' ? 'time' : undefined"

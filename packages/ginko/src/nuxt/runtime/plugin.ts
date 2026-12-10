@@ -4,12 +4,12 @@
 // and in preview mode nothing fetches (the preview page starts its listener: preview-listener.ts).
 import { addAlternatesResolver, addRouteMiddleware, createError, defineNuxtPlugin, navigateTo, useRequestHeader, useRequestURL, useResponseHeader, useRuntimeConfig, useState } from '#imports'
 import schema from '#ginko/schema'
-import { findRedirect, platformMarkdownRef, withMarkdownRefs, type Bundle, type Locale } from '../../internal.ts'
+import { bundleIcon, findRedirect, GINKO_ICONS_KEY, platformMarkdownRef, withMarkdownRefs, type Bundle, type IconDrawing, type Locale } from '../../internal.ts'
 import { BUNDLE_STATE, PREVIEW_STATE } from './composables.ts'
 import { loadBundle as loadBundleCore, PlatformError } from './fetch.ts'
 import { serverTrees } from './markdown.ts'
-import { localeFromPath } from '@lupinum/ginko-i18n/core'
-import { config as i18nConfig } from '#ginko-i18n/config.mjs'
+import { localeOfPath } from './locale.ts'
+import { ginkoMark } from './mark.ts'
 import type { GinkoPublicConfig } from './shared.ts'
 
 /**
@@ -25,9 +25,6 @@ async function loadBundle(config: GinkoPublicConfig, locale: Locale, minRev: str
   }
 }
 
-/** The locale of a path as ginko-i18n resolves it, for code that runs before the router (no `useI18n()` yet). */
-const localeOfPath = (path: string) => (localeFromPath(path, i18nConfig) ?? i18nConfig.defaultLocale) as Locale
-
 const PREVIEW = /^\/__ginko(\/|$)/
 // Nuxt renders its error page at this path; the bundle already failed there, do not ask again.
 const ERROR_PAGE = /^\/__nuxt_error(\/|$)/
@@ -40,6 +37,10 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   // Forwarded so an urgent refresh never renders an older bundle (SPEC 4.4 step 4); invalid values are ignored.
   const minRev = (import.meta.server ? useRequestHeader('x-ginko-min-rev') : undefined) ?? undefined
   const preview = useState<{ session: string; locale: Locale } | null>(PREVIEW_STATE, () => null)
+  // `v-ginko` (slice 6): registered on every page, since an unknown directive fails on the server; it writes only in the frame.
+  nuxtApp.vueApp.directive('ginko', ginkoMark(() => preview.value !== null))
+  // The icon drawings the loaded bundles carry, by the value as stored.
+  nuxtApp.vueApp.provide(GINKO_ICONS_KEY, (value: string): IconDrawing | undefined => bundleIcon(Object.values(bundles.value), value))
 
   const load = async (locale: Locale) => {
     if (bundles.value[locale]) return

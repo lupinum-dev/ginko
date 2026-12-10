@@ -1,7 +1,7 @@
 // The weekly reminder (SPEC 10): who is mailed, when, and never twice.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
-import { setup } from './setup'
+import { setRoles, setup } from './setup'
 
 const SUNDAY_17_VIENNA = Date.parse('2026-10-11T15:30:00Z')
 const SATURDAY_17_VIENNA = Date.parse('2026-10-10T15:30:00Z')
@@ -21,11 +21,13 @@ async function mails(t: Backend['t']) {
   return t.run((ctx) => ctx.db.query('outbox').collect())
 }
 
-/** The restaurant corpus without its planned lunch week, so the lunch brick alone decides. */
+/** The restaurant corpus without the lunch week of the coming Monday (2026-10-12), so its reminder (rule 8) is due. */
 async function setupUnplanned() {
   const s = await setup()
   await s.t.run(async (ctx) => {
-    for (const e of await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'lunchPlans')).collect()) await ctx.db.delete(e._id)
+    for (const e of await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'lunch')).collect()) {
+      if ((e.data as { weekOf?: string }).weekOf === '2026-10-12') await ctx.db.delete(e._id)
+    }
   })
   return s
 }
@@ -40,9 +42,10 @@ async function setStatus({ t, site }: Backend, brick: string, status: unknown) {
   })
 }
 
-/** A staff member without the lunch task: signed in, member, but cannot fix it. */
-async function addStaffWithoutTask({ t, site }: Backend) {
-  await t.run((ctx) => ctx.db.insert('memberships', { site, user: 'u-neu', email: 'neu@example.com', role: 'staff', grants: ['menu.price'] }))
+/** A staff member whose role holds another task, not the lunch one: signed in, member, but cannot fix it. */
+async function addStaffWithoutTask(s: Backend) {
+  await setRoles(s, { pricing: ['menu.price'] })
+  await s.t.run((ctx) => ctx.db.insert('memberships', { site: s.site, user: 'u-neu', email: 'neu@example.com', role: 'pricing' }))
 }
 
 describe('reminders.sweep', () => {
@@ -82,7 +85,7 @@ describe('reminders.sweep', () => {
     expect(await weekly(s.as.owner)).toEqual([['restaurant', true]])
     expect(await weekly(s.as.cook)).toEqual([['restaurant', true]])
     expect(await weekly(s.t.withIdentity({ subject: 'u-neu', email: 'neu@example.com' }))).toEqual([['restaurant', false]])
-    // A site without a weekly task or a status line mails nobody.
+    // A site without a period reminder or a status line mails nobody.
     await s.t.run(async (ctx) => {
       const site = (await ctx.db.get(s.site))!
       const { lunch: _lunch, ...bricks } = (site.schema as { bricks: Record<string, Record<string, unknown>> }).bricks
@@ -115,8 +118,9 @@ describe('reminders.sweep', () => {
     const s = await setup()
     await s.t.run(async (ctx) => {
       const hours = (await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'hours')).first())!
-      const data = hours.data as { week: { day: string }[] }
-      await ctx.db.patch(hours._id, { data: { ...data, week: data.week.filter((d) => d.day !== 'mo') } })
+      const data = hours.data as { week: Record<string, unknown> }
+      const { mo: _mo, ...week } = data.week
+      await ctx.db.patch(hours._id, { data: { ...data, week } as typeof hours.data })
     })
     await s.t.mutation(internal.reminders.sweep, { now: SUNDAY_17_VIENNA })
     const sent = await mails(s.t)
@@ -151,23 +155,6 @@ describe('reminders.sweep', () => {
     expect(await mails(s.t)).toEqual([])
   })
 
-  // Wrong behaviour caught: next week is already entered and the owner is nagged anyway.
-  it('sends nothing when next week is entered', async () => {
-    const s = await setupUnplanned()
-    await s.t.run(async (ctx) => {
-      const lunch = (await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'lunch')).first())!
-      await ctx.db.patch(lunch._id, { data: { ...lunch.data, weekOf: '2026-10-12' } })
-    })
-    expect(await s.t.mutation(internal.reminders.sweep, { now: SUNDAY_17_VIENNA })).toEqual({ sent: 0 })
-  })
-
-  // Wrong behaviour caught: the cook planned next week in lunchPlans (the corpus plans 2026-10-12) and still gets the mail.
-  it('sends nothing when next week is planned in lunchPlans', async () => {
-    const s = await setup()
-    expect(await s.t.run((ctx) => ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', s.site).eq('brick', 'lunchPlans')).collect())).toHaveLength(1)
-    expect(await s.t.mutation(internal.reminders.sweep, { now: SUNDAY_17_VIENNA })).toEqual({ sent: 0 })
-  })
-
   // Wrong behaviour caught: the hourly sweep mails everyone again each run.
   it('sends once per person and week, however often it runs', async () => {
     const s = await setupUnplanned()
@@ -181,7 +168,7 @@ describe('reminders.sweep', () => {
     const s = await setupUnplanned()
     await s.t.run(async (ctx) => {
       const site = (await ctx.db.get(s.site))!
-      await ctx.db.patch(s.site, { schema: { ...(site.schema as object), week: { firstDay: 7, weekend: [6, 7] } } })
+      await ctx.db.patch(s.site, { schema: { ...(site.schema as object), week: { firstDay: 'su', workdays: ['su', 'mo', 'tu', 'we', 'th', 'fr'] } } })
     })
     expect(await s.t.mutation(internal.reminders.sweep, { now: SUNDAY_17_VIENNA })).toEqual({ sent: 0 })
     expect(await s.t.mutation(internal.reminders.sweep, { now: SATURDAY_17_VIENNA })).toEqual({ sent: 2 })

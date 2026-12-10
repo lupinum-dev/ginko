@@ -1,17 +1,24 @@
 // What is docs-specific on top of Ginko's navigation: the tree comes from `useGinkoNav`, the
 // breadcrumb chain from `useGinkoBreadcrumbs`; this adds tabs and sections from the entries' fields.
-import schema from '#ginko/schema'
 import { navTabs } from '@lupinum/ginko/internal'
+import { docView } from '../../shared/docsCollections'
 import { enrichNav, type DocNode, type DocTab } from '../lib/docsNav'
 
-export function useDocs() {
-  const brick = useDocsBrick()
-  const items = useGinko(brick)
-  const tree = useGinkoNav([brick])
-  const chain = useGinkoBreadcrumbs([brick])
+/** One docs collection: `brick` is its key, by default the current page's collection (useDocsBrick). Awaited. */
+export async function useDocs(brick: string = useDocsBrick()) {
+  const key = brick as 'docs'
+  const collection = useDocsCollections().find((c) => c.key === key)
+  const names = collection?.names ?? { title: 'title', body: 'body' }
+  const tree = useGinkoNav([key])
+  const chain = useGinkoBreadcrumbs([key])
+  // Every composable that needs the Nuxt context runs before the read is awaited: after it, the server has none.
+  const { localePath } = useI18n()
+  const labelOf = useDocsLabel()
+  const items = await useGinko(key)
 
-  // Ginko's nodes carry title and path; badge, icon, section and tab live on the entry (rules: enrichNav).
-  const byId = computed(() => new Map(items.value.items.map((d) => [d.id, d.data])))
+  // Ginko's nodes carry title and path; badge, icon, section and tab live on the entry, read through the names of the
+  // collection's model (rules: enrichNav).
+  const byId = computed(() => new Map(items.value.items.map((d) => [d.id, docView(names, d.data)])))
   const nodes = computed<DocNode[]>(() => enrichNav(tree.value, (id) => byId.value.get(id)))
 
   const tabs = computed<DocTab[]>(() => {
@@ -34,15 +41,15 @@ export function useDocs() {
     return [...(tab ? [tab] : []), ...chain.value.map(({ id, title, path }) => ({ title: short(id) || title, path }))]
   })
 
-  /** The first page of the docs in this language: where `/docs` (and `/` without a start page) lead. */
+  /** The first page of the collection in this language: where its address (and `/` without a start page) lead. */
   const first = computed(() => nodes.value[0]?.path)
 
-  /** Where the docs live in this language (docsCollection's `base`, `/docs` by default), e.g. `/de/docs`. */
-  const { localePath } = useI18n()
-  const { mainLocale } = useGinkoSite()
-  const route = ((schema.bricks as Record<string, unknown>)[brick] as { route?: Record<string, string> } | undefined)?.route?.[mainLocale]
-  const mainBase = route?.replace(/\/\[slug\]$/, '') ?? '/docs'
+  /** Where the collection lives in this language (its line in `entries` of the site file), e.g. `/de/docs`. */
+  const mainBase = collection?.base ?? '/docs'
   const base = computed(() => localePath(mainBase))
 
-  return { nodes, tabs, activeTab, sections, crumbs, first, base, mainBase }
+  /** The collection's name for visitors (useDocsLabel). */
+  const label = computed(() => labelOf(collection))
+
+  return { key, names, nodes, tabs, activeTab, sections, crumbs, first, base, mainBase, label }
 }

@@ -9,6 +9,7 @@
 import { randomBytes } from 'node:crypto'
 import { cpSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
+import { agentsText } from './agents.mjs'
 import { supportsNode } from './node-version.mjs'
 import { pruneLocales, shiftDates, weeksShift } from './template-files.mjs'
 
@@ -150,7 +151,8 @@ if (template) {
     }
   }
   const config = join(dir, 'ginko.config.ts')
-  writeFileSync(config, readFileSync(config, 'utf8').replace(/(\bsite:\s*)(['"])[^'"]*\2/, `$1'${site}'`))
+  // The site's id: `studio: { id: '…' }`.
+  writeFileSync(config, readFileSync(config, 'utf8').replace(/(\bstudio:\s*\{\s*id:\s*)(['"])[^'"]*\2/, `$1'${site}'`))
   const path = join(dir, 'package.json')
   const pkg = JSON.parse(readFileSync(path, 'utf8'))
   pkg.name = site
@@ -165,7 +167,11 @@ if (template) {
     pkg.ginko.sampleAnchor = new Date(Date.parse(`${anchor}T00:00:00Z`) + days * 864e5).toISOString().slice(0, 10)
   }
   // Which shared sources the template uses matters only inside the Ginko repository.
-  if (pkg.ginko) delete pkg.ginko.features
+  // (ginko.features.json carries them for `ginko remove | update`.)
+  if (pkg.ginko) {
+    delete pkg.ginko.features
+    delete pkg.ginko.withoutBricks
+  }
   writeJson(path, pkg)
 }
 else {
@@ -192,12 +198,19 @@ else {
   }
 }
 
+writeFileSync(join(dir, 'AGENTS.md'), agentsText({
+  site,
+  pm,
+  features: existsSync(join(dir, 'ginko.features.json')),
+  i18n: existsSync(join(dir, 'i18n')),
+}))
+
 // The share cards (nuxt-og-image) sign their URLs with this secret; `nuxt dev` and `nuxt preview` read .env.
 writeFileSync(join(dir, '.env'), `# Signs the share card URLs. Set the same variable where the site runs.\nNUXT_APP_SECRET=${randomBytes(32).toString('hex')}\n`)
 
 const from = template ? `the ${template} template` : preset ? `the ${preset} preset` : 'the plain starter'
 console.log(`Created ${target} from ${from} in ${chosen.map(languageName).join(' and ').replace(/ and (?=.* and )/g, ', ')}.`)
-if (site !== basename(dir)) console.log(`The site id is "${site}": the folder name in lower case, with other characters replaced by "-", at most 40 characters. Change \`site\` in ginko.config.ts to use another one.`)
+if (site !== basename(dir)) console.log(`The site id is "${site}": the folder name in lower case, with other characters replaced by "-", at most 40 characters. Change \`studio.id\` in ginko.config.ts to use another one.`)
 if (moved) console.log(`The sample dates in ${moved} content file${moved === 1 ? '' : 's'} moved to this week.`)
 if (preset) console.log(presets[preset].note)
 // npm keeps options for itself unless they come after --; pnpm, yarn and bun pass them on.

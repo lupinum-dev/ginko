@@ -1,6 +1,6 @@
 // Synced from templates/_features/services/app/composables/useServices.ts by `pnpm templates sync`. Edit the source, not this copy.
 import { formatMoney, type ImageValue, type Money } from '@lupinum/ginko'
-import { offerJsonLd } from '@lupinum/ginko/basics'
+import { offerJsonLd } from '@lupinum/ginko/patterns'
 import type { Card } from '~/components/block/Cards.vue'
 
 /** What the services feature reads of an entry of the `services` brick (app/bricks/services.ts). */
@@ -8,8 +8,8 @@ export interface ServiceFacts {
   title: string
   /** `price` (a fixed price) or `onRequest`; a value the brick no longer offers counts as on request. */
   pricing: string
-  price?: Money | null
-  duration?: number | null
+  price?: Money
+  duration?: number
 }
 
 /**
@@ -21,7 +21,7 @@ export interface ServiceFacts {
 export function useServiceText() {
   const { t, format, language } = useI18n('services')
   const { vat } = useSiteAppConfig()
-  const amount = (service: ServiceFacts) => (service.pricing === 'price' ? service.price ?? undefined : undefined)
+  const amount = (service: ServiceFacts) => (service.pricing === 'price' ? service.price : undefined)
   const price = (service: ServiceFacts) => {
     const money = amount(service)
     return money ? formatMoney(money, language.value, { wholeWithoutMinor: true }) : t('onRequest')
@@ -45,11 +45,12 @@ export function useServiceText() {
 }
 
 /** The services in their order as cards (BlockCards): price and duration above the title, the summary, the photo. */
-export function useServiceCards(limit?: () => number | undefined) {
-  const services = useGinko('services')
+export async function useServiceCards(limit?: () => number | undefined) {
   const { meta } = useServiceText()
+  const services = await useGinko('services')
   return computed<Card[]>(() => services.value.items.slice(0, limit?.()).map((service) => ({
     key: service.id,
+    id: service.id,
     title: service.data.title,
     to: service.url,
     text: service.data.summary,
@@ -62,7 +63,7 @@ export function useServiceCards(limit?: () => number | undefined) {
 export interface ServiceJsonLdInput extends ServiceFacts {
   summary: string
   url: string
-  image?: ImageValue | null
+  image?: ImageValue
 }
 
 /**

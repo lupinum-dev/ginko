@@ -63,7 +63,7 @@ export function parseCsv(input: string): CsvParse {
  * One non-empty cell → the value `convertFields` expects for the field, or `{ error }` for a cell that cannot be
  * this field type. Numbers use `.` as decimal separator only.
  */
-export function cellValue(fields: Fields, column: string, cell: string): { value: unknown } | { error: string } {
+export function cellValue(fields: Fields, column: string, cell: string): { value: unknown } | { error: string; code: string } {
   const field = Object.hasOwn(fields, column) ? fields[column] : undefined
   const text = cell.trim()
   // Unknown columns pass through; convertFields reports them as unknown fields.
@@ -72,17 +72,18 @@ export function cellValue(fields: Fields, column: string, cell: string): { value
     case 'number':
     case 'money':
       if (!/^-?\d+(\.\d+)?$/.test(text)) {
-        return { error: `Column “${column}”: “${text}” is not a number. Use a point as the decimal separator (12.5, not 12,5).` }
+        return { code: 'content.csvNotNumber', error: `Column “${column}”: “${text}” is not a number. Use a point as the decimal separator (12.5, not 12,5).` }
       }
       return { value: Number(text) }
     case 'boolean':
-      if (text !== 'true' && text !== 'false') return { error: `Column “${column}”: “${text}” is not true or false.` }
+      if (text !== 'true' && text !== 'false') return { code: 'content.csvNotBoolean', error: `Column “${column}”: “${text}” is not true or false.` }
       return { value: text === 'true' }
     case 'list':
+    case 'rows':
     case 'image':
     case 'choices':
     case 'daterange':
-      return { error: `Column “${column}” cannot be written in CSV. Use a YAML or Markdown file for it.` }
+      return { code: 'content.csvColumnNotWritable', error: `Column “${column}” cannot be written in CSV. Use a YAML or Markdown file for it.` }
     default:
       return { value: text }
   }

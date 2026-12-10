@@ -276,6 +276,18 @@
   .ginko-layout-row[data-stack='lg'][data-frame^='border'] > .ginko-column:not(:last-child) { border-block-end: 0; border-inline-end: 1px solid var(--border, var(--ginko-default-border)); padding-block-end: 0; padding-inline-end: var(--ginko-gap); }
   .ginko-layout-row[data-stack='lg'][data-frame='border-dashed'] > .ginko-column:not(:last-child) { border-inline-end-style: dashed; }
 }
+/* A picture hidden on small screens (`data-hide="small"`, see media.css) is gone for as long as its columns are stacked,
+   and a column that holds nothing else goes with it (no empty gap). The query reads the nearest layout, the selector
+   any row above: a layout inside a layout with another `stack` can hide a little early. */
+@container ginko-layout not (min-width: 32rem) {
+  .ginko-layout-row[data-stack='sm'] :is([data-hide='small'], .ginko-column:has([data-hide='small']):not(:has(> .ginko-column-inner > :not([data-hide='small'])))) { display: none; }
+}
+@container ginko-layout not (min-width: 40rem) {
+  .ginko-layout-row[data-stack='md'] :is([data-hide='small'], .ginko-column:has([data-hide='small']):not(:has(> .ginko-column-inner > :not([data-hide='small'])))) { display: none; }
+}
+@container ginko-layout not (min-width: 48rem) {
+  .ginko-layout-row[data-stack='lg'] :is([data-hide='small'], .ginko-column:has([data-hide='small']):not(:has(> .ginko-column-inner > :not([data-hide='small'])))) { display: none; }
+}
 
 /* --- Center --- */
 .ginko-center { display: flex; justify-content: center; margin-inline: auto; padding: 0.5rem; }

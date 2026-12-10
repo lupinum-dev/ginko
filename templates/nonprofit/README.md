@@ -83,7 +83,7 @@ Write dates as `2026-10-24`, times as `'09:30'` (two-digit hours), prices as a p
 | On the site | File |
 |---|---|
 | Home page: mission, lead, photo | `content/home.md` (and `home.de.md`, `home.fr.md`, `home.ar.md`) |
-| News | `content/posts/<name>.md`: `title`, `description` (the summary), `date`, `authors` (people by id, `[people/jana-becker]`), `tags`, `image` (the cover, 3:2: `src` and `alt`), `slug` (optional, made from the title); `draft: true` keeps a post off the site |
+| News | `content/posts/<name>.md`: `title`, `description` (the summary), `date`, `authors` (people by id, `[people/jana-becker]`), `tags`, `image` (the cover, 3:2: `src` and `alt`), `slug` (optional, made from the title); `$draft: true` keeps a post off the site |
 | Projects and campaigns | `content/projects/<n>.<name>.md`: `title`, `summary`, `image` (`src` and `alt`), the text; `ends` for a campaign (the last day it shows); `actionLabel` and `actionUrl` for a button below the title ("Donate now") |
 | Team and board | `content/people/<n>.<name>.md`: `name`, `role`, `bio`, `email`, `phone`; no photo needed, the site shows initials |
 | Reports to download | `content/downloads/<name>.md`: `title`, `summary`, `date`, `file` (a PDF in `public/files/`; not `public/reports/`, which would take the address of the reports page), `language` (the language of the file, for example `en`; leave it out when the file is in your main language; the sample sets `en` because the sample PDF is English) |
@@ -131,8 +131,7 @@ leave the site by themselves. Without a `booking` link, an event page offers you
   `nuxt.config.ts`). `@nuxt/fonts` downloads the fonts at build time and serves them from your site.
 - **Organisation type.** `organization: 'NGO'` in `app/app.config.ts` tells search engines what you are; address and
   contact come from `content/site.md`, the country from `country` in `ginko.config.ts`.
-- **Addresses.** The words of the addresses per language (`news` → `aktuelles`, `actualites`, `akhbar`) are in
-  `app/routes.ts`. Change a word there; the pages, the menu and the links follow.
+- **Addresses.** The address of each page per language (`news` → `aktuelles`, `actualites`, `akhbar`) is in `pages` and `entries` of `ginko.config.ts`. Change a path there; the pages, the menu and the links follow.
 
 `DESIGN.md` explains the tokens and components. The parts in `app/components/ui/` are
 [shadcn-vue](https://www.shadcn-vue.com) components.
@@ -146,19 +145,18 @@ frontmatter. It appears at `/volunteering`; each translation sets its own addres
 
 **A page with its own layout:** add a Vue file in `app/pages/`, for example `app/pages/partners.vue`. Start it with
 `<BlockPageHeader>` and call `usePageSeo()`, like `app/pages/team.vue`. Register it in `ginko.config.ts` under `pages`
-(`partners: localized('/partners')`) and add the words of its address per language to `segments` in `app/routes.ts`
-(`partners: { en: 'partners', de: 'partner', fr: 'partenaires', ar: 'shuraka' }`). It then answers at `/partners`,
+(`partners: { en: '/partners', de: '/partner', fr: '/partenaires', ar: '/shuraka' }`, without the language prefix). It then answers at `/partners`,
 `/de/partner`, … and `useGinkoPath()('partners')` links to it.
 
 ## Add or remove a language
 
-The languages are the `locales` list in `app/routes.ts`; the first is the main language, whose addresses have no
+The languages are the `locales` list in `ginko.config.ts`; the first is the main language, whose addresses have no
 prefix. Arabic is written right to left: the layout turns around by itself (the page sets `dir="rtl"`).
 
 - **Remove one:** start fresh with `npm create ginko@latest my-site -- --template nonprofit --locales en,de`, or
-  delete it from `locales` and from the maps in `app/routes.ts` and `languages` in `ginko.config.ts`, then delete its
+  delete it from `locales` and from `languages` and the path maps in `pages` and `entries` of `ginko.config.ts`, then delete its
   files (`*.fr.md`, `i18n/fr.json`, `i18n/*/fr.json`).
-- **Add one** (for example Spanish): add `'es'` to `locales` and a word per address in `app/routes.ts`, its tag to
+- **Add one** (for example Spanish): add `'es'` to `locales` and a path to each map in `pages` and `entries`, its tag to
   `languages` in `ginko.config.ts` (`es: 'es-ES'`), and the Spanish labels of `nav`, `footer` and `tagline` in
   `app/app.config.ts` (without them they show in the main language). Add `i18n/es.json` and the texts of every
   `i18n/<feature>/en.json` translated as `i18n/<feature>/es.json`.
@@ -181,7 +179,7 @@ Links in the content name pages by their key (`[annual report]($page.downloads)`
 | Feature | Delete |
 |---|---|
 | Projects | `content/projects/`, the `projects` brick, its import and `pages.projects` in `ginko.config.ts`, its `nav` item in `app/app.config.ts`, the projects section of `app/pages/index.vue` (`useProjectCards()` and the "Current projects" block), `app/pages/projects/`, `app/bricks/projects.ts`, `app/composables/useProjects.ts`, `i18n/projects/`, and `"projects"` in `package.json` → `ginko.features` |
-| News | `content/posts/`, the `posts` brick, its import and `pages.news` in `ginko.config.ts`, its `nav` item in `app/app.config.ts`, the news section of `app/pages/index.vue` (`useBlogPosts()`, `latest` and the "Latest news" block), the "Responsible for the news" section in `content/legal/3.imprint*.md`, `app/pages/news/`, `app/components/blog/`, `app/composables/useBlog.ts`, `server/middleware/news-feed.ts`, `i18n/blog/`, `"blog"` in `ginko.features` |
+| News | `content/posts/`, the `posts` brick, its import and `pages.news` in `ginko.config.ts`, its `nav` item in `app/app.config.ts`, the news section of `app/pages/index.vue` (`useBlogPosts()`, `latest` and the "Latest news" block), the "Responsible for the news" section in `content/legal/3.imprint*.md`, `app/pages/news/`, `app/components/blog/`, `app/composables/useBlog.ts`, the `feeds.posts` line in `ginko.config.ts`, `i18n/blog/`, `"blog"` in `ginko.features` |
 | Team | `content/people/`, `pages.team` in `ginko.config.ts`, its `footer` item in `app/app.config.ts`, `app/pages/team.vue`, `app/components/people/`, `i18n/people/`, `"people"` in `ginko.features`; `authors` in `content/posts/*.md`; the links to `$page.team` in `content/pages/1.about*.md`; keep the `people` brick: the `posts` brick needs it for `authors` |
 | Reports | `content/downloads/`, `public/files/`, the `downloads` brick and `pages.downloads`, its `footer` item, `app/pages/downloads.vue`, `app/components/downloads/`, `i18n/downloads/`, `"downloads"` in `ginko.features`; the links to `$page.downloads` in `content/pages/1.about*.md` and `3.donate*.md`, and the notice about the annual report in `content/notices/` |
 | Logos and quotes | `content/logos/`, `content/quotes/`, `public/logos/`, the `logos` and `quotes` bricks and their import in `ginko.config.ts`, their parts of `app/pages/index.vue` (`useGinko('quotes')`, `useGinko('logos')`, `quote` and the two home sections), `app/bricks/logos-quotes.ts`, `app/components/block/Logos.vue`, `Quote.vue`, `"logos-quotes"` in `ginko.features` |

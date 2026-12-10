@@ -4,7 +4,7 @@
 // pieces of the text and comparing them with the parse of the whole text.
 import type { Node } from 'comark'
 import { renderMarkdown } from 'comark/render'
-import { parseMarkdown, type ParseOptions } from './markdown.ts'
+import { footnotesSection, parseMarkdown, type ParseOptions } from './markdown.ts'
 import type { Json } from './types.ts'
 
 /**
@@ -45,9 +45,31 @@ function canon(node: Json, ignoreIds: boolean): string {
     const [tag, props, ...children] = n as [string | null, Record<string, Json>, ...Json[]]
     let p = props
     if (ignoreIds && typeof tag === 'string' && /^h[1-6]$/.test(tag) && p && 'id' in p) { p = { ...p }; delete p.id }
+    // A reference's number (`[2]`) depends on the references before it, in the text and in the piece; its label is the reference.
+    if (isFootnoteRef(n)) return [tag, p, ...children.map((c) => (Array.isArray(c) ? c.slice(0, 2) : c))]
     return [tag, p, ...children.map(strip)]
   }
   return JSON.stringify(strip(node))
+}
+
+/** A footnote definition line, by the plugin's own rule (comark/plugins/footnotes: one line, anywhere in the text). */
+const DEFINITION = /^\[\^[^\s\]]+\]:[ \t]?.*$/gm
+
+/**
+ * True when a line inside a fenced code block looks like a footnote definition. The plugin cuts such a line out of the
+ * raw text before the code block is parsed, so the tree has it as a note, and a text written from the tree moves it
+ * out of the fence. Such a text stays source (isStableMarkdown), as it did before footnotes opened rich.
+ */
+function definitionInFence(body: string): boolean {
+  let fence: { char: string; size: number } | undefined
+  for (const line of body.split('\n')) {
+    const mark = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1]
+    if (fence) {
+      if (mark && mark[0] === fence.char && mark.length >= fence.size && !line.trim().slice(mark.length).trim()) fence = undefined
+      else if (/^\[\^[^\s\]]+\]:/.test(line)) return true
+    } else if (mark) fence = { char: mark[0]!, size: mark.length }
+  }
+  return false
 }
 
 /**
@@ -56,8 +78,12 @@ function canon(node: Json, ignoreIds: boolean): string {
  *
  * The text is split at blank lines, and neighbouring pieces are joined until the parse of the joined
  * piece equals the next nodes of the parse of the whole text (code fences, loose lists and components
- * contain blank lines). If that fails anywhere (footnotes, link reference definitions: their meaning
- * depends on other pieces), the whole body is one block.
+ * contain blank lines). If that fails anywhere (link reference definitions: their meaning depends on other
+ * pieces), the whole body is one block.
+ *
+ * Footnotes: the definition lines are the last block (the notes section, the last node). The other pieces are parsed
+ * with the definitions after them, so a reference means the same as in the whole text. Definitions written elsewhere
+ * than at the end are joined there: an edited text has its notes at the end (the plugin's own order).
  */
 export async function markdownBlocks(text: string, options: ParseOptions = {}): Promise<MarkdownBlocks> {
   const full = await parseMarkdown(text, options)
@@ -65,7 +91,26 @@ export async function markdownBlocks(text: string, options: ParseOptions = {}): 
   const body = full.body
   const whole = (): MarkdownBlocks => ({ nodes, blocks: [{ nodes, source: body.trim() ? body.trimEnd() : '', gap: '' }], tail: body.slice(body.trimEnd().length) })
   if (!body.trim()) return { nodes, blocks: [], tail: body }
+  const section = footnotesSection(nodes)
+  if (!section) return (await cutBlocks(body, nodes, options, '')) ?? whole()
 
+  const definitions = [...body.matchAll(DEFINITION)].map((m) => ({ line: m[0], at: m.index }))
+  // DEFINITION is the plugin's regex, but the plugin runs on the text other plugins' `pre` hooks hand it, not on
+  // `body`; if that ever differs and no line is found here, the text is one block rather than an error on open.
+  if (!definitions.length) return whole()
+  const end = body.trimEnd().length
+  const first = definitions[0]!.at
+  // Usually the definitions are the last lines of the text, together; otherwise they are taken out where they stand.
+  const together = body.slice(first, end).split(/\r?\n/).every((line) => /^\[\^[^\s\]]+\]:/.test(line))
+  const notes = together ? body.slice(first, end) : definitions.map((d) => d.line).join('\n')
+  const rest = together ? body.slice(0, first) : body.replace(/^\[\^[^\s\]]+\]:[ \t]?.*(\r?\n|$)/gm, '')
+  const cut = rest.trim() ? await cutBlocks(rest, nodes.slice(0, -1), options, `\n\n${notes}`) : { nodes: [], blocks: [], tail: rest }
+  if (!cut) return whole()
+  return { nodes, blocks: [...cut.blocks, { nodes: [section], source: notes, gap: cut.blocks.length ? cut.tail || '\n\n' : cut.tail }], tail: body.slice(end) }
+}
+
+/** The blocks of `body` for the top-level `nodes`; each piece is parsed with `suffix` after it. Undefined when the text cannot be cut. */
+async function cutBlocks(body: string, nodes: Json[], options: ParseOptions, suffix: string): Promise<MarkdownBlocks | undefined> {
   // trimStart/trimEnd drop the same white space as \s, and in linear time (/\s*$/ slows down on a long run of spaces).
   const lead = body.slice(0, body.length - body.trimStart().length)
   const tail = body.slice(body.trimEnd().length)
@@ -74,6 +119,10 @@ export async function markdownBlocks(text: string, options: ParseOptions = {}): 
   const pieceAt = (from: number, to: number) => parts.slice(from, to * 2 + 1).join('')
   const chunkOptions: ParseOptions = { ...options, frontmatter: false }
   const expected = nodes.map((n) => canon(n, true))
+  const parse = async (source: string) => {
+    const got = (await parseMarkdown(source + suffix, chunkOptions)).value.nodes
+    return suffix && footnotesSection(got) ? got.slice(0, -1) : got
+  }
 
   const blocks: MarkdownBlock[] = []
   let at = 0 // index of the next node
@@ -83,7 +132,7 @@ export async function markdownBlocks(text: string, options: ParseOptions = {}): 
     let found = false
     for (let end = start + 1; end <= pieceCount; end++) {
       const source = pieceAt(start * 2, end - 1)
-      const got = (await parseMarkdown(source, chunkOptions)).value.nodes
+      const got = await parse(source)
       if (got.length === 0 ? false : got.length > nodes.length - at || got.some((n, i) => canon(n, true) !== expected[at + i])) continue
       blocks.push({ nodes: nodes.slice(at, at + got.length), source, gap })
       at += got.length
@@ -92,9 +141,9 @@ export async function markdownBlocks(text: string, options: ParseOptions = {}): 
       found = true
       break
     }
-    if (!found) return whole()
+    if (!found) return undefined
   }
-  if (at !== nodes.length) return whole()
+  if (at !== nodes.length) return undefined
   return { nodes, blocks, tail }
 }
 
@@ -134,8 +183,42 @@ function writable(node: Json): Json {
   return [tag, own, ...kids] as Json
 }
 
+const isFootnoteRef = (node: Json): node is Json[] => Array.isArray(node) && node[0] === 'sup' && (node[1] as Record<string, Json> | undefined)?.class === 'footnote-ref'
+const idOf = (node: Json, prefix: string) => String((Array.isArray(node) ? (node[1] as Record<string, Json> | undefined)?.id : '') ?? '').replace(prefix, '')
+
+/**
+ * Footnotes back to Markdown: a reference as `[^label]`, the notes section as one `[^label]: note` line per note, in
+ * the section's order (first use). comark's own writer (`Footnote` in comark/plugins/footnotes) reads a note as one raw
+ * string; Ginko parses notes (parseFootnoteNotes), so the note's inline nodes are rendered here, by the same renderer
+ * as any paragraph. The heading of the section is not written: it is no part of the text.
+ */
+/**
+ * A link that linkify made of a bare address (its text is the address, or the address without `http://` or `mailto:`)
+ * is written as that bare address, as the owner typed it, not as `<https://…>` or `[www.…](http://www.…)`. Only when
+ * the address has no character the renderer would escape; linkify makes the same link of it again.
+ */
+const bareAddress = (node: Json): Json => {
+  if (!Array.isArray(node) || node[0] !== 'a' || node.length !== 3 || typeof node[2] !== 'string') return node
+  const props = node[1] as Record<string, Json>
+  const text = node[2]
+  const same = props.href === text || props.href === `http://${text}` || props.href === `mailto:${text}`
+  return Object.keys(props).length === 1 && same && /^[\w\-.:/?#@!$&'()+,;=%]+$/.test(text) ? text : node
+}
+
+const footnoteWriter = {
+  match: (node: Node) => isFootnoteRef(node as Json) || footnotesSection([node as Json]) !== undefined,
+  handler: async (node: Node): Promise<string> => {
+    if (isFootnoteRef(node as Json)) return `[^${idOf((node as Json[])[2]!, 'fnref-')}]`
+    const list = (node as Json[]).find((n): n is Json[] => Array.isArray(n) && n[0] === 'ol') ?? []
+    const lines: string[] = []
+    // Each item is `['li', { id: 'fn-<label>' }, ...note, ' ', backLink]`.
+    for (const item of list.slice(2)) lines.push(`[^${idOf(item, 'fn-')}]: ${await render([['p', {}, ...(item as Json[]).slice(2, -2).map(bareAddress)]], {})}`)
+    return lines.join('\n')
+  },
+}
+
 async function render(nodes: Json[], options: object): Promise<string> {
-  return (await renderMarkdown({ nodes: nodes.map(writable) as Node[] }, { ...RENDER_OPTIONS, ...options })).replace(/\n+$/, '')
+  return (await renderMarkdown({ nodes: nodes.map(writable) as Node[] }, { ...RENDER_OPTIONS, components: { footnote: footnoteWriter }, ...options })).replace(/\n+$/, '')
 }
 
 /** Longest common subsequence of two key lists, as pairs of indexes. Common start and end are trimmed first, so a small edit costs little. */
@@ -255,11 +338,12 @@ export async function serializeMarkdown(nodes: readonly Json[], options: Seriali
  * again gives the same nodes. The editor opens a text in source mode when this is false. The
  * `<!-- more -->` line is not part of the nodes, so it does not count here (serializeMarkdown with
  * `original` keeps it). A text with parts the tree does not show (`hidden`) is never stable: written
- * from the tree, it would lose them. Frontmatter is read and ignored.
+ * from the tree, it would lose them. Frontmatter is read and ignored. A definition line inside a code fence is never
+ * stable either (definitionInFence).
  */
 export async function isStableMarkdown(text: string, options: ParseOptions = {}): Promise<boolean> {
   const first = await parseMarkdown(text, options)
-  if (first.hidden) return false
+  if (first.hidden || definitionInFence(first.body)) return false
   const again = await parseMarkdown(await render(first.value.nodes, {}), { ...options, frontmatter: false })
   return JSON.stringify(first.value.nodes) === JSON.stringify(again.value.nodes)
 }

@@ -4,7 +4,7 @@
 const { otherLang } = useSite()
 const path = useGinkoPath()
 const { alternates, t } = useI18n()
-const jobs = useGinko('jobs')
+const jobs = await useGinko('jobs')
 
 // The same page in the other language; ginko-i18n falls back to that language's home page.
 const other = computed(() => alternates.value.find((a) => a.code === otherLang.value)!)

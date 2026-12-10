@@ -1,10 +1,12 @@
 // Links between pages (CONTENT.md, "Links zwischen Seiten"): `$blog.my-post` and `$page.menu` in Markdown,
 // `::snippet{name="…"}` for reusable text, and a link check that runs on bundles before any HTML exists.
 // Pure: works on bundles and comark trees.
-import type { Bundle, BundleItem } from './bundle.ts'
+import type { Bundle, BundleItem, Holding, Upcoming } from './bundle.ts'
 import { msg, type CoreKey, type Msg } from './messages.ts'
 import { entryRedirects, matchRedirect, type Redirect } from './redirects.ts'
+import { isTable, rowsIn, slugKeyOf } from './fields.ts'
 import type { Fields, Json, Schema } from './types.ts'
+import { mapTextValues, type At } from './text-values.ts'
 
 export type LinkLevel = 'error' | 'warn' | 'off'
 export interface LinkConfig { broken?: LinkLevel; anchors?: LinkLevel; /** A link to a path that redirects; default `warn`. */ redirected?: LinkLevel
@@ -28,7 +30,7 @@ export interface CheckLinksOptions {
   files?: (path: string) => boolean
   /** Severities; default: broken `error`, anchors and redirected `warn`. Callers pass the site's `linkCheck`. */
   linkCheck?: LinkConfig
-  /** The site's redirect rules (config); entry rules (`redirectFrom`) are read from the bundles. */
+  /** The site's redirect rules (config); entry rules (`oldUrls`) are read from the bundles. */
   redirects?: Redirect[]
 }
 
@@ -50,20 +52,37 @@ export function mapTrees(bundle: Bundle, fn: (tree: Tree, at: { brick: string; i
     return value
   }
   const data = (d: Record<string, unknown>, brick: string, id: string) => walk(d, { brick, id }, '') as Record<string, unknown>
+  // The values a page may read ahead (`upcoming`) are trees too: their links and files resolve like those of `data`.
+  // So are the values of a holding exception and the normal values it covers (`holding`).
+  const ahead = (of: { upcoming?: Upcoming[]; holding?: Holding[] }, brick: string, id: string) => ({
+    ...(of.upcoming ? { upcoming: of.upcoming.map((u) => ({ ...u, data: walk(u.data, { brick, id }, `upcoming.${u.from}`) as Record<string, unknown> })) } : {}),
+    ...(of.holding ? { holding: of.holding.map((h) => ({ ...h, data: walk(h.data, { brick, id }, `holding.${h.from}`) as Record<string, unknown>, normal: walk(h.normal, { brick, id }, `holding.${h.from}.normal`) as Record<string, unknown> })) } : {}),
+  })
   const bricks = Object.fromEntries(Object.entries(bundle.bricks).map(([key, b]) => [key, b.kind === 'single'
-    ? { ...b, data: data(b.data, key, key) }
-    : { ...b, items: b.items.map((item) => ({ ...item, data: data(item.data, key, item.id) })) }]))
+    ? { ...b, data: data(b.data, key, key), ...ahead(b, key, key) }
+    : { ...b, items: b.items.map((item) => ({ ...item, data: data(item.data, key, item.id), ...ahead(item, key, item.id) })) }]))
   return { ...bundle, bricks }
 }
 
-function find(bundle: Bundle, brick: string, ref: string): BundleItem | undefined {
+/**
+ * The entry a link `$<brick>.<ref>` names: by its name (the id `<brick>/<ref>`), its ID, a stored ID that `ids` maps
+ * to its ID (a platform link by Convex ID), or its address in the bundle's locale.
+ */
+function find(bundle: Bundle, schema: Pages, brick: string, ref: string, ids?: ReadonlyMap<string, string>): BundleItem | undefined {
   const b = Object.hasOwn(bundle.bricks, brick) ? bundle.bricks[brick] : undefined
   if (b?.kind !== 'collection') return undefined
-  return b.items.find((i) => i.id === `${brick}/${ref}` || i.id === ref || i.data.slug === ref)
+  const def = Object.hasOwn(schema.bricks, brick) ? schema.bricks[brick] : undefined
+  const slugKey = def ? slugKeyOf(def) : undefined
+  const stored = ids?.get(ref)
+  // In this order, whatever the order of the items: an entry's name wins over another entry's address.
+  return b.items.find((i) => i.id === `${brick}/${ref}`)
+    ?? b.items.find((i) => i.id === ref)
+    ?? (stored === undefined ? undefined : b.items.find((i) => i.id === stored))
+    ?? (slugKey === undefined ? undefined : b.items.find((i) => i.data[slugKey] === ref))
 }
 
 /** The path a `$…` link points to in the bundle's locale, or undefined. `ref` has no `$` and no `#anchor`. */
-function routeTarget(bundle: Bundle, schema: Pages, ref: string, main: Bundle | undefined): string | undefined {
+function routeTarget(bundle: Bundle, schema: Pages, ref: string, main: Bundle | undefined, ids: ReadonlyMap<string, string> | undefined): string | undefined {
   const dot = ref.indexOf('.')
   if (dot < 1) return undefined
   const head = ref.slice(0, dot)
@@ -71,23 +90,31 @@ function routeTarget(bundle: Bundle, schema: Pages, ref: string, main: Bundle | 
   if (head === 'page') return Object.hasOwn(schema.pages, rest) ? schema.pages[rest]![bundle.locale] : undefined
   // An entry without its own page in this locale links to its main-language page: listed here under
   // `untranslated: 'fallback'`, or left out of this locale (only in the main-language bundle).
-  const urls = (find(bundle, head, rest) ?? (main && find(main, head, rest)))?.urls
+  const urls = (find(bundle, schema, head, rest, ids) ?? (main && find(main, schema, head, rest, ids)))?.urls
   return urls?.[bundle.locale] ?? urls?.[bundle.mainLocale]
 }
 
 /**
- * The bundle with `$…` links turned into paths and `::snippet` components replaced by their text.
+ * The bundle with `$…` links turned into paths and `::snippet` components replaced by their text: in Markdown, and in
+ * the values of text fields with `format: 'link'`, which a page then reads as a plain `href`.
  * `$page.<key>` is a page of `schema.pages`; `$<brick>.<slug-or-id>` is an entry's URL; a `#anchor` is kept.
  * `main` is the main-language bundle (from `buildBundle`, links unresolved): an entry left out of this locale because
  * it is not translated (`untranslated: 'hide'`) is found there, and the link goes to its main-language page.
+ * `ids` maps stored ids to bundle ids (`BuildBundleInput.storedIds`): a link by stored id finds its entry.
  * What cannot be resolved stays as it is and gets `data-broken: true`. A snippet is the `body` of the entry
  * `snippets/<name>` of the collection `snippets`; a snippet inside a snippet stays as it is. No mutation.
  */
-export function resolveRouteLinks(bundle: Bundle, schema: Pages, main?: Bundle): Bundle {
+export function resolveRouteLinks(bundle: Bundle, schema: Pages, main?: Bundle, ids?: ReadonlyMap<string, string>): Bundle {
   const hasSnippets = Object.hasOwn(schema.bricks, 'snippets') && schema.bricks.snippets!.kind === 'collection'
   const snippetNodes = (name: string): Json[] | undefined => {
-    const body = hasSnippets ? find(bundle, 'snippets', name)?.data.body : undefined
+    const body = hasSnippets ? find(bundle, schema, 'snippets', name)?.data.body : undefined
     return isTree(body) ? body.nodes : undefined
+  }
+  /** The path of a `$…` link with its `#anchor`, or undefined. */
+  const routed = (href: string) => {
+    const hash = href.indexOf('#')
+    const target = routeTarget(bundle, schema, hash === -1 ? href.slice(1) : href.slice(1, hash), main, ids)
+    return target === undefined ? undefined : target + (hash === -1 ? '' : href.slice(hash))
   }
   const resolve = (nodes: Json[], nested: boolean): Json[] => nodes.flatMap((node): Json[] => {
     if (!isNode(node)) return [node]
@@ -99,17 +126,18 @@ export function resolveRouteLinks(bundle: Bundle, schema: Pages, main?: Bundle):
     let next = props
     const href = props.href
     if (tag === 'a' && typeof href === 'string' && href.startsWith('$')) {
-      const hash = href.indexOf('#')
-      const target = routeTarget(bundle, schema, hash === -1 ? href.slice(1) : href.slice(1, hash), main)
-      next = target === undefined ? { ...props, 'data-broken': true } : { ...props, href: target + (hash === -1 ? '' : href.slice(hash)) }
+      const target = routed(href)
+      next = target === undefined ? { ...props, 'data-broken': true } : { ...props, href: target }
     }
     return [[tag, next, ...resolve(children, nested)] as Json]
   })
-  return mapTrees(bundle, (tree) => ({
+  const trees = mapTrees(bundle, (tree) => ({
     ...tree,
     nodes: resolve(tree.nodes, false),
     ...(tree.summary ? { summary: resolve(tree.summary, false) } : {}),
   }))
+  // A link value that cannot be resolved stays as written: the link check reports it, since no path starts with `$`.
+  return mapTextValues(trees, schema, 'link', (href) => (href.startsWith('$') ? routed(href) ?? href : href))
 }
 
 function eachNode(nodes: readonly Json[], fn: (node: Node) => void) {
@@ -119,8 +147,9 @@ function eachNode(nodes: readonly Json[], fn: (node: Node) => void) {
 const normal = (path: string) => (path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path)
 
 /**
- * Link check over bundles (one per locale) before any HTML exists. Errors: route links and snippets that
- * `resolveRouteLinks` could not resolve, and `/…` paths that match no entry URL, no page and no public file.
+ * Link check over bundles (one per locale) before any HTML exists, of the links in Markdown and the values of
+ * `format: 'link'` texts. Errors: route links and snippets that `resolveRouteLinks` could not resolve, and `/…` paths
+ * that match no entry URL, no page and no public file.
  * Warnings: a `#anchor` whose target text has no heading with that id. External links are not checked here (no network in core): see `externalLinks`.
  */
 export function checkLinks(bundles: Bundle[], schema: Pages, options: CheckLinksOptions = {}): LinkIssue[] {
@@ -150,9 +179,38 @@ export function checkLinks(bundles: Bundle[], schema: Pages, options: CheckLinks
   })
   const issues: LinkIssue[] = []
   for (const bundle of bundles) {
-    mapTrees(bundle, (tree, at) => {
+    const report = (at: At) => {
       const add = (severity: LinkIssue['severity'], href: string, key: LinkKey, params: Msg['params']) => issues.push({ severity, locale: bundle.locale, brick: at.brick, id: at.id, field: at.field, href, ...msg(`links.${key}`, params) })
       const broken = (href: string, key: LinkKey, params: Msg['params']) => { if (levels.broken !== 'off') add(levels.broken, href, key, params) }
+      return { add, broken }
+    }
+    /** Judges one link target; `here` are the texts a bare `#anchor` points into, undefined when they are not known. */
+    const judge = (href: string, isBroken: boolean, here: Tree[] | undefined, { add, broken }: ReturnType<typeof report>) => {
+      if (isBroken) {
+        // A link to a brick of the schema that this bundle does not carry (a platform brick in a file bundle) cannot be judged here.
+        const head = href.slice(1).split('.')[0]!
+        if (href.startsWith('$') && head !== 'page' && Object.hasOwn(schema.bricks, head) && !Object.hasOwn(bundle.bricks, head)) return
+        return broken(href, 'linkBroken', { href })
+      }
+      const hash = href.indexOf('#')
+      const path = hash === -1 ? href : href.slice(0, hash)
+      const anchor = hash === -1 ? '' : href.slice(hash + 1)
+      let target: Tree[] | undefined
+      if (path === '') target = here
+      else if (path.startsWith('/') && !path.startsWith('//')) {
+        const clean = normal(path.split('?')[0]!)
+        const moved = levels.redirected === 'off' ? undefined : matchRedirect(rules, clean)
+        if (moved) { add(levels.redirected as 'error' | 'warn', href, 'linkRedirected', { href, to: moved.to }); return }
+        if (!known.has(clean)) {
+          if (options.files && !options.files(clean)) broken(href, 'pathUnknown', { path: clean })
+          return
+        }
+        target = trees.get(clean)
+      } else return
+      if (anchor && levels.anchors !== 'off' && target && !hasId(target, anchor)) add(levels.anchors, href, 'anchorMissing', { anchor })
+    }
+    mapTrees(bundle, (tree, at) => {
+      const { broken } = report(at)
       eachNode([...tree.nodes, ...(tree.summary ?? [])], (node) => {
         const [tag, props] = node
         if (tag === 'snippet' && props['data-broken']) return broken(`snippet:${String(props.name)}`, 'snippetMissing', { name: String(props.name) })
@@ -162,30 +220,15 @@ export function checkLinks(bundles: Bundle[], schema: Pages, options: CheckLinks
         }
         const href = props.href
         if (tag !== 'a' || typeof href !== 'string') return
-        if (props['data-broken']) {
-          // A link to a brick of the schema that this bundle does not carry (a platform brick in a file bundle) cannot be judged here.
-          const head = href.slice(1).split('.')[0]!
-          if (href.startsWith('$') && head !== 'page' && Object.hasOwn(schema.bricks, head) && !Object.hasOwn(bundle.bricks, head)) return
-          return broken(href, 'linkBroken', { href })
-        }
-        const hash = href.indexOf('#')
-        const path = hash === -1 ? href : href.slice(0, hash)
-        const anchor = hash === -1 ? '' : href.slice(hash + 1)
-        let target: Tree[] | undefined
-        if (path === '') target = [tree]
-        else if (path.startsWith('/') && !path.startsWith('//')) {
-          const clean = normal(path.split('?')[0]!)
-          const moved = levels.redirected === 'off' ? undefined : matchRedirect(rules, clean)
-          if (moved) { add(levels.redirected as 'error' | 'warn', href, 'linkRedirected', { href, to: moved.to }); return }
-          if (!known.has(clean)) {
-            if (options.files && !options.files(clean)) broken(href, 'pathUnknown', { path: clean })
-            return
-          }
-          target = trees.get(clean)
-        } else return
-        if (anchor && levels.anchors !== 'off' && target && !hasId(target, anchor)) add(levels.anchors, href, 'anchorMissing', { anchor })
+        judge(href, Boolean(props['data-broken']), [tree], report(at))
       })
       return tree
+    })
+    // The values of `format: 'link'` texts: resolved, a route link no longer starts with `$`; one that does is broken.
+    // A bare `#anchor` is on the page that shows the button or navigation, which the check does not know: not judged.
+    mapTextValues(bundle, schema, 'link', (href, at) => {
+      judge(href, href.startsWith('$'), undefined, report(at))
+      return href
     })
   }
   return issues
@@ -240,8 +283,8 @@ function snippetNames(markdown: string): string[] {
 }
 
 /**
- * The link targets written in the Markdown fields of one entry's data, in all languages and list rows:
- * inline links and link definitions as written (`$page.menu#top`, `/menu`, `https://…`) and snippets as
+ * The link targets written in the Markdown fields and the `format: 'link'` texts of one entry's data, in all languages
+ * and list rows: inline links, link definitions and link values as written (`$page.menu#top`, `/menu`, `https://…`) and snippets as
  * `snippet:<name>` (the `href` of their `checkLinks` issues). Works on the stored text, before any parsing,
  * so a save can tell cheaply whether it adds a target at all.
  */
@@ -259,7 +302,9 @@ export function linkTargets(fields: Fields, data: Record<string, Json>): Set<str
     for (const [name, field] of Object.entries(inner)) {
       const value = row[name]
       if (field.type === 'markdown') text(value)
-      else if (field.type === 'list' && Array.isArray(value)) for (const r of value) if (isRecord(r)) walk(field.of, r as Record<string, Json>)
+      else if (field.type === 'text' && field.format === 'link') {
+        for (const href of typeof value === 'string' ? [value] : isRecord(value) ? Object.values(value) : []) if (typeof href === 'string' && href) out.add(href)
+      } else if (isTable(field)) for (const [, r] of rowsIn(field, value)) walk(field.of, r)
     }
   }
   walk(fields, data)

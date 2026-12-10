@@ -1,0 +1,40 @@
+{
+  "summary": "A pricing page with plans per month and per year.",
+  "needs": [
+    "ui",
+    "site"
+  ],
+  "files": [
+    "app/bricks/pricing.ts",
+    "app/components/pricing/Plans.vue",
+    "app/composables/usePricing.ts",
+    "app/pages/pricing.vue",
+    "i18n/pricing/de.json",
+    "i18n/pricing/en.json",
+    "i18n/pricing/fr.json"
+  ],
+  "imports": {
+    "./app/bricks/pricing.ts": [
+      "pricing"
+    ]
+  },
+  "bricks": {
+    "pricing": "pricing"
+  },
+  "pages": {
+    "pricing": {
+      "en": "/pricing",
+      "de": "/preise",
+      "fr": "/tarifs"
+    }
+  },
+  "entries": {},
+  "feeds": {},
+  "keys": [
+    "currency"
+  ],
+  "dependencies": [],
+  "leftForYou": [
+    "set `vat` in app/app.config.ts (`site: { vat: 'included' }` or `'excluded'`), so that prices show the VAT note."
+  ]
+}
