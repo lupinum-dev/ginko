@@ -603,6 +603,7 @@ html[data-docs-banner-off] .docs-banner { display: none; }
 .docs-nav-sheet-head p { margin: 0; font-weight: 600; }
 .docs-nav-sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem 0.5rem 2rem; }
 .docs-nav-sheet-body .docs-nav-item > a { min-height: 2.75rem; }
+.docs-nav-sheet-resumed { animation: none; }
 @media (prefers-reduced-motion: reduce) { .docs-nav-sheet { animation: none; } }
 @media (max-width: 79.99rem) {
   :root:not(.docs-standalone) .docs-content { padding-top: 0; }
