@@ -1,5 +1,13 @@
 # @lupinum/ginko-i18n
 
+## 0.19.0
+
+### Patch Changes
+
+- [#157](https://github.com/lupinum-dev/ginko/pull/157) [`1716170`](https://github.com/lupinum-dev/ginko/commit/171617066e705f79813d5d887b013be6d9d15b82) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Add namespaces from folders: each folder in the app's `i18n/` (`i18n/site/en.json`) is read as the namespace of the same name, so a site no longer needs its own `modules/feature-messages.ts`.
+
+- [#157](https://github.com/lupinum-dev/ginko/pull/157) [`1716170`](https://github.com/lupinum-dev/ginko/commit/171617066e705f79813d5d887b013be6d9d15b82) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix a message that ends in a value with a full stop, such as a German date ("Gilt ab 6. Jan."): it now ends with one full stop instead of two.
+
 ## 0.18.0
 
 No changes in this release.
