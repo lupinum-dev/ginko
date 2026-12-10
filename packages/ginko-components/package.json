@@ -69,9 +69,9 @@
   "devDependencies": {
     "@lupinum/ginko": "workspace:*",
     "@lupinum/ginko-i18n": "workspace:*",
-    "@nuxt/schema": "4.7.0",
+    "@nuxt/schema": "4.7.1",
     "@vue/server-renderer": "3.5.46",
-    "nuxt": "4.7.0",
+    "nuxt": "4.7.1",
     "vue": "3.5.46",
     "vue-tsc": "^3.3.14"
   }

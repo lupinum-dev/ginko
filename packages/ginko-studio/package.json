@@ -56,7 +56,7 @@
     "client-zip": "2.5.1",
     "clsx": "2.1.1",
     "convex": "catalog:",
-    "nuxt": "4.7.0",
+    "nuxt": "4.7.1",
     "reka-ui": "2.11.0",
     "shadcn-nuxt": "2.9.0",
     "tailwind-merge": "3.7.0",

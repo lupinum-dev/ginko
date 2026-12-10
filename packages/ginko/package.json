@@ -98,7 +98,7 @@
     "@lupinum/ginko-content": "workspace:^",
     "@vue/test-utils": "2.6.0",
     "happy-dom": "21.0.4",
-    "nuxt": "4.7.0",
+    "nuxt": "4.7.1",
     "vue": "3.5.46"
   },
   "peerDependenciesMeta": {
