@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { clickedTabPage } from '../lib/docsNav'
 // The docs navigation on phones when a site's layout holds the docs (in the layer's own frame the header menu has it):
 // a sheet from the start edge. A native modal dialog: focus stays inside, Escape and a tap beside it close it, and the
 // page behind cannot be reached. It closes on navigation and when the window grows to the sidebar width.
@@ -17,8 +18,7 @@ const resumed = ref(false)
 
 // Every click in the sheet says where it leads: to a tab's page, or (a page link, the close button) not.
 function onClick(event: MouseEvent) {
-  const tab = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('.docs-tabs a, .docs-tabs-menu a') : null
-  tabPage.value = tab?.pathname
+  tabPage.value = clickedTabPage(event)
 }
 function onClose() {
   open.value = false
