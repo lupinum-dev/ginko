@@ -10,8 +10,9 @@ import de from '../../../packages/ginko-server/i18n/de.json' with { type: 'json'
 import en from '../../../packages/ginko-server/i18n/en.json' with { type: 'json' }
 import es from '../../../packages/ginko-server/i18n/es.json' with { type: 'json' }
 
-/** The code mail comes in the person's language, which an earlier English test may have stored. */
-const CODE_SUBJECTS = [de, en, es].map((catalog) => catalog.mail.code.subject)
+/** The code mail comes in the person's language, which an earlier English test may have stored. Its subject is `{label}: {code}`. */
+const CODE_LABELS = [de, en, es].map((catalog) => `${catalog.mail.code.label}: `)
+const isCodeSubject = (subject: string) => CODE_LABELS.some((label) => subject.startsWith(label))
 
 /** The Convex project: `.env.local` (the local deployment) and the folder `npx convex` runs in. */
 export const serverDir = new URL('../../../packages/ginko-server/', import.meta.url).pathname
@@ -124,7 +125,7 @@ export async function agentCall(token: string, tool: string, args: Record<string
 /** The newest sign-in code mailed to `email` (local outbox, GINKO_MAIL=outbox). */
 export function codeFor(email: string): string {
   assertLocal()
-  const code = newestMail(email, CODE_SUBJECTS)?.text.match(/(\d{6})/)?.[1]
+  const code = newestMail(email, isCodeSubject)?.text.match(/(\d{6})/)?.[1]
   if (!code) throw new Error(`No sign-in code for ${email} in the outbox`)
   return code
 }

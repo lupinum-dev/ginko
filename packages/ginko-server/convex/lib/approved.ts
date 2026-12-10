@@ -31,16 +31,19 @@ export async function mailApproved(ctx: MutationCtx, p: Doc<'proposals'>, by: st
   const locale = await localeOfUser(ctx, asker.user)
   // As the asker knows the person: the name they set, else their address on this site.
   const who = (await namer(ctx)(by)) ?? members.find((m) => m.user === by)?.email ?? t(locale, 'mail.digest.someone')
-  const when = shows === undefined ? 'none'
+  const when = shows === undefined ? undefined
     : shows === 'now' ? t(locale, 'mail.approved.now')
     : typeof shows === 'number' ? historyText(msg('mail.approved.at', { at: shows }), locale, schema)
     : historyText(msg('mail.approved.day', { day: shows.day }), locale, schema)
   await queueMail(ctx, 'approved', {
     to: asker.email,
     subject: t(locale, 'mail.approved.subject', { site: site.name }),
-    text: t(locale, 'mail.approved.text', {
-      who, site: site.name, what: p.msg ? historyText(p.msg as HistoryMsg, locale, schema) : p.sentence, when,
-      path: `${origin}/s/${site.slug}/changes?filter=mine`,
-    }),
+    locale,
+    parts: [
+      { hello: t(locale, 'mail.hello') },
+      { text: t(locale, 'mail.approved.text', { who, site: site.name, what: p.msg ? historyText(p.msg as HistoryMsg, locale, schema) : p.sentence }) },
+      ...(when === undefined ? [] : [{ text: when }]),
+      { button: t(locale, 'mail.approved.action'), url: `${origin}/s/${site.slug}/changes?filter=mine` },
+    ],
   })
 }

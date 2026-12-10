@@ -1519,7 +1519,7 @@ describe('8. sign-in: who gets an account and a code', () => {
     await s.as.owner.mutation(api.invites.create, { ...SITE, email: 'gast@example.com', role: 'kitchen' })
     const targets = ['gast@example.com', 'chef@example.com', 'wirtin@example.com', 'fremd-ohne-einladung@example.com', 'gast+x@example.com', 'gast@example.com,evil@example.com', 'gast@example.com\nbcc: evil@example.com', 'GAST@example.com ']
     for (const to of targets) await s.t.mutation(internal.mail.queueCode, { to, otp: '123456' })
-    const codes = (await rows2(s)).filter((m) => m.subject === 'Dein Anmeldecode').map((m) => m.to).sort()
+    const codes = (await rows2(s)).filter((m) => m.subject.startsWith('Dein Anmeldecode: ')).map((m) => m.to).sort()
     expect(codes).toEqual(['chef@example.com', 'gast@example.com', 'gast@example.com', 'wirtin@example.com'])
   })
 

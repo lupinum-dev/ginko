@@ -393,9 +393,14 @@
     "notReleased": "The structure of the website has never been released. Only after the first release is the content meant for the website."
   },
   "mail": {
+    "hello": "Hello,",
+    "openEntry": "Open the entry",
     "invite": {
       "subject": "Invitation to {site} from {inviter}",
-      "text": "Hello,\n\n{inviter} invites you to edit the website {site} ({url}). You do this in Ginko, the program for this website's content.\n\n{rights}\n\nTo accept the invitation:\n1. Open this link: {link}\n2. Sign in with this email address. We send you a code; you do not need a password.\n\nThe link is valid for {days, plural, one {# day} other {# days}}. If you did not expect this invitation, you can delete this email.\n",
+      "text": "{inviter} invites you to edit the website {site} ({url}). You do this in Ginko, the program for this website's content.\n\n{rights}",
+      "action": "Accept the invitation",
+      "signIn": "Then sign in with this email address. We send you a code; you do not need a password.",
+      "note": "The link is valid for {days, plural, one {# day} other {# days}}. If you did not expect this invitation, you can delete this email.",
       "rightsOwner": "As an owner you can change everything and manage the team.",
       "yourRole": "Your role: {role}.",
       "ownerRole": "Owner",
@@ -404,43 +409,50 @@
       "nothingYet": "This role has no task in the Studio yet. Your site support still looks after its areas."
     },
     "code": {
-      "subject": "Your sign-in code",
-      "text": "Your sign-in code: {code}\n\nIt is valid for 5 minutes.\n"
+      "subject": "Your sign-in code: {code}",
+      "label": "Your sign-in code",
+      "text": "It is valid for 5 minutes.",
+      "note": "If you did not ask for this code, you can ignore this email."
     },
     "weekly": {
       "subject": "“{site}”: {count, plural, one {# thing} other {# things}} for the coming week",
-      "text": "Hello,\n\nfor “{site}”, something needs doing for the coming week:\n\n{items}\n\nOpen it now: {link}\n\nThis reminder comes every week on the evening before it starts, as long as something is due. To switch it off, use “Email reminders” at {settings}\n",
+      "text": "for “{site}”, something needs doing for the coming week:\n\n{items}",
+      "action": "Open it now",
+      "note": "This reminder comes every week on the evening before it starts, as long as something is due. To switch it off, use “Email reminders” at {settings}",
       "item": "– {brick}: {line}",
       "week": "not filled in for next week yet",
       "hoursUnknown": "no opening hours entered for tomorrow"
     },
     "digest": {
       "subject": "{count, plural, one {To review: # request for {site}} other {To review: # requests for {site}}}",
-      "text": "Hello,\n\nfor “{site}”, {count, plural, one {# request is} other {# requests are}} waiting for your yes:\n\n{lines}\n\nReview: {path}\n",
+      "text": "for “{site}”, {count, plural, one {# request is} other {# requests are}} waiting for your yes:\n\n{lines}",
+      "action": "Review",
       "someone": "Someone",
       "viaAi": "(via AI: {ai})",
       "viaAiUnnamed": "(via AI)"
     },
     "stopped": {
       "subject": "“{title}” did not go online",
-      "text": "Hello,\n\nyour entry was planned for {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. It did not go online, because {because}\n\nThe entry is safe. Fix it, then publish it or give it a new day.\n\nOpen the entry: {path}\n",
-      "asked": "Hello,\n\n“{title}” was planned for {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}} at your request. The entry did not go online, because {because}\n\nThe entry is safe.{fix, select, yes { Correct it and send it for review again.\n\nOpen the entry: {path}} other {}}\n"
+      "text": "your entry was planned for {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. It did not go online, because {because}\n\nThe entry is safe. Fix it, then publish it or give it a new day.",
+      "asked": "“{title}” was planned for {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}} at your request. The entry did not go online, because {because}\n\nThe entry is safe.{fix, select, yes { Correct it and send it for review again.} other {}}"
     },
     "rejected": {
       "subject": "No to your change for {site}",
-      "text": "Hello,\n\nyour change for “{site}” got a no:\n\n{what}\n\nReason: “{reason}”\n\nFix it: {path}\n"
+      "text": "your change for “{site}” got a no:\n\n{what}\n\nReason: “{reason}”",
+      "action": "Fix it"
     },
     "approved": {
       "subject": "Yes to your change for {site}",
-      "text": "Hello,\n\n{who} said yes to your change for “{site}”:\n\n{what}\n\n{when, select, none {} other {{when}\n\n}}See it: {path}\n",
+      "text": "{who} said yes to your change for “{site}”:\n\n{what}",
+      "action": "See it",
       "now": "It applies on the website from now.",
       "at": "It applies on the website from {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}.",
       "day": "It applies on the website from {day, date, ::EEEEdMMMM}."
     },
     "stoppedChange": {
       "subject": "Planned change to “{title}” did not take effect",
-      "text": "Hello,\n\na change of your entry was planned from {day, date, ::EEEEdMMMM}: {fields}. It did not take effect, because {because}\n\nThe entry is safe: the website shows the values it had. Fix the change and give it a new day, or cancel it.\n\nOpen the entry: {path}\n",
-      "asked": "Hello,\n\na change of “{title}” was planned from {day, date, ::EEEEdMMMM}: {fields}. It did not take effect, because {because}\n\nThe entry is safe: the website shows the values as before.{fix, select, yes { Plan the change again; it then needs a yes again.\n\nOpen the entry: {path}} other {}}\n"
+      "text": "a change of your entry was planned from {day, date, ::EEEEdMMMM}: {fields}. It did not take effect, because {because}\n\nThe entry is safe: the website shows the values it had. Fix the change and give it a new day, or cancel it.",
+      "asked": "a change of “{title}” was planned from {day, date, ::EEEEdMMMM}: {fields}. It did not take effect, because {because}\n\nThe entry is safe: the website shows the values as before.{fix, select, yes { Plan the change again; it then needs a yes again.} other {}}"
     }
   },
   "stopped": {

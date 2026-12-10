@@ -110,7 +110,14 @@ export const create = mutation({
     await queueMail(ctx, 'invite', {
       to: email,
       subject: t(locale, 'mail.invite.subject', { site: actor.site.name, inviter }),
-      text: t(locale, 'mail.invite.text', { site: actor.site.name, url: actor.site.url, inviter, rights: [...roleLine, rights].join('\n\n'), days: INVITE_DAYS, link: `${siteOrigin()}/invite/${token}` }),
+      locale,
+      parts: [
+        { hello: t(locale, 'mail.hello') },
+        { text: t(locale, 'mail.invite.text', { site: actor.site.name, url: actor.site.url, inviter, rights: [...roleLine, rights].join('\n\n') }) },
+        { button: t(locale, 'mail.invite.action'), url: `${siteOrigin()}/invite/${token}` },
+        { text: t(locale, 'mail.invite.signIn') },
+        { note: t(locale, 'mail.invite.note', { days: INVITE_DAYS }) },
+      ],
     })
     return { invite: id }
   },
