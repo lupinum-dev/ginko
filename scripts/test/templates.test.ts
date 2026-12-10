@@ -98,6 +98,12 @@ describe('templates sync --check', () => {
     expect(await syncCheck(await synced(), { next: null, today: TODAY })).toEqual([])
   })
 
+  // Wrong behaviour caught: on the "Version packages" pull request (every changeset consumed, the packages bumped)
+  // `changeset status` exits 1, and the check failed all ten template gates instead of answering "no next version".
+  it('needs no changeset status when no changeset is left', async () => {
+    expect(await syncCheck(await synced(), { today: TODAY })).toEqual([])
+  })
+
   // Wrong behaviour caught: each of these reaches a user who copies the template, and the check lets it through.
   it.each([
     ['a synced file edited in the template', (root: string) => writeFileSync(join(root, 'templates/demo/app/lib/utils.ts'), 'export const cn = 1\n'), 'demo: app/lib/utils.ts differs from its source'],
