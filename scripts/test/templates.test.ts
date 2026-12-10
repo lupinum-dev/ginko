@@ -191,6 +191,19 @@ describe('templates sync --check', () => {
     expect(await syncCheck(root, { next: '0.5.0', today: TODAY })).toEqual([])
     expect(await syncCheck(root, { next: null, today: TODAY })).toEqual([])
   })
+
+  // Wrong behaviour caught: the "Version packages" pull request of a patch release (0.4.0 → 0.4.1) failed every
+  // template gate, because the check wanted `^0.4.1` there, a range it refuses on main while the changeset is pending.
+  it('keeps the range of the release line through a patch release', async () => {
+    const root = await synced()
+    expect(await syncCheck(root, { next: '0.4.1', today: TODAY })).toEqual([])
+    for (const name of ['ginko', 'create-ginko']) {
+      const path = join(root, 'packages', name, 'package.json')
+      writeFileSync(path, readFileSync(path, 'utf8').replace('0.4.0', '0.4.1'))
+    }
+    expect(await syncCheck(root, { next: null, today: TODAY })).toEqual([])
+    expect(await sync(root, null)).toEqual([])
+  })
 })
 
 describe('test --only', () => {

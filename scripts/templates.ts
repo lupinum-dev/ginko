@@ -70,14 +70,17 @@ function packageDirs(root: string): Record<string, string> {
 }
 
 /**
- * The @lupinum/* ranges a template may commit (T3): `^A.B.0` of the next fixed-group release when unreleased changesets
- * touch the group, else `^<current>`. `accepted` is what `sync --check` lets through: the current version or the next minor.
+ * The @lupinum/* ranges a template may commit (T3): `^A.B.0` of its release line, that is of the next fixed-group release
+ * when unreleased changesets touch the group, else of the current version. A patch release keeps the range (`^0.19.0`
+ * installs 0.19.1 too), so the same template passes on main before the release and on the "Version packages" pull
+ * request. `accepted` is what `sync --check` lets through: that range, the current version itself or the next minor.
  */
 export function ranges(current: string, next: string | null): { expected: string; accepted: string[] } {
+  const line = (version: string) => `^${version.split('.').slice(0, 2).join('.')}.0`
   const [major, minor] = current.split('.').map(Number) as [number, number]
   const nextMinor = `^${major}.${minor + 1}.0`
-  const expected = next ? `^${next.split('.').slice(0, 2).join('.')}.0` : `^${current}`
-  return { expected, accepted: [...new Set([`^${current}`, nextMinor, expected])] }
+  const expected = line(next ?? current)
+  return { expected, accepted: [...new Set([line(current), `^${current}`, nextMinor, expected])] }
 }
 
 /** The next version of the fixed group from `changeset status`; null when no unreleased changeset touches it. */
