@@ -30,19 +30,19 @@
     "postinstall": "pnpm --filter @lupinum/ginko-i18n --filter @lupinum/ginko-components exec nuxt-module-build prepare"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
+    "@axe-core/playwright": "4.14.1",
     "@changesets/changelog-github": "1.0.1",
-    "@changesets/cli": "3.0.3",
+    "@changesets/cli": "3.1.0",
     "@nuxt/module-builder": "1.0.4",
-    "@playwright/test": "1.65.1",
-    "@types/node": "^24.19.2",
-    "@vitejs/plugin-vue": "6.0.11",
+    "@playwright/test": "1.65.2",
+    "@types/node": "^24.19.4",
+    "@vitejs/plugin-vue": "6.1.1",
     "happy-dom": "21.0.4",
-    "pkg-pr-new": "0.0.94",
+    "pkg-pr-new": "0.0.95",
     "publint": "0.3.25",
     "typescript": "6.0.3",
     "unbuild": "3.6.1",
-    "vitest": "5.1.1",
-    "vue": "3.5.46"
+    "vitest": "5.1.2",
+    "vue": "3.5.47"
   }
 }
