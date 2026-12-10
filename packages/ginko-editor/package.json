@@ -1,6 +1,6 @@
 {
   "name": "@lupinum/ginko-editor",
-  "version": "0.19.0",
+  "version": "0.19.1",
   "type": "module",
   "description": "Editing logic for Ginko bricks: the headless Markdown editor, uploads, issues and value helpers.",
   "license": "MIT",

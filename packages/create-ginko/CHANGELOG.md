@@ -1,5 +1,11 @@
 # create-ginko
 
+## 0.19.1
+
+### Patch Changes
+
+- [#162](https://github.com/lupinum-dev/ginko/pull/162) [`dd0562e`](https://github.com/lupinum-dev/ginko/commit/dd0562ee9afd57095074441dc566e391d5588388) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change new sites to require Nuxt 4.7.1 or newer. Nuxt 4.7.0 writes Vue into the server output as an ES module only, so a CommonJS dependency that loads Vue, such as `@lucide/vue`, stops the server on Vercel with `ERR_REQUIRE_ESM`, and every page answers 500.
+
 ## 0.19.0
 
 ### Minor Changes
