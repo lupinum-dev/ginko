@@ -586,7 +586,9 @@ async function runGates(name: string, gates: number[], modes: Mode[], results: R
       }
       // Gates 3–6 against the built server, with the test clock on the server and in the browser.
       const port = await freePort()
-      const server = spawn('node', ['.output/server/index.mjs'], { cwd: dir, env: { ...process.env, ...clockEnv, PORT: String(port), NUXT_APP_SECRET: secret }, stdio: 'ignore' })
+      // Without require() of ES modules, like Vercel's Node runtime: a plain local Node allows it and hid that the Nuxt
+      // 4.7.0 output crashed there (a CommonJS dependency such as @lucide/vue requiring the ESM-only Vue).
+      const server = spawn('node', ['--no-experimental-require-module', '.output/server/index.mjs'], { cwd: dir, env: { ...process.env, ...clockEnv, PORT: String(port), NUXT_APP_SECRET: secret }, stdio: 'ignore' })
       try {
         let up = false
         for (let i = 0; i < 60 && !up; i++) {
