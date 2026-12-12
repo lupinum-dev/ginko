@@ -19,9 +19,9 @@
   },
   "devDependencies": {
     "@lupinum/ginko": "workspace:*",
-    "@playwright/test": "1.65.1",
-    "@types/node": "^24.19.2",
+    "@playwright/test": "1.65.2",
+    "@types/node": "^24.19.4",
     "typescript": "6.0.3",
-    "vue-tsc": "3.3.14"
+    "vue-tsc": "3.4.1"
   }
 }
