@@ -11,8 +11,8 @@ test.beforeEach(() => resetContent())
 const sheetOf = (page: Page) => page.getByRole('dialog')
 const toast = (page: Page) => page.locator('[data-sonner-toast]')
 const day = (page: Page, name: string) => sheetOf(page).locator('li', { has: page.getByRole('heading', { name }) })
-/** The period line of the sheet: "Woche vom 30. Nov. – 6. Dez." or "Woche vom 23.–29. Nov.", never an ISO day or a week number. */
-const PERIOD_LINE = /^Woche vom \d{1,2}\.( [A-ZÄÖÜa-zäöü]+\.?)?\s?–\s?\d{1,2}\. [A-ZÄÖÜa-zäöü]+\.?$/
+/** The period line of the sheet: "Woche vom 30. Nov. – 6. Dez." or "Woche vom 23.–29. Nov.", with years when it crosses New Year ("28. Dez. 2026 – 3. Jan. 2027"), never an ISO day or a week number. */
+const PERIOD_LINE = /^Woche vom \d{1,2}\.( [A-ZÄÖÜa-zäöü]+\.?( \d{4})?)?\s?–\s?\d{1,2}\. [A-ZÄÖÜa-zäöü]+\.?( \d{4})?$/
 
 async function pageAs(browser: Browser, who: 'owner' | 'cook', viewport: { width: number; height: number } | null, baseURL: string | undefined) {
   const context = await browser.newContext({ baseURL, locale: 'de-DE', viewport: viewport ?? undefined, storageState: STATE[who] })
