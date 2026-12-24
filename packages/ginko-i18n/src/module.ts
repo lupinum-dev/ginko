@@ -84,7 +84,8 @@ export default defineNuxtModule<ModuleOptions>({
     })
     const config = resolveConfig(options)
     const { resolve } = createResolver(import.meta.url)
-    const runtime = resolve('./runtime')
+    // Not `join` of node:path: on Windows it writes backslashes, and these paths go into generated `import` lines.
+    const runtime = (path: string) => resolve('./runtime', path)
     const baseUrl = (options.baseUrl ?? (nuxt.options.runtimeConfig.public as { siteUrl?: string }).siteUrl ?? '').replace(/\/$/, '')
     if (options.seo && !baseUrl && !nuxt.options.dev)
       console.warn('[ginko-i18n] No baseUrl: canonical and hreflang will use relative URLs. Fix: set i18n.baseUrl.')
@@ -140,7 +141,7 @@ export default defineNuxtModule<ModuleOptions>({
     })
 
     // Own alias: Nuxt forbids `#build` imports in server code, and both sides need these templates.
-    const templateDir = join(nuxt.options.buildDir, 'ginko-i18n')
+    const templateDir = resolve(nuxt.options.buildDir, 'ginko-i18n')
     nuxt.options.alias['#ginko-i18n'] = templateDir
     // Nuxt writes the `#ginko-i18n/*` tsconfig path only for an existing folder; a fresh checkout has none yet.
     mkdirSync(templateDir, { recursive: true })
@@ -160,7 +161,7 @@ export default defineNuxtModule<ModuleOptions>({
     const runtimeConfig = { ...config, seo: options.seo !== false, baseUrl, base, params: options.params ?? {}, timeZone }
     addTemplate({ filename: 'ginko-i18n/config.mjs', write: true, getContents: () => `export const config = ${JSON.stringify(runtimeConfig)}\n` })
     // Declarations for the templates above and below, so runtime code imports them fully typed.
-    const runtimeTypes = JSON.stringify(join(runtime, 'types'))
+    const runtimeTypes = JSON.stringify(runtime('types'))
     const coreTypes = JSON.stringify('@lupinum/ginko-i18n/core')
     const declarations: Record<string, string> = {
       'config': `import type { RuntimeConfig } from ${runtimeTypes}\nexport declare const config: RuntimeConfig\n`,
@@ -201,7 +202,7 @@ export default defineNuxtModule<ModuleOptions>({
           return `    ${JSON.stringify(key)}: { ${fields.join('; ')} }`
         })
         return `import type { PageI18n } from ${JSON.stringify('@lupinum/ginko-i18n')}
-import type { AlternatesResolver } from ${JSON.stringify(join(runtime, 'types'))}
+import type { AlternatesResolver } from ${JSON.stringify(runtime('types'))}
 
 declare global {
   interface GinkoI18nMessages {
@@ -315,7 +316,7 @@ export {}
       homes = config.locales.map(l => localizePath('/', l.code, config)).filter(home => localized.some(page =>
         page.path === home || /^\/:[^/]+\(\.\*\)\*$/.test(page.path.slice(home === '/' ? 0 : home.length))))
       if (config.strategy === 'prefix' && !inUserZone('/', config))
-        localized.push({ name: 'ginko-i18n-root', path: '/', file: join(runtime, 'pages/root.vue'), meta: { i18n: false } })
+        localized.push({ name: 'ginko-i18n-root', path: '/', file: runtime('pages/root.vue'), meta: { i18n: false } })
       pages.splice(0, pages.length, ...localized)
     })
     // `_generate` is set by `nuxt generate`; it is in Nuxt's schema defaults but not in its types.
@@ -365,26 +366,26 @@ export {}
       if (!nuxt.options._installedModules.some(m => m.meta?.name === '@nuxtjs/sitemap' && !m.meta.disabled)) return
       addTemplate({ filename: 'ginko-i18n/sitemap.mjs', write: true, getContents: () => `export const entries = ${JSON.stringify(sitemapEntries)}\n` })
       // A plain function, no Nitro API: the same file serves Nitro 2 (Nuxt 4) and Nitro 3 (Nuxt 5).
-      const sitemapPlugin = join(runtime, 'server/plugins/sitemap')
+      const sitemapPlugin = runtime('server/plugins/sitemap')
       addNitroPlugin({ nitro2: sitemapPlugin, nitro3: sitemapPlugin })
     })
 
     // The request's language for nuxt-site-config, which the Nuxt SEO modules read; a no-op without it.
-    const siteConfigPlugin = join(runtime, 'server/plugins/site-config')
+    const siteConfigPlugin = runtime('server/plugins/site-config')
     addNitroPlugin({ nitro2: siteConfigPlugin, nitro3: siteConfigPlugin })
 
-    addPlugin({ src: join(runtime, 'plugin'), mode: 'all' })
+    addPlugin({ src: runtime('plugin'), mode: 'all' })
     addImports([
       // Priority: nuxt-seo-utils (in @nuxtjs/seo) registers a placeholder `useI18n` when @nuxtjs/i18n is
       // missing. Without it the placeholder wins and every page that translates crashes.
-      { name: 'useI18n', from: join(runtime, 'composables'), priority: 10 },
-      { name: 'useLocaleSuggestion', from: join(runtime, 'composables') },
-      { name: 'addAlternatesResolver', from: join(runtime, 'composables') },
+      { name: 'useI18n', from: runtime('composables'), priority: 10 },
+      { name: 'useLocaleSuggestion', from: runtime('composables') },
+      { name: 'addAlternatesResolver', from: runtime('composables') },
     ])
-    addComponent({ name: 'I18nT', filePath: join(runtime, 'components/I18nT') })
+    addComponent({ name: 'I18nT', filePath: runtime('components/I18nT') })
 
     // No `route`: Nitro 2 reads `/**` as a literal prefix, Nitro 3 reads no route as global.
-    addServerHandler({ middleware: true, handler: { nuxt: join(runtime, 'server/middleware') } })
-    addServerImports([{ name: 'getI18n', from: join(runtime, 'server/utils') }])
+    addServerHandler({ middleware: true, handler: { nuxt: runtime('server/middleware') } })
+    addServerImports([{ name: 'getI18n', from: runtime('server/utils') }])
   },
 })
