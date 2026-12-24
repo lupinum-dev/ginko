@@ -37,28 +37,22 @@ minimumReleaseAgeExclude:
 catalog:
   '@better-auth/core': 1.7.16
   '@better-auth/oauth-provider': 1.7.16
-  '@lupinum/better-convex-nuxt': 1.1.0
+  '@lupinum/better-convex-nuxt': 1.2.0
   better-auth: 1.7.16
-  convex: 1.51.0
+  convex: 1.52.0
 
 auditConfig:
   ignoreGhsas:
-    # No published fix; braces processes build-time glob patterns, not published site input. Recheck 2026-11-01.
+    # No published fix; braces processes build-time glob patterns, not published site input. Recheck 2027-01-31.
     - GHSA-vfj7-8cjw-p6xm
-    # No published fix; node-forge is used only for listhen dev-server self-signed certificates. Recheck 2026-11-01.
-    - GHSA-86w9-cpqp-85rv
     # No published fix (picomatch <= 4.0.7, the newest release). No Ginko package calls a glob matcher; picomatch comes
     # in through Nuxt, Vite and Nitro tooling, which match patterns from config and file watching, not input from a
-    # site's visitors. Recheck 2026-12-15.
+    # site's visitors. Recheck 2027-01-31.
     - GHSA-fc5q-39xc-vjpf
-    # No published fix in reach (convex 1.51.1, the newest release, pins ws 8.21.0; the fix is ws 8.23.0). Only the
-    # Convex CLI loads ws (cli/lib/run.js, networkTest.js), and it connects to the developer's own deployment; no
-    # Ginko package and no site code opens a ws connection. Recheck 2026-12-17.
-    - GHSA-37g9-w4hg-h9qr
     # No published fix in reach (@mapbox/node-pre-gyp 2.0.3, the newest release, needs tar ^7; the fixes are tar 8).
     # tar comes in through nitropack > @vercel/nft > @mapbox/node-pre-gyp. nft loads only its path lookup
     # (pre-binding, util/versioning, util/napi); tar is required by the package, testpackage and install commands,
-    # which nothing here runs, so no archive is ever read. Recheck 2026-12-17.
+    # which nothing here runs, so no archive is ever read. Recheck 2027-01-31.
     - GHSA-25mm-r35j-6hgm
     - GHSA-343g-5v7x-x325
     - GHSA-3wwj-8j6r-q339
