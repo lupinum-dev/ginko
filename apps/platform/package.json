@@ -21,6 +21,7 @@
     "@lupinum/ginko": "workspace:*",
     "@playwright/test": "1.65.1",
     "@types/node": "^24.19.2",
+    "db0": "0.4.2",
     "typescript": "6.0.3",
     "vue-tsc": "3.3.14"
   }
