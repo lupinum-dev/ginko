@@ -1,5 +1,17 @@
 # create-ginko
 
+## 0.19.2
+
+### Patch Changes
+
+- [#166](https://github.com/lupinum-dev/ginko/pull/166) [`b7989cd`](https://github.com/lupinum-dev/ginko/commit/b7989cdb8a1f39fbacc74986e61c502a769dcdd1) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix two high-severity security advisories in installed dependencies (GHSA-g5c8-w9fp-h5vm, GHSA-37g9-w4hg-h9qr).
+  
+  Better Convex is now 1.2.0 with `convex-helpers` 0.1.132, and Convex is 1.52.0 with `ws` 8.23.1.
+
+- [#170](https://github.com/lupinum-dev/ginko/pull/170) [`55b2eb5`](https://github.com/lupinum-dev/ginko/commit/55b2eb5a3f75bbaa3f38a4da2d5816d2242d8bf5) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change the declared Node versions to 22.22.3+, 24.15+ or 26, in every package and template.
+  
+  These are the versions that Nuxt 4.7 supports. The packages said 22.18 and any 24 before, so `npm create ginko` gave no warning on a Node version that Nuxt then refused.
+
 ## 0.19.1
 
 ### Patch Changes

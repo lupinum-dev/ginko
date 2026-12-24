@@ -1,5 +1,24 @@
 # @lupinum/ginko-server
 
+## 0.19.2
+
+### Patch Changes
+
+- [#167](https://github.com/lupinum-dev/ginko/pull/167) [`b060858`](https://github.com/lupinum-dev/ginko/commit/b06085891f6ed681d67f64b5b872a9b8d8b94b66) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix two ways to lose or half-write content: a refused approval leaves the entry as it was, and a backup holds the unpublished changes of online entries and says how many open requests stay out.
+
+- [#176](https://github.com/lupinum-dev/ginko/pull/176) [`f654c96`](https://github.com/lupinum-dev/ginko/commit/f654c96d83deb611ec80c7ec99b8b262a88a1e9d) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix a backup that lost the old addresses of entries. An export now carries them, and after a restore the site still redirects its old links. A backup from before this version has none.
+
+- [#166](https://github.com/lupinum-dev/ginko/pull/166) [`b7989cd`](https://github.com/lupinum-dev/ginko/commit/b7989cdb8a1f39fbacc74986e61c502a769dcdd1) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix two high-severity security advisories in installed dependencies (GHSA-g5c8-w9fp-h5vm, GHSA-37g9-w4hg-h9qr).
+  
+  Better Convex is now 1.2.0 with `convex-helpers` 0.1.132, and Convex is 1.52.0 with `ws` 8.23.1.
+
+- [#176](https://github.com/lupinum-dev/ginko/pull/176) [`f654c96`](https://github.com/lupinum-dev/ginko/commit/f654c96d83deb611ec80c7ec99b8b262a88a1e9d) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the backup and `ginko pull` of a site with many entries. They failed near the limit of 2,000 entries, and earlier with many files, because they made more database reads than Convex allows in one call.
+
+- [#175](https://github.com/lupinum-dev/ginko/pull/175) [`f867618`](https://github.com/lupinum-dev/ginko/commit/f86761815978c6cbf941c18bd9d20dc1cd9f1ac7) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Add an HTML part to every system mail, in the Studio's look, beside the plain text; the sign-in code mail shows the code large, has it in the subject, and says it is safe to ignore.
+- Updated dependencies [[`b060858`](https://github.com/lupinum-dev/ginko/commit/b06085891f6ed681d67f64b5b872a9b8d8b94b66), [`f654c96`](https://github.com/lupinum-dev/ginko/commit/f654c96d83deb611ec80c7ec99b8b262a88a1e9d), [`7ac4ed7`](https://github.com/lupinum-dev/ginko/commit/7ac4ed7022136c141509ec5da7e02e93a070ed72), [`7dc1cb0`](https://github.com/lupinum-dev/ginko/commit/7dc1cb0eedba6da9f61ab8b8a40bfd1f980e6269), [`634aab7`](https://github.com/lupinum-dev/ginko/commit/634aab7e2c8259dfd08658b4579cb0e6b5a558c2), [`b3db457`](https://github.com/lupinum-dev/ginko/commit/b3db457c65291931c638808a5c85263ea64a65be), [`55b2eb5`](https://github.com/lupinum-dev/ginko/commit/55b2eb5a3f75bbaa3f38a4da2d5816d2242d8bf5), [`003901a`](https://github.com/lupinum-dev/ginko/commit/003901aa7af83b4e4e646fa4edbbfd61e1826f2b)]:
+  - @lupinum/ginko@0.19.2
+  - @lupinum/ginko-i18n@0.19.2
+
 ## 0.19.1
 
 ### Patch Changes
