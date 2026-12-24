@@ -67,7 +67,9 @@ export async function fetchBundle(config: GinkoPublicConfig, locale: Locale, min
     const response = await fetch(url, init)
     if (!response.ok) {
       status = response.status
-      throw new Error(`HTTP ${status}`)
+      // The platform's own words (FORMAT_UNSUPPORTED: this website is too old) go to the server log as the cause.
+      const answer = await response.json().catch(() => undefined) as { message?: unknown } | undefined
+      throw new Error(typeof answer?.message === 'string' ? `HTTP ${status}: ${answer.message}` : `HTTP ${status}`)
     }
     const text = await response.text()
     if (text.length > MAX_CHARS) throw new Error('bundle too large')

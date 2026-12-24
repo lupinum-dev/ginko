@@ -32,8 +32,10 @@ const bundle = httpAction(async (ctx, request) => {
   try {
     const url = new URL(request.url)
     const slug = url.pathname.slice('/bundle/'.length)
-    if (url.searchParams.get('format') !== String(BUNDLE_FORMAT)) {
-      return failure(400, 'FORMAT_UNSUPPORTED', `This format does not exist. Expected: format=${BUNDLE_FORMAT}.`)
+    // A next format keeps the answer in this one until the minor after it (D-NEXT).
+    const format = url.searchParams.get('format')
+    if (format !== String(BUNDLE_FORMAT)) {
+      return failure(400, 'FORMAT_UNSUPPORTED', `This platform answers bundle format ${BUNDLE_FORMAT}, and the website asked for ${format ?? 'none'}. A platform serves websites on its own minor version of Ginko and the one before it. Update the older side.`)
     }
 
     const token = request.headers.get(SITE_TOKEN_HEADER) ?? undefined

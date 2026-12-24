@@ -46,6 +46,16 @@ describe('fetchBundle size', () => {
   })
 })
 
+describe('fetchBundle refused by the platform', () => {
+  // Wrong behaviour caught: a website too old for its platform answers 503 and its log says only "HTTP 400".
+  test('keeps the reason of the platform as the cause, not in the message a visitor sees', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ code: 'FORMAT_UNSUPPORTED', message: 'Update the older side.' }, { status: 400 })))
+    await expect(fetchBundle(config, 'de', undefined)).rejects.toMatchObject({
+      statusCode: 503, message: 'Content temporarily unavailable', platformStatus: 400, cause: { message: 'HTTP 400: Update the older side.' },
+    })
+  })
+})
+
 describe('token stays private', () => {
   const src = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 
