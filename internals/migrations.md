@@ -426,7 +426,8 @@ Rules for a new migration:
   places in `package.json` (`build`), `pnpm-workspace.yaml`, `.changeset/config.json`,
   `.github/workflows/preview.yml` and `sites/docs/scripts/changelog.ts`.
 - **Dependents:** sites that import `@lupinum/ginko-preset-gastro`. None in this repository.
-- **Remove when:** 0.20.0 is on npm; remove it in the next minor version and run `npm deprecate` for the package.
+- **Remove when:** 0.20.0 is on npm. Run `npm deprecate` for the package on that day, so that an install names
+  `@lupinum/ginko/patterns`, and delete the folder and the places above in the release of 0.21.0.
   Ten packages become nine: also change AGENTS.md, README.md, RELEASING.md, SECURITY.md and the docs pages "The packages"
   and "Versions and changelog".
 - **Tracking issue:** none yet.
