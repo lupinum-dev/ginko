@@ -1,11 +1,11 @@
 // `ginko check`: SPEC 5.3. Steps 2–4 of the release against production, plus the budget.
 // It reads the state and never writes.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { calendarOfCountry, siteProblems, effectiveMax, isTranslatable, largestEntryBytes, largestFieldBytes, platformSchema, serializeSchema, SITE_BUDGET, type Migration, type SiteInput } from '../core/index.ts'
 import type { Fetch } from '../nuxt/external-links.ts'
 import { checkFileLinks } from './content-links.ts'
-import { lineKey, readNote } from './feature-commands.ts'
+import { installCommand, lineKey, readNote } from './feature-commands.ts'
 import { featuresDir, readFeatures } from './features.ts'
 import { CliError } from './model.ts'
 import { plan } from './plan.ts'
@@ -49,6 +49,7 @@ export async function check(input: {
   warnEntrySize(input.config, say)
   warnNoCalendar(input.config, say)
   noteNoMarks(input.config, input.root, say)
+  warnVersions(input.root, say)
   const image = checkSeoImage(input.config, input.root, input.configFile, say)
   const featureBricks = checkFeatureBricks(input.config, input.root, input.configFile, say)
   const links = await checkFileLinks({ config: input.config, root: input.root, log: input.log, fetch: input.fetch, problems: input.problems }) && image && featureBricks
@@ -122,6 +123,36 @@ function noteNoMarks(config: SiteInput, root: string, say: Say) {
   if (vueFiles(join(root, 'app')).some((file) => readFileSync(file, 'utf8').includes('v-ginko'))) return
   const message = "No page marks its content with v-ginko: the Studio's website view will have nothing to click."
   say({ code: 'check.noMarks', severity: 'note', message }, `Note: ${message}`)
+}
+
+/** The version of an installed package, looked up from `dir` as Node does; undefined when it is not installed. */
+function installedVersion(dir: string, name: string): string | undefined {
+  const file = join(dir, 'node_modules', name, 'package.json')
+  if (existsSync(file)) return (JSON.parse(readFileSync(file, 'utf8')) as { version?: string }).version
+  return dirname(dir) === dir ? undefined : installedVersion(dirname(dir), name)
+}
+
+/**
+ * All Ginko packages release with one version. A site that raised only some gets a second copy of the others (a package
+ * brings its own version of `@lupinum/ginko-i18n`, say): a warning that names each version and the one command to fix it.
+ */
+function warnVersions(root: string, say: Say) {
+  const file = join(root, 'package.json')
+  if (!existsSync(file)) return
+  const pkg = JSON.parse(readFileSync(file, 'utf8')) as { dependencies?: object; devDependencies?: object }
+  const installed = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })
+    .filter((name) => /^@lupinum\/ginko(-|$)/.test(name))
+    .flatMap((name) => {
+      const version = installedVersion(root, name)
+      return version ? [{ name, version }] : []
+    })
+  const newest = installed.map((p) => p.version).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1)
+  const behind = installed.filter((p) => p.version !== newest)
+  if (!behind.length) return
+  const message = `The Ginko packages of this site have different versions: ${installed.map((p) => `${p.name} ${p.version}`).join(', ')}.`
+  const command = installCommand(root).replace(/^(pnpm|yarn|bun) install$/, '$1 add')
+  const fix = `Run ${command} ${behind.map((p) => `${p.name}@${newest}`).join(' ')}`
+  say({ code: 'check.packageVersions', severity: 'warning', file: 'package.json', message, fix }, `Warning: ${message} ${fix}`)
 }
 
 /** Every `.vue` file below `dir` (none when it is missing), without node_modules and dot folders. */

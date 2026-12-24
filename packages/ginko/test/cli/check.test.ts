@@ -64,6 +64,29 @@ describe('ginko check and links in content files', () => {
     expect(code).toBe(1)
   })
 
+  // Wrong behaviour caught: an update raised only some Ginko packages, and the site runs two copies of ginko-i18n unnoticed.
+  it('warns about Ginko packages of different versions and names the command', async () => {
+    const path = siteWith('Siehe [Start]($page.home).')
+    const root = dirname(path)
+    const install = (versions: Record<string, string>) => {
+      for (const [name, version] of Object.entries(versions)) {
+        mkdirSync(join(root, 'node_modules', name), { recursive: true })
+        writeFileSync(join(root, 'node_modules', name, 'package.json'), JSON.stringify({ name, version }))
+      }
+    }
+    writeFileSync(join(root, 'pnpm-lock.yaml'), '')
+    writeFileSync(join(root, 'package.json'), JSON.stringify({
+      dependencies: { '@lupinum/ginko': '^0.16.9', '@lupinum/ginko-i18n': '^0.16.1', '@lupinum/nuxt-photo': '^1.0.0' },
+      devDependencies: { '@lupinum/ginko-content': '^0.16.9' },
+    }))
+    install({ '@lupinum/ginko': '0.16.10', '@lupinum/ginko-i18n': '0.16.9', '@lupinum/ginko-content': '0.16.10', '@lupinum/nuxt-photo': '1.0.0' })
+    const mixed = await runCheck(path)
+    expect(mixed.lines[0]).toBe('Warning: The Ginko packages of this site have different versions: @lupinum/ginko 0.16.10, @lupinum/ginko-i18n 0.16.9, @lupinum/ginko-content 0.16.10. Run pnpm add @lupinum/ginko-i18n@0.16.10')
+    expect(mixed).toMatchObject({ code: 0, result: { problems: [{ code: 'check.packageVersions', severity: 'warning' }] } })
+    install({ '@lupinum/ginko-i18n': '0.16.10' })
+    expect((await runCheck(path)).lines).toEqual(['OK: schema and links are fine.'])
+  })
+
   // Wrong behaviour caught: `ginko check` says OK while every page's og:image is a 404.
   it('reports a seo.image that is missing from public/ and exits 1', async () => {
     const site = { ...config, seo: { image: '/og.png' } }
