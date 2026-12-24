@@ -1179,7 +1179,7 @@
     "saved": "Enregistré.",
     "draftSaved": "Brouillon enregistré.",
     "planWaitsAgain": "Enregistré. Comme vous avez modifié le brouillon, le plan pour le {day} attend de nouveau un oui.",
-    "liveHint": "Sur le site web dans environ une minute.",
+    "liveHint": "Sur le site web dans environ une minute. S’il affiche encore l’ancienne version, rechargez-le une fois.",
     "liveFrom": "Sur le site web à partir du {date}.",
     "translation": {
       "hidden": "En {langs}, la page n’apparaît qu’une fois tous les textes nécessaires traduits.",

@@ -1179,7 +1179,7 @@
     "saved": "Guardado.",
     "draftSaved": "Borrador guardado.",
     "planWaitsAgain": "Guardado. Como has cambiado el borrador, el plan para el {day} vuelve a esperar un sí.",
-    "liveHint": "En el sitio web en aproximadamente un minuto.",
+    "liveHint": "En el sitio web en aproximadamente un minuto. Si aún muestra la versión anterior, recárgalo una vez.",
     "liveFrom": "En el sitio web a partir del {date}.",
     "translation": {
       "hidden": "En {langs}, la página solo aparece cuando todos los textos necesarios estén traducidos.",
