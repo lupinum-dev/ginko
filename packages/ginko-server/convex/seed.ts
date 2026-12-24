@@ -216,7 +216,7 @@ export type ImportWarning = { id: string; brick: string; path: string } & Msg
  * - `files` name uploaded storage ids. A storage id that already has an upload row is not stored twice,
  *   so a repeated batch changes nothing.
  * - Entry data gets the new upload IDs in place of the exported ones (an ID that is not in `files` stays).
- * - Slugs and file references are rebuilt from the data; deletedAt, rev, prints and unpublished changes are restored.
+ * - Slugs and file references are rebuilt from the data; deletedAt, rev, prints, old slugs and unpublished changes are restored.
  * - The site's counters grow by the batch (entryCount for live entries only).
  * - `warnings` counts the entries that hold values the Studio would refuse today (they are stored as they are);
  *   `firstWarning` names the first one.
@@ -265,6 +265,8 @@ export const importExport = internalMutation({
       /** A collection entry's name and whether it is fixed (D96); absent in older exports, then made like the upgrade does. */
       name: v.optional(v.string()),
       nameFixed: v.optional(v.literal(true)),
+      /** The slugs it had before, which the site forwards; absent when there are none, and in older exports. */
+      oldSlugs: v.optional(v.array(v.object({ locale: v.string(), slug: v.string() }))),
       /** Its waiting dated changes (D128, `$changes` in a file); absent in older exports. */
       changes: v.optional(v.array(v.object({ from: v.string(), until: v.optional(v.string()), yearly: v.optional(v.literal(true)), name: v.optional(changeName), set: v.record(v.string(), v.any()) }))),
       /** Its unpublished changes, without the person who saved them; absent in older exports. */
@@ -554,6 +556,14 @@ export const importExport = internalMutation({
         }
       }
       await syncEntryRefs(ctx, site._id, id, new Map([...usesOf(fields, data, schema.locales, uploadIdsOf(ctx))].filter(([file]) => known.has(file))))
+    }
+    // The old slugs last: an address that an entry has now is never forwarded away from it.
+    for (const [index, [, entry]] of ids.entries()) {
+      const { brick, oldSlugs = [] } = rows[index]!.row
+      for (const { locale, slug } of oldSlugs) {
+        const taken = await ctx.db.query('slugs').withIndex('by_key', (q) => q.eq('site', site._id).eq('brick', brick).eq('locale', locale).eq('slug', slug)).first()
+        if (!taken) await ctx.db.insert('slugs', { site: site._id, brick, locale, slug, entry, old: true })
+      }
     }
     // It only touches ready images without variants, so a second run (next batch) changes nothing.
     if (withoutVariants) await ctx.scheduler.runAfter(0, internal.images.backfillVariants, {})

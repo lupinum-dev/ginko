@@ -7,7 +7,7 @@ import { v } from 'convex/values'
 import type { Id } from './_generated/dataModel'
 import { internalQuery, query, type QueryCtx } from './_generated/server'
 import { actorFor, fail } from './lib/access'
-import { asChanges, datedOf } from './lib/dated'
+import { asChanges, datedByBrick } from './lib/dated'
 import { pendingBySite, unpublishedOf, type Pending } from './lib/pending'
 import { OPEN_MAX } from './lib/policy'
 
@@ -62,7 +62,10 @@ async function countOpen(ctx: QueryCtx, site: Id<'sites'>): Promise<number> {
   return (await ctx.db.query('proposals').withIndex('by_site_status', (q) => q.eq('site', site).eq('status', 'open')).take(OPEN_MAX)).length
 }
 
-/** `online`: without unpublished changes and the files only they use, for `ginko pull`, which writes entries as they are online. */
+/**
+ * `online`: without unpublished changes and the files only they use, for `ginko pull`, which writes entries as they are
+ * online and adds the old addresses itself (`redirectFrom`).
+ */
 export async function snapshotOf(ctx: QueryCtx, siteId: Id<'sites'>, { online = false }: { online?: boolean } = {}) {
   const site = await ctx.db.get(siteId)
   if (!site) fail('SITE_NOT_FOUND', 'errors.siteNotFound')
@@ -71,30 +74,48 @@ export async function snapshotOf(ctx: QueryCtx, siteId: Id<'sites'>, { online = 
   const referenced = new Set<Id<'uploads'>>()
   const changes = new Map<Id<'entries'>, Change[]>()
   const unpublished = online ? new Map<string, Pending>() : await pendingBySite(ctx, siteId)
+  // Addresses the entries had before: without them, a restored site answers its old links with 404.
+  const oldSlugs = new Map<Id<'entries'>, { locale: string; slug: string }[]>()
+  if (!online) {
+    for (const { entry, locale, slug } of await ctx.db.query('slugs').withIndex('by_site_old', (q) => q.eq('site', siteId).eq('old', true)).collect()) {
+      oldSlugs.set(entry, [...(oldSlugs.get(entry) ?? []), { locale, slug }])
+    }
+  }
+  // One read per table or collection, never one per entry or file: a query may make 4,096 reads, and a site may hold
+  // 2,000 entries.
+  const filesOf = async (holder: 'entry' | 'pending' | 'dated') => {
+    const files = new Map<string, Id<'uploads'>[]>()
+    for (const ref of await ctx.db.query('fileRefs').withIndex('by_site_holder', (q) => q.eq('site', siteId).eq('holder', holder)).collect()) {
+      const held = files.get(ref.holderId)
+      if (held) held.push(ref.file)
+      else files.set(ref.holderId, [ref.file])
+    }
+    return files
+  }
+  const [entryFiles, pendingFiles, datedFiles] = [await filesOf('entry'), await filesOf('pending'), await filesOf('dated')]
+  const refer = (files: Id<'uploads'>[] = []) => { for (const file of files) referenced.add(file) }
+  const datedOf = new Map<string, Awaited<ReturnType<typeof datedByBrick>>>()
+  for (const brick of new Set(entries.map((e) => e.brick))) datedOf.set(brick, await datedByBrick(ctx, siteId, brick))
   let stopped = 0
   for (const entry of entries) {
-    const refs = await ctx.db.query('fileRefs').withIndex('by_holder', (q) => q.eq('holder', 'entry').eq('holderId', entry._id)).collect()
-    for (const ref of refs) referenced.add(ref.file)
-    if (unpublished.has(entry._id)) {
-      const held = await ctx.db.query('fileRefs').withIndex('by_holder', (q) => q.eq('holder', 'pending').eq('holderId', entry._id)).collect()
-      for (const ref of held) referenced.add(ref.file)
-    }
+    refer(entryFiles.get(entry._id))
+    if (unpublished.has(entry._id)) refer(pendingFiles.get(entry._id))
     // The waiting dated changes travel as `$changes` (D128); a stopped one stays behind, like a person's name.
-    const dated = await datedOf(ctx, entry._id)
+    const dated = datedOf.get(entry.brick)!.get(entry._id) ?? []
     if (asChanges(dated).length) changes.set(entry._id, asChanges(dated))
     for (const row of dated) {
-      if (row.stopped) { stopped += 1; continue }
-      const held = await ctx.db.query('fileRefs').withIndex('by_holder', (q) => q.eq('holder', 'dated').eq('holderId', row._id)).collect()
-      for (const ref of held) referenced.add(ref.file)
+      if (row.stopped) stopped += 1
+      else refer(datedFiles.get(row._id))
     }
   }
   // Library files that no entry uses yet (kept or in a folder) belong to a backup too.
   const library = await ctx.db.query('uploads').withIndex('by_site', (q) => q.eq('site', siteId)).collect()
   for (const upload of library) if ((upload.kept || upload.folder) && !upload.trashedAt) referenced.add(upload._id)
+  const uploads = new Map(library.map((upload) => [upload._id, upload]))
   const files = []
   for (const id of referenced) {
-    const upload = await ctx.db.get(id)
-    if (!upload || upload.site !== siteId || upload.status !== 'ready') continue
+    const upload = uploads.get(id)
+    if (!upload || upload.status !== 'ready') continue
     const stored = upload.processedId ?? upload.storageId
     const url = await ctx.storage.getUrl(stored)
     if (!url) continue
@@ -134,6 +155,7 @@ export async function snapshotOf(ctx: QueryCtx, siteId: Id<'sites'>, { online = 
       contentAt: e.contentAt ?? e._creationTime,
       ...(e.name === undefined ? {} : { name: e.name }),
       ...(e.nameFixed ? { nameFixed: true } : {}),
+      ...(oldSlugs.has(e._id) ? { oldSlugs: oldSlugs.get(e._id) } : {}),
       ...(changes.has(e._id) ? { changes: changes.get(e._id) } : {}),
       // Saved and not published yet, without the person who saved it.
       ...(unpublished.has(e._id) ? { unpublished: unpublishedOf(e, unpublished.get(e._id)!) } : {}),

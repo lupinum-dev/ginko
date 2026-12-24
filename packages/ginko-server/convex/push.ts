@@ -133,9 +133,10 @@ export const pull = internalQuery({
     // whether the stored file is that original (an import may hold a processed copy with the hash of an original that
     // was never here, seed.ts). The Studio's copy goes without `sha256` (the CLI notes the hash of what it wrote) and
     // with `originalSha256`, which finds that original in the site's public/ folder.
+    const uploads = new Map((await ctx.db.query('uploads').withIndex('by_site', (q) => q.eq('site', siteId)).collect()).map((row) => [row._id, row]))
     const files = []
     for (const file of snapshot.files) {
-      const row = await ctx.db.get(file.id)
+      const row = uploads.get(file.id)
       const stored = row?.sha256 === undefined ? null : await ctx.db.system.get(row.storageId)
       const url = stored && hexOf(stored.sha256) === row!.sha256 ? await ctx.storage.getUrl(row!.storageId) : null
       const { sha256, ...copy } = file
