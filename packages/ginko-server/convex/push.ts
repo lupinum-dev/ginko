@@ -114,7 +114,7 @@ export const uploadStatus = internalQuery({
 export const pull = internalQuery({
   args: { site: v.id('sites') },
   handler: async (ctx, { site: siteId }) => {
-    const snapshot = await snapshotOf(ctx, siteId)
+    const snapshot = await snapshotOf(ctx, siteId, { online: true })
     const schema = snapshot.schema as unknown as Schema
     const extra = new Map<string, { redirectFrom?: string[]; pending?: true; proposal?: true }>()
     const add = (entry: string, more: { redirectFrom?: string[]; pending?: true; proposal?: true }) => { extra.set(entry, { ...extra.get(entry), ...more }) }

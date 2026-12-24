@@ -8,13 +8,16 @@ import type { Id } from './_generated/dataModel'
 import { internalQuery, query, type QueryCtx } from './_generated/server'
 import { actorFor, fail } from './lib/access'
 import { asChanges, datedOf } from './lib/dated'
+import { pendingBySite, unpublishedOf, type Pending } from './lib/pending'
+import { OPEN_MAX } from './lib/policy'
 
 /** The format of the export file. It changes only with an incompatible change of the shape below. */
 export const EXPORT_FORMAT = 1
 
 /**
  * Everything of one site in one read: schema, every entry (deleted ones too) and every ready upload
- * that an entry references, each with a signed storage URL. People, changes and ops are not part of it.
+ * that an entry or its unpublished changes reference, each with a signed storage URL. People, changes, requests and ops
+ * are not part of it.
  * A processed image is a WebP copy, so `mime` names the exported bytes, not the original upload.
  */
 export const snapshot = internalQuery({
@@ -30,23 +33,52 @@ export const snapshot = internalQuery({
 export const download = query({
   args: { site: v.string() },
   handler: async (ctx, args) => {
-    const actor = await actorFor(ctx, args.site)
-    if (actor.role === 'staff') fail('FORBIDDEN', 'errors.backupOwnersOnly')
-    return snapshotOf(ctx, actor.site._id)
+    return snapshotOf(ctx, await backupSite(ctx, args.site))
   },
 })
 
-export async function snapshotOf(ctx: QueryCtx, siteId: Id<'sites'>) {
+/**
+ * How many requests wait for a yes: they stay out of an export, which says so (`openRequests`). A query of its own: open
+ * requests hold up to `OPEN_BYTES`, which beside a full site leaves about 1 MiB of what one query may read.
+ */
+export const requestsLeftOut = internalQuery({
+  args: { site: v.id('sites') },
+  handler: (ctx, args) => countOpen(ctx, args.site),
+})
+
+/** The same number for the Studio's backup, for the people who may download it. */
+export const openRequests = query({
+  args: { site: v.string() },
+  handler: async (ctx, args) => countOpen(ctx, await backupSite(ctx, args.site)),
+})
+
+async function backupSite(ctx: QueryCtx, slug: string): Promise<Id<'sites'>> {
+  const actor = await actorFor(ctx, slug)
+  if (actor.role === 'staff') fail('FORBIDDEN', 'errors.backupOwnersOnly')
+  return actor.site._id
+}
+
+async function countOpen(ctx: QueryCtx, site: Id<'sites'>): Promise<number> {
+  return (await ctx.db.query('proposals').withIndex('by_site_status', (q) => q.eq('site', site).eq('status', 'open')).take(OPEN_MAX)).length
+}
+
+/** `online`: without unpublished changes and the files only they use, for `ginko pull`, which writes entries as they are online. */
+export async function snapshotOf(ctx: QueryCtx, siteId: Id<'sites'>, { online = false }: { online?: boolean } = {}) {
   const site = await ctx.db.get(siteId)
   if (!site) fail('SITE_NOT_FOUND', 'errors.siteNotFound')
   const entries = await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', siteId)).collect()
 
   const referenced = new Set<Id<'uploads'>>()
   const changes = new Map<Id<'entries'>, Change[]>()
+  const unpublished = online ? new Map<string, Pending>() : await pendingBySite(ctx, siteId)
   let stopped = 0
   for (const entry of entries) {
     const refs = await ctx.db.query('fileRefs').withIndex('by_holder', (q) => q.eq('holder', 'entry').eq('holderId', entry._id)).collect()
     for (const ref of refs) referenced.add(ref.file)
+    if (unpublished.has(entry._id)) {
+      const held = await ctx.db.query('fileRefs').withIndex('by_holder', (q) => q.eq('holder', 'pending').eq('holderId', entry._id)).collect()
+      for (const ref of held) referenced.add(ref.file)
+    }
     // The waiting dated changes travel as `$changes` (D128); a stopped one stays behind, like a person's name.
     const dated = await datedOf(ctx, entry._id)
     if (asChanges(dated).length) changes.set(entry._id, asChanges(dated))
@@ -103,6 +135,8 @@ export async function snapshotOf(ctx: QueryCtx, siteId: Id<'sites'>) {
       ...(e.name === undefined ? {} : { name: e.name }),
       ...(e.nameFixed ? { nameFixed: true } : {}),
       ...(changes.has(e._id) ? { changes: changes.get(e._id) } : {}),
+      // Saved and not published yet, without the person who saved it.
+      ...(unpublished.has(e._id) ? { unpublished: unpublishedOf(e, unpublished.get(e._id)!) } : {}),
     })),
     folders: (await ctx.db.query('folders').withIndex('by_site_parent', (q) => q.eq('site', siteId)).collect())
       .map((f) => ({ id: f._id, name: f.name, ...(f.parent === undefined ? {} : { parent: f.parent }) })),

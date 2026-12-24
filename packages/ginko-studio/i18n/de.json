@@ -798,11 +798,12 @@
     },
     "backup": {
       "heading": "Sicherung",
-      "lead": "Lädt alle Inhalte (auch Entwürfe und den Papierkorb) und alle Bilder und PDFs als ZIP-Datei. Das Team, die Liste der Änderungen und die Schlüssel sind nicht dabei.",
+      "lead": "Lädt alle Inhalte (auch Entwürfe, unveröffentlichte Änderungen und den Papierkorb) und alle Bilder und PDFs als ZIP-Datei. Das Team, die Liste der Änderungen, offene Anfragen und die Schlüssel sind nicht dabei.",
       "button": "Sicherung herunterladen",
       "size": "{count, plural, one {# Datei} other {# Dateien}}, zusammen {size}.",
       "progress": "Lädt {done} von {total} Dateien …",
       "done": "Sicherung heruntergeladen.",
+      "doneRequests": "Sicherung heruntergeladen. {count, plural, one {# offene Anfrage ist} other {# offene Anfragen sind}} nicht dabei.",
       "tooBig": "Mit {size} ist die Sicherung zu groß für diesen Browser. In Chrome oder Edge geht es.",
       "failed": "Die Sicherung ist nicht vollständig: „{name}“ ließ sich nicht laden. Versuch es noch einmal."
     },

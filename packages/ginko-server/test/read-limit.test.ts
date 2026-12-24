@@ -4,6 +4,7 @@
 import { SITE_BUDGET } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
+import { OPEN_BYTES } from '../convex/lib/policy'
 import { setup } from './setup'
 
 const NOW = Date.parse('2026-10-08T10:00:00Z')
@@ -15,7 +16,7 @@ afterEach(() => {
 describe('a site full to its budget', () => {
   // Wrong behaviour caught: a read of all entries (the areas, the search, Today's lines, the planned list) loads the
   // live entries and the trash more than once, passes 16 MiB at a full budget and the page stops loading for good.
-  it('is read by the areas, the search, Today and the planned list within the read limit', async () => {
+  it('is read by the areas, the search, Today, the planned list and the backup within the read limit', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(NOW)
     const s = await setup({ transactionLimits: true })
@@ -34,6 +35,13 @@ describe('a site full to its budget', () => {
           if (!trashed) await ctx.db.insert('datedChanges', { site: s.site, entry, brick: 'notices', from: '2026-10-20', fields: { text: { de: 'später' } }, prints: {}, revs: {}, at: NOW })
         }
       }
+      // What waits is full too: unpublished changes, and open requests, which the backup counts in a read of its own.
+      for (const entry of [s.entries.weinabend!, s.entries.martinigans!]) {
+        await ctx.db.insert('pendingChanges', { site: s.site, entry, brick: 'events', fields: { description: { de: 'x '.repeat(SITE_BUDGET.waitingBytes / 4) } }, prints: {}, revs: {}, by: 'u-wirtin', since: NOW, at: NOW })
+      }
+      for (let i = 0; i < 7; i++) {
+        await ctx.db.insert('proposals', { site: s.site, op: 'save', brick: 'notices', args: { x: 'x'.repeat(OPEN_BYTES / 7) }, base: {}, sentence: 'x', author: 'u-koch', via: 'ui', status: 'open', createdAt: NOW })
+      }
     })
     const as = s.as.owner
     const areas = await as.query(api.sites.areas, { site: 'restaurant' })
@@ -41,6 +49,8 @@ describe('a site full to its budget', () => {
     expect((await as.query(api.search.studio, { site: 'restaurant', query: 'aviso' })).entries.length).toBeGreaterThan(0)
     await as.query(api.sites.today, { site: 'restaurant' })
     expect((await as.query(api.planned.list, { site: 'restaurant' })).rows.length).toBeGreaterThan(0)
+    expect((await as.query(api.backup.download, { site: 'restaurant' })).entries.filter((e) => e.unpublished)).toHaveLength(2)
+    expect(await as.query(api.backup.openRequests, { site: 'restaurant' })).toBe(7)
     // Filling a whole site budget takes about 4 s alone and more on a busy machine, past vitest's 5 s default.
   }, 30_000)
 })

@@ -126,12 +126,26 @@ export interface ExportEntry {
   prints: Record<string, Record<string, string>>
   rev: number
   deletedAt?: number
+  /** Absent: online. */
+  state?: 'draft' | 'live'
   /** A collection entry's name (D96): the file name in a files export, the stored name in a platform export. */
   name?: string
   /** The name no longer follows the title: the entry was planned or online. */
   nameFixed?: true
   /** Its waiting dated changes (D128): `$changes` of a file, the waiting rows of a platform entry. */
   changes?: Change[]
+  /** Its unpublished changes, without the person who saved them. Absent when there are none, and in older exports. */
+  unpublished?: ExportUnpublished
+}
+
+/** What waits to be published on an online entry: the platform's row, with the fields that changed online since (`conflicts`). */
+export interface ExportUnpublished {
+  /** Root field → its unpublished value; null: the field is removed. */
+  fields: Record<string, Json>
+  prints: Record<string, Record<string, string>>
+  since: number
+  at: number
+  conflicts?: string[]
 }
 
 /** GET /export (SPEC 9, 12): the site with every entry (deleted ones too) and a signed URL per file. */
@@ -149,12 +163,20 @@ export interface ExportAnswer {
   files: (ExportFileInfo & { url: string })[]
   /** How many dated changes stopped on their day: they stay behind (D128). Absent when there are none. */
   stoppedChanges?: number
+  /** How many requests wait for a yes: they stay behind. Absent when there are none. */
+  openRequests?: number
 }
 
 /** The line that says how many stopped dated changes an export leaves behind, or nothing when there are none. */
 export function stoppedLine(count: number | undefined): string | undefined {
   if (!count) return undefined
   return `Warning: ${count === 1 ? '1 stopped change stays' : `${count} stopped changes stay`} behind: an export carries only the dated changes that still wait.`
+}
+
+/** The line that says how many open requests an export leaves behind, or nothing when there are none. */
+export function requestsLine(count: number | undefined): string | undefined {
+  if (!count) return undefined
+  return `Warning: ${count === 1 ? '1 open request stays' : `${count} open requests stay`} behind: an export does not carry the requests that wait for a yes.`
 }
 
 /** `<dir>/export.json`: the answer without the URLs; each file lies at `path` below the folder. */
@@ -195,7 +217,10 @@ export function parseExport(value: unknown, locator: 'url' | 'path', problem: st
       && typeof e.id === 'string' && typeof e.brick === 'string' && (e.kind === 'single' || e.kind === 'item')
       && typeof e.order === 'number' && isObject(e.data) && isObject(e.prints) && typeof e.rev === 'number' && optionalNumber(e.deletedAt)
       && optionalString(e.name) && (e.nameFixed === undefined || e.nameFixed === true)
-      && (e.changes === undefined || (Array.isArray(e.changes) && e.changes.every((c) => isObject(c) && typeof c.from === 'string' && isObject(c.set)))))
+      && (e.changes === undefined || (Array.isArray(e.changes) && e.changes.every((c) => isObject(c) && typeof c.from === 'string' && isObject(c.set))))
+      && (e.unpublished === undefined || (isObject(e.unpublished) && isObject(e.unpublished.fields) && isObject(e.unpublished.prints)
+        && typeof e.unpublished.since === 'number' && typeof e.unpublished.at === 'number'
+        && (e.unpublished.conflicts === undefined || (Array.isArray(e.unpublished.conflicts) && e.unpublished.conflicts.every((f) => typeof f === 'string'))))))
     && Array.isArray(value.files) && value.files.every((f) => isObject(f)
       && typeof f.id === 'string' && typeof f.name === 'string' && typeof f.mime === 'string' && typeof f.size === 'number'
       && typeof f[locator] === 'string' && optionalNumber(f.width) && optionalNumber(f.height)
@@ -204,7 +229,7 @@ export function parseExport(value: unknown, locator: 'url' | 'path', problem: st
       && (f.focus === undefined || (isObject(f.focus) && typeof f.focus.x === 'number' && typeof f.focus.y === 'number')))
     && (value.folders === undefined || (Array.isArray(value.folders) && value.folders.every((f) => isObject(f)
       && typeof f.id === 'string' && typeof f.name === 'string' && optionalString(f.parent))))
-    && optionalNumber(value.stoppedChanges)
+    && optionalNumber(value.stoppedChanges) && optionalNumber(value.openRequests)
   if (!valid) throw new CliError(problem, locator === 'url' ? 'UNAVAILABLE' : 'INVALID')
   return value as unknown as ExportAnswer | SiteExport
 }

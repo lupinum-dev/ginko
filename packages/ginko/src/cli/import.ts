@@ -13,7 +13,7 @@ import { readFile } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 import { byteSize, changeIssues, dataOn, entryBytes, MAX_DATED, sizeDays, todayIn, keptChanges, entryLinkRefs, ENTRY_NAME_RULE, isEntryName, markdownTrees, routeUrls, SITE_BUDGET, urlClashes, validate, type Msg, type Schema, type SchemaChange } from '../core/index.ts'
 import type { Runner } from './local.ts'
-import { CliError, isObject, parseExport, stoppedLine, type ExportEntry, type SiteExport } from './model.ts'
+import { CliError, isObject, parseExport, requestsLine, stoppedLine, type ExportEntry, type ExportUnpublished, type SiteExport } from './model.ts'
 import { english, explainRejected, kib } from './report.ts'
 
 /**
@@ -141,13 +141,16 @@ async function readFileOf(dir: string, file: SiteExport['files'][number]): Promi
   return bytes
 }
 
+/** Everything of an entry that may name a file or another entry: its values, its dated changes and its unpublished changes. */
+const valuesOf = (entry: ExportEntry) => [entry.data, entry.changes, entry.unpublished?.fields]
+
 /**
  * The IDs the export's entries are referenced by in other entries' data, as a whole value (a `ref` field) or as a link in
  * a text (`[Anna]($authors.<id>)`): only these need a new ID there. Every text value is looked at, which only overestimates.
  */
 function referencedIds(entries: ExportEntry[], ids: Map<string, string>): { from: string; to: string }[] {
   const linked = new Set<string>()
-  const text = JSON.stringify(entries.map((e) => [e.data, e.changes]), (_key, value: unknown) => {
+  const text = JSON.stringify(entries.map(valuesOf), (_key, value: unknown) => {
     if (typeof value === 'string') for (const ref of entryLinkRefs(value)) linked.add(ref)
     return value
   })
@@ -229,6 +232,7 @@ export async function checkImport(schema: Schema, entries: ExportEntry[]): Promi
       const last = Math.max(...sizeDays(entry.changes).map((day) => entryBytes(withNewIds(dataOn(entry.data, entry.changes, day)), entry.prints)))
       if (last > SITE_BUDGET.entryBytes) problems.push(`Entry ${entry.id} (${entry.brick}) is ${kib(last)} with its waiting changes applied; the limit is ${kib(SITE_BUDGET.entryBytes)}.`)
     }
+    if (entry.unpublished) problems.push(...await unpublishedProblems(schema, entry, entry.unpublished, size, withNewIds))
     if (entry.deletedAt === undefined) {
       live++
       liveIn.set(entry.brick, (liveIn.get(entry.brick) ?? 0) + 1)
@@ -252,6 +256,24 @@ export async function checkImport(schema: Schema, entries: ExportEntry[]): Promi
   if (bytes > SITE_BUDGET.siteBytes) problems.push(`The export's entries take ${kib(bytes)}; a site holds at most ${kib(SITE_BUDGET.siteBytes)}.`)
   if (trash > SITE_BUDGET.trashBytes) problems.push(`The export's removed entries take ${kib(trash)}; the trash holds at most ${kib(SITE_BUDGET.trashBytes)}.`)
   if (trees > SITE_BUDGET.treeBytes) problems.push(`The export's Markdown texts have too much formatting to be delivered (${kib(trees)} of parsed text; at most ${kib(SITE_BUDGET.treeBytes)}). Simplify the most formatted texts.`)
+  return problems
+}
+
+/** What the platform would refuse in an entry's unpublished changes: they are checked like the entry, laid over it. `size`: the entry without them. */
+async function unpublishedProblems(schema: Schema, entry: ExportEntry, unpublished: ExportUnpublished, size: number, withNewIds: (data: unknown) => unknown): Promise<string[]> {
+  const name = `Entry ${entry.id} (${entry.brick})`
+  if (entry.deletedAt !== undefined || entry.state === 'draft') return [`${name} is not online, so it cannot have unpublished changes.`]
+  const def = Object.hasOwn(schema.bricks, entry.brick) ? schema.bricks[entry.brick] : undefined
+  if (!def) return []
+  const unknown = Object.keys(unpublished.fields).filter((field) => !Object.hasOwn(def.fields, field))
+  if (unknown.length > 0) return unknown.map((field) => `${name}, unpublished ${field}: the schema has no such field.`)
+  const data = Object.fromEntries(Object.entries({ ...entry.data, ...unpublished.fields }).filter(([, value]) => value !== null))
+  // A problem of the entry itself is reported once, with the entry.
+  const own = new Set((await validate(schema, entry.brick, entry.data, { mode: 'restore' })).errors.map((issue) => issue.path))
+  const problems = (await validate(schema, entry.brick, data, { mode: 'restore' })).errors
+    .filter((issue) => !own.has(issue.path)).map((issue) => `${name}, unpublished ${issue.path}: ${english(issue)}`)
+  const published = entryBytes(withNewIds(data), { ...entry.prints, ...unpublished.prints })
+  if (published > SITE_BUDGET.entryBytes && size <= SITE_BUDGET.entryBytes) problems.push(`${name} is ${kib(published)} with its unpublished changes; the limit is ${kib(SITE_BUDGET.entryBytes)}.`)
   return problems
 }
 
@@ -332,14 +354,14 @@ async function importInto(input: ImportInput, data: SiteExport, site: string): P
   })
   // Every call carries all folders (a few rows; the platform matches them by name and parent).
   const toArgs = (entries: ExportEntry[]) => {
-    const text = JSON.stringify(entries.map((e) => [e.data, e.changes]))
+    const text = JSON.stringify(entries.map(valuesOf))
     return { site, files: data.files.filter((file) => text.includes(file.id)).map(toFile), folders, entries }
   }
   const size = (entries: ExportEntry[]) => Buffer.byteLength(JSON.stringify(toArgs(entries)))
   const batches: { args: ReturnType<typeof toArgs>; count: number }[] = []
 
   // Library files that no entry mentions (kept or in a folder) and the folders themselves go in a first batch without entries.
-  const allText = JSON.stringify(data.entries.map((e) => [e.data, e.changes]))
+  const allText = JSON.stringify(data.entries.map(valuesOf))
   const library = data.files.filter((file) => !allText.includes(file.id) && (file.kept || file.folder !== undefined))
   if (library.length > 0 || folders.length > 0) batches.push({ args: { site, files: library.map(toFile), folders, entries: [] }, count: 0 })
 
@@ -414,8 +436,7 @@ async function fill(input: ImportInput, data: SiteExport, site: string, storedBa
     const first = firstWarning ? ` (first: ${firstWarning})` : ''
     log(`${warnings === 1 ? '1 entry holds' : `${warnings} entries hold`} values the Studio would refuse today${first}. They were imported as they were; fix them in the Studio.`)
   }
-  const stopped = stoppedLine(data.stoppedChanges)
-  if (stopped) log(stopped)
+  for (const line of [stoppedLine(data.stoppedChanges), requestsLine(data.openRequests)]) if (line) log(line)
   // Originals (local:files-export) go through the upload pipeline after their batch; the bundle serves only ready files.
 
   // 6. References between entries still name the exported IDs. Each part of the pairs goes once through all entries.
