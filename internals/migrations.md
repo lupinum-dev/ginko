@@ -256,6 +256,36 @@ Rules for a new migration:
 - **Removal condition:** every production site has released on the current schema format (2).
 - **Tracking issue:** none yet.
 
+## One site from a 0.18 platform to another 0.19 platform (`scripts/move-site.ts`)
+
+- **Why:** a 0.19 platform refuses the websites of 0.18, so the client sites move one at a time from the 0.18 platform to
+  a second platform on 0.19. A 0.18 export has no history, people, unpublished changes, old addresses or open requests,
+  and `ops:import` takes no old model. A full restore would replace the sites that moved before. So one site's rows and
+  files are cut out of a full Convex backup and appended to the other platform.
+- **Introduced:** 24 December 2026.
+- **Compatibility code:** `scripts/move-site.ts`, `scripts/test/move-site.test.ts` and the script `ops:move-site` in
+  `package.json`. No published package changes.
+- **Condition:** the 0.19 platform started as a restore of the 0.18 one, so both have the same table numbers and the same
+  accounts (`_tables/documents.jsonl` of both backups: every line of the old one is in the new one).
+- **Steps for one site** (nobody edits the site meanwhile; the old platform keeps serving it and is never written to):
+  1. The new platform must not hold the site: delete the older copy in its Studio (7 days). An import beside it leaves two
+     sites with one id, and the platform answers for neither.
+  2. `npx convex export --include-file-storage --path old.zip` on the old platform, the same as `new-before.zip` on the
+     new one. Then `pnpm ops:move-site cut old.zip <site> one-site.zip`.
+  3. `npx convex import --append one-site.zip` on the new platform. It adds all rows or none.
+  4. The platform's own migrations are done there, so run their part for this site by hand, before the release:
+     `datedChanges:migrateOneSite '{"site":"<new id>"}'`, then `agent:migrateKeyReview` and `proposals:migrateNoGroups`
+     with `'{"run":"<id of a done row in serverMigrations>","cursor":null}'` (a done run schedules nothing; repeat the
+     last one while the table `releases` still has rows). `waitingBytes` is set by `cut`.
+  5. The site's first 0.19 release (`ginko check`, `ginko release`) against the new platform; its push key came along.
+  6. Export the new platform again. `pnpm ops:move-site compare one-site.zip new-after.zip <site>` compares every row and
+     file; the same command with `new-before.zip` and `new-after.zip` shows that another site did not change.
+- **What changes:** every id (Convex never takes an id again that the deployment had before), so also the addresses of
+  pictures; a planned draft becomes a stopped plan, because a backup holds no scheduled runs. Accounts, language and mail
+  settings of people do not travel; `compare` names a member without an account on the new platform.
+- **Remove when:** no site is left on a 0.18 platform.
+- **Tracking issue:** none yet.
+
 ## Rights lists of members and invitations before roles (`grants`, D145)
 
 - **Why:** a member and an invitation now store one role key (`owner` or a key of `studio.roles`); what the person may
