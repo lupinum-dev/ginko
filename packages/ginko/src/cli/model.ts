@@ -134,6 +134,8 @@ export interface ExportEntry {
   nameFixed?: true
   /** Its waiting dated changes (D128): `$changes` of a file, the waiting rows of a platform entry. */
   changes?: Change[]
+  /** The slugs it had before, which the site forwards. Absent when there are none, and in older exports. */
+  oldSlugs?: { locale: string; slug: string }[]
   /** Its unpublished changes, without the person who saved them. Absent when there are none, and in older exports. */
   unpublished?: ExportUnpublished
 }

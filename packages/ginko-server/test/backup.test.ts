@@ -509,6 +509,25 @@ describe('import and export of a plan (D107)', () => {
   })
 })
 
+describe('backup of old addresses', () => {
+  // Wrong behaviour caught: the export left out the addresses an entry had before, so after a restore every old link and
+  // search result of the site answered 404 instead of the redirect.
+  it('restores them, so the site still forwards its old links', async () => {
+    vi.stubEnv('GINKO_LOCAL', '1')
+    const { s: prod } = await production()
+    const local = await setup()
+    await prod.as.owner.mutation(api.entries.changeSlug, { site: 'restaurant', opId: opId(), entry: prod.entries.weinabend!, locale: 'de', slug: 'weinverkostung' })
+    const dir = await tempDir()
+    await exportOf(prod, dir)
+    const { run, upload } = localOf(local)
+    await importSite({ dir, run, upload, log: () => undefined })
+
+    const restored = await bundleOf(local, 'de')
+    expect(restored).toEqual(await bundleOf(prod, 'de'))
+    expect(JSON.stringify(restored)).toContain('"oldUrls":{"de":["/veranstaltungen/')
+  })
+})
+
 describe('backup of unpublished changes', () => {
   /**
    * A wine evening online with changes that wait: a German text with a new picture and a link, its English translation
