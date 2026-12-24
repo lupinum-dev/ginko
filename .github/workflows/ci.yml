@@ -100,6 +100,23 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:pack --nuxt5
 
+  # A site on Windows: paths with backslashes and files with CRLF line ends. The docs site uses every module.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          check-latest: true
+          package-manager-cache: false
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir sites/docs build
+
   # ginko-i18n browser suites (routing, hydration, SEO, zones; DECISIONS.md D3): the only proof for the
   # module setup, plugin and middleware. They take 10–20 minutes, so they run only when a pull request
   # changes packages/ginko-i18n.
@@ -288,7 +305,7 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [check, server-codegen, audit, nuxt5, i18n-browser, site-e2e, platform-e2e, platform-install, template-gates]
+    needs: [check, server-codegen, audit, nuxt5, windows, i18n-browser, site-e2e, platform-e2e, platform-install, template-gates]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
