@@ -19,6 +19,8 @@ name: demo
 on:
   push:
     branches: [main]
+    # Every release changes the version in this file. Without the filter each push started ten jobs that release nothing.
+    paths: [packages/ginko/package.json]
   schedule:
     - cron: '0 2 * * 1'
   workflow_dispatch:
