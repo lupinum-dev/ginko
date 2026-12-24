@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { defineSite } from '@lupinum/ginko'
 import { buildBundle, serializeSchema, type Change, type Holding, type Json, type Upcoming } from '@lupinum/ginko/internal'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { hours as hoursBrick } from '../../src/patterns/index.ts'
 import {
   austrianHolidays, holidayOn, hoursOn, noticesOn, todayState, upcomingClosures, upcomingWeeks, weekOf,
@@ -34,6 +34,22 @@ const ctx = (hours: HoursItem, over: Partial<HoursContext> = {}): HoursContext =
 
 const early: Exception = { _id: 'e1', when: { from: '2026-12-24', to: '2026-12-24' }, reason: 'Heiligabend', from1: '11:00', to1: '14:00' }
 const winter = season('2026-11-01', '2027-03-31', winterWeek, { name: 'Winterzeiten', yearly: true })
+
+// Wrong behaviour caught: a restaurant that moves from the old package and changes only the import shows normal hours on
+// Christmas Day, and nothing says why. Runs before the other tests: the warning comes once per process.
+it('says once in the log that no calendar is given, when the owner has a rule for public holidays', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  hoursOn({ hours: item({ holidays: 'normal' }) }, TODAY)
+  hoursOn({ hours: item(), calendar: 'none' }, TODAY)
+  hoursOn({ hours: item(), country: 'FR' }, TODAY)
+  expect(warn).not.toHaveBeenCalled()
+  // `country` of a site that has none in ginko.config.ts is ''.
+  todayState({ hours: item({ holidays: 'closed' }), country: '' }, TODAY)
+  todayState({ hours: item() }, TODAY)
+  expect(warn).toHaveBeenCalledTimes(1)
+  expect(warn.mock.calls[0]![0]).toContain("Pass `calendar: 'AT'` or `country`")
+  warn.mockRestore()
+})
 
 describe('hoursOn: the order of one day', () => {
   it.each<[string, HoursItem, string, object]>([
