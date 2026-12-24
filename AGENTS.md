@@ -20,7 +20,7 @@ workspace. Ten packages in `packages/` are published to npm and always release w
 pnpm install
 pnpm typecheck && pnpm test && pnpm check:contracts   # core checks; keep vitest at --maxWorkers=2 on a shared machine
 pnpm check:pack      # packs the released packages, installs a new site from the tarballs, builds and serves it
-pnpm check:older-site  # a website on the previous published minor (npm) against this checkout's platform (D-NEXT)
+pnpm check:older-site  # a website on the previous published minor (npm) against this checkout's platform (D202)
 pnpm build           # builds the published packages
 pnpm lint            # changeset style
 pnpm verify          # what CI runs: lint, typecheck, test, contracts, pack, dependency audit
