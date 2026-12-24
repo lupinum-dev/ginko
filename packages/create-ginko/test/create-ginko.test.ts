@@ -63,7 +63,7 @@ describe('create-ginko', () => {
     expect(run('plain-id').stdout).not.toContain('The site id is')
   })
 
-  // --locale and --preset stay for one minor release; wrong behaviour caught: they stop working, or say nothing about it.
+  // Wrong behaviour caught: the deprecated --locale stops working, or says nothing about it.
   it.each([
     ['--locale de', ['plain-de', '--locale', 'de'], '--locale is deprecated'],
     ['--locales de', ['plain-de2', '--locales', 'de'], undefined],
@@ -76,57 +76,9 @@ describe('create-ginko', () => {
     else expect(result.stderr).not.toContain('deprecated')
   })
 
-  it('--preset still works and says that --template replaces it', () => {
-    const result = run('preset-note', '--preset', 'gastro')
-    expect(result.status).toBe(0)
-    expect(result.stderr).toContain('--preset is deprecated')
-    expect(result.stderr).toContain('use --template')
-  })
-
-  // Each preset: its config imports the package, package.json lists it at the Ginko version, the base sample page is gone.
-  const cases = [
-    { preset: 'gastro', lang: 'en', pkg: '@lupinum/ginko-preset-gastro', files: ['content/hours.md', 'content/menu/1.tomato-soup.md', 'app/pages/index.vue'] },
-    { preset: 'gastro', lang: 'de', pkg: '@lupinum/ginko-preset-gastro', files: ['content/hours.md', 'content/menu/1.tomatensuppe.md', 'app/pages/index.vue'] },
-    { preset: 'docs', lang: 'en', pkg: '@lupinum/ginko-docs', files: ['content/docs/1.getting-started.md', 'app/app.vue', 'nuxt.config.ts'] },
-    { preset: 'docs', lang: 'de', pkg: '@lupinum/ginko-docs', files: ['content/docs/1.einstieg.md', 'app/app.vue', 'nuxt.config.ts'] },
-  ]
-  for (const { preset, lang, pkg, files } of cases) {
-    for (const flag of [['--preset', preset], [`--preset=${preset}`]]) {
-      it(`${flag.join(' ')} --locale ${lang} creates the ${preset} starter`, () => {
-        const name = `${preset}-${lang}-${flag.length}`
-        const result = run(name, ...flag, '--locale', lang)
-        expect(result.status).toBe(0)
-        for (const file of files) expect(existsSync(join(work, name, file)), file).toBe(true)
-        expect(existsSync(join(work, name, 'content/start.md'))).toBe(false)
-        expect(read(name, 'ginko.config.ts')).toContain(`studio: { id: '${name}', bricks: [] }`)
-        expect(read(name, 'ginko.config.ts')).toMatch(new RegExp(`locales.*\\['${lang}'\\]`))
-        expect(read(name, 'ginko.config.ts')).not.toContain('{{')
-        expect(read(name, 'ginko.config.ts')).toContain(pkg)
-        expect(read(name, 'ginko.config.ts')).toMatch(/seo: \{ description: '.+' \}/)
-        const pkgJson = JSON.parse(read(name, 'package.json'))
-        expect(pkgJson.name).toBe(name)
-        expect(pkgJson.dependencies[pkg]).toBe(`^${version}`)
-        expect(existsSync(join(work, name, '.gitignore'))).toBe(true)
-        expect(result.stdout).toContain(`from the ${preset} preset`)
-      })
-    }
-  }
-  it('the docs preset extends the docs layer', () => {
-    expect(read('docs-en-2', 'nuxt.config.ts')).toContain("extends: ['@lupinum/ginko-docs']")
-  })
-
-  // A preset adds its package and every Ginko peer of that package that the base template lacks, nothing else.
-  it.each([['gastro', '@lupinum/ginko-preset-gastro'], ['docs', '@lupinum/ginko-docs']])('the %s preset installs its package and its Ginko peers', (preset, pkg) => {
-    const metadata = (name: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../${name.replace('@lupinum/', '')}/package.json`, import.meta.url)), 'utf8'))
-    const base = Object.keys(metadata('create-ginko/template').dependencies)
-    const peers = Object.keys(metadata(pkg).peerDependencies).filter((name) => name.startsWith('@lupinum/') && !base.includes(name))
-    const added = Object.keys(JSON.parse(read(`${preset}-en-2`, 'package.json')).dependencies).filter((name) => !base.includes(name))
-    expect(added.sort()).toEqual([pkg, ...peers].sort())
-  })
-
   it('accepts the -- that pnpm and yarn pass through', () => {
-    expect(run('dashed', '--', '--preset', 'gastro').status).toBe(0)
-    expect(existsSync(join(work, 'dashed/content/hours.md'))).toBe(true)
+    expect(run('dashed', '--', '--locales', 'de').status).toBe(0)
+    expect(read('dashed', 'content/start.md')).toContain('title: Hallo Ginko')
   })
 
   it('--help prints the usage and exits 0', () => {
@@ -138,16 +90,16 @@ describe('create-ginko', () => {
   // Every usage mistake stops with exit 2 (as in `ginko`) before a folder exists, so a script never "succeeds" without a site.
   it.each([
     ['an unknown option', ['bad-option', '--typescript'], 'Unknown option "--typescript".'],
-    ['an unknown preset', ['bad-preset', '--preset', 'shop'], 'Choose one of: gastro, docs.'],
-    ['a preset name that is an object key', ['bad-proto', '--preset', 'toString'], 'Unknown preset "toString"'],
+    ['the removed --preset gastro', ['old-gastro', '--preset', 'gastro'], '--preset is gone. Use a template instead:\n  npm create ginko@latest old-gastro -- --template restaurant'],
+    ['the removed --preset=docs', ['old-docs', '--preset=docs'], 'npm create ginko@latest old-docs -- --template docs'],
+    ['the removed --preset with another value', ['old-other', '--preset', 'toString'], 'npm create ginko@latest old-other -- --template <name>'],
+    ['the removed --preset, dropped by npm (only its value arrives)', ['old-npm', 'gastro'], 'npm create ginko@latest old-npm -- --template restaurant'],
     ['an unknown language', ['bad-lang', '--locale', 'fr'], 'Choose one of: en, de.'],
     ['two languages for the plain starter', ['bad-two-langs', '--locales', 'en,de'], 'The plain starter has one language.'],
     // Every template of the repository (a folder with a package.json, as build.mjs copies them), in name order.
     ['an unknown template', ['bad-template', '--template', 'shop'], `Unknown template "shop". Choose one of: ${repoTemplates.join(', ')}.`],
     ['a locale the template does not have', ['bad-locale', '--template', 'starter', '--locales', 'en,fr'], 'Unknown locale "fr". The starter template has: en, de.'],
-    ['--template with --preset', ['bad-both', '--template', 'starter', '--preset', 'gastro'], 'Use --template or --preset, not both.'],
     ['--template dropped by npm (only its value arrives)', ['bad-npm-template', 'starter'], 'npm create ginko@latest bad-npm-template -- --template starter'],
-    ['--preset dropped by npm (only its value arrives)', ['bad-npm', 'gastro'], 'npm create ginko@latest bad-npm -- --preset gastro'],
     ['a second folder name', ['bad-two', 'other'], 'Unexpected argument "other".'],
   ])('%s exits 2 and creates nothing', (_name, args, message) => {
     const result = run(...args)
@@ -300,12 +252,11 @@ describe('create-ginko --platform', () => {
   // Wrong behaviour caught: `--platform --template starter` quietly makes one of the two, and the person expects the other.
   it.each([
     ['--template', ['bad-platform-template', '--platform', '--template', 'starter']],
-    ['--preset', ['bad-platform-preset', '--preset', 'gastro', '--platform']],
     ['--locales', ['bad-platform-locales', '--platform', '--locales', 'de']],
   ])('--platform with %s exits 2 and creates nothing', (_name, args) => {
     const result = run(...args)
     expect(result.status).toBe(2)
-    expect(result.stderr).toContain('--platform creates a platform project, not a site, so it takes no --template, --preset or --locales.')
+    expect(result.stderr).toContain('--platform creates a platform project, not a site, so it takes no --template or --locales.')
     expect(existsSync(join(work, args[0]!))).toBe(false)
   })
 })
