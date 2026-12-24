@@ -4,7 +4,6 @@
 // platform content by the site's server), loaded when the dialog first opens.
 // Hits are grouped by page: the page itself first, then its sections. Arrow keys move, Enter opens.
 import type { SearchHit, SearchIndex, SearchIndexJson } from '@lupinum/ginko/search'
-import { BLOG_PATH, CHANGELOG_PATH } from '../../shared/paths'
 import { searchAreaOf, type SearchArea } from '../lib/docsSearch'
 
 const { t, locale } = useI18n()
@@ -15,15 +14,25 @@ const active = ref(0)
 // The engine is imported on first open, so MiniSearch stays out of the page's entry chunk.
 const engine = shallowRef<{ index: SearchIndex; search: typeof import('@lupinum/ginko/search').search }>()
 
+// While the index loads and when it cannot be loaded, the dialog says so: "no results" would be wrong.
+const failed = ref(false)
+
 async function open() {
   dialog.value?.showModal()
   input.value?.select()
+  await load()
+}
+async function load() {
   if (engine.value) return
+  failed.value = false
   try {
     const { loadIndex, search } = await import('@lupinum/ginko/search')
     const url: string = `/__ginko/search/${locale.value}.json` // a plain string: the typed route union is too deep to compare
     engine.value = { index: await loadIndex(await $fetch<SearchIndexJson>(url)), search }
-  } catch { /* no index: the dialog shows "no results" */ }
+  } catch (error) {
+    console.error('[ginko-docs] The search index could not be loaded.', error)
+    failed.value = true
+  }
 }
 watch(locale, () => { engine.value = undefined })
 
@@ -35,10 +44,12 @@ const hits = computed<SearchHit[]>(() => {
 // are indented under it. Pages then sit under their area (each docs collection, Blog, Changelog), again in the order of
 // the best hit; the area labels show only when hits come from more than one area.
 const labelOf = useDocsLabel()
+// The addresses of the site's own blog and changelog ('' without one), written by modules/pages.ts.
+const { blog, changelog } = useRuntimeConfig().public.ginkoDocs
 const areas = computed<SearchArea[]>(() => [
   ...useDocsCollections().map((c) => ({ base: c.base, label: labelOf(c) })),
-  { base: BLOG_PATH, label: t('docs.blog') },
-  { base: CHANGELOG_PATH, label: t('docs.changelog') },
+  ...(blog ? [{ base: blog, label: t('docs.blog') }] : []),
+  ...(changelog ? [{ base: changelog, label: t('docs.changelog') }] : []),
 ])
 const areaOf = (url: string) => searchAreaOf(url, locale.value, areas.value)
 const groups = computed(() => {
@@ -112,6 +123,11 @@ defineExpose({ open })
             </ul>
           </li>
         </ul>
+        <div v-else-if="failed" class="docs-search-empty" role="alert">
+          <p>{{ t('docs.searchFailed') }}</p>
+          <button type="button" class="docs-button" @click="load">{{ t('docs.searchRetry') }}</button>
+        </div>
+        <p v-else-if="query.trim() && !engine" class="docs-search-empty" role="status">{{ t('docs.searchLoading') }}</p>
         <p v-else-if="query.trim()" class="docs-search-empty">{{ t('docs.noResults', { query: query.trim() }) }}</p>
         <p v-else class="docs-search-empty">{{ t('docs.searchHint') }}</p>
       </div>

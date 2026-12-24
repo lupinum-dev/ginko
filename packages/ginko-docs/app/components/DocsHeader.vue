@@ -4,6 +4,8 @@ import { clickedTabPage } from '../lib/docsNav'
 // language, light/dark and social links. On phones the menu button opens one full-screen menu: the
 // languages as links at its top, the docs navigation (on docs pages), the site links and social links, and the
 // Auto/Light/Dark switch. The light/dark button stays in the header on phones too.
+// The menu is a native modal dialog, like DocsNavSheet: focus stays inside, Escape closes it, focus returns to the
+// button, and the page behind cannot be reached.
 const { t, localePath } = useI18n()
 const cfg = useAppConfig().docs ?? {}
 const title = cfg.title ?? useGinkoSite().name
@@ -24,8 +26,7 @@ const links = computed(() => [
 // navigation of the current page's collection (DocsSidebar).
 const menu = ref(false)
 const inDocs = computed(() => collections.some((docs) => within(docs.base.value)))
-const button = useTemplateRef<HTMLButtonElement>('button')
-const panel = useTemplateRef<HTMLElement>('panel')
+const panel = useTemplateRef<HTMLDialogElement>('panel')
 
 // The page a section tab of the menu's docs navigation leads to: the menu stays open on that page. Every click in
 // the menu sets it or clears it.
@@ -34,29 +35,25 @@ function onClick(event: MouseEvent) {
   tabPage = clickedTabPage(event)
 }
 
-function close(refocus = false) {
-  if (!menu.value) return
+// The dialog returns the focus to the button. `menu` changes at once, because the browser sends the dialog's `close`
+// event later; that event counts only for the dialog on screen (after Escape), not for one that is already gone.
+function close() {
+  panel.value?.close()
   menu.value = false
-  if (refocus) button.value?.focus()
 }
-function onKey(e: KeyboardEvent) {
-  // An open language popover takes the first Escape.
-  if (e.key === 'Escape' && !panel.value?.querySelector('.docs-popover')) close(true)
-}
+const onClose = (event: Event) => { if (event.target === panel.value) menu.value = false }
 const wide = import.meta.client ? matchMedia('(min-width: 64rem)') : undefined
 const onWide = () => { if (wide?.matches) close() }
 
-// While open: the page behind does not scroll, Escape closes, and focus moves in (and back to the button on close).
+// While open: the page behind does not scroll.
 watch(menu, async (open) => {
   document.documentElement.style.overflow = open ? 'hidden' : ''
   if (open) {
-    document.addEventListener('keydown', onKey)
     wide?.addEventListener('change', onWide)
     await nextTick()
-    panel.value?.focus()
+    panel.value?.showModal()
   } else {
     tabPage = undefined
-    document.removeEventListener('keydown', onKey)
     wide?.removeEventListener('change', onWide)
   }
 })
@@ -68,7 +65,6 @@ watch(() => route.fullPath, async () => {
 })
 onBeforeUnmount(() => {
   document.documentElement.style.overflow = ''
-  document.removeEventListener('keydown', onKey)
   wide?.removeEventListener('change', onWide)
 })
 </script>
@@ -99,19 +95,24 @@ onBeforeUnmount(() => {
           </div>
         </template>
         <button
-          ref="button" type="button" class="docs-icon-button docs-header-menu" :aria-expanded="menu" aria-controls="docs-menu"
-          :aria-label="menu ? t('docs.close') : t('docs.siteMenu')" @click="menu = !menu"
+          type="button" class="docs-icon-button docs-header-menu" aria-haspopup="dialog" :aria-expanded="menu"
+          :aria-label="t('docs.siteMenu')" @click="menu = true"
         >
-          <DocsIcon :name="menu ? 'lucide:x' : 'lucide:menu'" class="docs-icon" />
+          <DocsIcon name="lucide:menu" class="docs-icon" />
         </button>
       </div>
     </div>
-    <!-- Teleported: the header's backdrop blur would otherwise make it the containing block of the fixed menu. -->
     <Teleport to="body">
-      <div
-        v-if="menu" id="docs-menu" ref="panel" class="docs-menu" role="dialog" tabindex="-1" :aria-label="t('docs.siteMenu')"
-        @click="onClick"
+      <dialog
+        v-if="menu" ref="panel" class="docs-menu" :aria-label="t('docs.siteMenu')"
+        @click="onClick" @close="onClose"
       >
+        <div class="docs-menu-head">
+          <p>{{ t('docs.siteMenu') }}</p>
+          <button type="button" class="docs-icon-button" :aria-label="t('docs.close')" @click="close">
+            <DocsIcon name="lucide:x" class="docs-icon" />
+          </button>
+        </div>
         <DocsLanguage list />
         <div v-if="inDocs" class="docs-menu-scroll">
           <DocsSidebar />
@@ -125,7 +126,7 @@ onBeforeUnmount(() => {
         <div class="docs-menu-foot">
           <DocsThemeToggle segmented />
         </div>
-      </div>
+      </dialog>
     </Teleport>
   </header>
 </template>
