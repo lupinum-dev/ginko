@@ -241,7 +241,7 @@ describe('GET /bundle/<site>', () => {
     const { t } = await setup()
     const response = await t.fetch(`/bundle/restaurant?format=${format}&locale=de`)
     expect(response.status).toBe(400)
-    expect(await response.json()).toMatchObject({ code: 'FORMAT_UNSUPPORTED', message: `This platform answers bundle format 4, and the website asked for ${format}. A platform serves websites on its own minor version of Ginko and the one before it. Update the older side.` })
+    expect(await response.json()).toMatchObject({ code: 'FORMAT_UNSUPPORTED', message: `This platform answers bundle format 4, and the website asked for ${format}. A platform serves websites on its own minor version of Ginko and the one before it, but none older than 0.19. Update the side with the lower format.` })
   })
 
   it('a minRev with a higher schemaRev alone is STALE (409)', async () => {
