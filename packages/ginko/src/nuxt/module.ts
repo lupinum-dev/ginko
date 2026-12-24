@@ -6,6 +6,7 @@ import type { Nuxt } from 'nuxt/schema'
 import { appSchema, componentsForMarkdown } from './app-schema.ts'
 import { fileLinkIssues } from './external-links.ts'
 import { checkI18nOptions } from './i18n.ts'
+import { nuxtImageDependency } from './nuxt-image.ts'
 import { listsNuxtSeo, nuxtSeoDependencies, runsNuxtSeo } from './nuxt-seo.ts'
 import { pagePaths, toConfigPath, toNuxtPath, unservedPaths } from './pages.ts'
 import { checkSiteUrl } from '../authoring/site-url.ts'
@@ -40,8 +41,12 @@ declare module '@nuxt/schema' {
  */
 export default defineNuxtModule<SiteInput>({
   meta: { name: '@lupinum/ginko', configKey: 'ginko', compatibility: { nuxt: '^4.6.0 || ^5.0.0-0' } },
-  // The site's data for the Nuxt SEO modules it installs (nuxt-seo.ts). Read from nuxt.config, before setup runs.
-  moduleDependencies: (nuxt) => nuxtSeoDependencies((nuxt.options as unknown as { ginko?: SiteInput }).ginko, nuxt),
+  // The site's data for the Nuxt SEO modules (nuxt-seo.ts) and @nuxt/image (nuxt-image.ts) it installs. Read from
+  // nuxt.config, before setup runs.
+  moduleDependencies: (nuxt) => {
+    const site = (nuxt.options as unknown as { ginko?: SiteInput }).ginko
+    return { ...nuxtSeoDependencies(site, nuxt), ...nuxtImageDependency(site, nuxt) }
+  },
   async setup(options, nuxt) {
     if (!options?.site || !options.bricks) throw new Error('[ginko] Option `ginko` is missing: the result of defineSite() from ginko.config.ts.')
     const site: SiteInput = siteForContent(options, process.env.GINKO_CONTENT)
