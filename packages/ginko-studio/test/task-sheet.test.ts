@@ -4,7 +4,7 @@
 // fields (languages).
 import { flushPromises, mount } from '@vue/test-utils'
 import * as vue from 'vue'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { addDays, collection, defineSite, f, single, todayIn } from '@lupinum/ginko/internal'
 import { serializeSchema } from '@lupinum/ginko/internal'
 import { useI18n } from '#imports'
@@ -107,7 +107,14 @@ function mountSheet(field = FieldStub) {
 // reka-ui positions popups with it; happy-dom has none.
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as never
 
+// One fixed day for every test, far from New Year: the sheet adds the year to a day of another year, so the expected
+// texts would change with the day the tests run.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(Date.parse('2026-10-15T10:00:00Z'))
+})
 afterEach(() => {
+  vi.useRealTimers()
   document.body.innerHTML = ''
   prefill.asked = 0
   ownProposal.value = null
