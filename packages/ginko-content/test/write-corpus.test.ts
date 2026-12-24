@@ -30,7 +30,8 @@ const focusOf = (files: Record<string, { focus?: { x: number; y: number } }>) =>
 
 const content = (entries: Record<string, FileEntry[]>) => Object.fromEntries(Object.entries(entries).map(([brick, list]) => [brick, list.map(({ sources: _s, updatedAt: _u, ...entry }) => entry)]))
 
-describe.each(sites)('%s', (dir) => {
+// Reads and writes every page of a site; sites/docs grows, and takes about 5 s on GitHub.
+describe.each(sites)('%s', { timeout: 30_000 }, (dir) => {
   // Wrong behaviour caught: a pull rewrites files whose content did not change (quoting, comments, key order, body).
   it('writes every file back byte for byte when its data did not change', async () => {
     const site = await siteOf(dir)
