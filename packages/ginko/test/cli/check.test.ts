@@ -87,6 +87,22 @@ describe('ginko check and links in content files', () => {
     expect((await runCheck(path)).lines).toEqual(['OK: schema and links are fine.'])
   })
 
+  // Wrong behaviour caught: the command goes back from a release to its beta, or names npm inside a pnpm monorepo.
+  it('names the release over its beta, and the package manager of the monorepo', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'ginko-mono-'))
+    const site = join(root, 'apps/site')
+    mkdirSync(join(site, 'content/docs'), { recursive: true })
+    writeFileSync(join(root, 'pnpm-lock.yaml'), '')
+    writeFileSync(join(site, 'ginko.config.ts'), `export default ${JSON.stringify(config)}\n`)
+    writeFileSync(join(site, 'package.json'), JSON.stringify({ dependencies: { '@lupinum/ginko': 'catalog:', '@lupinum/ginko-i18n': 'workspace:*' } }))
+    // One package is hoisted to the root, one lies in the site.
+    for (const [dir, name, version] of [[root, '@lupinum/ginko', '0.20.0'], [site, '@lupinum/ginko-i18n', '0.20.0-beta.1']] as const) {
+      mkdirSync(join(dir, 'node_modules', name), { recursive: true })
+      writeFileSync(join(dir, 'node_modules', name, 'package.json'), JSON.stringify({ name, version }))
+    }
+    expect((await runCheck(join(site, 'ginko.config.ts'))).lines[0]).toContain('Run pnpm add @lupinum/ginko-i18n@0.20.0')
+  })
+
   // Wrong behaviour caught: `ginko check` says OK while every page's og:image is a 404.
   it('reports a seo.image that is missing from public/ and exits 1', async () => {
     const site = { ...config, seo: { image: '/og.png' } }

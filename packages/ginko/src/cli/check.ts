@@ -132,6 +132,14 @@ function installedVersion(dir: string, name: string): string | undefined {
   return dirname(dir) === dir ? undefined : installedVersion(dirname(dir), name)
 }
 
+/** Orders versions as semver does for Ginko's own: 0.20.0-beta.1 comes before 0.20.0. */
+function compareVersions(a: string, b: string): number {
+  const [, coreA, preA] = /^([^-]*)(.*)$/.exec(a)!
+  const [, coreB, preB] = /^([^-]*)(.*)$/.exec(b)!
+  const order = (x = '', y = '') => x.localeCompare(y, 'en', { numeric: true })
+  return order(coreA, coreB) || Number(!preA) - Number(!preB) || order(preA, preB)
+}
+
 /**
  * All Ginko packages release with one version. A site that raised only some gets a second copy of the others (a package
  * brings its own version of `@lupinum/ginko-i18n`, say): a warning that names each version and the one command to fix it.
@@ -146,7 +154,7 @@ function warnVersions(root: string, say: Say) {
       const version = installedVersion(root, name)
       return version ? [{ name, version }] : []
     })
-  const newest = installed.map((p) => p.version).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1)
+  const newest = installed.map((p) => p.version).sort(compareVersions).at(-1)
   const behind = installed.filter((p) => p.version !== newest)
   if (!behind.length) return
   const message = `The Ginko packages of this site have different versions: ${installed.map((p) => `${p.name} ${p.version}`).join(', ')}.`
