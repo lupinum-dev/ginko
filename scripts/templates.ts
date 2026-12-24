@@ -84,7 +84,7 @@ export function ranges(current: string, next: string | null): { expected: string
 }
 
 /** The next version of the fixed group from `changeset status`; null when no unreleased changeset touches it. */
-function nextVersion(root: string): string | null {
+export function nextVersion(root: string): string | null {
   // The "Version packages" pull request has consumed every changeset and bumped the packages: `changeset status`
   // exits 1 there ("packages have been changed but no changesets were found"), and the answer is known without it.
   if (!readdirSync(join(root, '.changeset')).some((file) => file.endsWith('.md') && file !== 'README.md')) return null

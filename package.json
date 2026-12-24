@@ -18,6 +18,7 @@
     "e2e": "playwright test",
     "e2e:platform": "node --experimental-strip-types scripts/e2e-platform.ts",
     "check:platform-install": "node --experimental-strip-types scripts/check-platform-install.ts",
+    "check:older-site": "node --experimental-strip-types scripts/check-older-site.ts",
     "outbox": "node --experimental-strip-types scripts/outbox.ts",
     "local:dev": "node --experimental-strip-types packages/ginko/src/cli/monorepo.ts dev",
     "local:import": "node --experimental-strip-types packages/ginko/src/cli/monorepo.ts import",

@@ -252,6 +252,53 @@ jobs:
           path: ${{ runner.temp }}/platform-install
           if-no-files-found: ignore
 
+  # A platform also serves websites on the minor before its own (internals/decisions.md D-NEXT): a website from the packages
+  # on npm releases to the platform of this pull request, shows its content and has a preview (scripts/check-older-site.ts).
+  # Only when a pull request changes what the two say to each other.
+  older-site:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # `changeset status` names the next version and compares with the local branch `main`, as in template-gates.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changed
+        run: |
+          if git diff --quiet "origin/${{ github.base_ref }}...HEAD" -- packages/ginko/src packages/ginko-server packages/ginko-studio apps/platform scripts/check-older-site.ts .github/workflows/ci.yml; then
+            echo "platform=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "platform=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changed.outputs.platform == 'true'
+        run: git branch main origin/main
+      - if: steps.changed.outputs.platform == 'true'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          check-latest: true
+          package-manager-cache: false
+      - if: steps.changed.outputs.platform == 'true'
+        run: corepack enable pnpm
+      - if: steps.changed.outputs.platform == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.changed.outputs.platform == 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      - if: steps.changed.outputs.platform == 'true'
+        run: pnpm check:older-site
+        env:
+          GINKO_NO_LOAD_WAIT: '1'
+          GINKO_OLDER_SITE_LOGS: ${{ runner.temp }}/older-site
+      - if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        continue-on-error: true
+        with:
+          name: older-site-evidence
+          path: ${{ runner.temp }}/older-site
+          if-no-files-found: ignore
+
   # Each template's own gates (scripts/templates.ts): `test <name>` is gates 1 to 6, the site installed from packed
   # tarballs outside the workspace; `test <name> --platform` is gate 7, the template's Studio jobs on a local platform.
   # Until 29 Nov 2026 they ran only by hand, and three templates were red for weeks without anyone seeing it. In the
@@ -300,12 +347,12 @@ jobs:
           if-no-files-found: ignore
 
   # The one required status check for the main branch ruleset, and the check release.yml waits for
-  # before it publishes. i18n-browser, platform-e2e, platform-install and template-gates are skipped outside pull
+  # before it publishes. i18n-browser, platform-e2e, platform-install, older-site and template-gates are skipped outside pull
   # requests, so `skipped` counts as passing.
   ci:
     name: ci
     if: always()
-    needs: [check, server-codegen, audit, nuxt5, windows, i18n-browser, site-e2e, platform-e2e, platform-install, template-gates]
+    needs: [check, server-codegen, audit, nuxt5, windows, i18n-browser, site-e2e, platform-e2e, platform-install, older-site, template-gates]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
