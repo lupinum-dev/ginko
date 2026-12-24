@@ -314,14 +314,22 @@ describe('node version', () => {
   const range = JSON.parse(readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8')).engines.node
   // Wrong behaviour caught: a stranger on Node 20 gets no hint until npm prints EBADENGINE.
   it.each([
-    ['20.20.2', false], ['22.17.9', false], ['22.18.0', true], ['22.22.3', true], ['23.1.0', false],
-    ['24.0.0', true], ['24.18.0', true], ['26.0.0', true], ['27.0.0', false],
+    ['20.20.2', false], ['22.22.2', false], ['22.22.3', true], ['23.1.0', false],
+    ['24.14.0', false], ['24.15.0', true], ['26.0.0', true], ['27.0.0', false],
   ])('Node %s supported: %s', async (version, ok) => {
     const { supportsNode } = await import('../node-version.mjs')
     expect(supportsNode(version, range)).toBe(ok)
   })
 
-  it('the starter declares the same range as the packages', () => {
+  // Wrong behaviour caught: a template declares another minimum than the check above, so npm warns after `npm create`
+  // said nothing, or the packages promise a Node that Nuxt refuses.
+  it('every template and every package declares the same range', () => {
+    const root = fileURLToPath(new URL('../../../', import.meta.url))
+    const declared = ['templates', 'packages'].flatMap((folder) => readdirSync(join(root, folder), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(root, folder, entry.name, 'package.json')))
+      .map((entry) => [`${folder}/${entry.name}`, JSON.parse(readFileSync(join(root, folder, entry.name, 'package.json'), 'utf8')).engines?.node]))
+    expect(declared.length).toBeGreaterThan(15)
+    expect(declared.filter(([, node]) => node !== range)).toEqual([])
     expect(JSON.parse(read('plain', 'package.json')).engines.node).toBe(range)
   })
 
@@ -330,7 +338,7 @@ describe('node version', () => {
     writeFileSync(preload, "Object.defineProperty(process.versions, 'node', { value: '20.20.2' })")
     const result = spawnSync('node', ['--import', preload, cli, 'old-node'], { cwd: work, encoding: 'utf8', env: { ...process.env, npm_config_user_agent: '' } })
     expect(result.status).toBe(0)
-    expect(result.stderr).toContain('Ginko needs Node ^22.18.0 || ^24.0.0 || ^26.0.0, but this is Node 20.20.2')
+    expect(result.stderr).toContain('Ginko needs Node ^22.22.3 || ^24.15.0 || ^26.0.0, but this is Node 20.20.2')
     expect(existsSync(join(work, 'old-node/ginko.config.ts'))).toBe(true)
     expect(run('current-node').stderr).not.toContain('Ginko needs Node')
   })
