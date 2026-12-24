@@ -252,9 +252,10 @@ jobs:
           path: ${{ runner.temp }}/platform-install
           if-no-files-found: ignore
 
-  # A platform also serves websites on the minor before its own (internals/decisions.md D-NEXT): a website from the packages
+  # A platform also serves websites on the minor before its own (internals/decisions.md D202): a website from the packages
   # on npm releases to the platform of this pull request, shows its content and has a preview (scripts/check-older-site.ts).
-  # Only when a pull request changes what the two say to each other.
+  # Only when a pull request changes what the two say to each other (pnpm-workspace.yaml: the versions of Convex and of the
+  # sign-in packages) or the check itself.
   older-site:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -267,7 +268,7 @@ jobs:
           persist-credentials: false
       - id: changed
         run: |
-          if git diff --quiet "origin/${{ github.base_ref }}...HEAD" -- packages/ginko/src packages/ginko-server packages/ginko-studio apps/platform scripts/check-older-site.ts .github/workflows/ci.yml; then
+          if git diff --quiet "origin/${{ github.base_ref }}...HEAD" -- packages/ginko/src packages/ginko-server packages/ginko-studio apps/platform pnpm-workspace.yaml scripts/check-older-site.ts scripts/templates.ts scripts/lib .github/workflows/ci.yml; then
             echo "platform=false" >> "$GITHUB_OUTPUT"
           else
             echo "platform=true" >> "$GITHUB_OUTPUT"

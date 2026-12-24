@@ -1,24 +1,28 @@
 // `pnpm check:older-site`: the platform of this checkout serves a website that still runs the previous published minor of
-// Ginko (D-NEXT in internals/decisions.md). The website's side comes from npm, never from this checkout.
+// Ginko (D202 in internals/decisions.md). The website's side comes from npm, never from this checkout.
 //
 // 1. Picks the version (`siteVersion`), creates a site from that version's blog template with the published create-ginko,
-//    pins its @lupinum packages to that version and installs with npm, in a folder outside this repository.
+//    pins its @lupinum packages to that version and installs with npm, in a folder outside this repository. Every other
+//    package is as it was one day after that version: a new Nuxt that breaks a published version is no fault of this
+//    checkout, and nobody could repair it here.
 // 2. Starts this checkout's platform: a fresh local Convex backend (the state of an earlier one is set aside and put
 //    back, scripts/lib/runs.ts) and the Studio. Signs in, creates the site and a publishing key on its Team page.
 // 3. The site's own `ginko check`, `ginko release` and `ginko push` move its model, entries and photos to the platform.
-// 4. Builds the site with all content from the platform (GINKO_CONTENT=platform) and serves the build. In Chromium: the
-//    a post's page shows its text and its photo, and the Studio's preview shows a title that is not saved.
+// 4. Builds the site with all content from the platform (GINKO_CONTENT=platform) and serves the build. In Chromium: a
+//    post's page shows its title and its photo, the Studio's preview shows a title that is not saved, and after "publish"
+//    and "Update website now" every page of the website proves the new revision to the platform.
 //
 // Red after a change of the bundle or schema format, of a route or of a preview message: keep the old answer beside the
 // new one. Do not edit this check to make it pass.
 // Takes one heavy-run slot; GINKO_NO_LOAD_WAIT=1 skips the load wait (CI). Logs and a screenshot of a failure:
 // GINKO_OLDER_SITE_LOGS, else a temp folder.
 import { execFileSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, expect, type Page } from '@playwright/test'
-import { signIn } from '../apps/platform/e2e/local.ts'
+import { publishNow, signIn } from '../apps/platform/e2e/local.ts'
 import { backendAt, confirmLocal, connectLocal, knownTargetError, prepareLocalBackend, readDeploymentTarget, targetEnv } from '../packages/ginko/src/cli/local.ts'
 import { answers, busyPorts, CONVEX_READY, heavyLock, recoverCrashedRun, startReady, startSession, waitFor, waitForCalm } from './lib/runs.ts'
 import { nextVersion } from './templates.ts'
@@ -43,11 +47,13 @@ export function siteVersion(published: readonly string[], next: string): string 
 const NAME = 'check:older-site'
 const root = join(import.meta.dirname, '..')
 const server = 'packages/ginko-server'
-// Not the ports of `pnpm dev`, so the check runs beside a local platform's Studio and site.
-const PORTS = { site: 45100, studio: 45101, convex: 45102, convexSite: 45103 }
+// Not the ports of `pnpm dev`, so the check runs beside a local platform's Studio and site. Below 32768: Linux gives the
+// ports above to outgoing connections, and the installs before leave many of them.
+const PORTS = { site: 31100, studio: 31101, convex: 31102, convexSite: 31103 }
 const SITE = `http://localhost:${PORTS.site}`
 const STUDIO = `http://localhost:${PORTS.studio}`
 const SLUG = 'older-site'
+const NEW_TITLE = 'A title from the Studio'
 const TIMEOUT_MS = 25 * 60_000
 
 /** A post of the template that is online and has a photo: its title and the name of its file. */
@@ -75,7 +81,9 @@ async function main() {
 
   const current = (JSON.parse(readFileSync(join(root, 'packages/ginko/package.json'), 'utf8')) as { version: string }).version
   const next = nextVersion(root) ?? current
-  const version = siteVersion(JSON.parse(execFileSync('npm', ['view', '@lupinum/ginko', 'versions', '--json'], { encoding: 'utf8' })) as string[], next)
+  const npm = JSON.parse(execFileSync('npm', ['view', '@lupinum/ginko', 'versions', 'time', '--json'], { encoding: 'utf8' })) as { versions: string[]; time: Record<string, string> }
+  const version = siteVersion(npm.versions, next)
+  const before = new Date(Date.parse(npm.time[version]!) + 24 * 60 * 60_000).toISOString()
   const logs = process.env.GINKO_OLDER_SITE_LOGS ?? mkdtempSync(join(tmpdir(), 'ginko-older-site-logs-'))
   mkdirSync(logs, { recursive: true })
   const work = mkdtempSync(join(tmpdir(), 'ginko-older-site-'))
@@ -107,7 +115,9 @@ async function main() {
     if (code !== 0) throw new Error(`${cmd} ${args.join(' ')} ended with ${code}:\n${output.trimEnd().split('\n').slice(-30).join('\n')}`)
     return output
   }
-  const siteEnv: NodeJS.ProcessEnv = { ...process.env, GINKO_CONTENT: 'platform', NUXT_PUBLIC_SITE_URL: SITE, NUXT_PUBLIC_GINKO_PLATFORM: STUDIO }
+  // The key of "Update website now": the platform sends it, and the website sends it back when it loads content.
+  const token = randomBytes(32).toString('hex')
+  const siteEnv: NodeJS.ProcessEnv = { ...process.env, GINKO_CONTENT: 'platform', NUXT_GINKO_REVALIDATE_TOKEN: token, NUXT_PUBLIC_SITE_URL: SITE, NUXT_PUBLIC_GINKO_PLATFORM: STUDIO }
   let page: Page | undefined
   try {
     await step(`a new site from create-ginko@${version} installs`, async () => {
@@ -119,7 +129,7 @@ async function main() {
       // The build would download the fonts from Google: one failed download fails it, and fonts say nothing about the platform.
       const config = join(site, 'nuxt.config.ts')
       writeFileSync(config, readFileSync(config, 'utf8').replace(/^\s*'@nuxt\/fonts',\n/m, ''))
-      await command('install', 'npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], site)
+      await command('install', 'npm', ['install', `--before=${before}`, '--no-audit', '--no-fund', '--loglevel=error'], site)
       const installed = (JSON.parse(readFileSync(join(site, 'node_modules/@lupinum/ginko/package.json'), 'utf8')) as { version: string }).version
       if (installed !== version) throw new Error(`npm installed @lupinum/ginko ${installed}, not ${version}.`)
     })
@@ -135,7 +145,9 @@ async function main() {
       // Before prepareLocalBackend, which keeps a value that is set: sign-in works only at the Studio's own address.
       await session.run('npx', ['convex', 'env', 'set', 'SITE_URL', STUDIO], backendDir, targetEnv(confirmLocal(backendDir, NAME)))
       const email = await prepareLocalBackend(backendDir, NAME, () => {}, session.run)
-      await connectLocal(backendDir, NAME, session.run)('sites:bootstrap', { slug: SLUG, name: 'Older site', url: SITE })
+      const convex = connectLocal(backendDir, NAME, session.run)
+      await convex('sites:bootstrap', { slug: SLUG, name: 'Older site', url: SITE })
+      await convex('sites:setRefreshToken', { slug: SLUG, token })
       return email
     })
     await step('the Studio starts', async () => {
@@ -143,7 +155,8 @@ async function main() {
       await waitFor('The Studio', answers(`${STUDIO}/login`), 300, studio, join(logs, 'studio.log'))
     })
 
-    const browser = await chromium.launch()
+    // Playwright's own answer to Ctrl-C ends this process before the session has stopped the servers and put the state back.
+    const browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false })
     // German, as the platform e2e: `signIn` reads the German sign-in page.
     page = await browser.newPage({ baseURL: STUDIO, locale: 'de-DE', viewport: { width: 1440, height: 900 } })
     // The Studio runs in dev mode and compiles a page on its first request.
@@ -190,10 +203,21 @@ async function main() {
     await step('the Studio\'s preview shows a title that is not saved', async () => {
       await studio.goto(`/s/${SLUG}/all/posts`, { waitUntil: 'networkidle' })
       await studio.getByRole('link', { name: post.title }).first().click()
-      await studio.getByLabel('Titel', { exact: true }).fill('A title only the preview knows')
+      await studio.getByLabel('Titel', { exact: true }).fill(NEW_TITLE)
       await studio.getByRole('button', { name: 'Vorschau', exact: true }).click()
       const preview = studio.frameLocator('iframe[title="Vorschau der Website"]')
-      await expect(preview.getByRole('heading', { level: 1, name: 'A title only the preview knows' })).toBeVisible({ timeout: 30_000 })
+      await expect(preview.getByRole('heading', { level: 1, name: NEW_TITLE })).toBeVisible({ timeout: 30_000 })
+    })
+    await step('"publish" and "Update website now" reach the website', async () => {
+      await publishNow(studio)
+      await studio.getByRole('button', { name: 'Konto', exact: true }).click()
+      await studio.getByRole('menuitem', { name: 'Website jetzt aktualisieren' }).click()
+      // Only when every page answered with the revision the platform asked for (convex/refresh.ts).
+      await expect(studio.getByText('Die Website ist auf dem neuesten Stand.')).toBeVisible({ timeout: 60_000 })
+      const visitor = await browser.newPage()
+      await visitor.goto(`${SITE}/posts/${post.name}`)
+      await expect(visitor.getByRole('heading', { level: 1, name: NEW_TITLE })).toBeVisible()
+      await visitor.close()
     })
     await browser.close()
   } catch (error) {
@@ -202,7 +226,7 @@ async function main() {
   } finally {
     await session.finish()
   }
-  console.log(`OK ${NAME}: a website on Ginko ${version} releases to this platform, shows its content and photos, and has a preview.`)
+  console.log(`OK ${NAME}: a website on Ginko ${version} releases to this platform, shows its content and photos, has a preview and gets what is published.`)
 }
 
 if (import.meta.main) {
