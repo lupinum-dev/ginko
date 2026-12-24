@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { printOf } from '../../packages/ginko/src/core/index.ts'
-import { compareSite, cutSite } from '../move-site.ts'
+import { compareSite, cutSite, newId } from '../move-site.ts'
 
 // Ids as Convex makes them (table number, 16 bytes, checksum), from a local backend with made-up content.
 const LINDE = 'ms7epy6hxc7f0gk7ybcyj0x1ad8mp0c8'
@@ -26,6 +26,14 @@ function write(dir: string, tables: Record<string, Row[]>) {
   }
 }
 
+const TABLES = ['sites', 'entries', 'uploads', 'memberships'].map((name, i) => ({ name, id: 10001 + i }) as unknown as Row)
+/** An unpacked backup of the platform the site goes to: it has the other site and Anna's account. */
+function target(tables: Record<string, Row[]> = {}): string {
+  const dir = folder()
+  write(dir, { _tables: TABLES, sites: [{ _id: SEE, slug: 'see' }], '_components/betterAuth/user': [{ _id: 'u1', id: 'anna', email: 'anna@example.test' }], ...tables })
+  return dir
+}
+
 const text = `Siehe [Impressum]($legal.${LEGAL}) und ![Haus]($file.${UPLOAD}).`
 /** An unpacked backup of a platform with two sites. */
 function backup(): string {
@@ -42,7 +50,9 @@ function backup(): string {
     memberships: [{ _id: MEMBER, site: LINDE, user: 'anna' }],
     admins: [{ _id: SEE, user: 'root' }],
     _storage: [{ _id: FILE, sha256: 'a', internalId: 'x' }, { _id: FOREIGN_FILE, sha256: 'b', internalId: 'y' }],
-    '_components/betterAuth/user': [{ _id: 'u1', id: 'anna' }],
+    rateWindows: [{ _id: newId(LINDE), site: LINDE, window: 1, count: 1 }],
+    _tables: TABLES,
+    '_components/betterAuth/user': [{ _id: 'u1', id: 'anna', email: 'anna@example.test' }],
   })
   writeFileSync(join(dir, '_storage', `${FILE}.webp`), 'photo')
   writeFileSync(join(dir, '_storage', `${FOREIGN_FILE}.webp`), 'other')
@@ -54,7 +64,7 @@ describe('cutSite', () => {
   // breaks on the new platform; every translation of such a text shows as outdated.
   it('takes one site, with new ids in every place that names them', () => {
     const out = folder()
-    cutSite(backup(), 'linde', out)
+    cutSite(backup(), 'linde', out, target())
     expect(readdirSync(out).sort()).toEqual(['_storage', 'entries', 'memberships', 'sites', 'uploads'])
     const [site] = read(out, 'sites')
     const [post, legal] = read(out, 'entries')
@@ -74,7 +84,7 @@ describe('cutSite', () => {
   // Wrong behaviour caught: the draft stays "planned" on the new platform, where no run exists that puts it online.
   it('turns a planned draft into a stopped plan and names it', () => {
     const out = folder()
-    const { plans } = cutSite(backup(), 'linde', out)
+    const { plans } = cutSite(backup(), 'linde', out, target())
     const legal = read(out, 'entries')[1]!
     expect(plans).toEqual([legal._id])
     expect(legal).toMatchObject({ state: 'draft', stopped: { at: 5, reason: { code: 'late' } } })
@@ -83,11 +93,49 @@ describe('cutSite', () => {
   })
 })
 
+describe('cutSite, before anything is written', () => {
+  const cut = (change: (dir: string) => void, to = target()) => {
+    const dir = backup()
+    change(dir)
+    const out = folder()
+    return { ...cutSite(dir, 'linde', out, to), out }
+  }
+
+  // Wrong behaviour caught: the import goes beside an older copy, or into tables with other numbers.
+  it('refuses a target that holds the site or numbers its tables in another way', () => {
+    expect(() => cut(() => {}, target({ sites: [{ _id: newId(LINDE), slug: 'linde' }] }))).toThrow('already holds a site “linde”')
+    expect(() => cut(() => {}, target({ _tables: [...TABLES.slice(0, 1), { ...TABLES[1]!, id: 10099 }, ...TABLES.slice(2)] }))).toThrow('“entries” has another number on the target (10002 and 10099)')
+  })
+
+  // Wrong behaviour caught: a row points into another client's site, or a picture is lost, and nobody hears of it.
+  it('stops at an id of another site and at a file the backup does not have', () => {
+    expect(() => cut((dir) => write(dir, { memberships: [{ _id: MEMBER, site: LINDE, user: 'anna', from: FOREIGN }] }))).toThrow(`memberships ${MEMBER} names ${FOREIGN}`)
+    const lost = newId(FILE)
+    expect(() => cut((dir) => write(dir, { uploads: [{ _id: UPLOAD, site: LINDE, storageId: FILE, processedId: lost }] }))).toThrow(`uploads ${UPLOAD} names ${lost}`)
+  })
+
+  // Wrong behaviour caught: an id at the start of a line keeps its old value, because the JSON of a line break ends in a letter.
+  it('finds an id after a line break and counts ids of deleted rows', () => {
+    const { out, gone } = cut((dir) => write(dir, { entries: [{ _id: POST, site: LINDE, brick: 'x', prints: {}, data: { note: `a\n${UPLOAD}`, old: newId(POST) } }] }))
+    expect(read(out, 'entries')[0]!.data.note).toBe(`a\n${read(out, 'uploads')[0]!._id}`)
+    expect(gone).toEqual({ entries: 1 })
+  })
+
+  // Wrong behaviour caught: a person who joined, or changed their address, after the platforms parted cannot open the site.
+  it('names the members who could not open the site on the target', () => {
+    const people = (...users: Row[]) => cut(() => {}, target({ '_components/betterAuth/user': users })).people
+    expect(people({ _id: 'u1', id: 'anna', email: 'anna@example.test' })).toEqual([])
+    expect(people()).toEqual(['account anna: has no account on the target'])
+    expect(people({ _id: 'u1', id: 'anna', email: 'old@example.test' })).toEqual(['account anna: has another address on the target'])
+    expect(people({ _id: 'u2', id: 'other', email: 'anna@example.test' })).toEqual(['account anna: has another account with this address on the target'])
+  })
+})
+
 describe('compareSite', () => {
   // Wrong behaviour caught: a lost entry, a changed text, a lost file or a member who cannot sign in goes unnoticed.
   it('names what the move does not explain, and stays silent about what the first 0.19 release writes', () => {
     const before = folder()
-    cutSite(backup(), 'linde', before)
+    cutSite(backup(), 'linde', before, target())
     const after = folder()
     const tables = Object.fromEntries(readdirSync(before).map((table) => [table, read(before, table)]))
     const [post, legal] = tables.entries as [Row, Row]

@@ -271,8 +271,13 @@ Rules for a new migration:
   1. The new platform must not hold the site: delete the older copy in its Studio (7 days). An import beside it leaves two
      sites with one id, and the platform answers for neither.
   2. `npx convex export --include-file-storage --path old.zip` on the old platform, the same as `new-before.zip` on the
-     new one. Then `pnpm ops:move-site cut old.zip <site> one-site.zip`.
-  3. `npx convex import --append one-site.zip` on the new platform. It adds all rows or none.
+     new one. Then `pnpm ops:move-site cut old.zip <site> one-site.zip new-before.zip`. It stops when the new platform
+     holds the site, when a table number differs, when a row names a row of another site, or when a file is missing; it
+     lists the members who have no fitting account there.
+  3. `npx convex import --append one-site.zip` on the new platform. An append is **not** all or nothing: a large one is
+     written in parts, and what was written before an error stays. The site's row goes first, so such a rest is a site
+     that can be deleted (step 1) before a new `cut`. The same ZIP twice is refused, and a 0.18 platform refuses it
+     whole (it does not know `waitingBytes`).
   4. The platform's own migrations are done there, so run their part for this site by hand, before the release:
      `datedChanges:migrateOneSite '{"site":"<new id>"}'`, then `agent:migrateKeyReview` and `proposals:migrateNoGroups`
      with `'{"run":"<id of a done row in serverMigrations>","cursor":null}'` (a done run schedules nothing; repeat the
@@ -280,6 +285,9 @@ Rules for a new migration:
   5. The site's first 0.19 release (`ginko check`, `ginko release`) against the new platform; its push key came along.
   6. Export the new platform again. `pnpm ops:move-site compare one-site.zip new-after.zip <site>` compares every row and
      file; the same command with `new-before.zip` and `new-after.zip` shows that another site did not change.
+- **Left out:** tables without a site (`admins`, `serverMigrations`, `connectTries`, `userSettings`, `outbox`), short-lived
+  rows (`rateWindows`, `uploadTickets`, `connectRequests`, `ops`), scheduled runs, and all of Better Auth: no account,
+  session, code or signing key is copied.
 - **What changes:** every id (Convex never takes an id again that the deployment had before), so also the addresses of
   pictures; a planned draft becomes a stopped plan, because a backup holds no scheduled runs. Accounts, language and mail
   settings of people do not travel; `compare` names a member without an account on the new platform.
