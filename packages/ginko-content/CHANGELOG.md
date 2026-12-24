@@ -1,5 +1,12 @@
 # @lupinum/ginko-content
 
+## 0.19.2
+
+### Patch Changes
+
+- Updated dependencies [[`b060858`](https://github.com/lupinum-dev/ginko/commit/b06085891f6ed681d67f64b5b872a9b8d8b94b66), [`f654c96`](https://github.com/lupinum-dev/ginko/commit/f654c96d83deb611ec80c7ec99b8b262a88a1e9d), [`7ac4ed7`](https://github.com/lupinum-dev/ginko/commit/7ac4ed7022136c141509ec5da7e02e93a070ed72), [`634aab7`](https://github.com/lupinum-dev/ginko/commit/634aab7e2c8259dfd08658b4579cb0e6b5a558c2), [`b3db457`](https://github.com/lupinum-dev/ginko/commit/b3db457c65291931c638808a5c85263ea64a65be), [`55b2eb5`](https://github.com/lupinum-dev/ginko/commit/55b2eb5a3f75bbaa3f38a4da2d5816d2242d8bf5)]:
+  - @lupinum/ginko@0.19.2
+
 ## 0.19.1
 
 ### Patch Changes

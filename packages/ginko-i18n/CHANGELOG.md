@@ -1,5 +1,15 @@
 # @lupinum/ginko-i18n
 
+## 0.19.2
+
+### Patch Changes
+
+- [#130](https://github.com/lupinum-dev/ginko/pull/130) [`7dc1cb0`](https://github.com/lupinum-dev/ginko/commit/7dc1cb0eedba6da9f61ab8b8a40bfd1f980e6269) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix `localePath` giving a dead link when a catch-all page matched the path first.
+  
+  On a site with a `[...slug].vue` page, `localePath('/menu/print')` returned `/menu/print` where the print page's address in the main language is `/speisekarte/drucken`. It now returns the page's address. The restaurant template's link "Speisekarte drucken" was a 404 on sites with German as the main language.
+
+- [#174](https://github.com/lupinum-dev/ginko/pull/174) [`003901a`](https://github.com/lupinum-dev/ginko/commit/003901aa7af83b4e4e646fa4edbbfd61e1826f2b) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the build of a site on Windows. It stopped with "failed to resolve import", because the module wrote its import paths with backslashes.
+
 ## 0.19.1
 
 No changes in this release.

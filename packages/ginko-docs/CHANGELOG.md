@@ -1,5 +1,22 @@
 # @lupinum/ginko-docs
 
+## 0.19.2
+
+### Patch Changes
+
+- [#170](https://github.com/lupinum-dev/ginko/pull/170) [`55b2eb5`](https://github.com/lupinum-dev/ginko/commit/55b2eb5a3f75bbaa3f38a4da2d5816d2242d8bf5) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the docs search and the phone menu.
+  
+  - The search dialog says that it is loading, or that the search could not be loaded, with a button to try again. Before, it said "No results".
+  - Hits of a blog or a changelog at another address than `/blog` and `/changelog` get their group label.
+  - Tab no longer leaves the open phone menu for the page behind it. The menu is a modal dialog now, with its own close button.
+
+- [#172](https://github.com/lupinum-dev/ginko/pull/172) [`c98dbcc`](https://github.com/lupinum-dev/ginko/commit/c98dbcca4b3dfdcd4f35cb04d6f76a1038cda7e5) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the contrast of the `green` preset in light mode: links and filled buttons use a darker green (4.9:1 instead of 3.4:1).
+- Updated dependencies [[`b060858`](https://github.com/lupinum-dev/ginko/commit/b06085891f6ed681d67f64b5b872a9b8d8b94b66), [`f654c96`](https://github.com/lupinum-dev/ginko/commit/f654c96d83deb611ec80c7ec99b8b262a88a1e9d), [`7ac4ed7`](https://github.com/lupinum-dev/ginko/commit/7ac4ed7022136c141509ec5da7e02e93a070ed72), [`7dc1cb0`](https://github.com/lupinum-dev/ginko/commit/7dc1cb0eedba6da9f61ab8b8a40bfd1f980e6269), [`634aab7`](https://github.com/lupinum-dev/ginko/commit/634aab7e2c8259dfd08658b4579cb0e6b5a558c2), [`b3db457`](https://github.com/lupinum-dev/ginko/commit/b3db457c65291931c638808a5c85263ea64a65be), [`55b2eb5`](https://github.com/lupinum-dev/ginko/commit/55b2eb5a3f75bbaa3f38a4da2d5816d2242d8bf5), [`003901a`](https://github.com/lupinum-dev/ginko/commit/003901aa7af83b4e4e646fa4edbbfd61e1826f2b)]:
+  - @lupinum/ginko@0.19.2
+  - @lupinum/ginko-i18n@0.19.2
+  - @lupinum/ginko-components@0.19.2
+  - @lupinum/ginko-content@0.19.2
+
 ## 0.19.1
 
 ### Patch Changes
