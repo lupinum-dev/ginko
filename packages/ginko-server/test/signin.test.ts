@@ -11,7 +11,7 @@ afterEach(() => vi.unstubAllEnvs())
 
 it('a code goes to an invited or known address, never to anyone else (break-it)', async () => {
   const s = await setup()
-  await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'gast@example.com', role: 'staff', grants: [] })
+  await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'gast@example.com', role: 'kitchen' })
   for (const to of ['gast@example.com', 'Wirtin@Example.com', 'fremd-ohne-einladung@example.com']) {
     await s.t.mutation(internal.mail.queueCode, { to, otp: '123456' })
   }
@@ -22,7 +22,7 @@ it('a code goes to an invited or known address, never to anyone else (break-it)'
 it("an invitee's first code comes in the inviter's language", async () => {
   const s = await setup()
   await s.as.owner.mutation(api.account.setLocale, { locale: 'en' })
-  await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'guest@example.com', role: 'staff', grants: [] })
+  await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'guest@example.com', role: 'kitchen' })
   await s.t.mutation(internal.mail.queueCode, { to: 'guest@example.com', otp: '123456' })
   const mails = await s.t.run((ctx) => ctx.db.query('outbox').collect())
   expect(mails.map((m) => m.subject)).toEqual(['Invitation to Gasthaus zur Linde from wirtin@example.com', 'Your sign-in code'])
@@ -54,7 +54,7 @@ it('with GINKO_MAIL=resend, a code is sent through Resend and not stored, except
   await s.t.mutation(internal.mail.queueCode, { to: 'Wirtin@Example.com', otp: '654321' })
   await s.t.mutation(internal.mail.queueCode, { to: 'niemand@example.com', otp: '111111' })
   // A test account (reserved .test domain) signs in through the outbox, also on a hosted deployment.
-  await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'koechin@example.test', role: 'staff', grants: [] })
+  await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'koechin@example.test', role: 'kitchen' })
   await s.t.mutation(internal.mail.queueCode, { to: 'koechin@example.test', otp: '222222' })
   await s.t.finishAllScheduledFunctions(vi.runAllTimers)
   vi.unstubAllGlobals()
@@ -75,8 +75,9 @@ it('a code mail that Resend refuses with 503 goes out on the retry with the same
   vi.stubEnv('GINKO_MAIL_FROM', 'Ginko <onboarding@resend.dev>')
   vi.stubEnv('RESEND_API_KEY', 're_test')
   const statuses = [503, 200, 400]
-  const fetch = vi.fn(async () => new Response('{}', { status: statuses.shift() }))
+  const fetch = vi.fn(async () => new Response('{"message":"wirtin@example.com"}', { status: statuses.shift() }))
   vi.stubGlobal('fetch', fetch)
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.useFakeTimers()
   await s.t.mutation(internal.mail.queueCode, { to: 'wirtin@example.com', otp: '654321' })
   await s.t.finishAllScheduledFunctions(vi.runAllTimers)
@@ -89,6 +90,10 @@ it('a code mail that Resend refuses with 503 goes out on the retry with the same
   expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/)
   expect(keys[1]).toBe(keys[0])
   expect(keys[2]).not.toBe(keys[0])
+  // Wrong behaviour caught: the log holds the subject, which for some mails is a title a client typed, or the provider's
+  // reply, which can repeat the address.
+  expect(warn.mock.calls.map((call) => String(call[0]))).toEqual([`Mail code ${keys[0]} not sent (503); retry 1 in 5 s.`])
+  warn.mockRestore()
 })
 
 /** POSTs to the Better Auth route as the Studio's auth proxy sends it: the visitor IP, signed with the shared proxy secret. */
@@ -111,7 +116,7 @@ async function authPost(s: Awaited<ReturnType<typeof setup>>, path: string, body
 // skip that proof and take the invitation (or admin, for an address in GINKO_ADMIN_EMAILS).
 it('an invited address cannot sign up or sign in with a password', async () => {
   const s = await setup()
-  await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'gast@example.com', role: 'staff', grants: [] })
+  await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'gast@example.com', role: 'kitchen' })
   const credentials = { email: 'gast@example.com', password: 'a-long-attacker-password' }
   expect((await authPost(s, 'sign-up/email', { ...credentials, name: 'Gast' })).ok).toBe(false)
   expect((await authPost(s, 'sign-in/email', credentials)).ok).toBe(false)
@@ -156,7 +161,7 @@ it('a sign-in code is deleted by its own job when it expires', async () => {
 // the only way in) must not take the invitation that follows that address.
 it('an unproven address gets no invitation', async () => {
   const s = await setup()
-  await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'gast@example.com', role: 'staff', grants: [] })
+  await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'gast@example.com', role: 'kitchen' })
   const now = Date.now()
   await s.t.mutation(components.betterAuth.adapter.create, { model: 'user', data: { id: 'u-gast', name: 'Gast', email: 'gast@example.com', emailVerified: false, image: null, createdAt: now, updatedAt: now } })
   await s.t.mutation(components.betterAuth.adapter.create, { model: 'session', data: { id: 's-u-gast', token: 'token-u-gast', userId: 'u-gast', expiresAt: now + 60_000, createdAt: now, updatedAt: now, ipAddress: null, userAgent: null } })

@@ -2,7 +2,7 @@
 // changes the document. Headless, the Studio only draws them.
 import type { Label } from '@lupinum/ginko'
 import type { ComponentRegistry, MarkdownProfile } from '@lupinum/ginko/internal'
-import { labelOf, parseMarkdown, profileCovers, URL_PROPS } from '@lupinum/ginko/internal'
+import { footnoteSources, labelOf, parseMarkdown, profileCovers, URL_PROPS } from '@lupinum/ginko/internal'
 import type { Editor, Range } from '@tiptap/core'
 import type { Node as PmNode } from '@tiptap/pm/model'
 import { NodeSelection, TextSelection, type EditorState, type SelectionBookmark } from '@tiptap/pm/state'
@@ -84,6 +84,8 @@ export function slashItems(options: SlashItemsOptions): SlashItem[] {
       { id: 'orderedList', label: 'Nummerierte Liste', describe: 'Liste mit Zahlen', group: SLASH_TEXT_GROUP, keywords: ['liste', 'zahlen', 'schritte'], kind: 'style', run: (e) => { e.chain().focus().toggleOrderedList().run() } },
       { id: 'taskList', label: 'Checkliste', describe: 'Liste mit Kästchen zum Abhaken', group: SLASH_TEXT_GROUP, keywords: ['aufgaben', 'todo', 'checkbox', 'kästchen'], kind: 'style', run: (e) => { toggleTaskList(e) } },
       { id: 'blockquote', label: 'Zitat', describe: 'Eingerückter Text, zum Beispiel eine Stimme', group: SLASH_TEXT_GROUP, keywords: ['quote', 'zitieren'], kind: 'style', run: (e) => { e.chain().focus().toggleBlockquote().run() } },
+      // At the cursor (`style` runs there, an `insert` from the toolbar would go below the block); the UI opens its note.
+      { id: 'footnote', label: 'Fußnote', describe: 'Anmerkung oder Quelle am Textende, mit Nummer im Text', group: SLASH_TEXT_GROUP, keywords: ['anmerkung', 'quelle', 'footnote', 'nachweis'], kind: 'style', run: (e) => { e.chain().focus().insertFootnote().run() } },
       { id: 'horizontalRule', label: 'Trennlinie', describe: 'Eine Linie zwischen zwei Abschnitten', group: SLASH_TEXT_GROUP, keywords: ['linie', 'strich', 'trenner'], kind: 'insert', run: (e) => { e.chain().focus().setHorizontalRule().run() } },
     )
   }
@@ -209,7 +211,7 @@ async function componentSkeleton(tag: string, components: ComponentRegistry, pro
   const def = Object.hasOwn(components, tag) ? components[tag] : undefined
   const example = def?.editor?.example ?? `::${tag}\n::`
   const parsed = await parseMarkdown(example, { profile, components })
-  const nodes = toEditorDoc(parsed.value.nodes, { components }).content ?? []
+  const nodes = toEditorDoc(parsed.value.nodes, { components, footnotes: footnoteSources(example) }).content ?? []
   const own = child ? [findComponent(nodes, tag) ?? { type: 'component', attrs: { tag, props: {} }, content: [] }] : nodes
   return own.map((node) => blankSample(node, components, false)).filter((node): node is GinkoDocNode => node !== undefined)
 }

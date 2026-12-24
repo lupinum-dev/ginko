@@ -43,6 +43,12 @@ declare module '#ginko/redirects' {
   export default redirects
 }
 
+// The RSS feeds of the site config's `feeds` by address (module.ts): the collection, the language and the fields read.
+declare module '#ginko/feeds' {
+  const feeds: Record<string, { brick: string; locale: import('@lupinum/ginko').Locale; title: string; date: string; description?: string; authors?: string }>
+  export default feeds
+}
+
 declare module '#ginko/schema-org' {
   /** nuxt-schema-org's `useSchemaOrg`, or undefined when the site does not install it. */
   export const useSchemaOrg: ((nodes: import('vue').Ref<Record<string, unknown>[]>) => unknown) | undefined

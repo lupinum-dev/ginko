@@ -66,15 +66,15 @@ export function docsMainPath(route: Partial<Record<string, string>> | undefined,
 
 /**
  * A route link outside Markdown (the start page's links and cards, `nav`, `footer.links`, `banner.href`):
- * `$<brick>.<page>` names a docs page by its file name or slug (`$docs.webhooks`, or `$wissen.kosten` when the docs brick
- * is `wissen`), `$page.<key>` a page of `pages` in ginko.config.ts; an
- * `#anchor` is kept. The same notation as in Markdown, so the link follows the reader's language and survives a
+ * `$<brick>.<page>` names a page of a docs collection by its file name or slug (`$docs.webhooks`, `$handbook.kosten`),
+ * `$page.<key>` a page of `pages` in ginko.config.ts; an `#anchor` is kept. `bricks`: the keys of the docs
+ * collections. The same notation as in Markdown, so the link follows the reader's language and survives a
  * changed slug. Undefined when `raw` is no route link or names nothing.
  */
-export function docsRouteLink(raw: string, find: { doc: (ref: string) => string | undefined, page: (key: string) => string | undefined }, brick = 'docs'): string | undefined {
+export function docsRouteLink(raw: string, find: { doc: (brick: string, ref: string) => string | undefined, page: (key: string) => string | undefined }, bricks: readonly string[]): string | undefined {
   const match = /^\$([^.#]+)\.([^#]+)(#.*)?$/.exec(raw)
-  if (!match || (match[1] !== brick && match[1] !== 'page')) return undefined
-  const path = match[1] === 'page' ? find.page(match[2]!) : find.doc(match[2]!)
+  if (!match || (match[1] !== 'page' && !bricks.includes(match[1]!))) return undefined
+  const path = match[1] === 'page' ? find.page(match[2]!) : find.doc(match[1]!, match[2]!)
   return path === undefined ? undefined : path + (match[3] ?? '')
 }
 

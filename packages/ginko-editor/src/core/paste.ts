@@ -4,7 +4,7 @@
 // - a bare address becomes a link (over selected text: the link's text stays; on an empty line: the UI may offer a link card);
 // - image files are handed to the UI, which uploads them (./uploads.ts shows the "wird hochgeladen" place meanwhile).
 import type { ComponentRegistry, MarkdownProfile } from '@lupinum/ginko/internal'
-import { isSafeHref, parseMarkdown } from '@lupinum/ginko/internal'
+import { footnoteSources, isSafeHref, parseMarkdown } from '@lupinum/ginko/internal'
 import { Extension } from '@tiptap/core'
 import { Fragment, Slice, type Node as PmNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state'
@@ -28,7 +28,7 @@ const URL_ONLY = /^https?:\/\/[^\s]+$/i
 
 /** Plain text that is meant as Markdown: a line starting a heading, list, quote or code block, or inline syntax. */
 export function looksLikeMarkdown(text: string): boolean {
-  if (/^( {0,3}#{1,6} \S|\s*[-*+] \S|\s*\d{1,9}[.)] \S|\s*> ?\S|```|~~~|\s*[-*_]{3,}\s*$|\|.+\|\s*$)/m.test(text)) return true
+  if (/^( {0,3}#{1,6} \S|\[\^[^\s\]]+\]: \S|\s*[-*+] \S|\s*\d{1,9}[.)] \S|\s*> ?\S|```|~~~|\s*[-*_]{3,}\s*$|\|.+\|\s*$)/m.test(text)) return true
   return /\*\*[^*\n]+\*\*|(?<![\w*])_[^_\n]+_(?![\w*])|\[[^\]\n]+\]\([^)\s]+\)|`[^`\n]+`|~~[^~\n]+~~/.test(text)
 }
 
@@ -50,7 +50,7 @@ async function sliceOfMarkdown(text: string, view: EditorView, options: PasteOpt
   if (parsed.problems.length) return undefined
   const { schema } = view.state
   try {
-    const doc = toEditorDoc(parsed.value.nodes, { components })
+    const doc = toEditorDoc(parsed.value.nodes, { components, footnotes: footnoteSources(text) })
     const nodes: PmNode[] = (doc.content ?? []).map((json) => schema.nodeFromJSON(json))
     nodes.forEach((node) => node.check())
     if (!nodes.length) return undefined

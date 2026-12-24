@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { postJsonLd } from '@lupinum/ginko/basics'
+import { postJsonLd } from '@lupinum/ginko/patterns'
 import { ArrowLeft, ArrowRight } from '@lucide/vue'
 
 // One post: title, summary, date and reading time, authors (initials and role, linked to their page when people have
@@ -9,8 +9,8 @@ import { ArrowLeft, ArrowRight } from '@lucide/vue'
 // may bring `app/components/site/PageCta.vue`, its closing band: it shows at the end of the post.
 const cta = Object.values(import.meta.glob<Component>('../../components/site/PageCta.vue', { eager: true, import: 'default' }))[0]
 const route = useRoute()
-const entry = useGinkoEntry('posts', () => route.params.slug)
-const posts = useBlogPosts()
+const entry = await useGinkoEntry('posts', () => route.params.slug)
+const posts = await useBlogPosts()
 const tagPath = useTagPath()
 const path = useGinkoPath()
 const { url } = useGinkoSite()
@@ -26,7 +26,7 @@ const post = computed(() => posts.value[index.value]!)
 const newer = computed(() => posts.value[index.value - 1])
 const older = computed(() => posts.value[index.value + 1])
 const absolute = (path: string) => new URL(path, url).href
-usePageSeo(() => ({
+await usePageSeo(() => ({
   title: post.value.title,
   description: post.value.description,
   image: post.value.image,
@@ -46,7 +46,7 @@ usePageSeo(() => ({
 
 <template>
   <div>
-    <article>
+    <article v-ginko="entry">
       <BlockPageHeader :title="post.title" :lead="post.description">
         <p class="text-small text-muted-foreground tabular-nums">
           <time :datetime="post.date">{{ format.date(post.date) }}</time>

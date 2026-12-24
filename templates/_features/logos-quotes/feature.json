@@ -1,0 +1,27 @@
+{
+  "summary": "Partner logos and short quotes, as blocks for other pages.",
+  "needs": [
+    "site"
+  ],
+  "files": [
+    "app/bricks/logos-quotes.ts",
+    "app/components/block/Logos.vue",
+    "app/components/block/Quote.vue"
+  ],
+  "imports": {
+    "./app/bricks/logos-quotes.ts": [
+      "logos",
+      "quotes"
+    ]
+  },
+  "bricks": {
+    "logos": "logos",
+    "quotes": "quotes"
+  },
+  "pages": {},
+  "entries": {},
+  "feeds": {},
+  "keys": [],
+  "dependencies": [],
+  "leftForYou": []
+}

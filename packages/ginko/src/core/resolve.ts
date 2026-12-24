@@ -1,9 +1,12 @@
-import { effectiveAlt, isTranslatable } from './fields.ts'
-import { addDays } from './time.ts'
+import { effectiveAlt, isTranslatable, rowKeysOf, slugKeyOf, startValue } from './fields.ts'
+import { addDays, type SiteWeek } from './time.ts'
+import { entryEnd } from './periods.ts'
 import { sha256, stableJson } from './sha256.ts'
 import { resolveRouteLinks } from './links.ts'
 import { resolveFileRefs } from './file-refs.ts'
-import { BUNDLE_FORMAT, withMarkdownTrees, type Bundle, type BundleBrick, type BundleItem, type MarkdownTrees } from './bundle.ts'
+import { withBundleIds, withBundleRefProps } from './entry-ids.ts'
+import { BUNDLE_FORMAT, withMarkdownTrees, type Bundle, type BundleBrick, type BundleItem, type MarkdownTrees, type Holding, type LeapDay, type Upcoming } from './bundle.ts'
+import { dataOn, holdingOn, isException, nameIn, occurrence, ruleDays, valuesOn, waitingChanges, type Change } from './changes.ts'
 import type { MarkdownTree } from './markdown.ts'
 import type { Brick, CollectionBrick, Field, Fields, Json, Locale, Schema } from './types.ts'
 
@@ -20,6 +23,16 @@ export interface StoredEntry {
   updatedAt?: string
   /** Repo-relative path of the file per locale (a translation's own file); file entries only. */
   sources?: Partial<Record<Locale, string>>
+  /** Old paths of a file entry (`$redirectFrom`); the bundle forwards them to the entry's page in every language (`oldUrls`). */
+  redirectFrom?: string[]
+  /**
+   * The entry's dated changes (a file's `$changes`, the platform's rows that are not stopped). `data` already holds the
+   * normal values of today (D120): changes without an end whose day has come are written into it. The bundle lays the
+   * exceptions that hold today over it (`dataOn`), so a holding exception is here (on the platform only once its start
+   * run passed), and reads only the fields of `timeline.public` from the changes still ahead (`upcoming`) and from the
+   * holding exceptions with the normal values they cover (`holding`); nothing else of them leaves the server.
+   */
+  changes?: Change[]
 }
 
 export interface FileInfo {
@@ -62,9 +75,12 @@ export interface ResolvedEntry {
   hidden: boolean
 }
 
-/** Pages (collections with a route) leave an untranslated entry out of that language; parts of pages fall back to the main language. */
+/**
+ * What an untranslated entry does, as the collection states it (`untranslated`). A site with one language need not
+ * state it: no entry is untranslated there, so `'fallback'` changes nothing.
+ */
 export function untranslatedMode(brick: CollectionBrick): 'hide' | 'fallback' {
-  return brick.untranslated ?? (brick.route ? 'hide' : 'fallback')
+  return brick.untranslated ?? 'fallback'
 }
 
 /** The print that marks a translation as fresh for the current main-language value. */
@@ -81,11 +97,12 @@ export function resolveEntry(schema: Schema, brickKey: string, entry: StoredEntr
   const blocking: string[] = []
   const state: State = { schema, brickKey, entry, ctx, main, fallback, outdated, blocking }
   const data = resolveFields(brick.fields, entry.data, '', state)
-  // Retired fields (SPEC 2.5) are projected after the live fields are resolved.
+  // Retired fields of a model stored before migration files are projected after the live fields are resolved; a new
+  // model has none (internals/migrations.md).
   for (const [name, field] of Object.entries(brick.fields)) {
     if (!field.retired) continue
-    // checkSchema requires a rule for every retired field.
-    const rule = schema.retired[`${brickKey}.${name}`]!
+    // The old checkSchema required a rule for every retired field.
+    const rule = schema.retired?.[`${brickKey}.${name}`] ?? { drop: true }
     if ('from' in rule) {
       if (rule.from in data) data[name] = data[rule.from]
       for (const leaf of [...fallback]) {
@@ -152,6 +169,14 @@ function resolveValue(field: Field, value: Json, path: string, state: State): un
     }
     case 'list':
       return (value as Record<string, Json>[]).map((row) => ({ _id: row._id, ...resolveFields(field.of, row, `${path}.${String(row._id)}`, state) }))
+    case 'rows': {
+      // The rows the field has, in its order (the site's week for days); a stored row the field no longer has is left out.
+      const rows = value as Record<string, Record<string, Json> | undefined>
+      return Object.fromEntries(rowKeysOf(field, state.schema.week).flatMap((key) => {
+        const row = Object.hasOwn(rows, key) ? rows[key] : undefined
+        return row ? [[key, resolveFields(field.of, row, `${path}.${key}`, state)]] : []
+      }))
+    }
     default:
       return value
   }
@@ -217,32 +242,91 @@ function localized(value: Json, leaf: string, state: State, field: Field): unkno
 }
 
 /** Stored-format data built from the fields' defaults (new singletons, module defaults). */
-export function defaultsFor(fields: Fields): Record<string, Json> {
+export function defaultsFor(fields: Fields, week: SiteWeek): Record<string, Json> {
   const out: Record<string, Json> = {}
-  for (const [name, field] of Object.entries(fields)) if (field.default !== undefined && !field.retired) out[name] = field.default
+  for (const [name, field] of Object.entries(fields)) {
+    if (field.retired) continue
+    const start = startValue(field, week)
+    if (start !== undefined) out[name] = start
+  }
   return out
 }
 
-/** One visibility rule for listings, detail pages, URL maps and sitemap. Dates inclusive, in the site's time zone. */
-export function isVisible(brick: Brick, data: Record<string, unknown>, today: string): boolean {
-  const last = visibleUntil(brick, data)
+/** Whether an entry is shown on `today`: the one end rule for listings, detail pages, URL maps and the sitemap. Dates inclusive, in the site's time zone. */
+export function shownOn(brick: Brick, data: Record<string, unknown>, today: string, week: SiteWeek): boolean {
+  const last = shownUntil(brick, data, week)
   return last === undefined || last >= today
 }
 
 /**
- * The last day an entry shows under `visible: { mode: 'until' }`: the date, or the end `to` of a daterange, plus `days`.
- * `undefined` when the entry has no end: the brick has no `until` rule, or the field is empty.
+ * The bundle brought up to `today`: what a page or a server route reads on that day. The entries that ended before
+ * `today` are gone (`shownOn`), and each item of a brick with a `timeline` gets the form a build on `today` gives, as
+ * far as the bundle knows it (`onDay`): the values of `today` in `data` (`valuesOn`), the exceptions that hold on
+ * `today` in `holding`, the changes still ahead in `upcoming`. `buildBundle` already does all this for the day it ran,
+ * so this matters for a bundle from a cache read after midnight, or a file site built days before. An item without
+ * `holding` and `upcoming` stays the same object. Applying it twice for one day gives the same bundle.
+ *
+ * The limit: a change for good that starts while an exception on the same field holds is told from the day the field
+ * shows it (`firstUncovered`): a bundle brought up to a day inside that time gives the same values on every day as a new
+ * bundle, but names the old normal value and the change still ahead, where a new bundle names the new normal value.
  */
-export function visibleUntil(brick: Brick, data: Record<string, unknown>): string | undefined {
-  const vis = brick.kind === 'collection' ? brick.visible : undefined
-  if (vis?.mode !== 'until') return undefined
-  const value = data[vis.field]
-  const last = typeof value === 'string' ? value : (value as { to?: unknown } | null | undefined)?.to
-  return typeof last === 'string' ? addDays(last, vis.days ?? 0) : undefined
+export function shownBundle(bundle: Bundle, schema: Schema, today: string): Bundle {
+  const bricks = Object.fromEntries(Object.entries(bundle.bricks).map(([key, value]) => {
+    const def = schema.bricks[key]
+    if (!def) return [key, value]
+    const timed = (item: { upcoming?: Upcoming[]; holding?: Holding[] }) => def.timeline && (item.upcoming || item.holding)
+    if (value.kind === 'single') return [key, timed(value) ? onDay(value, today, undefined) : value]
+    const items = value.items.map((item) => (timed(item) ? onDay(item, today, shownUntil(def, item.data, schema.week)) : item))
+    return [key, { ...value, items: items.filter((item) => shownOn(def, item.data, today, schema.week)) }]
+  }))
+  return { ...bundle, bricks }
 }
 
-/** Whether the platform deletes the entries of this brick that no longer show (`visible.deleteExpired`). */
-export const deletesExpired = (brick: Brick): boolean => brick.kind === 'collection' && brick.visible?.mode === 'until' && brick.visible.deleteExpired === true
+/**
+ * An item of a bundle in the form `buildBundle` gives on `today` (`aheadOf`), for the fields of `timeline.public`: its
+ * changes with an end become rules again (`ruleDays`) and take the time that covers `today` (`holdingOn`) or the next
+ * one (`waitingChanges`); a change for good whose day came and a one-off change that ended go, and `normal` holds the
+ * normal values of `today` (the bundle day's normal values with the changes for good that came since). `last` is the
+ * item's last shown day: a change that starts after it is left out, as in `upcomingOf`.
+ */
+function onDay<T extends { data: Record<string, unknown>; upcoming?: Upcoming[]; holding?: Holding[] }>(item: T, today: string, last: string | undefined) {
+  const { upcoming: ahead = [], holding: held = [], ...rest } = item
+  // As rules: a yearly change that names 29 February gets that day back, so `labelsOf` gives its `leapDay` again.
+  const rules = [...ahead, ...held].map((c) => ({ ...c, ...ruleDays(c) }))
+  const came = ahead.filter((u) => u.until === undefined && u.from <= today).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
+  const normalOf = (fields: string[]) => {
+    const out = Object.fromEntries(fields.map((name) => {
+      const under = held.find((h) => Object.hasOwn(h.normal, name))
+      return [name, under ? under.normal[name] : Object.hasOwn(item.data, name) ? item.data[name] : null]
+    }))
+    for (const u of came) for (const name of fields) if (Object.hasOwn(u.data, name)) out[name] = u.data[name]
+    return out
+  }
+  // The lines are already in one language: their name and its `fallback` go on as they are.
+  const shown = (c: Upcoming | Holding) => (c.name ? { text: c.name, fallback: c.fallback?.includes('name') ?? false } : undefined)
+  const holding: Holding[] = holdingOn(rules, today).map(({ change, time }) => ({ ...time, ...labelsOf(change, shown(change)), data: change.data, normal: normalOf(Object.keys(change.data)) }))
+  const upcoming: Upcoming[] = waitingChanges(rules, today).filter(({ from }) => last === undefined || from <= last)
+    .map(({ change, from, until }) => ({ from, ...(until ? { until } : {}), ...labelsOf(change, shown(change)), data: change.data }))
+  return { ...rest, data: valuesOn(item, today).data, ...(upcoming.length ? { upcoming } : {}), ...(holding.length ? { holding } : {}) }
+}
+
+/**
+ * The last day an entry is shown under `showUntil`: the date, or the end `to` of a daterange, plus `plusDays`.
+ * `undefined` when the entry has no end: the brick has no `showUntil`, or the field is empty. An entry of a brick with
+ * `repeats` ends when the running period passes it (`entryEnd`): the last day of its week, or with `early:
+ * 'afterWorkdays'` its last workday.
+ */
+export function shownUntil(brick: Brick, data: Record<string, unknown>, week: SiteWeek): string | undefined {
+  if (brick.kind === 'collection' && brick.repeats) return entryEnd(brick.repeats, week, data)
+  const rule = brick.kind === 'collection' ? brick.showUntil : undefined
+  if (!rule) return undefined
+  const value = data[rule.field]
+  const last = typeof value === 'string' ? value : (value as { to?: unknown } | null | undefined)?.to
+  return typeof last === 'string' ? addDays(last, rule.plusDays ?? 0) : undefined
+}
+
+/** Whether the platform deletes the entries of this brick that ended (`showUntil.thenDelete`). */
+export const deletesEnded = (brick: Brick): boolean => brick.kind === 'collection' && brick.showUntil?.thenDelete === true
 
 /**
  * The entries in the brick's order. With `languages`, a translatable field (a title) sorts by its text in `locale`,
@@ -266,7 +350,11 @@ export function sortEntries(brick: CollectionBrick, entries: StoredEntry[], lang
     if (v === undefined || v === null) return []
     if (typeof v === 'number') return [v]
     if (typeof v === 'object' && !Array.isArray(v) && 'amount' in v) return [Number((v as { amount: unknown }).amount)]
-    if (typeof v === 'object' && !Array.isArray(v) && 'from' in v) return [String((v as { from: unknown }).from), String((v as { to?: unknown }).to)]
+    // A draft may hold half a period: the missing side counts as empty.
+    if (typeof v === 'object' && !Array.isArray(v) && ('from' in v || 'to' in v)) {
+      const { from, to } = v as { from?: unknown; to?: unknown }
+      return [String(from ?? ''), String(to ?? '')]
+    }
     return [typeof v === 'object' ? stableJson(v as Json) : String(v)]
   }
   const compare = (a: (number | string)[], b: (number | string)[]): number => {
@@ -292,6 +380,17 @@ export interface BuildBundleInput {
   generatedAt: string
   /** Today in the site's time zone (`todayIn`). */
   today: string
+  /**
+   * Keeps the entries that ended, without `urls` (an ended entry has no address, so a link to it stays broken). For the
+   * link checks only, which read the links inside every live entry: an end date moved forward puts them online (D111).
+   */
+  keepEnded?: boolean
+  /**
+   * The bundle id of each stored id that is not one (`entryId`): the platform stores entries, refs and links by Convex
+   * id. `servedBundle` maps the entries, their refs, their component props of type `ref` and the targets of their links
+   * before anything is served. Files store by bundle id and pass none.
+   */
+  storedIds?: ReadonlyMap<string, string>
 }
 
 /**
@@ -301,10 +400,13 @@ export interface BuildBundleInput {
  * it go to their main-language page (`resolveRouteLinks`).
  */
 export async function servedBundle(input: BuildBundleInput): Promise<Bundle> {
-  const bundle = buildBundle(input)
-  const main = bundle.locale === bundle.mainLocale ? undefined : buildBundle({ ...input, requestedLocale: bundle.mainLocale })
+  const ids = input.storedIds?.size ? input.storedIds : undefined
+  const mapped = ids ? { ...input, entries: withBundleIds(input.schema, input.entries, ids) } : input
+  const bundle = buildBundle(mapped)
+  const main = bundle.locale === bundle.mainLocale ? undefined : buildBundle({ ...mapped, requestedLocale: bundle.mainLocale })
   const trees = await withMarkdownTrees(bundle, input.schema)
-  return resolveRouteLinks(resolveFileRefs(trees, input.schema, input.files), input.schema, main)
+  const refs = ids ? withBundleRefProps(trees, input.schema.components, ids) : trees
+  return resolveRouteLinks(resolveFileRefs(refs, input.schema, input.files), input.schema, main, ids)
 }
 
 export function buildBundle(input: BuildBundleInput): Bundle {
@@ -314,27 +416,30 @@ export function buildBundle(input: BuildBundleInput): Bundle {
   const locale = known ? (input.requestedLocale as Locale) : main
   const bricks: Record<string, BundleBrick> = {}
   for (const [key, brick] of Object.entries(schema.bricks)) {
-    const stored = input.entries[key] ?? []
+    // What visitors see today: the exceptions that hold laid over the normal values (the one rule, `dataOn`).
+    const stored = (input.entries[key] ?? []).map((entry) => withHolding(entry, input.today))
     const ctx: ResolveContext = { locale, markAllFallback: !known, files: input.files }
     if (brick.kind === 'single') {
-      const entry = stored[0] ?? { id: `default:${key}`, data: defaultsFor(brick.fields) }
+      const entry = stored[0] ?? { id: `default:${key}`, data: defaultsFor(brick.fields, schema.week) }
       const r = resolveEntry(schema, key, entry, ctx)
-      bricks[key] = { kind: 'single', data: r.data, fallback: r.fallback }
+      bricks[key] = { kind: 'single', data: r.data, fallback: r.fallback, ...aheadOf(schema, key, entry, ctx, input.today) }
       continue
     }
     const items: BundleItem[] = []
     for (const entry of sortEntries(brick, stored, { locale, main })) {
       const r = resolveEntry(schema, key, entry, ctx)
-      if (r.hidden) continue
+      // An entry outside its life is not in what a page gets, in files and on the platform alike (D111).
+      const ended = !shownOn(brick, r.data, input.today, schema.week)
+      if (r.hidden || (ended && !input.keepEnded)) continue
       const item: BundleItem = { id: entry.id, data: r.data, fallback: r.fallback }
-      // resolveEntry keeps only schema fields; `redirectFrom` and `draft` (reserved keys of content files) are no fields, and the bundle carries them.
-      if (entry.data.redirectFrom !== undefined) item.data.redirectFrom = entry.data.redirectFrom
-      if (entry.data.draft === true) item.data.draft = true
+      // `data` holds the fields only; a file entry's old paths forward to its page in this language.
+      if (entry.redirectFrom?.length) item.oldUrls = { [locale]: [...entry.redirectFrom] }
       if (entry.updatedAt !== undefined) item.updatedAt = entry.updatedAt
       // The file of this locale ("edit this page" opens the translation), else the main-language file.
       const source = entry.sources?.[locale] ?? entry.sources?.[main]
       if (source !== undefined) item.source = source
-      if (brick.route && isVisible(brick, r.data, input.today)) item.urls = urlsFor(schema, key, brick, entry)
+      if (brick.route && !ended) item.urls = urlsFor(schema, key, brick, entry)
+      Object.assign(item, aheadOf(schema, key, entry, ctx, input.today))
       items.push(item)
     }
     bricks[key] = { kind: 'collection', items }
@@ -355,11 +460,125 @@ export function buildBundle(input: BuildBundleInput): Bundle {
 }
 
 /**
+ * What a page may read ahead of an entry (D121): each change after `today` that sets a field of the brick's
+ * `timeline.public`, with only those fields, resolved like the entry's own values. Undefined when there is none. A change
+ * whose day comes after the entry's last shown day (`showUntil`) is left out: the entry is gone by then. The field
+ * `showUntil` reads is one no change may set (`fixedFields`), so the stored value is the last day.
+ */
+export function upcomingOf(schema: Schema, key: string, entry: StoredEntry, ctx: ResolveContext, today: string): Upcoming[] | undefined {
+  const brick = schema.bricks[key]!
+  const shown = brick.timeline?.public
+  if (!shown?.length || !entry.changes?.length) return undefined
+  const last = shownUntil(brick, entry.data, schema.week)
+  const out: Upcoming[] = []
+  for (const { change, from, until } of waitingChanges(entry.changes, today)) {
+    if (last !== undefined && from > last) continue
+    const names = Object.keys(change.set).filter((name) => shown.includes(name))
+    if (!names.length) continue
+    if (isException(change)) {
+      out.push({ from, ...(until ? { until } : {}), ...labelsOf(change, nameOn(schema, change, ctx)), data: publicValues(schema, key, entry.id, change.set, names, ctx) })
+      continue
+    }
+    // A change for good under an exception shows each field only once no exception holds it (round M2): one item per
+    // day a field first shows; a field that a later change for good takes over before then never shows from this one.
+    const byDay = new Map<string, string[]>()
+    for (const name of names) {
+      const day = firstUncovered(entry.changes, name, from)
+      if (day === undefined || (last !== undefined && day > last)) continue
+      if (entry.changes.some((c) => !isException(c) && c.from > from && c.from <= day && Object.hasOwn(c.set, name))) continue
+      byDay.set(day, [...(byDay.get(day) ?? []), name])
+    }
+    for (const [day, fields] of byDay) out.push({ from: day, ...labelsOf(change, nameOn(schema, change, ctx)), data: publicValues(schema, key, entry.id, change.set, fields, ctx) })
+  }
+  out.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
+  return out.length ? out : undefined
+}
+
+/**
+ * The first day on or after `day` on which no exception holds `field`, walking over chained and overlapping ones; undefined
+ * when exceptions hold it for more than two years on end (two yearly ones that cover the whole year never let it show).
+ */
+function firstUncovered(changes: readonly Change[], field: string, day: string): string | undefined {
+  const covering = changes.filter((c) => isException(c) && Object.hasOwn(c.set, field))
+  const horizon = addDays(day, 2 * 366)
+  let at = day
+  while (at <= horizon) {
+    const end = covering.map((c) => occurrence(c, at)).filter((t) => t !== undefined && t.from <= at).map((t) => t!.until).sort().at(-1)
+    if (end === undefined) return at
+    at = addDays(end, 1)
+  }
+  return undefined
+}
+
+/**
+ * The exceptions that hold today and set a field of the brick's `timeline.public` (slice 3): the days of the time that
+ * holds, their public values and the normal values they cover (`normal`, read from the entry's normal values of today),
+ * resolved like the entry's own values. Undefined when there is none.
+ */
+export function holdingOf(schema: Schema, key: string, entry: StoredEntry, ctx: ResolveContext, today: string): Holding[] | undefined {
+  const shown = schema.bricks[key]!.timeline?.public
+  if (!shown?.length || !entry.changes?.length) return undefined
+  const normal = (entry as Showing).normal ?? entry.data
+  const out: Holding[] = []
+  for (const { change, time } of holdingOn(entry.changes, today)) {
+    const names = Object.keys(change.set).filter((name) => shown.includes(name))
+    if (!names.length) continue
+    out.push({ ...time, ...labelsOf(change, nameOn(schema, change, ctx)), data: publicValues(schema, key, entry.id, change.set, names, ctx), normal: publicValues(schema, key, entry.id, normal, names, ctx) })
+  }
+  return out.length ? out : undefined
+}
+
+/**
+ * The name and `yearly` of a change, each only when it has one (slice 4): a page may show "Sommer, jedes Jahr". The name
+ * is the one of the bundle's language, else the main language's with `fallback: ['name']`, as an item's leaves. A yearly
+ * change that names 29 February says which day (`leapDay`, slice 6), so `valuesOn` reads its leap years right.
+ */
+const labelsOf = (change: Pick<Change, 'from' | 'until' | 'yearly'>, name: { text: string; fallback: boolean } | undefined): { name?: string; fallback?: string[]; yearly?: true; leapDay?: LeapDay } => ({
+  ...(name ? { name: name.text, ...(name.fallback ? { fallback: ['name'] } : {}) } : {}),
+  ...(change.yearly ? { yearly: true } : {}),
+  ...(change.yearly && change.from.endsWith('-02-29') ? { leapDay: 'from' as const } : change.yearly && change.until?.endsWith('-02-29') ? { leapDay: 'until' as const } : {}),
+})
+
+/** The name of `change` in the bundle's language (`nameIn`); an unknown requested language marks it as a fallback too. */
+function nameOn(schema: Schema, change: Change, ctx: ResolveContext): { text: string; fallback: boolean } | undefined {
+  const name = nameIn(change.name, ctx.locale, schema.locales[0]!)
+  return name && ctx.markAllFallback ? { ...name, fallback: true } : name
+}
+
+/** An entry as visitors see it today, with its normal values kept for `holding`. */
+type Showing = StoredEntry & { normal?: Record<string, Json> }
+
+/**
+ * The entry with the exceptions that hold on `today` laid over its normal values (`dataOn`, exceptions only): what the
+ * bundle reads, and what the platform's facts read (one rule for what a page shows today).
+ */
+export function withHolding(entry: StoredEntry, today: string): Showing {
+  const exceptions = entry.changes?.filter(isException)
+  if (!exceptions?.length) return entry
+  const data = dataOn(entry.data, exceptions, today)
+  return data === entry.data ? entry : { ...entry, data, normal: entry.data }
+}
+
+/** `upcoming` and `holding` of an entry, each only when it has one. */
+function aheadOf(schema: Schema, key: string, entry: StoredEntry, ctx: ResolveContext, today: string): { upcoming?: Upcoming[]; holding?: Holding[] } {
+  const upcoming = upcomingOf(schema, key, entry, ctx, today)
+  const holding = holdingOf(schema, key, entry, ctx, today)
+  return { ...(upcoming ? { upcoming } : {}), ...(holding ? { holding } : {}) }
+}
+
+/** Only the public values go into the resolver: nothing else of the change or the entry can reach the result. */
+function publicValues(schema: Schema, key: string, id: string, from: Record<string, Json>, names: string[], ctx: ResolveContext): Record<string, unknown> {
+  const values = Object.fromEntries(names.filter((name) => Object.hasOwn(from, name) && from[name] !== null).map((name) => [name, from[name]!]))
+  const { data } = resolveEntry(schema, key, { id, data: values }, ctx)
+  return Object.fromEntries(names.map((name) => [name, Object.hasOwn(data, name) ? data[name] : null]))
+}
+
+/**
  * Every locale's address of the entry from the route and slug (a locale without its own slug takes the main one),
  * translated or not: for cache refresh and URL clash checks.
  */
 export function routeUrls(schema: Schema, brick: CollectionBrick, entry: StoredEntry): Partial<Record<Locale, string>> {
-  const slugField = Object.entries(brick.fields).find(([, field]) => field.type === 'slug' && !field.retired)?.[0]
+  const slugField = slugKeyOf(brick)
   if (!slugField || !brick.route) return {}
   const slugs = (entry.data[slugField] ?? {}) as Partial<Record<Locale, string>>
   const main = schema.locales[0]!
@@ -448,16 +667,29 @@ export function applyDefaults(bundle: Bundle, schema: Schema): Bundle {
     const r = resolveEntry(schema, key, { id: `default:${key}`, data: missing }, ctx)
     return { data: { ...r.data, ...data }, fallback: [...fallback, ...r.fallback] }
   }
+  // A change of a field the entry did not store has `null` as its normal value; a field with a default gets the default
+  // back there too, so the day after the change reads what today reads without the change.
+  const normalFilled = (key: string, fields: Fields, holding: readonly Holding[] | undefined) => {
+    if (!holding?.length) return {}
+    const filled = holding.map((h) => {
+      const empty = Object.entries(h.normal).filter(([name, value]) => value === null && fields[name]?.default !== undefined && !fields[name]?.retired)
+      if (!empty.length) return h
+      const r = resolveEntry(schema, key, { id: `default:${key}`, data: Object.fromEntries(empty.map(([name]) => [name, fields[name]!.default!])) }, ctx)
+      return { ...h, normal: { ...h.normal, ...Object.fromEntries(empty.map(([name]) => [name, r.data[name] ?? null])) } }
+    })
+    return { holding: filled }
+  }
   const bricks: Record<string, BundleBrick> = { ...bundle.bricks }
   for (const [key, brick] of Object.entries(schema.bricks)) {
     if (brick.retired) continue
     const have = Object.hasOwn(bundle.bricks, key) ? bundle.bricks[key] : undefined
     if (brick.kind === 'single') {
       const base = have?.kind === 'single' ? have : { kind: 'single' as const, data: {}, fallback: [] }
-      bricks[key] = { kind: 'single', ...fill(key, brick.fields, base.data, base.fallback) }
+      // The rest of the brick (its `upcoming` and `holding` changes) stays as the bundle has it.
+      bricks[key] = { ...base, kind: 'single', ...fill(key, brick.fields, base.data, base.fallback), ...normalFilled(key, brick.fields, base.holding) }
     } else {
       const items = have?.kind === 'collection' ? have.items : []
-      bricks[key] = { kind: 'collection', items: items.map((item) => ({ ...item, ...fill(key, brick.fields, item.data, item.fallback) })) }
+      bricks[key] = { kind: 'collection', items: items.map((item) => ({ ...item, ...fill(key, brick.fields, item.data, item.fallback), ...normalFilled(key, brick.fields, item.holding) })) }
     }
   }
   return { ...bundle, bricks }

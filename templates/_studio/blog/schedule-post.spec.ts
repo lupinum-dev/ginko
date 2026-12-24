@@ -3,7 +3,7 @@
 // the time it goes online, the site does not show it before that time, and shows it after. Run by
 // `pnpm templates test blog --platform`.
 import { expect, test } from '@playwright/test'
-import { job, studio } from '../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask } from '../../../scripts/templates/e2e/studio.ts'
 
 // The blog's names for this job come from "news": { task, path } in jobs.json (the same as the shared news-post job):
 // the label of the posts brick's create task and the list of all posts.
@@ -15,7 +15,7 @@ test('the owner plans a post, Today says when it goes online, and the site shows
   test.setTimeout(8 * 60_000)
   const title = `Gate seven planned post ${Date.now()}`
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: NEWS.task, exact: true }).click()
+  await todayTask(page, NEWS.task).click()
   const sheet = page.getByRole('dialog')
   await sheet.getByLabel('Titel', { exact: true }).fill(title)
   const date = sheet.getByLabel(/^Datum/)
@@ -36,7 +36,9 @@ test('the owner plans a post, Today says when it goes online, and the site shows
   await sheet.getByRole('button', { name: 'Planen', exact: true }).click()
   await expect(sheet).toHaveCount(0)
 
-  // Today lists the post among the drafts with the time it goes online (TEMPLATES 7.2), so the owner sees it is planned.
+  // Today lists the post among the drafts with the time it goes online (TEMPLATES 7.2), so the owner sees it is planned:
+  // the drafts line of "Wartet auf dich" opens them in place.
+  await page.locator('[data-test=own-drafts]').getByRole('button', { name: 'Zeigen', exact: true }).click()
   const row = page.locator('[data-test=today-drafts] li').filter({ hasText: title })
   await expect(row).toContainText('Geht online')
 

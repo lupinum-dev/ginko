@@ -4,7 +4,7 @@
 // `pnpm templates test <name> --platform`.
 import { expect, test, type Page } from '@playwright/test'
 import { pdfBytes } from '../../../apps/platform/e2e/local.ts'
-import { job, studio } from '../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask } from '../../../scripts/templates/e2e/studio.ts'
 
 // The template's names for this job come from "product": { task, name, oldSheet, field, path, link, addFile, removeFile }
 // in templates/_studio/<template>/jobs.json: the label of the services edit task, the product's name in the main language,
@@ -15,7 +15,7 @@ const PRODUCT = job('product', ['task', 'name', 'oldSheet', 'field', 'path', 'li
 /** Opens the edit task for the product, sets its sheet to the file with this title and saves. Returns the Studio's confirmation. */
 async function attachSheet(page: Page, fileTitle: string) {
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: PRODUCT.task, exact: true }).click()
+  await todayTask(page, PRODUCT.task).click()
   await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${PRODUCT.name}`) }).click()
   const sheet = page.getByRole('dialog')
   await sheet.getByRole('combobox', { name: new RegExp(`^${PRODUCT.field}`) }).click()
@@ -73,7 +73,11 @@ test('the owner attaches a PDF to a product, and the product page links it', asy
     // 3. Undo: the product has its old sheet again, then the new file is removed (while a product uses it, the Studio would ask first).
     await attachSheet(page, PRODUCT.oldSheet)
     await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-    await page.getByRole('button', { name: PRODUCT.removeFile, exact: true }).click()
+    // A remove task is behind its area's "⋯" (Weitere Aufgaben) when the area lists no rows (Studio utils/today.ts taskSplit).
+    // The area's card: the region "Schnell ändern" around the cards holds the button too, with every card's "⋯".
+    const area = page.locator('section[data-card]').filter({ has: page.getByRole('button', { name: PRODUCT.addFile, exact: true }) })
+    await area.getByRole('button', { name: /^Weitere Aufgaben in/ }).click()
+    await page.getByRole('menuitem', { name: PRODUCT.removeFile, exact: true }).click()
     await page.getByRole('dialog').getByRole('button', { name: new RegExp(fileTitle) }).click()
     await expect(page.locator('[data-sonner-toast]').filter({ hasText: fileTitle })).toBeVisible()
   }

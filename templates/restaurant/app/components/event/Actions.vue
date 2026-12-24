@@ -7,7 +7,7 @@ import type { EventFacts } from '~/composables/useEvents'
  *  else phone and email of the business (content/site.md). The event page shows it in its header, or after a
  *  template's own `event/Header.vue`. */
 const props = defineProps<{ event: { data: Pick<EventFacts, 'booking' | 'bookingUntil' | 'soldOut'> } }>()
-const site = useGinko('site')
+const site = await useGinko('site')
 const { t } = useI18n('events')
 const { ltr } = useEventText()
 const contact = computed(() => site.value.data)

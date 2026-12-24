@@ -1,7 +1,7 @@
 // Nuxt module: gives <GinkoMarkdown> the tag → component map and adds the stylesheet.
 // The registry (`@lupinum/ginko-components/registry`) is separate and pure data; list it in `ginko.config.ts`.
 import type {} from '@lupinum/ginko-i18n' // the `ginko-i18n:sources` hook type
-import { addPlugin, createResolver, defineNuxtModule, hasNuxtModule } from '@nuxt/kit'
+import { addComponent, addPlugin, createResolver, defineNuxtModule, hasNuxtModule } from '@nuxt/kit'
 import { STYLES } from './styles'
 import { mergeProviders, type EmbedProviderConfig } from './runtime/components/embed-utils'
 
@@ -24,6 +24,8 @@ export default defineNuxtModule<ModuleOptions>({
     nuxt.options.runtimeConfig.public.ginkoEmbeds = mergeProviders(options.embeds?.providers)
     const { resolve } = createResolver(import.meta.url)
     addPlugin({ src: resolve('./runtime/plugin'), mode: 'all' })
+    // `<GinkoIcon :name="item.data.icon" />` on a site's pages: the icon a `format: 'icon'` text names.
+    addComponent({ name: 'GinkoIcon', filePath: resolve('./runtime/components/GinkoIcon.vue') })
     for (const file of STYLES) {
       const css = resolve(`./runtime/${file}`)
       if (!nuxt.options.css.includes(css)) nuxt.options.css.push(css)

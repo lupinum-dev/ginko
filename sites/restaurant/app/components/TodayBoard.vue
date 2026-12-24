@@ -4,23 +4,22 @@
 import { formatMoney, startOfWeek } from '@lupinum/ginko'
 import { noticesOn, spansText, todayState, upcomingClosures, weekdayOf } from '../utils/site'
 
-const langOf = useGinkoLang()
 
 const { lang, today } = useSite()
 const path = useGinkoPath()
 const { t, format, language } = useI18n()
-const notices = useGinko('notices')
-const { lunch, current: lunchCurrent } = useLunchWeek()
-const { hours, data: h, ctx } = useHours()
+const notices = await useGinko('notices')
+const { week: lunch } = await useLunchWeek()
+const { hours, data: h, ctx } = await useHours()
 
 const state = computed(() => todayState(ctx.value, today.value))
 // A closure today wins over a notice that ends today ("Heute sind wir ausgebucht." under "Heute geschlossen").
 const shown = computed(() => noticesOn(notices.value.items, ctx.value, today.value))
 const closures = computed(() => upcomingClosures(ctx.value, today.value, h.value.holidayNoticeDays))
-// Only the menu of the week that contains today counts (a planned week wins); on the weekend the coming week is not today's dish.
+// Only the menu of the week that contains today counts; on the weekend the running week is the coming one, not today's dish.
 const dish = computed(() => {
-  if (state.value.kind !== 'open' || !lunchCurrent.value || lunch.value.data.weekOf !== startOfWeek(today.value, useGinkoWeek())) return undefined
-  return lunch.value.data.days.find((d) => d.day === weekdayOf(today.value))
+  if (state.value.kind !== 'open' || !lunch.value || lunch.value.data.weekOf !== startOfWeek(today.value, useGinkoWeek())) return undefined
+  return lunch.value.data.days[weekdayOf(today.value)]
 })
 </script>
 
@@ -28,25 +27,25 @@ const dish = computed(() => {
   <section class="board" aria-labelledby="board-title">
     <h2 id="board-title" class="date">{{ format.date(today, { weekday: 'long', day: 'numeric', month: 'long' }) }}</h2>
 
-    <p v-if="state.kind === 'open'" class="status" data-test="status">
+    <p v-if="state.kind === 'open'" v-ginko="hours" class="status" data-test="status">
       <span class="status-label">{{ t('openToday') }}</span>
       <span class="status-times">{{ spansText(state.times, t('and')) }}</span>
-      <span v-if="state.reason" class="status-reason" :lang="state.field ? langOf(hours, state.field) : undefined">{{ state.reason }}</span>
+      <span v-if="state.reason" class="status-reason" :lang="state.field ? hours.lang[state.field] : undefined">{{ state.reason }}</span>
     </p>
-    <p v-else class="status" data-test="status">
+    <p v-else v-ginko="hours" class="status" data-test="status">
       <span class="status-label">{{ state.kind === 'restDay' ? t('restDay') : t('closedToday') }}</span>
       <span v-if="state.kind === 'holiday'" class="status-reason" data-test="note" :lang="lang">{{ state.holiday[lang] }}</span>
-      <span v-else-if="state.kind === 'closed' && state.reason" class="status-reason" data-test="note" :lang="langOf(hours, state.field)">{{ state.reason }}</span>
+      <span v-else-if="state.kind === 'closed' && state.reason" class="status-reason" data-test="note" :lang="state.lang?.reason">{{ state.reason }}</span>
     </p>
 
     <ul v-if="shown.length" class="notices">
-      <li v-for="n in shown" :key="n.id" data-test="notice" :lang="langOf(n, 'text')">{{ n.data.text }}</li>
+      <li v-for="n in shown" :key="n.id" v-ginko="n" data-test="notice" :lang="n.lang.text">{{ n.data.text }}</li>
     </ul>
 
-    <div v-if="dish" class="lunch">
+    <div v-if="dish && lunch" v-ginko="lunch" class="lunch">
       <h3>{{ t('lunchToday') }}</h3>
       <p class="dish">
-        <span :lang="langOf(lunch, `days.${dish._id}.dish`)">{{ dish.dish }}</span>
+        <span :lang="lunch.lang[`days.${weekdayOf(today)}.dish`]">{{ dish.dish }}</span>
         <span v-if="dish.price" class="price">{{ formatMoney(dish.price, language) }}</span>
       </p>
       <Allergens :codes="dish.allergens" class="on-dark" />
@@ -54,7 +53,7 @@ const dish = computed(() => {
     </div>
 
     <p v-for="c in closures" :key="c._id" class="closure">
-      {{ t('upcomingClosure') }}: {{ format.range(c.when.from, c.when.to, { day: 'numeric', month: 'long' }) }} {{ t('closedFromTo') }}<template v-if="'holiday' in c"> ({{ c.holiday[lang] }})</template><template v-else-if="c.reason"> (<span :lang="langOf(hours, c.field)">{{ c.reason }}</span>)</template>
+      {{ t('upcomingClosure') }}: {{ format.range(c.when.from, c.when.to, { day: 'numeric', month: 'long' }) }} {{ t('closedFromTo') }}<template v-if="'holiday' in c"> ({{ c.holiday[lang] }})</template><template v-else-if="c.reason"> (<span :lang="c.lang?.reason">{{ c.reason }}</span>)</template>
     </p>
   </section>
 </template>

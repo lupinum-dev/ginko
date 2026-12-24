@@ -48,6 +48,11 @@ export function orList(items: readonly string[]): string | Msg {
   return joinNames(items, 'component.or')
 }
 
+/** At most 20 names, comma-joined, then `…`: the allowed values or facts in a message (the full list: `ginko model --json`). */
+export function shortList(items: readonly string[], max = 20): string {
+  return items.length > max ? `${items.slice(0, max).join(', ')}, …` : items.join(', ')
+}
+
 /** The same with a comma: `„a“, „b“`. */
 export function commaList(items: readonly string[]): string | Msg {
   return joinNames(items, 'component.and')

@@ -6,18 +6,19 @@
 // `pnpm check:pack --nuxt5` does the same on the Nuxt 5 nightly that the ginko-i18n browser suite pins.
 import { exec as execCallback, execSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
+import { workFolder } from './lib/runs.ts'
 
 const root = join(import.meta.dirname, '..')
 // The share cards' signing secret, set as a host sets it (create-ginko writes one into .env, which the server does not read).
 process.env.NUXT_APP_SECRET ??= randomBytes(32).toString('hex')
-// Its own folder and free ports, so several checkouts can run the gate at the same time.
-const work = mkdtempSync(join(tmpdir(), 'ginko-check-pack-'))
+// Its own folder and free ports, so several checkouts can run the gate at the same time. The folder goes at the end, also
+// when the run fails or is stopped; GINKO_KEEP_WORK=1 keeps it for a look at the sites.
+const { path: work } = workFolder('ginko-check-pack-')
 const tgz = join(work, 'tgz')
 mkdirSync(tgz, { recursive: true })
 const run = (cmd: string, cwd: string) => execSync(cmd, { cwd, stdio: 'pipe', encoding: 'utf8' })
@@ -30,8 +31,8 @@ const nuxt5 = process.argv.includes('--nuxt5')
   : undefined
 const outputOf = (error: unknown) => (error instanceof Error && 'stdout' in error ? `${String(error.stdout)}${String((error as { stderr?: unknown }).stderr ?? '')}` : String(error))
 
-// The packages of the release: the fixed group in .changeset/config.json. The others (server, Studio,
-// editor) stay private and run only on the hosted platform.
+// The packages of the release: the fixed group in .changeset/config.json, the platform packages (server, Studio,
+// editor) included. Each is packed and checked here; CI's platform-install job installs and starts the platform from them.
 const released: string[] = JSON.parse(readFileSync(join(root, '.changeset/config.json'), 'utf8')).fixed[0]
 const dirOf = Object.fromEntries(readdirSync(join(root, 'packages')).map((dir) => [JSON.parse(readFileSync(join(root, 'packages', dir, 'package.json'), 'utf8')).name as string, dir]))
 const tarball: Record<string, string> = {}
@@ -44,6 +45,14 @@ for (const name of released) {
   // What npm users get: the license text, and no dependency that only resolves inside this repo.
   const listing = run(`tar -tzf ${file}`, tgz)
   if (!listing.includes('package/LICENSE')) failures.push(`${name}: the tarball has no LICENSE`)
+  // `npx ginko add` reads the features from the installed package (scripts/build-features.ts).
+  if (name === '@lupinum/ginko') {
+    const features = listing.split('\n').filter((line) => /^package\/features\/[^/]+\/feature\.json$/.test(line))
+    if (features.length !== readdirSync(join(root, 'templates/_features')).filter((dir) => existsSync(join(root, 'templates/_features', dir, 'feature.json'))).length) failures.push(`${name}: the tarball has ${features.length} features in features/, not every one of templates/_features`)
+    else console.log(`${name}: ${features.length} features, ${listing.split('\n').filter((line) => line.startsWith('package/features/')).length} files in features/`)
+    // A new site's AGENTS.md points at the guide (scripts/build-guide.ts).
+    if (!listing.split('\n').includes('package/guide/index.md')) failures.push(`${name}: the tarball has no guide/index.md`)
+  }
   const manifest = JSON.parse(run(`tar -xOzf ${file} package/package.json`, tgz))
   for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
     for (const [dep, range] of Object.entries<string>(manifest[field] ?? {})) {
@@ -83,6 +92,12 @@ function useTarballs(siteDir: string, extra: Record<string, string> = {}) {
   if (nuxt5) {
     pkg.dependencies.nuxt = nuxt5
     pkg.overrides.nuxt = '$nuxt'
+    // What an app needs on this nightly and not on Nuxt 4 (seen 29 Nov 2026 with 5.0.0-2611271955): Nuxt no longer
+    // brings `vue-router`, and it loads a layer's `nuxt.config.ts` from node_modules only with `jiti` (error
+    // NUXT_B5017). Remove a line when the check passes without it; both are on the Nuxt 5 list in
+    // internals/migrations.md.
+    pkg.dependencies['vue-router'] = '^5.5.1'
+    pkg.devDependencies = { ...pkg.devDependencies, jiti: '^2.7.0' }
   }
   writeFileSync(path, JSON.stringify(pkg, null, 2))
 }
@@ -93,7 +108,9 @@ async function step(siteDir: string, name: string, cmd: string): Promise<string[
     await runAsync(cmd, siteDir)
     return []
   } catch (error) {
-    return [`${siteDir} ${name}:\n${outputOf(error).slice(0, 2000)}`]
+    // The end of the output, not its start: a build fails with its error last (stderr comes after stdout here). The
+    // first 2000 characters of a Nuxt build are its progress lines, which hid the error of a failed server build.
+    return [`${siteDir} ${name}:\n${outputOf(error).slice(-3000)}`]
   }
 }
 
@@ -112,7 +129,12 @@ type Check = [path: string, expect: RegExp | ((body: string) => string | undefin
  * composables, not `any`) and, for a create-ginko site, the packaged `ginko check`. */
 async function checkSite(siteDir: string, checks: Check[], { ginkoCheck = true } = {}): Promise<string[]> {
   for (const [name, cmd] of [['npm install', 'npm install --no-audit --no-fund --loglevel=error'], ['nuxt build', 'npx nuxt build']] as const) {
-    const failed = await step(siteDir, name, cmd)
+    let failed = await step(siteDir, name, cmd)
+    // A known flake of rolldown in the Nuxt 5 nightly (1 of 3 builds on 30 Nov 2026): one more build, and only for it.
+    if (failed.some((line) => line.includes('Unable to get file name for unknown file'))) {
+      console.log(`${siteDir} ${name}: rolldown said "Unable to get file name for unknown file"; building once more`)
+      failed = await step(siteDir, name, cmd)
+    }
     if (failed.length) return failed
   }
   return [
@@ -214,7 +236,7 @@ const created: Record<string, Check[]> = {
   'template-company': [['/', /<h1[^>]*>\s*Pumps and pumping stations/], ['/products', /HK centrifugal pumps/], ['/de/karriere', /<html[^>]*lang="de/], ['/sitemap.xml', /<urlset/]],
   'template-local-business': [['/', /<h1[^>]*>\s*Hofer Physio/], ['/treatments', /Manual lymphatic drainage/], ['/de/kontakt', /<html[^>]*lang="de/], ['/sitemap.xml', /<urlset/]],
   'template-nonprofit': [['/', /<h1[^>]*>\s*We look after the Fulda/], ['/news', /A new home for our tools/], ['/ar', /<html[^>]*dir="rtl"/], ['/news/rss.xml', /<rss[\s\S]*<item>/], ['/sitemap.xml', /<urlset/]],
-  'template-blog': [['/', /<h1[^>]*>\s*Notes on the nature in and around the city/], ['/posts', /Swifts over the car park/], ['/de/beitraege/themen/voegel', /<html[^>]*lang="de/], ['/posts/rss.xml', /<rss/], ['/sitemap.xml', /<urlset/]],
+  'template-blog': [['/', /<h1[^>]*>\s*Notes on the nature in and around the city/], ['/posts', /Swifts over the car park/], ['/de/beitraege/tags/voegel', /<html[^>]*lang="de/], ['/posts/rss.xml', /<rss/], ['/sitemap.xml', /<urlset/]],
   'template-docs': [['/', /<h1[^>]*>\s*Orbit SDK, the TypeScript client/], ['/docs/monitors', /monitors\.pause\(\)/], ['/de/docs/monitore', /<html[^>]*lang="de/], ['/changelog', /2\.1\.0/], ['/sitemap.xml', /<urlset/]],
   'template-events': [['/', /<h1[^>]*>\s*Open Data Days/], ['/programme', /Finding stories in public budgets/], ['/de/vortragende', /<html[^>]*lang="de/], ['/sitemap.xml', /<urlset/]],
   'template-saas': [['/', /<h1[^>]*>\s*Shift planning for care homes/], ['/pricing', /Standard[\s\S]*€219/], ['/de/neuerungen', /<html[^>]*lang="de/], ['/fr/tarifs', /<html[^>]*lang="fr/], ['/changelog/rss.xml', /<rss/], ['/sitemap.xml', /<urlset/]],
@@ -242,9 +264,9 @@ const docsPkg = JSON.parse(readFileSync(join(root, 'sites/docs/package.json'), '
 writeFileSync(join(docs, 'package.json'), JSON.stringify({ name: 'docs', private: true, type: 'module', dependencies: docsPkg.dependencies, devDependencies: docsPkg.devDependencies }))
 // The shipped declarations must type the composables: if useGinko is `any`, the expect-error below is unused and typecheck fails.
 mkdirSync(join(docs, 'app/utils'), { recursive: true })
-writeFileSync(join(docs, 'app/utils/ginko-types.ts'), `export function probe() {
+writeFileSync(join(docs, 'app/utils/ginko-types.ts'), `export async function probe() {
   // @ts-expect-error a docs entry is not a number
-  const n: number = useGinko('docs').value.items[0]
+  const n: number = (await useGinko('docs')).value.items[0]
   return n
 }
 `)
@@ -252,6 +274,16 @@ writeFileSync(join(docs, 'app/utils/ginko-types.ts'), `export function probe() {
 // after Nitro has started, and the layer's feed handlers (checked below) were missing from the build.
 mkdirSync(join(docs, 'app/pages'), { recursive: true })
 writeFileSync(join(docs, 'app/pages/impressum.vue'), '<template><main><h1>Impressum</h1></main></template>\n')
+// sites/docs is in English only. The copy gets a second language (French: one docs page and one post), so the layer
+// is still checked with one: a prefixed page, the prefixed feed, `<html lang>` and hreflang. The translated post has
+// as many tags as the English one: a list translates row by row.
+const docsConfig = join(docs, 'ginko.config.ts')
+const oneLanguage = `const locales = ['en'] as const`
+if (!readFileSync(docsConfig, 'utf8').includes(oneLanguage)) throw new Error(`check:pack: sites/docs/ginko.config.ts no longer has \`${oneLanguage}\`; adapt the second language of the copy.`)
+writeFileSync(docsConfig, readFileSync(docsConfig, 'utf8').replace(oneLanguage, `const locales = ['en', 'fr'] as const`))
+const translationOf = (folder: string, name: string) => join(docs, 'content', folder, readdirSync(join(docs, 'content', folder)).find((file) => file.endsWith(`.${name}.md`))!.replace(/\.md$/, '.fr.md'))
+writeFileSync(translationOf('docs', 'getting-started'), '---\ntitle: Démarrage\ndescription: Créer un site Ginko.\nslug: demarrage\n---\n\nUn site en cinq minutes.\n')
+writeFileSync(translationOf('posts', 'blog-from-files'), '---\ntitle: Un blog depuis des fichiers\ndescription: Un article par fichier.\ntags: [Fichiers, Blog]\nslug: blog-depuis-des-fichiers\n---\n\nChaque article est un fichier.\n')
 useTarballs(docs)
 // 3. The same docs site with the Nuxt SEO modules (internals/decisions.md D4): they own sitemap and robots.txt, Ginko
 // hands them its URLs, address, name and languages. @nuxtjs/seo brings its own nuxt-og-image.
@@ -283,20 +315,20 @@ async function pool<T>(size: number, tasks: (() => Promise<T>)[]): Promise<T[]> 
 const results = await pool(4, [
   ...Object.entries(created).map(([name, checks]) => () => checkSite(join(work, name), checks)),
   () => checkSite(docs, [
-    ['/docs/getting-started', /class="docs-sidebar/], ['/de/docs/einstieg', /lang="de"/], ['/__ginko/search/en.json', /"url":"\/docs\//],
+    ['/docs/getting-started', /class="docs-sidebar/], ['/fr/docs/demarrage', /lang="fr"/], ['/__ginko/search/en.json', /"url":"\/docs\//],
+    // An address of the German pages the docs had until November 2026 leads to the English page (the site's `redirects`).
+    ['/de/docs/einstieg', /<html[^>]*lang="en"[\s\S]*<h1[^>]*>\s*Quick start/],
     // The layer's two feed handlers: the main language and a prefixed one, next to a page of the site's own.
-    ['/impressum', /<h1>Impressum<\/h1>/], ['/blog/rss.xml', /<rss[\s\S]*<item>/], ['/de/blog/rss.xml', /<rss[\s\S]*<item>/],
+    ['/impressum', /<h1>Impressum<\/h1>/], ['/blog/rss.xml', /<rss[\s\S]*<item>/], ['/fr/blog/rss.xml', /<rss[\s\S]*<item>/],
   ], { ginkoCheck: false }),
   () => checkSite(docsSeo, [
-    ['/docs/getting-started', seoHead('en')], ['/de/docs/einstieg', seoHead('de')], ['/', seoHead('en')],
+    ['/docs/getting-started', seoHead('en')], ['/fr/docs/demarrage', seoHead('fr')], ['/', seoHead('en')],
     // Ginko's entries with hreflang, on the site's address (not the request host).
-    ['/sitemap.xml', /<loc>https:\/\/ginko\.lupinum\.com\/docs\/getting-started<\/loc>[\s\S]*hreflang="de"/],
+    ['/sitemap.xml', /<loc>https:\/\/ginko\.lupinum\.com\/docs\/getting-started<\/loc>[\s\S]*hreflang="fr"/],
     // localhost is a preview host: never indexable, also for @nuxtjs/robots.
     ['/robots.txt', /Disallow: \/\s*$/m],
   ], { ginkoCheck: false }),
 ])
 failures.push(...results.flat())
-console.log(failures.length ? `FAIL check:pack${nuxt5 ? ` (${nuxt5})` : ''}\n${failures.join('\n')}` : `OK check:pack${nuxt5 ? ` (${nuxt5})` : ''}: the create-ginko starters (plain, gastro, gastro --locales de, docs, docs --locales de), its templates (${Object.keys(created).filter((n) => n.startsWith('template-')).join(', ')}) and sites/docs (also with @nuxtjs/seo) build, serve, render share cards and type-check from the tarballs`)
-// A failed run keeps its folder for a look at the sites; a passed one cleans up.
-if (!failures.length) rmSync(work, { recursive: true, force: true })
+console.log(failures.length ? `FAIL check:pack${nuxt5 ? ` (${nuxt5})` : ''}\n${failures.join('\n')}${process.env.GINKO_KEEP_WORK ? '' : '\nGINKO_KEEP_WORK=1 keeps the sites for a look.'}` : `OK check:pack${nuxt5 ? ` (${nuxt5})` : ''}: the create-ginko starters (plain, gastro, gastro --locales de, docs, docs --locales de), its templates (${Object.keys(created).filter((n) => n.startsWith('template-')).join(', ')}) and sites/docs (also with @nuxtjs/seo) build, serve, render share cards and type-check from the tarballs`)
 process.exit(failures.length ? 1 : 0)

@@ -1,0 +1,40 @@
+{
+  "summary": "A documents page with direct links, date, type and size.",
+  "needs": [
+    "ui",
+    "site"
+  ],
+  "files": [
+    "app/components/downloads/FileButton.vue",
+    "app/components/downloads/List.vue",
+    "app/composables/useDownloads.ts",
+    "app/pages/downloads.vue",
+    "i18n/downloads/ar.json",
+    "i18n/downloads/de.json",
+    "i18n/downloads/en.json",
+    "i18n/downloads/fr.json"
+  ],
+  "imports": {
+    "@lupinum/ginko/patterns": [
+      "downloads"
+    ]
+  },
+  "bricks": {
+    "downloads": "downloads()"
+  },
+  "pages": {
+    "downloads": {
+      "en": "/reports",
+      "de": "/berichte",
+      "fr": "/rapports",
+      "ar": "/taqarir"
+    }
+  },
+  "entries": {},
+  "feeds": {},
+  "keys": [],
+  "dependencies": [],
+  "leftForYou": [
+    "put the document files in public/."
+  ]
+}

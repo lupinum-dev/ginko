@@ -6,10 +6,10 @@ import type { Component } from 'vue'
 // `pages.projects` in ginko.config.ts. A template may bring `app/components/projects/List.vue` (prop `items`: the
 // visible projects); the page then shows it instead of the cards (for example the work as large photos).
 const List = Object.values(import.meta.glob<Component>('../../components/projects/List.vue', { eager: true, import: 'default' }))[0]
-const projects = useGinko('projects')
-const cards = useProjectCards()
+const projects = await useGinko('projects')
+const cards = await useProjectCards()
 const { t } = useI18n('projects')
-usePageSeo(() => ({ title: t('title'), description: t('lead') }))
+await usePageSeo(() => ({ title: t('title'), description: t('lead') }))
 </script>
 
 <template>

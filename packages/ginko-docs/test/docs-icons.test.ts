@@ -64,9 +64,10 @@ describe('collectIcons', () => {
       'content/docs/a.de.md': '---\nicon: lucide:rocket\n---\n',
       'content/home.yml': 'features:\n  - icon: lucide:shield\n  - icon: lucide:nope-not-here\n',
       'app/app.config.ts': "export default { docs: { social: [{ icon: 'docs:discord', href: 'x' }] } }",
-      'app/components/Mine.vue': '<template><Icon name="lucide:check" /></template>\n<!-- <Icon name="lucide:trash" /> -->',
+      // `brand:` is a collection of the site's own Nuxt Icon: no set holds it, and no warning names it.
+      'app/components/Mine.vue': '<template><Icon name="lucide:check" /><Icon name="brand:logo" /></template>\n<!-- <Icon name="lucide:trash" /> -->',
     })
-    const { icons, warnings } = collectIcons({ layerRoot: layer, roots: [site, layer], resolveFrom: roots, relativeTo: site })
+    const { icons, warnings } = collectIcons({ layerRoot: layer, roots: [site, layer], resolveFrom: roots, relativeTo: site, own: ['brand'] })
     expect(Object.keys(icons)).toEqual(['docs:discord', 'docs:github', 'lucide:check', 'lucide:rocket', 'lucide:search', 'lucide:shield', 'lucide:zap'])
     expect(warnings).toEqual(['Icon "lucide:nope-not-here" (content/home.yml) is not in an installed Iconify set; it renders nothing.'])
   })

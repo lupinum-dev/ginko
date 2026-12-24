@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -28,7 +29,7 @@ describe('create-ginko', () => {
   it('without options creates the English plain starter and says how to pick another one', () => {
     const result = run('plain')
     expect(result.status).toBe(0)
-    expect(read('plain', 'ginko.config.ts')).toContain("site: 'plain'")
+    expect(read('plain', 'ginko.config.ts')).toContain("studio: { id: 'plain', bricks: [] }")
     expect(read('plain', 'ginko.config.ts')).toContain("locales: ['en']")
     expect(read('plain', 'content/start.md')).toContain('title: Hello Ginko')
     expect(JSON.parse(read('plain', 'package.json')).dependencies).not.toHaveProperty('@lupinum/ginko-docs')
@@ -57,7 +58,7 @@ describe('create-ginko', () => {
   it('says which site id it derived when the folder name is not a valid one', () => {
     const result = run('My Café!')
     expect(result.status).toBe(0)
-    expect(read('My Café!', 'ginko.config.ts')).toContain("site: 'my-caf'")
+    expect(read('My Café!', 'ginko.config.ts')).toContain("studio: { id: 'my-caf', bricks: [] }")
     expect(result.stdout).toContain('The site id is "my-caf"')
     expect(run('plain-id').stdout).not.toContain('The site id is')
   })
@@ -97,7 +98,7 @@ describe('create-ginko', () => {
         expect(result.status).toBe(0)
         for (const file of files) expect(existsSync(join(work, name, file)), file).toBe(true)
         expect(existsSync(join(work, name, 'content/start.md'))).toBe(false)
-        expect(read(name, 'ginko.config.ts')).toContain(`site: '${name}'`)
+        expect(read(name, 'ginko.config.ts')).toContain(`studio: { id: '${name}', bricks: [] }`)
         expect(read(name, 'ginko.config.ts')).toMatch(new RegExp(`locales.*\\['${lang}'\\]`))
         expect(read(name, 'ginko.config.ts')).not.toContain('{{')
         expect(read(name, 'ginko.config.ts')).toContain(pkg)
@@ -173,7 +174,13 @@ describe('create-ginko --template', () => {
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('Created tpl-site from the starter template in English and German.')
     // Wrong behaviour caught: two sites created from one template share the template's site id.
-    expect(read('tpl-site', 'ginko.config.ts')).toMatch(/\bsite: 'tpl-site'/)
+    expect(read('tpl-site', 'ginko.config.ts')).toContain("studio: { id: 'tpl-site', bricks: [] }")
+    // Wrong behaviour caught: a site in English and German whose labels still carry the template's French texts.
+    expect(read('tpl-site', 'ginko.config.ts')).toContain("label: { de: 'Startseite', en: 'Home page' }")
+    expect(read('tpl-site', 'README.md')).not.toContain('The languages of this copy')
+    // Wrong behaviour caught: files of the new site that tell their owner to edit a source in the Ginko repository.
+    expect(read('tpl-site', 'app/bricks/pages.ts')).toMatch(/^import /)
+    expect(read('tpl-site', 'app/pages/[...slug].vue')).toMatch(/^<script setup/)
     const pkg = JSON.parse(read('tpl-site', 'package.json'))
     expect(pkg.name).toBe('tpl-site')
     // Wrong behaviour caught: the committed range of the next release, which npm does not have yet.
@@ -183,6 +190,63 @@ describe('create-ginko --template', () => {
     expect(read('tpl-site', '.env')).toMatch(/^NUXT_APP_SECRET=[\da-f]{64}$/m)
     expect(existsSync(join(work, 'tpl-site/.gitignore'))).toBe(true)
     expect(existsSync(join(work, 'tpl-site/gitignore'))).toBe(false)
+  })
+
+  // Wrong behaviour caught: a site made from a template cannot `ginko remove | update` its features (no note), update
+  // reports changes on day one because the note does not match the copy (or its languages after --locales, also with a
+  // new main language), or remove keeps a file create rewrote (the labels of app/bricks) as "changed since add".
+  it.each([['tpl-restaurant', []], ['tpl-restaurant-de', ['--locales', 'de']], ['tpl-restaurant-de-en', ['--locales', 'de,en']]] as const)('%s has the note of its features, and update has nothing to do', async (name, extra) => {
+    expect(run(name, '--template', 'restaurant', ...extra).status).toBe(0)
+    const { readNote, updateFeature } = await import('../../ginko/src/cli/feature-commands.ts')
+    const { readFeatures } = await import('../../ginko/src/cli/features.ts')
+    const featuresDir = fileURLToPath(new URL('../../../templates/_features', import.meta.url))
+    const root = join(work, name)
+    const note = readNote(root)
+    const restaurant = JSON.parse(readFileSync(fileURLToPath(new URL('../../../templates/restaurant/package.json', import.meta.url)), 'utf8'))
+    expect(Object.keys(note)).toEqual([...restaurant.ginko.features].sort())
+    expect(JSON.parse(read(name, 'package.json')).ginko.features).toBeUndefined()
+    const locales = extra.length ? extra[1].split(',') : JSON.parse(readFileSync(fileURLToPath(new URL('../templates/restaurant.json', import.meta.url)), 'utf8')).locales
+    const input = { root, configPath: join(root, 'ginko.config.ts'), locales, features: readFeatures(featuresDir), featuresDir, version, log: () => {} }
+    for (const feature of Object.keys(note)) expect(updateFeature({ ...input, name: feature, merged: false }), feature).toMatchObject({ nothingToDo: true })
+    // remove deletes a file only when its bytes still hash to the note.
+    const changed = Object.values(note).flatMap(({ files }) => Object.entries(files).filter(([file, hash]) => createHash('sha256').update(readFileSync(join(root, file))).digest('hex') !== hash).map(([file]) => file))
+    expect(changed).toEqual([])
+  })
+
+  // Wrong behaviour caught: the note of a template that uses a feature without one of its bricks ("withoutBricks") has
+  // the brick line anyway, so remove reports a line to take out by hand and the note says what the site never had.
+  it.each([['tpl-portfolio', 'portfolio', 'gallery', 'gallery'], ['tpl-events', 'events', 'logos-quotes', 'quotes']] as const)('%s notes no line for a brick it is without', async (name, template, feature, brick) => {
+    expect(run(name, '--template', template).status).toBe(0)
+    const { readNote } = await import('../../ginko/src/cli/feature-commands.ts')
+    const config = readNote(join(work, name))[feature]!.config
+    expect(config.filter((line) => line.startsWith(`${brick}:`) || line === `${brick},`)).toEqual([])
+  })
+
+  // Wrong behaviour caught: an agent in a new site is told about commands the site cannot run (add without the design
+  // base), or misses the Studio lines that every site needs once it moves a brick there.
+  it.each([
+    ['agents-plain', [], false],
+    ['agents-starter', ['--template', 'starter'], true],
+    ['agents-restaurant', ['--template', 'restaurant'], true],
+  ] as const)('%s gets an AGENTS.md with the commands it can run', (name, args, add) => {
+    expect(run(name, ...args).status).toBe(0)
+    const agents = read(name, 'AGENTS.md')
+    expect(agents).toContain('`node_modules/@lupinum/ginko/guide/index.md`')
+    expect(agents).toContain('`npx ginko check`')
+    expect(agents.includes('`npx ginko add <feature>`')).toBe(add)
+    expect(agents).toContain('- When a brick is in `studio.bricks`, it lives in the Studio, where the owner edits it. `npx ginko pull`, `diff` and `push` move its entries between this repository and the Studio. Read “On a platform site” in the guide first.')
+    expect(agents).toContain('- Do not edit `.ginko/`, `.nuxt/` or `.output/`.')
+    expect(agents).toContain('- Do not push, release or change the Studio without the owner\'s yes.')
+    expect(agents).toContain('- Change a field\'s name or remove a field with a file in `migrations/`, never by hand in the content.')
+  })
+
+  // Wrong behaviour caught: the README of a copy with other languages still describes the template's languages and
+  // file names (`about.de.md` for a site whose German files have no code) and says nothing about it.
+  it('says at the top of the README which languages the copy has', () => {
+    expect(runAt(`${starter.ginko.sampleAnchor}T10:00:00Z`, 'tpl-german', '--template', 'starter', '--locales', 'de,en').status).toBe(0)
+    expect(read('tpl-german', 'README.md').split('\n')[2]).toMatch(/^> \*\*The languages of this copy:\*\* German \(the main language\) and English\. .*`home\.en\.md`/)
+    expect(runAt(`${starter.ginko.sampleAnchor}T10:00:00Z`, 'tpl-english', '--template', 'starter', '--locales', 'en').status).toBe(0)
+    expect(read('tpl-english', 'README.md').split('\n')[2]).toMatch(/^> \*\*The languages of this copy:\*\* English only\. /)
   })
 
   it('moves only the dates of entries that expire by whole weeks, and nothing else', () => {
@@ -200,6 +264,49 @@ describe('create-ginko --template', () => {
     for (const file of ['content/legal/1.privacy.md', 'content/home.md']) expect(read('tpl-dates', file)).toBe(source(file))
     expect(JSON.parse(read('tpl-dates', 'package.json')).ginko.sampleAnchor).toBe(moved(starter.ginko.sampleAnchor))
     expect(result.stdout).toContain('The sample dates in 1 content file moved')
+  })
+})
+
+describe('create-ginko --platform', () => {
+  const repo = (file: string) => readFileSync(fileURLToPath(new URL(`../../../${file}`, import.meta.url)), 'utf8')
+
+  it('writes a platform project: these files, this release of the platform packages, convex.json into ginko-server', () => {
+    const result = run('my-cms', '--platform')
+    expect(result.status).toBe(0)
+    // Wrong behaviour caught: site files (ginko.config.ts, content/, a .env secret) in a project that only runs the Studio.
+    expect(readdirSync(join(work, 'my-cms')).sort()).toEqual(['.gitignore', '.vercelignore', 'README.md', 'convex.json', 'nuxt.config.ts', 'package.json', 'pnpm-workspace.yaml', 'vercel.json'])
+    const pkg = JSON.parse(read('my-cms', 'package.json'))
+    expect(pkg.name).toBe('my-cms')
+    expect(pkg.scripts).toEqual({ dev: 'ginko-platform dev', build: 'ginko-platform build' })
+    // Wrong behaviour caught: Vercel runs its own `nuxt build`, which deploys no backend and starts no migration.
+    expect(JSON.parse(read('my-cms', 'vercel.json'))).toMatchObject({ framework: 'nuxtjs', buildCommand: 'npm run build' })
+    // Wrong behaviour caught: the Studio of one release against the backend of another.
+    for (const name of ['@lupinum/ginko', '@lupinum/ginko-server', '@lupinum/ginko-studio']) expect(pkg.dependencies[name]).toBe(version)
+    // Wrong behaviour caught: a project that installs another Convex, Nuxt, Vue or sharp than the platform is built and tested with.
+    const catalog = (name: string) => new RegExp(`^  ${name}: (\\S+)$`, 'm').exec(repo('pnpm-workspace.yaml'))![1]
+    const platformApp = JSON.parse(repo('apps/platform/package.json')).dependencies
+    const server = JSON.parse(repo('packages/ginko-server/package.json')).dependencies
+    expect(pkg.dependencies).toMatchObject({ convex: catalog('convex'), nuxt: platformApp.nuxt, vue: platformApp.vue, sharp: server.sharp })
+    expect(JSON.parse(read('my-cms', 'convex.json'))).toEqual({ functions: 'node_modules/@lupinum/ginko-server/convex/', node: { externalPackages: ['sharp'] } })
+    // Wrong behaviour caught: pnpm's default symlinks, on which the Convex bundler fails ("found wrong number of app bundles").
+    expect(read('my-cms', 'pnpm-workspace.yaml')).toMatch(/^nodeLinker: hoisted$/m)
+    expect(read('my-cms', '.gitignore')).toMatch(/^\.env\.local$/m)
+    expect(read('my-cms', 'README.md')).toMatch(/^# my-cms\n/)
+    expect(read('my-cms', 'README.md')).not.toContain('{{')
+    expect(result.stdout).toContain('Created my-cms: a Ginko platform project')
+    expect(result.stdout).toContain('  cd my-cms\n  npm install\n  npm run dev\n')
+  })
+
+  // Wrong behaviour caught: `--platform --template starter` quietly makes one of the two, and the person expects the other.
+  it.each([
+    ['--template', ['bad-platform-template', '--platform', '--template', 'starter']],
+    ['--preset', ['bad-platform-preset', '--preset', 'gastro', '--platform']],
+    ['--locales', ['bad-platform-locales', '--platform', '--locales', 'de']],
+  ])('--platform with %s exits 2 and creates nothing', (_name, args) => {
+    const result = run(...args)
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain('--platform creates a platform project, not a site, so it takes no --template, --preset or --locales.')
+    expect(existsSync(join(work, args[0]!))).toBe(false)
   })
 })
 

@@ -8,7 +8,17 @@ export { computed, ref, toRef, toValue }
 
 const states = new Map<string, Ref<unknown>>()
 
+/**
+ * Whether the Nuxt context is there. Nuxt has it only during setup (and `<script setup>` restores it after each
+ * `await`); a test sets it to false to stand for the time after an `await` in a site's plain composable.
+ */
+export const nuxtContext = { active: true }
+function needsContext(name: string) {
+  if (!nuxtContext.active) throw new Error(`${name}: no Nuxt context (the test stands for a call after an await in a plain composable)`)
+}
+
 export function useState<T>(key: string, init?: () => T): Ref<T> {
+  needsContext('useState')
   let state = states.get(key)
   if (!state) {
     state = ref(init ? init() : undefined)
@@ -38,12 +48,14 @@ const i18nZone = 'Europe/Vienna'
 
 /** The real translator and formatters of ginko-i18n, for the locale tests set. */
 export function useI18n<NS extends string = ''>(_namespace?: NS) {
+  needsContext('useI18n')
   const current = i18nLocales.find(l => l.code === i18nLocale.value) ?? i18nLocales[0]!
   const translator = createTranslator({ messages: studioMessages, language: current.language, timeZone: i18nZone })
   return {
     locale: computed(() => i18nLocale.value),
     locales: i18nLocales,
     t: translator.t,
+    has: translator.has,
     format: createFormatters(current.language, { timeZone: i18nZone }),
   }
 }
@@ -52,6 +64,7 @@ export function useI18n<NS extends string = ''>(_namespace?: NS) {
 export const routePath = ref('/')
 
 export function useRoute() {
+  needsContext('useRoute')
   return { path: routePath.value }
 }
 
@@ -65,9 +78,12 @@ export function useHead(input: unknown) {
 export const seoConfig: Record<string, unknown> = {}
 /** `country` of the site config ('' when unset); tests set it. */
 export const siteCountry = { value: '' }
+/** The resolved feed addresses (`feeds` of the runtime config); tests set them. */
+export const siteFeeds: Record<string, Partial<Record<string, string>>> = {}
 
 export function useRuntimeConfig() {
-  return { public: { ginko: { site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', seo: seoConfig, platform: 'https://platform.test', locales: ['de', 'en'], mainLocale: 'de', timeZone: 'Europe/Vienna', country: siteCountry.value } } }
+  needsContext('useRuntimeConfig')
+  return { public: { ginko: { site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', seo: seoConfig, platform: 'https://platform.test', locales: ['de', 'en'], languages: { de: 'de-AT' } as Record<string, string>, mainLocale: 'de', timeZone: 'Europe/Vienna', country: siteCountry.value, feeds: siteFeeds } } }
 }
 
 export function createError(options: { statusCode: number; statusMessage: string; fatal?: boolean }) {

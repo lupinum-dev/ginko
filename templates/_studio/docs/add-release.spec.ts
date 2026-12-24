@@ -9,7 +9,8 @@ const RELEASE = job('release', ['brick', 'path'])
 
 test('the owner publishes a release, and the changelog lists it first', async ({ page }) => {
   const stamp = Date.now()
-  // A version newer than every sample release; its anchor is the one releaseAnchor() makes (9.9.123 -> v9-9-123).
+  // A version newer than every sample release. A release made in the Studio is named after its version (9.9.123 ->
+  // 9-9-123), and the page anchors a release by its entry's name.
   const version = `9.9.${stamp % 100_000}`
   const text = `Gate seven release ${stamp}: monitors retry twice before they alert.`
   await page.goto(`/s/${studio.site}/all/${RELEASE.brick}/new`, { waitUntil: 'networkidle' })
@@ -22,13 +23,13 @@ test('the owner publishes a release, and the changelog lists it first', async ({
   await page.getByRole('button', { name: 'Entwurf speichern', exact: true }).click()
   await page.getByRole('button', { name: 'Veröffentlichen …', exact: true }).click()
   await page.getByRole('button', { name: 'Jetzt veröffentlichen', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Zurückziehen', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Offline nehmen', exact: true })).toBeVisible()
 
   // Wrong behaviour caught: a release that stays a draft, is listed below older ones, or has no anchor of its own.
   await expect(async () => {
     await page.goto(`${studio.siteUrl}${RELEASE.path}`)
     const first = page.locator('section.docs-release').first()
-    await expect(first).toHaveAttribute('id', `v${version.replaceAll('.', '-')}`, { timeout: 2_000 })
+    await expect(first).toHaveAttribute('id', version.replaceAll('.', '-'), { timeout: 2_000 })
     await expect(first).toContainText(text, { timeout: 2_000 })
   }).toPass({ timeout: 60_000 })
 })

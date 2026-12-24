@@ -4,6 +4,7 @@
 import { ConvexError } from 'convex/values'
 import { ConvexCallError, normalizeConvexError } from '@lupinum/better-convex-nuxt/errors'
 import { describe, expect, test, vi } from 'vitest'
+import { todayIn } from '@lupinum/ginko/internal'
 
 const mocks = vi.hoisted(() => ({ results: new Map<string, unknown>(), toasts: [] as { text: string; action?: unknown }[], actionError: undefined as unknown }))
 vi.mock('#imports', async () => {
@@ -34,22 +35,91 @@ provideLastingOps()
 
 const ops = useOps({ value: 'demo' } as never)
 const proposal = { proposal: 'p1', status: 'open' }
-const sent = 'Sent for approval. The owner decides.'
+const sent = 'Sent. It waits for a yes from the owner.'
 
 // [path, mutation it calls, a normal result, the call, toasts of a normal result]
 const paths: [string, string, unknown, () => Promise<unknown>, number][] = [
   ['saveEntry', 'entries.save', { entry: 'e', rev: 2, change: 'c1' }, () => ops.saveEntry({ entry: 'e', baseRev: 1, fields: {}, op: 'o', main: 'de' }), 1],
   ['createEntry', 'entries.create', { entry: 'e', state: 'live' }, () => ops.createEntry({ brick: 'b', data: {}, op: 'o', main: 'de' }), 1],
   ['removeEntry', 'entries.remove', { entry: 'e', lifeRev: 2 }, () => ops.removeEntry('e', 1), 1],
-  ['restoreEntry', 'entries.restore', { entry: 'e', lifeRev: 3 }, () => ops.restoreEntry('e', 2), 1],
+  ['restoreEntry', 'entries.restore', { entry: 'e', lifeRev: 3, state: 'online' }, () => ops.restoreEntry('e', 2), 1],
   ['publishEntry', 'entries.publish', { entry: 'e', lifeRev: 2 }, () => ops.publishEntry('e', 1, { timeZone: 'Europe/Vienna', main: 'de' }), 1],
   ['unpublishEntry', 'entries.unpublish', { entry: 'e', lifeRev: 2, contentRev: 4 }, () => ops.unpublishEntry('e', 1, { timeZone: 'Europe/Vienna', wasLive: true, main: 'de' }), 1],
   ['undoChange', 'entries.undo', { change: 'c2' }, () => ops.undoChange('c1'), 1],
   ['revertEntry', 'entries.revert', { entry: 'e', change: 'c3' }, () => ops.revertEntry('e', 'c1'), 1],
 ]
 
+// Slice 4, A5. Wrong behaviour caught: the person changed a planned draft, its plan now waits for a yes, and the message
+// still says only "Draft saved", so they think it goes online at its time.
+test('a saved draft whose plan waits for a yes again says so, with the plan\'s time', async () => {
+  mocks.toasts.length = 0
+  mocks.results.set('entries.save', { entry: 'e', rev: 3, change: 'c1', planWaits: Date.UTC(2026, 11, 6, 10) })
+  await ops.saveEntry({ entry: 'e', baseRev: 2, fields: { price: { amount: 950 } }, op: 'o', main: 'de', draft: true, timeZone: 'Europe/Vienna' })
+  expect(mocks.toasts.map((m) => m.text)).toEqual(['Saved. Because you changed the draft, the plan for 6 Dec, 11:00 waits for a yes again.'])
+})
+
+// Wrong behaviour caught (E5): a change for a later day sent for review said only "Sent for approval", so the person
+// could not tell that it is planned for a day and not meant to go online at once.
+test('a change for a later day sent for review names its day', async () => {
+  mocks.toasts.length = 0
+  mocks.results.set('entries.save', proposal)
+  await ops.saveEntry({ entry: 'e', baseRev: 1, fields: { price: { amount: 2290 } }, op: 'o', main: 'de', from: '2026-12-05' })
+  expect(mocks.toasts.map((m) => m.text)).toEqual(['Sent for review. Planned from Saturday 5 December.'])
+})
+
+// Wrong behaviour caught (E6): a save with a day said "Saved. Online from …" when the server wrote nothing, or when the
+// save emptied that day's change, so the person believed a change was planned.
+test.each([
+  ['a change waits for that day', { entry: 'e', rev: 2, change: 'c1', dated: 'd1', from: '2026-12-05' }, ['Saved. On the website from Saturday 5 December.'], undefined],
+  ['the save emptied that day', { entry: 'e', rev: 2, change: 'c1', dated: null, from: '2026-12-05' }, ['Taken back.'], undefined],
+  ['nothing was written', { entry: 'e', rev: 2, contentRev: 3, warnings: [] }, [], true],
+] as const)('a save with a day: %s', async (_case, answer, toasts, unchanged) => {
+  mocks.toasts.length = 0
+  mocks.results.set('entries.save', answer)
+  const result = await ops.saveEntry({ entry: 'e', baseRev: 1, fields: { price: { amount: 2290 } }, op: 'o', main: 'de', from: '2026-12-05' })
+  expect([mocks.toasts.map((m) => m.text), 'unchanged' in result ? result.unchanged : undefined]).toEqual([toasts, unchanged])
+})
+
+// Round L13. Wrong behaviour caught: a change for one day said "from Saturday 5 December to Saturday 5 December", and
+// one for today did not say it is on the website today.
+test.each([
+  ['saved, today', { entry: 'e', rev: 2, change: 'c1', dated: 'd1' }, 'today', 'Saved. On the website today.'],
+  ['saved, another day', { entry: 'e', rev: 2, change: 'c1', dated: 'd1' }, '2026-12-05', 'Saved. On the website on Saturday 5 December.'],
+  ['sent for review, today', proposal, 'today', 'Sent for review. Planned for today.'],
+  ['sent for review, another day', proposal, '2026-12-05', 'Sent for review. Planned for Saturday 5 December.'],
+] as const)('a change for one day: %s', async (_case, answer, day, toast) => {
+  mocks.toasts.length = 0
+  mocks.results.set('entries.save', answer)
+  const from = day === 'today' ? todayIn('Europe/Vienna') : day
+  await ops.saveEntry({ entry: 'e', baseRev: 1, fields: { price: { amount: 990 } }, op: 'o', main: 'de', from, until: from, timeZone: 'Europe/Vienna' })
+  expect(mocks.toasts.map((m) => m.text)).toEqual([toast])
+})
+
+// Slice 4, rows "save, yearly on" (days ahead, today inside, both days in the past), on 8 October 2027. Wrong behaviour
+// caught: a season's toast names a year or reads like a one-off change; one whose days have passed this year does not say
+// from when (or names this year's day); one that holds now does not say so.
+test.each([
+  // Round N8: the next time starts in another calendar year than today, so `first` carries its year.
+  ['days ahead', { entry: 'e', rev: 2, change: 'c1', dated: 'd1' }, ['2028-06-01', '2028-08-31'], 'Saved. On the website every year from 1 Jun to 31 Aug, starting Thursday, 1 June 2028.'],
+  ['both days in the past', { entry: 'e', rev: 2, change: 'c1', dated: 'd1' }, ['2027-06-01', '2027-08-31'], 'Saved. On the website every year from 1 Jun to 31 Aug, starting Thursday, 1 June 2028.'],
+  ['one day, later this year', { entry: 'e', rev: 2, change: 'c1', dated: 'd1' }, ['2027-12-24', '2027-12-24'], 'Saved. On the website every year on 24 Dec, starting Friday 24 December.'],
+  ['today inside the days', { entry: 'e', rev: 2, change: 'c1', dated: 'd1' }, ['2026-10-01', '2026-10-31'], 'Saved. On the website every year from 1 Oct to 31 Oct, starting today.'],
+  ['sent for review', proposal, ['2028-06-01', '2028-08-31'], 'Sent for review. Planned every year from 1 Jun to 31 Aug.'],
+] as const)('a change that comes back every year: %s', async (_case, answer, [from, until], toast) => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(Date.parse('2027-10-08T10:00:00Z'))
+  try {
+    mocks.toasts.length = 0
+    mocks.results.set('entries.save', answer)
+    await ops.saveEntry({ entry: 'e', baseRev: 1, fields: { price: { amount: 990 } }, op: 'o', main: 'de', from, until, yearly: true, timeZone: 'Europe/Vienna' })
+    expect(mocks.toasts.map((m) => m.text)).toEqual([toast])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 describe('writes that become proposals', () => {
-  test.each(paths)('%s: proposal says "Sent for approval", no Undo, no throw', async (_name, mutation, _normal, run) => {
+  test.each(paths)('%s: request says "Sent. It waits for a yes", no Undo, no throw', async (_name, mutation, _normal, run) => {
     mocks.toasts.length = 0
     mocks.results.set(mutation, proposal)
     await expect(run()).resolves.not.toThrow()
@@ -83,17 +153,19 @@ test.each([
 })
 
 describe('when it shows on the website', () => {
-  // Wrong behaviour caught: a week planned for next week or a price planned for November was saved with "On the website
-  // in about a minute", so the owner took it for live now; an approval of one said the same.
+  // Wrong behaviour caught: a price planned for November was saved with "On the website in about a minute", so the owner
+  // took it for live now; an approval of one said the same.
   test.each([
-    ['a save', 'entries.save', { entry: 'e', rev: 2, change: 'c1', liveFrom: '2026-10-17' }, () => ops.saveEntry({ entry: 'e', baseRev: 1, fields: {}, op: 'o' }), 'Saved. On the website from Saturday 17 October.'],
-    ['a new planned week', 'entries.create', { entry: 'e', state: 'live', liveFrom: '2026-10-17' }, () => ops.createEntry({ brick: 'b', data: {}, op: 'o' }), 'Created. On the website from Saturday 17 October.'],
+    // D131: a change for a later day says its day and offers no Rückgängig (it is cancelled in the editor's notice).
+    ['a save for a later day', 'entries.save', { entry: 'e', rev: 2, change: 'c1', dated: 'd1', from: '2026-10-17' }, () => ops.saveEntry({ entry: 'e', baseRev: 1, fields: {}, op: 'o', from: '2026-10-17' }), 'Saved. On the website from Saturday 17 October.'],
+    ['changes published for a later day', 'entries.publish', { entry: 'e', state: 'live', from: '2026-10-17' }, () => ops.publishChanges('e', 1, 2, { from: '2026-10-17', main: 'de' }), 'Changes from Saturday 17 October.'],
     ['a save that shows now', 'entries.save', { entry: 'e', rev: 2, change: 'c1' }, () => ops.saveEntry({ entry: 'e', baseRev: 1, fields: {}, op: 'o' }), 'Saved. On the website in about a minute.'],
   ])('%s', async (_name, mutation, result, run, text) => {
     mocks.toasts.length = 0
     mocks.results.set(mutation, result)
     await run()
     expect(mocks.toasts.map((t) => t.text)).toEqual([text])
+    if (_name.includes('later day')) expect(mocks.toasts[0]!.action).toBeUndefined()
   })
 })
 
@@ -103,7 +175,7 @@ describe('failed calls', () => {
   // work" and logs an error; or a server refusal loses its code, text or field errors on the way to the form.
   test.each([
     ['server INVALID', normalizeConvexError(new ConvexError({ code: 'INVALID', key: 'errors.pleaseCheckMarkedFields', message: 'Bitte prüfe die markierten Felder.', details: { errors } }), { functionName: 'entries:save' }),
-      { code: 'INVALID', message: 'Please check the marked fields.', details: { errors } }],
+      { code: 'INVALID', message: 'Please check the marked fields.', key: 'errors.pleaseCheckMarkedFields', details: { errors } }],
     ['CANCELLED', new ConvexCallError({ kind: 'unknown', code: 'CANCELLED', message: 'Convex mutation cancelled: its owning scope was disposed.', functionName: 'entries:save', outcome: 'not-sent' }),
       { code: 'CANCELLED', message: '' }],
     ['IDENTITY_CHANGED', new ConvexCallError({ kind: 'authentication', code: 'IDENTITY_CHANGED', message: 'The signed-in user changed.', functionName: 'entries:save', outcome: 'unknown' }),
@@ -174,4 +246,41 @@ test.each([
   mocks.results.set('entries.create', result)
   await ops.createEntry({ brick: 'b', data: {}, op: 'o', main: 'de', timeZone: 'Europe/Vienna', label: 'Saved.', ...options })
   expect(mocks.toasts.map((t) => t.text)).toEqual([text])
+})
+
+// Slice 4, A2b. Wrong behaviour caught: an add that waits for a yes comes back without its draft, so the form forgets the
+// entry it made and a second Speichern adds another one instead of correcting the draft.
+test('an add sent for review hands back its draft with the request', async () => {
+  mocks.toasts.length = 0
+  mocks.results.set('entries.create', { entry: 'e', rev: 1, state: 'draft', ...proposal })
+  expect(await ops.createEntry({ brick: 'b', data: {}, op: 'o', main: 'de', publish: {} })).toEqual({ proposal: 'p1', entry: 'e', rev: 1 })
+  expect(mocks.toasts.map((m) => m.text)).toEqual(['Sent. It waits for a yes from the owner.'])
+})
+
+// Round Q-19. Wrong behaviour caught: a closure that was in effect, taken back or ended on Today, says "Planned change
+// cancelled.", so the owner wonders whether the website changed; the pick sheet, which shows its own result, gets a
+// toast under its modal dialog.
+test.each([
+  ['a today-only change that holds, taken back', 'taken', ['Taken back.']],
+  ['a longer change that holds, ended now', 'ended', ['Ended.']],
+  ['a change that waits', undefined, ['Taken back.']],
+  ['the pick sheet says it itself', null, []],
+] as const)('the cancel of %s says so', async (_name, said, toasts) => {
+  mocks.toasts.length = 0
+  mocks.results.set('datedChanges.cancel', null)
+  await ops.cancelChange('c1', 'hours.closedToday', said)
+  expect(mocks.toasts.map((t) => t.text)).toEqual(toasts)
+})
+
+// Slice 7, item 40. Wrong behaviour caught: after a restore the toast said only "Restored. On the website in about a
+// minute", also for an entry that came back as a draft, so the person believed it was online.
+test.each([
+  ['a draft', { state: 'draft' }, 'Restored as a draft.'],
+  ['online', { state: 'online' }, 'Restored and online.'],
+  ['ended', { state: 'ended' }, 'Restored. The website does not show it: its time is over.'],
+] as const)('a restore says what the entry came back as: %s', async (_case, answer, text) => {
+  mocks.toasts.length = 0
+  mocks.results.set('entries.restore', { entry: 'e', contentRev: 3, lifeRev: 3, ...answer })
+  await ops.restoreEntry('e', 2)
+  expect(mocks.toasts.map((m) => m.text)).toEqual([text])
 })

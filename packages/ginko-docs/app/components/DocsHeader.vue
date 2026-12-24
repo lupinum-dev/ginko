@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { clickedTabPage } from '../lib/docsNav'
 // The standalone header: brand, the site's sections (Docs, Blog, Changelog and the site's own links), search,
 // language, light/dark and social links. On phones the menu button opens one full-screen menu: the
 // languages as links at its top, the docs navigation (on docs pages), the site links and social links, and the
@@ -6,24 +7,32 @@
 const { t, localePath } = useI18n()
 const cfg = useAppConfig().docs ?? {}
 const title = cfg.title ?? useGinkoSite().name
-const { text, href } = useDocsSite()
-const docs = useDocs()
+// One link per docs collection, in the order of the site file (one collection: the layer's word "Docs", as before).
+const [{ text, href }, ...collections] = await Promise.all([useDocsSite(), ...useDocsCollections().map((c) => useDocs(c.key))])
 const blog = useDocsBlog()
 const route = useRoute()
 
 const within = (base: string | undefined) => !!base && (route.path === base || route.path.startsWith(`${base}/`))
 const links = computed(() => [
-  ...(docs.first.value ? [{ key: 'docs', label: t('docs.docs'), to: docs.first.value, active: within(docs.base.value) }] : []),
+  ...collections.flatMap((docs) => (docs.first.value ? [{ key: docs.key, label: docs.label.value, to: docs.first.value, active: within(docs.base.value) }] : [])),
   ...(blog.hasPosts ? [{ key: 'blog', label: t('docs.blog'), to: blog.blogPath.value, active: within(blog.blogPath.value) }] : []),
   ...(blog.hasChangelog ? [{ key: 'changelog', label: t('docs.changelog'), to: blog.changelogPath.value, active: within(blog.changelogPath.value) }] : []),
   ...(cfg.nav ?? []).map((l) => ({ key: l.id, label: text(`docs.nav.${l.id}`), to: href(l.href), active: within(href(l.href)) })),
 ])
 
-// The phone menu. Where the docs navigation shows: on the docs pages only (not the blog or the start page).
+// The phone menu. Where the docs navigation shows: on the docs pages only (not the blog or the start page); it is the
+// navigation of the current page's collection (DocsSidebar).
 const menu = ref(false)
-const inDocs = computed(() => within(docs.base.value))
+const inDocs = computed(() => collections.some((docs) => within(docs.base.value)))
 const button = useTemplateRef<HTMLButtonElement>('button')
 const panel = useTemplateRef<HTMLElement>('panel')
+
+// The page a section tab of the menu's docs navigation leads to: the menu stays open on that page. Every click in
+// the menu sets it or clears it.
+let tabPage: string | undefined
+function onClick(event: MouseEvent) {
+  tabPage = clickedTabPage(event)
+}
 
 function close(refocus = false) {
   if (!menu.value) return
@@ -46,11 +55,17 @@ watch(menu, async (open) => {
     await nextTick()
     panel.value?.focus()
   } else {
+    tabPage = undefined
     document.removeEventListener('keydown', onKey)
     wide?.removeEventListener('change', onWide)
   }
 })
-watch(() => route.fullPath, () => close())
+watch(() => route.fullPath, async () => {
+  if (route.path !== tabPage) return close()
+  // The keyboard stays on the tabs (the list of tabs, where the chosen link stood, closes on a page change).
+  await nextTick()
+  panel.value?.querySelector<HTMLElement>('.docs-tabs [aria-current], .docs-tabs-menu > button')?.focus()
+})
 onBeforeUnmount(() => {
   document.documentElement.style.overflow = ''
   document.removeEventListener('keydown', onKey)
@@ -93,7 +108,10 @@ onBeforeUnmount(() => {
     </div>
     <!-- Teleported: the header's backdrop blur would otherwise make it the containing block of the fixed menu. -->
     <Teleport to="body">
-      <div v-if="menu" id="docs-menu" ref="panel" class="docs-menu" role="dialog" tabindex="-1" :aria-label="t('docs.siteMenu')">
+      <div
+        v-if="menu" id="docs-menu" ref="panel" class="docs-menu" role="dialog" tabindex="-1" :aria-label="t('docs.siteMenu')"
+        @click="onClick"
+      >
         <DocsLanguage list />
         <div v-if="inDocs" class="docs-menu-scroll">
           <DocsSidebar />

@@ -4,8 +4,7 @@
 <script setup lang="ts">
 import { safeHref, type ImageValue } from '@lupinum/ginko'
 
-const langOf = useGinkoLang()
-const props = defineProps<{ images: readonly { _id: string; image: ImageValue }[]; strip?: boolean; fallback?: readonly string[] }>()
+const props = defineProps<{ images: readonly { _id: string; image: ImageValue }[]; strip?: boolean; lang?: Partial<Record<string, string>> }>()
 // How wide a photo shows: the strip has 2 columns, 4 from 900px; the masonry 1 column, 2 from 30rem (at most half of the 72rem page).
 const sizes = computed(() => (props.strip ? '(min-width: 900px) 25vw, 50vw' : '(min-width: 30rem) min(50vw, 36rem), 100vw'))
 /** Only photos with an http(s) address: content never brings another scheme into the page. */
@@ -16,7 +15,7 @@ const shown = computed(() => props.images.filter((row) => safeHref(row.image?.ur
 <template>
   <ul :class="['photos', { strip }]">
     <li v-for="(row, i) in shown" :key="row._id">
-      <GinkoImage :image="row.image" :sizes="sizes" :eager="!strip && i < 2" :lang="langOf({ fallback }, `images.${row._id}.image.alt`)" />
+      <GinkoImage :image="row.image" :sizes="sizes" :eager="!strip && i < 2" :lang="lang?.[`images.${row._id}.image.alt`]" />
     </li>
   </ul>
 </template>

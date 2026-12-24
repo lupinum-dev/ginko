@@ -7,14 +7,15 @@
     "@lupinum/ginko-content": "workspace:*",
     "@lupinum/ginko-docs": "workspace:*",
     "@lupinum/ginko-i18n": "workspace:*",
-    "nuxt": "4.6.4",
+    "nuxt": "4.7.1",
     "sharp": "^0.35.5",
-    "vue": "3.5.45"
+    "vue": "3.5.46"
   },
   "scripts": {
     "dev": "nuxt dev --port 3500",
-    "build": "pnpm --filter @lupinum/ginko-components registry && nuxt build",
-    "generate": "pnpm --filter @lupinum/ginko-components registry && nuxt generate",
+    "build": "pnpm --filter @lupinum/ginko-components registry && pnpm changelog && nuxt build",
+    "generate": "pnpm --filter @lupinum/ginko-components registry && pnpm changelog && nuxt generate",
+    "changelog": "node --experimental-strip-types scripts/changelog.ts",
     "typecheck": "nuxt typecheck",
     "postinstall": "nuxt prepare"
   },

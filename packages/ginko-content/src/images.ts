@@ -33,7 +33,7 @@ export interface ImageCx {
   imageProps: Record<string, readonly string[]>
   /** Component tag → its image props that get the pixel size: the component declares both size props (`imageSizeProps`). */
   sized: Record<string, readonly string[]>
-  fail: (message: string) => void
+  fail: (code: string, message: string) => void
 }
 
 /** The first `bytes` bytes of a file: enough for an image header, without reading a large PDF whole. */
@@ -89,21 +89,28 @@ function rewriteImage(props: Record<string, Json>, cx: ImageCx, prop: string, mo
   if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(src)) return
   const clean = src.split(/[?#]/)[0]!
   if (src.startsWith('/')) {
+    // A content image Ginko already serves (its hash URL): not a file of public/.
+    if (src.startsWith(IMAGE_URL_PREFIX)) return
     const root = resolve(cx.publicDir)
-    const abs = resolve(root, clean.replace(/^\/+/, ''))
-    const info = abs.startsWith(root + sep) && isFile(abs) ? imageInfo(head(abs, 64 * 1024)) : undefined
+    let path: string
+    try { path = decodeURI(clean) } catch { return cx.fail('content.imagePathInvalid', `Image “${src}” is not a valid path: write % as %25.`) }
+    const abs = resolve(root, path.replace(/^\/+/, ''))
+    // Any other address is a file of public/ (Nuxt serves it at /), as for links (`links.pathUnknown`): a missing one
+    // would show a broken image.
+    if (!abs.startsWith(root + sep) || !isFile(abs)) return cx.fail('content.imageMissing', `Image “${src}” is missing (looked for public${path}).`)
+    const info = imageInfo(head(abs, 64 * 1024))
     if (info) setSize(props, prop, info, mode)
     return
   }
   const root = resolve(cx.contentDir)
   let path: string
-  try { path = decodeURI(clean) } catch { return cx.fail(`Image “${src}” is not a valid path: write % as %25.`) }
+  try { path = decodeURI(clean) } catch { return cx.fail('content.imagePathInvalid', `Image “${src}” is not a valid path: write % as %25.`) }
   const abs = resolve(root, dirname(cx.file), path)
-  if (!abs.startsWith(root + sep)) return cx.fail(`Image “${src}” is outside content/.`)
-  if (!isFile(abs)) return cx.fail(`Image “${src}” is missing (looked for ${join('content', abs.slice(root.length + 1))}).`)
+  if (!abs.startsWith(root + sep)) return cx.fail('content.imageOutsideContent', `Image “${src}” is outside content/.`)
+  if (!isFile(abs)) return cx.fail('content.imageMissing', `Image “${src}” is missing (looked for ${join('content', abs.slice(root.length + 1))}).`)
   const bytes = readFileSync(abs)
   const info = imageInfo(bytes)
-  if (!info) return cx.fail(`Image “${src}” is not a known image format.`)
+  if (!info) return cx.fail('content.imageFormatUnknown', `Image “${src}” is not a known image format.`)
   const hash = hashOf(bytes)
   const url = `${IMAGE_URL_PREFIX}${hash}${extname(abs).toLowerCase()}`
   cx.images.set(url, abs)

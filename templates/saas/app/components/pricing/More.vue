@@ -3,7 +3,7 @@ import { ArrowRight } from '@lucide/vue'
 
 // Shown by the pricing feature below the plans: the first three questions of content/faq/ (billing, cancellation and
 // data export come first there) and a link to all questions. The FAQ page carries the FAQPage data for search engines.
-const questions = useGinko('faq')
+const questions = await useGinko('faq')
 const path = useGinkoPath()
 const { t } = useI18n()
 const items = computed(() => questions.value.items.slice(0, 3).map((item) => ({ id: item.id, question: item.data.question, answer: item.data.answer })))

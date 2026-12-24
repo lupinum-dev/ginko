@@ -13,7 +13,7 @@ const path = useGinkoPath()
 <template>
   <div class="flex flex-col gap-6">
     <ul class="flex flex-col border-b">
-      <li v-for="release in items" :key="release.id" class="group relative flex flex-col gap-1 border-t py-6 sm:flex-row sm:gap-8">
+      <li v-for="release in items" :key="release.id" v-ginko="release" class="group relative flex flex-col gap-1 border-t py-6 sm:flex-row sm:gap-8">
         <p class="shrink-0 text-small text-muted-foreground tabular-nums sm:w-40 sm:pt-0.5">
           <time :datetime="release.date">{{ format.date(release.date) }}</time>
         </p>

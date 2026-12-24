@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { personJsonLd } from '@lupinum/ginko/basics'
+import { personJsonLd } from '@lupinum/ginko/patterns'
 import { ArrowLeft } from '@lucide/vue'
 
 // One speaker: photo or initials, name, role, short bio, and their sessions with day, time and room, read from the
 // programme (useSessions), so a moved session is right here too. Person JSON-LD. An unknown speaker is a 404.
 const route = useRoute()
-const person = useGinkoEntry('people', () => route.params.slug)
-const rows = useSessions()
+const person = await useGinkoEntry('people', () => route.params.slug)
+const rows = await useSessions()
 const { t } = useI18n('sessions')
 const { url } = useGinkoSite()
 const path = useGinkoPath()
 const talks = computed(() => rows.value.filter((row) => row.speakers.some((speaker) => speaker.id === person.value.id)))
 const absolute = (p: string) => new URL(p, url).href
-usePageSeo(() => ({
+await usePageSeo(() => ({
   title: person.value.data.name,
-  description: person.value.data.role ?? person.value.data.bio ?? undefined,
-  image: person.value.data.photo ?? undefined,
+  description: person.value.data.role ?? person.value.data.bio,
+  image: person.value.data.photo,
   jsonLd: [personJsonLd({
     name: person.value.data.name,
     role: person.value.data.role,
@@ -27,7 +27,7 @@ usePageSeo(() => ({
 </script>
 
 <template>
-  <article>
+  <article v-ginko="person">
     <div class="mx-auto max-w-page px-gutter pt-8 md:pt-12">
       <NuxtLink :to="path('speakers')" class="-ms-1 inline-flex min-h-11 items-center gap-2 px-1 text-small font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
         <ArrowLeft class="size-4 rtl:-scale-x-100" aria-hidden="true" />

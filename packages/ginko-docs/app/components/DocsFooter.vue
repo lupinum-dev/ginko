@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Site links (texts: docs.footer.<id>) and the "Built with Ginko" line. Renders nothing when both are off.
 const { t } = useI18n()
-const { text, href } = useDocsSite()
+const { text, href } = await useDocsSite()
 const footer = useAppConfig().docs?.footer
 const links = footer?.links ?? []
 const attribution = footer?.attribution ?? true

@@ -3,14 +3,14 @@
 // the range of dates, as on the cards) and the place. Events leave the site after their last day, so the first one is
 // the next. Renders nothing when no date is planned. Shown in the home hero and at the top of the Get involved page;
 // the title links to the event's page. The time sits in <bdi> so a range keeps its order in Arabic.
-const events = useGinko('events')
+const events = await useGinko('events')
 const { t } = useI18n()
 const { dates, times } = useEventText()
 const next = computed(() => events.value.items[0])
 </script>
 
 <template>
-  <div v-if="next" class="flex flex-col gap-1">
+  <div v-if="next" v-ginko="next" class="flex flex-col gap-1">
     <p class="text-small font-medium text-muted-foreground">{{ t('event.next') }}</p>
     <p class="font-semibold">
       <NuxtLink v-if="next.url" :to="next.url" class="underline underline-offset-4 hover:decoration-2">{{ next.data.title }}</NuxtLink>

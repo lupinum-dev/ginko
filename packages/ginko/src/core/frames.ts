@@ -1,6 +1,7 @@
 // Frames of an image field (`f.image(…, { aspect })`): the shapes the site crops a photo to. The Studio previews the
 // photo in each, `<GinkoImage>` crops to one; both read this module, so the preview and the site cannot drift apart.
 import type { AspectRatio, ImageField } from './types.ts'
+import { mp, type ModelProblem } from './model-problems.ts'
 
 export interface ImageFrame {
   /** The frame's name in `aspect: { card: '3:2' }`; undefined for a single ratio (`aspect: '3:2'`). */
@@ -44,16 +45,16 @@ export function imageFrames(aspect: ImageField['aspect'] | undefined): ImageFram
  * What `checkSchema` says about an `aspect` option at `path`; empty when it is valid. `reserved`: names no key may
  * take (`constructor`, …), as for pages, bricks and fields.
  */
-export function aspectProblems(path: string, aspect: unknown, reserved: ReadonlySet<string> = new Set()): string[] {
+export function aspectProblems(path: string, aspect: unknown, reserved: ReadonlySet<string> = new Set()): ModelProblem[] {
   const ratioProblem = (at: string, value: unknown) => aspectRatio(value) === undefined
-    ? [`${at}: “${String(value)}” is no frame; write width:height, such as '3:2' or '1.91:1' (between 1:10 and 10:1).`]
+    ? [mp('invalidValue', `${at}: “${String(value)}” is no frame; write width:height, such as '3:2' or '1.91:1' (between 1:10 and 10:1).`)]
     : []
   if (typeof aspect === 'string') return ratioProblem(`${path}.aspect`, aspect)
-  if (typeof aspect !== 'object' || aspect === null || Array.isArray(aspect)) return [`${path}.aspect: write one ratio, such as '3:2', or named frames, such as { card: '3:2', header: '21:9' }.`]
+  if (typeof aspect !== 'object' || aspect === null || Array.isArray(aspect)) return [mp('invalidShape', `${path}.aspect: write one ratio, such as '3:2', or named frames, such as { card: '3:2', header: '21:9' }.`)]
   const entries = Object.entries(aspect)
-  if (entries.length === 0 || entries.length > MAX_FRAMES) return [`${path}.aspect: 1 to ${MAX_FRAMES} frames.`]
+  if (entries.length === 0 || entries.length > MAX_FRAMES) return [mp('limit', `${path}.aspect: 1 to ${MAX_FRAMES} frames.`)]
   return entries.flatMap(([name, value]) => [
-    ...(!FRAME_NAME.test(name) || name === ORIGINAL_FRAME || reserved.has(name) ? [`${path}.aspect: “${name}” is no frame name; use letters and digits, starting with a lowercase letter (not “${ORIGINAL_FRAME}”).`] : []),
+    ...(!FRAME_NAME.test(name) || name === ORIGINAL_FRAME || reserved.has(name) ? [mp('invalidValue', `${path}.aspect: “${name}” is no frame name; use letters and digits, starting with a lowercase letter (not “${ORIGINAL_FRAME}”).`)] : []),
     ...ratioProblem(`${path}.aspect.${name}`, value),
   ])
 }

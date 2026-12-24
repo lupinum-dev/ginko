@@ -1,7 +1,7 @@
 // Opens a Ginko Markdown field in a headless TipTap editor and saves it back without touching untouched text.
 import type { Json } from '@lupinum/ginko'
 import type { ComponentRegistry, Described, MarkdownBlocks, MarkdownProfile } from '@lupinum/ginko/internal'
-import { isStableMarkdown, markdownBlocks, msg, parseMarkdown, serializeMarkdown } from '@lupinum/ginko/internal'
+import { footnoteSources, isStableMarkdown, markdownBlocks, msg, parseFootnoteNotes, parseMarkdown, serializeMarkdown } from '@lupinum/ginko/internal'
 import { Editor, getSchema, type AnyExtension } from '@tiptap/core'
 import { Node as PmNode } from '@tiptap/pm/model'
 import { fromEditorDoc, toEditorDoc, type GinkoDoc, type GinkoDocNode } from './convert.ts'
@@ -97,17 +97,19 @@ export async function createGinkoEditor(options: GinkoEditorOptions): Promise<Gi
   const nodes = original.nodes
   const sources = new Map<Json, string>()
   for (const block of original.blocks) if (block.nodes.length === 1) sources.set(block.nodes[0]!, block.source)
+  // The tree of an editor document: footnotes come back with their notes as text, parsed here as the parser does.
+  const treeOf = async (json: GinkoDocNode) => (await parseFootnoteNotes(fromEditorDoc(json), parseOptions)).nodes
   const extensions = (extend ?? ((list) => list))(ginkoExtensions({ profile, components, onImageFiles, onUrlPasted, fileImages }))
 
   // The document must fit the schema and come back as the same tree; otherwise saving would change the text.
   let doc: GinkoDoc
   try {
-    doc = toEditorDoc(nodes, { components, sourceOf: (node) => sources.get(node) })
+    doc = toEditorDoc(nodes, { components, sourceOf: (node) => sources.get(node), footnotes: footnoteSources(parsed.body) })
     // An empty field is one empty paragraph in the editor (a document needs a block); markdown() maps it back to the empty text.
     if (nodes.length === 0) doc = { type: 'doc', content: [{ type: 'paragraph' }] }
     const checked = PmNode.fromJSON(getSchema(extensions), doc)
     checked.check()
-    if (nodes.length > 0 && !sameJson(fromEditorDoc(checked.toJSON()), nodes)) return toSource([msg('editor.source.lossy')])
+    if (nodes.length > 0 && !sameJson(await treeOf(checked.toJSON()), nodes)) return toSource([msg('editor.source.lossy')])
   } catch (error) {
     return toSource([msg('editor.source.failed', { reason: error instanceof Error ? error.message : String(error) })])
   }
@@ -129,7 +131,7 @@ export async function createGinkoEditor(options: GinkoEditorOptions): Promise<Gi
       // Empty paragraphs at the end are the typing room below the last block, not text.
       const content = [...(json.content ?? [])]
       while (content.length > 1 && content.at(-1)!.type === 'paragraph' && !content.at(-1)!.content?.length) content.pop()
-      return serializeMarkdown(fromEditorDoc({ ...json, content }), { original })
+      return serializeMarkdown(await treeOf({ ...json, content }), { original })
     },
     onChange,
     destroy() { listeners.clear(); editor.destroy() },

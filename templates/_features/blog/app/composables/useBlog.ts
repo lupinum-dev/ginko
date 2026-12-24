@@ -19,15 +19,14 @@ export interface BlogPost {
 const WORDS_PER_MINUTE = 200
 
 /**
- * The visible posts in the current language, newest first, with their authors (entries of `people`, by id). A draft
- * (`draft: true` in its file) and a post dated after the build day are never among them: they stay out of the build.
+ * The visible posts in the current language, newest first, with their authors (the entries of `people` the post's
+ * reference points to; an author who is not shown is left out). A draft (`$draft: true` in its file) and a post whose
+ * `$publishAt` is still to come are never among them: they stay out of the build. Awaited, like `useGinko`.
  */
-export function useBlogPosts() {
-  const posts = useGinko('posts')
-  const people = useGinko('people')
+export async function useBlogPosts() {
   const locale = useGinkoLocale()
+  const posts = await useGinko('posts')
   return computed<BlogPost[]>(() => {
-    const byId = new Map(people.value.items.map((person) => [person.id, person]))
     return posts.value.items.map((post) => {
       // The bundle carries the text's word count next to its reference, so a list needs no text to show the time.
       const words = wordsOf(post.data.body) ?? 0
@@ -41,10 +40,7 @@ export function useBlogPosts() {
         // A tag without letters or digits has no address (empty slug), so it is left out instead of breaking the route.
         tags: (post.data.tags ?? []).map((row) => row.tag).filter((tag) => tagSlug(tag)),
         minutes: words ? Math.max(1, Math.round(words / WORDS_PER_MINUTE)) : 0,
-        authors: (post.data.authors ?? []).flatMap((id) => {
-          const person = byId.get(id)
-          return person ? [{ id, name: person.data.name, role: person.data.role, to: person.urls?.[locale.value] }] : []
-        }),
+        authors: (post.data.authors ?? []).map((person) => ({ id: person.id, name: person.data.name, role: person.data.role, to: person.urls?.[locale.value] })),
       }
     })
   })
@@ -67,9 +63,9 @@ export function tagLabel(tag: string) {
 }
 
 /**
- * The address of a tag's page (news/tags/[tag].vue) in the current language: `/news/tags/water`, or with the words
- * of `segments` in app/routes.ts `/de/aktuelles/themen/wasser`. The page has no `pages` key, so the address comes from
- * its route (ginko-i18n names the route of each language `<name>__<code>`).
+ * The address of a tag's page (news/tags/[tag].vue) in the current language: the news page's path, then `/tags/` and
+ * the tag (`/news/tags/water`, `/de/aktuelles/tags/wasser`). The page has no `pages` key, so the address comes from its
+ * route (ginko-i18n names the route of each language `<name>__<code>`), which works whatever the main language is.
  */
 export function useTagPath() {
   const router = useRouter()
@@ -77,10 +73,11 @@ export function useTagPath() {
   return (tag: string) => router.resolve({ name: `news-tags-tag__${locale.value}`, params: { tag: tagSlug(tag) } }).path
 }
 
-/** Every tag of the visible posts, most used first, with the number of posts and its page. */
-export function useBlogTags() {
-  const posts = useBlogPosts()
+/** Every tag of the visible posts, most used first, with the number of posts and its page. Awaited. */
+export async function useBlogTags() {
+  // The router first: after an `await`, a plain composable has no Nuxt context on the server.
   const tagPath = useTagPath()
+  const posts = await useBlogPosts()
   return computed(() => {
     const tags = new Map<string, { name: string, slug: string, to: string, count: number }>()
     for (const post of posts.value) {
@@ -93,10 +90,4 @@ export function useBlogTags() {
     }
     return [...tags.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, undefined, { numeric: true }))
   })
-}
-
-/** The path of the news feed of the current language: `<news page>/rss.xml`. */
-export function useFeedPath() {
-  const path = useGinkoPath()
-  return computed(() => `${path('news')}/rss.xml`)
 }

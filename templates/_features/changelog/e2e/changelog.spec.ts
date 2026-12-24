@@ -1,22 +1,14 @@
 // The changelog feature on the built template (gate 3): every release of content/changelog/ is on the changelog page,
 // newest first, each language has a feed with the same releases in the same order, and a "latest changes" section on
 // the home page starts with the newest release.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { expect, open, site, test } from '../../../../scripts/templates/e2e/helpers.ts'
 
-const dir = fileURLToPath(new URL(`../../../${site.name}/content/changelog/`, import.meta.url))
-const today = site.now.slice(0, 10)
-/** Main-language releases that are online, newest first: version and date as written. A draft or a release dated
- *  after the test day is not online (the changelog basic schedules by date). */
-const releases = existsSync(dir)
-  ? readdirSync(dir).filter((file) => /^[^.]+\.md$/.test(file)).map((file) => readFileSync(`${dir}${file}`, 'utf8'))
-    .filter((text) => !/^draft:\s*true\s*$/m.test(text))
-    .map((text) => ({ version: /^version:\s*['"]?([^'"\s]+)/m.exec(text)![1]!, date: /^date:\s*['"]?(\d{4}-\d{2}-\d{2})/m.exec(text)![1]! }))
-    .filter((release) => release.date <= today)
-    .sort((a, b) => b.date.localeCompare(a.date))
-  : []
-const anchor = (version: string) => `v${version.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
+/** The anchors of the online main-language releases of each template's samples, newest first: each release's entry
+ *  name (its file name, `v4-6-0.md` → `v4-6-0`), never a value made from its version. */
+const RELEASES: Partial<Record<string, string[]>> = {
+  saas: ['v4-6-0', 'v4-5-0', 'v4-4-1', 'v4-4-0', 'v4-3-0'],
+}
+const releases = RELEASES[site.name] ?? []
 
 /** The changelog page of the main language: the first link of the header that leads to a page with releases. */
 async function changelogPage(page: import('@playwright/test').Page) {
@@ -32,8 +24,9 @@ async function changelogPage(page: import('@playwright/test').Page) {
 test('the changelog lists every release, newest first, and each language has a feed with the same releases', async ({ page, request }) => {
   test.skip(!releases.length, 'no releases in the samples')
   const href = await changelogPage(page)
-  // Wrong behaviour caught: a release missing, or the list in file order instead of newest first.
-  expect(await page.locator('main [data-release]').evaluateAll((items) => items.map((item) => item.id)), 'releases on the page').toEqual(releases.map((r) => anchor(r.version)))
+  // Wrong behaviour caught: a release missing, the list in file order instead of newest first, or a release anchored by
+  // its version instead of its entry's name.
+  expect(await page.locator('main [data-release]').evaluateAll((items) => items.map((item) => item.id)), 'releases on the page').toEqual(releases)
   // A one-language site has no language links: it checks its own feed.
   const alts = await page.locator('header a[hreflang]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))
   for (const alt of alts.length ? alts : [href]) {
@@ -57,5 +50,5 @@ test('the home page shows the newest release first', async ({ page }) => {
   const links = page.locator(`main a[href^="${changelog}#"]`)
   test.skip(!(await links.count()), 'the home page has no latest changes')
   // Wrong behaviour caught: the oldest release (file order) shown as the latest change.
-  await expect(links.first()).toHaveAttribute('href', `${changelog}#${anchor(releases[0]!.version)}`)
+  await expect(links.first()).toHaveAttribute('href', `${changelog}#${releases[0]}`)
 })

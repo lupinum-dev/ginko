@@ -1,4 +1,4 @@
-// What the Studio adds to the headless extensions: the node view of components, Mod+K, and the slash menu.
+// What the Studio adds to the headless extensions: the node views of components and footnotes, Mod+K, and the slash menu.
 // Nothing here changes the schema (see `extend` in createGinkoEditor).
 import { factCopies, type ComponentRegistry, type FactCopy, type Msg } from '@lupinum/ginko/internal'
 import { docProblems, filterSlashItems, slashItemsAt, type DocProblem, type SlashItem } from '@lupinum/ginko-editor'
@@ -12,6 +12,7 @@ import { watch } from 'vue'
 import { isChip, type SettingsBus } from './context.ts'
 import type { EditorFacts, StudioFact } from '../../utils/facts'
 import ComponentView from './ComponentView.vue'
+import FootnoteView from './FootnoteView.vue'
 import InlineComponentView from './InlineComponentView.vue'
 
 /** The state of the open slash menu; `SlashMenu.vue` draws it, the Suggestion plugin below fills it. */
@@ -53,6 +54,7 @@ export function studioExtensions({ slashItems, slash, openLink, bus, problems, f
     const extensions = base.map((ext) => {
       if (ext.name === 'component') return componentExtension(ext as AnyExtension, slash, bus)
       if (ext.name === 'inlineComponent') return inlineComponentExtension(ext as AnyExtension, bus, facts)
+      if (ext.name === 'footnote') return (ext as TiptapNode).extend({ addNodeView() { return VueNodeViewRenderer(FootnoteView) } })
       return ext
     })
     // Every profile has links (the link mark comes with StarterKit, so it is not an extension of its own in `base`).

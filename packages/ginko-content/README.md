@@ -14,18 +14,19 @@ npm install @lupinum/ginko @lupinum/ginko-content
 `@lupinum/ginko` is a peer dependency. Images get WebP variants through `sharp`, an optional peer dependency: install it
 (`npm install sharp`, version 0.33 to 0.35) if your site has image files. `ginko check` runs without it.
 
-Give a brick `source: 'files'` and one `f.markdown` field:
+A brick that `studio.bricks` does not name reads its entries from files. Give it one `f.markdown` field:
 
 ```ts
-// ginko.config.ts
-docs: collection({
-  label: 'Docs',
-  source: 'files',
-  max: 500,
-  order: 'manual',
-  route: { en: '/docs/[slug]' },
-  fields: { title: f.text('Title'), slug: f.slug('Address', { from: 'title' }), body: f.markdown('Text') },
-}),
+// ginko.config.ts, in defineSite
+bricks: {
+  docs: collection({
+    label: 'Docs',
+    max: 500,
+    order: 'manual',
+    fields: { title: f.text('Title'), slug: f.slug('Address', { from: 'title' }), body: f.markdown('Text') },
+  }),
+},
+entries: { docs: '/docs/[slug]' },
 ```
 
 ```text

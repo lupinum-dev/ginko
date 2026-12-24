@@ -3,7 +3,7 @@ import { entryBytes } from '@lupinum/ginko/internal'
 import { describe, expect, it } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { errorOf, firstPage, opId, setup, upload } from './setup'
+import { errorOf, firstPage, opId, setRoles, setup, upload } from './setup'
 
 describe('entries.save', () => {
   it('writes a price, bumps rev, fieldRevs and contentRev, and logs one change', async () => {
@@ -81,10 +81,7 @@ describe('staff change the entries they created (SPEC 2.7)', () => {
   // can then not correct its date: the server refused every save of it. Others' events must stay theirs.
   it('the creator saves and undoes with the create task; entries of others, removing and a lost create right stay refused', async () => {
     const { t, as, site, entries } = await setup()
-    await t.run(async (ctx) => {
-      const cook = (await ctx.db.query('memberships').withIndex('by_site', (q) => q.eq('site', site)).collect()).find((m) => m.user === 'u-koch')!
-      await ctx.db.patch(cook._id, { grants: ['events.add'] })
-    })
+    await setRoles({ t, site }, { kitchen: ['events.add'] })
     const event = { title: { de: 'Weinabend' }, when: { from: '2026-10-25', to: '2026-10-25' }, description: { de: 'Mit Musik.' } }
     const made = (await as.cook.mutation(api.entries.create, { publish: {}, site: 'restaurant', opId: opId(), task: 'events.add', brick: 'events', data: event })) as { entry: Id<'entries'> }
     const theirs = (await as.owner.mutation(api.entries.create, { publish: {}, site: 'restaurant', opId: opId(), brick: 'events', data: event })) as { entry: Id<'entries'> }
@@ -110,11 +107,8 @@ describe('staff change the entries they created (SPEC 2.7)', () => {
       remove: (await errorOf(as.cook.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), task: 'events.add', entry: made.entry, lifeRev: 1 }))).code,
     }
     expect(refused).toEqual({ others: 'FORBIDDEN', seeded: 'FORBIDDEN', remove: 'FORBIDDEN' })
-    // Rights never outlive their grant: without the create task the own entry is read-only too.
-    await t.run(async (ctx) => {
-      const cook = (await ctx.db.query('memberships').withIndex('by_site', (q) => q.eq('site', site)).collect()).find((m) => m.user === 'u-koch')!
-      await ctx.db.patch(cook._id, { grants: ['events.remove'] })
-    })
+    // Rights never outlive their role's task: without the create task the own entry is read-only too.
+    await setRoles({ t, site }, { kitchen: ['events.remove'] })
     expect((await errorOf(save(made.entry, 3))).code).toBe('FORBIDDEN')
   })
 })
@@ -213,15 +207,30 @@ describe('save with a locale (F02, F03)', () => {
 
   it('null with a foreign locale removes only that language of a translatable field', async () => {
     const { t, as, entries } = await setup()
-    const entry = entries.lunch!
+    const entry = entries['week-2026-10-12']!
     await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry, baseRev: 1, locale: 'en', fields: { note }, sentence: 'x' })
     await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry, baseRev: 2, locale: 'en', fields: { note: null }, sentence: 'x' })
     expect((await t.run((ctx) => ctx.db.get(entry)))!.data.note).toEqual({ de: note.de })
   })
 
+  // Wrong behaviour caught: an English save of the lunch week sends every row whole, and the German dishes (or a
+  // German typed meanwhile) are overwritten with what the English form held.
+  it('a rows field saved in English takes only the English of each cell; the German stays', async () => {
+    const { t, as, entries } = await setup()
+    const entry = entries['week-2026-10-12']!
+    type Days = Record<string, { dish: Record<string, string> }>
+    const days = (await t.run((ctx) => ctx.db.get(entry)))!.data.days as Days
+    const sent = structuredClone(days)
+    sent.mo!.dish = { de: 'IGNORED', en: 'Pumpkin soup' }
+    sent.tu!.dish = { en: 'Boiled beef' }
+    await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry, baseRev: 1, locale: 'en', fields: { days: sent }, sentence: 'x' })
+    const stored = (await t.run((ctx) => ctx.db.get(entry)))!.data.days as Days
+    expect([stored.mo!.dish, stored.tu!.dish, stored.we]).toEqual([{ de: days.mo!.dish.de, en: 'Pumpkin soup' }, { de: days.tu!.dish.de, en: 'Boiled beef' }, days.we])
+  })
+
   it('null with the main locale (Aufheben) still removes the whole field', async () => {
     const { t, as, entries } = await setup()
-    const entry = entries.lunch!
+    const entry = entries['week-2026-10-12']!
     await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry, baseRev: 1, locale: 'en', fields: { note }, sentence: 'x' })
     await as.owner.mutation(api.entries.save, { publish: true, site: 'restaurant', opId: opId(), entry, baseRev: 2, locale: 'de', fields: { note: null }, sentence: 'x' })
     expect((await t.run((ctx) => ctx.db.get(entry)))!.data.note).toBeUndefined()

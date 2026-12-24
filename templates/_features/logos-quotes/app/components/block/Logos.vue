@@ -7,7 +7,7 @@ defineProps<{ items: GinkoItem<'logos'>[] }>()
 
 <template>
   <ul class="flex flex-wrap items-center gap-x-12 gap-y-8">
-    <li v-for="logo in items" :key="logo.id">
+    <li v-for="logo in items" :key="logo.id" v-ginko="logo">
       <component
         :is="logo.data.url ? 'a' : 'span'"
         :href="logo.data.url"

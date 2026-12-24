@@ -1,4 +1,5 @@
-<!-- The form inside the settings popover of a component block: one field per prop of the registry entry.
+<!-- The settings form of a component: one field per prop of the registry entry. A block shows it in a panel at the
+     window's edge (ComponentView), an inline component in a popover (InlineComponentView).
      A change that passes the core's check is handed out at once (`update`); one that does not shows its
      message under the field and is not applied. With `requiredFirst` (right after insert) the required props
      come first and the others wait behind "Weitere Einstellungen". -->
@@ -13,7 +14,15 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@studio/com
 import PropField from './PropField.vue'
 import { useStudioSite } from '../../utils/labels'
 
-const props = defineProps<{ tag: string; registry: ComponentRegistry; values: ComponentProps; requiredFirst?: boolean; titleId?: string }>()
+const props = defineProps<{
+  tag: string
+  registry: ComponentRegistry
+  values: ComponentProps
+  requiredFirst?: boolean
+  titleId?: string
+  /** Without the form's own heading (name and description of the block): the panel around it shows them. */
+  hideHeading?: boolean
+}>()
 const emit = defineEmits<{ update: [values: ComponentProps]; convert: [tag: string, values: ComponentProps]; remove: [] }>()
 
 const { shown: labelText } = useStudioSite()
@@ -66,7 +75,7 @@ function pick(key: string, field: PropFieldType, picked: { src: string; alt: str
 
 <template>
   <div class="grid gap-4">
-    <div class="grid gap-1">
+    <div v-if="!hideHeading" class="grid gap-1">
       <h2 :id="titleId" class="text-sm font-semibold">{{ def ? labelText(def.label) : tag }}</h2>
       <p v-if="def" class="text-xs text-muted-foreground">{{ labelText(def.describe) }}</p>
     </div>

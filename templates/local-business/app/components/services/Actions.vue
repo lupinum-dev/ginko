@@ -9,7 +9,7 @@ const path = useGinkoPath()
 
 <template>
   <div class="flex flex-col gap-5">
-    <p v-if="contact" class="text-muted-foreground">
+    <p v-if="contact" v-ginko="contactId" class="text-muted-foreground">
       {{ t('visit.treatedBy') }}
       <NuxtLink :to="`${path('team')}#${contactId?.split('/').pop()}`" class="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary">{{ contact }}</NuxtLink>
     </p>

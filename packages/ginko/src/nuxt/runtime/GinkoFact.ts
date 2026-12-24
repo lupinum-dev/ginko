@@ -2,6 +2,7 @@
 // address or phone number as a link. A site maps `fact` to its own component (GinkoMarkdown `components`) to change it.
 import { defineComponent, h } from 'vue'
 import schema from '#ginko/schema'
+import { telHref } from '../../index.ts'
 import { useGinkoFact } from './composables.ts'
 
 /** `mailto:`/`tel:` for text fields with `format: 'email'` or `'tel'`; other facts stay text. */
@@ -10,7 +11,7 @@ function hrefOf(name: string, text: string): string | undefined {
   const def = brick && field ? schema.bricks[brick]?.fields[field] : undefined
   if (def?.type !== 'text') return undefined
   if (def.format === 'email') return `mailto:${text}`
-  if (def.format === 'tel') return `tel:${text.replace(/[^\d+]/g, '')}`
+  if (def.format === 'tel') return telHref(text)
   return undefined
 }
 

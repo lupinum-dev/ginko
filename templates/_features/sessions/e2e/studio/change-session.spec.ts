@@ -2,7 +2,7 @@
 // a session in "change a session", moves it to another time and room, and the programme shows the new time and room.
 // Not synced into a template; run by `pnpm templates test <name> --platform`.
 import { expect, test } from '@playwright/test'
-import { job, studio } from '../../../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask } from '../../../../../scripts/templates/e2e/studio.ts'
 
 // The template's names for this job come from "session": { task, title, path } in templates/_studio/<template>/jobs.json:
 // the label of the sessions brick's change task, the title of a session that is still to come (main language) and
@@ -14,7 +14,7 @@ test.use({ viewport: { width: 390, height: 844 } })
 test('on a phone the organiser moves a session to another time and room, and the programme shows it', async ({ page }) => {
   const room = `Gate seven room ${Date.now()}`
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: SESSION.task, exact: true }).click()
+  await todayTask(page, SESSION.task).click()
   // The task first asks which session.
   await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${SESSION.title}`) }).click()
   const sheet = page.getByRole('dialog')

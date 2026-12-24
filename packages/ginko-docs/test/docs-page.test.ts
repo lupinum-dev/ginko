@@ -44,25 +44,28 @@ describe('page helpers', () => {
 
   it.each([['/en/docs/languages', '/en/docs/languages.md'], ['/docs/x/', '/docs/x.md'], ['/', '/index.md']])('markdown twin of %s', (path, md) => expect(docsMarkdownPath(path)).toBe(md))
 
-  // Wrong behaviour caught: a start-page link that loses its anchor, or points at a page that does not exist.
+  // Wrong behaviour caught: a start-page link that loses its anchor, or points at a page that does not exist; a link
+  // into the second documentation (`$handbook.…`) leads to the start page or to the first one's page of that name.
   it.each([
     ['$docs.webhooks', '/de/docs/webhooks'],
     ['$docs.webhooks#signatur', '/de/docs/webhooks#signatur'],
+    ['$handbook.webhooks', '/de/handbuch/webhooks'],
     ['$page.changelog', '/de/changelog'],
     ['$docs.missing', undefined],
     ['$blog.x', undefined],
     ['/docs/webhooks', undefined],
   ])('route link %s', (raw, path) => {
-    const find = { doc: (ref: string) => (ref === 'webhooks' ? '/de/docs/webhooks' : undefined), page: (key: string) => (key === 'changelog' ? '/de/changelog' : undefined) }
-    expect(docsRouteLink(raw, find)).toBe(path)
+    const pages: Record<string, string> = { 'docs/webhooks': '/de/docs/webhooks', 'handbook/webhooks': '/de/handbuch/webhooks' }
+    const find = { doc: (brick: string, ref: string) => pages[`${brick}/${ref}`], page: (key: string) => (key === 'changelog' ? '/de/changelog' : undefined) }
+    expect(docsRouteLink(raw, find, ['docs', 'handbook'])).toBe(path)
   })
 
   // Wrong behaviour caught: a German link to a page that only exists in English renders as the raw `$docs…` string.
   it('a route link to a page the language lacks leads to its main-language page', () => {
     const route = { en: '/docs/[slug]', de: '/de/docs/[slug]' }
-    const find = { doc: (ref: string) => (ref === 'webhooks' ? '/de/docs/webhooks' : undefined) ?? docsMainPath(route, 'en', ref), page: () => undefined }
-    expect(docsRouteLink('$docs.upgrading-to-v2#steps', find)).toBe('/docs/upgrading-to-v2#steps')
-    expect(docsRouteLink('$docs.webhooks', find)).toBe('/de/docs/webhooks')
+    const find = { doc: (_: string, ref: string) => (ref === 'webhooks' ? '/de/docs/webhooks' : undefined) ?? docsMainPath(route, 'en', ref), page: () => undefined }
+    expect(docsRouteLink('$docs.upgrading-to-v2#steps', find, ['docs'])).toBe('/docs/upgrading-to-v2#steps')
+    expect(docsRouteLink('$docs.webhooks', find, ['docs'])).toBe('/de/docs/webhooks')
   })
 
   it('ask links carry the encoded prompt', () => {

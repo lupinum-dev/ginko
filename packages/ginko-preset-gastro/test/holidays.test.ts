@@ -40,25 +40,25 @@ describe('singaporeHolidays', () => {
   })
 })
 
-const open = (day: string): DayHours => ({ day, closed: false, from1: '11:30', to1: '14:00' })
-const week = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'].map(open)
-const closedOnHolidays: HoursData = { week, exceptions: [], holidays: 'closed' }
+const open: DayHours = { closed: false, from1: '11:30', to1: '14:00' }
+const week = Object.fromEntries((['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'] as const).map((day) => [day, open]))
+const closedHolidays: HoursData = { week, exceptions: [], holidays: 'closed' }
 
 describe('hoursOn with a calendar', () => {
   it('SG closes on National Day when the setting is "closed"', () => {
-    expect(hoursOn({ hours: closedOnHolidays, calendar: 'SG' }, '2027-08-09')).toMatchObject({ closed: true, source: 'holiday', holiday: { en: 'National Day' } })
+    expect(hoursOn({ hours: { data: closedHolidays }, calendar: 'SG' }, '2027-08-09')).toMatchObject({ closed: true, source: 'holiday', holiday: { en: 'National Day' } })
   })
   it('SG does not close on the Austrian National Day', () => {
-    expect(hoursOn({ hours: closedOnHolidays, calendar: 'SG' }, '2026-10-26')).toMatchObject({ closed: false, source: 'week' })
+    expect(hoursOn({ hours: { data: closedHolidays }, calendar: 'SG' }, '2026-10-26')).toMatchObject({ closed: false, source: 'week' })
   })
   it('"none" never marks a holiday, not even 25 December', () => {
-    expect(hoursOn({ hours: closedOnHolidays, calendar: 'none' }, '2026-12-25')).toMatchObject({ closed: false, source: 'week' })
+    expect(hoursOn({ hours: { data: closedHolidays }, calendar: 'none' }, '2026-12-25')).toMatchObject({ closed: false, source: 'week' })
   })
   it('without a calendar Austria still counts', () => {
-    expect(hoursOn({ hours: closedOnHolidays }, '2026-10-26')).toMatchObject({ closed: true, source: 'holiday' })
+    expect(hoursOn({ hours: { data: closedHolidays } }, '2026-10-26')).toMatchObject({ closed: true, source: 'holiday' })
   })
   it('a custom calendar function is used', () => {
     const calendar = (year: number) => [{ date: `${year}-03-03`, de: 'Hausfest', en: 'House party' }]
-    expect(hoursOn({ hours: closedOnHolidays, calendar }, '2026-03-03')).toMatchObject({ closed: true, holiday: { en: 'House party' } })
+    expect(hoursOn({ hours: { data: closedHolidays }, calendar }, '2026-03-03')).toMatchObject({ closed: true, holiday: { en: 'House party' } })
   })
 })

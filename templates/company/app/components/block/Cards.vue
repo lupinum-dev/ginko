@@ -5,6 +5,8 @@ import { ArrowRight } from '@lucide/vue'
 
 export interface Card {
   key: string
+  /** The id of the entry the card shows: with it the card carries the mark `v-ginko`. */
+  id?: string
   title: string
   to: string
   text?: string
@@ -32,6 +34,7 @@ const sizes = computed(() => `(min-width: 1024px) 384px, (min-width: 640px) 50vw
     <li
       v-for="(item, i) in items"
       :key="item.key"
+      v-ginko="item.id"
       class="group relative flex overflow-hidden rounded-block border bg-card transition-[color,background-color,border-color] duration-150 hover:bg-muted has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-3 has-[a:focus-visible]:outline-ring"
       :class="compact ? 'max-sm:items-center sm:flex-col' : 'flex-col'"
     >

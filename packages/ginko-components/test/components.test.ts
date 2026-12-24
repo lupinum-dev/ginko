@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from '@vue/server-renderer'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { statusRules } from '@lupinum/ginko/patterns'
 import { checkSchema, componentProblems, GINKO_TOC_KEY, serializeSchema, isStableMarkdown, markdownBlocks, parseMarkdown, serializeMarkdown } from '@lupinum/ginko/internal'
 import { GinkoMarkdown } from '@lupinum/ginko/vue'
 import de from '../i18n/de.json'
@@ -40,8 +41,8 @@ describe('registry and components', () => {
   // Wrong behaviour caught: the platform refused a site that uses these components ("Das Schema ist nicht gültig"),
   // as it did for the figure's retired `focus` prop, while the registry check above passed.
   test('a site with the registry passes the platform schema check', () => {
-    const site = serializeSchema({ site: 'test', name: 'Test', url: 'https://example.com', timeZone: 'UTC', locales: ['de'], currency: 'EUR', pages: {}, bricks: {}, components })
-    expect(checkSchema(site)).toEqual([])
+    const site = serializeSchema({ site: 'test', name: 'Test', url: 'https://example.com', timeZone: 'UTC', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: {}, bricks: {}, components })
+    expect(checkSchema(site, statusRules)).toEqual([])
   })
 
   test.each(Object.entries(components))('%s: example parses and renders', async (tag, def) => {
@@ -88,16 +89,17 @@ describe('registry and components', () => {
   })
 
   // The prop lists on the docs pages and in the README are written by hand: a new prop must not stay undocumented.
-  const docs = ['7.components.md', '7.components.de.md'].map((file) => readFileSync(new URL(`../../../sites/docs/content/docs/${file}`, import.meta.url), 'utf8'))
+  // The component reference is one page per group (`3111.components-notices.md` …).
+  const docsDir = new URL('../../../sites/docs/content/docs/', import.meta.url)
+  const groupPages = readdirSync(docsDir).filter((file) => /^\d+\.components-.+\.md$/.test(file))
+  const docs = groupPages.map((file) => readFileSync(new URL(file, docsDir), 'utf8')).join('\n')
   const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
   test.each(Object.entries(components))('%s: every prop is documented', (tag, def) => {
     const props = Object.keys(def.props ?? {})
-    for (const page of docs) {
-      // Examples hold headings of their own: leave the fenced blocks out.
-      const section = page.replace(/^(`{3,})[^\n]*\n[^]*?^\1[ \t]*$/gm, '').split(/\n(?=##+ )/).find((part) => new RegExp(`^###+ .*\`${tag}\``).test(part))
-      expect(section, `docs section of ${tag}`).toBeDefined()
-      expect(props.filter((prop) => !section!.includes(`\`${prop}\``))).toEqual([])
-    }
+    // Examples hold headings of their own: leave the fenced blocks out.
+    const section = docs.replace(/^(`{3,})[^\n]*\n[^]*?^\1[ \t]*$/gm, '').split(/\n(?=##+ )/).find((part) => new RegExp(`^##+ .*\`${tag}\``).test(part))
+    expect(section, `docs section of ${tag}`).toBeDefined()
+    expect(props.filter((prop) => !section!.includes(`\`${prop}\``))).toEqual([])
     const row = readme.split('\n').find((line) => line.startsWith('| ') && line.split('|')[1]!.includes(`\`${tag}\``))
     expect(row, `README row of ${tag}`).toBeDefined()
     expect(props.filter((prop) => prop !== 'appearance' && !row!.includes(`\`${prop}\``))).toEqual([])

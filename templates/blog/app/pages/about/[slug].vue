@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { personJsonLd } from '@lupinum/ginko/basics'
+import { personJsonLd } from '@lupinum/ginko/patterns'
 import { ArrowRight } from '@lucide/vue'
 
 // One author: initials, name, role, short bio, and their posts, newest first, with Person JSON-LD. The address comes
 // from the `people` route in ginko.config.ts (/about/<slug>); an unknown author is a 404.
 const route = useRoute()
-const person = useGinkoEntry('people', () => route.params.slug)
-const posts = useBlogPosts()
+const person = await useGinkoEntry('people', () => route.params.slug)
+const posts = await useBlogPosts()
 const path = useGinkoPath()
 const { url, name } = useGinkoSite()
 const { t } = useI18n()
 const written = computed(() => posts.value.filter((post) => post.authors.some((author) => author.id === person.value.id)))
-usePageSeo(() => ({
+await usePageSeo(() => ({
   title: person.value.data.name,
   description: person.value.data.bio ?? person.value.data.role,
   jsonLd: [personJsonLd({
@@ -25,7 +25,7 @@ usePageSeo(() => ({
 </script>
 
 <template>
-  <article>
+  <article v-ginko="person">
     <header class="mx-auto max-w-page px-gutter pt-12 pb-8 md:pt-20 md:pb-12">
       <div class="flex max-w-3xl flex-col gap-5">
         <InitialsAvatar :name="person.data.name" size="lg" />

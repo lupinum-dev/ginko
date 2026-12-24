@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Component, ComputedRef } from 'vue'
 import { safeHref } from '@lupinum/ginko'
-import type { SessionJsonLdInput } from '@lupinum/ginko/basics'
+import type { SessionJsonLdInput } from '@lupinum/ginko/patterns'
 import { ArrowLeft } from '@lucide/vue'
 
 // One event: date with weekday and time (site time zone), place (its location, else the online link, else the
@@ -16,23 +16,22 @@ import { ArrowLeft } from '@lucide/vue'
 // follows it.
 const EventHeader = Object.values(import.meta.glob<Component>('../../components/event/Header.vue', { eager: true, import: 'default' }))[0]
 const EventProgramme = Object.values(import.meta.glob<Component>('../../components/event/Programme.vue', { eager: true, import: 'default' }))[0]
-type SessionsLd = (event: () => string) => ComputedRef<SessionJsonLdInput[]>
+type SessionsLd = (event: () => string) => Promise<ComputedRef<SessionJsonLdInput[]>>
 const useSessionsLd = Object.values(import.meta.glob<SessionsLd>('../../composables/useSessions.ts', { eager: true, import: 'useSessionsLd' }))[0]
 const route = useRoute()
-const event = useGinkoEntry('events', () => route.params.slug)
+const event = await useGinkoEntry('events', () => route.params.slug)
 const { t } = useI18n('events')
 const { dates, times, price } = useEventText()
-const venue = useEventVenue()
+const venue = await useEventVenue()
 const path = useGinkoPath()
-const langOf = useGinkoLang()
 const description = await useGinkoMarkdown(() => event.value.data.description)
-const sessions = useSessionsLd?.(() => event.value.id)
-const jsonLd = useEventJsonLd(() => ({ ...event.value.data, url: event.value.url ?? route.path }), () => description.value, () => sessions?.value)
+const sessions = await useSessionsLd?.(() => event.value.id)
+const jsonLd = await useEventJsonLd(() => ({ ...event.value.data, url: event.value.url ?? route.path }), () => description.value, () => sessions?.value)
 // The meta description is plain text: the isolate marks of a right-to-left page stay out of it.
 const metaDescription = () => `${dates(event.value.data)}${times(event.value.data) ? `, ${times(event.value.data)}` : ''}`.replace(/[\u2066\u2069]/g, '')
-usePageSeo(() => ({ title: event.value.data.title, description: metaDescription(), image: event.value.data.image ?? undefined, jsonLd: [jsonLd.value] }))
+await usePageSeo(() => ({ title: event.value.data.title, description: metaDescription(), image: event.value.data.image, jsonLd: [jsonLd.value] }))
 
-const online = computed(() => safeHref(event.value.data.online ?? undefined))
+const online = computed(() => safeHref(event.value.data.online))
 const atBusiness = computed(() => (event.value.data.location || online.value ? undefined : venue(event.value.data)))
 const place = computed(() => event.value.data.location || (online.value ? t('online') : atBusiness.value?.name))
 const businessAddress = computed(() => {
@@ -42,7 +41,7 @@ const businessAddress = computed(() => {
 </script>
 
 <template>
-  <article>
+  <article v-ginko="event">
     <template v-if="EventHeader">
       <component :is="EventHeader" :event="event" />
       <div class="mx-auto flex max-w-page flex-col px-gutter pb-8 md:pb-12">
@@ -58,7 +57,7 @@ const businessAddress = computed(() => {
       </div>
       <header class="mx-auto max-w-page px-gutter pt-4 pb-8 md:pb-12">
         <div class="flex max-w-3xl flex-col gap-5">
-          <h1 class="text-h1" :lang="langOf(event, 'title')">{{ event.data.title }}</h1>
+          <h1 class="text-h1" :lang="event.lang.title">{{ event.data.title }}</h1>
           <dl class="grid gap-x-8 gap-y-3 sm:grid-cols-[auto_1fr]">
             <dt class="text-small text-muted-foreground">{{ t('date') }}</dt>
             <dd class="font-medium tabular-nums">{{ dates(event.data) }}</dd>
@@ -83,10 +82,10 @@ const businessAddress = computed(() => {
         </div>
       </header>
       <div v-if="event.data.image" class="mx-auto max-w-page px-gutter pb-10">
-        <GinkoImage :image="event.data.image" eager sizes="(min-width: 1216px) 1152px, 100vw" class="aspect-video w-full rounded-block bg-muted object-cover" :lang="langOf(event, 'image.alt')" />
+        <GinkoImage :image="event.data.image" eager sizes="(min-width: 1216px) 1152px, 100vw" class="aspect-video w-full rounded-block bg-muted object-cover" :lang="event.lang['image.alt']" />
       </div>
     </template>
-    <div :lang="langOf(event, 'description')">
+    <div :lang="event.lang.description">
       <ProseBody :value="event.data.description" />
     </div>
     <component :is="EventProgramme" v-if="EventProgramme" :id="event.id" />

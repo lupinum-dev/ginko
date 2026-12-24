@@ -9,7 +9,7 @@ withDefaults(defineProps<{ items: GinkoItem<'people'>[], heading?: 'h2' | 'h3' }
 
 <template>
   <ul class="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
-    <li v-for="person in items" :key="person.id" class="group relative flex flex-col gap-4 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-3 has-[a:focus-visible]:outline-ring">
+    <li v-for="person in items" :key="person.id" v-ginko="person" class="group relative flex flex-col gap-4 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-3 has-[a:focus-visible]:outline-ring">
       <GinkoImage
         v-if="person.data.photo"
         :image="person.data.photo"

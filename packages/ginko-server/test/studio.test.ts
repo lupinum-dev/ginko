@@ -1,12 +1,12 @@
 // Studio basics (SPEC 4.2): search, saved views, duplicate, trash, translation status and "why is this
 // not public?". One test per realistic failure. The clock is fixed because event visibility depends on today.
-import { isVisible, type Schema } from '@lupinum/ginko/internal'
+import { shownOn, type Schema } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { historyText } from '../convex/lib/history'
 import { tick } from './clock'
-import { errorOf, firstPage, opId, people, setup, upload } from './setup'
+import { bundleId, errorOf, firstPage, kitchen, opId, people, setRoles, setup, upload } from './setup'
 
 const NOW = Date.parse('2026-10-08T10:00:00Z')
 const DAY = 24 * 60 * 60 * 1000
@@ -72,7 +72,7 @@ describe('search.studio', () => {
     const s = await studioSetup()
     const areas = async (query: string) => (await s.as.owner.query(api.search.studio, { site, query })).bricks.map((b) => [b.brick, 'field' in b ? b.field : null])
     expect(await areas('telefon')).toEqual([['contact', 'phone']])
-    expect(await areas('hinweis')).toEqual([['notices', null], ['lunch', 'note'], ['lunchPlans', 'note']])
+    expect(await areas('hinweis')).toEqual([['notices', null], ['lunch', 'note']])
   })
 
   // Wrong behaviour caught: a removed dish stays in the palette, or another site's entry leaks across sites.
@@ -94,7 +94,8 @@ describe('search.studio', () => {
     const dish = (name: string) => ({ category: 'desserts', name: { de: name }, price: { amount: 700 }, allergens: [], veg: 'none' })
     await s.as.owner.mutation(api.entries.create, { publish: {}, site, opId: opId(), brick: 'menu', data: dish('Strudelteig') })
     const labels = async (query: string) => (await s.as.owner.query(api.search.studio, { site, query })).entries.map((e) => e.label)
-    expect(await labels('strudel')).toEqual(['Strudelteig', 'Topfenstrudel', 'Alle Gerichte inklusive Beilagensalat.'])
+    // A lunch week is named by its listing title, its week.
+    expect(await labels('strudel')).toEqual(['Strudelteig', 'Topfenstrudel', 'Woche ab 05.10.2026'])
     expect((await labels('schni'))[0]).toBe('Wiener Schnitzel vom Kalb')
     // Another site's members never see these entries.
     expect((await errorOf(s.as.stranger.query(api.search.studio, { site, query: 'strudel' }))).code).toBe('FORBIDDEN')
@@ -209,6 +210,37 @@ describe('entries.duplicate', () => {
     expect(await s.as.owner.mutation(api.entries.duplicate, { site, opId: id, entry: created.entry })).toEqual(a)
   })
 
+  // Wrong behaviour caught: the copy mark goes on the first text field of the brick (the dish name) instead of the field
+  // the brick names its entries by (`listing.title`, design V2 guess 5).
+  it('marks the field of listing.title, not the first text field', async () => {
+    const s = await studioSetup()
+    await s.patchSchema((schema) => {
+      const menu = schema.bricks.menu as unknown as { fields: Record<string, unknown>; listing: { title: string } }
+      menu.fields.code = { type: 'text', label: 'Kürzel', translate: false, max: 40, optional: true }
+      menu.listing = { title: 'code' }
+    })
+    const created = await s.as.owner.mutation(api.entries.create, { publish: {}, site, opId: opId(), brick: 'menu', data: { category: 'mains', name: { de: 'Gulasch' }, code: 'G1', price: { amount: 100 }, allergens: [], veg: 'none' } }) as { entry: Id<'entries'> }
+    const copy = await s.as.owner.mutation(api.entries.duplicate, { site, opId: opId(), entry: created.entry }) as { entry: Id<'entries'> }
+    expect((await s.row(copy.entry))!.data).toMatchObject({ name: { de: 'Gulasch' }, code: 'G1 (Kopie)' })
+  })
+
+  // Wrong behaviour caught: a copy of an entry named by a longtext keeps the same name, so two list rows look alike; or a
+  // date title gets " (Kopie)" and is no date any more.
+  it.each([
+    ['a longtext', { type: 'longtext', label: 'Kürzel', translate: false, max: 200, optional: true }, 'G1', 'G1 (Kopie)'],
+    ['a date', { type: 'date', label: 'Datum', optional: true }, '2026-12-01', '2026-12-01'],
+  ])('marks listing.title when it is %s only if it is text', async (_name, field, value, copied) => {
+    const s = await studioSetup()
+    await s.patchSchema((schema) => {
+      const menu = schema.bricks.menu as unknown as { fields: Record<string, unknown>; listing: { title: string } }
+      menu.fields.code = field
+      menu.listing = { title: 'code' }
+    })
+    const created = await s.as.owner.mutation(api.entries.create, { publish: {}, site, opId: opId(), brick: 'menu', data: { category: 'mains', name: { de: 'Gulasch' }, code: value, price: { amount: 100 }, allergens: [], veg: 'none' } }) as { entry: Id<'entries'> }
+    const copy = await s.as.owner.mutation(api.entries.duplicate, { site, opId: opId(), entry: created.entry }) as { entry: Id<'entries'> }
+    expect((await s.row(copy.entry))!.data).toMatchObject({ name: { de: 'Gulasch' }, code: copied })
+  })
+
   it('leaves a label unchanged when " (Kopie)" would not fit', async () => {
     const s = await studioSetup()
     const long = 'a'.repeat(120)
@@ -231,7 +263,7 @@ describe('entries.duplicate', () => {
   // without a create task duplicates at all.
   it('is a draft for flagged staff, which needs no yes until it is published, and needs a create task', async () => {
     const s = await studioSetup()
-    await s.patchSchema((schema) => { for (const task of schema.bricks.menu!.tasks ?? []) (task as { needsApproval?: boolean }).needsApproval = true })
+    await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
     const result = await s.as.cook.mutation(api.entries.duplicate, { site, opId: opId(), task: 'menu.add', entry: s.entries['menu-saibling']! })
     expect(result).toMatchObject({ state: 'draft' })
     expect(await s.t.run((ctx) => ctx.db.query('proposals').collect())).toEqual([])
@@ -320,19 +352,13 @@ describe('entries.trash', () => {
     const restore = (as = s.as.cook, task: string | undefined = 'menu.remove') => as.mutation(api.entries.restore, { site, opId: opId(), entry, lifeRev: 2, ...(task ? { task } : {}) })
 
     expect((await s.as.cook.query(api.entries.trash, { site, paginationOpts: firstPage })).page[0]).toMatchObject({ mayRestore: true, task: 'menu.remove' })
-    // Without the remove grant the cook neither sees "restore" nor may restore.
-    await s.t.run(async (ctx) => {
-      const member = (await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', people.cook).eq('site', s.site)).unique())!
-      await ctx.db.patch(member._id, { grants: member.grants.filter((g) => g !== 'menu.remove') })
-    })
+    // Without the remove task the cook neither sees "restore" nor may restore.
+    await setRoles(s, { kitchen: { alone: kitchen.alone.filter((item) => item !== 'menu.remove'), withYes: kitchen.withYes } })
     expect((await s.as.cook.query(api.entries.trash, { site, paginationOpts: firstPage })).page[0]).toMatchObject({ mayRestore: false })
     expect((await errorOf(restore())).code).toBe('FORBIDDEN')
-    await s.t.run(async (ctx) => {
-      const member = (await ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', people.cook).eq('site', s.site)).unique())!
-      await ctx.db.patch(member._id, { grants: [...member.grants, 'menu.remove'] })
-    })
+    await setRoles(s, { kitchen })
     // With the flag the cook must propose instead.
-    await s.patchSchema((schema) => { for (const task of schema.bricks.menu!.tasks ?? []) (task as { needsApproval?: boolean }).needsApproval = true })
+    await setRoles(s, { kitchen: { withYes: [...kitchen.alone, ...kitchen.withYes] } })
     expect((await s.as.cook.query(api.entries.trash, { site, paginationOpts: firstPage })).page[0]).toMatchObject({ mayRestore: false })
     expect((await errorOf(restore())).code).toBe('FORBIDDEN')
     // The owner restores, and the trash is empty.
@@ -350,7 +376,7 @@ describe('sites.translationStatus', () => {
     const status = await s.as.owner.query(api.sites.translationStatus, { site })
     expect(status).toMatchObject({ main: 'de', locales: ['en'] })
     const menu = status.bricks.find((b) => b.brick === 'menu')!.locales.en!
-    expect(menu.missing + menu.outdated + menu.ok).toBe(8)
+    expect(menu.missing + menu.outdated + menu.ok).toBe(9)
     // "Frittatensuppe" has no English name; the print of the schnitzel's English name no longer fits the German one.
     const english = async (key: string) => (await s.as.owner.query(api.entries.get, { site, entry: s.entries[key]! }))!.translation.en
     expect(await english('menu-frittaten')).toEqual({ missing: ['description', 'name'], outdated: [], blocking: ['name'], page: 'shown' })
@@ -358,17 +384,20 @@ describe('sites.translationStatus', () => {
 
     // The bundle's fallback lists of English give the same entries and numbers as the missing texts of the list rows and
     // the status. An outdated translation stays on the website (D6), so it is no fallback, but the Studio still counts it.
-    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=3&locale=en')).json()) as { bricks: Record<string, { items?: { id: string; data: Record<string, unknown>; fallback: string[] }[] }> }
+    const bundle = (await (await s.t.fetch('/bundle/restaurant?format=4&locale=en')).json()) as { bricks: Record<string, { items?: { id: string; data: Record<string, unknown>; fallback: string[] }[] }> }
     const schema = (await s.t.run((ctx) => ctx.db.get(s.site)))!.schema as Schema
     for (const brick of status.bricks.filter((b) => b.kind === 'collection')) {
       const withFallback = (bundle.bricks[brick.brick]!.items ?? []).filter((item) => item.fallback.length)
       const rows = (await s.as.owner.query(api.entries.list, { site, brick: brick.brick, limit: 2000 })).rows
-      const missing = new Map(rows.map((row) => [row._id as string, row.gaps.reduce((sum, g) => sum + g.missing, 0)]))
+      // An entry that ended is in the list but not in the bundle (D111); the site does not show it.
+      const ended = new Set((await s.t.run((ctx) => ctx.db.query('entries').collect()))
+        .filter((e) => e.brick === brick.brick && !shownOn(schema.bricks[brick.brick]!, e.data, '2026-10-08', schema.week)).map((e) => e._id as string))
+      // The bundle names an entry by its bundle id, the list by its Convex id.
+      const missing = new Map(await Promise.all(rows.filter((row) => !ended.has(row._id as string)).map(async (row) => [await bundleId(s, row._id), row.gaps.reduce((sum, g) => sum + g.missing, 0)] as const)))
       expect([...missing].filter(([, count]) => count).map(([id]) => id).sort(), brick.brick).toEqual(withFallback.map((i) => i.id).sort())
       for (const item of withFallback) expect(missing.get(item.id), `${brick.brick} ${item.id}`).toBe(item.fallback.length)
-      // The status counts what the site shows: the bundle still holds a past event, its listings leave it out.
-      const shown = withFallback.filter((item) => isVisible(schema.bricks[brick.brick]!, item.data, '2026-10-08'))
-      expect(brick.locales.en!.missing, brick.brick).toBe(shown.length)
+      // The status counts what the site shows, as the bundle does.
+      expect(brick.locales.en!.missing, brick.brick).toBe(withFallback.length)
     }
     expect(menu.outdated).toBeGreaterThan(0)
   })
@@ -530,6 +559,18 @@ describe('entries.whyNotPublic', () => {
     expect(historyText(result.reasons[0]!.msg, 'en', { locales: ['de'], timeZone: 'Europe/Vienna' })).toBe('The entry is a draft and goes online on Oct 9, 12:00 (time zone Europe/Vienna).')
   })
 
+  // Wrong behaviour caught (D113): a draft whose date has passed got two reasons, "draft" and "not visible", while the
+  // one status calls it a draft; an online entry whose date passed lost its "not visible".
+  it('a draft whose date passed is a draft; a live entry whose date passed is not visible', async () => {
+    const s = await studioSetup({ release: true })
+    const past = { when: { from: '2026-10-01', to: '2026-10-02' } }
+    const draft = await s.createEvent('Wildwoche', past)
+    expect(codes(await why(s, draft.entry))).toEqual(['draft'])
+    const ended = await s.createEvent('Kürbiswoche', {}, {})
+    await s.t.run(async (ctx) => { const row = (await ctx.db.get(ended.entry))!; await ctx.db.patch(ended.entry, { data: { ...row.data as object, ...past } }) })
+    expect(codes(await why(s, ended.entry))).toEqual(['not_visible'])
+  })
+
   it('a removed entry, with the date it is deleted for good', async () => {
     const s = await studioSetup({ release: true })
     await s.remove(s.entries.weinabend!)
@@ -588,6 +629,21 @@ describe('entries.whyNotPublic', () => {
   })
 })
 
+describe('sites.areas', () => {
+  // Wrong behaviour caught (D113, spec 5.13.1): an entry whose date passed with saved changes dropped out of "changes"
+  // (they still wait) or out of "ended".
+  it('an entry that ended with unpublished changes counts as ended and as changes', async () => {
+    const s = await studioSetup({ release: true })
+    const events = async () => (await s.as.owner.query(api.sites.areas, { site })).find((a) => a.brick === 'events')!
+    const before = await events()
+    const ended = await s.createEvent('Kürbiswoche', {}, {})
+    await s.as.owner.mutation(api.entries.save, { site, opId: opId(), entry: ended.entry, baseRev: 1, locale: 'de', fields: { description: { de: 'Neu' } } })
+    expect(await events()).toMatchObject({ changes: before.changes + 1, ended: before.ended })
+    await s.t.run(async (ctx) => { const row = (await ctx.db.get(ended.entry))!; await ctx.db.patch(ended.entry, { data: { ...row.data as object, when: { from: '2026-10-01', to: '2026-10-02' } } }) })
+    expect(await events()).toMatchObject({ changes: before.changes + 1, ended: before.ended + 1 })
+  })
+})
+
 describe('Studio reads at volume', () => {
   // Wrong behaviour caught: Schnell ändern subscribes to whole entries (long texts, images) of a timed collection, so a
   // collection near the site budget resends megabytes on every change.
@@ -600,9 +656,8 @@ describe('Studio reads at volume', () => {
     const { entry: soldOut } = await s.createEvent('Ausverkauft', { soldOut: true })
     const after = await s.as.owner.query(api.entries.ofBricks, { site, bricks: ['events'], slim: true })
     expect(after.find((row) => row._id === soldOut)!.data.soldOut).toBe(true)
-    // The pick list of "Preis ändern" reads slim rows too (volume-11): it groups by the choice and shows the price,
-    // the planned one from its date on.
-    expect(Object.keys(rows.find((row) => row._id === s.entries['menu-schnitzel'])!.data).sort()).toEqual(['category', 'description', 'name', 'nextPrice', 'price', 'priceFrom', 'veg'])
+    // The pick list of "Preis ändern" reads slim rows too (volume-11): it groups by the choice and shows the price.
+    expect(Object.keys(rows.find((row) => row._id === s.entries['menu-schnitzel'])!.data).sort()).toEqual(['category', 'description', 'name', 'price', 'veg'])
     expect(weinabend.prints).toEqual({})
     expect(Object.keys(rows.find((row) => row.brick === 'contact')!.data).sort()).toEqual(['city', 'email', 'phone', 'postalCode', 'street'])
   })
@@ -652,6 +707,14 @@ describe('Studio reads at volume', () => {
     expect(titles.map((e) => e.title)).toContain('Hinweis 0')
   })
 
+  // Wrong behaviour caught: the editor of a single brick opens empty, or opens a row of a collection.
+  it('entries.single gives the one entry of a single brick, and null for a collection', async () => {
+    const s = await studioSetup()
+    const contact = await s.as.owner.query(api.entries.single, { site, brick: 'contact' })
+    expect([contact!.brick, Object.keys(contact!.data).sort()]).toEqual(['contact', ['city', 'email', 'phone', 'postalCode', 'street']])
+    expect(await s.as.owner.query(api.entries.single, { site, brick: 'events' })).toBeNull()
+  })
+
   // Wrong behaviour caught: the translation badges came from a status list capped at 200 entries, so every later
   // entry showed as translated.
   it('the 201st notice of a brick still shows its missing English text', async () => {
@@ -659,5 +722,18 @@ describe('Studio reads at volume', () => {
     await manyNotices(s, 201)
     const list = await s.as.owner.query(api.entries.list, { site, brick: 'notices', search: 'hinweis 200' })
     expect(list.rows[0]!.gaps).toEqual([{ locale: 'en', missing: 1, outdated: 0 }])
+  })
+})
+
+describe('entries.byBundleId', () => {
+  // Wrong behaviour caught (D162): a click on a mark in the website view opens no entry or another one, because the
+  // frame names entries `<brick>/<name>` and the Studio's address holds the Convex id.
+  it('gives the Convex id of the entry a bundle id names, and null for a removed one', async () => {
+    const s = await setup()
+    const ask = (id: string) => s.as.owner.query(api.entries.byBundleId, { site: 'restaurant', id })
+    expect([await ask('menu/gebeizter-saibling'), await ask('contact'), await ask('menu/gibt-es-nicht')]).toEqual([s.entries['menu-saibling'], s.entries.contact, null])
+    expect((await s.as.owner.query(api.entries.get, { site: 'restaurant', entry: s.entries['menu-saibling']! }))!.bundleId).toBe('menu/gebeizter-saibling')
+    await s.as.owner.mutation(api.entries.remove, { site: 'restaurant', opId: opId(), entry: s.entries['menu-saibling']!, lifeRev: 1 })
+    expect(await ask('menu/gebeizter-saibling')).toBeNull()
   })
 })

@@ -5,12 +5,12 @@ import type { Component } from 'vue'
 // note from `vat` in app.config.ts above the plans (a buyer reads net or gross before the first price), and a Product with two Offers per priced plan for search engines. The address per
 // language comes from `pages.pricing` in ginko.config.ts. A template may bring `app/components/pricing/More.vue`: it
 // shows below the plans (for example questions about billing); without that file, nothing is added.
-const plans = usePlans()
+const plans = await usePlans()
 const vat = usePricingVat()
-const jsonLd = usePricingJsonLd()
+const jsonLd = await usePricingJsonLd()
 const { t } = useI18n('pricing')
 const more = Object.values(import.meta.glob<Component>('../components/pricing/More.vue', { eager: true, import: 'default' }))[0]
-usePageSeo(() => ({ title: t('title'), description: t('lead'), jsonLd: jsonLd.value }))
+await usePageSeo(() => ({ title: t('title'), description: t('lead'), jsonLd: jsonLd.value }))
 </script>
 
 <template>

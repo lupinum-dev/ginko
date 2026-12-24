@@ -13,7 +13,7 @@ const port = Number(portArg)
 const platformPort = port + 600
 const { default: site } = await import(`../sites/${name}/ginko.config.ts`)
 // Platform sites: the corpus bundle the fake platform serves. File sites (CONTENT.md): the site's own file bundle, read below.
-const corpus = `contracts/${name}/bundle.format3.${site.locales[0]}.json`
+const corpus = `contracts/${name}/bundle.format4.${site.locales[0]}.json`
 
 const platform = spawn('node', ['e2e/fake-platform.mjs'], { env: { ...process.env, FAKE_PLATFORM_PORT: String(platformPort) }, stdio: 'ignore' })
 const server = spawn('node', [`sites/${name}/.output/server/index.mjs`], { env: { ...process.env, PORT: String(port), NUXT_PUBLIC_GINKO_PLATFORM: `http://localhost:${platformPort}` }, stdio: 'ignore' })

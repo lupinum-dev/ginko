@@ -13,7 +13,7 @@ export const fill = internalMutation({
   args: {
     site: v.string(),
     corpus: v.any(),
-    people: v.array(v.object({ email: v.string(), role: v.union(v.literal('owner'), v.literal('staff')), grants: v.array(v.string()) })),
+    people: v.array(v.object({ email: v.string(), role: v.string() })),
   },
   handler: async (ctx, args) => {
     const site = await ctx.db.query('sites').withIndex('by_slug', (q) => q.eq('slug', args.site)).unique()

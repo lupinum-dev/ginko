@@ -12,7 +12,7 @@ withDefaults(defineProps<{
 
 <template>
   <ul class="flex flex-col border-b">
-    <li v-for="job in items" :key="job.key" class="group relative flex items-start gap-4 border-t py-6">
+    <li v-for="job in items" :key="job.key" v-ginko="job.key" class="group relative flex items-start gap-4 border-t py-6">
       <div class="flex min-w-0 flex-1 flex-col gap-1.5">
         <component :is="headingLevel" class="text-h3">
           <NuxtLink :to="job.to" class="underline-offset-4 after:absolute after:inset-0 group-hover:underline">{{ job.title }}</NuxtLink>

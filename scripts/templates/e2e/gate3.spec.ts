@@ -131,3 +131,27 @@ test('on a phone the embedded help pages open their navigation and search from t
   await search.getByRole('combobox').press('Enter')
   await expect(search).toBeHidden()
 })
+
+// saas has a second documentation, the developer docs at /developers. Wrong behaviour caught: its address gives no
+// page or the help center's, its navigation lists the help pages (or the help center lists its pages), or the search
+// puts its pages under the help center's name.
+test('the developer docs have their own address, navigation and search area', async ({ page }) => {
+  test.skip(site.name !== 'saas', 'only saas has a second documentation')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await open(page, '/')
+  await page.locator('header').getByRole('link', { name: 'For developers' }).first().click()
+  await expect(page).toHaveURL(/\/developers\/for-developers$/)
+  await open(page, '/developers')
+  await expect(page).toHaveURL(/\/developers\/for-developers$/)
+  const sidebar = page.locator('nav.docs-sidebar')
+  await expect(sidebar.getByRole('link', { name: 'API keys' })).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: 'Export for payroll' })).toHaveCount(0)
+  await sidebar.locator('.docs-search-trigger').click()
+  const search = page.locator('dialog.docs-search-dialog[open]')
+  await search.getByRole('combobox').fill('payroll')
+  await expect(search.locator('.docs-search-group', { hasText: 'Developers' })).toBeVisible()
+  await expect(search.locator('.docs-search-group', { hasText: 'Help' })).toBeVisible()
+  await open(page, '/help/export')
+  await expect(sidebar.getByRole('link', { name: 'Export for payroll' })).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: 'API keys' })).toHaveCount(0)
+})

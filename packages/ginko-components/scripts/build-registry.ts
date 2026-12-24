@@ -59,7 +59,7 @@ const sourceOf = (file: string) => readFileSync(join(componentsDir, file), 'utf8
 
 /** Values a component imports from `@lupinum/ginko/internal`. A site must not import `/internal`, so an installed copy
  *  carries the value itself. The registry test checks that each value still equals the export. */
-export const INTERNAL_VALUES: Record<string, string> = { GINKO_TOC_KEY: 'ginko:toc' }
+export const INTERNAL_VALUES: Record<string, string> = { GINKO_TOC_KEY: 'ginko:toc', GINKO_ICONS_KEY: 'ginko:icons' }
 const internalImportRe = /^import\s*\{([^}]*)\}\s*from\s*['"]@lupinum\/ginko\/internal['"]\s*$/m
 
 /** The text.ts fallback reads `../../../i18n/de.json`; installed, a generated `texts.ts` (the English texts) sits next to it.

@@ -15,4 +15,11 @@ describe('catalogs', () => {
     expect(Object.keys(params).sort()).toEqual(Object.keys(base).sort())
     for (const [key, names] of Object.entries(base)) expect([...(params[key] ?? [])].sort(), key).toEqual([...names].sort())
   })
+
+  // Wrong behaviour caught: the button says "Take back" but its questions and the stopped-yearly text say "cancel" (or
+  // "Anular", "Annuler"), so one action has two names.
+  it.each([['de', de, /aufheb|hebe\b.*\bauf\b/], ['en', en, /take (it )?back/], ['es', es, /ret[ií]r/], ['fr', fr, /retir/]] as const)('%s: a change is taken away with one verb', (_locale, raw, verb) => {
+    expect(raw.dated.cancel.toLowerCase()).toMatch(verb)
+    for (const key of ['cancelQuestion', 'cancelYearlyQuestion', 'stoppedYearly'] as const) expect(raw.dated[key].toLowerCase(), key).toMatch(verb)
+  })
 })

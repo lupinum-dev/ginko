@@ -8,19 +8,19 @@ import { readFileSync } from 'node:fs'
 if (!process.env.CONVEX_DEPLOY_KEY?.startsWith('prod:')) throw new Error('CONVEX_DEPLOY_KEY (prod:…) fehlt. Gestoppt.')
 const site = process.argv[2] ?? 'restaurant'
 const corpus = JSON.parse(readFileSync(new URL(`../contracts/${site}/data.json`, import.meta.url), 'utf8'))
-// The demo people per site (.test addresses). Staff get exactly the tasks of their job (DEMOS.md).
-const peopleBySite: Record<string, { email: string; role: 'owner' | 'staff'; grants: string[] }[]> = {
+// The demo people per site (.test addresses). Staff get the role of their job from the site file (DEMOS.md).
+const peopleBySite: Record<string, { email: string; role: string }[]> = {
   restaurant: [
-    { email: 'wirtin@example.test', role: 'owner', grants: [] },
-    { email: 'koch@example.test', role: 'staff', grants: ['menu.edit', 'menu.price', 'menu.add', 'menu.remove', 'lunch.lunchWeek'] },
+    { email: 'wirtin@example.test', role: 'owner' },
+    { email: 'koch@example.test', role: 'kitchen' },
   ],
   industrie: [
-    { email: 'marketing@example.test', role: 'owner', grants: [] },
-    { email: 'hr@example.test', role: 'staff', grants: ['jobs.add', 'jobs.edit', 'jobs.remove'] },
+    { email: 'marketing@example.test', role: 'owner' },
+    { email: 'hr@example.test', role: 'hr' },
   ],
   saas: [
-    { email: 'gruenderin@example.test', role: 'owner', grants: [] },
-    { email: 'entwicklung@example.test', role: 'staff', grants: ['changelog.add', 'changelog.edit', 'changelog.remove'] },
+    { email: 'gruenderin@example.test', role: 'owner' },
+    { email: 'entwicklung@example.test', role: 'development' },
   ],
 }
 const people = peopleBySite[site]

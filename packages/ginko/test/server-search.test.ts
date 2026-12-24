@@ -7,7 +7,7 @@ import type { GinkoPublicConfig } from '../src/nuxt/runtime/shared.ts'
 import { loadIndex, search, type SearchIndexJson } from '../src/search.ts'
 
 const config = { site: 'restaurant', locales: ['de', 'en'], mainLocale: 'de', languages: { de: 'de-AT', en: 'en-GB' }, timeZone: 'Europe/Vienna', sources: { platform: true, files: false } } satisfies Partial<GinkoPublicConfig>
-const bundle = JSON.parse(readFileSync(new URL('../../../contracts/restaurant/bundle.format3.de.json', import.meta.url), 'utf8'))
+const bundle = JSON.parse(readFileSync(new URL('../../../contracts/restaurant/bundle.format4.de.json', import.meta.url), 'utf8'))
 const headers = new Headers()
 
 vi.mock('nuxt/server', () => ({

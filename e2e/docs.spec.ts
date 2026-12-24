@@ -5,12 +5,12 @@ const origin = 'http://localhost:3204'
 
 test('a page carries only its own text, and client navigation loads the next one', async ({ page }) => {
   const response = await page.goto(`${origin}/docs/getting-started`)
-  // The text of the next page ("Compare and switch") must not ride along in this page's payload (headings may: toc).
-  expect(await response!.text()).not.toContain('Both read Markdown from')
+  // The text of the next page ("Templates") must not ride along in this page's payload (headings may: toc).
+  expect(await response!.text()).not.toContain('Each demo is the template with its sample content')
   await expect(page.locator('pre.shiki').first()).toBeVisible()
-  await page.locator('.docs-pager').getByRole('link', { name: /Compare and switch/ }).click()
-  await expect(page).toHaveURL(`${origin}/docs/switching`)
-  await expect(page.getByRole('heading', { name: 'Ginko or Nuxt Content' })).toBeVisible()
+  await page.locator('.docs-pager').getByRole('link', { name: /Templates/ }).click()
+  await expect(page).toHaveURL(`${origin}/docs/templates`)
+  await expect(page.getByRole('heading', { name: 'What the command does' })).toBeVisible()
 })
 
 // The docs layer keeps `source` in its bundle through the 'ginko:files' hook; without it the link falls back to the Studio.
@@ -23,7 +23,7 @@ test('search finds a page by a word in its headings and opens it', async ({ page
   await page.goto(`${origin}/docs/getting-started`)
   await page.getByRole('button', { name: /Search/ }).click()
   await page.getByRole('combobox').fill('visibility')
-  await page.getByRole('option').filter({ hasText: 'Bricks' }).first().click()
+  await page.getByRole('option').filter({ hasText: 'single and collection' }).first().click()
   await expect(page).toHaveURL(`${origin}/docs/bricks`)
 })
 
@@ -33,10 +33,11 @@ test('a missing page is a 404 inside the site frame, with the header and a way b
   await expect(page.locator('.docs-header').getByRole('link', { name: 'Ginko' })).toBeVisible()
   // The link to the docs needs the site's content: the error page loaded it.
   await page.locator('.docs-error').getByRole('link', { name: 'Docs' }).click()
-  await expect(page).toHaveURL(`${origin}/docs/getting-started`)
+  // The first page of the docs.
+  await expect(page).toHaveURL(`${origin}/docs/what-ginko-is`)
 })
 
-test('a post marked draft: true is not in the production build', async ({ page }) => {
+test('a post marked $draft: true is not in the production build', async ({ page }) => {
   expect((await page.goto(`${origin}/blog/draft`))!.status()).toBe(404)
   await page.goto(`${origin}/blog`)
   await expect(page.getByRole('link', { name: 'One file per language' })).toBeVisible()
@@ -44,7 +45,7 @@ test('a post marked draft: true is not in the production build', async ({ page }
 })
 
 test('math renders on the server, mermaid in the browser, and pages without them load neither', async ({ page }) => {
-  const response = await page.goto(`${origin}/docs/components`)
+  const response = await page.goto(`${origin}/docs/components-formulas-and-diagrams`)
   expect(await response!.text()).toContain('class="katex"')
   await expect(page.locator('.katex').first()).toBeVisible()
   await expect(page.locator('.mermaid svg').first()).toBeVisible()
@@ -53,7 +54,7 @@ test('math renders on the server, mermaid in the browser, and pages without them
 })
 
 test('a ```md preview fence shows its two tabs by name', async ({ page }) => {
-  await page.goto(`${origin}/docs/components`)
+  await page.goto(`${origin}/docs/components-notices`)
   const tabs = page.locator('.docs-example').first().getByRole('tab')
   await expect(tabs).toHaveText(['Preview', 'Markdown'])
 })
@@ -66,7 +67,7 @@ test('a page without a diagram never requests the mermaid chunk, a page with one
   })
   const isMermaid = (body: string) => body.length > 1_000_000 && body.includes('ELK')
 
-  await page.goto(`${origin}/docs/components`, { waitUntil: 'networkidle' })
+  await page.goto(`${origin}/docs/components-formulas-and-diagrams`, { waitUntil: 'networkidle' })
   await expect(page.locator('.mermaid svg').first()).toBeVisible()
   const engine = scripts.filter((s) => isMermaid(s.body))
   expect(engine, 'a page with a diagram loads the mermaid chunk').toHaveLength(1)

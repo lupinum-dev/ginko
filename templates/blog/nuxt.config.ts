@@ -1,6 +1,5 @@
 import tailwindcss from '@tailwindcss/vite'
 import ginko from './ginko.config.ts'
-import { checkSiteUrl } from './site-url.ts'
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-10-01',
@@ -22,8 +21,5 @@ export default defineNuxtConfig({
   // The family is chosen in main.css (`--font-body`).
   fonts: { defaults: { weights: ['400 700'], styles: ['normal'], subsets: ['latin', 'latin-ext'] } },
   shadcn: { prefix: '', componentDir: './app/components/ui' },
-  hooks: {
-    'build:before': () => checkSiteUrl(ginko.url),
-  },
   vite: { plugins: [tailwindcss()] },
 })

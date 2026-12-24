@@ -1,6 +1,6 @@
 import type { BundleItem, Bundle } from './bundle.ts'
 import type { Money } from './infer.ts'
-import type { Field, Fields, RefField } from './types.ts'
+import type { Fields } from './types.ts'
 
 type Scalar = string | number | boolean
 type Data = Record<string, unknown>
@@ -30,7 +30,6 @@ export interface Query<D = Data> {
   page?: number
   fields?: (keyof D & string)[]
   facets?: (keyof D & string)[]
-  include?: (keyof D & string)[]
 }
 export interface QueryResult {
   items: BundleItem[]
@@ -46,10 +45,6 @@ const OPERATORS = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'contains']
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
-}
-
-function refOf(field: Field | undefined): RefField | undefined {
-  return field?.type === 'ref' ? field : undefined
 }
 
 function collectionOf(bundle: Bundle, brick: string): BundleItem[] {
@@ -158,7 +153,6 @@ export function query(bundle: Bundle, brick: string, q: Query = {}, schema?: Que
   })
   for (const f of q.fields ?? []) checkField(known, f, brick, 'fields')
   for (const f of q.facets ?? []) checkField(known, f, brick, 'facets')
-  for (const f of q.include ?? []) checkField(known, f, brick, 'include')
   const order = q.order ? parseOrder(q.order) : []
   for (const o of order) checkField(known, o.field, brick, 'order')
 
@@ -189,27 +183,11 @@ export function query(bundle: Bundle, brick: string, q: Query = {}, schema?: Que
   if (limit) items = items.slice((page - 1) * limit, page * limit)
   else if (page > 1) items = []
 
-  if (q.include?.length) items = items.map((item) => include(bundle, brick, item, q.include!, schema))
   if (q.fields) {
     const keep = new Set(q.fields)
     items = items.map((item) => ({ ...item, data: Object.fromEntries(Object.entries(item.data).filter(([k]) => keep.has(k))) }))
   }
   return { items, total, page, pages, ...(facets ? { facets } : {}) }
-}
-
-function include(bundle: Bundle, brick: string, item: BundleItem, fields: string[], schema?: QuerySchema): BundleItem {
-  if (!schema || !Object.hasOwn(schema.bricks, brick)) return item
-  const data = { ...item.data }
-  for (const name of fields) {
-    const ref = refOf(schema.bricks[brick]!.fields[name])
-    const target = ref && Object.hasOwn(bundle.bricks, ref.to) ? bundle.bricks[ref.to] : undefined
-    if (!ref || target?.kind !== 'collection') continue
-    const find = (id: unknown) => target.items.find((t) => t.id === id) ?? id
-    const value = data[name]
-    if (Array.isArray(value)) data[name] = value.map(find)
-    else if (typeof value === 'string') data[name] = find(value)
-  }
-  return { ...item, data }
 }
 
 /** The items before and after `id` in the given (or default) order. Both are missing for an unknown id. */

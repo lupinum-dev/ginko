@@ -1,7 +1,7 @@
 ---
 title: Content for Nuxt sites that owners keep current themselves.
-description: Ginko keeps a site apart from its content. Developers build with plain Nuxt. Owners change opening hours, menus and texts in the Studio, with approval and scheduling. Lupinum hosts the Studio and opens it by invitation; without it, the same bricks read Markdown from the repository.
-install: npm create ginko@latest my-site
+description: Ginko keeps a site apart from its content. Developers build with plain Nuxt. Owners change opening hours, menus and texts in the Studio, with approval and scheduling. You host the Studio yourself; without it, the same bricks read Markdown from the repository.
+install: npm create ginko@latest my-site -- --template starter
 links:
   - label: Get started
     href: /docs/getting-started
@@ -15,15 +15,15 @@ features:
   - icon: lucide:file-text
     title: Files or platform
     description: The same brick reads Markdown from the repository today and the platform tomorrow. The site code stays the same.
-    href: /docs/content-from-files
+    href: /docs/files-or-platform
   - icon: lucide:languages
     title: Languages built in
     description: Addresses per language, hreflang, a language switcher and ICU messages, without a second module.
-    href: /docs/languages
+    href: /docs/add-a-language
   - icon: lucide:shield-check
     title: Approval before it goes live
-    description: Changes can need a yes, go live at a set time, and can be taken back. The Studio is hosted by Lupinum, by invitation.
-    href: /docs/platform-and-cli
+    description: Changes can need a yes, go live at a set time, and can be taken back, in a Studio you host yourself.
+    href: /docs/platform-for-owners
   - icon: lucide:component
     title: Components for Markdown
     description: Callouts, tabs, steps, cards, code groups and more, with fields in the Studio and as a shadcn-vue registry.
@@ -31,7 +31,7 @@ features:
   - icon: lucide:bot
     title: Readable by agents
     description: Every page also exists as Markdown, plus llms.txt and an MCP endpoint for the docs.
-    href: /docs/seo-and-agents
+    href: /docs/pages-for-agents
 ---
 
 ## One brick, one page, one piece of content
@@ -47,6 +47,7 @@ export default defineSite({
   name: 'Linden Inn',
   url: 'https://linde.example',
   timeZone: 'Europe/Vienna',
+  week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   locales: ['en', 'de'],
   currency: 'EUR',
   pages: { home: { en: '/', de: '/de' } },
@@ -61,7 +62,7 @@ export default defineSite({
 ```
 ```vue [app/pages/index.vue]
 <script setup lang="ts">
-const hours = useGinko('hours')
+const hours = await useGinko('hours')
 </script>
 
 <template>
@@ -77,4 +78,4 @@ Tuesday to Saturday 11 am–10 pm, Sunday 11 am–3 pm.
 ```
 ::
 
-Continue with [Getting started]($docs.getting-started). To compare Ginko with Nuxt Content, a hosted CMS or a Git-based editor, read [Compare and switch]($docs.switching).
+Continue with [Quick start]($docs.getting-started). To compare Ginko with Nuxt Content, a hosted CMS or a Git-based editor, read [Compare and switch]($docs.switching).

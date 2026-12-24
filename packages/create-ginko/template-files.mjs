@@ -1,7 +1,9 @@
 // What create-ginko does to the files of a copied template: pick its languages and move its sample dates to today.
 // scripts/templates.ts (the monorepo's template gates and `sync --check`) uses the same functions.
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { pruneLabels, pruneMaps } from './locale-labels.mjs'
 
 /** Lockfiles: a template commits none (it installs from the repository root), and a new site makes its own. */
 export const lockfiles = ['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lock', 'bun.lockb', 'npm-shrinkwrap.json']
@@ -11,20 +13,21 @@ export const notCopied = new Set(['node_modules', '.nuxt', '.output', '.data', '
 /** File types that `@lupinum/ginko-content` reads and whose top-level keys this module can find (no JSON, no CSV). */
 const textTypes = ['md', 'yml', 'yaml']
 
-/** Task prefills that fill in a week (`@workWeek`, `@nextWorkWeek`): the brick holds a current week, such as lunch. */
-const weekly = (brick) => (brick.tasks ?? []).some((task) => Object.values(task.prefill ?? {}).some((value) => /^@(next)?workWeek$/i.test(String(value))))
-
 /**
  * What create-ginko needs to know about a template's config, computed in the monorepo (build.mjs), where the config
  * can be imported: its locales, and per brick the date fields to move. A brick's dates move when the brick hides
- * entries after a date (`visible: { mode: 'until' }`), shows the next date on the Studio's Today page
- * (`status: { next }`) or has a weekly task (the lunch week's `weekOf`), and for the `sessions` brick. Other dates
- * (a post's date, holidays, a changelog) stay.
+ * entries after a date (`showUntil`) or shows the next date on the Studio's Today page
+ * (`status: { next }`), and for the `sessions` brick. A brick with `repeats` (the lunch week) moves only its start
+ * field, so a new site opens with a current week. Other dates (a post's date, holidays, a changelog) stay.
  */
 export function manifestOf(site) {
   const shift = {}
   for (const [key, brick] of Object.entries(site.bricks)) {
-    const timed = brick.visible?.mode === 'until' || brick.status?.next !== undefined || weekly(brick) || key === 'sessions'
+    if (brick.repeats) {
+      shift[key] = [brick.repeats.start]
+      continue
+    }
+    const timed = brick.showUntil !== undefined || brick.status?.next !== undefined || key === 'sessions'
     if (!timed) continue
     const fields = Object.entries(brick.fields).filter(([, field]) => field.type === 'date' || field.type === 'daterange').map(([name]) => name)
     if (fields.length) shift[key] = fields
@@ -115,27 +118,15 @@ export function sampleDates(dir, shift) {
   return dates.sort()
 }
 
-/** Removes `<locale>: '…'` entries (one-line string values) from the object literals of a source fragment. */
-function pruneMaps(source, locale) {
-  const key = `(?<q>['"]?)${locale}\\k<q>\\s*:\\s*(?:'[^'\\n]*'|"[^"\\n]*")`
-  return source
-    // a later entry, with the comma before it: `{ en: '/a', de: '/b' }`, or `'/a',\n  de: '/b',`
-    .replace(new RegExp(`\\s*,\\s*${key}(?=\\s*[,}\\n])`, 'g'), '')
-    // the first entry, with the comma after it: `{ de: '/b', en: '/a' }`
-    .replace(new RegExp(`(\\{\\s*)${key}\\s*,\\s*`, 'g'), '$1')
-    // the only entry
-    .replace(new RegExp(`\\{\\s*${key}\\s*\\}`, 'g'), '{}')
-}
 
 /**
- * Applies pruneMaps only inside the locale maps of ginko.config.ts: the object after `languages:`, `route:` and
- * `pages:` (whose values are paths or path maps). Other objects there, such as a field label `{ de: '…', en: '…' }`
- * in the Studio's languages, stay whole.
+ * Splits ginko.config.ts at its locale maps: the object after `languages:`, `route:`, `pages:` and `entries:` (whose
+ * values are paths or path maps) goes through `inMaps`, the source around them through `elsewhere`.
  */
-function pruneConfigMaps(source, locale) {
+function editConfig(source, inMaps, elsewhere) {
   let out = ''
   let from = 0
-  for (const match of source.matchAll(/\b(?:languages|route|pages)\s*:\s*\{/g)) {
+  for (const match of source.matchAll(/\b(?:languages|route|pages|entries)\s*:\s*\{/g)) {
     const open = match.index + match[0].length - 1
     if (open < from) continue
     let depth = 0
@@ -144,10 +135,10 @@ function pruneConfigMaps(source, locale) {
       if (source[close] === '{') depth++
       else if (source[close] === '}' && --depth === 0) break
     }
-    out += source.slice(from, open) + pruneMaps(source.slice(open, close + 1), locale)
+    out += elsewhere(source.slice(from, open)) + inMaps(source.slice(open, close + 1))
     from = close + 1
   }
-  return out + source.slice(from)
+  return out + elsewhere(source.slice(from))
 }
 
 /** The top-level keys of a Markdown frontmatter or YAML file, each with its lines (a key's own line and the indented
@@ -333,12 +324,16 @@ const withSuffix = (path, locale) => path.replace(/(\.[^./]+)$/, `.${locale}$1`)
 
 /**
  * Keeps the languages `chosen` (a subset of the template's `authored` locales; the first is the new main language) and
- * removes the others: their content files, `i18n/<locale>.json`, and their entries in the locale maps: every map
- * in `app/routes.ts`, and `languages`, `route` and `pages` in `ginko.config.ts`. The `locales` list there (in `app/routes.ts` if it exists, else in
- * `ginko.config.ts`) becomes `chosen`. When the main language changes, the main files (no suffix) and the new main
- * language's files (`.<locale>.md`) swap names; a file without a translation stays as it is.
+ * removes the others: their content files, their message files (`i18n/<locale>.json` and `i18n/<folder>/<locale>.json`),
+ * and their entries in the locale maps: every map in `app/app.config.ts`, and `languages`, `route`, `pages` and
+ * `entries` in `ginko.config.ts` (a path map keeps its map form; a string path is the same in every language and stays).
+ * The labels in `ginko.config.ts` and `app/bricks/` keep the site's languages (pruneLabels). The `locales` list in
+ * `ginko.config.ts` becomes `chosen`.
+ * When the main language changes, the main files (no suffix) and the new main language's files (`.<locale>.md`) swap
+ * names; a file without a translation stays as it is.
  * Contract for templates: URL prefixes derive from the locales list in code, so the swap needs no route edits, and
- * `app/routes.ts` holds only locale maps (route slugs), no other object keyed by a language code.
+ * `app/app.config.ts` holds only locale maps (route slugs, texts per language), no other object
+ * keyed by a language code.
  */
 export function pruneLocales(dir, authored, chosen) {
   const unknown = chosen.filter((locale) => !authored.includes(locale))
@@ -364,14 +359,56 @@ export function pruneLocales(dir, authored, chosen) {
       renameSync(translation, join(content, name))
     }
   }
-  for (const locale of dropped) rmSync(join(dir, 'i18n', `${locale}.json`), { force: true })
-  const sources = ['app/routes.ts', 'ginko.config.ts'].map((file) => join(dir, file)).filter((path) => existsSync(path))
-  const list = sources.find((path) => /\blocales\s*[:=]\s*\[/.test(readFileSync(path, 'utf8')))
-  if (!list) throw new Error('The template names no locales list (`locales: [...]` or `const locales = [...]`) in app/routes.ts or ginko.config.ts.')
-  for (const path of sources) {
-    let source = readFileSync(path, 'utf8')
-    for (const locale of dropped) source = path.endsWith('routes.ts') ? pruneMaps(source, locale) : pruneConfigMaps(source, locale)
+  const messages = join(dir, 'i18n')
+  for (const name of existsSync(messages) ? readdirSync(messages, { recursive: true }).map(String) : []) {
+    if (dropped.some((locale) => name.split(/[\\/]/).at(-1) === `${locale}.json`)) rmSync(join(messages, name))
+  }
+  const list = join(dir, 'ginko.config.ts')
+  if (!existsSync(list) || !/\blocales\s*[:=]\s*\[/.test(readFileSync(list, 'utf8'))) throw new Error('The template names no locales list (`locales: [...]` or `const locales = [...]`) in ginko.config.ts.')
+  const withoutDropped = (source) => dropped.reduce(pruneMaps, source)
+  // file -> [sha256 before, sha256 after] of each edited file, for the note.
+  const rewritten = new Map()
+  const edit = (file, change) => {
+    const path = join(dir, file)
+    if (!existsSync(path)) return
+    const before = readFileSync(path, 'utf8')
+    let source = change(before)
     if (path === list) source = source.replace(/(\blocales\s*[:=]\s*\[)[^\]]*(\])/, (_, open, close) => `${open}${chosen.map((l) => `'${l}'`).join(', ')}${close}`)
     writeFileSync(path, source)
+    rewritten.set(file.split('\\').join('/'), [sha256(before), sha256(source)])
   }
+  edit('app/app.config.ts', withoutDropped)
+  edit('ginko.config.ts', (source) => editConfig(source, withoutDropped, (rest) => pruneLabels(rest, chosen)))
+  const bricks = join(dir, 'app/bricks')
+  for (const name of existsSync(bricks) ? readdirSync(bricks, { recursive: true }).map(String) : []) {
+    if (name.endsWith('.ts')) edit(join('app/bricks', name), (source) => pruneLabels(source, chosen))
+  }
+  pruneNote(dir, authored, dropped, withoutDropped, rewritten)
+}
+
+const sha256 = (text) => createHash('sha256').update(text).digest('hex')
+
+/**
+ * The note of `ginko add` (ginko.features.json, written by build.mjs for all the template's languages) for the kept
+ * languages: the files of dropped languages leave it, and its config lines lose the dropped entries as the config did,
+ * so `ginko remove` finds them as written. The paths stay the feature's own, also after a change of the main language.
+ * A file the language pass rewrote (the labels of app/bricks) gets the hash of the bytes written, where the note held
+ * the hash of the bytes before: `ginko update` cuts the feature's labels with the same pruneLabels and compares to it.
+ */
+function pruneNote(dir, authored, dropped, withoutDropped, rewritten) {
+  const path = join(dir, 'ginko.features.json')
+  if (!existsSync(path)) return
+  const note = JSON.parse(readFileSync(path, 'utf8'))
+  const droppedFile = (file) =>
+    (file.startsWith('content/') && dropped.includes(suffixOf(file.split('/').at(-1), authored))) ||
+    (file.startsWith('i18n/') && dropped.some((locale) => file.split('/').at(-1) === `${locale}.json`))
+  for (const feature of Object.values(note)) {
+    feature.files = Object.fromEntries(
+      Object.entries(feature.files)
+        .filter(([file]) => !droppedFile(file))
+        .map(([file, hash]) => [file, rewritten.get(file)?.[0] === hash ? rewritten.get(file)[1] : hash]),
+    )
+    feature.config = feature.config.map((line) => (line.startsWith('import ') ? line : withoutDropped(line)))
+  }
+  writeFileSync(path, `${JSON.stringify(note, null, 2)}\n`)
 }

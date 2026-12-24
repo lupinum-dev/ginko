@@ -5,7 +5,12 @@
 export const SLUG_PATTERN = '[a-z][a-z0-9-]{1,40}'
 export const SLUG = new RegExp(`^${SLUG_PATTERN}$`)
 
+import { v } from 'convex/values'
+
 export const NAME_MAX = 100
+
+/** The name of a dated change (core `ChangeName`): the main language's text, or one text per language. */
+export const changeName = v.union(v.string(), v.record(v.string(), v.string()))
 export const SENTENCE_MAX = 200
 
 /** A change sentence as stored: at most SENTENCE_MAX characters, cut with "…". A long title never blocks a save. */

@@ -173,11 +173,11 @@ describe('Markdown source', () => {
     const wrapper = await mounted({ text: 'Eins\n', profile: 'basic' })
     await wrapper.get('button[aria-label="Markdown"]').trigger('click')
     await until(() => wrapper.find('textarea').exists())
-    await wrapper.get('textarea').setValue('Text[^1]\n\n[^1]: Fußnote\n')
+    await wrapper.get('textarea').setValue('Siehe [A][g]\n\n[g]: https://example.com\n')
     await wrapper.get('button[aria-label="Markdown"]').trigger('click')
     await until(() => wrapper.text().includes('Dieser Text wird als Markdown bearbeitet.'))
     expect(wrapper.find('textarea').exists()).toBe(true)
-    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('Text[^1]\n\n[^1]: Fußnote\n')
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('Siehe [A][g]\n\n[g]: https://example.com\n')
   })
 })
 
@@ -298,6 +298,58 @@ describe('the link field', () => {
   })
 })
 
+describe('open a link in a new tab', () => {
+  const provide = { [EDITOR_LINK_TARGETS as symbol]: () => ({ pages: { kontakt: { de: '/kontakt' } }, routed: [], host: 'linde.example' }) }
+  const SELECTOR = 'input[placeholder="Seite suchen oder https://…"]'
+  async function openDialog(text: string, from: number, to: number) {
+    const wrapper = await mounted({ text, provide })
+    editorOf(wrapper).commands.setTextSelection({ from, to })
+    await wrapper.get('button[aria-label="Link"]').trigger('click')
+    await until(() => !!document.querySelector(SELECTOR))
+    return wrapper
+  }
+  const box = () => document.querySelector<HTMLElement>('[role="checkbox"]')!
+  const type = async (value: string) => {
+    const input = document.querySelector<HTMLInputElement>(SELECTOR)!
+    input.value = value
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+  }
+
+  // Wrong behaviour caught: a link to another website replaced the site in the visitor's tab, or a page of the site opened a second tab.
+  test.each([
+    ['another host', 'https://example.org/hecken', 'true'],
+    ['the site itself', 'https://www.linde.example/kontakt', 'false'],
+    ['a page of the site', '/kontakt', 'false'],
+    ['a mail address', 'mailto:hallo@example.org', 'false'],
+  ])('the box is ticked by itself for %s: %s', async (_name, address, checked) => {
+    await openDialog('Mehr dazu\n', 1, 10)
+    await type(address)
+    expect(box().getAttribute('aria-checked')).toBe(checked)
+  })
+
+  // Wrong behaviour caught: the box was shown, but the link in the text had no target, so it opened in the same tab.
+  test('a ticked box writes target="_blank" rel="noopener"; unticked, the link has neither', async () => {
+    const wrapper = await openDialog('Mehr dazu\n', 1, 10)
+    await type('https://example.org/hecken')
+    document.querySelector<HTMLButtonElement>('form button[type="submit"]')!.click()
+    await wait(350)
+    expect(wrapper.emitted('update:modelValue')!.at(-1)![0]).toMatch(/^\[Mehr dazu\]\(https:\/\/example\.org\/hecken\)\{[^}]*target="_blank"[^}]*\}/)
+    expect(wrapper.emitted('update:modelValue')!.at(-1)![0]).toMatch(/rel="noopener"/)
+  })
+
+  // Wrong behaviour caught: opening a link that opens in a new tab showed an empty box, and applying it again dropped its target.
+  test('an existing link shows its state, and the person can change it', async () => {
+    const wrapper = await openDialog('[Mehr dazu](https://example.org){target="_blank" rel="noopener nofollow"}\n', 2, 5)
+    expect(box().getAttribute('aria-checked')).toBe('true')
+    box().click()
+    await flushPromises()
+    document.querySelector<HTMLButtonElement>('form button[type="submit"]')!.click()
+    await wait(350)
+    expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual(['[Mehr dazu](https://example.org){rel="nofollow"}\n'])
+  })
+})
+
 describe('the toolbar', () => {
   // Wrong behaviour caught: a picture could only be added from the block type list labelled "Text" or the "/" menu, so
   // people found no way to add one.
@@ -326,7 +378,7 @@ describe('the toolbar', () => {
       await wrapper.get('button[aria-label="Weitere Werkzeuge"]').trigger('click')
       await until(() => document.querySelectorAll('[role="menu"] [role^="menuitem"]').length > 0)
       const items = [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')]
-      expect(items.map((i) => i.textContent?.trim())).toEqual(['Durchgestrichen', 'Code', 'Suchen', 'Markdown'])
+      expect(items.map((i) => i.textContent?.trim())).toEqual(['Fußnote', 'Durchgestrichen', 'Code', 'Suchen', 'Markdown'])
       items.find((i) => i.textContent?.trim() === 'Suchen')!.click()
       await until(() => wrapper.find('[role="search"]').exists())
     } finally {
@@ -542,5 +594,53 @@ describe('table tools', () => {
     editor.commands.undo()
     expect(toast.dismiss).toHaveBeenCalled()
     expect(await saved()).toBe(text)
+  })
+})
+
+describe('footnotes', () => {
+  const field = () => document.querySelector<HTMLInputElement>('input[placeholder="Quelle oder Anmerkung"]')
+  const saved = (wrapper: Awaited<ReturnType<typeof mounted>>) => wrapper.emitted('update:modelValue')!.at(-1)![0]
+
+  // Wrong behaviour caught: an owner cannot see or change a footnote in the rich editor, or a new one stays without a note.
+  test('a footnote is a raised number; its note is changed and removed in a popover, and a new one asks for its note', async () => {
+    const wrapper = await mounted({ text: 'Eins[^1] und zwei.\n\n[^1]: Erste Quelle\n', profile: 'basic' })
+    const number = wrapper.get('button[aria-label="Fußnote 1"]')
+    expect(number.text()).toBe('1')
+    await number.trigger('click')
+    await until(() => field() !== null)
+    expect(field()!.value).toBe('Erste Quelle')
+    expect(document.getElementById(field()!.getAttribute('aria-describedby')!)!.textContent).toBe('Eine Webadresse (https://…) wird ein Link.')
+    field()!.value = 'Siehe https://example.org'
+    field()!.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    field()!.closest('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await wait(350)
+    await wait(350)
+    expect(saved(wrapper)).toBe('Eins[^1] und zwei.\n\n[^1]: Siehe https://example.org\n')
+
+    // The toolbar adds one at the cursor; its field opens empty, and the note typed there is saved.
+    editorOf(wrapper).commands.setTextSelection(15)
+    await wrapper.get('button[aria-label="Fußnote"]').trigger('click')
+    await until(() => field() !== null && field()!.value === '')
+    field()!.value = 'Zweite'
+    field()!.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    field()!.closest('form')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await wait(350)
+    expect(saved(wrapper)).toBe('Eins[^1] und zwei[^2].\n\n[^1]: Siehe https://example.org\n[^2]: Zweite\n')
+
+    await wrapper.get('button[aria-label="Fußnote 1"]').trigger('click')
+    await until(() => [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Fußnote entfernen'))
+    ;[...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Fußnote entfernen')!.click()
+    await wait(350)
+    expect(saved(wrapper)).toBe('Eins und zwei[^2].\n\n[^2]: Zweite\n')
+  })
+
+  // Wrong behaviour caught: opening a text whose file has an empty note pops a field open and moves the focus there.
+  test('a text with an empty note opens without opening the note', async () => {
+    const wrapper = await mounted({ text: 'Eins[^1].\n\n[^1]:\n', profile: 'basic' })
+    expect(wrapper.get('button[aria-label="Fußnote 1"]').text()).toBe('1')
+    await wait(100)
+    expect(field()).toBeNull()
   })
 })

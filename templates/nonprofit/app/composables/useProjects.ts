@@ -3,14 +3,15 @@ import type { Card } from '~/components/block/Cards.vue'
 
 /** The visible projects as cards (BlockCards): title, summary, photo, and for a campaign its last day. A campaign
  *  leaves the site after its `ends` day by itself. */
-export function useProjectCards() {
-  const projects = useGinko('projects')
+export async function useProjectCards() {
   const locale = useGinkoLocale()
   const { t, format } = useI18n('projects')
+  const projects = await useGinko('projects')
   return computed<Card[]>(() => projects.value.items.map((project) => {
     const { ends } = projectCampaign(project.data)
     return {
       key: project.id,
+      id: project.id,
       title: project.data.title,
       to: project.urls?.[locale.value] ?? '',
       text: project.data.summary,

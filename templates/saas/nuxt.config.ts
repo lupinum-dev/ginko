@@ -1,6 +1,5 @@
 import tailwindcss from '@tailwindcss/vite'
 import ginko from './ginko.config.ts'
-import { checkSiteUrl } from './site-url.ts'
 
 export default defineNuxtConfig({
   extends: ['@lupinum/ginko-docs'],
@@ -25,8 +24,5 @@ export default defineNuxtConfig({
     defaults: { weights: ['400 700'], styles: ['normal'], subsets: ['latin', 'latin-ext'] },
   },
   shadcn: { prefix: '', componentDir: './app/components/ui' },
-  hooks: {
-    'build:before': () => checkSiteUrl(ginko.url),
-  },
   vite: { plugins: [tailwindcss()] },
 })

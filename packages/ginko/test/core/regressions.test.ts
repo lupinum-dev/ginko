@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { statusRules } from '@lupinum/ginko/patterns'
 import restaurant from '../../../../sites/restaurant/ginko.config.ts'
 import {
-  buildBundle, checkSchema, diffSchema, isSafeHref, migrationFingerprint, printOf, resolveEntry,
+  buildBundle, checkSchema, diffSchema, isSafeHref, migrationDescriptors, printOf, resolveEntry, RETIRED_GONE,
   serializeSchema, servedBundle, sortEntries, validate, type BundleBrick, type BundleItem, type CollectionBrick,
   type Field, type Fields, type Issue, type Json, type Locale, type Schema, type StoredEntry,
 } from '../../src/core/index.ts'
@@ -20,10 +21,11 @@ function node(s: Schema, path: string): Record<string, unknown> {
   return cur as Record<string, unknown>
 }
 const fieldsOf = (s: Schema, brick: string) => node(s, `bricks.${brick}.fields`)
-const retire = (s: Schema, path: string, rule: Schema['retired'][string]) => {
+// A field retired in a model stored before migration files (resolveEntry still answers it).
+const retire = (s: Schema, path: string, rule: NonNullable<Schema['retired']>[string]) => {
   const [brick, name] = path.split('.')
   node(s, `bricks.${brick}.fields.${name}`).retired = true
-  s.retired[path] = rule
+  s.retired = { ...s.retired, [path]: rule }
 }
 
 function collectionOf(s: Schema, key: string): CollectionBrick {
@@ -69,18 +71,6 @@ describe('diff.ts:131 removing text max lowers the effective limit', () => {
   })
 })
 
-describe('diff.ts:119 retiring keeps the production definition of the field', () => {
-  it('rejects a retirement that raises the limit of the retired field, which old readers rely on', () => {
-    const prod = base()
-    fieldsOf(prod, 'seo').legacy = { type: 'text', label: 'Alt', max: 10, optional: true }
-    const next = base()
-    fieldsOf(next, 'seo').legacy = { type: 'text', label: 'Alt', max: 500, optional: true, retired: true }
-    fieldsOf(next, 'seo').current = { type: 'text', label: 'Aktuell', max: 500, optional: true }
-    next.retired['seo.legacy'] = { from: 'current' }
-    expect(diffSchema(prod, next).rejected.map((r) => [r.path, r.kind])).toEqual([['seo.legacy', 'retiredFieldChanged']])
-  })
-})
-
 describe('diff.ts:95 the diff is deny-by-default for unknown properties', () => {
   it.each([
     ['brick', (next: Schema) => { node(next, 'bricks.menu').priority = 1 }, ['menu', 'unknownChange']],
@@ -97,17 +87,17 @@ describe('validate.ts:33 patch validation matches changed leaf paths and their c
   // Five lunch rows; the Monday row carries `monday` as its dish.
   const lunch = (monday: unknown) => ({
     weekOf: '2026-10-05',
-    days: weekdays.map((day) => ({ _id: `ld${day}000000`, day, dish: day === 'mo' ? monday : { de: 'Gulasch' }, allergens: [] })),
+    days: Object.fromEntries(weekdays.map((day) => [day, { dish: day === 'mo' ? monday : { de: 'Gulasch' }, allergens: [] }])),
   })
 
   it.each([
-    ['the changed dish leaf', 'days.ldmo000000.dish', true],
-    ['the changed row that contains it', 'days.ldmo000000', true],
-    ['the whole days list', 'days', true],
-    ['a changed leaf of another row', 'days.ldtu000000.dish', false],
+    ['the changed dish leaf', 'days.mo.dish', true],
+    ['the changed row that contains it', 'days.mo', true],
+    ['the whole days field', 'days', true],
+    ['a changed leaf of another row', 'days.tu.dish', false],
   ] as const)('a bad value is an error when %s changed, else a warning', async (_name, changed, isError) => {
     const result = (await validate(schema, 'lunch', lunch({ de: 123 }), { mode: 'patch', changed: new Set([changed]) }))
-    const issue = [['days.ldmo000000.dish.de', 'TYPE']]
+    const issue = [['days.mo.dish.de', 'TYPE']]
     expect(pairs(result.errors)).toEqual(isError ? issue : [])
     expect(pairs(result.warnings)).toEqual(isError ? [] : issue)
   })
@@ -220,30 +210,21 @@ describe('validate.ts:159 image values enforce their keys and their alt locales'
 })
 
 describe('schema.ts:48 checkSchema rejects invalid executable contracts', () => {
-  const migration = (id: string) => ({ id, brick: 'seo', fills: 'title', fingerprint: migrationFingerprint('seo', 'title', () => 'x') })
+  const migration = (id: string) => migrationDescriptors({ [id]: { fill: { 'seo.title': () => 'x' } } })[0]!
 
   it.each([
     ['a text default that is not localized', (s: Schema) => { node(s, 'bricks.seo.fields.title').default = 123 },
       ['seo.title.default: “Titel” must be stored per language.']],
-    ['two migrations with the same ID', (s: Schema) => { s.migrations.push(migration('2026-11-seo-copy'), migration('2026-11-seo-copy')) },
+    ['two migrations with the same ID', (s: Schema) => { s.migrations.push(migration('2026-11-01-seo-copy'), migration('2026-11-01-seo-copy')) },
       ['Migrations: duplicate ID.']],
     ['a malformed migration ID', (s: Schema) => { s.migrations.push(migration('seo-copy')) },
-      ['Migration “seo-copy”: ID must look like “2026-11-name”.']],
-    ['a retirement rule on a field that is not marked retired', (s: Schema) => { s.retired['seo.title'] = { from: 'title' } },
-      ['retired: field “seo.title” has no retired marker.']],
+      ['Migration “seo-copy”: the file name must look like “2026-11-30-rename-headline.ts”.']],
+    ['a retirement rule', (s: Schema) => { s.retired = { 'seo.title': { from: 'title' } } },
+      [RETIRED_GONE]],
   ] as const)('%s', (_name, mutate, problems) => {
     const s = base()
     mutate(s)
-    expect(checkSchema(s)).toEqual(problems)
-  })
-})
-
-describe('schema.ts:138 a mirror with the same effective money limit is compatible', () => {
-  it('accepts a money mirror whose omitted max equals the old explicit max', () => {
-    const s = base()
-    fieldsOf(s, 'menu').priceOld = { type: 'money', label: 'Alter Preis', max: 100000000, optional: true, retired: true }
-    s.retired['menu.priceOld'] = { from: 'price' }
-    expect(checkSchema(s)).toEqual([])
+    expect(checkSchema(s, statusRules)).toEqual(problems)
   })
 })
 
@@ -285,17 +266,17 @@ describe('Astra phase 4 re-review', () => {
   const text = { type: 'text', label: 'Text' } as const
   const list = (of: Fields) => ({ type: 'list', label: 'Rows', itemLabel: 'Row', max: 5, of }) as const
   const make = (fields: Fields): Schema => serializeSchema({
-    site: 'test', name: 'Test', url: 'https://example.com', timeZone: 'UTC', locales: ['de'], currency: 'EUR', pages: {},
-    bricks: { menu: { kind: 'collection', label: 'Menu', max: 10, order: 'manual', fields } },
+    site: 'test', name: 'Test', url: 'https://example.com', timeZone: 'UTC', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: {},
+    bricks: { menu: { kind: 'collection', label: 'Menu', listing: { title: 'title' }, max: 10, order: 'manual', fields: { title: text, ...fields } } },
   })
 
   it('diff.ts:99 a column inside a retired list cannot be retired on its own', () => {
     const before = make({ rows: list({ name: text }) })
     before.bricks.menu!.fields.rows!.retired = true
-    before.retired['menu.rows'] = { value: [] }
+    before.retired = { 'menu.rows': { value: [] } }
     const after = structuredClone(before)
     ;(after.bricks.menu!.fields.rows as { of: Fields }).of.name!.retired = true
-    expect(checkSchema(after)).toContain('menu.rows.name: columns of a list cannot be retired one by one.')
+    expect(checkSchema(after, statusRules)).toContain('menu.rows.name: columns of a list cannot be retired one by one.')
     expect(diffSchema(before, after).rejected.map((r) => r.kind)).toContain('retiredFieldChanged')
   })
 
@@ -306,29 +287,13 @@ describe('Astra phase 4 re-review', () => {
     const a = make({ name: text })
     const b = structuredClone(a)
     mutate(b)
-    expect(checkSchema(b).some((p) => p.includes('unknown property “future”'))).toBe(true)
+    expect(checkSchema(b, statusRules).some((p) => p.includes('unknown property “future”'))).toBe(true)
     expect(diffSchema(a, b).rejected.map((r) => r.kind)).toContain('unknownChange')
   })
 
   it('schema.ts:65 validates defaults of list columns', () => {
-    expect(checkSchema(make({ rows: list({ name: { ...text, default: 123 } as unknown as Field }) })).length).toBeGreaterThan(0)
+    expect(checkSchema(make({ rows: list({ name: { ...text, default: 123 } as unknown as Field }) }), statusRules).length).toBeGreaterThan(0)
   })
 
-  it('schema.ts:140 an explicit EUR mirrors the implicit site currency EUR', () => {
-    const s = make({ old: { type: 'money', label: 'Old', currency: 'EUR', retired: true }, current: { type: 'money', label: 'Current' } })
-    s.retired['menu.old'] = { from: 'current' }
-    expect(checkSchema(s)).toEqual([])
-  })
 })
 
-describe('Astra phase 5 re-review: release.ts:253 / :220', () => {
-  it.each([
-    { name: 'file', field: { type: 'file', label: 'Anhang', accept: ['pdf'], maxBytes: 1024, optional: true, retired: true } },
-    { name: 'image in a list', field: { type: 'list', label: 'Bilder', itemLabel: 'Bild', max: 5, optional: true, retired: true, of: { image: { type: 'image', label: 'Bild' } } } },
-  ])('a retired $name cannot carry a constant value (it would hold an unchecked upload)', ({ field }) => {
-    const s = serializeSchema(restaurant)
-    s.bricks.menu!.fields.attachment = field as unknown as Field
-    s.retired['menu.attachment'] = { value: null }
-    expect(checkSchema(s).some((p) => p.includes('cannot have a fixed value'))).toBe(true)
-  })
-})

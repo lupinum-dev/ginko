@@ -4,7 +4,7 @@ import { legalPages, siteName, telHref, type LegalKey } from '../utils/site'
 const { labels } = useSite()
 const path = useGinkoPath()
 const { t } = useI18n()
-const company = useGinko('company')
+const company = await useGinko('company')
 const legal: LegalKey[] = ['terms', 'avv', 'privacy', 'imprint']
 const nav = ['pricing', 'changelog', 'blog', 'faq'] as const
 </script>
@@ -12,7 +12,7 @@ const nav = ['pricing', 'changelog', 'blog', 'faq'] as const
 <template>
   <footer class="footer">
     <div class="wrap grid">
-      <div>
+      <div v-ginko="company">
         <p class="name"><span class="mark" aria-hidden="true" />{{ siteName }}</p>
         <p class="address">
           {{ company.data.name }}<br>{{ company.data.street }}<br>{{ company.data.city }}

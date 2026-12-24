@@ -5,13 +5,13 @@ import { ArrowRight } from '@lucide/vue'
 // One tag: the posts that carry it, newest first. Tags are free text in each language's files, so a tag has no
 // translation: the page names only its own language as alternate (a link to another language's news page would be a
 // false hreflang), so the switch shows it as not translated. A tag no visible post carries is a 404. The address is
-// the news page's, then the word for `tags` in app/routes.ts (`segments`), then the tag.
+// the news page's, then `/tags/`, then the tag (@lupinum/ginko gives a page below a `pages` key its parent's path).
 definePageMeta({
   i18nAlternates: (to, { locale }) => ({ [locale]: to.path }),
 })
 const route = useRoute()
-const posts = useBlogPosts()
-const tags = useBlogTags()
+const posts = await useBlogPosts()
+const tags = await useBlogTags()
 const path = useGinkoPath()
 const { t } = useI18n('blog')
 const slug = computed(() => String(route.params.tag))
@@ -23,7 +23,7 @@ const tag = toRef(() => {
 })
 const tagged = computed(() => posts.value.filter((post) => post.tags.some((name) => tagSlug(name) === tag.value.slug)))
 const title = computed(() => t('tagged', { tag: tag.value.name }))
-usePageSeo(() => ({ title: title.value, description: t('count', { count: tag.value.count }) }))
+await usePageSeo(() => ({ title: title.value, description: t('count', { count: tag.value.count }) }))
 </script>
 
 <template>

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, watch } from 'node:fs
 import { join } from 'node:path'
 import { addComponent, addImports, addPlugin, addServerHandler, addServerImports, addNitroPlugin, addTemplate, addTypeTemplate, createResolver, defineNuxtModule, hasNuxtModule, updateTemplates } from '@nuxt/kit'
 import { cachedNegotiatedPaths } from './cache-rules.ts'
+import { withAppFolders } from './folders.ts'
 import { localizePages } from './pages.ts'
 import { MANIFEST_VERSION, type Manifest, type ManifestSource } from './manifest.ts'
 import { compileTree, mergeTrees, sourceProblem, type RawTree } from './core/compiler.ts'
@@ -93,7 +94,7 @@ export default defineNuxtModule<ModuleOptions>({
       const sources: ManifestSource[] = []
       const libraries: MessageSource[] = []
       await nuxt.callHook('ginko-i18n:sources', libraries)
-      for (const lib of libraries) {
+      for (const lib of withAppFolders(nuxt.options.rootDir, libraries)) {
         const problem = sourceProblem(lib)
         if (problem) throw new Error(problem)
         sources.push({ ...lib, origin: 'library' })

@@ -1,4 +1,4 @@
-import { sessionsInOrder, type SessionJsonLdInput, type SessionStatus } from '@lupinum/ginko/basics'
+import { sessionsInOrder, type SessionJsonLdInput, type SessionStatus } from '@lupinum/ginko/patterns'
 
 /** A session as the programme, a speaker's page and "now and next" show it: every value read from its entry. */
 export interface SessionEntry {
@@ -17,39 +17,34 @@ export interface SessionEntry {
   speakers: { id: string, name: string, to?: string }[]
 }
 
-// A stored status this code does not know (`UnknownChoice`: added by a later release of basics) shows as open.
+// A stored status this code does not know (`UnknownChoice`: added by a later release of the patterns) shows as open.
 const STATUSES: SessionStatus[] = ['open', 'soldOut', 'cancelled']
 
 /**
  * The sessions still to come (the brick hides a session after its day) of the events on the site, in programme order:
  * by date, then start time (`sessionsInOrder`), with their speakers from `people`. A session of an event that is not
- * on the site (a draft, past, or without this language) is left out too: the reference to its event does not hide
- * it. The one place that reads the `sessions` brick, so the programme, the speaker pages, "now and next" and the
- * JSON-LD show the same sessions, times and rooms.
+ * on the site (a draft, past, or without this language) is left out too: its reference to the event reads as absent.
+ * The one place that reads the `sessions` brick, so the programme, the speaker pages, "now and next" and the JSON-LD
+ * show the same sessions, times and rooms. Awaited, like `useGinko`.
  */
-export function useSessions() {
-  const sessions = useGinko('sessions')
-  const events = useGinko('events')
-  const people = useGinko('people')
-  return computed<SessionEntry[]>(() => {
-    const shown = new Set(events.value.items.map((event) => event.id))
-    const byId = new Map(people.value.items.map((person) => [person.id, person]))
-    return sessionsInOrder(sessions.value.items).filter((session) => shown.has(session.data.event)).map((session) => ({
+export async function useSessions() {
+  const sessions = await useGinko('sessions')
+  return computed<SessionEntry[]>(() => sessionsInOrder(sessions.value.items).flatMap((session) => {
+    const event = session.data.event
+    if (!event) return []
+    return [{
       id: session.id,
-      event: session.data.event,
+      event: event.id,
       title: session.data.title,
-      summary: session.data.summary ?? undefined,
+      summary: session.data.summary,
       date: session.data.date,
       from: session.data.from,
       to: session.data.to,
-      room: session.data.room ?? undefined,
+      room: session.data.room,
       status: STATUSES.find((status) => status === session.data.status) ?? 'open',
-      speakers: (session.data.speakers ?? []).flatMap((id) => {
-        const person = byId.get(id)
-        return person ? [{ id, name: person.data.name, to: person.url }] : []
-      }),
-    }))
-  })
+      speakers: (session.data.speakers ?? []).map((person) => ({ id: person.id, name: person.data.name, to: person.url })),
+    }]
+  }))
 }
 
 /** Texts of a session in the page's language: "10:30–11:15", the state as a word (none while it takes place), the day. */
@@ -85,9 +80,9 @@ export function useSessionClock() {
  * "Now and next" at the clock of useSessionClock: the sessions running now, the next ones, whether the day is over and
  * the first session of the next day with sessions. `state.day` is false on a day without sessions.
  */
-export function useNowAndNext() {
-  const rows = useSessions()
+export async function useNowAndNext() {
   const { at, tick } = useSessionClock()
+  const rows = await useSessions()
   const state = computed(() => nowAndNext(rows.value, at.value.date, at.value.clock))
   return { state, at, tick }
 }
@@ -96,8 +91,8 @@ export function useNowAndNext() {
  * The sessions of one event for its Event JSON-LD (each a `subEvent`): the events feature's event page reads this
  * function when the sessions feature is there, so the event page describes the whole programme.
  */
-export function useSessionsLd(event: () => string) {
-  const rows = useSessions()
+export async function useSessionsLd(event: () => string) {
+  const rows = await useSessions()
   return computed<SessionJsonLdInput[]>(() => rows.value.filter((row) => row.event === event()).map((row) => ({
     title: row.title,
     date: row.date,

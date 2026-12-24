@@ -2,13 +2,12 @@
 <script setup lang="ts">
 import { formatMoney } from '@lupinum/ginko'
 
-const langOf = useGinkoLang()
 
 const props = defineProps<{ limit?: number }>()
 const { lang } = useSite()
 const { t, language } = useI18n()
 const eventWhen = useEventWhen()
-const events = useGinko('events')
+const events = await useGinko('events')
 const items = computed(() => (props.limit ? events.value.items.slice(0, props.limit) : events.value.items))
 const day = (date: string) => new Intl.DateTimeFormat(lang.value === 'de' ? 'de-AT' : 'en-GB', { timeZone: 'UTC', day: 'numeric' }).format(new Date(`${date}T12:00:00Z`))
 const month = (date: string) => new Intl.DateTimeFormat(lang.value === 'de' ? 'de-AT' : 'en-GB', { timeZone: 'UTC', month: 'short' }).format(new Date(`${date}T12:00:00Z`)).replace('.', '')
@@ -16,10 +15,10 @@ const month = (date: string) => new Intl.DateTimeFormat(lang.value === 'de' ? 'd
 
 <template>
   <ol v-if="items.length" class="events">
-    <li v-for="e in items" :key="e.id" class="event">
+    <li v-for="e in items" :key="e.id" v-ginko="e" class="event">
       <p class="date" aria-hidden="true"><span class="d">{{ day(e.data.when.from) }}</span><span class="m">{{ month(e.data.when.from) }}</span></p>
       <div class="body">
-        <h3 :lang="langOf(e, 'title')"><NuxtLink :to="e.url">{{ e.data.title }}</NuxtLink></h3>
+        <h3 :lang="e.lang.title"><NuxtLink :to="e.url">{{ e.data.title }}</NuxtLink></h3>
         <p class="meta">
           <span>{{ eventWhen(e.data.when, e.data.start) }}</span>
           <span v-if="e.data.price" class="price">{{ formatMoney(e.data.price, language) }}</span>

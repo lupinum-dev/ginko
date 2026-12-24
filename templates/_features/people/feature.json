@@ -1,0 +1,35 @@
+{
+  "summary": "A team page with photo, role and contact of each person.",
+  "needs": [
+    "site"
+  ],
+  "files": [
+    "app/components/people/List.vue",
+    "app/pages/team.vue",
+    "i18n/people/ar.json",
+    "i18n/people/de.json",
+    "i18n/people/en.json",
+    "i18n/people/fr.json"
+  ],
+  "imports": {
+    "@lupinum/ginko/patterns": [
+      "people"
+    ]
+  },
+  "bricks": {
+    "people": "people()"
+  },
+  "pages": {
+    "team": {
+      "en": "/team",
+      "de": "/team",
+      "fr": "/equipe",
+      "ar": "/fariq"
+    }
+  },
+  "entries": {},
+  "feeds": {},
+  "keys": [],
+  "dependencies": [],
+  "leftForYou": []
+}

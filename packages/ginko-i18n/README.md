@@ -339,6 +339,9 @@ nuxt.hook('ginko-i18n:sources', (sources) => {
 `useI18n('cms')` then gives a translator whose keys are relative to that namespace. `namespace` is
 required, so a library never overrides the app's own keys.
 
+The app's own shared components need no hook: each folder in the app's `i18n/` is read as a namespace
+of the same name (`i18n/site/en.json` gives `useI18n('site')`), with the same rank as a library.
+
 ### Outside Nuxt
 
 The translator also runs without Nuxt: in Convex functions, emails, scripts or another framework.
@@ -372,6 +375,7 @@ const { t } = createTranslator({
   messages: compileTree({ greeting: 'Hallo {name}' }).tree,
   language: 'de-AT',
   timeZone: 'Europe/Vienna',
+  week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
 })
 t('greeting', { name: 'Romi' }) // "Hallo Romi"
 
@@ -528,6 +532,9 @@ Messages are [ICU MessageFormat](https://unicode-org.github.io/icu/userguide/for
 | Literal text | `'{'` and `'<'` (an apostrophe quotes) |
 
 Every `plural` and `select` needs an `other` case. Plural and number arguments are typed as `number`.
+
+A value that ends in a full stop ("6. Jan.", "usw.") directly before a full stop of the message gives one stop, not
+two, when that stop ends the message or a space follows it. `{a}.{b}` and an ellipsis in a value stay as they are.
 
 Keys are names, and nesting separates them: `t('nav.about')` reads `{ "nav": { "about": … } }`. So a
 key must not contain `.` and must not be empty. The build, `compileTree` and the CLI fail on such a key

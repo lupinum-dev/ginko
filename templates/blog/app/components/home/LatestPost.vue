@@ -8,7 +8,7 @@ const { format, t } = useI18n('blog')
 </script>
 
 <template>
-  <article class="group relative grid gap-6 lg:grid-cols-12 lg:items-center lg:gap-12">
+  <article v-ginko="post" class="group relative grid gap-6 lg:grid-cols-12 lg:items-center lg:gap-12">
     <GinkoImage
       v-if="post.image"
       :image="post.image"

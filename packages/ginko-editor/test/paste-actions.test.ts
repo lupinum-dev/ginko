@@ -6,7 +6,7 @@ import { Slice } from '@tiptap/pm/model'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { describe, expect, test, vi } from 'vitest'
 import {
-  cancelUpload, createGinkoEditor, docProblems, figureTag, finishUpload, imageFrameOf, isUploading, linkCardTag, makeFigure, makeLinkCard, setImageFrame, sourceProblems, startUpload,
+  cancelUpload, createGinkoEditor, docProblems, figureTag, finishUpload, footnoteNumber, imageFrameOf, imageHiddenOnSmall, isUploading, linkCardTag, makeFigure, makeLinkCard, setImageFrame, setImageHiddenOnSmall, sourceProblems, startUpload,
   type GinkoEditorOptions, type GinkoRichEditor,
 } from '../src/core/index.ts'
 
@@ -31,6 +31,38 @@ describe('plain text that is Markdown', () => {
     expect(paste(handle, { text: '## Titel\n\n- eins\n- zwei' })).toBe(true)
     await tick()
     expect(await handle.markdown()).toBe('## Titel\n\n- eins\n- zwei')
+  })
+
+  // Wrong behaviour caught: a pasted note takes the parsed text as its source, so `\*` and `\[` lose their backslash
+  // and the saved note is other Markdown than the pasted one.
+  test('a pasted footnote keeps the Markdown source of its note', async () => {
+    const handle = await open('', 'basic')
+    expect(paste(handle, { text: 'Eins[^1] und zwei[^2]\n\n[^1]: 5 \\* 3 \\* 2\n[^2]: a \\[b\\]' })).toBe(true)
+    await tick()
+    expect(await handle.markdown()).toBe('Eins[^1] und zwei[^2]\n\n[^1]: 5 \\* 3 \\* 2\n[^2]: a \\[b\\]')
+  })
+
+  // Wrong behaviour caught: a pasted `[^1]` with its own note joins the text's `[^1]`, and one of the notes is lost.
+  test.each([
+    ['Markdown text', (handle: GinkoRichEditor) => paste(handle, { text: 'b[^1]\n\n[^1]: B' })],
+    ['the editor\'s own HTML', (handle: GinkoRichEditor) => handle.editor.view.pasteHTML('<p>b<sup data-ginko-footnote="1" title="B">1</sup></p>')],
+  ])('a pasted footnote with a used label and another note gets the next number (%s)', async (_, run) => {
+    const handle = await open('a[^1]\n\n[^1]: A\n', 'basic')
+    handle.editor.commands.setTextSelection(handle.editor.state.doc.content.size - 1)
+    run(handle)
+    await tick()
+    const shown: number[] = []
+    handle.editor.state.doc.descendants((node, pos) => { if (node.type.name === 'footnote') shown.push(footnoteNumber(handle.editor.state.doc, pos)) })
+    expect(shown).toEqual([1, 2])
+    expect(await handle.markdown()).toBe('a[^1]b[^2]\n\n[^1]: A\n[^2]: B\n')
+  })
+
+  test('a pasted footnote with a used label and the same note stays one note', async () => {
+    const handle = await open('a[^1]\n\n[^1]: A\n', 'basic')
+    handle.editor.commands.setTextSelection(handle.editor.state.doc.content.size - 1)
+    paste(handle, { text: 'b[^1]\n\n[^1]: A' })
+    await tick()
+    expect(await handle.markdown()).toBe('a[^1]b[^1]\n\n[^1]: A\n')
   })
 
   test('a Markdown the profile does not allow stays text', async () => {
@@ -119,6 +151,21 @@ describe('the frame of a picture in a text', () => {
     expect(handle.editor.state.selection.from).toBe(pos)
     expect(await handle.markdown()).toBe('Eins ![Hof](/hof.png){aspect="16:9"}\n')
     setImageFrame(handle.editor, pos, { aspect: undefined, fit: 'contain' })
+    expect(await handle.markdown()).toBe('Eins ![Hof](/hof.png)\n')
+  })
+
+  // Wrong behaviour caught: "hide on small screens" from the image menu that is lost on save, that takes the picture's
+  // frame with it (or goes when the frame goes), or that stays in the text after it is switched off.
+  test('hiding on small screens is written beside the frame and removed alone', async () => {
+    const handle = await open('Eins ![Hof](/hof.png){aspect="4:3"}\n', 'rich')
+    const pos = imageAt(handle)
+    setImageHiddenOnSmall(handle.editor, pos, true)
+    expect(imageHiddenOnSmall(handle.editor.state.doc.nodeAt(pos)!)).toBe(true)
+    expect(handle.editor.state.selection.from).toBe(pos)
+    expect(await handle.markdown()).toBe('Eins ![Hof](/hof.png){aspect="4:3" hide="small"}\n')
+    setImageFrame(handle.editor, pos, { aspect: undefined, fit: 'cover' })
+    expect(await handle.markdown()).toBe('Eins ![Hof](/hof.png){hide="small"}\n')
+    setImageHiddenOnSmall(handle.editor, pos, false)
     expect(await handle.markdown()).toBe('Eins ![Hof](/hof.png)\n')
   })
 
@@ -213,6 +260,19 @@ describe('problems at the block', () => {
       ['editor.prop.missing', { label: 'Link' }, 'Link is missing.'],
       ['editor.problem.imageNoDescription', undefined, 'The image has no description.'],
     ])
+    // Each problem points at its own node: "Beheben" opens that one. The picture sits inside a paragraph.
+    expect(found.map((p) => handle.editor.state.doc.nodeAt(p.pos)?.type.name)).toEqual(['component', 'image'])
+  })
+
+  // Wrong behaviour caught: "Beheben" at a figure inside a column opened the settings of the column around it.
+  test('a problem inside a container points at the inner block, not at the block around it', async () => {
+    const handle = await open('::::layout\n:::column\n::figure{src="/a.png" alt="A"}\n::\n:::\n::::\n', 'page')
+    handle.editor.commands.command(({ tr }) => {
+      tr.doc.descendants((node, pos) => { if (node.type.name === 'component' && node.attrs.tag === 'figure') tr.setNodeMarkup(pos, undefined, { ...node.attrs, props: { src: '/a.png' } }) })
+      return true
+    })
+    const found = docProblems(handle.editor.state.doc, components)
+    expect(found.map((p) => handle.editor.state.doc.nodeAt(p.pos)?.attrs.tag)).toEqual(['figure'])
   })
 
   test('a tag the registry does not have: key and params, English from the catalog', async () => {

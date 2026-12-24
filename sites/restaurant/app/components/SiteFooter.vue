@@ -3,17 +3,17 @@ import { siteName, telHref } from '../utils/site'
 
 const path = useGinkoPath()
 const { t } = useI18n()
-const contact = useGinko('contact')
+const contact = await useGinko('contact')
 </script>
 
 <template>
   <footer class="footer">
     <div class="wrap grid">
-      <div>
+      <div v-ginko="contact">
         <p class="name">{{ siteName }}</p>
         <p>{{ contact.data.street }}<br>{{ contact.data.postalCode }} {{ contact.data.city }}</p>
       </div>
-      <div>
+      <div v-ginko="contact">
         <p><a :href="telHref(contact.data.phone)">{{ contact.data.phone }}</a></p>
         <p v-if="contact.data.email"><a :href="`mailto:${contact.data.email}`">{{ contact.data.email }}</a></p>
       </div>

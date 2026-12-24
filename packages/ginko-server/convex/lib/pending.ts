@@ -6,6 +6,7 @@ import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import { fileIdsOf, type Data, type Prints } from './content'
 import { syncFileRefs, uploadIdsOf } from './write'
+import { countWaiting, waitingBytes } from './waiting'
 
 export type Pending = Doc<'pendingChanges'>
 
@@ -27,7 +28,7 @@ export async function pendingBySite(ctx: QueryCtx, site: Id<'sites'>): Promise<M
 export const underRoot = (leaf: string, root: string) => leaf === root || leaf.startsWith(`${root}.`)
 
 /** The entry as its unpublished changes make it: their fields and the prints under them over the stored ones. */
-export function overlay(entry: Pick<Doc<'entries'>, 'data' | 'prints'>, pending: Pending | null | undefined): { data: Data; prints: Prints } {
+export function overlay(entry: Pick<Doc<'entries'>, 'data' | 'prints'>, pending: Pick<Pending, 'fields' | 'prints'> | null | undefined): { data: Data; prints: Prints } {
   if (!pending) return { data: entry.data as Data, prints: entry.prints }
   const roots = Object.keys(pending.fields)
   const data: Data = { ...(entry.data as Data) }
@@ -41,13 +42,12 @@ export function overlay(entry: Pick<Doc<'entries'>, 'data' | 'prints'>, pending:
   return { data, prints }
 }
 
-/** What the Studio shows about unpublished changes: since when, the last save, the fields, a planned time. */
+/** What the Studio shows about unpublished changes: since when, the last save, the fields. */
 export function pendingInfo(pending: Pending, user?: string) {
   return {
     since: pending.since,
     at: pending.at,
     fields: Object.keys(pending.fields),
-    ...(pending.publishAt === undefined ? {} : { publishAt: pending.publishAt }),
     ...(user !== undefined && pending.by === user ? { own: true } : {}),
   }
 }
@@ -64,7 +64,7 @@ export async function syncPendingRefs(ctx: MutationCtx, schema: Schema, pending:
 
 /**
  * Takes `roots` out of the unpublished changes after a save put them online at once (`entries.save` with `publish`):
- * the published value replaces what waited, the other fields keep waiting. An empty set goes with its planned publish.
+ * the published value replaces what waited, the other fields keep waiting. An empty set goes.
  */
 export async function dropPendingRoots(ctx: MutationCtx, schema: Schema, held: Pending, roots: readonly string[]) {
   if (!roots.some((r) => Object.hasOwn(held.fields, r))) return
@@ -73,12 +73,22 @@ export async function dropPendingRoots(ctx: MutationCtx, schema: Schema, held: P
   const revs = Object.fromEntries(Object.entries(held.revs).filter(([r]) => !roots.includes(r)))
   const prints = Object.fromEntries(Object.entries(held.prints).filter(([leaf]) => !roots.some((r) => underRoot(leaf, r))))
   await ctx.db.patch(held._id, { fields, revs, prints })
+  await countWaiting(ctx, held.site, waitingBytes({ fields, prints }) - waitingBytes(held))
   await syncPendingRefs(ctx, schema, { ...held, fields })
 }
 
-/** Deletes unpublished changes with their planned publish (unless that run is the one calling) and file references. */
-export async function dropPending(ctx: MutationCtx, held: Pending, running = false) {
-  if (held.publishJob && !running) await ctx.scheduler.cancel(held.publishJob)
+/** Replaces the values of unpublished changes that only move a slug (lib/entries/names.ts): files and roots stay. */
+export async function patchPendingFields(ctx: MutationCtx, held: Pending, fields: Pending['fields']) {
+  await ctx.db.patch(held._id, { fields })
+  await countWaiting(ctx, held.site, waitingBytes({ fields, prints: held.prints }) - waitingBytes(held))
+}
+
+/** Deletes unpublished changes with their file references. */
+export async function dropPending(ctx: MutationCtx, held: Pending) {
   await syncFileRefs(ctx, held.site, 'pending', held.entry, new Set())
+  // The stored row: a caller may hold a copy from before a patch in the same mutation.
+  const stored = await ctx.db.get(held._id)
+  if (!stored) return
+  await countWaiting(ctx, held.site, -waitingBytes(stored))
   await ctx.db.delete(held._id)
 }

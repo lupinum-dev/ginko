@@ -9,6 +9,9 @@ export function isSafeHref(href: string): boolean {
   return /^(https?:\/\/[^\s]+|mailto:[^\s]+|tel:\+?[0-9 ()/-]+)$/i.test(href)
 }
 
+/** The `tel:` link for a phone number written for people ("+49 30 1234"): only digits and "+" are kept. */
+export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`
+
 /** The link or image URL when it is safe (see `isSafeHref`), else undefined: for `href`/`src` from content. */
 export function safeHref(href: string | undefined): string | undefined {
   return href !== undefined && isSafeHref(href) ? href : undefined

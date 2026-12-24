@@ -5,6 +5,7 @@
 import { definePageMeta, navigateTo, onBeforeUnmount, onMounted, ref, useNuxtApp, useRequestHeaders, useRoute, useRouter, useRuntimeConfig, useState, watch } from '#imports'
 import { coreMessage, type Bundle, type Locale } from '../../internal.ts'
 import { BUNDLE_STATE, PREVIEW_STATE } from './composables.ts'
+import type { ReadyMessage } from '../../internal.ts'
 import { listenToPlatform } from './preview-listener.ts'
 import type { GinkoPublicConfig } from './shared.ts'
 
@@ -50,7 +51,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 onMounted(() => {
   if (!valid || !locale) return
   preview.value = { session, locale }
-  if (platformOrigin) window.parent.postMessage({ type: 'ginko:ready', session }, platformOrigin)
+  if (platformOrigin) window.parent.postMessage({ type: 'ginko:ready', session, can: ['marks'] } satisfies ReadyMessage, platformOrigin)
   timer = setTimeout(() => { if (!bundles.value[locale]) failed.value = true }, 5000)
 })
 

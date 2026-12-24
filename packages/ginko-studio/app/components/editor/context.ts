@@ -16,8 +16,20 @@ export const EDITOR_COMPONENTS: InjectionKey<() => ComponentRegistry | undefined
  * their path per language; `routed`: the collections whose entries have their own page. Picked targets are stored as
  * route links (`$page.<key>`, `$<brick>.<entry id>`), which the site turns into the page address of each language.
  */
-export interface LinkTargets { pages: Record<string, Partial<Record<string, string>>>; routed: string[] }
+export interface LinkTargets { pages: Record<string, Partial<Record<string, string>>>; routed: string[]; /** The site's own host (`schema.url`). */ host?: string }
 export const EDITOR_LINK_TARGETS: InjectionKey<() => LinkTargets | undefined> = Symbol('ginko:editor-link-targets')
+/**
+ * True when a link leads to another host, so the link dialog ticks "open in a new tab" by itself: a web address whose
+ * host is not the site's (`www.` aside). A page of the site, an anchor, a mail or phone link stays in the tab.
+ */
+export function opensElsewhere(href: string, host: string | undefined): boolean {
+  if (!/^https?:\/\//i.test(href)) return false
+  const bare = (name: string) => name.toLowerCase().replace(/^www\./, '')
+  try { return !host || bare(new URL(href).hostname) !== bare(host) } catch { return false }
+}
+
+/** A typed address, mail or phone is no search: the page list (LinkTargetList) stays away for it. */
+export const LOOKS_LIKE_ADDRESS = /^(https?:|mailto:|tel:|www\.|[/#$])|@|^\S+\.[a-z]{2,}(\/|$)/i
 
 /** Provided by a Markdown editor for its parts (component settings): the library files of its pictures, and the language of the text. */
 export interface EditorFiles { images: FileImages; locale: () => string }
@@ -53,6 +65,9 @@ export function keepOpenOnTextFocus(editor: () => Editor, open: () => boolean) {
 }
 
 export const isCoarsePointer = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+
+/** A window as narrow as a phone (under 640px): a panel comes from below there, not from the side (as the library picker). */
+export const isPhoneWidth = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && !window.matchMedia('(min-width: 640px)').matches
 
 /** A pointer that can hover (mouse, trackpad): the drag handle at a block needs it; phones keep plain editing. */
 export const canHover = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover)').matches

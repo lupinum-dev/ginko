@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
-import { setup } from './setup'
+import { bundleId, setup } from './setup'
 
 type Setup = Awaited<ReturnType<typeof setup>>
 
@@ -63,8 +63,9 @@ describe('bundle files=stable', () => {
       await ctx.db.patch(entry._id, { data: { ...entry.data, image: { file: f.upload, alt: { de: 'Wein' } } } })
     })
     const image_of = async (query: string) => {
-      const bundle = (await (await s.t.fetch(`/bundle/restaurant?format=3&locale=de${query}`)).json()) as { bricks: Record<string, { items?: { id: string; data: { image?: { url: string; variants?: { url: string }[] } } }[] }> }
-      return Object.values(bundle.bricks).flatMap((brick) => brick.items ?? []).find((item) => item.id === s.entries.weinabend)!.data.image!
+      const bundle = (await (await s.t.fetch(`/bundle/restaurant?format=4&locale=de${query}`)).json()) as { bricks: Record<string, { items?: { id: string; data: { image?: { url: string; variants?: { url: string }[] } } }[] }> }
+      const id = await bundleId(s, s.entries.weinabend!)
+      return Object.values(bundle.bricks).flatMap((brick) => brick.items ?? []).find((item) => item.id === id)!.data.image!
     }
     const stable = await image_of('&files=stable')
     expect(stable.url).toBe(`/__ginko/file/${f.upload}/${f.processed}`)

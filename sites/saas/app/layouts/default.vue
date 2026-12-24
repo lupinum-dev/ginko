@@ -4,12 +4,11 @@
 import { siteName } from '../utils/site'
 import { safeHref } from '@lupinum/ginko'
 
-const langOf = useGinkoLang()
 
 const { labels } = useSite()
 const path = useGinkoPath()
 const { t } = useI18n()
-const hero = useGinko('hero')
+const hero = await useGinko('hero')
 const { alternates } = useI18n()
 
 const nav = computed(() => [
@@ -37,7 +36,7 @@ const cta = computed(() => safeHref(hero.value.data.buttonUrl))
           <NuxtLink :to="a.path" :hreflang="a.language" :lang="a.language" :aria-current="a.current ? 'page' : undefined" :class="{ current: a.current }">{{ a.code.toUpperCase() }}</NuxtLink>
         </template>
       </nav>
-      <a v-if="cta" class="button cta" :href="cta" rel="noopener" :lang="langOf(hero, 'buttonText')">{{ hero.data.buttonText }}</a>
+      <a v-if="cta" class="button cta" :href="cta" rel="noopener" :lang="hero.lang.buttonText">{{ hero.data.buttonText }}</a>
     </header>
     <main id="inhalt">
       <slot />

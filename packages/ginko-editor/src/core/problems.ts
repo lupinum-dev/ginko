@@ -76,7 +76,8 @@ export function docProblems(doc: PmNode, registry: ComponentRegistry | undefined
   const found: DocProblem[] = []
   doc.forEach((top, offset, index) => {
     top.descendants((node, pos) => {
-      const at = offset + pos
+      // `pos` counts from the start of `top`'s content, which is one after `top` itself.
+      const at = offset + 1 + pos
       if (node.type.name === 'component' && registry) {
         const tag = String(node.attrs.tag)
         const problem = componentMessage(registry, tag, (node.attrs.props ?? {}) as ComponentProps)

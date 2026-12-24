@@ -1,6 +1,6 @@
 // Retention (SPEC 12). Daily; one run handles at most 200 documents in all. A run that uses up
 // its budget schedules the next run at once, so the rest follows in batches.
-import { addDays, deletesExpired, todayIn, visibleUntil, type Schema } from '@lupinum/ginko/internal'
+import { addDays, deletesEnded, runningPeriod, todayIn, shownUntil, type Schema } from '@lupinum/ginko/internal'
 import { internal } from './_generated/api'
 import { internalMutation } from './_generated/server'
 import { windowOf } from './bundle'
@@ -8,6 +8,8 @@ import { SYSTEM } from './lib/access'
 import { deletePrevious, purgeUpload } from './lib/library'
 import { msg, recorded } from './lib/history'
 import { countersOf, DELETED_KEPT, purgeEntry, softRemove, writeCounters } from './lib/lifecycle'
+import { entryLabel } from './lib/list'
+import { periodStartOf, repeatsOf } from './lib/periods'
 
 export const BATCH = 200
 const DAY = 24 * 60 * 60 * 1000
@@ -39,13 +41,10 @@ export const daily = internalMutation({
     }
     left -= changes.length
 
-    // Decided proposals and releases go with the changes they led to (SPEC 17). An undecided or scheduled one stays.
+    // Decided proposals go with the changes they led to (SPEC 17). An undecided one stays.
     const decided = await ctx.db.query('proposals').withIndex('by_decided', (q) => q.gt('decidedAt', 0).lt('decidedAt', now - CHANGES_KEPT)).take(left)
-    for (const row of decided) if (row.status !== 'scheduled') await ctx.db.delete(row._id)
+    for (const row of decided) await ctx.db.delete(row._id)
     left -= decided.length
-    const releases = await ctx.db.query('releases').withIndex('by_decided', (q) => q.gt('decidedAt', 0).lt('decidedAt', now - CHANGES_KEPT)).take(left)
-    for (const row of releases) if (row.status !== 'scheduled') await ctx.db.delete(row._id)
-    left -= releases.length
 
     // Replaced files: the storage of an earlier version goes 30 days after the replace. The few rows with `previous` are all looked at.
     for (const row of await ctx.db.query('uploads').withIndex('by_previous', (q) => q.eq('hasPrevious', true)).take(BATCH * 3)) {
@@ -70,7 +69,7 @@ export const daily = internalMutation({
       if (left === 0) break
       const schema = site.schema as Schema
       const today = todayIn(schema.timeZone, new Date(now))
-      // An entry is expired when it has been invisible for 30 days: its last visible day is before this date.
+      // An entry is expired when it ended 30 days ago: its last shown day (`shownUntil`) is before this date.
       const expiredSince = addDays(today, -30)
       // The site's counters change in this loop; one patch at the end writes them.
       const state = countersOf(site)
@@ -78,15 +77,30 @@ export const daily = internalMutation({
 
       for (const [key, brick] of Object.entries(schema.bricks)) {
         if (left === 0) break
-        if (deletesExpired(brick)) {
+        if (deletesEnded(brick)) {
           const rows = await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id).eq('brick', key)).collect()
           // Drafts are left alone: nobody has published them yet (SPEC 15).
           const expired = rows.filter((row) => {
-            const until = visibleUntil(brick, row.data)
+            const until = shownUntil(brick, row.data, schema.week)
             return !row.deletedAt && row.state !== 'draft' && until !== undefined && until < expiredSince
           })
           for (const row of expired.slice(0, left)) {
             await softRemove(ctx, state, row, `retention:${row._id}:${row.lifeRev + 1}`, SYSTEM, recorded(msg('history.expiredAutoRemoved')), now)
+            left--
+            touched = true
+          }
+        }
+
+        // Rule 7 of `repeats`: an entry whose period ended more than `keep` periods ago goes to the trash. Drafts are left
+        // alone, as above.
+        const repeats = repeatsOf(brick)
+        if (left > 0 && repeats && repeats.keep !== 'all') {
+          const keep = repeats.keep
+          const oldest = addDays(runningPeriod(repeats, schema.week, today).start, -7 * keep)
+          const rows = await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', site._id).eq('brick', key).eq('deletedAt', undefined)).collect()
+          const old = rows.filter((row) => row.state !== 'draft' && (periodStartOf(schema, repeats, row) ?? oldest) < oldest)
+          for (const row of old.slice(0, left)) {
+            await softRemove(ctx, state, row, `retention:${row._id}:${row.lifeRev + 1}`, SYSTEM, recorded(msg('history.periodKept', { title: entryLabel(schema, key, row.data), keep })), now)
             left--
             touched = true
           }

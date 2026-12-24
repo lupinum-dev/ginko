@@ -1,11 +1,11 @@
-// How every run of a Ginko CLI ends (docs: 12.platform-and-cli "Output and exit codes"). stdout gets exactly
+// How every run of a Ginko CLI ends (docs: platform-and-cli "Output and exit codes"). stdout gets exactly
 // one JSON line, `{"ok":true,…}` or `{"ok":false,"error":{"code","message"}}`; human text goes to stderr.
 // The exit code tells a CI what to do next, so it is part of the contract.
 import { execFile } from 'node:child_process'
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { CliError } from './model.ts'
-import { createPlatform, PlatformError, type Platform } from './platform.ts'
+import { createPlatform, discoverPlatform, PlatformError, type Discovery, type Platform } from './platform.ts'
 
 /** The outside world of the CLI. main() takes it as a parameter so that tests can replace it. */
 export interface CliDeps {
@@ -70,7 +70,7 @@ async function runCommand(deps: CliDeps, command: () => Promise<Record<string, u
     const message = error instanceof Error ? error.message : String(error)
     const code = codeOf(error)
     deps.log(error instanceof PlatformError ? `Error ${code}: ${message}` : message)
-    deps.stdout(`${JSON.stringify({ ok: false, error: { code, message } })}\n`)
+    deps.stdout(`${JSON.stringify({ ok: false, error: { code, message }, ...(error instanceof CliError ? error.fields : {}) })}\n`)
     return exitCodeOf(error)
   }
 }
@@ -84,16 +84,16 @@ export interface Args {
   site?: string
   /** `--wait-timeout <seconds>`: longest wait for processed images; only commands with `waitTimeout: true` accept it. */
   waitTimeout?: number
-  /** `--map`: the path of a command's map file; only commands with `map: true` accept it. */
-  map?: string
   /** The one positional argument after the command: the folder of `export` and `import`. */
   folder?: string
+  /** Every positional argument after the command, for a command that takes several (`pull menu events`). */
+  names: string[]
   /** Boolean options such as `--offline`; each command says which it accepts. */
   flags: Set<string>
 }
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { flags: new Set() }
+  const args: Args = { flags: new Set(), names: [] }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!
     if (arg === '--config' || arg.startsWith('--config=')) {
@@ -110,14 +110,12 @@ function parseArgs(argv: string[]): Args {
       const seconds = Number(value)
       if (!value || !Number.isFinite(seconds) || seconds < 0) throw new CliError('--wait-timeout needs a number of seconds.', 'USAGE')
       args.waitTimeout = seconds
-    } else if (arg === '--map' || arg.startsWith('--map=')) {
-      const value = arg === '--map' ? argv[++i] : arg.slice('--map='.length)
-      if (!value) throw new CliError('--map needs a path.', 'USAGE')
-      args.map = value
     } else if (arg.startsWith('-')) args.flags.add(arg)
     else if (args.command === undefined) args.command = arg
-    else if (args.folder === undefined) args.folder = arg
-    else throw new CliError(`Unexpected argument “${arg}”.`, 'USAGE')
+    else {
+      if (args.folder === undefined) args.folder = arg
+      args.names.push(arg)
+    }
   }
   return args
 }
@@ -125,14 +123,14 @@ function parseArgs(argv: string[]): Args {
 export interface Command {
   /** Whether the command takes a folder as its positional argument. */
   folder?: 'optional' | 'required'
+  /** Whether the command takes several positional arguments (`names`) instead of one folder. */
+  names?: true
   /** Boolean options besides `--config`, such as `--offline`. */
   flags?: readonly string[]
   /** Whether the command takes `--site <slug>`. */
   site?: boolean
   /** Whether the command takes `--wait-timeout <seconds>`. */
   waitTimeout?: boolean
-  /** Whether the command takes `--map <file>`. */
-  map?: boolean
   run: (args: Args) => Promise<Record<string, unknown>>
 }
 
@@ -166,8 +164,8 @@ export async function runCli(argv: string[], deps: CliDeps, cli: Cli): Promise<E
     if (flag) throw new CliError(`Unknown option “${flag}” for ${name}.`, 'USAGE')
     if (args.site !== undefined && !command.site) throw new CliError(`Unknown option “--site” for ${name}.`, 'USAGE')
     if (args.waitTimeout !== undefined && !command.waitTimeout) throw new CliError(`Unknown option “--wait-timeout” for ${name}.`, 'USAGE')
-    if (args.map !== undefined && !command.map) throw new CliError(`Unknown option “--map” for ${name}.`, 'USAGE')
-    if (args.folder !== undefined && !command.folder) throw new CliError(`Unexpected argument “${args.folder}” for ${name}.`, 'USAGE')
+    if (args.names.length > 1 && !command.names) throw new CliError(`Unexpected argument “${args.names[1]}”.`, 'USAGE')
+    if (args.folder !== undefined && !command.folder && !command.names) throw new CliError(`Unexpected argument “${args.folder}” for ${name}.`, 'USAGE')
     if (args.folder === undefined && command.folder === 'required') throw new CliError(`${name} needs a folder: ${name} <folder>.`, 'USAGE')
     return command.run(args)
   })
@@ -183,9 +181,33 @@ export function env(deps: CliDeps, ...names: [string, ...string[]]): string {
 // One CI secret serves the site and the CLI: the site reads NUXT_PUBLIC_GINKO_PLATFORM, so the CLI accepts it too.
 const PLATFORM_ENV = ['GINKO_PLATFORM', 'NUXT_PUBLIC_GINKO_PLATFORM'] as const
 
-/** The hosted platform from GINKO_PLATFORM (or NUXT_PUBLIC_GINKO_PLATFORM) and GINKO_KEY. */
-export function connectPlatform(deps: CliDeps): Platform {
-  return createPlatform({ url: env(deps, ...PLATFORM_ENV), key: env(deps, 'GINKO_KEY'), fetch: deps.fetch })
+export interface ConnectedPlatform extends Platform {
+  /** What the discovery document said (fetched once, on the first call). */
+  discovery: () => Promise<Discovery>
+}
+
+/**
+ * The hosted platform from GINKO_PLATFORM (or NUXT_PUBLIC_GINKO_PLATFORM) and GINKO_KEY. GINKO_PLATFORM may be the
+ * Studio's address: the first call reads its discovery document once and talks to the backend it names.
+ */
+export function connectPlatform(deps: CliDeps): ConnectedPlatform {
+  const url = env(deps, ...PLATFORM_ENV)
+  const key = env(deps, 'GINKO_KEY')
+  // Checks the address and the key before any request.
+  createPlatform({ url, key, fetch: deps.fetch })
+  let resolved: Promise<{ discovery: Discovery; platform: Platform }> | undefined
+  const target = () => (resolved ??= discoverPlatform(url, deps.fetch).then((discovery) => ({ discovery, platform: createPlatform({ url: discovery.backend, key, fetch: deps.fetch }) })))
+  return {
+    state: async (site) => (await target()).platform.state(site),
+    release: async (body) => (await target()).platform.release(body),
+    exportSite: async (site) => (await target()).platform.exportSite(site),
+    pull: async (site) => (await target()).platform.pull(site),
+    push: async (site, items) => (await target()).platform.push(site, items),
+    upload: async (site, name, mime, bytes) => (await target()).platform.upload(site, name, mime, bytes),
+    uploadStatus: async (site, upload) => (await target()).platform.uploadStatus(site, upload),
+    focus: async (site, upload, focus) => (await target()).platform.focus(site, upload, focus),
+    discovery: async () => (await target()).discovery,
+  }
 }
 
 /** True when the module at `url` is the started program (argv[1] is the bin link or the file), not an import of a test. */

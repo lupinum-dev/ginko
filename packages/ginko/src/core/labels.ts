@@ -1,5 +1,6 @@
 // Translatable labels and the open lists of languages and currencies (SPEC 2.1).
 import type { Brick, Currency, Field, Label, Locale } from './types.ts'
+import { mp, type ModelProblem } from './model-problems.ts'
 
 /** Most content languages one site can have. */
 export const MAX_LOCALES = 20
@@ -51,15 +52,15 @@ export function sameLabel(a: Label | undefined, b: Label | undefined): boolean {
  * language (or English) and a text for every key, and its keys are content languages. The one rule for every label
  * of a schema: bricks, fields, tasks and components.
  */
-export function labelProblem(path: string, label: unknown, main: string): string | null {
-  if (typeof label === 'string') return label.trim() === '' ? `${path}: label is empty.` : null
-  if (typeof label !== 'object' || label === null || Array.isArray(label)) return `${path}: label must be a text or an object with one text per language.`
+export function labelProblem(path: string, label: unknown, main: string): ModelProblem | null {
+  if (typeof label === 'string') return label.trim() === '' ? mp('missing', `${path}: label is empty.`) : null
+  if (typeof label !== 'object' || label === null || Array.isArray(label)) return mp('invalidShape', `${path}: label must be a text or an object with one text per language.`)
   const record = label as Record<string, unknown>
   const bad = Object.keys(record).find((k) => !isLocale(k))
-  if (bad !== undefined) return `${path}: label has the invalid language “${bad}”.`
+  if (bad !== undefined) return mp('invalidValue', `${path}: label has the invalid language “${bad}”.`)
   // English is the shared fallback, so labels from presets (`{ de, en }`) also work on a site in `es`.
-  if (!Object.hasOwn(record, main) && !Object.hasOwn(record, 'en')) return `${path}: label needs a text in the main language “${main}” or in English.`
-  if (Object.values(record).some((v) => typeof v !== 'string' || v.trim() === '')) return `${path}: label needs a text for each language.`
+  if (!Object.hasOwn(record, main) && !Object.hasOwn(record, 'en')) return mp('missing', `${path}: label needs a text in the main language “${main}” or in English.`)
+  if (Object.values(record).some((v) => typeof v !== 'string' || v.trim() === '')) return mp('missing', `${path}: label needs a text for each language.`)
   return null
 }
 
@@ -81,10 +82,9 @@ export function labelsIn<B extends Brick>(brick: B, locale: Locale): B {
     if (input.hint !== undefined) out.hint = text(input.hint)
     if (input.group !== undefined) out.group = text(input.group)
     if (input.type === 'choice' || input.type === 'choices') out.options = input.options.map((o) => ({ ...o, label: text(o.label) }))
-    if (input.type === 'list') {
-      out.itemLabel = text(input.itemLabel)
-      out.of = Object.fromEntries(Object.entries(input.of).map(([name, column]) => [name, field(column)]))
-    }
+    if (input.type === 'list') out.itemLabel = text(input.itemLabel)
+    if (input.type === 'rows' && Array.isArray(input.rows)) out.rows = input.rows.map((row) => ({ ...row, label: text(row.label) }))
+    if (input.type === 'list' || input.type === 'rows') out.of = Object.fromEntries(Object.entries(input.of).map(([name, column]) => [name, field(column)]))
     return out as unknown as Field
   }
   return {

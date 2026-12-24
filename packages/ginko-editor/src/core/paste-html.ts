@@ -49,6 +49,15 @@ function inlineChildren(node: Node, ctx: Ctx, out: Node[] = [], inHeading = fals
       if (img) out.push(img)
       continue
     }
+    // A footnote copied from a Ginko editor (the footnote node's HTML): label and note stay, where the profile has notes.
+    if (tag === 'sup' && el.hasAttribute('data-ginko-footnote') && ctx.blocks) {
+      const sup = ctx.doc.createElement('sup')
+      sup.setAttribute('data-ginko-footnote', el.getAttribute('data-ginko-footnote') ?? '')
+      sup.setAttribute('title', el.getAttribute('title') ?? '')
+      sup.textContent = el.textContent ?? ''
+      out.push(sup)
+      continue
+    }
     const inner = inlineChildren(el, ctx, [], inHeading)
     if (!inner.length) continue
     let wrapped: Node[] = inner

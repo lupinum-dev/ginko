@@ -3,7 +3,7 @@ import { compileCatalogs, compileMessage, compileTree, MessageError, mergeTrees,
 import { defineCatalog } from '../src/core/catalog'
 import { createFormatters } from '../src/core/format'
 import { alternatesOf, cleanPath, inUserZone, localeFromPath, localizePath, negotiateLocale, ogLocale, regionalLanguage, resolveConfig, serverBrowserLanguage, stripLocale } from '../src/core/locales'
-import { createTranslator, formatParts } from '../src/core/messages'
+import { createTranslator, formatParts, partsToString } from '../src/core/messages'
 
 const pexd = resolveConfig({ locales: ['de-AT', 'en-GB'], defaultLocale: 'de' })
 const prefix = resolveConfig({ locales: ['de-AT', 'en-GB'], defaultLocale: 'de', strategy: 'prefix' })
@@ -168,6 +168,26 @@ describe('messages with odd input', () => {
   })
   it('keeps apostrophes (ICU quoting) as typed', () => {
     expect(formatParts(compileMessage('k', 'Don\'t worry, it\'s {name}\'s').message, { name: 'Ana' }, 'en').join('')).toBe('Don\'t worry, it\'s Ana\'s')
+  })
+})
+
+// Wrong behaviour caught: a sentence that ends in a short form reads "Gilt ab 6. Jan.." with two stops, or a stop that
+// belongs to the text (an ellipsis, `{a}.{b}`) goes missing.
+describe('a value that ends in a full stop', () => {
+  it.each([
+    ['a German date at the end', 'Gilt ab {day, date, ::dMMM}.', { day: '2027-01-06' }, 'de', 'Gilt ab 6. Jan.'],
+    ['an abbreviation before a space', 'Nudeln, Reis {more}. Danach mehr.', { more: 'usw.' }, 'de', 'Nudeln, Reis usw. Danach mehr.'],
+    ['a short form before a space', 'Gilt bis {day}. Danach wie sonst.', { day: '6. Jan.' }, 'de', 'Gilt bis 6. Jan. Danach wie sonst.'],
+    ['two values around a stop', '{a}.{b}', { a: 'v1.', b: '2' }, 'en', 'v1..2'],
+    ['a stop that ends a tag at the end', 'Bis <b>{day}.</b>', { day: '6. Jan.' }, 'de', 'Bis 6. Jan.'],
+    ['an ellipsis', 'Es lädt {what}.', { what: 'noch...' }, 'de', 'Es lädt noch....'],
+    ['a stop that more text follows', '{day}.,', { day: '6. Jan.' }, 'de', '6. Jan..,'],
+    ['no stop in the value', 'Gilt ab {day}.', { day: 'heute' }, 'de', 'Gilt ab heute.'],
+    ['a value inside a tag before the stop', 'Mehr bei <link>{site}</link>.', { site: 'Linde & Co.' }, 'de', 'Mehr bei Linde & Co..'],
+    ['a plural branch that ends in a stop after a value', '{n, plural, one {Ein Tag bis {day}.} other {# Tage bis {day}.}}', { n: 2, day: '6. Jan.' }, 'de', '2 Tage bis 6. Jan.'],
+    ['a value that ends in two stops', 'Gilt ab {day}.', { day: 'bald..' }, 'de', 'Gilt ab bald...'],
+  ])('%s', (_name, source, params, language, expected) => {
+    expect(partsToString(formatParts(compileMessage('k', source).message, params, language, { timeZone: 'UTC' }))).toBe(expected)
   })
 })
 

@@ -1,5 +1,4 @@
 import ginko from './ginko.config.ts'
-import { checkSiteUrl } from './site-url.ts'
 
 // The docs come from the layer @lupinum/ginko-docs: header, search, navigation, language menu, light and dark,
 // footer, the Markdown components, the start page and the changelog. This project brings the content (content/),
@@ -12,7 +11,4 @@ export default defineNuxtConfig({
   ginko,
   css: ['~/assets/css/main.css'],
   app: { head: { link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }] } },
-  hooks: {
-    'build:before': () => checkSiteUrl(ginko.url),
-  },
 })

@@ -1,16 +1,16 @@
 // Invitations (SPEC 10). A link carries a random token; only its sha256 is stored. Accepting needs
 // a signed-in user with the invited email. Owners invite staff, admins invite owners and staff.
-import { grantGroups, labelOf, sha256, type Schema } from '@lupinum/ginko/internal'
+import { labelOf, roleSummary, sha256, type Label, type Schema } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel'
 import { internalQuery, mutation, query, type MutationCtx } from './_generated/server'
 import { windowOf } from './bundle'
 import { auth } from './auth'
-import { actorFor, currentUser, fail, type Actor } from './lib/access'
+import { actorFor, currentUser, fail, kindOf, type Actor } from './lib/access'
 import { isEmail } from './lib/input'
-import { DEFAULT_LOCALE, localeOfUser, t } from './lib/i18n'
+import { DEFAULT_LOCALE, localeOfUser, t, type MessageKey } from './lib/i18n'
 import { queueMail, siteOrigin } from './mail'
-import { adminEmails, checkGrants, normalizeEmail } from './members'
+import { adminEmails, checkRole, normalizeEmail } from './members'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const INVITE_DAYS = 7
@@ -36,14 +36,25 @@ async function countInvite(ctx: MutationCtx, actor: Actor) {
   else await ctx.db.insert('rateWindows', { site, kind: 'invite', window: hour, count: 1 })
 }
 
-/** Staff rights as "Speisekarte: Preis ändern, Gericht hinzufügen", one line per area, in `locale` (else the site's main language). */
-function rightLines(schema: Schema, grants: string[], locale: string): string[] {
+/**
+ * What a role may do alone and with an owner's yes (core `roleSummary`), as lines "Speisekarte: Preis ändern, Gericht
+ * hinzufügen", one per area, in `locale` (else the site's main language).
+ */
+function summaryLines(schema: Schema, role: string, locale: string): { alone: string[]; withYes: string[] } {
   const main = schema.locales[0]!
-  return grantGroups(schema, grants).map((g) => `${labelOf(g.label, locale, main)}: ${g.tasks.map((task) => labelOf(task, locale, main)).join(', ')}`)
+  const line = (g: { label: Label; tasks: Label[] }) => `${labelOf(g.label, locale, main)}: ${g.tasks.map((task) => labelOf(task, locale, main)).join(', ')}`
+  const { alone, withYes } = roleSummary(schema, role)
+  return { alone: alone.map(line), withYes: withYes.map(line) }
+}
+
+/** The label of a stored role in `locale`; null for an owner or a key the model has no role for. */
+function roleLabel(schema: Schema, role: string, locale: string): string | null {
+  const def = role !== 'owner' && schema.roles && Object.hasOwn(schema.roles, role) ? schema.roles[role] : undefined
+  return def ? labelOf(def.label, locale, schema.locales[0]!) : null
 }
 
 /** Owners invite staff only; admins may also invite owners (SPEC 2.7). */
-function mayInvite(actor: Actor, role: 'owner' | 'staff') {
+function mayInvite(actor: Actor, role: string) {
   if (actor.role === 'staff') fail('FORBIDDEN', 'errors.mayNotInvite')
   if (role === 'owner' && actor.role !== 'admin') fail('FORBIDDEN', 'errors.onlyAdminInvitesOwners')
 }
@@ -52,16 +63,15 @@ export const create = mutation({
   args: {
     site: v.string(),
     email: v.string(),
-    role: v.union(v.literal('owner'), v.literal('staff')),
-    grants: v.array(v.string()),
+    /** `owner`, or the key of a role of the site file. */
+    role: v.string(),
   },
   handler: async (ctx, args) => {
     const actor = await actorFor(ctx, args.site)
     mayInvite(actor, args.role)
     const email = normalizeEmail(args.email)
     if (!isEmail(email)) fail('INVALID', 'errors.emailInvalid')
-    if (args.role === 'owner' && args.grants.length > 0) fail('INVALID', 'errors.ownersHaveAllRights')
-    const grants = args.role === 'owner' ? [] : checkGrants(actor.site.schema as Schema, args.grants)
+    const role = args.role === 'owner' ? 'owner' : checkRole(actor.site.schema as Schema, args.role)
 
     const members = await ctx.db.query('memberships').withIndex('by_site', (q) => q.eq('site', actor.site._id)).collect()
     if (members.some((member) => member.email === email)) fail('INVALID', 'errors.alreadyOnTeam', { email })
@@ -80,8 +90,7 @@ export const create = mutation({
     const id = await ctx.db.insert('invites', {
       site: actor.site._id,
       email,
-      role: args.role,
-      grants,
+      role,
       tokenHash: sha256(token),
       invitedBy: actor.user.id,
       expiresAt: Date.now() + INVITE_DAYS * DAY_MS,
@@ -90,15 +99,18 @@ export const create = mutation({
     // The mail says who invites, to which website, with which rights, and how signing in works, so it does not read
     // like phishing (SPEC 10). The inviter is named by their proven address; without one, by the site.
     const inviter = actor.user.email ?? actor.site.name
-    const lines = rightLines(actor.site.schema as Schema, grants, locale)
-    const rights = args.role === 'owner' ? t(locale, 'mail.invite.rightsOwner')
-      : lines.length ? t(locale, 'mail.invite.rightsStaff', { lines: lines.map((line) => `- ${line}`).join('\n') })
-      : t(locale, 'mail.invite.rightsNone', { inviter })
+    const summary = summaryLines(actor.site.schema as Schema, role, locale)
+    const list = (heading: MessageKey, lines: string[]) => (lines.length ? [t(locale, heading), ...lines.map((line) => `- ${line}`)].join('\n') : null)
+    const lists = [list('mail.invite.youAlone', summary.alone), list('mail.invite.youWithYes', summary.withYes)].filter((x) => x !== null)
+    const rights = role === 'owner' ? t(locale, 'mail.invite.rightsOwner') : lists.length ? lists.join('\n\n') : t(locale, 'mail.invite.nothingYet')
+    // The role's name stands first, in its own line; a role the model no longer has is not named.
+    const label = role === 'owner' ? t(locale, 'mail.invite.ownerRole') : roleLabel(actor.site.schema as Schema, role, locale)
+    const roleLine = label === null ? [] : [t(locale, 'mail.invite.yourRole', { role: label })]
     // Sending is checked in the same mutation: without a mail the invite is not created.
-    await queueMail(ctx, {
+    await queueMail(ctx, 'invite', {
       to: email,
       subject: t(locale, 'mail.invite.subject', { site: actor.site.name, inviter }),
-      text: t(locale, 'mail.invite.text', { site: actor.site.name, url: actor.site.url, inviter, rights, days: INVITE_DAYS, link: `${siteOrigin()}/invite/${token}` }),
+      text: t(locale, 'mail.invite.text', { site: actor.site.name, url: actor.site.url, inviter, rights: [...roleLine, rights].join('\n\n'), days: INVITE_DAYS, link: `${siteOrigin()}/invite/${token}` }),
     })
     return { invite: id }
   },
@@ -119,9 +131,10 @@ export const peek = query({
     if (!invite || invite.acceptedAt !== undefined || invite.expiresAt <= Date.now()) return null
     const site = (await ctx.db.get(invite.site))!
     if (site.deleting) return null
-    const rights = invite.role === 'staff' ? rightLines(site.schema as Schema, invite.grants, args.language ?? invite.locale ?? DEFAULT_LOCALE) : []
+    const language = args.language ?? invite.locale ?? DEFAULT_LOCALE
+    const summary = invite.role === 'owner' ? { alone: [], withYes: [] } : summaryLines(site.schema as Schema, invite.role, language)
     return {
-      site: site.name, url: site.url, role: invite.role, rights,
+      site: site.name, url: site.url, role: kindOf(invite.role), roleLabel: roleLabel(site.schema as Schema, invite.role, language), summary,
       ...(user ? {} : { email: invite.email }),
       // Invites follow the email, so only a proven address counts (as in `currentUser`).
       forYou: !!user?.email && user.emailVerified && normalizeEmail(user.email) === invite.email,
@@ -148,7 +161,6 @@ async function claim(ctx: MutationCtx, user: { id: string }, invite: Doc<'invite
     user: user.id,
     email: invite.email,
     role: invite.role,
-    grants: invite.grants,
   })
   return { already: false, site }
 }
@@ -170,18 +182,21 @@ export const accept = mutation({
 
 /**
  * Open invites for the signed-in address, shown as cards on "Meine Seiten". Signing in proves the
- * address, so no link is needed. Only the person's own invites are returned.
+ * address, so no link is needed. Only the person's own invites are returned. `roleLabel` is worded as in `peek`;
+ * null for an owner or a role the site file no longer has.
  */
 export const mine = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { language: v.optional(v.string()) },
+  handler: async (ctx, args) => {
     const user = await currentUser(ctx)
     if (!user.email) return []
     const invites = await ctx.db.query('invites').withIndex('by_email', (q) => q.eq('email', normalizeEmail(user.email!))).collect()
     const rows = []
     for (const invite of invites.filter(isOpen)) {
       const site = await ctx.db.get(invite.site)
-      if (site && !site.deleting) rows.push({ invite: invite._id, site: site.name, role: invite.role, expiresAt: invite.expiresAt })
+      if (!site || site.deleting) continue
+      const language = args.language ?? invite.locale ?? DEFAULT_LOCALE
+      rows.push({ invite: invite._id, site: site.name, role: kindOf(invite.role), roleLabel: roleLabel(site.schema as Schema, invite.role, language), expiresAt: invite.expiresAt })
     }
     return rows
   },

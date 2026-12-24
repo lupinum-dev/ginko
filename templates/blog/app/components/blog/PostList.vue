@@ -15,7 +15,7 @@ const { format, t } = useI18n('blog')
 <template>
   <component :is="Own" v-if="Own" v-bind="$props" />
   <ul v-else class="flex flex-col border-b">
-    <li v-for="(post, i) in items" :key="post.id" class="group relative flex flex-col gap-5 border-t py-8 sm:flex-row-reverse sm:items-start sm:gap-8">
+    <li v-for="(post, i) in items" :key="post.id" v-ginko="post" class="group relative flex flex-col gap-5 border-t py-8 sm:flex-row-reverse sm:items-start sm:gap-8">
       <GinkoImage
         v-if="images && post.image"
         :image="post.image"

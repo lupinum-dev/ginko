@@ -1,42 +1,64 @@
 // Gasthaus zur Linde: the v1 acceptance target (SPEC 13, DEMOS.md demo 3).
 // Hours, notices, lunch, menu, events and gallery come from the gastro preset; the rest is this house's own.
-import { defineSite, f, single } from '@lupinum/ginko'
-import { events, gallery, hourPlans, hours, lunch, lunchPlans, menu, notices } from '@lupinum/ginko-preset-gastro'
+import { defineSite, extend, f, single } from '@lupinum/ginko'
+import { events, gallery, hours, lunch, menu, notices } from '@lupinum/ginko-preset-gastro'
 
-const lunchBrick = lunch({ weekOf: '2026-10-05' })
+/** The preset's menu with its own tasks; this house adds a task with an end (below). */
+const dishes = menu()
 
 export default defineSite({
-  site: 'restaurant',
   name: 'Gasthaus zur Linde',
   url: 'https://ginko-demo-restaurant.vercel.app',
   timeZone: 'Europe/Vienna',
   locales: ['de', 'en'],
   languages: { de: 'de-AT', en: 'en-GB' },
   currency: 'EUR',
+  // The site's week: a lunch week starts on this day.
+  week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
   // Austrian public holidays for the opening hours (stored as `holidays: 'AT'`).
   country: 'AT',
+  // The site's id on the platform. Every brick is edited in Ginko Studio.
+  studio: {
+    id: 'restaurant',
+    bricks: 'all',
+    // The kitchen keeps the menu and enters the lunch week, which goes live after the owner's yes; the service marks
+    // a dish as sold out for today.
+    roles: {
+      kitchen: { label: { de: 'Küche', en: 'Kitchen' }, alone: ['menu.edit', 'menu.price', 'menu.add', 'menu.remove'], withYes: ['lunch'] },
+      service: { label: { de: 'Service', en: 'Service' }, alone: ['menu.soldOut'] },
+    },
+  },
+  // Paths are written without the language prefix: Ginko adds `/en`.
   pages: {
-    home: { de: '/', en: '/en' },
-    menu: { de: '/speisekarte', en: '/en/menu' },
-    lunch: { de: '/mittagsmenue', en: '/en/lunch' },
-    events: { de: '/veranstaltungen', en: '/en/events' },
-    gallery: { de: '/galerie', en: '/en/gallery' },
-    imprint: { de: '/impressum', en: '/en/imprint' },
-    privacy: { de: '/datenschutz', en: '/en/privacy' },
+    home: '/',
+    menu: { de: '/speisekarte', en: '/menu' },
+    lunch: { de: '/mittagsmenue', en: '/lunch' },
+    events: { de: '/veranstaltungen', en: '/events' },
+    gallery: { de: '/galerie', en: '/gallery' },
+    imprint: { de: '/impressum', en: '/imprint' },
+    privacy: { de: '/datenschutz', en: '/privacy' },
+  },
+  // The page of one event.
+  entries: {
+    events: { de: '/veranstaltungen/[slug]', en: '/events/[slug]' },
   },
   bricks: {
     // Schnell ändern lists bricks in this order, so each plan sits right after the brick it plans.
-    hours: hours({ plans: 'hourPlans' }),
-    // Seasons and "new hours from a date"; data only, no page of its own.
-    hourPlans: hourPlans(),
+    hours: hours(),
     notices: notices(),
-    // The cook enters the week's lunch menu; it goes live once the owner approves it (SPEC 17).
-    lunch: { ...lunchBrick, tasks: lunchBrick.tasks?.map((task) => ({ ...task, needsApproval: true })) },
-    // Lunch weeks planned ahead, shown from their first day of the week (lunchWeekOn).
-    lunchPlans: lunchPlans(),
-    menu: menu(),
-    events: events({ route: { de: '/veranstaltungen/[slug]', en: '/en/events/[slug]' } }),
-    gallery: gallery(),
+    // One lunch menu per week: the kitchen enters this week or the next; it goes live after the owner's yes (`roles` above).
+    lunch: extend(lunch(), { preview: 'lunch' }),
+    // The menu's fields named: the new tasks' `fields` and `set` would otherwise take part in guessing them.
+    menu: extend<typeof dishes.fields>(dishes, {
+      preview: 'menu',
+      tasks: [
+        ...(dishes.tasks ?? []),
+        // A price for some days; the normal price comes back by itself after the last day.
+        { id: 'offer', label: { de: 'Aktionspreis', en: 'Special price' }, fields: ['price'], when: { from: 'ask', until: 'ask' } },
+      ],
+    }),
+    events: events(),
+    gallery: extend(gallery(), { preview: 'gallery' }),
     // A rare job (moving, new number): no quick task, found under this label in Alles bearbeiten.
     contact: single({
       label: 'Adresse und Kontakt',

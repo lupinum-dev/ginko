@@ -27,14 +27,14 @@ describe('linkTargets', () => {
 
 const schema = {
   pages: { menu: { de: '/speisekarte', en: '/en/menu' } },
-  bricks: { blog: { kind: 'collection' }, snippets: { kind: 'collection' } },
+  bricks: { blog: { kind: 'collection', fields: { slug: { type: 'slug', from: 'title' } } }, snippets: { kind: 'collection', fields: {} } },
 } as unknown as Pick<Schema, 'pages' | 'bricks'>
 
 const tree = (...nodes: unknown[]) => ({ nodes })
 const link = (href: string) => ['p', {}, ['a', { href }, 'x']]
 const item = (id: string, data: Record<string, unknown>, url?: string): BundleItem => ({ id, data, fallback: [], ...(url ? { urls: { de: url } } : {}) })
 const bundle = (blog: BundleItem[], snippets: BundleItem[] = []): Bundle => ({
-  format: 3, site: 's', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '',
+  format: 4, site: 's', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '',
   bricks: { blog: { kind: 'collection', items: blog }, snippets: { kind: 'collection', items: snippets } },
 } as unknown as Bundle)
 const post = item('blog/hallo', { slug: 'hallo', title: 'Hallo', body: tree(['h2', { id: 'start' }, 'Start']) }, '/blog/hallo')
@@ -123,14 +123,14 @@ describe('checkLinks', () => {
     expect(checkLinks([b], mixed)).toEqual([])
     expect(checkLinks([resolveRouteLinks(withText(link('$nope.x')), mixed)], mixed)).toHaveLength(1)
   })
-  // Wrong behaviour caught: a link to an old URL goes unnoticed, the level is ignored, or an entry's redirectFrom is not considered.
+  // Wrong behaviour caught: a link to an old URL goes unnoticed, the level is ignored, or an entry's old addresses (oldUrls) are not considered.
   it.each([
     ['config rule', [{ from: '/alt', to: '/blog/hallo' }], undefined, 'warn'],
-    ['entry redirectFrom', [], undefined, 'warn'],
+    ['entry oldUrls', [], undefined, 'warn'],
     ['level error', [{ from: '/alt', to: '/blog/hallo' }], { redirected: 'error' as const }, 'error'],
     ['level off', [{ from: '/alt', to: '/blog/hallo' }], { redirected: 'off' as const }, undefined],
   ])('link to a redirected path: %s', (name, redirects, links, severity) => {
-    const target = name === 'entry redirectFrom' ? item('blog/hallo', { slug: 'hallo', redirectFrom: ['/alt'] }, '/blog/hallo') : post
+    const target = name === 'entry oldUrls' ? { ...item('blog/hallo', { slug: 'hallo' }, '/blog/hallo'), oldUrls: { de: ['/alt'] } } : post
     const b = bundle([target, item('blog/other', { slug: 'other', body: tree(link('/alt?x=1')) }, '/blog/other')])
     const issues = checkLinks([b], schema, { redirects, linkCheck: links })
     expect(issues.map((i) => [i.severity, i.message])).toEqual(severity ? [[severity, 'Link /alt?x=1 führt über eine Weiterleitung zu /blog/hallo.']] : [])
@@ -144,4 +144,59 @@ it.each([
   ['$blog.my-post', true], ['$page.menu#preise', true], ['$', false], ['$a b', false], ['$a/../b', false],
 ])('isSafeHref(%j) accepts route links', (href, ok) => {
   expect(isSafeHref(href)).toBe(ok)
+})
+
+describe("format: 'link' texts", () => {
+  // A navigation (a list of a label and a link target) and a button target on a single brick.
+  const linked = {
+    ...schema,
+    bricks: {
+      ...schema.bricks,
+      nav: { kind: 'single', fields: {
+        button: { type: 'text', format: 'link' },
+        note: { type: 'text' },
+        links: { type: 'list', of: { label: { type: 'text' }, href: { type: 'text', format: 'link' } } },
+      } },
+    },
+  } as unknown as Pick<Schema, 'pages' | 'bricks'>
+  const withNav = (data: Record<string, unknown>, locale = 'de'): Bundle => {
+    const b = bundle([post])
+    return { ...b, locale, bricks: { ...b.bricks, nav: { kind: 'single', data, fallback: [] } } } as Bundle
+  }
+  const navOf = (b: Bundle) => (b.bricks.nav as { data: Record<string, any> }).data
+
+  it('lists the link values among the targets a save adds', () => {
+    const fields = linked.bricks.nav!.fields
+    const targets = linkTargets(fields, { button: { de: '$page.menu', en: '/en' }, note: '$page.nope', links: [{ label: 'Start', href: '/#termin' }] })
+    expect([...targets].sort()).toEqual(['$page.menu', '/#termin', '/en'])
+  })
+
+  // Wrong behaviour caught: a picked page reaches the site as `$blog.blog/hallo` (a broken address), or in the wrong language.
+  it.each([
+    ['de', '$blog.blog/hallo', '/blog/hallo'],
+    ['de', '$page.menu#preise', '/speisekarte#preise'],
+    ['en', '$page.menu', '/en/menu'],
+    ['de', '/#termin', '/#termin'],
+    ['de', 'https://example.org/x', 'https://example.org/x'],
+  ])('in %s, %s reads %s', (locale, href, expected) => {
+    const out = navOf(resolveRouteLinks(withNav({ button: href, note: '$page.menu', links: [{ label: 'x', href }] }, locale), linked))
+    expect([out.button, out.links[0].href, out.note]).toEqual([expected, expected, '$page.menu'])
+  })
+
+  // Wrong behaviour caught: a link value to a missing page or entry is published without a word.
+  it('reports a broken route link, an unknown path and a missing anchor of a link value', () => {
+    const issues = checkLinks([resolveRouteLinks(withNav({ button: '$blog.nope', links: [{ label: 'a', href: '/nirgends' }, { label: 'b', href: '/blog/hallo#weg' }] }), linked)], linked, { files: () => false })
+    expect(issues.map((i) => [i.severity, i.key, i.field, i.href])).toEqual([
+      ['error', 'links.linkBroken', 'button', '$blog.nope'],
+      ['error', 'links.pathUnknown', 'links.0.href', '/nirgends'],
+      ['warn', 'links.anchorMissing', 'links.1.href', '/blog/hallo#weg'],
+    ])
+    expect(checkLinks([resolveRouteLinks(withNav({ button: '$blog.blog/hallo#start', links: [{ label: 'a', href: '/speisekarte' }] }), linked)], linked, { files: () => false })).toEqual([])
+  })
+
+  // Wrong behaviour caught: a navigation line `#kontakt` got "anchor missing", though its anchor is on the page that shows
+  // the navigation, which the check cannot know.
+  it('does not judge a bare #anchor of a link value', () => {
+    expect(checkLinks([resolveRouteLinks(withNav({ button: '#kontakt', links: [{ label: 'a', href: '#preise' }] }), linked)], linked, { files: () => false, linkCheck: { anchors: 'error' } })).toEqual([])
+  })
 })

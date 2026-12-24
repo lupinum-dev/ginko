@@ -2,28 +2,29 @@
 // The lunch week as one A4 page for the door. Same data and pending rule as the lunch page; a week that is
 // not the current one prints nothing but the pending text, so no old menu goes on the door by mistake.
 import { formatMoney } from '@lupinum/ginko'
-import { siteName, telHref, type Weekday } from '../utils/site'
+import { siteName, telHref } from '../utils/site'
 
-const langOf = useGinkoLang()
 
 definePageMeta({ layout: 'print', path: '/mittagsmenue/drucken', i18n: { paths: { en: '/lunch/print' } } })
 
 const { lang, labels } = useSite()
 const { t, format, language } = useI18n()
 const path = useGinkoPath()
-const { lunch, current } = useLunchWeek()
-const contact = useGinko('contact')
+const { week, days } = await useLunchWeek()
+const contact = await useGinko('contact')
 const print = () => window.print()
 
 useSeoMeta({ title: () => `${t('printTitle')} | ${siteName}`, robots: 'noindex, nofollow' })
 
 // The 5 lunch days from the week start, e.g. "12. bis 16. Oktober 2026".
 const range = computed(() => {
-  const [y, m, d] = lunch.value.data.weekOf.split('-').map(Number) as [number, number, number]
+  if (!week.value) return ''
+  const weekOf = week.value.data.weekOf
+  const [y, m, d] = weekOf.split('-').map(Number) as [number, number, number]
   const friday = new Date(Date.UTC(y, m - 1, d + 4)).toISOString().slice(0, 10)
-  const sameMonth = lunch.value.data.weekOf.slice(0, 7) === friday.slice(0, 7)
+  const sameMonth = weekOf.slice(0, 7) === friday.slice(0, 7)
   return t('weekRange', {
-    from: sameMonth ? `${Number(lunch.value.data.weekOf.slice(8))}${lang.value === 'de' ? '.' : ''}` : format.date(lunch.value.data.weekOf, { day: 'numeric', month: 'long' }),
+    from: sameMonth ? `${Number(weekOf.slice(8))}${lang.value === 'de' ? '.' : ''}` : format.date(weekOf, { day: 'numeric', month: 'long' }),
     to: format.date(friday, { day: 'numeric', month: 'long', year: 'numeric' }),
   })
 })
@@ -33,7 +34,7 @@ const range = computed(() => {
   <div class="sheet">
     <div class="screen-only bar">
       <NuxtLink :to="path('lunch')">{{ t('backToLunch') }}</NuxtLink>
-      <button v-if="current" type="button" class="button" data-test="print-button" @click="print">{{ t('print') }}</button>
+      <button v-if="week" type="button" class="button" data-test="print-button" @click="print">{{ t('print') }}</button>
     </div>
 
     <header class="head">
@@ -41,28 +42,28 @@ const range = computed(() => {
       <p class="house">{{ siteName }}</p>
     </header>
 
-    <main>
+    <main v-ginko="week">
       <h1>{{ t('lunchWeek') }}</h1>
-      <template v-if="current">
+      <template v-if="week">
         <p class="range" data-test="print-week">{{ range }}</p>
         <p class="hint">{{ t('lunchHint') }}</p>
         <ol class="days">
-          <li v-for="d in lunch.data.days" :key="d._id" data-test="print-day">
-            <span class="day">{{ labels.weekdays[d.day as Weekday] }}</span>
-            <span class="dish" :lang="langOf(lunch, `days.${d._id}.dish`)">{{ d.dish }}</span>
+          <li v-for="d in days" :key="d.day" data-test="print-day">
+            <span class="day">{{ labels.weekdays[d.day] }}</span>
+            <span class="dish" :lang="week.lang[`days.${d.day}.dish`]">{{ d.dish }}</span>
             <span class="meta">
               <span v-if="d.allergens.length" class="letters">{{ [...d.allergens].sort().join(' ') }}</span>
               <span v-if="d.price" class="price">{{ formatMoney(d.price, language) }}</span>
             </span>
           </li>
         </ol>
-        <p v-if="lunch.data.note" class="note" :lang="langOf(lunch, 'note')">{{ lunch.data.note }}</p>
-        <AllergenKey class="key" :codes="lunch.data.days.flatMap((d) => d.allergens)" />
+        <p v-if="week.data.note" class="note" :lang="week.lang.note">{{ week.data.note }}</p>
+        <AllergenKey class="key" :codes="days.flatMap((d) => d.allergens)" />
       </template>
       <p v-else class="pending">{{ t('lunchPending') }}</p>
     </main>
 
-    <footer class="foot">
+    <footer v-ginko="contact" class="foot">
       {{ siteName }}, {{ contact.data.street }}, {{ contact.data.postalCode }} {{ contact.data.city }}, <a :href="telHref(contact.data.phone)">{{ contact.data.phone }}</a>
     </footer>
   </div>

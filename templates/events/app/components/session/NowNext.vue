@@ -9,7 +9,7 @@ import { ArrowRight } from '@lucide/vue'
  * render time, so the page and the browser agree; after that it moves on every minute. On a day without sessions it
  * shows nothing.
  */
-const { state, at, tick } = useNowAndNext()
+const { state, at, tick } = await useNowAndNext()
 const { t } = useI18n('sessions')
 const { day } = useSessionText()
 const path = useGinkoPath()

@@ -3,7 +3,7 @@
 // account (the owner), and an owner's change needs no approval; the cook's "send for review" needs a staff account
 // (Studio gaps in the gate-7 report). Not synced into a template; run by `pnpm templates test <name> --platform`.
 import { expect, test } from '@playwright/test'
-import { job, studio } from '../../../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask } from '../../../../../scripts/templates/e2e/studio.ts'
 
 // The template's names for this job come from "lunch": { task, path } in templates/_studio/<template>/jobs.json: the
 // label of the lunch brick's weekly task and the lunch page's address.
@@ -18,13 +18,13 @@ test('the lunch week gets a new dish, and the lunch page shows it', async ({ pag
   const today = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'Europe/Vienna' }).format(new Date())
   const day = DAYS[today === 'Tuesday' ? 2 : 1]!
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: LUNCH.task, exact: true }).click()
+  await todayTask(page, LUNCH.task).click()
   const sheet = page.getByRole('dialog')
   const row = sheet.locator('li', { has: page.getByRole('heading', { name: day, exact: true }) })
   await row.getByLabel('Gericht', { exact: true }).fill(dish)
   // A new dish keeps the old allergens only after a "yes": wrong allergens must never go online by accident.
   await row.getByRole('button', { name: 'Ja, stimmt' }).click()
-  await sheet.getByRole('button', { name: 'Veröffentlichen', exact: true }).click()
+  await sheet.getByRole('button', { name: 'Für diese Woche veröffentlichen', exact: true }).click()
   await expect(sheet).toHaveCount(0)
 
   // Days before today are hidden on screen (not in print), and the new dish may sit on one of them: print media shows

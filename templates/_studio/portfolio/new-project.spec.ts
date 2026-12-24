@@ -4,7 +4,7 @@
 // description, served by the platform. Run by `pnpm templates test portfolio --platform`.
 import { expect, test, type Locator } from '@playwright/test'
 import { pngBytes } from '../../../apps/platform/e2e/local.ts'
-import { job, studio } from '../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask } from '../../../scripts/templates/e2e/studio.ts'
 
 // The portfolio's names for this job come from "project": { task, path } in jobs.json: the label of the projects
 // brick's create task and the projects page.
@@ -24,7 +24,7 @@ test('the owner adds a project with described photos, and its page shows them', 
   const title = `Gate seven project ${stamp}`
   const descriptions = [`Oak shelf along the hallway ${stamp}`, `Reading corner by the window ${stamp}`, `Lamp over the dining table ${stamp}`]
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: PROJECT.task, exact: true }).click()
+  await todayTask(page, PROJECT.task).click()
   const sheet = page.getByRole('dialog')
   await sheet.getByLabel('Titel', { exact: true }).fill(title)
   await sheet.getByLabel(/^Kurzbeschreibung/).fill('A flat in Ottensen with built-in shelves and new light.')

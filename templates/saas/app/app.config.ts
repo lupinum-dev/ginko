@@ -20,6 +20,7 @@ export default defineAppConfig({
       { page: 'changelog', label: { en: 'Changelog', de: 'Neuerungen', fr: 'Nouveautés' } },
       { page: 'faq', label: { en: 'FAQ', de: 'Häufige Fragen', fr: 'Questions fréquentes' } },
       { page: 'help', label: { en: 'Help', de: 'Hilfe', fr: 'Aide' } },
+      { entry: 'developers/for-developers' },
       { entry: 'pages/contact' },
     ],
     footer: [

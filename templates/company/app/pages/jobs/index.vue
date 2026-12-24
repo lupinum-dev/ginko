@@ -5,10 +5,10 @@ import { Mail } from '@lucide/vue'
 // The open jobs (content/jobs/). A job leaves this list, its page, the sitemap and the JSON-LD after its
 // `validUntil` day by itself. With no open job the page says so and asks for an open application by email, to the
 // business's address in content/site.md. The address per language comes from `pages.jobs` in ginko.config.ts.
-const jobs = useOpenJobs()
-const open = useApplyLink(() => undefined)
+const jobs = await useOpenJobs()
+const open = await useApplyLink(() => undefined)
 const { t } = useI18n('jobs')
-usePageSeo(() => ({ title: t('title'), description: t('lead') }))
+await usePageSeo(() => ({ title: t('title'), description: t('lead') }))
 </script>
 
 <template>

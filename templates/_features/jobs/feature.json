@@ -1,0 +1,39 @@
+{
+  "summary": "Open jobs: a list, a page per job and JobPosting JSON-LD.",
+  "needs": [
+    "ui",
+    "site"
+  ],
+  "files": [
+    "app/components/jobs/List.vue",
+    "app/composables/useJobs.ts",
+    "app/pages/jobs/[slug].vue",
+    "app/pages/jobs/index.vue",
+    "i18n/jobs/de.json",
+    "i18n/jobs/en.json"
+  ],
+  "imports": {
+    "@lupinum/ginko/patterns": [
+      "jobs"
+    ]
+  },
+  "bricks": {
+    "jobs": "jobs()"
+  },
+  "pages": {
+    "jobs": {
+      "en": "/jobs",
+      "de": "/karriere"
+    }
+  },
+  "entries": {
+    "jobs": {
+      "en": "/jobs/[slug]",
+      "de": "/karriere/[slug]"
+    }
+  },
+  "feeds": {},
+  "keys": [],
+  "dependencies": [],
+  "leftForYou": []
+}

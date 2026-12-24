@@ -5,7 +5,7 @@ import { api, internal } from '../convex/_generated/api'
 import { printOf, remapFileIds, type Schema } from '@lupinum/ginko/internal'
 import type { Id } from '../convex/_generated/dataModel'
 import { CORPUS_NOW } from './clock'
-import { errorOf, opId, people, postUpload, setup, upload } from './setup'
+import { bundleId, errorOf, kitchen, opId, postUpload, setRoles, setup, upload } from './setup'
 
 type Setup = Awaited<ReturnType<typeof setup>>
 
@@ -218,7 +218,10 @@ describe('views', () => {
     const info = await s.as.owner.query(api.files.info, { site, file })
     expect(info.alt).toEqual({ en: 'Library photo' })
 
-    const item = async (id: Id<'entries'>, locale: string) => (((await (await s.t.fetch(`/bundle/restaurant?format=3&locale=${locale}`)).json()) as Bundle).bricks.events!.items!.find((i) => i.id === id)!.data as { image: { alt: string } }).image.alt
+    const item = async (entry: Id<'entries'>, locale: string) => {
+      const id = await bundleId(s, entry)
+      return ((((await (await s.t.fetch(`/bundle/restaurant?format=4&locale=${locale}`)).json()) as Bundle).bricks.events!.items!.find((i) => i.id === id)!.data as { image: { alt: string } }).image.alt)
+    }
     expect(await item(entry, 'en')).toBe('Library photo')
     expect(await item(other, 'en')).toBe('Own photo')
 
@@ -370,8 +373,9 @@ describe('replace', () => {
     const file = await readyImage(s)
     const entry = await useImage(s, file, { de: 'Foto' })
     const imageOf = async () => {
-      const bundle = (await (await s.t.fetch('/bundle/restaurant?format=3&locale=de')).json()) as { bricks: Record<string, { items: { id: string; data: { image?: object } }[] }> }
-      return bundle.bricks.events!.items.find((i) => i.id === entry)!.data.image
+      const bundle = (await (await s.t.fetch('/bundle/restaurant?format=4&locale=de')).json()) as { bricks: Record<string, { items: { id: string; data: { image?: object } }[] }> }
+      const id = await bundleId(s, entry)
+      return bundle.bricks.events!.items.find((i) => i.id === id)!.data.image
     }
     expect(await imageOf()).not.toHaveProperty('focus')
 
@@ -488,6 +492,9 @@ describe('uploads.sweep with the library', () => {
 })
 
 describe('migrations.markdownStorageUrls', () => {
+  const urlsDone = async (s: Setup) => (await s.t.run((ctx) => ctx.db.query('serverMigrations').collect()))
+    .some((run) => run.name === '2026-10-15-markdown-storage-urls' && run.state === 'done')
+
   // Wrong behaviour caught: the one-time rewrite misses an address written on another host (local vs. production),
   // replaces an address it cannot match with a broken reference, leaves the file without its reference, or marks the
   // English text as outdated although only the picture's address changed.
@@ -498,7 +505,7 @@ describe('migrations.markdownStorageUrls', () => {
     const token = await s.t.run(async (ctx) => (await ctx.storage.getUrl((await ctx.db.get(id))!.processedId!))!.split('/api/storage/')[1])
     const text = `![Hund](http://127.0.0.1:3210/api/storage/${token})\n\n![Weg](https://alt.example/api/storage/unbekannt)`
     await s.t.run((ctx) => ctx.db.patch(s.entries.legal!, { data: { imprint: { de: text, en: 'Imprint' } }, prints: { imprint: { en: printOf(text) } } }))
-    await s.t.mutation(internal.migrations.markdownStorageUrls, {})
+    await s.t.mutation(internal.migrations.runPending, {})
     await s.t.finishAllScheduledFunctions(vi.runAllTimers)
     const row = await s.t.run((ctx) => ctx.db.get(s.entries.legal!))
     const migrated = `![Hund]($file.${id})\n\n![Weg](https://alt.example/api/storage/unbekannt)`
@@ -520,9 +527,9 @@ describe('migrations.markdownStorageUrls', () => {
     const id = await readyImage(s)
     const token = await s.t.run(async (ctx) => (await ctx.storage.getUrl((await ctx.db.get(id))!.processedId!))!.split('/api/storage/')[1])
     await s.t.run(async (ctx) => ctx.db.patch(s.entries.legal!, { data: { ...(await ctx.db.get(s.entries.legal!))!.data, imprint: { de: `![Hund](/api/storage/${token})` } } }))
-    await s.t.mutation(internal.migrations.markdownStorageUrls, {})
-    // Only the migration's own pages, which follow at once; the timers stay before anything later (sign-in expiry).
-    for (let i = 0; i < 10; i++) { vi.advanceTimersByTime(1); await s.t.finishInProgressScheduledFunctions() }
+    await s.t.mutation(internal.migrations.runPending, {})
+    // Only the migrations' own pages, which follow at once; the timers stay before anything later (sign-in expiry).
+    for (let i = 0; i < 50 && !(await urlsDone(s)); i++) { vi.advanceTimersByTime(1); await s.t.finishInProgressScheduledFunctions() }
     expect(await s.t.run(async (ctx) => (await ctx.db.get(s.entries.legal!))!.data.imprint)).toEqual({ de: `![Hund]($file.${id})` })
     const stale = s.as.owner.mutation(api.entries.save, { publish: true, site, opId: opId(), entry: s.entries.legal!, baseRev: 1, fields: { imprint: { de: `![Hund](/api/storage/${token}) Neu` } }, sentence: 'x' })
     expect((await errorOf(stale)).code).toBe('CHANGED_SINCE')
@@ -546,8 +553,9 @@ describe('image variants', () => {
     const s = await setup()
     const { file, stored } = await imageWithVariants(s)
     const entry = await useImage(s, file, { de: 'Wein' })
-    const bundle = (await (await s.t.fetch(`/bundle/${site}?format=3&locale=de`)).json()) as { bricks: Record<string, { items: { id: string; data: { image?: { variants?: { width: number; url: string }[] } } }[] }> }
-    const info = bundle.bricks.events!.items.find((i) => i.id === entry)!.data.image!
+    const bundle = (await (await s.t.fetch(`/bundle/${site}?format=4&locale=de`)).json()) as { bricks: Record<string, { items: { id: string; data: { image?: { variants?: { width: number; url: string }[] } } }[] }> }
+    const id = await bundleId(s, entry)
+    const info = bundle.bricks.events!.items.find((i) => i.id === id)!.data.image!
     const urls = await s.t.run((ctx) => Promise.all(stored.map((id) => ctx.storage.getUrl(id))))
     expect(info.variants).toEqual([{ width: 480, url: urls[1] }, { width: 960, url: urls[0] }])
   })
@@ -615,11 +623,11 @@ describe('history and the Files trash', () => {
       const schema = (await ctx.db.get(s.site))!.schema as Schema
       const legal = schema.bricks.legal!
       ;(legal.fields.imprint as { profile: string }).profile = 'rich'
-      legal.tasks = [{ id: 'imprint', label: 'Impressum', kind: 'edit', fields: ['imprint'], needsApproval: true }]
+      legal.tasks = [{ id: 'imprint', label: 'Impressum', kind: 'edit', fields: ['imprint'] }]
       await ctx.db.patch(s.site, { schema })
-      const cook = (await ctx.db.query('memberships').collect()).find((m) => m.user === people.cook && m.site === s.site)!
-      await ctx.db.patch(cook._id, { grants: [...cook.grants, 'legal.imprint'] })
     })
+    // The cook's legal.imprint needs a yes.
+    await setRoles(s, { kitchen: { alone: kitchen.alone, withYes: [...kitchen.withYes, 'legal.imprint'] } })
     const id = await readyImage(s, 'hund.jpg')
     const entry = s.entries.legal!
     const save = (rev: number, text: string) => s.as.owner.mutation(api.entries.save, { publish: true, site, opId: opId(), entry, baseRev: rev, fields: { imprint: { de: text } }, sentence: 'x' }) as Promise<{ change: string }>

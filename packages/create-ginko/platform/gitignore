@@ -1,0 +1,10 @@
+node_modules
+.nuxt
+.output
+.data
+.convex
+.env
+.env.local
+.vercel
+# local agent key, written by `pnpm local:dev`
+.mcp.json

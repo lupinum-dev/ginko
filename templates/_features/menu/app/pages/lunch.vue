@@ -7,12 +7,11 @@ import type { Component } from 'vue'
 import { isLunchPlaceholder } from '@lupinum/ginko-preset-gastro'
 
 const LunchTop = Object.values(import.meta.glob<Component>('../components/menu/LunchTop.vue', { eager: true, import: 'default' }))[0]
-const { lunch, week, days, served } = useLunch()
+const { week, days, served } = await useLunch()
 const { t, format } = useI18n('menu')
-const langOf = useGinkoLang()
 const range = computed(() => (days.value.length ? format.range(days.value[0]!.date, days.value.at(-1)!.date, { day: 'numeric', month: 'long' }) : undefined))
 const used = computed(() => days.value.filter((day) => !day.closed && !isLunchPlaceholder(day.dish)).flatMap((day) => day.allergens.map(String)))
-usePageSeo(() => ({ title: t('lunch.title'), description: week.value ? `${t('lunch.title')}: ${range.value}` : t('lunch.pending') }))
+await usePageSeo(() => ({ title: t('lunch.title'), description: week.value ? `${t('lunch.title')}: ${range.value}` : t('lunch.pending') }))
 </script>
 
 <template>
@@ -23,7 +22,7 @@ usePageSeo(() => ({ title: t('lunch.title'), description: week.value ? `${t('lun
       <div class="flex max-w-4xl flex-col gap-4">
         <p v-if="served" class="tabular-nums">{{ t('lunch.served', { from: served.from, to: served.to }) }}</p>
         <MenuLunchDays />
-        <p v-if="lunch.data.note" class="text-muted-foreground" :lang="langOf(lunch, 'note')">{{ lunch.data.note }}</p>
+        <p v-if="week.data.note" v-ginko="week" class="text-muted-foreground" :lang="week.lang.note">{{ week.data.note }}</p>
       </div>
       <section v-if="used.length" class="flex max-w-4xl flex-col gap-4" aria-labelledby="lunch-allergens">
         <h2 id="lunch-allergens" class="text-h3">{{ t('allergens.title') }}</h2>

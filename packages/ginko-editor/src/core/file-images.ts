@@ -4,7 +4,7 @@ import { fileRefOf, focusPosition, frameStyle } from '@lupinum/ginko/internal'
 import type { NodeViewRenderer } from '@tiptap/core'
 import { effectScope, shallowRef, watchEffect } from 'vue'
 import type { FileImages } from '../assets.ts'
-import { imageFrameOf } from './image-frame.ts'
+import { imageFrameOf, imageHiddenOnSmall } from './image-frame.ts'
 
 /**
  * What a picture with `src` shows: any other address as it is; for `$file.<id>` the file's URL, undefined while it
@@ -28,6 +28,9 @@ export function fileImageView(images: FileImages): NodeViewRenderer {
     const scope = effectScope(true)
     scope.run(() => watchEffect(() => {
       const { src, alt, title } = current.value.attrs as { src: string | null; alt: string | null; title: string | null }
+      // Marked for the host's styles: a picture the site takes off small screens looks different in the text.
+      if (imageHiddenOnSmall(current.value)) dom.dataset.hide = 'small'
+      else delete dom.dataset.hide
       const shown = shownSrc(images, src ?? '')
       if (shown === null) {
         missing.textContent = images.missingText()

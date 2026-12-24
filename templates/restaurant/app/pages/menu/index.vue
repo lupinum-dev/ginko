@@ -8,9 +8,10 @@ import { Printer } from '@lucide/vue'
 // header jumps to each category, so a long menu on a phone needs no scrolling to find the desserts. A template may bring
 // app/components/menu/Top.vue (no props): it shows between the header and the print link (for example a photo).
 const MenuTop = Object.values(import.meta.glob<Component>('../../components/menu/Top.vue', { eager: true, import: 'default' }))[0]
-const { groups, allergens } = useMenu()
-const { t, localePath } = useI18n('menu')
-usePageSeo(() => ({ title: t('title'), description: t('lead') }))
+const { groups, allergens } = await useMenu()
+const { t } = useI18n('menu')
+const path = useGinkoPath()
+await usePageSeo(() => ({ title: t('title'), description: t('lead') }))
 </script>
 
 <template>
@@ -18,7 +19,7 @@ usePageSeo(() => ({ title: t('title'), description: t('lead') }))
     <BlockPageHeader :title="t('title')" :lead="t('lead')" />
     <component :is="MenuTop" v-if="MenuTop" />
     <div class="mx-auto flex max-w-page flex-col gap-2 px-gutter">
-      <NuxtLink :to="localePath('/menu/print')" data-menu-print class="inline-flex min-h-11 items-center gap-2 self-start text-small font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+      <NuxtLink :to="path('menuPrint')" data-menu-print class="inline-flex min-h-11 items-center gap-2 self-start text-small font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
         <Printer class="size-4" aria-hidden="true" />
         {{ t('print') }}
       </NuxtLink>
@@ -32,7 +33,7 @@ usePageSeo(() => ({ title: t('title'), description: t('lead') }))
     </div>
     <BlockSection v-for="group in groups" :id="`menu-${group.category}`" :key="group.category" :title="t(`categories.${group.category}`)">
       <ul class="flex flex-col divide-y border-y">
-        <li v-for="dish in group.dishes" :key="dish.item.id">
+        <li v-for="dish in group.dishes" :key="dish.item.id" v-ginko="dish.item">
           <MenuDish :dish="dish" />
         </li>
       </ul>

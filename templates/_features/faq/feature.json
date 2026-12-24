@@ -1,0 +1,38 @@
+{
+  "summary": "An FAQ page with FAQPage JSON-LD, and BlockFaq for questions on another page.",
+  "needs": [
+    "ui",
+    "site"
+  ],
+  "files": [
+    "app/components/block/Faq.vue",
+    "app/components/ui/accordion/Accordion.vue",
+    "app/components/ui/accordion/AccordionContent.vue",
+    "app/components/ui/accordion/AccordionItem.vue",
+    "app/components/ui/accordion/AccordionTrigger.vue",
+    "app/components/ui/accordion/index.ts",
+    "app/pages/faq.vue",
+    "i18n/faq/de.json",
+    "i18n/faq/en.json",
+    "i18n/faq/fr.json"
+  ],
+  "imports": {
+    "@lupinum/ginko/patterns": [
+      "faq"
+    ]
+  },
+  "bricks": {
+    "faq": "faq()"
+  },
+  "pages": {
+    "faq": {
+      "en": "/faq",
+      "de": "/fragen"
+    }
+  },
+  "entries": {},
+  "feeds": {},
+  "keys": [],
+  "dependencies": [],
+  "leftForYou": []
+}

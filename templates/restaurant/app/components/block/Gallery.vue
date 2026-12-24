@@ -2,6 +2,10 @@
 <script setup lang="ts">
 import type { ImageValue } from '@lupinum/ginko'
 
+/** A photo; `id` is the entry it belongs to, for photos that come from several entries (the photos of one entry are marked by
+ *  the element around the gallery instead). */
+export type GalleryImage = ImageValue & { id?: string }
+
 /**
  * Photos and one lightbox for all of them. On phones one column at full width, each photo cropped to 3:2, so no photo
  * stands narrower than the page. Up to three photos: from `sm` one row of equal 3:2 tiles. More: from `sm` justified
@@ -12,7 +16,7 @@ import type { ImageValue } from '@lupinum/ginko'
  * a page, such as the photos of one project). `eager`: the gallery opens the page, so its first photo loads at once. A photo's description (`alt`) is not shown below it; it stays on the
  * image and in the name of the photo's button.
  */
-const props = defineProps<{ images: ImageValue[], stack?: boolean, eager?: boolean }>()
+const props = defineProps<{ images: GalleryImage[], stack?: boolean, eager?: boolean }>()
 const { t } = useI18n('gallery')
 const list = useTemplateRef<HTMLUListElement>('list')
 const open = ref(false)
@@ -47,6 +51,7 @@ function focusPhoto(i: number) {
       <li
         v-for="(image, i) in props.images"
         :key="`${i}-${image.url}`"
+        v-ginko="image.id"
         class="break-inside-avoid"
         :class="rows && 'sm:max-w-(--max) sm:grow-(--grow) sm:basis-(--basis) md:max-w-(--max-md) md:basis-(--basis-md)'"
         :style="rows ? {

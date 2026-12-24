@@ -1,0 +1,703 @@
+{
+  "format": 4,
+  "site": "restaurant",
+  "locale": "de",
+  "locales": [
+    "de",
+    "en"
+  ],
+  "mainLocale": "de",
+  "currency": "EUR",
+  "schemaRev": 1,
+  "contentRev": 1,
+  "generatedAt": "2026-10-08T06:00:00.000Z",
+  "bricks": {
+    "hours": {
+      "kind": "single",
+      "data": {
+        "week": {
+          "mo": {
+            "closed": true
+          },
+          "tu": {
+            "closed": false,
+            "from1": "11:30",
+            "to1": "14:00",
+            "from2": "17:30",
+            "to2": "22:00"
+          },
+          "we": {
+            "closed": false,
+            "from1": "11:30",
+            "to1": "14:00",
+            "from2": "17:30",
+            "to2": "22:00"
+          },
+          "th": {
+            "closed": false,
+            "from1": "11:30",
+            "to1": "14:00",
+            "from2": "17:30",
+            "to2": "22:00"
+          },
+          "fr": {
+            "closed": false,
+            "from1": "11:30",
+            "to1": "14:00",
+            "from2": "17:30",
+            "to2": "22:00"
+          },
+          "sa": {
+            "closed": false,
+            "from1": "11:30",
+            "to1": "22:00"
+          },
+          "su": {
+            "closed": false,
+            "from1": "11:30",
+            "to1": "15:00"
+          }
+        },
+        "exceptions": [
+          {
+            "_id": "exHeilAb01",
+            "when": {
+              "from": "2026-12-24",
+              "to": "2026-12-24"
+            },
+            "reason": "Heiligabend",
+            "from1": "11:00",
+            "to1": "14:00"
+          }
+        ],
+        "holidayNoticeDays": 14,
+        "holidays": "sunday"
+      },
+      "fallback": [],
+      "upcoming": [
+        {
+          "from": "2026-10-26",
+          "until": "2026-10-26",
+          "name": "Nationalfeiertag",
+          "data": {
+            "closed": true
+          }
+        },
+        {
+          "from": "2026-11-01",
+          "until": "2027-03-31",
+          "name": "Winterzeiten",
+          "yearly": true,
+          "data": {
+            "week": {
+              "mo": {
+                "closed": true
+              },
+              "tu": {
+                "closed": false,
+                "from1": "17:00",
+                "to1": "21:30"
+              },
+              "we": {
+                "closed": false,
+                "from1": "17:00",
+                "to1": "21:30"
+              },
+              "th": {
+                "closed": false,
+                "from1": "17:00",
+                "to1": "21:30"
+              },
+              "fr": {
+                "closed": false,
+                "from1": "17:00",
+                "to1": "21:30"
+              },
+              "sa": {
+                "closed": false,
+                "from1": "11:30",
+                "to1": "22:00"
+              },
+              "su": {
+                "closed": true
+              }
+            }
+          }
+        },
+        {
+          "from": "2026-12-27",
+          "until": "2027-01-06",
+          "name": "Betriebsurlaub Winter",
+          "data": {
+            "closed": true
+          }
+        }
+      ]
+    },
+    "notices": {
+      "kind": "collection",
+      "items": [
+        {
+          "id": "notices/heute-sind-wir-ausgebucht",
+          "data": {
+            "text": "Heute sind wir ausgebucht.",
+            "until": "2026-10-08"
+          },
+          "fallback": []
+        },
+        {
+          "id": "notices/weinabend-am-16-oktober-nur-noch-wenige-plaetze",
+          "data": {
+            "text": "Weinabend am 16. Oktober: nur noch wenige Plätze.",
+            "until": "2026-10-16"
+          },
+          "fallback": []
+        }
+      ]
+    },
+    "lunch": {
+      "kind": "collection",
+      "items": [
+        {
+          "id": "lunch/2026-10-12",
+          "data": {
+            "weekOf": "2026-10-12",
+            "days": {
+              "mo": {
+                "dish": "Gulaschsuppe mit Gebäck",
+                "price": {
+                  "amount": 1090,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "A",
+                  "L"
+                ]
+              },
+              "tu": {
+                "dish": "Krautfleckerl mit Speck",
+                "price": {
+                  "amount": 1590,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "A",
+                  "L",
+                  "M"
+                ]
+              },
+              "we": {
+                "dish": "Topfenknödel mit Zwetschkenröster",
+                "price": {
+                  "amount": 1150,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "A",
+                  "C",
+                  "G"
+                ]
+              },
+              "th": {
+                "dish": "Gebratene Forelle mit Mandelbutter",
+                "price": {
+                  "amount": 1490,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "D",
+                  "G",
+                  "H"
+                ]
+              },
+              "fr": {
+                "dish": "Spinatknödel mit brauner Butter",
+                "price": {
+                  "amount": 1250,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "A",
+                  "C",
+                  "G"
+                ]
+              }
+            },
+            "note": "Alle Gerichte inklusive Beilagensalat."
+          },
+          "fallback": []
+        },
+        {
+          "id": "lunch/2026-10-05",
+          "data": {
+            "weekOf": "2026-10-05",
+            "days": {
+              "mo": {
+                "dish": "Kürbiscremesuppe mit Kernöl",
+                "price": {
+                  "amount": 1150,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "G",
+                  "L"
+                ]
+              },
+              "tu": {
+                "dish": "Tafelspitz mit Apfelkren und Erdäpfeln",
+                "price": {
+                  "amount": 1390,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "L"
+                ]
+              },
+              "we": {
+                "dish": "Kaiserschmarrn mit Zwetschkenröster",
+                "price": {
+                  "amount": 1190,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "A",
+                  "C",
+                  "G"
+                ]
+              },
+              "th": {
+                "dish": "Gebackener Saibling mit Petersilienerdäpfeln",
+                "price": {
+                  "amount": 1490,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "D",
+                  "A",
+                  "G"
+                ]
+              },
+              "fr": {
+                "dish": "Gemüsestrudel mit Kräuterrahm",
+                "price": {
+                  "amount": 1250,
+                  "currency": "EUR"
+                },
+                "allergens": [
+                  "A",
+                  "C",
+                  "G"
+                ]
+              }
+            },
+            "note": "Alle Gerichte inklusive Beilagensalat."
+          },
+          "fallback": []
+        }
+      ]
+    },
+    "menu": {
+      "kind": "collection",
+      "items": [
+        {
+          "id": "menu/gebeizter-saibling",
+          "data": {
+            "category": "starters",
+            "name": "Gebeizter Saibling",
+            "description": "Mit Dille, Kren und Roggenbrot",
+            "price": {
+              "amount": 1350,
+              "currency": "EUR"
+            },
+            "allergens": [
+              "D",
+              "A",
+              "G"
+            ],
+            "veg": "none"
+          },
+          "fallback": []
+        },
+        {
+          "id": "menu/frittatensuppe",
+          "data": {
+            "category": "soups",
+            "name": "Frittatensuppe",
+            "description": "Hausgemacht, mit Schnittlauch",
+            "price": {
+              "amount": 690,
+              "currency": "EUR"
+            },
+            "allergens": [
+              "A",
+              "C",
+              "L"
+            ],
+            "veg": "vegetarian"
+          },
+          "fallback": []
+        },
+        {
+          "id": "menu/wiener-schnitzel-vom-kalb",
+          "data": {
+            "category": "mains",
+            "name": "Wiener Schnitzel vom Kalb",
+            "description": "Mit Erdäpfel-Gurkensalat",
+            "price": {
+              "amount": 2190,
+              "currency": "EUR"
+            },
+            "allergens": [
+              "A",
+              "C",
+              "G"
+            ],
+            "veg": "none"
+          },
+          "fallback": [],
+          "upcoming": [
+            {
+              "from": "2026-10-18",
+              "data": {
+                "price": {
+                  "amount": 2290,
+                  "currency": "EUR"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "menu/kuerbisrisotto",
+          "data": {
+            "category": "mains",
+            "name": "Kürbisrisotto",
+            "description": "Mit Parmesan und Kürbiskernen",
+            "price": {
+              "amount": 1690,
+              "currency": "EUR"
+            },
+            "allergens": [
+              "G"
+            ],
+            "veg": "vegetarian"
+          },
+          "fallback": []
+        },
+        {
+          "id": "menu/linsen-dal-mit-reis",
+          "data": {
+            "category": "mains",
+            "name": "Linsen-Dal mit Reis",
+            "price": {
+              "amount": 1490,
+              "currency": "EUR"
+            },
+            "allergens": [],
+            "veg": "vegan"
+          },
+          "fallback": []
+        },
+        {
+          "id": "menu/marillenknoedel",
+          "data": {
+            "category": "desserts",
+            "name": "Marillenknödel",
+            "price": {
+              "amount": 890,
+              "currency": "EUR"
+            },
+            "allergens": [
+              "A",
+              "C",
+              "G"
+            ],
+            "veg": "vegetarian"
+          },
+          "fallback": []
+        },
+        {
+          "id": "menu/gruener-veltliner-0-125-l",
+          "data": {
+            "category": "drinks",
+            "name": "Grüner Veltliner, 0,125 l",
+            "price": {
+              "amount": 470,
+              "currency": "EUR"
+            },
+            "allergens": [
+              "O"
+            ],
+            "veg": "vegan"
+          },
+          "fallback": []
+        },
+        {
+          "id": "menu/topfenstrudel",
+          "data": {
+            "category": "desserts",
+            "name": "Topfenstrudel",
+            "price": {
+              "amount": 790,
+              "currency": "EUR"
+            },
+            "allergens": [
+              "A",
+              "C",
+              "G"
+            ],
+            "veg": "vegetarian"
+          },
+          "fallback": []
+        },
+        {
+          "id": "menu/spargel-mit-sauce-hollandaise",
+          "data": {
+            "category": "mains",
+            "name": "Spargel mit Sauce hollandaise",
+            "price": {
+              "amount": 1890,
+              "currency": "EUR"
+            },
+            "allergens": [
+              "C",
+              "G"
+            ],
+            "veg": "vegetarian",
+            "onMenu": false
+          },
+          "fallback": []
+        }
+      ]
+    },
+    "events": {
+      "kind": "collection",
+      "items": [
+        {
+          "id": "events/weinabend-ebner",
+          "data": {
+            "title": "Weinabend mit Winzerin Lena Ebner",
+            "slug": "weinabend-ebner",
+            "when": {
+              "from": "2026-10-16",
+              "to": "2026-10-16"
+            },
+            "start": "19:00",
+            "description": {
+              "nodes": [
+                [
+                  "p",
+                  {},
+                  "Sechs Weine aus dem Kamptal, dazu eine Brettljause. Plätze gibt es über ",
+                  [
+                    "a",
+                    {
+                      "href": "https://reservierung.gasthaus-linde.example/weinabend"
+                    },
+                    "die Reservierungsseite"
+                  ],
+                  "."
+                ]
+              ],
+              "toc": {
+                "title": "",
+                "searchDepth": 3,
+                "depth": 2,
+                "links": []
+              }
+            },
+            "price": {
+              "amount": 3800,
+              "currency": "EUR"
+            },
+            "booking": "https://reservierung.gasthaus-linde.example/weinabend",
+            "image": {
+              "url": "/media/weinabend.jpg",
+              "alt": "Weinflaschen auf einem Holztisch",
+              "width": 1600,
+              "height": 1067
+            }
+          },
+          "fallback": [],
+          "updatedAt": "2026-09-20T08:15:00.000Z",
+          "urls": {
+            "de": "/veranstaltungen/weinabend-ebner",
+            "en": "/en/events/wine-evening-ebner"
+          }
+        },
+        {
+          "id": "events/martini-gansl",
+          "data": {
+            "title": "Martini-Gansl",
+            "slug": "martini-gansl",
+            "when": {
+              "from": "2026-11-11",
+              "to": "2026-11-11"
+            },
+            "description": {
+              "nodes": [
+                [
+                  "p",
+                  {},
+                  "Gansl mit Blaukraut und Semmelknödel. Nur mit Reservierung."
+                ]
+              ],
+              "toc": {
+                "title": "",
+                "searchDepth": 3,
+                "depth": 2,
+                "links": []
+              }
+            },
+            "price": {
+              "amount": 5490,
+              "currency": "EUR"
+            },
+            "booking": "https://reservierung.gasthaus-linde.example/martini"
+          },
+          "fallback": [],
+          "updatedAt": "2026-10-01T14:30:00.000Z",
+          "urls": {
+            "de": "/veranstaltungen/martini-gansl"
+          }
+        }
+      ]
+    },
+    "gallery": {
+      "kind": "single",
+      "data": {
+        "images": [
+          {
+            "_id": "galGastr01",
+            "image": {
+              "url": "/media/gastraum.jpg",
+              "alt": "Gastraum mit Holzvertäfelung",
+              "width": 1600,
+              "height": 1200
+            }
+          },
+          {
+            "_id": "galSchnit2",
+            "image": {
+              "url": "/media/schnitzel.jpg",
+              "alt": "Wiener Schnitzel auf dem Teller",
+              "width": 1600,
+              "height": 1067
+            }
+          },
+          {
+            "_id": "galGarten3",
+            "image": {
+              "url": "/media/gastgarten.jpg",
+              "alt": "Gastgarten unter Kastanien",
+              "width": 1600,
+              "height": 1067
+            }
+          },
+          {
+            "_id": "galKueche4",
+            "image": {
+              "url": "/media/kueche.jpg",
+              "alt": "Küche bei der Arbeit",
+              "width": 1200,
+              "height": 1600
+            }
+          }
+        ]
+      },
+      "fallback": []
+    },
+    "contact": {
+      "kind": "single",
+      "data": {
+        "street": "Dorfstraße 12",
+        "postalCode": "5020",
+        "city": "Salzburg",
+        "phone": "+43 662 000 000",
+        "email": "office@gasthaus-linde.example"
+      },
+      "fallback": []
+    },
+    "legal": {
+      "kind": "single",
+      "data": {
+        "imprint": {
+          "nodes": [
+            [
+              "p",
+              {},
+              "Inhaberin: Maria Ebner (Einzelunternehmen)"
+            ],
+            [
+              "p",
+              {},
+              "Unternehmensgegenstand: Gastgewerbe (Gasthaus)",
+              [
+                "br",
+                {}
+              ],
+              "UID-Nummer: ATU00000000",
+              [
+                "br",
+                {}
+              ],
+              "Gewerbebehörde: Magistrat der Stadt Salzburg",
+              [
+                "br",
+                {}
+              ],
+              "Mitglied der Wirtschaftskammer Salzburg, Fachgruppe Gastronomie",
+              [
+                "br",
+                {}
+              ],
+              "Berufsrecht: Gewerbeordnung, abrufbar unter ",
+              [
+                "a",
+                {
+                  "href": "https://www.ris.bka.gv.at"
+                },
+                "ris.bka.gv.at"
+              ]
+            ],
+            [
+              "p",
+              {},
+              "Offenlegung nach § 25 Mediengesetz: Medieninhaberin ist Maria Ebner. Die Website informiert über das Gasthaus zur Linde, seine Speisen und Veranstaltungen."
+            ]
+          ],
+          "toc": {
+            "title": "",
+            "searchDepth": 3,
+            "depth": 2,
+            "links": []
+          }
+        },
+        "privacy": {
+          "nodes": [
+            [
+              "p",
+              {},
+              "Diese Seite setzt keine Cookies und lädt keine Schriften von Dritten."
+            ]
+          ],
+          "toc": {
+            "title": "",
+            "searchDepth": 3,
+            "depth": 2,
+            "links": []
+          }
+        }
+      },
+      "fallback": []
+    },
+    "seo": {
+      "kind": "single",
+      "data": {
+        "title": "Gasthaus zur Linde, Salzburg",
+        "description": "Wirtshausküche in Salzburg: Mittagsmenü, Speisekarte und Veranstaltungen."
+      },
+      "fallback": []
+    }
+  }
+}

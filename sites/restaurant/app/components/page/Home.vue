@@ -1,23 +1,24 @@
 <script setup lang="ts">
-import { dishOn, priceOn, restaurantJsonLd } from '@lupinum/ginko-preset-gastro'
+import { restaurantJsonLd } from '@lupinum/ginko-preset-gastro'
 import { siteName, telHref } from '../../utils/site'
 
 const path = useGinkoPath()
 const { t } = useI18n()
 const { labels, today } = useSite()
-const gallery = useGinko('gallery')
-const contact = useGinko('contact')
-const { ctx: hoursCtx } = useHours()
-const menu = useGinko('menu')
-const seo = useGinko('seo')
+const gallery = await useGinko('gallery')
+const contact = await useGinko('contact')
+const { ctx: hoursCtx } = await useHours()
+const menu = await useGinko('menu')
+const seo = await useGinko('seo')
 const { url: siteUrl } = useGinkoSite()
 
 // Restaurant JSON-LD for search engines: hours from the same rule as the page, the dishes on the menu with today's prices.
 const restaurantLd = computed(() => {
-  const dishes = menu.value.items.filter((i) => dishOn(i.data, today.value).shown)
+  // A new dish in the Studio preview has no price until one is typed in; an offer needs one.
+  const dishes = menu.value.items.filter((i) => i.data.onMenu !== false && i.data.price)
   const sections = ['starters', 'soups', 'mains', 'desserts', 'drinks'].map((key) => ({
     name: labels.value.categories[key]!,
-    items: dishes.filter((i) => i.data.category === key).map((i) => ({ name: i.data.name, description: i.data.description, price: priceOn(i.data, today.value) })),
+    items: dishes.filter((i) => i.data.category === key).map((i) => ({ name: i.data.name, description: i.data.description, price: i.data.price })),
   }))
   return restaurantJsonLd({
     name: siteName,
@@ -40,7 +41,7 @@ useGinkoSeo(() => ({ title: seo.value.data.title, description: seo.value.data.de
       <div class="intro">
         <h1>Gasthaus zur Linde</h1>
         <p class="tagline">{{ t('tagline') }}</p>
-        <p class="address">{{ contact.data.street }}, {{ contact.data.postalCode }} {{ contact.data.city }}</p>
+        <p v-ginko="contact" class="address">{{ contact.data.street }}, {{ contact.data.postalCode }} {{ contact.data.city }}</p>
         <a class="button" :href="telHref(contact.data.phone)">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z" /></svg>
           {{ t('call') }}: {{ contact.data.phone }}
@@ -66,12 +67,12 @@ useGinkoSeo(() => ({ title: seo.value.data.title, description: seo.value.data.de
       <EventList :limit="3" />
     </section>
 
-    <section v-if="gallery.data.images.length" class="wrap section" aria-labelledby="gallery-title">
+    <section v-if="gallery.data.images.length" v-ginko="gallery" class="wrap section" aria-labelledby="gallery-title">
       <div class="section-head">
         <h2 id="gallery-title">{{ t('gallery') }}</h2>
         <NuxtLink :to="path('gallery')">{{ t('allPhotos') }}</NuxtLink>
       </div>
-      <PhotoGrid :images="gallery.data.images.slice(0, 4)" :fallback="gallery.fallback" strip />
+      <PhotoGrid :images="gallery.data.images.slice(0, 4)" :lang="gallery.lang" strip />
     </section>
 
     <section class="wrap section visit" aria-labelledby="hours-title">
@@ -79,7 +80,7 @@ useGinkoSeo(() => ({ title: seo.value.data.title, description: seo.value.data.de
         <h2 id="hours-title">{{ t('hours') }}</h2>
         <HoursTable />
       </div>
-      <div>
+      <div v-ginko="contact">
         <h2>{{ t('visit') }}</h2>
         <p class="lede">{{ contact.data.street }}<br>{{ contact.data.postalCode }} {{ contact.data.city }}</p>
         <p class="contact"><a :href="telHref(contact.data.phone)">{{ contact.data.phone }}</a><template v-if="contact.data.email"><br><a :href="`mailto:${contact.data.email}`">{{ contact.data.email }}</a></template></p>

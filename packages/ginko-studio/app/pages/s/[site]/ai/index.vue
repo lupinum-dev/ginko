@@ -9,6 +9,7 @@ import { opErrorOf } from '../../../../composables/useOps'
 import { shownLabel } from '../../../../utils/labels'
 import { whenText } from '../../../../utils/when'
 import StudioPage from '../../../../components/StudioPage.vue'
+import KeyReviewSwitch from '../../../../components/KeyReviewSwitch.vue'
 import { Button } from '@studio/components/ui/button'
 import { CircleCheckIcon, CopyIcon, HistoryIcon, KeyRoundIcon, PlugIcon, ShieldCheckIcon } from '@lucide/vue'
 import { Input } from '@studio/components/ui/input'
@@ -37,10 +38,9 @@ const examples = computed(() => {
   const [first, second] = new Set(tasks.toSorted((a, b) => Number(a.kind === 'remove') - Number(b.kind === 'remove')).map((task) => shownLabel(task.label, s.main.value)))
   return first && second ? { first, second } : { first: t('site.ai.exampleOne'), second: t('site.ai.exampleTwo') }
 })
-// Whether a key's changes wait for approval (SPEC 17). With review off it acts like the person: what waits for
-// approval when she does it (staff tasks with needsApproval) waits for the key too.
-const waitsForSome = computed(() => s.role.value === 'staff' && s.bricks.value.some(([key, brick]) => (brick.tasks ?? []).some((task) => task.needsApproval && s.may(key, task))))
-const reviewText = (review: boolean) => t(review ? 'site.ai.reviewOn' : waitsForSome.value ? 'site.ai.reviewLikeYou' : 'site.ai.reviewOff')
+// With its switch off a key acts like its person: what waits for a yes when they do it (their role's withYes tasks)
+// waits for the key too, and the switch's hint says so.
+const waitsForSome = computed(() => s.role.value === 'staff' && s.bricks.value.some(([key, brick]) => (brick.tasks ?? []).some((task) => s.needsYes(key, task) && s.may(key, task))))
 
 // Creating: a name, then the key once. Leaving the page loses it; that is said next to it.
 const label = ref('Claude Code')
@@ -132,7 +132,7 @@ async function revoke(id: string) {
                   <p class="text-[13px] text-muted-foreground tabular-nums">
                     {{ t('site.keys.createdAt', { when: when(k.createdAt) }) }}<template v-if="k.revokedAt">{{ t('site.ai.revokedAt', { when: when(k.revokedAt) }) }}</template><template v-else>{{ k.lastUsedAt ? t('site.keys.lastUsedAt', { when: when(k.lastUsedAt) }) : t('site.keys.neverUsed') }}</template>
                   </p>
-                  <p v-if="!k.revokedAt" class="text-[13px] text-muted-foreground">{{ reviewText(k.reviewEffective) }}</p>
+                  <KeyReviewSwitch v-if="!k.revokedAt" class="mt-1.5" :site="s.slug.value" :key-id="k.id" :label="k.label" :review="k.review" :may-off="s.isManager.value" :person="null" :waits-like-you="waitsForSome" />
                 </div>
                 <Button v-if="!k.revokedAt && confirming !== k.id" type="button" variant="ghost" size="sm" class="-my-1 -mr-2 flex-none text-destructive hover:text-destructive" @click="confirming = k.id">{{ t('site.keys.revoke') }}</Button>
               </div>

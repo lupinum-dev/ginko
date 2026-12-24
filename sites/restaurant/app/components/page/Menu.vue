@@ -1,24 +1,24 @@
 <script setup lang="ts">
-import { formatMoney, type Money } from '@lupinum/ginko'
-import { dishOn, priceOn, upcomingPrice } from '@lupinum/ginko-preset-gastro'
-
-const langOf = useGinkoLang()
+import { formatMoney } from '@lupinum/ginko'
 
 const { labels, lang, today } = useSite()
 const { t, format, language } = useI18n()
-const menu = useGinko('menu')
-/** "ab 1. November 19,50 €" when the price changes within 14 days. */
-function nextPriceLine(data: { price: Money; nextPrice?: Money; priceFrom?: string }) {
-  const next = upcomingPrice(data, today.value, 14)
-  return next && t('priceFrom', { date: format.date(next.from, { day: 'numeric', month: 'long' }), price: formatMoney(next.price, language.value) })
+const menu = await useGinko('menu')
+const in14Days = computed(() => new Date(Date.parse(`${today.value}T12:00:00Z`) + 14 * 86_400_000).toISOString().slice(0, 10))
+/** "ab 1. November 19,50 €" when a new price starts within 14 days (the dish's `upcoming`, a dated change). */
+function nextPriceLine(item: (typeof menu.value.items)[number]) {
+  const next = item.upcoming?.find((change) => change.data.price && change.from > today.value && change.from <= in14Days.value)
+  return next?.data.price && t('priceFrom', { date: format.date(next.from, { day: 'numeric', month: 'long' }), price: formatMoney(next.data.price, language.value) })
 }
 const order = ['starters', 'soups', 'mains', 'desserts', 'drinks']
-// Dishes taken off the menu (after their season) are left out; a dish sold out today stays, marked "heute aus".
-const onMenu = computed(() => menu.value.items.map((i) => ({ ...i, ...dishOn(i.data, today.value) })).filter((i) => i.shown))
+// `useGinko` gives each dish its values of today, also from a bundle made before today: dishes taken off the menu
+// (after their season) are left out; a dish sold out today ("Gericht heute aus") stays, marked "heute aus".
+const onMenu = computed(() => menu.value.items.filter((i) => i.data.onMenu !== false).map((i) => ({ ...i, soldOut: i.data.soldOut === true })))
 const groups = computed(() => order
   .map((key) => ({ key, title: labels.value.categories[key]!, items: onMenu.value.filter((i) => i.data.category === key) }))
   .filter((g) => g.items.length))
-const used = computed(() => [...new Set(onMenu.value.flatMap((i) => i.data.allergens))].sort())
+// A new dish in the Studio preview has no price or allergens until they are typed in.
+const used = computed(() => [...new Set(onMenu.value.flatMap((i) => i.data.allergens ?? []))].sort())
 useSeoMeta({ title: () => `${t('menu')} | Gasthaus zur Linde` })
 </script>
 
@@ -29,17 +29,17 @@ useSeoMeta({ title: () => `${t('menu')} | Gasthaus zur Linde` })
     <section v-for="g in groups" :key="g.key" class="group" :aria-labelledby="`cat-${g.key}`">
       <h2 :id="`cat-${g.key}`">{{ g.title }}</h2>
       <ul class="dishes">
-        <li v-for="item in g.items" :key="item.id" class="dish" :class="{ 'sold-out': item.soldOut }">
+        <li v-for="item in g.items" :key="item.id" v-ginko="item" class="dish" :class="{ 'sold-out': item.soldOut }">
           <div class="line">
             <!-- The space keeps "heute aus" a word of its own for screen readers ("…vom Kalb heute aus"). -->
-            <h3><span :lang="langOf(item, 'name')">{{ item.data.name }}</span><template v-if="item.soldOut">{{ ' ' }}<span class="out" data-test="sold-out">{{ t('soldOutToday') }}</span></template></h3>
-            <span class="price">{{ formatMoney(priceOn(item.data, today), language) }}</span>
+            <h3><span :lang="item.lang.name">{{ item.data.name }}</span><template v-if="item.soldOut">{{ ' ' }}<span class="out" data-test="sold-out">{{ t('soldOutToday') }}</span></template></h3>
+            <span v-if="item.data.price" class="price">{{ formatMoney(item.data.price, language) }}</span>
           </div>
-          <p v-if="nextPriceLine(item.data)" class="next-price" data-test="next-price">{{ nextPriceLine(item.data) }}</p>
-          <p v-if="item.data.description" class="desc" :lang="langOf(item, 'description')">{{ item.data.description }}</p>
+          <p v-if="nextPriceLine(item)" class="next-price" data-test="next-price">{{ nextPriceLine(item) }}</p>
+          <p v-if="item.data.description" class="desc" :lang="item.lang.description">{{ item.data.description }}</p>
           <p class="meta">
             <span v-if="item.data.veg !== 'none'" class="veg">{{ labels.veg[item.data.veg] }}</span>
-            <Allergens :codes="item.data.allergens" />
+            <Allergens :codes="item.data.allergens ?? []" />
           </p>
         </li>
       </ul>

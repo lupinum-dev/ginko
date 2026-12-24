@@ -1,0 +1,519 @@
+{
+  "site": "upgrade-fixture",
+  "name": "Probehaus",
+  "url": "https://probehaus.example",
+  "timeZone": "Europe/Vienna",
+  "locales": [
+    "de",
+    "en"
+  ],
+  "languages": {
+    "de": "de-AT",
+    "en": "en-GB"
+  },
+  "currency": "EUR",
+  "week": {
+    "firstDay": 1,
+    "weekend": [
+      6,
+      7
+    ]
+  },
+  "holidays": "AT",
+  "pages": {
+    "home": {
+      "de": "/"
+    },
+    "about": {
+      "de": "/ueber-uns",
+      "en": "/about"
+    }
+  },
+  "bricks": {
+    "hours": {
+      "kind": "single",
+      "label": {
+        "de": "Öffnungszeiten",
+        "en": "Opening hours"
+      },
+      "status": {
+        "hours": true
+      },
+      "fields": {
+        "week": {
+          "type": "list",
+          "label": {
+            "de": "Wochenplan",
+            "en": "Weekly hours"
+          },
+          "itemLabel": {
+            "de": "Tag",
+            "en": "Day"
+          },
+          "of": {
+            "day": {
+              "type": "choice",
+              "label": {
+                "de": "Tag",
+                "en": "Day"
+              },
+              "options": [
+                {
+                  "value": "mo",
+                  "label": {
+                    "de": "Montag",
+                    "en": "Monday"
+                  }
+                },
+                {
+                  "value": "tu",
+                  "label": {
+                    "de": "Dienstag",
+                    "en": "Tuesday"
+                  }
+                },
+                {
+                  "value": "we",
+                  "label": {
+                    "de": "Mittwoch",
+                    "en": "Wednesday"
+                  }
+                },
+                {
+                  "value": "th",
+                  "label": {
+                    "de": "Donnerstag",
+                    "en": "Thursday"
+                  }
+                },
+                {
+                  "value": "fr",
+                  "label": {
+                    "de": "Freitag",
+                    "en": "Friday"
+                  }
+                },
+                {
+                  "value": "sa",
+                  "label": {
+                    "de": "Samstag",
+                    "en": "Saturday"
+                  }
+                },
+                {
+                  "value": "su",
+                  "label": {
+                    "de": "Sonntag",
+                    "en": "Sunday"
+                  }
+                }
+              ],
+              "pos": 0
+            },
+            "closed": {
+              "type": "boolean",
+              "label": {
+                "de": "Ganztägig geschlossen",
+                "en": "Closed all day"
+              },
+              "pos": 1
+            },
+            "from1": {
+              "type": "time",
+              "label": {
+                "de": "Öffnet um",
+                "en": "Opens at"
+              },
+              "optional": true,
+              "showWhen": {
+                "field": "closed",
+                "not": true
+              },
+              "pos": 2
+            },
+            "to1": {
+              "type": "time",
+              "label": {
+                "de": "Schließt um",
+                "en": "Closes at"
+              },
+              "optional": true,
+              "showWhen": {
+                "field": "closed",
+                "not": true
+              },
+              "pos": 3
+            },
+            "from2": {
+              "type": "time",
+              "label": {
+                "de": "Öffnet wieder um",
+                "en": "Opens again at"
+              },
+              "optional": true,
+              "showWhen": {
+                "field": "closed",
+                "not": true
+              },
+              "hint": {
+                "de": "Nur wenn du untertags eine Pause machst.",
+                "en": "Only if you close for a break during the day."
+              },
+              "pos": 4
+            },
+            "to2": {
+              "type": "time",
+              "label": {
+                "de": "Schließt wieder um",
+                "en": "Closes again at"
+              },
+              "optional": true,
+              "showWhen": {
+                "field": "closed",
+                "not": true
+              },
+              "pos": 5
+            }
+          },
+          "min": 7,
+          "max": 7,
+          "unique": "day",
+          "default": [
+            {
+              "_id": "wkmo000000",
+              "day": "mo",
+              "closed": false,
+              "from1": "09:00",
+              "to1": "17:00"
+            },
+            {
+              "_id": "wktu000000",
+              "day": "tu",
+              "closed": false,
+              "from1": "09:00",
+              "to1": "17:00"
+            },
+            {
+              "_id": "wkwe000000",
+              "day": "we",
+              "closed": false,
+              "from1": "09:00",
+              "to1": "17:00"
+            },
+            {
+              "_id": "wkth000000",
+              "day": "th",
+              "closed": false,
+              "from1": "09:00",
+              "to1": "17:00"
+            },
+            {
+              "_id": "wkfr000000",
+              "day": "fr",
+              "closed": false,
+              "from1": "09:00",
+              "to1": "17:00"
+            },
+            {
+              "_id": "wksa000000",
+              "day": "sa",
+              "closed": true
+            },
+            {
+              "_id": "wksu000000",
+              "day": "su",
+              "closed": true
+            }
+          ],
+          "pos": 0
+        },
+        "exceptions": {
+          "type": "list",
+          "label": {
+            "de": "Schließtage und Ausnahmen",
+            "en": "Closures and exceptions"
+          },
+          "itemLabel": {
+            "de": "Ausnahme",
+            "en": "Exception"
+          },
+          "of": {
+            "when": {
+              "type": "daterange",
+              "label": {
+                "de": "Zeitraum",
+                "en": "Dates"
+              },
+              "pos": 0
+            },
+            "reason": {
+              "type": "text",
+              "label": {
+                "de": "Grund",
+                "en": "Reason"
+              },
+              "max": 140,
+              "hint": {
+                "de": "Kurz, z. B. „Urlaub“ oder „Inventur“. Steht so auf der Website.",
+                "en": "Keep it short, e.g. “Holiday” or “Stocktaking”. Shown like this on the website."
+              },
+              "pos": 1
+            },
+            "closed": {
+              "type": "boolean",
+              "label": {
+                "de": "Geschlossen",
+                "en": "Closed"
+              },
+              "default": true,
+              "pos": 2
+            },
+            "from1": {
+              "type": "time",
+              "label": {
+                "de": "Öffnet um",
+                "en": "Opens at"
+              },
+              "optional": true,
+              "showWhen": {
+                "field": "closed",
+                "not": true
+              },
+              "pos": 3
+            },
+            "to1": {
+              "type": "time",
+              "label": {
+                "de": "Schließt um",
+                "en": "Closes at"
+              },
+              "optional": true,
+              "showWhen": {
+                "field": "closed",
+                "not": true
+              },
+              "pos": 4
+            },
+            "from2": {
+              "type": "time",
+              "label": {
+                "de": "Öffnet wieder um",
+                "en": "Opens again at"
+              },
+              "optional": true,
+              "showWhen": {
+                "field": "closed",
+                "not": true
+              },
+              "hint": {
+                "de": "Nur wenn du untertags eine Pause machst.",
+                "en": "Only if you close for a break during the day."
+              },
+              "pos": 5
+            },
+            "to2": {
+              "type": "time",
+              "label": {
+                "de": "Schließt wieder um",
+                "en": "Closes again at"
+              },
+              "optional": true,
+              "showWhen": {
+                "field": "closed",
+                "not": true
+              },
+              "pos": 6
+            }
+          },
+          "max": 20,
+          "default": [],
+          "pos": 1
+        },
+        "closedOn": {
+          "type": "date",
+          "label": {
+            "de": "Geschlossen am",
+            "en": "Closed on"
+          },
+          "optional": true,
+          "hint": {
+            "de": "Ein einzelner Tag. Für mehrere Tage nimm „Schließtage und Ausnahmen“.",
+            "en": "A single day. For several days, use “Closures and exceptions”."
+          },
+          "pos": 2
+        },
+        "closedNote": {
+          "type": "text",
+          "label": {
+            "de": "Grund für Besucher",
+            "en": "Reason for visitors"
+          },
+          "max": 140,
+          "optional": true,
+          "hint": {
+            "de": "Steht auf der Website, z. B. „Wegen eines Wasserrohrbruchs“.",
+            "en": "Shown on the website, e.g. “Because of a burst water pipe”."
+          },
+          "pos": 3
+        },
+        "holidayNoticeDays": {
+          "type": "number",
+          "label": {
+            "de": "Schließungen ankündigen (Tage vorher)",
+            "en": "Announce closures (days ahead)"
+          },
+          "min": 0,
+          "max": 60,
+          "step": 1,
+          "default": 14,
+          "hint": {
+            "de": "So viele Tage vorher kündigt die Website eine Schließung oder einen geschlossenen Feiertag an.",
+            "en": "How many days ahead the website announces a closure or a public holiday when you are closed."
+          },
+          "pos": 4
+        },
+        "holidays": {
+          "type": "choice",
+          "label": {
+            "de": "An Feiertagen",
+            "en": "On public holidays"
+          },
+          "optional": true,
+          "default": "sunday",
+          "hint": {
+            "de": "Gilt für alle gesetzlichen Feiertage. „Wie am Sonntag“ nimmt die Sonntagszeiten, die an dem Tag gelten. Für andere Zeiten an einem einzelnen Feiertag trag unter „Schließtage und Ausnahmen“ eine Ausnahme ein.",
+            "en": "Applies to every public holiday. “Same as Sunday” uses the Sunday hours that apply on that day. For other hours on a single holiday, add an exception under “Closures and exceptions”."
+          },
+          "options": [
+            {
+              "value": "sunday",
+              "label": {
+                "de": "wie am Sonntag",
+                "en": "same as Sunday"
+              }
+            },
+            {
+              "value": "closed",
+              "label": {
+                "de": "geschlossen",
+                "en": "closed"
+              }
+            },
+            {
+              "value": "normal",
+              "label": {
+                "de": "normale Zeiten des Wochentags",
+                "en": "the weekday’s usual hours"
+              }
+            }
+          ],
+          "pos": 5
+        }
+      },
+      "tasks": [
+        {
+          "id": "closedToday",
+          "label": {
+            "de": "Heute geschlossen",
+            "en": "Closed today"
+          },
+          "kind": "edit",
+          "fields": [
+            "closedOn",
+            "closedNote"
+          ],
+          "prefill": {
+            "closedOn": "@today"
+          }
+        },
+        {
+          "id": "holiday",
+          "label": {
+            "de": "Schließtage und Ausnahmen",
+            "en": "Closures and exceptions"
+          },
+          "kind": "edit",
+          "fields": [
+            "exceptions",
+            "holidayNoticeDays"
+          ]
+        },
+        {
+          "id": "holidaySetting",
+          "label": {
+            "de": "Öffnungszeiten an Feiertagen",
+            "en": "Opening hours on public holidays"
+          },
+          "kind": "edit",
+          "fields": [
+            "holidays"
+          ]
+        }
+      ],
+      "pos": 0
+    },
+    "notices": {
+      "kind": "collection",
+      "label": {
+        "de": "Hinweise",
+        "en": "Notices"
+      },
+      "fields": {
+        "text": {
+          "type": "text",
+          "label": {
+            "de": "Text",
+            "en": "Text"
+          },
+          "max": 140,
+          "pos": 0
+        },
+        "until": {
+          "type": "date",
+          "label": {
+            "de": "Gilt bis",
+            "en": "Shown until"
+          },
+          "optional": true,
+          "hint": {
+            "de": "Leer lassen, wenn der Hinweis bleiben soll, bis du ihn entfernst.",
+            "en": "Leave empty to keep the notice until you remove it."
+          },
+          "pos": 1
+        }
+      },
+      "max": 5,
+      "order": "manual",
+      "visible": {
+        "mode": "until",
+        "field": "until",
+        "deleteExpired": true
+      },
+      "tasks": [
+        {
+          "id": "add",
+          "label": {
+            "de": "Hinweis hinzufügen",
+            "en": "Add a notice"
+          },
+          "kind": "create",
+          "needsApproval": true
+        },
+        {
+          "id": "remove",
+          "label": {
+            "de": "Hinweis entfernen",
+            "en": "Remove a notice"
+          },
+          "kind": "remove"
+        }
+      ],
+      "pos": 1
+    }
+  },
+  "migrations": [],
+  "retired": {},
+  "agents": {
+    "review": true
+  }
+}

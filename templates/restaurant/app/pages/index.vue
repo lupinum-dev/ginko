@@ -6,16 +6,15 @@ import { ArrowRight, Mail, MapPin, Phone } from '@lucide/vue'
 // The home page answers the first questions on the first screen: open now, the menu, how to reserve (phone and email,
 // no form), where (the address with a map link) and today's lunch as one line that links to its card. Below: the lunch card, a few dishes, the next events, photos, and
 // the hours with the address.
-const home = useGinko('home')
-const site = useGinko('site')
-const gallery = useGinko('gallery')
-const { groups } = useMenu()
-const { lunch, days } = useLunch()
-const { ctx, today, now } = useHours()
+const home = await useGinko('home')
+const site = await useGinko('site')
+const gallery = await useGinko('gallery')
+const { groups } = await useMenu()
+const { week: lunchWeek, days } = await useLunch()
+const { ctx, today, now } = await useHours()
 const { name, url, timeZone } = useGinkoSite()
 const { t, language } = useI18n('home')
 const path = useGinkoPath()
-const langOf = useGinkoLang()
 const country: string = useRuntimeConfig().public.ginko.country
 const { t: tm } = useI18n('menu')
 const allergenName = useAllergenName()
@@ -58,12 +57,13 @@ const restaurant = computed(() => restaurantJsonLd({
     })),
   },
 }))
-usePageSeo(() => ({ home: true, description: home.value.data.lead, image: home.value.data.image ?? undefined, organization: restaurant.value }))
+await usePageSeo(() => ({ home: true, description: home.value.data.lead, image: home.value.data.image ?? undefined, organization: restaurant.value }))
 </script>
 
 <template>
   <div>
     <BlockHero
+      v-ginko="home"
       :title="home.data.title"
       :lead="home.data.lead"
       :primary="reserve"
@@ -74,25 +74,25 @@ usePageSeo(() => ({ home: true, description: home.value.data.lead, image: home.v
         <HoursToday />
       </template>
       <div class="flex flex-col text-small text-muted-foreground">
-        <p v-if="contact.email">
+        <p v-if="contact.email" v-ginko="site">
           {{ t('orEmail') }}
           <a :href="`mailto:${contact.email}`" class="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary">{{ contact.email }}</a>
         </p>
-        <p v-if="address.length" class="flex flex-wrap items-center gap-x-2">
+        <p v-if="address.length" v-ginko="site" class="flex flex-wrap items-center gap-x-2">
           <MapPin class="size-4 shrink-0" aria-hidden="true" />
           <span>{{ address.join(', ') }}</span>
           <a v-if="maps" :href="maps" rel="noopener" class="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 hover:text-primary">{{ t('maps') }}</a>
         </p>
-        <p v-if="lunchCard && !isLunchPlaceholder(lunchCard.day.dish)">
-          <a href="#lunch" class="inline-block py-2.5 font-medium text-foreground underline underline-offset-4 hover:text-primary">{{ lunchCard.title }}: <span :lang="langOf(lunch, `days.${lunchCard.day._id}.dish`)">{{ lunchCard.day.dish }}</span><template v-if="lunchCard.day.price"> · <span class="whitespace-nowrap tabular-nums">{{ formatMoney(lunchCard.day.price, language) }}</span></template></a>
+        <p v-if="lunchCard && !isLunchPlaceholder(lunchCard.day.dish)" v-ginko="lunchWeek">
+          <a href="#lunch" class="inline-block py-2.5 font-medium text-foreground underline underline-offset-4 hover:text-primary">{{ lunchCard.title }}: <span :lang="lunchWeek?.lang[`days.${lunchCard.day.day}.dish`]">{{ lunchCard.day.dish }}</span><template v-if="lunchCard.day.price"> · <span class="whitespace-nowrap tabular-nums">{{ formatMoney(lunchCard.day.price, language) }}</span></template></a>
         </p>
       </div>
     </BlockHero>
 
-    <BlockSection v-if="lunchCard" id="lunch" :title="lunchCard.title" :lead="lunchCard.day.served ? tm('lunch.served', { from: lunchCard.day.served.from, to: lunchCard.day.served.to }) : undefined">
+    <BlockSection v-if="lunchCard" id="lunch" v-ginko="lunchWeek" :title="lunchCard.title" :lead="lunchCard.day.served ? tm('lunch.served', { from: lunchCard.day.served.from, to: lunchCard.day.served.to }) : undefined">
       <div class="flex flex-col gap-4 rounded-block border p-6">
         <div class="flex items-baseline justify-between gap-6">
-          <p class="text-body font-semibold" :lang="langOf(lunch, `days.${lunchCard.day._id}.dish`)">{{ lunchCard.day.dish }}</p>
+          <p class="text-body font-semibold" :lang="lunchWeek?.lang[`days.${lunchCard.day.day}.dish`]">{{ lunchCard.day.dish }}</p>
           <p v-if="lunchCard.day.price" class="shrink-0 text-body tabular-nums">{{ formatMoney(lunchCard.day.price, language) }}</p>
         </div>
         <p v-if="lunchAllergens" class="text-small text-muted-foreground">{{ tm('allergens.label', { names: lunchAllergens }) }}</p>
@@ -105,7 +105,7 @@ usePageSeo(() => ({ home: true, description: home.value.data.lead, image: home.v
 
     <BlockSection v-if="dishes.length" :title="t('dishes')" :lead="t('dishesLead')">
       <ul class="flex flex-col divide-y border-y">
-        <li v-for="dish in dishes" :key="dish.item.id">
+        <li v-for="dish in dishes" :key="dish.item.id" v-ginko="dish.item">
           <MenuDish :dish="dish" />
         </li>
       </ul>
@@ -117,7 +117,7 @@ usePageSeo(() => ({ home: true, description: home.value.data.lead, image: home.v
 
     <EventUpcoming :limit="3" />
 
-    <BlockSection v-if="gallery.data.images.length" :title="t('gallery')" :side="false">
+    <BlockSection v-if="gallery.data.images.length" v-ginko="gallery" :title="t('gallery')" :side="false">
       <div class="flex flex-col gap-6">
         <BlockGallery :images="gallery.data.images.slice(0, 3).map((entry) => entry.image)" />
         <NuxtLink :to="path('gallery')" class="inline-flex min-h-11 items-center gap-2 self-start font-medium text-primary underline-offset-4 hover:underline">
@@ -135,11 +135,11 @@ usePageSeo(() => ({ home: true, description: home.value.data.lead, image: home.v
         </div>
         <div class="flex flex-col gap-4">
           <h3 class="text-body font-semibold">{{ t('address') }}</h3>
-          <address class="flex flex-col gap-1 not-italic">
+          <address v-ginko="site" class="flex flex-col gap-1 not-italic">
             <span>{{ name }}</span>
             <span v-for="line in address" :key="line">{{ line }}</span>
           </address>
-          <ul class="flex flex-col">
+          <ul v-ginko="site" class="flex flex-col">
             <li v-if="maps">
               <a :href="maps" rel="noopener" class="inline-flex min-h-11 items-center gap-3 underline-offset-4 hover:underline">
                 <MapPin class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />{{ t('maps') }}

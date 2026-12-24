@@ -4,7 +4,7 @@
 // job too, so its absence means something. Both jobs are removed at the end. Not synced into a template; run by
 // `pnpm templates test <name> --platform`.
 import { expect, test, type Page } from '@playwright/test'
-import { job, studio } from '../../../scripts/templates/e2e/studio.ts'
+import { job, studio, todayTask } from '../../../scripts/templates/e2e/studio.ts'
 
 // The template's names for this job come from "job": { task, path } in templates/_studio/<template>/jobs.json:
 // the label of the jobs brick's create task and the jobs list's address.
@@ -14,12 +14,16 @@ const DAY = 86_400_000
 /** Posts a job in the Studio and returns the text of the confirmation the Studio shows after the save. */
 async function postJob(page: Page, title: string, lastDay: string) {
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: JOB.task, exact: true }).click()
+  await todayTask(page, JOB.task).click()
   const sheet = page.getByRole('dialog')
   await sheet.getByLabel('Titel', { exact: true }).fill(title)
   await sheet.getByLabel(/^Kurzbeschreibung/).fill('Install and service pumps on site.')
   await sheet.getByLabel(/^Ort/).fill('Bielefeld')
-  await sheet.getByRole('radio', { name: 'Vollzeit' }).check()
+  // A choice's radio is in its pill but not drawn (21bbb3d3): the pill is what a person taps.
+  const fullTime = sheet.getByRole('radio', { name: 'Vollzeit', exact: true })
+  // `has` takes a locator relative to the label, so it starts from the page, not from the sheet.
+  await sheet.locator('label').filter({ has: page.getByRole('radio', { name: 'Vollzeit', exact: true }) }).click()
+  await expect(fullTime).toBeChecked()
   await sheet.getByLabel(/^Ausgeschrieben bis/).fill(lastDay)
   await sheet.getByRole('textbox', { name: 'Beschreibung', exact: true }).click()
   await page.keyboard.type('Gate seven test job, removed at the end of the run.')
@@ -32,12 +36,12 @@ async function postJob(page: Page, title: string, lastDay: string) {
 
 /**
  * Removes a job with the "{title} entfernen" button on its row in the jobs area of "Heute" (it goes to the trash for
- * 30 days, without a question). A job past its last day is not in the list until "Abgelaufene anzeigen" is pressed.
+ * 30 days, without a question). A job past its last day is not in the list until "Beendete anzeigen" is pressed.
  */
 async function removeJob(page: Page, title: string) {
   await page.goto(`/s/${studio.site}`, { waitUntil: 'networkidle' })
   const row = page.getByRole('button', { name: `${title} entfernen`, exact: true })
-  if (!(await row.isVisible())) await page.getByRole('button', { name: /^Abgelaufene anzeigen/ }).click()
+  if (!(await row.isVisible())) await page.getByRole('button', { name: /^Beendete anzeigen/ }).click()
   // The row button removes at once (Studio: pages/s/[site]/index.vue removeEntry; it asks first only when other entries use
   // the job or the trash is full) and shows the toast "{title} entfernt" with "Rückgängig".
   await row.click()

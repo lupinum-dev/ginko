@@ -1,16 +1,17 @@
-// The weekly reminder (SPEC 10): content that is out of date for the coming week (`staleOf`, the rule
-// the Studio shows too), and the due status lines of the Today page (lib/status.ts) in the Studio's words, go out in
+// The weekly reminder (SPEC 10): the due status lines of the Today page (lib/status.ts) in the Studio's words go out in
 // one mail per person and site, each brick once per person and week, on the day before the site's week starts (Sunday
-// for Monday-first weeks), between 17:00 and 18:00 in the site's time zone.
+// for Monday-first weeks), between 17:00 and 18:00 in the site's time zone. A brick with `repeats` (rule 8) is named in
+// the same mail at its own day and hour (`remind`), once per person and period, while the coming period has no entry.
 import { startOfWeek, type Json } from '@lupinum/ginko'
-import { addDays, labelOf, plannedWeeks, staleOf, todayIn, workWeekOf, type Schema } from '@lupinum/ginko/internal'
+import { addDays, dayStartIn, weekInfo, labelOf, periodOf, runningPeriod, todayIn, workWeekOf, type Schema } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import { components } from './_generated/api'
 import type { Doc } from './_generated/dataModel'
 import { internalMutation, type MutationCtx } from './_generated/server'
 import { localeOfUser, t } from './lib/i18n'
+import { periodStartOf, repeatsOf } from './lib/periods'
 import { isReminded, reminderBricks } from './lib/reminders'
-import { statesOf, statusText } from './lib/status'
+import { requestWaits, statesWhy, statusText } from './lib/status'
 import { mailAvailable, queueMail, siteOrigin } from './mail'
 
 const REMIND_HOUR = 17
@@ -21,8 +22,20 @@ function hourIn(timeZone: string, now: Date): number {
   return Number(hour)
 }
 
+/**
+ * Whether the hour `at` is now in `timeZone`. On the day the clock skips it (02:00 to 03:00 in spring) the next hour counts
+ * instead, so the reminder goes out one hour late rather than never.
+ */
+function isHour(timeZone: string, now: Date, at: number): boolean {
+  const hour = hourIn(timeZone, now)
+  return hour === at || (hour === (at + 1) % 24 && hourIn(timeZone, new Date(now.getTime() - 60 * 60 * 1000)) !== at)
+}
+
 /** Whether tomorrow is the first day of the site's week. */
-const isDayBeforeWeekStart = (date: string, schema: Schema) => startOfWeek(addDays(date, 1), schema.week) === addDays(date, 1)
+const isDayBeforeWeekStart = (date: string, schema: Schema) => startOfWeek(addDays(date, 1), weekOfSite(schema)) === addDays(date, 1)
+
+/** The site's week: every site states it (`checkSchema`). */
+const weekOfSite = (schema: Schema) => weekInfo(schema.week)
 
 /**
  * Hourly. Sends the reminders of every site whose 17:00 hour on the day before the week starts it is. `now` is for tests and the
@@ -39,47 +52,64 @@ export const sweep = internalMutation({
       if (site.deleting) continue
       const schema = site.schema as Schema
       const today = todayIn(schema.timeZone, now)
-      if (!isDayBeforeWeekStart(today, schema) || hourIn(schema.timeZone, now) !== REMIND_HOUR) continue
-      sent += await remindSite(ctx, site, schema, today, now.getTime())
+      const hour = hourIn(schema.timeZone, now)
+      const weekly = isDayBeforeWeekStart(today, schema) && hour === REMIND_HOUR
+      const periods = periodsToRemind(schema, today, (at) => isHour(schema.timeZone, now, at))
+      if (!weekly && !periods.length) continue
+      sent += await remindSite(ctx, site, schema, today, now.getTime(), { weekly, periods })
     }
     return { sent }
   },
 })
 
-async function remindSite(ctx: MutationCtx, site: Doc<'sites'>, schema: Schema, today: string, at: number): Promise<number> {
+/**
+ * Rule 8 of `repeats`: the bricks whose reminder is due at this hour, with the first day of the period it is about. Due
+ * when the site's day is `daysBefore` days before the start of the coming calendar period and the hour is `at` (`isHourNow`).
+ */
+function periodsToRemind(schema: Schema, today: string, isHourNow: (at: number) => boolean): { key: string; start: string }[] {
+  return Object.entries(schema.bricks).flatMap(([key, brick]) => {
+    const repeats = brick.retired ? undefined : repeatsOf(brick)
+    if (!repeats?.remind || !isHourNow(Number(repeats.remind.at.slice(0, 2)))) return []
+    const start = addDays(periodOf(schema.week, today).start, 7)
+    return addDays(today, repeats.remind.daysBefore) === start ? [{ key, start }] : []
+  })
+}
+
+async function remindSite(ctx: MutationCtx, site: Doc<'sites'>, schema: Schema, today: string, at: number, when: { weekly: boolean; periods: { key: string; start: string }[] }): Promise<number> {
   // Tomorrow starts the coming week; asking from there keeps the rule right for any first day.
   const coming = addDays(today, 1)
-  const info = schema.week
+  const info = weekOfSite(schema)
   const week = workWeekOf(coming, info)
   const members = await ctx.db.query('memberships').withIndex('by_site', (q) => q.eq('site', site._id)).collect()
-  // Live entries of the collections that plan weeks ahead (no drafts, nothing deleted), read once per site.
-  const live = new Map<string, { data: Record<string, Json> }[]>()
-  for (const [key, brick] of Object.entries(schema.bricks)) {
-    if (brick.kind !== 'collection' || !brick.plans) continue
-    const rows = await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id).eq('brick', key)).collect()
-    live.set(key, rows.filter((r) => !r.deletedAt && r.state !== 'draft').map((r) => ({ data: r.data as Record<string, Json> })))
+  const bricks = when.weekly ? reminderBricks(schema) : []
+  const rowCache = new Map<string, Doc<'entries'>[]>()
+  const rowsOf = async (key: string) => {
+    if (!rowCache.has(key)) rowCache.set(key, await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', site._id).eq('brick', key).eq('deletedAt', undefined)).collect())
+    return rowCache.get(key)!
   }
-  const bricks = reminderBricks(schema)
-  // Status lines are asked for the coming week's first day, like the weekly rule.
-  const states = new Map((await statesOf(ctx, site, bricks.filter((b) => !b.weekly).map((b) => b.key), coming)).map((s) => [s.brick, s]))
-  // What is due this Sunday, per brick: the words of its mail line in a reader's language.
-  const due: { key: string; refs: string[]; line: (locale: string) => string }[] = []
-  for (const { key, brick, weekly, refs } of bricks) {
+  // Status lines are asked for the coming week's first day.
+  const states = new Map((await statesWhy(ctx, site, bricks.map((b) => b.key), coming)).map((s) => [s.brick, s]))
+  // What is due now, per brick: the words of its mail line in a reader's language, and the week its `reminders` row names.
+  const due: { key: string; refs: string[]; week: string; /** The period the item is about, when the missing period is why it is due (a request for it can then stop the mail). */ period?: string; line: (locale: string) => string }[] = []
+  for (const { key, start } of when.periods) {
+    const brick = schema.bricks[key]!
+    const repeats = repeatsOf(brick)!
+    // Entered: an entry of that period that is online, or planned to go online by its start.
+    const opens = dayStartIn(start, schema.timeZone)
+    const rows = await rowsOf(key)
+    if (rows.some((r) => periodStartOf(schema, repeats, r) === start && (r.state !== 'draft' || (r.publishAt !== undefined && r.publishAt <= opens)))) continue
+    const refs = (brick.tasks ?? []).filter((task) => task.kind === 'period').map((task) => `${key}.${task.id}`)
+    due.push({ key, refs, week: start, period: start, line: (locale) => t(locale, 'mail.weekly.item', { brick: labelOf(brick.label, locale, schema.locales[0]!), line: t(locale, 'mail.weekly.week') }) })
+  }
+  for (const { key, brick, refs } of bricks) {
     const label = (locale: string) => labelOf(brick.label, locale, schema.locales[0]!)
-    if (weekly) {
-      const entry = await ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id).eq('brick', key)).first()
-      if (!entry || entry.deletedAt) continue
-      const state = staleOf(brick, entry.data, coming, info, plannedWeeks(schema, key, (k) => live.get(k) ?? []))
-      if (!state || state.current) continue
-      due.push({ key, refs, line: (locale) => t(locale, 'mail.weekly.item', { brick: label(locale), line: t(locale, 'mail.weekly.week') }) })
-    } else {
-      const state = states.get(key)
-      const line = state?.due && state.line ? state.line : undefined
-      if (!line) continue
-      // The line is about the coming day, which the Today page's words call "today"; the mail names it tomorrow.
-      const words = (locale: string) => line.kind === 'hours' && 'unknown' in line.today ? t(locale, 'mail.weekly.hoursUnknown') : statusText(locale, schema, brick, line)
-      due.push({ key, refs, line: (locale) => t(locale, 'mail.weekly.item', { brick: label(locale), line: words(locale) }) })
-    }
+    const state = states.get(key)
+    const line = state?.due && state.line ? state.line : undefined
+    if (!line) continue
+    // The line is about the coming day, which the Today page's words call "today"; the mail names it tomorrow.
+    const words = (locale: string) => line.kind === 'rule' && line.rule === 'opening-hours' && 'unknown' in line.today ? t(locale, 'mail.weekly.hoursUnknown') : statusText(locale, schema, brick, line)
+    const repeats = repeatsOf(brick)
+    due.push({ key, refs, week, ...(repeats && state?.onlyPeriodMissing ? { period: runningPeriod(repeats, schema.week, coming).start } : {}), line: (locale) => t(locale, 'mail.weekly.item', { brick: label(locale), line: words(locale) }) })
   }
   if (!due.length) return 0
   let sent = 0
@@ -88,16 +118,18 @@ async function remindSite(ctx: MutationCtx, site: Doc<'sites'>, schema: Schema, 
   for (const member of members) {
     const items: typeof due = []
     for (const item of due) {
-      if (!isReminded(member, item.refs)) continue
-      const done = await ctx.db.query('reminders').withIndex('by_site_brick_week_user', (q) => q.eq('site', site._id).eq('brick', item.key).eq('week', week).eq('user', member.user)).first()
+      if (!isReminded(member, schema, item.refs)) continue
+      // As Today's line: not for the asker of a request for it that waits, nor for an owner while another person's waits.
+      if (item.period && await requestWaits(ctx, site, schema, item.key, repeatsOf(schema.bricks[item.key]!)!, await rowsOf(item.key), item.period, member.role === 'owner' ? { decider: member.user } : { own: member.user })) continue
+      const done = await ctx.db.query('reminders').withIndex('by_site_brick_week_user', (q) => q.eq('site', site._id).eq('brick', item.key).eq('week', item.week).eq('user', member.user)).first()
       if (!done) items.push(item)
     }
     if (!items.length) continue
     const to = await addressOf(ctx, member.user)
     if (!to) continue
     const locale = await localeOfUser(ctx, member.user)
-    for (const item of items) await ctx.db.insert('reminders', { site: site._id, brick: item.key, week, user: member.user, at })
-    await queueMail(ctx, {
+    for (const item of items) await ctx.db.insert('reminders', { site: site._id, brick: item.key, week: item.week, user: member.user, at })
+    await queueMail(ctx, 'reminder', {
       to,
       subject: t(locale, 'mail.weekly.subject', { site: site.name, count: items.length }),
       text: t(locale, 'mail.weekly.text', { site: site.name, items: items.map((item) => item.line(locale)).join('\n'), link: `${siteOrigin()}/s/${site.slug}`, settings: `${siteOrigin()}/?all` }),

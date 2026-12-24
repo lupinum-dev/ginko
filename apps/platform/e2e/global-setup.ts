@@ -1,11 +1,11 @@
-// Once per run: fresh restaurant content, the owner and the cook invited and accepted. Their sessions
+// Once per run: fresh restaurant content, the owner, the cook and the service staff invited and accepted. Their sessions
 // are stored, so each test starts signed in (UI.md 9). A stored session that still works is reused:
 // Better Auth limits code mails per minute, and repeated runs would hit that limit.
 import { existsSync } from 'node:fs'
 import { chromium, type FullConfig } from '@playwright/test'
 import { resetAll, signIn } from './local'
 
-export const STATE = { owner: 'e2e/.state/wirtin.json', cook: 'e2e/.state/koch.json' }
+export const STATE = { owner: 'e2e/.state/wirtin.json', cook: 'e2e/.state/koch.json', service: 'e2e/.state/service.json' }
 
 /**
  * The Studio preview loads every local site from http://localhost:3000 (devPush stores that origin), and Playwright
@@ -30,7 +30,7 @@ export default async function globalSetup(config: FullConfig) {
   // After Playwright's webServer started or reused port 3000, so this sees what the tests will see.
   await checkPreviewSite()
   const browser = await chromium.launch()
-  for (const [who, email] of [['owner', 'wirtin@example.test'], ['cook', 'koch@example.test']] as const) {
+  for (const [who, email] of [['owner', 'wirtin@example.test'], ['cook', 'koch@example.test'], ['service', 'service@example.test']] as const) {
     // The invite page is public: a stored session that the backend no longer knows (reset, expired) opens it signed
     // out, without "Einladung annehmen". So: try the stored session once, else sign in first and open it again.
     const accepted = existsSync(STATE[who]) && await accept(STATE[who])

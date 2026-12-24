@@ -7,10 +7,10 @@ import type { Component } from 'vue'
 // heading order (h1, h2, h3) for screen readers. A template may bring app/components/event/List.vue (prop `items`: the
 // upcoming event entries, the next first); the page then shows it instead of the cards (for example rows).
 const List = Object.values(import.meta.glob<Component>('../../components/event/List.vue', { eager: true, import: 'default' }))[0]
-const events = useGinko('events')
-const cards = useUpcomingEvents()
+const events = await useGinko('events')
+const cards = await useUpcomingEvents()
 const { t } = useI18n('events')
-usePageSeo(() => ({ title: t('title'), description: t('lead') }))
+await usePageSeo(() => ({ title: t('title'), description: t('lead') }))
 </script>
 
 <template>

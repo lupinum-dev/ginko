@@ -142,6 +142,11 @@ export interface CollectOptions {
   resolveFrom: readonly string[]
   /** Paths in warnings are shown relative to this folder. */
   relativeTo: string
+  /**
+   * Prefixes of the site's own Nuxt Icon collections (`icon.customCollections`): Nuxt Icon draws these names, so they
+   * are neither read from a set nor warned about.
+   */
+  own?: readonly string[]
 }
 
 /** Every icon the layer and the site name, read from the installed sets, plus one warning per name that is not installed. */
@@ -176,6 +181,7 @@ export const collectIcons = (o: CollectOptions): { icons: Record<string, Entry>,
   const icons: Record<string, Entry> = {}
   const warnings: string[] = []
   for (const name of [...found.keys()].sort()) {
+    if (o.own?.includes(name.split(':')[0]!)) continue
     const entry = readIcon(name, o.resolveFrom, customDir, sets)
     if (entry) icons[name] = entry
     else warnings.push(`Icon "${name}" (${[...found.get(name)!][0]}) is not in an installed Iconify set; it renders nothing.`)
@@ -201,6 +207,7 @@ const docsIcons: NuxtModule = defineNuxtModule({
         roots: nuxt.options._layers.map((layer) => layer.config.rootDir ?? layer.cwd),
         resolveFrom: [nuxt.options.rootDir, layerRoot],
         relativeTo: nuxt.options.rootDir,
+        own: ((nuxt.options as { icon?: { customCollections?: ReadonlyArray<{ prefix?: string }> } }).icon?.customCollections ?? []).flatMap((c) => (c.prefix ? [c.prefix] : [])),
       })
       for (const warning of warnings) if (!warned.has(warning)) { warned.add(warning); logger.warn(warning) }
       return icons

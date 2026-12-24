@@ -1,17 +1,19 @@
-// `pnpm local:import <dir>` and `pnpm ops:import <dir> --site <slug> --prod` (SPEC 9, 12, monorepo only): load a `ginko export`
-// folder into the LOCAL platform, or (prod) into an EMPTY site of the hosted one. The caller has confirmed the target
-// (connectLocal / connectProd); nothing here chooses it.
-// Local steps: push the schema (devPush), store the files and the entry batches in storage, clear the site's content,
-// import the stored batches, then rewrite the entry references (the entries got new IDs). Prod steps: no schema push and
-// no clear; check that the stored schema has every brick, open the empty site for import, the same steps, close it again.
-// Prod with `reset` (the demo platform only, GINKO_DEMO=1 on the deployment): the site is cleared before it is opened.
+// Loads a `ginko export` folder into a site (SPEC 9, 12). Two procedures:
+// - Replace (`pnpm local:import`, the demo site of `ginko-platform dev`): LOCAL platform only. Push the schema (devPush,
+//   which creates a missing site), store the files and the entry batches in storage, clear the site's content, import the
+//   stored batches, then rewrite the entry references (the entries got new IDs).
+// - Empty site (`empty`: `pnpm ops:import`): no schema push and no
+//   clear; check that the released schema has every brick, open the site for import (the platform refuses a site that
+//   has content), the same steps, close it again. With `reset` (the demo platform only, GINKO_DEMO=1 on the deployment)
+//   the site is cleared before it is opened.
+// The caller has confirmed the target (connectLocal / connectProd); nothing here chooses it.
 // `convex run` takes its arguments on the command line, whose size the OS limits, so the entries travel through
 // storage; a batch stays under a mutation's limits.
 import { readFile } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
-import { byteSize, entryBytes, entryLinkRefs, markdownTrees, routeUrls, SITE_BUDGET, urlClashes, validate, type Msg, type Schema, type SchemaChange } from '../core/index.ts'
+import { byteSize, changeIssues, dataOn, entryBytes, MAX_DATED, sizeDays, todayIn, keptChanges, entryLinkRefs, ENTRY_NAME_RULE, isEntryName, markdownTrees, routeUrls, SITE_BUDGET, urlClashes, validate, type Msg, type Schema, type SchemaChange } from '../core/index.ts'
 import type { Runner } from './local.ts'
-import { CliError, isObject, parseExport, type ExportEntry, type SiteExport } from './model.ts'
+import { CliError, isObject, parseExport, stoppedLine, type ExportEntry, type SiteExport } from './model.ts'
 import { english, explainRejected, kib } from './report.ts'
 
 /**
@@ -27,10 +29,13 @@ export interface ImportInput {
   /** Posts the bytes to a local upload URL and returns the storage ID the platform answers with. */
   upload: (url: string, bytes: Uint8Array<ArrayBuffer>, mime: string) => Promise<string>
   log: (line: string) => void
-  /** Hosted platform: the schema must already be released, the site must be empty, nothing is cleared. Default: local. */
-  prod?: boolean
   /**
-   * With `prod`: clear the site first, so the import replaces its content. Only the demo platform allows it (GINKO_DEMO=1);
+   * The empty-site procedure: the schema must already be released, the site must have no content, nothing is cleared.
+   * Default: replace the content of a local site.
+   */
+  empty?: boolean
+  /**
+   * With `empty`: clear the site first, so the import replaces its content. Only the demo platform allows it (GINKO_DEMO=1);
    * the client platform refuses the clear, and nothing is changed.
    */
   reset?: boolean
@@ -142,7 +147,7 @@ async function readFileOf(dir: string, file: SiteExport['files'][number]): Promi
  */
 function referencedIds(entries: ExportEntry[], ids: Map<string, string>): { from: string; to: string }[] {
   const linked = new Set<string>()
-  const text = JSON.stringify(entries.map((e) => e.data), (_key, value: unknown) => {
+  const text = JSON.stringify(entries.map((e) => [e.data, e.changes]), (_key, value: unknown) => {
     if (typeof value === 'string') for (const ref of entryLinkRefs(value)) linked.add(ref)
     return value
   })
@@ -179,9 +184,9 @@ const NEW_ID = 'x'.repeat(32)
  * What the platform's import (seed.ts importExport, importRefs) would refuse in an export, as English lines: values the
  * Studio cannot open at all, entries over the entry limit (removed ones too: a restore must be able to save them), and
  * live or removed entries over a site's budget, live Markdown trees over the guard the bundle needs; an entry ID twice,
- * a collection over its max, two entries with one address. Values that a save refuses only today are no problem: the platform stores
+ * a collection over its max, two entries with one address, a name of the wrong shape or twice in one brick. Values that a save refuses only today are no problem: the platform stores
  * them and warns. The target site counts as empty: a local import clears it first, and the hosted import takes only an
- * empty site. Sizes count references to other entries with their new IDs: an ID from `ginko files-export` is a path like
+ * empty site. Sizes count references to other entries with their new IDs: an ID from `pnpm local:files-export` is a path like
  * `authors/anna`, shorter than the Convex ID that replaces it, so an entry with many references grows in step 6.
  */
 export async function checkImport(schema: Schema, entries: ExportEntry[]): Promise<string[]> {
@@ -195,14 +200,35 @@ export async function checkImport(schema: Schema, entries: ExportEntry[]): Promi
   let live = 0
   const seen = new Set<string>()
   const liveIn = new Map<string, number>()
+  const names = new Set<string>()
   for (const entry of entries) {
     if (seen.has(entry.id)) problems.push(`The entry “${entry.id}” appears twice.`)
     seen.add(entry.id)
+    if (entry.kind === 'item' && entry.name !== undefined) {
+      if (!isEntryName(entry.name)) problems.push(`Entry ${entry.id} (${entry.brick}) has the name “${entry.name}”. ${ENTRY_NAME_RULE}`)
+      else if (names.has(`${entry.brick}/${entry.name}`)) problems.push(`Two entries of “${entry.brick}” have the name “${entry.name}”. A name is unique in its brick, the trash included.`)
+      names.add(`${entry.brick}/${entry.name}`)
+    }
     for (const issue of (await validate(schema, entry.brick, entry.data, { mode: 'restore' })).errors) {
       problems.push(`Entry ${entry.id} (${entry.brick}), ${issue.path || 'entry'}: ${english(issue)}`)
     }
+    // A waiting change is checked as a save makes it (D128); removing an entry cancelled its changes.
+    if (entry.changes?.length && entry.deletedAt === undefined) {
+      for (const issue of await changeIssues(schema, entry.brick, entry.data, entry.changes)) {
+        problems.push(`Entry ${entry.id} (${entry.brick}), ${issue.path}: ${english(issue)}`)
+      }
+      // As a save makes them (planDated): at most MAX_DATED kept (waiting, or an exception that holds), and the entry
+      // with all of them applied fits.
+      const waiting = keptChanges(entry.changes, todayIn(schema.timeZone)).length
+      if (waiting > MAX_DATED) problems.push(`Entry ${entry.id} (${entry.brick}) has ${waiting} waiting changes; at most ${MAX_DATED} can wait.`)
+    }
     const size = entryBytes(withNewIds(entry.data), entry.prints)
     if (size > SITE_BUDGET.entryBytes) problems.push(`Entry ${entry.id} (${entry.brick}) is ${kib(size)}; the limit is ${kib(SITE_BUDGET.entryBytes)}.`)
+    else if (entry.changes?.length && entry.deletedAt === undefined) {
+      // Every day its changes give it values: after the last one, and on each exception's days (sizeDays).
+      const last = Math.max(...sizeDays(entry.changes).map((day) => entryBytes(withNewIds(dataOn(entry.data, entry.changes, day)), entry.prints)))
+      if (last > SITE_BUDGET.entryBytes) problems.push(`Entry ${entry.id} (${entry.brick}) is ${kib(last)} with its waiting changes applied; the limit is ${kib(SITE_BUDGET.entryBytes)}.`)
+    }
     if (entry.deletedAt === undefined) {
       live++
       liveIn.set(entry.brick, (liveIn.get(entry.brick) ?? 0) + 1)
@@ -215,7 +241,7 @@ export async function checkImport(schema: Schema, entries: ExportEntry[]): Promi
   }
   for (const [brick, count] of liveIn) {
     const def = Object.hasOwn(schema.bricks, brick) ? schema.bricks[brick]! : undefined
-    if (def?.kind === 'collection' && count > def.max) problems.push(`The collection “${brick}” has ${count} entries; it takes at most ${def.max}.`)
+    if (def?.kind === 'collection' && def.max !== undefined && count > def.max) problems.push(`The collection “${brick}” has ${count} entries; it takes at most ${def.max}.`)
   }
   const addresses = entries.flatMap((entry) => {
     const def = Object.hasOwn(schema.bricks, entry.brick) ? schema.bricks[entry.brick]! : undefined
@@ -238,7 +264,7 @@ export async function importSite(input: ImportInput): Promise<{ entries: number;
   if (problems.length > 0) {
     throw new CliError(['The platform would refuse this export:', ...problems.map((p) => `  ✗ ${p}`), 'Nothing was imported. Fix these entries in export.json, then run the command again.'].join('\n'))
   }
-  if (!input.prod) {
+  if (!input.empty) {
     const sleep = input.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)))
     for (let attempt = 0; ; attempt++) {
       try {
@@ -253,9 +279,9 @@ export async function importSite(input: ImportInput): Promise<{ entries: number;
     }
   }
 
-  // Hosted: the schema comes from `ginko release`, never from here.
+  // Empty site: the schema comes from `ginko release`, never from here.
   const status = await run('seed:importStatus', { site })
-  if (!isObject(status) || !Array.isArray(status.bricks)) throw new CliError(`The site “${site}” does not exist on the platform. Create it (sites:bootstrap) and run \`ginko release\` first.`)
+  if (!isObject(status) || !Array.isArray(status.bricks)) throw new CliError(`The site “${site}” does not exist on the platform. Create it in the Studio (New site) and run \`ginko release\` for it first.`)
   const missing = Object.keys(data.schema.bricks).filter((brick) => !(status.bricks as unknown[]).includes(brick))
   if (missing.length > 0) throw new CliError(`The released schema of “${site}” has no ${missing.map((b) => `“${b}”`).join(', ')}. Run \`ginko release\` for the site first.`)
   if (input.reset) {
@@ -277,7 +303,7 @@ async function importInto(input: ImportInput, data: SiteExport, site: string): P
   const limit = input.batchBytes ?? BATCH_BYTES
 
   // 1. Schema. Rejected changes go through as warnings, as in `local:dev` (SPEC 5.3).
-  if (!input.prod) {
+  if (!input.empty) {
     const pushed = await run('release:devPush', { site, schema: data.schema })
     const warnings = isObject(pushed) && Array.isArray(pushed.warnings) ? (pushed.warnings as SchemaChange[]) : []
     for (const line of explainRejected(warnings)) log(`Warning: ${line}`)
@@ -289,10 +315,10 @@ async function importInto(input: ImportInput, data: SiteExport, site: string): P
   for (const file of data.files) {
     const bytes = await readFileOf(input.dir, file)
     const url = await run('seed:uploadUrl', { site })
-    if (typeof url !== 'string') throw new CliError('The local platform did not return an upload address.')
+    if (typeof url !== 'string') throw new CliError('The platform did not return an upload address.')
     stored.set(file.id, await input.upload(url, bytes, file.mime))
   }
-  if (data.files.length) log(`${data.files.length} files in local storage.`)
+  if (data.files.length) log(`${data.files.length} files stored.`)
 
   // 3. Entries in batches. A batch carries the files that its entries mention (found by their ID in the
   // entry's JSON, which may name a few too many, never too few); the platform stores each file once.
@@ -306,14 +332,14 @@ async function importInto(input: ImportInput, data: SiteExport, site: string): P
   })
   // Every call carries all folders (a few rows; the platform matches them by name and parent).
   const toArgs = (entries: ExportEntry[]) => {
-    const text = JSON.stringify(entries.map((e) => e.data))
+    const text = JSON.stringify(entries.map((e) => [e.data, e.changes]))
     return { site, files: data.files.filter((file) => text.includes(file.id)).map(toFile), folders, entries }
   }
   const size = (entries: ExportEntry[]) => Buffer.byteLength(JSON.stringify(toArgs(entries)))
   const batches: { args: ReturnType<typeof toArgs>; count: number }[] = []
 
   // Library files that no entry mentions (kept or in a folder) and the folders themselves go in a first batch without entries.
-  const allText = JSON.stringify(data.entries.map((e) => e.data))
+  const allText = JSON.stringify(data.entries.map((e) => [e.data, e.changes]))
   const library = data.files.filter((file) => !allText.includes(file.id) && (file.kept || file.folder !== undefined))
   if (library.length > 0 || folders.length > 0) batches.push({ args: { site, files: library.map(toFile), folders, entries: [] }, count: 0 })
 
@@ -329,7 +355,7 @@ async function importInto(input: ImportInput, data: SiteExport, site: string): P
   const storedBatches: { id: string; count: number }[] = []
   for (const batch of batches) {
     const url = await run('seed:uploadUrl', { site })
-    if (typeof url !== 'string') throw new CliError('The local platform did not return an upload address.')
+    if (typeof url !== 'string') throw new CliError('The platform did not return an upload address.')
     const bytes = new TextEncoder().encode(JSON.stringify(batch.args)) as Uint8Array<ArrayBuffer>
     storedBatches.push({ id: await input.upload(url, bytes, 'application/json'), count: batch.count })
   }
@@ -340,7 +366,7 @@ async function importInto(input: ImportInput, data: SiteExport, site: string): P
   try {
     filled = await fill(input, data, site, storedBatches)
   } catch (error) {
-    if (input.prod) throw error
+    if (input.empty) throw error
     const reason = error instanceof Error ? error.message : String(error)
     const again = passing(reason) ? `\nRun the same command again to finish${input.again ? `: ${input.again}` : '.'}` : ''
     throw new CliError(`${reason}\nThe local site is only partly imported.${again}`, error instanceof CliError ? error.code : undefined)
@@ -365,7 +391,7 @@ async function fill(input: ImportInput, data: SiteExport, site: string, storedBa
   const { run, log } = input
 
   // 4. Clear. Each call removes a bounded part. Never on the hosted platform: it is empty by rule.
-  if (!input.prod) await clear(run, site)
+  if (!input.empty) await clear(run, site)
 
   // 5. Import the stored batches; each answers with the new ID of every entry, as [exported ID, new ID] pairs.
   let done = 0
@@ -388,6 +414,8 @@ async function fill(input: ImportInput, data: SiteExport, site: string, storedBa
     const first = firstWarning ? ` (first: ${firstWarning})` : ''
     log(`${warnings === 1 ? '1 entry holds' : `${warnings} entries hold`} values the Studio would refuse today${first}. They were imported as they were; fix them in the Studio.`)
   }
+  const stopped = stoppedLine(data.stoppedChanges)
+  if (stopped) log(stopped)
   // Originals (local:files-export) go through the upload pipeline after their batch; the bundle serves only ready files.
 
   // 6. References between entries still name the exported IDs. Each part of the pairs goes once through all entries.
@@ -424,16 +452,16 @@ async function clear(run: Runner, site: string): Promise<void> {
   }
 }
 
-/** Posts a file to a local Convex upload URL and returns the storage ID. */
+/** Posts a file to a Convex upload URL and returns the storage ID. */
 export async function postFile(fetchFn: (url: string, init?: RequestInit) => Promise<Response>, url: string, bytes: Uint8Array<ArrayBuffer>, mime: string): Promise<string> {
   let response: Response
   try {
     response = await fetchFn(url, { method: 'POST', headers: { 'content-type': mime }, body: new Blob([bytes], { type: mime }) })
   } catch {
-    throw new CliError('Local storage is not reachable.')
+    throw new CliError('The file storage of the platform is not reachable.')
   }
-  if (!response.ok) throw new CliError(`Local storage rejected the file (HTTP ${response.status}).`)
+  if (!response.ok) throw new CliError(`The file storage of the platform rejected the file (HTTP ${response.status}).`)
   const body: unknown = await response.json()
-  if (!isObject(body) || typeof body.storageId !== 'string') throw new CliError('Local storage did not return a file ID.')
+  if (!isObject(body) || typeof body.storageId !== 'string') throw new CliError('The file storage of the platform did not return a file ID.')
   return body.storageId
 }

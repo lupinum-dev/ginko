@@ -45,9 +45,19 @@ useHead(() => ({ title: t('site.title.area', { area: brick.value ? shown(brick.v
 // "New page here" in a navigation tree (NavTree) sends its place along: the new page goes there once it exists.
 const ops = useOps(s.slug)
 const place = computed(() => (typeof route.query.place === 'string' ? placeOf(route.query.place) : undefined))
+// "New section" and "New tab" with a new page (NavTree) send the heading along: the page starts it once it exists.
+const heading = computed(() => (typeof route.query.heading === 'string' ? headingOf(route.query.heading) : undefined))
 async function created(entryId: string) {
   if (place.value) await ops.placeEntry(entryId, 1, place.value)
+  if (heading.value) await ops.setHeading(entryId, 1, heading.value.field, heading.value.locale, heading.value.text)
   navigateTo(`/s/${s.slug.value}/all/${key.value}/${entryId}`, { replace: true })
+}
+function headingOf(json: string): { field: 'section' | 'tab'; text: string; locale: string } | undefined {
+  try {
+    const h = JSON.parse(json) as Record<string, unknown>
+    if ((h.field === 'section' || h.field === 'tab') && typeof h.text === 'string' && h.text.trim() && typeof h.locale === 'string') return { field: h.field, text: h.text, locale: h.locale }
+  } catch { /* a hand-edited address: no heading */ }
+  return undefined
 }
 function placeOf(json: string): Place | undefined {
   try {

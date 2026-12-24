@@ -56,7 +56,7 @@ const schema = {
   },
 } as unknown as Schema
 
-const mountPalette = (props: { role: string; grants: string[] }) =>
+const mountPalette = (props: { role: string; held: string[] }) =>
   mount(CommandPalette, { props: { open: true, slug: 's', schema, ...props }, attachTo: document.body })
 /** Types into the filter and waits past the pause before searching. */
 const typeQuery = async (text: string) => {
@@ -80,21 +80,21 @@ afterEach(() => { document.body.innerHTML = '' })
 describe('CommandPalette', () => {
   test('an empty query shows recent entries and the actions; "New" only for areas the person may create in', async () => {
     localStorage.setItem('ginko:recent:s', JSON.stringify([{ to: '/s/s/all/menu/e1', label: 'Schnitzel', area: 'Speisekarte' }]))
-    const staff = mountPalette({ role: 'staff', grants: ['events.add'] })
+    const staff = mountPalette({ role: 'staff', held: ['events.add'] })
     await flushPromises()
-    expect(optionTexts()).toEqual(['Schnitzel Speisekarte', 'Neu: Veranstaltungen', 'Dateien', 'Verlauf', 'Papierkorb'])
+    expect(optionTexts()).toEqual(['Schnitzel Speisekarte', 'Neu: Veranstaltungen', 'Dateien', 'Änderungen', 'Papierkorb'])
     staff.unmount()
     document.body.innerHTML = ''
 
-    mountPalette({ role: 'owner', grants: [] })
+    mountPalette({ role: 'owner', held: [] })
     await flushPromises()
-    // Owners also get Review and Update website now; a single (Kontakt) has nothing to create.
-    expect(optionTexts()).toEqual(['Schnitzel Speisekarte', 'Neu: Veranstaltungen', 'Neu: Speisekarte', 'Dateien', 'Verlauf', 'Papierkorb', 'Prüfen', 'Website jetzt aktualisieren'])
+    // Owners also get Update website now; a single (Kontakt) has nothing to create.
+    expect(optionTexts()).toEqual(['Schnitzel Speisekarte', 'Neu: Veranstaltungen', 'Neu: Speisekarte', 'Dateien', 'Änderungen', 'Papierkorb', 'Website jetzt aktualisieren'])
   })
 
   // Wrong behaviour caught: a removed entry has no findable way back; the trash link shows only in the area list once something is removed.
   test('"Papierkorb" opens the removed entries', async () => {
-    mountPalette({ role: 'staff', grants: [] })
+    mountPalette({ role: 'staff', held: [] })
     await flushPromises()
     const trash = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent?.trim() === 'Papierkorb')!
     trash.click()
@@ -104,7 +104,7 @@ describe('CommandPalette', () => {
 
   test('typing searches the site and Enter opens the first result', async () => {
     mocks.found = { entries: [{ entry: 'e1', brick: 'menu', brickLabel: 'Speisekarte', label: 'Schnitzel', snippet: '', state: 'live' }], bricks: [{ brick: 'events', label: 'Veranstaltungen', kind: 'collection' }], tasks: [] }
-    const wrapper = mountPalette({ role: 'owner', grants: [] })
+    const wrapper = mountPalette({ role: 'owner', held: [] })
     await flushPromises()
     const input = document.body.querySelector('input')!
     input.value = 'sch'
@@ -124,7 +124,7 @@ describe('CommandPalette', () => {
   // Wrong behaviour caught (WS-7): an area found by "Telefon" showed only its name, so nothing said why it was listed.
   test('an area found by one of its fields names that field next to it', async () => {
     mocks.found = { entries: [], bricks: [{ brick: 'contact', label: 'Kontakt', kind: 'single', field: 'phone' }, { brick: 'events', label: 'Veranstaltungen', kind: 'collection' }], tasks: [] }
-    mountPalette({ role: 'owner', grants: [] })
+    mountPalette({ role: 'owner', held: [] })
     await flushPromises()
     const input = document.body.querySelector('input')!
     input.value = 'telefon'
@@ -144,7 +144,7 @@ describe('CommandPalette', () => {
       { slug: 'alt', name: 'Gasthof Alt', url: 'https://alt.test', role: 'admin', deleting: true },
       { slug: 'lupinum', name: 'Lupinum', url: 'https://lupinum.test', role: 'admin', deleting: false },
     ]
-    mountPalette({ role: 'owner', grants: [] })
+    mountPalette({ role: 'owner', held: [] })
     await flushPromises()
     await typeQuery('gast')
     // The open site is not offered: there is nowhere to switch.
@@ -161,7 +161,7 @@ describe('CommandPalette', () => {
   test('while the next search loads, the last results stay', async () => {
     const schnitzel = { entry: 'e1', brick: 'menu', brickLabel: 'Speisekarte', label: 'Schnitzel', snippet: '', state: 'live' }
     mocks.found = { entries: [schnitzel], bricks: [], tasks: [] }
-    mountPalette({ role: 'owner', grants: [] })
+    mountPalette({ role: 'owner', held: [] })
     await flushPromises()
     await typeQuery('sch')
     mocks.slow.value = true
@@ -182,7 +182,7 @@ describe('CommandPalette', () => {
     const schnitzel = { entry: 'e1', brick: 'menu', brickLabel: 'Speisekarte', label: 'Schnitzel', snippet: '', state: 'live' }
     mocks.found = { entries: [schnitzel], bricks: [], tasks: [] }
     mocks.sites = [{ slug: 'schwan', name: 'Schwanenwirt', url: 'https://schwan.test', role: 'admin', deleting: false }]
-    mountPalette({ role: 'owner', grants: [] })
+    mountPalette({ role: 'owner', held: [] })
     await flushPromises()
     await typeQuery('sch')
     mocks.failing = true

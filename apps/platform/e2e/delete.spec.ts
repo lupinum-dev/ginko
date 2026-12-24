@@ -3,9 +3,12 @@
 import { expect, test } from '@playwright/test'
 import { newestMail } from '../../../scripts/outbox.ts'
 import { STATE } from './global-setup'
-import { assertLocal, signIn } from './local'
+import { assertLocal, resetContent, signIn } from './local'
 
 test.beforeAll(() => assertLocal())
+// The reset also empties the sign-in rate limit: the local backend has one bucket per path for every request, so a
+// code asked right after global setup's sign-ins got 429 when this spec ran first.
+test.beforeEach(() => resetContent())
 
 test('a person deletes their account and is signed out; the owner no longer sees them in the team', async ({ browser, baseURL }, testInfo) => {
   const email = `weg-${testInfo.project.name}-${Date.now().toString(36)}@example.test`
@@ -14,6 +17,8 @@ test('a person deletes their account and is signed out; the owner no longer sees
   await ownerPage.goto('/s/restaurant/team', { waitUntil: 'networkidle' })
   await ownerPage.getByRole('button', { name: 'Einladen' }).click()
   await ownerPage.getByLabel('E-Mail-Adresse').fill(email)
+  // With several roles the form starts with none (slice 3); the spec names the one it means.
+  await ownerPage.getByLabel('Rolle', { exact: true }).selectOption({ label: 'Service' })
   await ownerPage.getByRole('button', { name: 'Einladung senden' }).click()
   await expect(ownerPage.getByText(email, { exact: true })).toBeVisible()
 
