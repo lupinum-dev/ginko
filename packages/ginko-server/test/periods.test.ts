@@ -484,6 +484,24 @@ describe('rules 4 to 6: a request, due and a stale yes', () => {
     expect((await s.live()).map((r) => [(r.data as { dish: string }).dish, r.state ?? 'live'])).toEqual([['Knödel', 'live']])
   })
 
+  // Wrong behaviour caught: the yes saves the press's values into the draft week, then the publish refuses the week; the
+  // request is stale, but the draft is changed.
+  it('a yes whose publish is refused leaves the draft week and the counters as they were', async () => {
+    const s = await periodSetup({ withYes: true })
+    await s.create(THIS, 'Gulasch')
+    const seen = (await s.seenOf(THIS))!
+    const asked = await s.press('cook', 'thisWeek', { note: 'Nur mittags' }, seen)
+    await s.as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry: seen.entry, lifeRev: seen.lifeRev })
+    // A draft may lack its dish; the week cannot go online without one.
+    const week = (await s.byStart(THIS))!
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: week._id, baseRev: week.rev, fields: { dish: null } })
+    const state = async () => ({ rows: await s.rows(), history: await s.history(), site: await s.t.run((ctx) => ctx.db.get(s.site)), ops: await s.t.run((ctx) => ctx.db.query('ops').collect()) })
+    const before = await state()
+    expect(await approveSeen(s, asked.proposal!)).toMatchObject({ status: 'stale', reasonMsg: { key: 'history.staleRefused' } })
+    expect((await s.proposals())[0]!.status).toBe('stale')
+    expect(await state()).toEqual(before)
+  })
+
   // Slice 4, A1. Wrong behaviour caught: the yes to a press on a week that is a draft publishes fields the press did not
   // send and the owner never saw (a note added after the detail loaded).
   it('the yes to a press on a draft week is for the week the owner looked at, its other fields included', async () => {

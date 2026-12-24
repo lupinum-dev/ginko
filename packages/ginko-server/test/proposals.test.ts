@@ -455,6 +455,29 @@ describe('approving', () => {
   })
 })
 
+describe('a yes that the operation refuses after its first writes', () => {
+  // Wrong behaviour caught: the operation inserts the entry, then finds a link that leads nowhere; the request is stale,
+  // but the entry is online without a history line and the site's counters do not know it.
+  it('an older request to add an entry leaves no entry, address, history line or counter behind', async () => {
+    const s = await approvalSetup()
+    const state = () => s.t.run(async (ctx) => ({
+      site: await ctx.db.get(s.site), entries: await ctx.db.query('entries').collect(), slugs: await ctx.db.query('slugs').collect(), trees: await ctx.db.query('entryTrees').collect(),
+      changes: await ctx.db.query('changes').collect(), ops: await ctx.db.query('ops').collect(), refs: await ctx.db.query('fileRefs').collect(),
+    }))
+    // An add makes its draft at once now (A2b); a request with the values in its arguments is from before that.
+    const old = await s.t.run((ctx) => ctx.db.insert('proposals', {
+      site: s.site, op: 'create', brick: 'events', base: {}, sentence: 'Hoffest anlegen', author: people.owner, via: 'ui', status: 'open', createdAt: Date.now(),
+      args: { site: 'restaurant', opId: 'old-add', brick: 'events', publish: {}, data: { title: { de: 'Hoffest' }, when: { from: '2026-11-01', to: '2026-11-02' }, description: { de: '[Weg]($page.unknown)' } } },
+    }))
+    const before = await state()
+    expect(await s.as.admin.mutation(api.proposals.approve, { proposal: old })).toMatchObject({
+      status: 'stale', reasonMsg: { key: 'history.staleRefused', params: { why: { key: 'errors.linkBroken', params: { link: '$page.unknown' } } } },
+    })
+    expect(await s.proposalRow(old)).toMatchObject({ status: 'stale', decidedBy: people.admin })
+    expect(await state()).toEqual(before)
+  })
+})
+
 describe('an open request from before D130', () => {
   // R4 B. Wrong behaviour caught: a request to take the time off a planned entry ("unpublish", its after is online,
   // asked before times went away) takes the entry offline when an approver says yes now.

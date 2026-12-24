@@ -69,7 +69,7 @@ const staleBecause = (key: MessageKey, params?: Record<string, Param>): Stale =>
   return { reason: historyText(message, 'de', undefined), msg: message }
 }
 
-type Applied = { ok: true; change?: Id<'changes'>; shows: Shows } | ({ ok: false } & Stale)
+type Applied = { ok: true; change?: Id<'changes'>; shows?: Shows } | ({ ok: false } & Stale)
 
 /** A refusal of the operation (`fail`: code, catalog key, params) as the reason: its own text, then the ask to propose again. */
 function reasonOf(data: { code?: string; key?: string; params?: Record<string, string | number> }): Stale {
@@ -78,11 +78,6 @@ function reasonOf(data: { code?: string; key?: string; params?: Record<string, s
   return staleBecause('history.staleRefused', { why })
 }
 
-/**
- * Runs the proposal's operation as its author, with `approver` named in the change row. The
- * operations check everything before they write, so a refusal leaves nothing behind: it becomes the
- * reason the proposal is stale. Any other error is a bug and is thrown.
- */
 /**
  * Compatibility (D130, internals/migrations.md): a request from before D130 to take a planned time off ("unpublish"
  * whose after is online). That time no longer exists, and a yes now would take the entry offline.
@@ -108,7 +103,28 @@ async function draftNow(ctx: QueryCtx, p: Doc<'proposals'>): Promise<Record<stri
 /** The token of what the owner looked at: `get` hands it out with the draft, `approve` takes it back (A1). */
 const seenOf = (draft: Record<string, Json>) => sha256(stableJson(draft))
 
+/**
+ * Applies a proposal with the yes of `approver`, all or nothing: some operations write before their last check (an add
+ * checks its links once it has its address, a period press saves before it publishes), so the operation runs in a
+ * transaction of its own (`applyOne`), which Convex rolls back when it throws. A refusal becomes the reason the
+ * proposal is stale. Any other error is a bug and is thrown.
+ */
 async function applyNow(ctx: MutationCtx, p: Doc<'proposals'>, approver: string): Promise<Applied> {
+  try {
+    return await ctx.runMutation(internal.proposals.applyOne, { proposal: p._id, approver })
+  } catch (error) {
+    if (error instanceof ConvexError && typeof error.data === 'object' && error.data !== null && 'code' in error.data) return { ok: false, ...reasonOf(error.data as { code?: string; key?: string; params?: Record<string, string | number> }) }
+    throw error
+  }
+}
+
+/** The transaction of `applyNow`: runs the proposal's operation as its author, with `approver` named in the change row. */
+export const applyOne = internalMutation({
+  args: { proposal: v.id('proposals'), approver: v.string() },
+  handler: async (ctx, args): Promise<Applied> => runOperation(ctx, (await ctx.db.get(args.proposal))!, args.approver),
+})
+
+async function runOperation(ctx: MutationCtx, p: Doc<'proposals'>, approver: string): Promise<Applied> {
   if (timeGone(p)) return { ok: false, ...staleBecause('history.staleTimeGone') }
   const site = await ctx.db.get(p.site)
   if (!site) return { ok: false, ...staleBecause('history.staleSiteGone') }
@@ -120,26 +136,22 @@ async function applyNow(ctx: MutationCtx, p: Doc<'proposals'>, approver: string)
   // A new op ID per proposal: a retry of the same apply finds its stored result.
   const { copy, ...stored } = p.args as { copy?: boolean }
   const args = { ...stored, opId: `p-${p._id}` } as never
-  try {
-    let result: Json
-    // A request made through a period task (`repeats`) goes through that door again, which reads its period anew (rule 6).
-    if (isPeriodRequest(stored)) result = await savePeriodAs(ctx, actor, args)
-    else switch (p.op) {
-      case 'save': result = await saveAs(ctx, actor, args); break
-      case 'create': result = await createAs(ctx, actor, args, copy ? { copy } : {}); break
-      case 'remove': result = await removeAs(ctx, actor, args); break
-      case 'publish': result = await publishAs(ctx, actor, args); break
-      case 'unpublish': result = await unpublishAs(ctx, actor, args); break
-    }
-    const data = result as { change?: Id<'changes'>; entry?: Id<'entries'>; publishAt?: number; from?: string }
-    // Only a save can end without a change (the values were already there); every other operation writes one.
-    const entry = data.entry ?? p.entry
-    const change = data.change ?? (p.op !== 'save' && entry ? (await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', entry)).order('desc').first())?._id : undefined)
-    return { ok: true, ...(change ? { change } : {}), shows: await showsOf(ctx, p, data, change, (site.schema as Schema).timeZone, wasLive) }
-  } catch (error) {
-    if (error instanceof ConvexError && typeof error.data === 'object' && error.data !== null && 'code' in error.data) return { ok: false, ...reasonOf(error.data as { code?: string; key?: string; params?: Record<string, string | number> }) }
-    throw error
+  let result: Json
+  // A request made through a period task (`repeats`) goes through that door again, which reads its period anew (rule 6).
+  if (isPeriodRequest(stored)) result = await savePeriodAs(ctx, actor, args)
+  else switch (p.op) {
+    case 'save': result = await saveAs(ctx, actor, args); break
+    case 'create': result = await createAs(ctx, actor, args, copy ? { copy } : {}); break
+    case 'remove': result = await removeAs(ctx, actor, args); break
+    case 'publish': result = await publishAs(ctx, actor, args); break
+    case 'unpublish': result = await unpublishAs(ctx, actor, args); break
   }
+  const data = result as { change?: Id<'changes'>; entry?: Id<'entries'>; publishAt?: number; from?: string }
+  // Only a save can end without a change (the values were already there); every other operation writes one.
+  const entry = data.entry ?? p.entry
+  const change = data.change ?? (p.op !== 'save' && entry ? (await ctx.db.query('changes').withIndex('by_entry', (q) => q.eq('entry', entry)).order('desc').first())?._id : undefined)
+  const shows = await showsOf(ctx, p, data, change, (site.schema as Schema).timeZone, wasLive)
+  return { ok: true, ...(change ? { change } : {}), ...(shows === undefined ? {} : { shows }) }
 }
 
 /**
