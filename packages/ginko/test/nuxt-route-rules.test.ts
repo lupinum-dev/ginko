@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { ginkoRouteRules, ginkoVercelConfig } from '../src/nuxt/route-rules.ts'
+import { ginkoRedirectRule, ginkoRouteRules, ginkoVercelConfig } from '../src/nuxt/route-rules.ts'
 
 // Wrong behaviour caught: a site that sets its own cache time or turns ISR off gets Ginko's 60 s without a warning.
 test('the site\'s own rules win; Ginko fills only what is unset', () => {
@@ -54,4 +54,11 @@ test('platform files are cached for good in every region and indexable; a site w
   expect(rules['/__ginko/file/**']?.headers).toEqual({ 'cache-control': 'public, max-age=31536000, s-maxage=31536000, immutable', 'x-robots-tag': 'all' })
   expect(rules['/__ginko/file/**']?.isr).toEqual({ expiration: false, allowQuery: [] })
   expect(ginkoRouteRules({})['/__ginko/file/**']).toBeUndefined()
+})
+
+// Wrong behaviour caught: on Nuxt 5 every redirect answers with 307 (temporary), so search engines keep the old address.
+test('a redirect is permanent unless the site sets a status, in the form that the Nuxt version reads', () => {
+  expect(ginkoRedirectRule({ to: '/new' }, '4.7.1')).toEqual({ redirect: { to: '/new', statusCode: 301 } })
+  expect(ginkoRedirectRule({ to: '/new' }, '5.0.0-alpha.0')).toEqual({ redirect: { to: '/new', status: 301 } })
+  expect(ginkoRedirectRule({ to: '/new', status: 302 }, '5.0.0')).toEqual({ redirect: { to: '/new', status: 302 } })
 })

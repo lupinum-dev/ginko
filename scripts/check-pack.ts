@@ -3,7 +3,7 @@
 // template, and a copy of sites/docs, installs them from the tarballs with npm, builds them, checks a few URLs, type-checks
 // them and runs the packaged `ginko check`. A second docs site adds the Nuxt SEO modules (@nuxtjs/seo). Every site
 // with nuxt-og-image must render its share card. Takes 2–4 minutes (npm install). Run: pnpm check:pack
-// `pnpm check:pack --nuxt5` does the same on the Nuxt 5 nightly that the ginko-i18n browser suite pins.
+// `pnpm check:pack --nuxt5` does the same on the Nuxt 5 alpha that the ginko-i18n browser suite pins.
 import { exec as execCallback, execSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -25,10 +25,9 @@ const run = (cmd: string, cwd: string) => execSync(cmd, { cwd, stdio: 'pipe', en
 // The sites install and build at the same time.
 const exec = promisify(execCallback)
 const runAsync = (cmd: string, cwd: string) => exec(cmd, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-// The Nuxt 5 nightly comes from one place, the ginko-i18n test app that runs on it.
-const nuxt5 = process.argv.includes('--nuxt5')
-  ? (JSON.parse(readFileSync(join(root, 'packages/ginko-i18n/browser/apps/n5/package.json'), 'utf8')).dependencies.nuxt as string)
-  : undefined
+// Nuxt 5 and what it leaves to the app come from one place, the ginko-i18n test app that runs on it.
+const nuxt5Packages: Record<string, string> = JSON.parse(readFileSync(join(root, 'packages/ginko-i18n/browser/apps/n5/package.json'), 'utf8')).dependencies
+const nuxt5 = process.argv.includes('--nuxt5') ? nuxt5Packages.nuxt : undefined
 const outputOf = (error: unknown) => (error instanceof Error && 'stdout' in error ? `${String(error.stdout)}${String((error as { stderr?: unknown }).stderr ?? '')}` : String(error))
 
 // The packages of the release: the fixed group in .changeset/config.json, the platform packages (server, Studio,
@@ -92,11 +91,10 @@ function useTarballs(siteDir: string, extra: Record<string, string> = {}) {
   if (nuxt5) {
     pkg.dependencies.nuxt = nuxt5
     pkg.overrides.nuxt = '$nuxt'
-    // What an app needs on this nightly and not on Nuxt 4 (seen 29 Nov 2026 with 5.0.0-2611271955): Nuxt no longer
-    // brings `vue-router`, and it loads a layer's `nuxt.config.ts` from node_modules only with `jiti` (error
-    // NUXT_B5017). Remove a line when the check passes without it; both are on the Nuxt 5 list in
-    // internals/migrations.md.
-    pkg.dependencies['vue-router'] = '^5.5.1'
+    // What an app needs on Nuxt 5 and not on Nuxt 4: Nuxt no longer brings `nitro` and `vue-router`, and it loads a
+    // layer's `nuxt.config.ts` from node_modules only with `jiti` (error NUXT_B5017). Remove a line when the check
+    // passes without it; they are on the Nuxt 5 list in internals/migrations.md.
+    for (const name of ['nitro', 'vue', 'vue-router']) pkg.dependencies[name] = nuxt5Packages[name]
     pkg.devDependencies = { ...pkg.devDependencies, jiti: '^2.7.0' }
   }
   writeFileSync(path, JSON.stringify(pkg, null, 2))
@@ -130,7 +128,7 @@ type Check = [path: string, expect: RegExp | ((body: string) => string | undefin
 async function checkSite(siteDir: string, checks: Check[], { ginkoCheck = true } = {}): Promise<string[]> {
   for (const [name, cmd] of [['npm install', 'npm install --no-audit --no-fund --loglevel=error'], ['nuxt build', 'npx nuxt build']] as const) {
     let failed = await step(siteDir, name, cmd)
-    // A known flake of rolldown in the Nuxt 5 nightly (1 of 3 builds on 30 Nov 2026): one more build, and only for it.
+    // A known flake of rolldown in a Nuxt 5 nightly (1 of 3 builds on 30 Nov 2026): one more build, and only for it.
     if (failed.some((line) => line.includes('Unable to get file name for unknown file'))) {
       console.log(`${siteDir} ${name}: rolldown said "Unable to get file name for unknown file"; building once more`)
       failed = await step(siteDir, name, cmd)
@@ -201,6 +199,11 @@ async function serve(siteDir: string, port: number, checks: Check[]) {
       if (problem) failures.push(`${siteDir} ${path}: ${problem}`)
     }
     failures.push(...await catalogsInScripts(siteDir, port, checks[0]![0]))
+    // A redirect of the site file is permanent; Nuxt 4 and Nuxt 5 read its status from different fields.
+    if (siteDir === docs) {
+      const { status, headers } = await fetch(`http://localhost:${port}/en/docs`, { redirect: 'manual' })
+      if (status !== 301 || headers.get('location') !== '/docs') failures.push(`${siteDir} /en/docs: ${status} to ${headers.get('location')}, not 301 to /docs`)
+    }
     // The share card of the first page, rendered by nuxt-og-image with Ginko's template. Its URL starts with the site's
     // own address, so only the path is asked for here. A site without nuxt-og-image (a template that has none yet) has no card.
     const pkg = JSON.parse(readFileSync(join(siteDir, 'package.json'), 'utf8'))

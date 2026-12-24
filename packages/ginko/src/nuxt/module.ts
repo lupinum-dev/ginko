@@ -1,4 +1,4 @@
-import { addComponent, addComponentsDir, addImports, addNitroPlugin, addPlugin, addServerHandler, addServerImports, addServerTemplate, addTemplate, addTypeTemplate, createResolver, defineNuxtModule, extendPages, installModule, tryResolveModule } from '@nuxt/kit'
+import { addComponent, addComponentsDir, addImports, addNitroPlugin, addPlugin, addServerHandler, addServerImports, addServerTemplate, addTemplate, addTypeTemplate, createResolver, defineNuxtModule, extendPages, getNuxtVersion, installModule, tryResolveModule } from '@nuxt/kit'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -12,7 +12,7 @@ import { checkSiteUrl } from '../authoring/site-url.ts'
 import { platformBuildCheck } from './platform-check.ts'
 import { platformFileRoutes } from './platform-files.ts'
 import { feedRoutes, prerenderRoutes } from './prerender.ts'
-import { ginkoRouteRules, ginkoVercelConfig } from './route-rules.ts'
+import { ginkoRedirectRule, ginkoRouteRules, ginkoVercelConfig } from './route-rules.ts'
 import { rebuildOnContentChange, restartOnConfigChange } from './watch.ts'
 import { checkSite, siteForContent, coreMessage, entryRedirects, fileMarkdownRef, redirectProblems, serializeSchema, withMarkdownRefs, type Bundle, type Locale, type MarkdownTree, type Schema, type SiteInput } from '../core/index.ts'
 import { statusRules } from '../patterns/rules.ts'
@@ -338,7 +338,7 @@ async function useFiles(schema: Schema, site: SiteInput, nuxt: Nuxt) {
   if (Object.values(schema.bricks).every((b) => b.source === 'files')) {
     const routeRules = (nuxt.options.routeRules ??= {})
     const exact = [...(site.redirects ?? []).filter((r) => !/[:*]/.test(r.from)), ...(Object.values(bundles) as Bundle[]).flatMap(entryRedirects)]
-    for (const { from, to, status } of exact) routeRules[from] ??= { redirect: { to, statusCode: status ?? 301 } }
+    for (const redirect of exact) routeRules[redirect.from] ??= ginkoRedirectRule(redirect, getNuxtVersion(nuxt)) as typeof routeRules[string]
   }
   const { resolve } = createResolver(import.meta.url)
   // `nuxt generate` (it sets nitro.static) for Git-only sites (SPEC "Statische Seite"): prerender every page, document and JSON route into .output/public.
