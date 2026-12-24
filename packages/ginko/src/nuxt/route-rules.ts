@@ -10,6 +10,14 @@ export function ginkoVercelConfig<V extends { config?: { bypassToken?: string } 
   return { ...site, config: { ...site?.config, bypassToken: site?.config?.bypassToken ?? token } }
 }
 
+/**
+ * A redirect as a route rule, permanent unless the site says otherwise. Nitro 3 (Nuxt 5) reads the status from
+ * `status` and ignores `statusCode`, the name of Nitro 2 (Nuxt 4).
+ */
+export function ginkoRedirectRule({ to, status = 301 }: { to: string; status?: number }, nuxtVersion: string) {
+  return { redirect: Number.parseInt(nuxtVersion) >= 5 ? { to, status } : { to, statusCode: status } }
+}
+
 /** How long a page stays cached before Vercel renders it again: a default, the site's own `/**` rule wins. */
 const ISR_SECONDS = 60
 

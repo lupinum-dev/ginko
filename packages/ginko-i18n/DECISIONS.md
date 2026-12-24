@@ -194,7 +194,7 @@ monorepo's Changesets setup (RELEASING.md).
 **Choice:** one package version supports Nuxt 4.6 and Nuxt 5. Server code imports only from
 `nuxt/server`, never from `h3` or `#imports`. Nitro plugins register through `addNitroPlugin` with
 separate `nitro2` and `nitro3` files where they need Nitro APIs. The browser suites build test apps
-on Nuxt 4.6.0 (`n4`, `n4c5` with Nuxt 5 compatibility) and a pinned Nuxt 5 nightly (`n5`); CI runs
+on Nuxt 4.6.0 (`n4`, `n4c5` with Nuxt 5 compatibility) and a pinned Nuxt 5 alpha (`n5`); CI runs
 them for pull requests that change this package. The peer range and the module's `compatibility`
 are both `^4.6.0 || ^5.0.0-0` (Ginko D3): with `^4.6.0` alone, Nuxt switches the module off on
 Nuxt 5 (`NUXT_B8013`) and npm refuses the install.
@@ -207,4 +207,4 @@ site can upgrade Nuxt without upgrading Ginko.
 ([research/platform-nuxt5.md](research/platform-nuxt5.md)).
 
 **Change when:** Nuxt 5 is released. Ship 1.0 as "Nuxt 4.6 to 5" only after the Nuxt 5 job is green
-on the release, not only on a nightly.
+on the release, not only on an alpha.

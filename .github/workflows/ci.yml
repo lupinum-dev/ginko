@@ -83,7 +83,7 @@ jobs:
       - run: node scripts/audit-deps.mjs
 
   # The released packages on Nuxt 5 (internals/decisions.md D3): the starters and the docs site, installed from
-  # the tarballs on the Nuxt 5 nightly that packages/ginko-i18n/browser/apps/n5 pins.
+  # the tarballs on the Nuxt 5 alpha that packages/ginko-i18n/browser/apps/n5 pins.
   nuxt5:
     runs-on: ubuntu-latest
     timeout-minutes: 20
