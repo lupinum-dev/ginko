@@ -1,5 +1,5 @@
 import type { Bundle } from './bundle.ts'
-import { trimPath } from './path.ts'
+import { trimPath, withoutTrailingSlashes } from './path.ts'
 
 export interface Redirect { from: string; to: string; status?: 301 | 302 | 307 | 308 }
 
@@ -71,12 +71,17 @@ export function matchRedirect(rules: readonly Redirect[], path: string): { to: s
   return undefined
 }
 
-/** The redirect for `path`: the site's config rules first, then the entries' `oldUrls` in the given bundle (the one of the path's locale). */
+/** The redirect for `path`: the site's config rules first, then the entries' `oldUrls` in the given bundle (the one of the path's locale), also for the Markdown twin of an old address. */
 export function findRedirect(rules: readonly Redirect[], bundle: Bundle | undefined, path: string): { to: string; status: 301 | 302 | 307 | 308 } | undefined {
   if (!bundle) return matchRedirect(rules, path)
   let fromEntries = entryRules.get(bundle)
   if (!fromEntries) entryRules.set(bundle, fromEntries = entryRedirects(bundle))
-  return matchRedirect(rules, path) ?? matchRedirect(fromEntries, path)
+  const hit = matchRedirect(rules, path) ?? matchRedirect(fromEntries, path)
+  if (hit) return hit
+  // The Markdown twin of an old address (`/old.md`) leads to the twin of the new one.
+  const twin = /^([^?]+)\.md(\?.*)?$/.exec(path)
+  const moved = twin && matchRedirect(fromEntries, twin[1]!)
+  return moved ? { ...moved, to: `${withoutTrailingSlashes(moved.to) || '/index'}.md${twin[2] ?? ''}` } : undefined
 }
 
 /**

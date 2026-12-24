@@ -140,6 +140,12 @@ describe('findRedirect', () => {
     expect(findRedirect([], undefined, '/alt')).toBeUndefined()
   })
 
+  // Wrong behaviour caught: the page of a moved entry redirected, but its Markdown address (`/alt.md`) answered 404.
+  it('the Markdown address of an old address leads to the new Markdown address', () => {
+    expect(findRedirect([], entries, '/alt.md?x=1')).toEqual({ to: '/aktuell/a.md?x=1', status: 301 })
+    expect(findRedirect([], entries, '/aktuell/a.md')).toBeUndefined()
+  })
+
   // Wrong behaviour caught: `/\/+$/` on the request path took 0.4 s for 16,000 slashes and seconds for more, so a few
   // such requests kept a site's server busy (every request passes the redirect middleware).
   it('matches a request path of many slashes at once', () => {
