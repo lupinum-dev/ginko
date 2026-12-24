@@ -8,8 +8,8 @@ import { footnotesSection, parseMarkdown, type ParseOptions } from './markdown.t
 import type { Json } from './types.ts'
 
 /**
- * Render options used for every changed or new block. comark 0.7 has no style options for bullets,
- * emphasis or fences: it always writes `-` bullets, `**` for strong, `*` for emphasis and ``` fences,
+ * Render options used for every changed or new block. comark has no style options for bullets,
+ * emphasis or fences: it writes `-` bullets, `**` for strong, `*` for emphasis and ``` fences,
  * which is what hand-written text mostly looks like. Only the two attribute options are set, and to
  * comark's own defaults, so they are stated here and not left to a future comark default.
  */
@@ -56,9 +56,8 @@ function canon(node: Json, ignoreIds: boolean): string {
 const DEFINITION = /^\[\^[^\s\]]+\]:[ \t]?.*$/gm
 
 /**
- * True when a line inside a fenced code block looks like a footnote definition. The plugin cuts such a line out of the
- * raw text before the code block is parsed, so the tree has it as a note, and a text written from the tree moves it
- * out of the fence. Such a text stays source (isStableMarkdown), as it did before footnotes opened rich.
+ * True when a line inside a fenced code block looks like a footnote definition. The tree keeps the line in the code, but
+ * DEFINITION finds it too, so `markdownBlocks` would take it out of the fence. Such a text stays source (isStableMarkdown).
  */
 function definitionInFence(body: string): boolean {
   let fence: { char: string; size: number } | undefined
@@ -155,9 +154,9 @@ const TASK_LIST = 'contains-task-list'
  * headings, and a renamed heading would keep its old anchor. A text with an explicit `{#id}` is therefore not
  * stable (`isStableMarkdown`), as before 0.8.
  *
- * Two shapes of a task list that comark parses but cannot write back:
- * - a nested list makes the item `li > p > [input, text]`, and the writer expects the checkbox as the first
- *   child of the `li` (it writes `- [ ] - [x] b`). The text of the `p` moves into the `li`, as in an item without a nested list.
+ * Two shapes of a list:
+ * - an item with a nested list, code, quote or table is `li > [p, ul]`. comark's writer puts a blank line after a
+ *   paragraph, so an edit would spread the whole list in the file. The text of the `p` moves into the `li`.
  * - an ordered task list gets `{.contains-task-list}` written around it (the writer hides that class on `ul` only).
  * The re-parse of the text gives the original tree again, so nothing else changes.
  */
@@ -177,7 +176,7 @@ function writable(node: Json): Json {
   }
   const first = kids[0]
   if (tag === 'li' && Array.isArray(first) && first[0] === 'p' && Object.keys(first[1] ?? {}).length === 0
-    && Array.isArray(first[2]) && first[2][0] === 'input' && kids.slice(1).every((k) => Array.isArray(k) && (k[0] === 'ul' || k[0] === 'ol'))) {
+    && Array.isArray(kids[1]) && ['ul', 'ol', 'pre', 'blockquote', 'table'].includes(kids[1][0] as string)) {
     kids = [...first.slice(2), ...kids.slice(1)]
   }
   return [tag, own, ...kids] as Json
@@ -218,7 +217,11 @@ const footnoteWriter = {
 }
 
 async function render(nodes: Json[], options: object): Promise<string> {
-  return (await renderMarkdown({ nodes: nodes.map(writable) as Node[] }, { ...RENDER_OPTIONS, components: { footnote: footnoteWriter }, ...options })).replace(/\n+$/, '')
+  const written = nodes.map(writable)
+  // A divider stays `---`. comark writes `***` at the start of a text, where `---` could open front matter: but every
+  // block is rendered alone here, and a field has no front matter.
+  const divider = { match: (node: Node) => node === written[0] && node[0] === 'hr', handler: () => '---\n\n' }
+  return (await renderMarkdown({ nodes: written as Node[] }, { ...RENDER_OPTIONS, components: { footnote: footnoteWriter, divider }, ...options })).replace(/\n+$/, '')
 }
 
 /** Longest common subsequence of two key lists, as pairs of indexes. Common start and end are trimmed first, so a small edit costs little. */

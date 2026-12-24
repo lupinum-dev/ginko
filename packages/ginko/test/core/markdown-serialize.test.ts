@@ -171,6 +171,11 @@ describe('serializeMarkdown', () => {
     expect(await serializeMarkdown([one!, three!, list!, four!], { original })).toBe('Eins  \n\n__Drei__\n\n*   Alt\n*   Stil\n\nVier\n')
   })
 
+  // Wrong behaviour caught: an edit in one item puts a blank line before every nested block, and the whole list changes.
+  test.each(['- a\n  - b\n- c', '1. a\n   ```ts\n   x\n   ```\n2. b', '- a\n  > Zitat\n- b'])('a list with a nested block stays tight: %j', async (text) => {
+    expect(await serializeMarkdown((await parseMarkdown(text, { profile: 'rich' })).value.nodes)).toBe(text)
+  })
+
   test('without original it is plain renderMarkdown with - bullets', async () => {
     const { value } = await parseMarkdown('* a\n* b', { profile: 'basic' })
     expect(await serializeMarkdown(value.nodes)).toBe('- a\n- b')

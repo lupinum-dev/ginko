@@ -1,6 +1,8 @@
 // The one text format (V1.md rule 1): a Markdown string in comark syntax, stored as is in Git files,
 // in the platform, in the editor and in agent tools. The bundle carries the parsed tree, so sites
 // render it without a parser. Pure: runs in Node, in the browser and in Convex.
+import mermaid from '@comark/plugin-beautiful-mermaid'
+import math from '@comark/plugin-katex'
 import type { ComarkPlugin, MarkdownExitPlugin, Node } from 'comark'
 import { defineComarkPlugin, parseMarkdown as parseComark } from 'comark'
 import alert from 'comark/plugins/alert'
@@ -8,10 +10,7 @@ import attributes from 'comark/plugins/attributes'
 import components from 'comark/plugins/components'
 import emoji from 'comark/plugins/emoji'
 import footnotes from 'comark/plugins/footnotes'
-import frontmatter from 'comark/plugins/frontmatter'
 import linkify from 'comark/plugins/linkify'
-import math from 'comark/plugins/math'
-import mermaid from 'comark/plugins/mermaid'
 import taskList from 'comark/plugins/task-list'
 import toc from 'comark/plugins/toc'
 import { bare, coreMessage, msg, type Described } from './messages.ts'
@@ -19,6 +18,7 @@ import { checkComponentTree, componentSlotNodes, isBlockedTag, isOpenRegistry, t
 import { isSafeHref } from './href.ts'
 import { FACT_TAG } from './facts.ts'
 import { withoutCode } from './file-refs.ts'
+import { fileFrontmatter, footnoteDefinitions, inlineComponentStart, paragraphs } from './markdown-shape.ts'
 import type { Json } from './types.ts'
 import { aspectRatio, FRAME_FILLS } from './frames.ts'
 
@@ -251,13 +251,14 @@ export async function parseMarkdown(text: string, options: ParseOptions = {}): P
   let summary: Node[] | undefined
   let hidden = false
   const plugins = [
-    ...(options.frontmatter ? [frontmatter(), defineComarkPlugin(() => ({ name: 'ginko-body', pre(state) { body = state.markdown.replace(/^\r?\n/, '') } }))()] : []),
+    ...(options.frontmatter ? [fileFrontmatter((text) => { body = text })] : []),
+    paragraphs(),
     // comark 0.8 linked bare URLs and domains on its own; since 0.9 that is a plugin. These options keep the old links.
     linkify({ fuzzyLink: true, urlAuth: true }),
-    alert(), taskList(), components(), attributes(), referenceDefinitions(() => { hidden = true }),
+    alert(), taskList(), components(), inlineComponentStart(), attributes(), referenceDefinitions(() => { hidden = true }),
     // Every profile parses these; profileCheck refuses the tags a profile does not allow, so `$a$` in a
     // `basic` field is reported, not silently kept. Footnotes must run before the check (`[^1]` is a `span` until then).
-    emoji(), footnotes(), math(), mermaid(),
+    emoji(), footnotes(), footnoteDefinitions(), math(), mermaid(),
     htmlComments(() => { hidden = true }),
     moreMarker((nodes) => { summary = nodes }),
     closedComponents(text, problems),
@@ -268,7 +269,9 @@ export async function parseMarkdown(text: string, options: ParseOptions = {}): P
     toc({ depth: 2, searchDepth: 3 }),
   ]
   // autoClose is for streaming: it appends `*` or `::` to text that looks unfinished, which would change stored text.
-  const tree = await parseComark(text, { registerDefaultPlugins: false, autoClose: false, headingIds: false, plugins })
+  // Without the default plugins comark's `security()` does not run: `attributeProblem` and `isBlockedTag` are Ginko's one
+  // allowlist, here and in the renderer. `security()` would take out what they report as a problem, without a word.
+  const tree = await parseComark(text, { registerDefaultPlugins: false, autoClose: false, autoUnwrap: false, headingIds: false, plugins })
   const notes = await parseFootnoteNotes(tree.nodes as Json[], options)
   tree.nodes = notes.nodes as Node[]
   problems.push(...notes.problems)
