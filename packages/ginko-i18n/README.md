@@ -49,7 +49,7 @@ gives the reasons.
 
 ## Requirements
 
-- Nuxt 4.6 or Nuxt 5. Until Nuxt 5 is released, CI tests it on a pinned nightly.
+- Nuxt 4.6 or Nuxt 5. Until Nuxt 5 is released, CI tests it on a pinned alpha.
 - Node.js 22.22.3+, 24.15+ or 26.
 - Not together with `@nuxtjs/i18n`: setup fails with a message if both are installed.
 

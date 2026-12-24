@@ -1,4 +1,4 @@
-// Shared fixture: apps/n4 (Nuxt 4.6) and apps/n5 (Nuxt 5 nightly) extend this layer.
+// Shared fixture: apps/n4 (Nuxt 4.6) and apps/n5 (Nuxt 5 alpha) extend this layer.
 const strategy = (process.env.GINKO_STRATEGY ?? 'prefix_except_default') as 'prefix' | 'prefix_except_default'
 
 export default defineNuxtConfig({
