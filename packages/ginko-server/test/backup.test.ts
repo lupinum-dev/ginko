@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { makeFunctionReference } from 'convex/server'
 import sharp from 'sharp'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { importSite } from '../../../packages/ginko/src/cli/import.ts'
+import { checkImport, importSite } from '../../../packages/ginko/src/cli/import.ts'
 import { main } from '../../../packages/ginko/src/cli/index.ts'
 import { main as local } from '../../../packages/ginko/src/cli/monorepo.ts'
 import { exportSite } from '../../../packages/ginko/src/cli/export.ts'
@@ -19,7 +19,8 @@ import type { SiteExport } from '../../../packages/ginko/src/cli/model.ts'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { printOf } from '@lupinum/ginko/internal'
-import { errorOf, setup } from './setup'
+import { waitingSum } from '../convex/lib/waiting'
+import { errorOf, opId, setup } from './setup'
 
 type Setup = Awaited<ReturnType<typeof setup>>
 
@@ -505,5 +506,155 @@ describe('import and export of a plan (D107)', () => {
       past: { at: now - 60_000, reason: { code: 'late' } },
       stopped: { at: now - 7_200_000, reason: { code: 'link', href: '/nowhere' } },
     })
+  })
+})
+
+describe('backup of unpublished changes', () => {
+  /**
+   * A wine evening online with changes that wait: a German text with a new picture and a link, its English translation
+   * and another picture. Both new pictures are used nowhere else.
+   */
+  async function withUnpublished() {
+    const { s } = await production()
+    // The restaurant's events take no pictures in the text; this one does.
+    await s.t.run(async (ctx) => {
+      const { schema } = (await ctx.db.get(s.site))!
+      schema.bricks.events.fields.description.profile = 'rich'
+      await ctx.db.patch(s.site, { schema })
+    })
+    const upload = (name: string) => readyUpload(s, { name, mime: 'image/png', original: name, processed: `webp-${name}` })
+    const [cellar, glass] = [await upload('keller.png'), await upload('glas.png')]
+    const entry = s.entries.weinabend!
+    const save = async (fields: Record<string, unknown>, locale?: string) => {
+      const { rev } = (await s.t.run((ctx) => ctx.db.get(entry)))!
+      expect(await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry, baseRev: rev, fields, ...(locale ? { locale } : {}) })).toMatchObject({ pending: true })
+    }
+    await save({ description: { de: `Neuer Text, [Gansl]($events.${s.entries.martinigans!}).\n\n![Keller]($file.${cellar})` }, image: { file: glass, alt: { de: 'Ein Glas Wein' } } })
+    await save({ description: { en: `New text.\n\n![Cellar]($file.${cellar})` } }, 'en')
+    return s
+  }
+  const heldOf = (s: Setup) => s.t.run((ctx) => ctx.db.query('pendingChanges').collect())
+  const online = (s: Setup) => s.t.run(async (ctx) => (await ctx.db.query('entries').collect()).find((e) => e.brick === 'events' && JSON.stringify(e.data).includes('Weinabend'))!)
+
+  // Wrong behaviour caught: "Save" on an online entry keeps the change beside the entry; the backup left it out without a
+  // word, so a restore lost the work. Also: the restored text names pictures and entries of the old site, its current
+  // translation counts as outdated, or the site's waiting bytes miss it.
+  it('restores them as they waited, with their pictures and links, and they can be published', async () => {
+    vi.stubEnv('GINKO_LOCAL', '1')
+    const prod = await withUnpublished()
+    const local = await setup()
+    const dir = await tempDir()
+    await exportOf(prod, dir)
+    const { run, upload } = localOf(local)
+    await importSite({ dir, run, upload, log: () => undefined })
+
+    const before = (await heldOf(prod))[0]!
+    const rows = await heldOf(local)
+    const entry = await online(local)
+    expect(rows.map((r) => [r.entry, r.since, r.at, r.by])).toEqual([[entry._id, before.since, before.at, 'system']])
+    const held = rows[0]!
+    const uploads = await local.t.run((ctx) => ctx.db.query('uploads').collect())
+    const idOf = (name: string) => uploads.find((u) => u.name === name)!._id
+    const linkedId = (await local.t.run(async (ctx) => (await ctx.db.query('entries').collect()).find((e) => e.brick === 'events' && JSON.stringify(e.data).includes('Martini-Gansl'))!))._id
+    const de = `Neuer Text, [Gansl]($events.${linkedId}).\n\n![Keller]($file.${idOf('keller.png')})`
+    expect(held.fields).toEqual({
+      description: { ...(before.fields.description as object), de, en: `New text.\n\n![Cellar]($file.${idOf('keller.png')})` },
+      image: { file: idOf('glas.png'), alt: { de: 'Ein Glas Wein' } },
+    })
+    expect(held.prints).toEqual({ ...before.prints, description: { en: printOf(de) } })
+    // The website still shows what was online, and both pictures count as used.
+    expect(JSON.stringify(entry.data)).not.toContain('Neuer Text')
+    const refs = await local.t.run((ctx) => ctx.db.query('fileRefs').withIndex('by_holder', (q) => q.eq('holder', 'pending').eq('holderId', entry._id)).collect())
+    expect(refs.map((r) => r.file).sort()).toEqual([idOf('keller.png'), idOf('glas.png')].sort())
+    expect((await local.t.run((ctx) => ctx.db.get(local.site)))!.waitingBytes).toBe(await local.t.run((ctx) => waitingSum(ctx, local.site)))
+
+    await local.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: entry._id, lifeRev: entry.lifeRev, rev: entry.rev })
+    expect((await online(local)).data).toMatchObject({ description: { de }, image: { file: idOf('glas.png') } })
+    expect(await heldOf(local)).toEqual([])
+  })
+
+  // Wrong behaviour caught: `ginko pull`, which reads the same snapshot, gets the unpublished values and downloads
+  // pictures that nothing online uses.
+  it('stay out of a pull, which only says that they wait', async () => {
+    const prod = await withUnpublished()
+    const pulled = await prod.t.query(internal.push.pull, { site: prod.site })
+    const entry = pulled.entries.find((e) => e.id === prod.entries.weinabend)
+    expect(entry).toMatchObject({ pending: true })
+    expect(entry).not.toHaveProperty('unpublished')
+    expect(pulled.files.map((f) => f.name).filter((name) => ['keller.png', 'glas.png'].includes(name))).toEqual([])
+  })
+
+  // Wrong behaviour caught: a backup made before the field existed is refused, or gets an empty unpublished change.
+  it('a backup without them still imports', async () => {
+    vi.stubEnv('GINKO_LOCAL', '1')
+    const prod = await withUnpublished()
+    const local = await setup()
+    const dir = await tempDir()
+    await exportOf(prod, dir)
+    const file = join(dir, 'export.json')
+    const old = JSON.parse(await readFile(file, 'utf8')) as SiteExport
+    for (const entry of old.entries) delete entry.unpublished
+    await writeFile(file, JSON.stringify(old))
+    const { run, upload } = localOf(local)
+    expect(await importSite({ dir, run, upload, log: () => undefined })).toMatchObject({ entries: old.entries.length })
+    expect(await heldOf(local)).toEqual([])
+    expect(await bundleOf(local, 'de')).toEqual(await bundleOf(prod, 'de'))
+  })
+
+  const event = { id: 'e1', brick: 'events', kind: 'item' as const, order: 1, prints: {}, rev: 3, data: { title: { de: 'Hoffest' }, when: { from: '2026-11-01', to: '2026-11-02' }, description: { de: 'hi' } } }
+  const waits = (fields: Record<string, unknown>, more = {}) => ({ unpublished: { fields, prints: {}, since: 1, at: 2, ...more } })
+
+  // Wrong behaviour caught: an import stores unpublished values the editor cannot open, or puts them beside an entry
+  // that takes a save itself, where nobody ever sees them.
+  it.each([
+    ['an unknown field', { ...event, ...waits({ nope: 'x' }) }, 'nope'],
+    ['a value of the wrong type', { ...event, ...waits({ title: 5 }) }, 'title'],
+    ['a draft', { ...event, state: 'draft' as const, ...waits({ title: { de: 'Neu' } }) }, 'unpublished'],
+    ['a removed entry', { ...event, deletedAt: 5, ...waits({ title: { de: 'Neu' } }) }, 'unpublished'],
+  ])('refuses %s, in the platform and before it in the CLI', async (_case, entry, path) => {
+    vi.stubEnv('GINKO_LOCAL', '1')
+    const s = await setup()
+    const refused = await errorOf(s.t.mutation(internal.seed.importExport, { site: 'restaurant', files: [], entries: [entry] }))
+    expect(refused).toMatchObject({ code: 'INVALID', key: 'errors.importEntryInvalid', params: { id: 'e1', path } })
+    const schema = (await s.t.run((ctx) => ctx.db.get(s.site)))!.schema
+    expect(await checkImport(schema, [entry])).toEqual([expect.stringContaining('Entry e1 (events)')])
+  })
+
+  // Wrong behaviour caught: a value that waited while the field changed online is published over the newer one after a
+  // restore, without the refusal the exported site gives; also when a dated change of the field came due before the import.
+  it('a field that changed online since its unpublished value was saved is still refused at publish', async () => {
+    vi.stubEnv('GINKO_LOCAL', '1')
+    const s = await setup()
+    const { ids } = await s.t.mutation(internal.seed.importExport, {
+      site: 'restaurant', files: [], entries: [
+        { ...event, id: 'marked', ...waits({ title: { de: 'Neu' } }, { conflicts: ['title'] }) },
+        { id: 'due', brick: 'menu', kind: 'item', order: 50, prints: {}, rev: 1, data: { category: 'starters', name: { de: 'Suppe' }, price: { amount: 500 }, allergens: ['A'], veg: 'none' },
+          changes: [{ from: '2020-01-01', set: { price: { amount: 600 } } }], ...waits({ price: { amount: 550 } }) },
+        { ...event, id: 'free', ...waits({ title: { de: 'Neu' } }) },
+      ],
+    })
+    const publish = (id: Id<'entries'>) => s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: id, lifeRev: 1 })
+    for (const [, id] of ids.slice(0, 2)) expect(await errorOf(publish(id))).toMatchObject({ code: 'CHANGED_SINCE', key: 'errors.liveChangedMeanwhile' })
+    expect(await publish(ids[2]![1])).toMatchObject({ state: 'live' })
+    // The export says it: the first two again, the published one no longer waits.
+    const { entries } = await s.t.query(internal.backup.snapshot, { site: s.site })
+    const conflicts = new Map(entries.map((e) => [e.id as string, e.unpublished?.conflicts]))
+    expect(ids.map(([key, id]) => [key, conflicts.get(id)])).toEqual([['marked', ['title']], ['due', ['price']], ['free', undefined]])
+  })
+})
+
+describe('open requests in a backup', () => {
+  // Wrong behaviour caught: requests that wait for a yes are not in a backup, and nobody is told.
+  it('stay out, and the CLI export and the Studio get their number', async () => {
+    const { s } = await production()
+    const request = (status: 'open' | 'rejected') => s.t.run((ctx) => ctx.db.insert('proposals', {
+      site: s.site, op: 'save', brick: 'menu', args: {}, base: {}, sentence: 'x', author: 'u-koch', via: 'ui', status, createdAt: 1,
+    }))
+    const key = await pushKey(s, ['export'])
+    expect(await (await getExport(s, key)).json()).not.toHaveProperty('openRequests')
+    for (const status of ['open', 'open', 'rejected'] as const) await request(status)
+    expect(await (await getExport(s, key)).json()).toMatchObject({ openRequests: 2 })
+    expect(await s.as.owner.query(api.backup.openRequests, { site: 'restaurant' })).toBe(2)
+    expect((await errorOf(s.as.cook.query(api.backup.openRequests, { site: 'restaurant' }))).code).toBe('FORBIDDEN')
   })
 })

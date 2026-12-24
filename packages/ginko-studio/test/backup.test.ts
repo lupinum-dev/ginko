@@ -51,11 +51,28 @@ test.each([
   await expect(all(backupEntries(answer, { now, fetch }))).rejects.toMatchObject({ file })
 })
 
+/** Convex as the page asks it: the content, and how many requests are open. */
+const convexOf = (content: object, openRequests: number) => ({ query: async (fn: unknown) => (JSON.stringify(fn)?.includes('openRequests') || String(fn).includes('openRequests') ? openRequests : content) })
+
+// Wrong behaviour caught: requests that wait for a yes are not in the backup, and neither the page nor the file says so.
+test('the page and export.json say how many open requests are not in the backup', async () => {
+  Object.entries({ ref, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
+  vi.stubGlobal('useConvex', () => convexOf({ ...answer, files: [] }, 2))
+  const blobs: Blob[] = []
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => { blobs.push(blob as Blob); return 'blob:x' })
+  const wrapper = mount(SiteBackup, { props: { slug: 'restaurant' } })
+  await wrapper.get('button').trigger('click')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('Sicherung heruntergeladen. 2 offene Anfragen sind nicht dabei.'))
+  expect(await blobs[0]!.text()).toContain('"openRequests": 2')
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
 // Wrong behaviour caught: in Safari or Firefox (no save dialog with a file stream) a site over 1 GB started loading
 // every file into the tab's memory, which runs out, instead of saying so first.
 test('without a file stream, a backup over 1 GB says so before any file loads', async () => {
   Object.entries({ ref, useI18n }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
-  vi.stubGlobal('useConvex', () => ({ query: async () => ({ ...answer, files: [{ ...answer.files[0]!, size: 1.5 * 1024 ** 3 }] }) }))
+  vi.stubGlobal('useConvex', () => convexOf({ ...answer, files: [{ ...answer.files[0]!, size: 1.5 * 1024 ** 3 }] }, 0))
   const fetched = vi.fn()
   vi.stubGlobal('fetch', fetched)
   const wrapper = mount(SiteBackup, { props: { slug: 'restaurant' } })

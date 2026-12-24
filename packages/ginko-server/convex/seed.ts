@@ -21,6 +21,7 @@ import { cleanName, kindOf, WRONG_TYPE } from './lib/files'
 import { deleteStorage } from './lib/library'
 import { dropTrees, putTrees } from './lib/trees'
 import { datedOf, insertWaiting } from './lib/dated'
+import { insertUnpublished, overlay, pendingOf, type Unpublished } from './lib/pending'
 import { periodParams } from './lib/periods'
 import { BUDGET, same, sizeText, syncEntryRefs, uploadIdsOf } from './lib/write'
 import { countWaiting, waitingBytes } from './lib/waiting'
@@ -215,7 +216,7 @@ export type ImportWarning = { id: string; brick: string; path: string } & Msg
  * - `files` name uploaded storage ids. A storage id that already has an upload row is not stored twice,
  *   so a repeated batch changes nothing.
  * - Entry data gets the new upload IDs in place of the exported ones (an ID that is not in `files` stays).
- * - Slugs and file references are rebuilt from the data; deletedAt, rev and prints are restored.
+ * - Slugs and file references are rebuilt from the data; deletedAt, rev, prints and unpublished changes are restored.
  * - The site's counters grow by the batch (entryCount for live entries only).
  * - `warnings` counts the entries that hold values the Studio would refuse today (they are stored as they are);
  *   `firstWarning` names the first one.
@@ -266,6 +267,10 @@ export const importExport = internalMutation({
       nameFixed: v.optional(v.literal(true)),
       /** Its waiting dated changes (D128, `$changes` in a file); absent in older exports. */
       changes: v.optional(v.array(v.object({ from: v.string(), until: v.optional(v.string()), yearly: v.optional(v.literal(true)), name: v.optional(changeName), set: v.record(v.string(), v.any()) }))),
+      /** Its unpublished changes, without the person who saved them; absent in older exports. */
+      unpublished: v.optional(v.object({
+        fields: v.record(v.string(), v.any()), prints: v.record(v.string(), v.record(v.string(), v.string())), since: v.number(), at: v.number(), conflicts: v.optional(v.array(v.string())),
+      })),
     })),
   },
   handler: async (ctx, args) => {
@@ -353,7 +358,7 @@ export const importExport = internalMutation({
     // removed ones too (a restore must be able to save them), the live entries against the site, the removed ones
     // against the trash.
     const problems: ImportProblem[] = []
-    const rows: { row: (typeof args.entries)[number]; fields: Fields; data: Data; prints: Prints; size: number; trees: { json: string; bytes: number }; changes: Change[] }[] = []
+    const rows: { row: (typeof args.entries)[number]; fields: Fields; data: Data; prints: Prints; size: number; trees: { json: string; bytes: number }; changes: Change[]; unpublished?: Unpublished }[] = []
     const today = todayIn(schema.timeZone)
     let bytes = 0
     let trashBytes = 0
@@ -400,6 +405,26 @@ export const importExport = internalMutation({
       // Every day its changes give it values: after the last one, and on each exception's days (sizeDays).
       const last = changes.length ? Math.max(...sizeDays(changes).map((day) => entryBytes(dataOn(data, changes, day), prints))) : size
       if (last > BUDGET.entryBytes && size <= BUDGET.entryBytes) problems.push({ code: 'TOO_LARGE', key: 'errors.importEntryTooLarge', params: { id: row.id, used: sizeText(last), limit: sizeText(BUDGET.entryBytes) } })
+      // Unpublished changes are checked like the entry, laid over it. Only an online entry has them: a draft takes the save
+      // itself, and removing an entry drops them.
+      let unpublished: Unpublished | undefined
+      if (row.unpublished) {
+        const fields = withoutUnknownRows(def.fields, remapFileIds(def.fields, row.unpublished.fields as Data, uploads), schema.week)
+        // A dated change that came due since the export changed its fields online, as its run would have.
+        const due = exported.filter((c) => !isException(c) && c.from <= today).flatMap((c) => Object.keys(c.set))
+        const conflicts = Object.keys(fields).filter((f) => row.unpublished!.conflicts?.includes(f) || due.includes(f))
+        unpublished = { ...row.unpublished, fields, prints: carryPrints(def.fields, row.unpublished.fields as Data, fields, row.unpublished.prints, schema.locales[0]!), conflicts }
+        const shown = overlay({ data, prints }, unpublished)
+        const { errors, warnings: [warns] } = checked.errors.length ? { errors: [], warnings: [] } : await validate(schema, row.brick, shown.data, { mode: 'restore' })
+        if (warns && !warning) {
+          warnings++
+          firstWarning ??= { id: row.id, brick: row.brick, path: warns.path, key: warns.key, ...(warns.params ? { params: warns.params } : {}) }
+        }
+        const wrong = row.deletedAt !== undefined || row.state === 'draft' ? ['unpublished'] : [...Object.keys(fields).filter((f) => !Object.hasOwn(def.fields, f)), ...errors.map((e) => e.path)]
+        if (wrong.length) problems.push({ code: 'INVALID', key: 'errors.importEntryInvalid', params: { id: row.id, path: wrong[0]!, count: new Set(wrong).size } })
+        const published = entryBytes(shown.data, shown.prints)
+        if (published > BUDGET.entryBytes && size <= BUDGET.entryBytes) problems.push({ code: 'TOO_LARGE', key: 'errors.importEntryTooLarge', params: { id: row.id, used: sizeText(published), limit: sizeText(BUDGET.entryBytes) } })
+      }
       // The trash keeps no trees.
       const trees = row.deletedAt === undefined ? await treesOf(def.fields, data) : { json: '', bytes: 0 }
       if (row.deletedAt === undefined) {
@@ -407,7 +432,7 @@ export const importExport = internalMutation({
         bytes += size
         treeBytes += trees.bytes
       } else trashBytes += size
-      rows.push({ row, fields: def.fields, data, prints, size, trees, changes })
+      rows.push({ row, fields: def.fields, data, prints, size, trees, changes, ...(unpublished ? { unpublished } : {}) })
     }
     // What the Studio keeps true: every entry once, a collection within its max, one entry per address. An export that
     // breaks it gives two pages one URL, or a collection whose removed entries cannot come back. The CLI checks the
@@ -488,7 +513,7 @@ export const importExport = internalMutation({
     // The bundle reads every live entry's trees: past the hidden guard, every public page would fail.
     if ((site.treeBytes ?? 0) + treeBytes > BUDGET.treeBytes) problems.push({ code: 'TOO_LARGE', key: 'errors.entryTooComplex', params: {} })
     // What waits beside the entries has its own cap (D179): each waiting change counts as a save would count it.
-    const waiting = rows.reduce((sum, { changes }) => sum + changes.reduce((part, change) => part + waitingBytes({ fields: change.set }), 0), 0)
+    const waiting = rows.reduce((sum, { changes, unpublished }) => sum + waitingBytes(unpublished) + changes.reduce((part, change) => part + waitingBytes({ fields: change.set }), 0), 0)
     if (waiting > 0 && (site.waitingBytes ?? 0) + waiting > BUDGET.waitingBytes) problems.push({ code: 'TOO_LARGE', key: 'errors.tooManyWaiting', params: {} })
     const first = problems[0]
     if (first) fail(first.code, first.key, first.params, { problems: problems.map((p) => ({ ...p, message: t(DEFAULT_LOCALE, p.key, p.params) })) })
@@ -497,7 +522,7 @@ export const importExport = internalMutation({
     const ids: [string, Id<'entries'>][] = []
     const known = new Set<string>(uploads.values())
     for (const item of rows) {
-      const { row, fields, data, prints, size, trees, changes } = item
+      const { row, fields, data, prints, size, trees, changes, unpublished } = item
       const id = await ctx.db.insert('entries', {
         site: site._id, brick: row.brick, kind: row.kind, order: row.order, data, rev: row.rev,
         fieldRevs: Object.fromEntries(Object.keys(fields).map((f) => [f, row.rev])),
@@ -520,6 +545,7 @@ export const importExport = internalMutation({
       }
       // Each waiting change gets its row and its run, without a person.
       await insertWaiting(ctx, schema, { _id: id, site: site._id, brick: row.brick, rev: row.rev, ...(row.state ? { state: row.state } : {}) }, changes)
+      if (unpublished) await insertUnpublished(ctx, schema, { _id: id, site: site._id, brick: row.brick, rev: row.rev }, unpublished)
       ids.push([row.id, id])
       for (const [name, field] of Object.entries(fields)) {
         if (field.type !== 'slug') continue
@@ -600,6 +626,16 @@ export const importRefs = internalMutation({
         if (!same(fields, dated.fields)) {
           await ctx.db.patch(dated._id, { fields })
           await countWaiting(ctx, site._id, waitingBytes({ fields, prints: dated.prints }) - waitingBytes(dated))
+        }
+      }
+      // So do those in its unpublished changes.
+      const held = await pendingOf(ctx, entry._id)
+      if (held) {
+        const fields = mapMarkdownTexts(def.fields, remapEntryRefs(def.fields, held.fields as Data, ids), (text) => rewriteEntryLinks(text, ids)) as Data
+        if (!same(fields, held.fields)) {
+          const prints = carryPrints(def.fields, held.fields as Data, fields, held.prints, schema.locales[0]!)
+          await ctx.db.patch(held._id, { fields, prints })
+          await countWaiting(ctx, site._id, waitingBytes({ fields, prints }) - waitingBytes(held))
         }
       }
       const refs = remapEntryRefs(def.fields, entry.data as Data, ids)

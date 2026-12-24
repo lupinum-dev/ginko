@@ -65,7 +65,10 @@ async function download() {
 
   busy.value = true
   try {
-    const answer = await convex.query(api.backup.download, { site: props.slug })
+    const content = await convex.query(api.backup.download, { site: props.slug })
+    // Requests that wait for a yes are not in the backup: export.json and the last message say how many, as `ginko export` does.
+    const openRequests = await convex.query(api.backup.openRequests, { site: props.slug })
+    const answer = { ...content, ...(openRequests ? { openRequests } : {}) }
     summary.value = { count: answer.files.length, bytes: backupBytes(answer) }
     if (!file && summary.value.bytes > MEMORY_LIMIT) {
       message.value = { text: t('site.backup.tooBig', { size: sizeText(summary.value.bytes, format.number) }), tone: 'err' }
@@ -76,7 +79,7 @@ async function download() {
     // A failed pipe aborts the file, so no half backup stays on disk.
     if (file) await zip.pipeTo(file)
     else save(await inMemory(zip), name)
-    message.value = { text: t('site.backup.done'), tone: 'ok' }
+    message.value = { text: openRequests ? t('site.backup.doneRequests', { count: openRequests }) : t('site.backup.done'), tone: 'ok' }
   } catch (error) {
     await file?.abort().catch(() => {})
     message.value = { text: error instanceof BackupFileError ? t('site.backup.failed', { name: error.file }) : opErrorOf(error).message, tone: 'err' }

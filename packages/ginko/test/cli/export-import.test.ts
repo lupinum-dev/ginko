@@ -104,6 +104,15 @@ describe('stopped dated changes', () => {
   })
 })
 
+describe('open requests', () => {
+  // Wrong behaviour caught: requests that wait for a yes are missing from an export and nobody is told.
+  it('export and import say how many stay behind', async () => {
+    const line = 'Warning: 1 open request stays behind: an export does not carry the requests that wait for a yes.'
+    const { logs, exported } = await roundTrip({ ...answer([]), openRequests: 1 })
+    expect([exported.includes(line), logs.includes(line)]).toEqual([true, true])
+  })
+})
+
 describe('local:import batches', () => {
   // Wrong behaviour caught: 1,000 small entries fit 1 MB, so a cut by bytes alone sends them in one call, which runs
   // past Convex's 1 s on a busy machine.

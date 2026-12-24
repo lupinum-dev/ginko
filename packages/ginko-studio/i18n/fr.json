@@ -798,11 +798,12 @@
     },
     "backup": {
       "heading": "Sauvegarde",
-      "lead": "Télécharge tout le contenu (brouillons et corbeille compris) ainsi que toutes les images et tous les PDF dans un fichier ZIP. L’équipe, la liste des modifications et les clés n’y figurent pas.",
+      "lead": "Télécharge tout le contenu (brouillons, modifications non publiées et corbeille compris) ainsi que toutes les images et tous les PDF dans un fichier ZIP. L’équipe, la liste des modifications, les demandes en attente et les clés n’y figurent pas.",
       "button": "Télécharger la sauvegarde",
       "size": "{count, plural, one {# fichier} other {# fichiers}}, {size} au total.",
       "progress": "Chargement de {done} fichiers sur {total}…",
       "done": "Sauvegarde téléchargée.",
+      "doneRequests": "Sauvegarde téléchargée. {count, plural, one {# demande en attente n’y figure} other {# demandes en attente n’y figurent}} pas.",
       "tooBig": "Avec {size}, la sauvegarde est trop volumineuse pour ce navigateur. Elle fonctionne dans Chrome ou Edge.",
       "failed": "La sauvegarde est incomplète : « {name} » n’a pas pu être chargé. Réessayez."
     },

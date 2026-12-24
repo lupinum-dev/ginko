@@ -12,7 +12,10 @@ const exportSite = httpAction(async (ctx, request) => {
   if (!slug) return failure('INVALID', 'The parameter site is missing.')
   if (slug !== key.siteSlug) return failure('FORBIDDEN', 'This key belongs to another site.')
   try {
-    return json(200, await ctx.runQuery(internal.backup.snapshot, { site: key.site }))
+    const snapshot = await ctx.runQuery(internal.backup.snapshot, { site: key.site })
+    const openRequests = await ctx.runQuery(internal.backup.requestsLeftOut, { site: key.site })
+    // Only when there are some, like `stoppedChanges`.
+    return json(200, { ...snapshot, ...(openRequests ? { openRequests } : {}) })
   } catch (error) {
     return errorResponse(error, 'The export failed. Please try again later.')
   }

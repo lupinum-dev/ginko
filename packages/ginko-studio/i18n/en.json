@@ -798,11 +798,12 @@
     },
     "backup": {
       "heading": "Backup",
-      "lead": "Downloads all content (drafts and trash included) and all pictures and PDFs as a ZIP file. The team, the list of changes and the keys are not included.",
+      "lead": "Downloads all content (drafts, unpublished changes and trash included) and all pictures and PDFs as a ZIP file. The team, the list of changes, open requests and the keys are not included.",
       "button": "Download backup",
       "size": "{count, plural, one {# file} other {# files}}, {size} in total.",
       "progress": "Loading {done} of {total} files …",
       "done": "Backup downloaded.",
+      "doneRequests": "Backup downloaded. {count, plural, one {# open request is} other {# open requests are}} not included.",
       "tooBig": "At {size}, the backup is too large for this browser. It works in Chrome or Edge.",
       "failed": "The backup is incomplete: “{name}” could not be loaded. Please try again."
     },

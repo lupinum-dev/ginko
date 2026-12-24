@@ -1,9 +1,11 @@
 // Unpublished changes (save without publishing): Speichern on a live entry, of a collection or a single, keeps the
 // changed fields in `pendingChanges` instead of the entry. The website reads only the entry, the Studio reads both
 // (`overlay`). Publishing writes them through the normal write path (entries.ts `applyPending` → `commitEntry`).
+import type { Json } from '@lupinum/ginko'
 import type { Schema } from '@lupinum/ginko/internal'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
+import { SYSTEM } from './access'
 import { fileIdsOf, type Data, type Prints } from './content'
 import { syncFileRefs, uploadIdsOf } from './write'
 import { countWaiting, waitingBytes } from './waiting'
@@ -50,6 +52,25 @@ export function pendingInfo(pending: Pending, user?: string) {
     fields: Object.keys(pending.fields),
     ...(user !== undefined && pending.by === user ? { own: true } : {}),
   }
+}
+
+/**
+ * Unpublished changes as an export carries them (backup.ts), without the person. `conflicts`: the fields that changed
+ * online since their value was saved, which publishing refuses; the revisions that say so start anew in an import.
+ */
+export interface Unpublished { fields: Record<string, Json>; prints: Prints; since: number; at: number; conflicts?: string[] }
+
+export function unpublishedOf(entry: Pick<Doc<'entries'>, 'fieldRevs'>, held: Pending): Unpublished {
+  const conflicts = Object.keys(held.fields).filter((r) => (entry.fieldRevs[r] ?? 0) > (held.revs[r] ?? 0))
+  return { fields: held.fields, prints: held.prints, since: held.since, at: held.at, ...(conflicts.length ? { conflicts } : {}) }
+}
+
+/** Stores the unpublished changes that came with an imported entry, all of whose fields are at `entry.rev`; nobody is named as their author. */
+export async function insertUnpublished(ctx: MutationCtx, schema: Schema, entry: Pick<Doc<'entries'>, '_id' | 'site' | 'brick' | 'rev'>, { conflicts, ...row }: Unpublished) {
+  const revs = Object.fromEntries(Object.keys(row.fields).map((r) => [r, conflicts?.includes(r) ? entry.rev - 1 : entry.rev]))
+  await ctx.db.insert('pendingChanges', { site: entry.site, entry: entry._id, brick: entry.brick, ...row, revs, by: SYSTEM.actor })
+  await countWaiting(ctx, entry.site, waitingBytes(row))
+  await syncPendingRefs(ctx, schema, { site: entry.site, entry: entry._id, brick: entry.brick, fields: row.fields })
 }
 
 /**
