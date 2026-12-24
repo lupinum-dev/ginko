@@ -2,6 +2,7 @@
 import * as vue from 'vue'
 import { expect, test, vi } from 'vitest'
 import DocsSearch from '../app/components/DocsSearch.vue'
+import DocsSearchDialog from '../app/components/DocsSearchDialog.vue'
 import { searchAreaOf } from '../app/lib/docsSearch'
 
 const { createApp, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } = vue
@@ -42,4 +43,37 @@ test.each([
 ])('search area of %s', (url, label) => {
   const areas = [{ base: '/docs', label: 'Docs' }, { base: '/handbuch', label: 'Handbuch' }, { base: '/blog', label: 'Blog' }]
   expect(searchAreaOf(url, 'de', areas)?.label).toBe(label)
+})
+
+// Wrong behaviour caught: the index cannot be loaded (offline, a server error) or is still loading, and the dialog says
+// "no results", so the reader believes the docs do not cover the subject.
+test('the dialog says that the search loads or failed, not that nothing was found', async () => {
+  const { computed, nextTick: tick, shallowRef, watch } = vue
+  let answer!: { reject: (error: Error) => void }
+  const fetch = vi.fn(() => new Promise((_, reject) => { answer = { reject } }))
+  Object.entries({
+    computed, nextTick: tick, shallowRef, watch, useI18n: () => ({ t: (key: string) => key, locale: ref('en') }),
+    useRuntimeConfig: () => ({ public: { ginkoDocs: { blog: '', changelog: '' } } }), useRoute: () => ({ fullPath: '/docs' }),
+    useDocsLabel: () => () => 'Docs', useDocsCollections: () => [{ base: '/docs' }], $fetch: fetch, navigateTo: vi.fn(),
+  }).forEach(([name, value]) => vi.stubGlobal(name, value))
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const app = createApp(DocsSearchDialog)
+  app.component('DocsIcon', { render: () => null })
+  app.mount(document.createElement('div'))
+  const body = () => document.querySelector('.docs-search-body')!.textContent
+  const input = document.querySelector<HTMLInputElement>('.docs-search-field input')!
+  input.value = 'install'
+  input.dispatchEvent(new Event('input'))
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+  expect(body()).toContain('docs.searchLoading')
+
+  answer.reject(new Error('offline'))
+  await vi.waitFor(() => expect(body()).toContain('docs.searchFailed'))
+  expect(body()).not.toContain('docs.noResults')
+
+  document.querySelector<HTMLButtonElement>('.docs-search-body button')!.click()
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  await vi.waitFor(() => expect(body()).toContain('docs.searchLoading'))
+  app.unmount()
+  log.mockRestore()
 })

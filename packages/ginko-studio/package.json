@@ -15,7 +15,7 @@
     "url": "https://github.com/lupinum-dev/ginko/issues"
   },
   "engines": {
-    "node": "^22.18.0 || ^24.0.0 || ^26.0.0"
+    "node": "^22.22.3 || ^24.15.0 || ^26.0.0"
   },
   "files": [
     "app",

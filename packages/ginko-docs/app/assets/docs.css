@@ -239,10 +239,12 @@
 
 /* Phone menu: opened by the header's menu button, below 64rem. The docs navigation (docs pages only), the site
    links, then the language and the light/dark switch. */
-.docs-menu { position: fixed; inset: var(--docs-header) 0 0; z-index: 29; display: flex; flex-direction: column; border-top: 1px solid var(--border); background: var(--background); color: var(--foreground); font-family: var(--font-sans); outline: none; animation: docs-menu-in 0.15s ease-out; }
+.docs-menu { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); animation: docs-menu-in 0.15s ease-out; }
+.docs-menu[open] { display: flex; flex-direction: column; }
+.docs-menu-head { display: flex; flex: none; align-items: center; justify-content: space-between; height: var(--docs-header); padding: 0 0.5rem 0 1rem; border-bottom: 1px solid var(--border); }
+.docs-menu-head p { margin: 0; font-weight: 600; }
 @keyframes docs-menu-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .docs-menu { animation: none; } }
-@media (min-width: 64rem) { .docs-menu { display: none; } }
 .docs-menu-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem 0.5rem 0.5rem; }
 .docs-menu-scroll .docs-nav-item > a { min-height: 2.75rem; font-size: 0.96875rem; }
 .docs-menu-scroll .docs-nav-item > a .docs-icon { font-size: 1.125rem; }
