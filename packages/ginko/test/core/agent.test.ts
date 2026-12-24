@@ -84,6 +84,21 @@ describe('llmsTxt', () => {
   })
 })
 
+// Wrong behaviour caught: llms.txt listed bare titles, so an agent had to open every page to find the right one; or a
+// description with a line break or brackets broke the list.
+test('llmsTxt puts the description of an entry after its link, on one line', () => {
+  const docs = { kind: 'collection', label: 'Docs', listing: { title: 'title' }, fields: { title: { type: 'text', label: 'Titel' }, description: { type: 'longtext', label: 'Beschreibung', optional: true } } }
+  const bundle = {
+    format: 4, site: 'lupi', locale: 'de', locales: ['de'], mainLocale: 'de', currency: 'EUR', schemaRev: 1, contentRev: 1, generatedAt: '2026-10-11T00:00:00.000Z',
+    bricks: { docs: { kind: 'collection', items: [
+      item('a', { title: 'Start', description: 'Installieren\nund [starten].' }, { de: '/docs/start' }),
+      item('b', { title: 'Hilfe' }, { de: '/docs/hilfe' }),
+    ] } },
+  } as unknown as Bundle
+  const text = llmsTxt(bundle, { schema: { bricks: { docs } } as unknown as Pick<Schema, 'bricks'>, siteName: 'Lupinum', origin: 'https://lupinum.com' })
+  expect(text).toContain('- [Start](https://lupinum.com/docs/start.md): Installieren und \\[starten\\].\n- [Hilfe](https://lupinum.com/docs/hilfe.md)\n')
+})
+
 describe('entries without a title', () => {
   // Wrong behaviour caught: people with pages (speakers) have a name but no title, so llms.txt and the Markdown twin
   // named each one by its entry id ("people/lena-hofer").
