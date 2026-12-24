@@ -185,6 +185,8 @@ export default defineNuxtModule<SiteInput>({
     })
 
     addServerHandler({ middleware: true, handler: resolve(`./runtime/server/headers.${runtimeExt}`) })
+    const ruleHeaders = resolve(`./runtime/server/rule-headers.${runtimeExt}`)
+    addNitroPlugin({ nitro2: ruleHeaders, nitro3: ruleHeaders })
     // RSS feeds (`feeds` of the site config): one handler for every feed address in every language.
     const feeds = feedRoutes(site)
     addServerTemplate({ filename: '#ginko/feeds', getContents: () => `export default ${JSON.stringify(feeds)}` })
