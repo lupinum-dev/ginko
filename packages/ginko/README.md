@@ -75,7 +75,7 @@ const events = await useGinko('events') // typed from ginko.config.ts
   renders at once (no `<Suspense>`), and uses only the components you pass. Pass the site's `components` as
   `registry` too: a component keeps only the props its registry declares.
 - **`ginko`**: the CLI. `ginko check` checks the config and the content links of every site (use it in CI;
-  `--offline` needs no platform key); `release` and `export` work with the platform; `migrate` changes the files as the files in `migrations/` say; `ginko connect
+  `--offline` needs no platform key); `pull`, `push` and `diff` move content between files and the platform; `release` and `export` work with the platform; `migrate` changes the files as the files in `migrations/` say; `ginko connect
   <Studio address>` gets a publishing key for the website folder after you confirm its code in the Studio, and stores
   it as the GitHub secret `GINKO_KEY` (with `gh`) or shows it once. Every run prints one JSON line and ends with a
   documented exit code.
@@ -83,7 +83,8 @@ const events = await useGinko('events') // typed from ginko.config.ts
 ## Stability
 
 `@lupinum/ginko`, `@lupinum/ginko/nuxt`, `@lupinum/ginko/vue`, `@lupinum/ginko/search` and `@lupinum/ginko/patterns` are
-the public API. Every name they export is documented on the docs site. `pos` on fields and bricks is set by
+the public API. The promise covers the names that the docs site documents; other exported names, mostly helper types, can
+change in any release. `pos` on fields and bricks is set by
 the platform; do not set it. A field that goes or gets a new name is named in a file in `migrations/`. Until 1.0, a minor release may still break it, and the changelog names the break.
 `@lupinum/ginko/internal` and `@lupinum/ginko/internal/search` are for Ginko's own packages. They can change in
 any release, so do not import them in a site.

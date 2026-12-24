@@ -1,8 +1,9 @@
 # Releasing Ginko
 
-Seven packages are published to npm and always share one version (the `fixed` group in
+Ten packages are published to npm and always share one version (the `fixed` group in
 `.changeset/config.json`): `@lupinum/ginko`, `@lupinum/ginko-i18n`, `@lupinum/ginko-content`,
-`@lupinum/ginko-components`, `@lupinum/ginko-docs`, `@lupinum/ginko-preset-gastro` and `create-ginko`.
+`@lupinum/ginko-components`, `@lupinum/ginko-docs`, `@lupinum/ginko-preset-gastro` and `create-ginko` for sites, and
+the three platform packages below.
 
 The first release is 0.4.0: `@lupinum/ginko-content` and `@lupinum/ginko-docs` already have an older line
 up to 0.3.x on npm, so the packages start at 0.3.0 and the first minor changeset makes them 0.4.0. Until 1.0, a minor version may contain breaking changes, and the changelog
