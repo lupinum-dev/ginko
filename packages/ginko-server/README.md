@@ -85,6 +85,13 @@ Later releases need no manual step, except the one-time runs listed in
 up production; after it, run the step in the production checkout (order in `internals/migrations.md`). Keep each
 Convex change compatible with the previous Studio: open tabs call the new functions until they reload.
 
+## How long a sign-in lasts
+
+A person stays signed in until they have not used the Studio for 30 days; each day of use starts the 30 days again. After
+that they need a new code. "Sign out on other devices" in the account menu ends the person's other sessions at once. When
+a member or an admin is removed, the next call of their open session is refused. Agent keys and publishing keys use no
+session, so they do not end with one.
+
 ## Remove an admin
 
 An admin can open every site of the platform. Taking the address out of `GINKO_ADMIN_EMAILS` only stops a sign-in from
