@@ -2,7 +2,7 @@ import { addComponent, addComponentsDir, addImports, addNitroPlugin, addPlugin, 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { Nuxt } from 'nuxt/schema'
+import type { ModuleDependencies, Nuxt } from 'nuxt/schema'
 import { appSchema, componentsForMarkdown } from './app-schema.ts'
 import { fileLinkIssues } from './external-links.ts'
 import { checkI18nOptions } from './i18n.ts'
@@ -43,7 +43,7 @@ export default defineNuxtModule<SiteInput>({
   meta: { name: '@lupinum/ginko', configKey: 'ginko', compatibility: { nuxt: '^4.6.0 || ^5.0.0-0' } },
   // The site's data for the Nuxt SEO modules (nuxt-seo.ts) and @nuxt/image (nuxt-image.ts) it installs. Read from
   // nuxt.config, before setup runs.
-  moduleDependencies: (nuxt) => {
+  moduleDependencies: (nuxt): ModuleDependencies => {
     const site = (nuxt.options as unknown as { ginko?: SiteInput }).ginko
     return { ...nuxtSeoDependencies(site, nuxt), ...nuxtImageDependency(site, nuxt) }
   },
