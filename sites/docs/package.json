@@ -20,9 +20,9 @@
     "postinstall": "nuxt prepare"
   },
   "devDependencies": {
-    "@takumi-rs/core": "2.20.0",
-    "nuxt-og-image": "7.0.7",
+    "@takumi-rs/core": "2.23.2",
+    "nuxt-og-image": "7.4.1",
     "typescript": "6.0.3",
-    "vue-tsc": "3.3.14"
+    "vue-tsc": "3.4.4"
   }
 }
