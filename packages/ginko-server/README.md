@@ -88,9 +88,9 @@ Convex change compatible with the previous Studio: open tabs call the new functi
 ## How long a sign-in lasts
 
 A person stays signed in until they have not used the Studio for 30 days; each day of use starts the 30 days again. After
-that they need a new code. "Sign out on other devices" in the account menu ends the person's other sessions at once. When
-a member or an admin is removed, the next call of their open session is refused. Agent keys and publishing keys use no
-session, so they do not end with one.
+that they need a new code. "Sign out on other devices" in the account menu ends the person's other sessions at once. On a
+shared computer, sign out when done: closing the browser does not end the session. When a member or an admin is removed,
+the next call of their open session is refused. Agent keys and publishing keys use no session, so they do not end with one.
 
 ## Remove an admin
 
@@ -110,6 +110,8 @@ making that person an admin; it does not take the right from someone who has it.
    the variable; the next sign-in makes them an admin again.
 3. End what the removal leaves in place:
    - **Memberships.** A site that also has this person on its team still lets them in. Remove them on its Team page.
+   - **Open invitations to an address of theirs.** An invitation works for 7 days, and an owner invitation gives every right on
+     that site. Revoke it on the Team page.
    - **Publishing keys they made**, on the Team page or with `npx ginko connect`. These keys can no longer push content,
      but they still release, check, pull and export, because a site's CI may use them. For each site, run
      `release:pushKeys '{"site":"linde"}'` and look for the user id in `createdBy`. Put a new key into the CI first, then
@@ -117,6 +119,8 @@ making that person an admin; it does not take the right from someone who has it.
    - **Keys made with `release:bootstrapKey`** show `bootstrap`, not a person. Replace the ones they may have copied.
    - **Agent keys they made** stop with the admin right. Where the person is still a member, the keys work with the
      rights of that membership until you remove it.
+   - **What they planned** still happens: an entry that goes online on a day, or the deletion of a site. Owners and admins can
+     cancel it in the Studio.
    - **Accounts and secrets outside Ginko:** the Convex and Vercel teams, Resend, the repository, `CONVEX_DEPLOY_KEY`, and
      the values in the table below. Whoever can run Convex commands on the deployment can make an admin again.
 
