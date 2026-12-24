@@ -3,7 +3,7 @@
 // (`setup({ transactionLimits: true })`).
 import { SITE_BUDGET } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../convex/_generated/api'
+import { api, internal } from '../convex/_generated/api'
 import { OPEN_BYTES } from '../convex/lib/policy'
 import { setup } from './setup'
 
@@ -52,5 +52,27 @@ describe('a site full to its budget', () => {
     expect((await as.query(api.backup.download, { site: 'restaurant' })).entries.filter((e) => e.unpublished)).toHaveLength(2)
     expect(await as.query(api.backup.openRequests, { site: 'restaurant' })).toBe(7)
     // Filling a whole site budget takes about 4 s alone and more on a busy machine, past vitest's 5 s default.
+  }, 30_000)
+
+  // Wrong behaviour caught: the export asked the database twice for each entry and once or more for each file. Convex
+  // allows 4,096 reads per call, so a site with many small entries could not be backed up or pulled at all.
+  it('can be exported and pulled with as many entries as it may hold', async () => {
+    const s = await setup({ transactionLimits: true })
+    const files = 500
+    for (let done = 0; done < SITE_BUDGET.entries; done += 500) {
+      await s.t.run(async (ctx) => {
+        for (let i = done; i < done + 500; i++) {
+          const entry = await ctx.db.insert('entries', { site: s.site, brick: 'notices', kind: 'item', order: i + 1, rev: 1, fieldRevs: {}, lifeRev: 1, prints: {}, bytes: 50, data: { text: { de: `Aviso ${i}` } } })
+          if (i >= files) continue
+          const storageId = await ctx.storage.store(new Blob([`file ${i}`]))
+          const file = await ctx.db.insert('uploads', { site: s.site, uploader: 'u-wirtin', storageId, name: `${i}.pdf`, size: 8, mime: 'application/pdf', status: 'ready', attempts: 0 })
+          await ctx.db.insert('fileRefs', { site: s.site, file, holder: 'entry', holderId: entry })
+        }
+      })
+    }
+    for (const read of [internal.backup.snapshot, internal.push.pull]) {
+      const { entries, files: exported } = await s.t.query(read, { site: s.site })
+      expect([entries.length >= SITE_BUDGET.entries, exported.length]).toEqual([true, files])
+    }
   }, 30_000)
 })
