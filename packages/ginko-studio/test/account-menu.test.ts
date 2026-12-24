@@ -6,6 +6,7 @@ import * as vue from 'vue'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { useI18n } from '#imports'
 import { localDraftKey, writeLocalDraft } from '../app/composables/useLocalDraft'
+import { readRecent, readRecentSites, rememberEntry, rememberSite } from '../app/composables/useRecentEntries'
 import AccountMenu from '../app/components/AccountMenu.vue'
 
 const { computed, ref } = vue
@@ -68,6 +69,16 @@ test.each([
   expect(localStorage.getItem(own) !== null).toBe(mine && !done)
   expect(localStorage.getItem(other)).not.toBe(null)
   expect(toasts).toEqual(refused ? [['Abmelden hat nicht geklappt. Bitte versuche es noch einmal.', { tone: 'err' }]] : [])
+})
+
+// Wrong behaviour caught: the next person at a shared computer saw the names of the entries and sites opened before.
+test('Abmelden forgets the entries and sites opened last, and keeps the display choices', async () => {
+  rememberSite('linde')
+  rememberEntry('linde', { to: '/linde/news/e1', label: 'Weihnachtsmenü', area: 'News' })
+  localStorage.setItem('ginko:files-layout', 'list')
+  await click(mountMenu(), 'Abmelden')
+  expect([readRecent('linde'), readRecentSites()]).toEqual([[], []])
+  expect(localStorage.getItem('ginko:files-layout')).toBe('list')
 })
 
 // Wrong behaviour caught: "sign out on other devices" also signed out this device (signOut, revokeSessions), or failed
