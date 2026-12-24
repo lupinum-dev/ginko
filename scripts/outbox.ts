@@ -10,12 +10,11 @@ export interface OutboxMail { to: string; subject: string; text: string; at: num
 
 const serverDir = fileURLToPath(new URL('../packages/ginko-server/', import.meta.url))
 
-/** The newest mail to `email` (case-insensitive), optionally with this subject, or undefined. */
-/** The newest mail to `email`; with `subject`, the newest with that subject (or one of them). */
-export function newestMail(email: string, subject?: string | readonly string[]): OutboxMail | undefined {
+/** The newest mail to `email` (case-insensitive), or undefined; with `subject`, the newest whose subject it accepts. */
+export function newestMail(email: string, subject?: (subject: string) => boolean): OutboxMail | undefined {
   const out = execFileSync('npx', ['convex', 'data', 'outbox', '--limit', '50', '--order', 'desc', '--format', 'jsonLines'], { cwd: serverDir, encoding: 'utf8' })
   const wanted = email.trim().toLowerCase()
-  return out.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line) as OutboxMail).find((m) => m.to === wanted && (subject === undefined || (typeof subject === 'string' ? [subject] : subject).includes(m.subject)))
+  return out.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line) as OutboxMail).find((m) => m.to === wanted && (subject === undefined || subject(m.subject)))
 }
 
 const isEntryPoint = process.argv[1] !== undefined && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)

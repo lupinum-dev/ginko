@@ -58,6 +58,7 @@ import type * as lib_ledger from "../lib/ledger.js";
 import type * as lib_library from "../lib/library.js";
 import type * as lib_lifecycle from "../lib/lifecycle.js";
 import type * as lib_list from "../lib/list.js";
+import type * as lib_mailParts from "../lib/mailParts.js";
 import type * as lib_migrations from "../lib/migrations.js";
 import type * as lib_modelChange from "../lib/modelChange.js";
 import type * as lib_names from "../lib/names.js";
@@ -163,6 +164,7 @@ declare const fullApi: ApiFromModules<{
   "lib/library": typeof lib_library;
   "lib/lifecycle": typeof lib_lifecycle;
   "lib/list": typeof lib_list;
+  "lib/mailParts": typeof lib_mailParts;
   "lib/migrations": typeof lib_migrations;
   "lib/modelChange": typeof lib_modelChange;
   "lib/names": typeof lib_names;

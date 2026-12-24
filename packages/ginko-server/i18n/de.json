@@ -393,9 +393,14 @@
     "notReleased": "Die Struktur der Website wurde noch nie veröffentlicht. Erst nach dem ersten Release ist der Inhalt für die Website bestimmt."
   },
   "mail": {
+    "hello": "Hallo,",
+    "openEntry": "Eintrag öffnen",
     "invite": {
       "subject": "Einladung zu {site} von {inviter}",
-      "text": "Hallo,\n\n{inviter} lädt dich ein, die Website {site} ({url}) zu bearbeiten. Das geht mit Ginko, dem Programm für die Inhalte dieser Website.\n\n{rights}\n\nSo nimmst du die Einladung an:\n1. Öffne diesen Link: {link}\n2. Melde dich mit dieser E-Mail-Adresse an. Wir schicken dir einen Code, ein Passwort brauchst du nicht.\n\nDer Link ist {days, plural, one {# Tag} other {# Tage}} gültig. Hast du diese Einladung nicht erwartet, kannst du diese E-Mail löschen.\n",
+      "text": "{inviter} lädt dich ein, die Website {site} ({url}) zu bearbeiten. Das geht mit Ginko, dem Programm für die Inhalte dieser Website.\n\n{rights}",
+      "action": "Einladung annehmen",
+      "signIn": "Melde dich danach mit dieser E-Mail-Adresse an. Wir schicken dir einen Code, ein Passwort brauchst du nicht.",
+      "note": "Der Link ist {days, plural, one {# Tag} other {# Tage}} gültig. Hast du diese Einladung nicht erwartet, kannst du diese E-Mail löschen.",
       "rightsOwner": "Als Inhaber kannst du alles ändern und das Team verwalten.",
       "yourRole": "Deine Rolle: {role}.",
       "ownerRole": "Inhaber",
@@ -404,43 +409,50 @@
       "nothingYet": "Diese Rolle hat im Studio noch keine Aufgabe. Ihre Bereiche pflegt bisher die Website-Betreuung."
     },
     "code": {
-      "subject": "Dein Anmeldecode",
-      "text": "Dein Anmeldecode: {code}\n\nEr ist 5 Minuten gültig.\n"
+      "subject": "Dein Anmeldecode: {code}",
+      "label": "Dein Anmeldecode",
+      "text": "Er ist 5 Minuten gültig.",
+      "note": "Hast du diesen Code nicht angefordert, kannst du diese E-Mail ignorieren."
     },
     "weekly": {
       "subject": "„{site}“: {count, plural, one {# Punkt} other {# Punkte}} für die kommende Woche",
-      "text": "Hallo,\n\nfür „{site}“ ist für die kommende Woche etwas zu tun:\n\n{items}\n\nJetzt ansehen: {link}\n\nDiese Erinnerung kommt jede Woche am Abend vor Wochenbeginn, solange etwas zu tun ist. Ausschalten: „Erinnerungen per E-Mail“ unter {settings}\n",
+      "text": "für „{site}“ ist für die kommende Woche etwas zu tun:\n\n{items}",
+      "action": "Jetzt ansehen",
+      "note": "Diese Erinnerung kommt jede Woche am Abend vor Wochenbeginn, solange etwas zu tun ist. Ausschalten: „Erinnerungen per E-Mail“ unter {settings}",
       "item": "– {brick}: {line}",
       "week": "für nächste Woche noch nicht eingetragen",
       "hoursUnknown": "für morgen keine Öffnungszeiten eingetragen"
     },
     "digest": {
       "subject": "{count, plural, one {Zu prüfen: # Anfrage für {site}} other {Zu prüfen: # Anfragen für {site}}}",
-      "text": "Hallo,\n\nfür „{site}“ {count, plural, one {wartet # Anfrage} other {warten # Anfragen}} auf dein Ja:\n\n{lines}\n\nPrüfen: {path}\n",
+      "text": "für „{site}“ {count, plural, one {wartet # Anfrage} other {warten # Anfragen}} auf dein Ja:\n\n{lines}",
+      "action": "Prüfen",
       "someone": "Jemand",
       "viaAi": "(über KI: {ai})",
       "viaAiUnnamed": "(über KI)"
     },
     "stopped": {
       "subject": "„{title}“ ging nicht online",
-      "text": "Hallo,\n\ndein Eintrag war für {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm} Uhr}} geplant. Er ging nicht online, weil {because}\n\nDem Eintrag ist nichts passiert. Korrigiere ihn, dann veröffentliche ihn oder gib ihm einen neuen Tag.\n\nEintrag öffnen: {path}\n",
-      "asked": "Hallo,\n\n„{title}“ war auf deine Anfrage für {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm} Uhr}} geplant. Der Eintrag ging nicht online, weil {because}\n\nDem Eintrag ist nichts passiert.{fix, select, yes { Korrigiere ihn und sende ihn noch einmal zur Prüfung.\n\nEintrag öffnen: {path}} other {}}\n"
+      "text": "dein Eintrag war für {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm} Uhr}} geplant. Er ging nicht online, weil {because}\n\nDem Eintrag ist nichts passiert. Korrigiere ihn, dann veröffentliche ihn oder gib ihm einen neuen Tag.",
+      "asked": "„{title}“ war auf deine Anfrage für {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm} Uhr}} geplant. Der Eintrag ging nicht online, weil {because}\n\nDem Eintrag ist nichts passiert.{fix, select, yes { Korrigiere ihn und sende ihn noch einmal zur Prüfung.} other {}}"
     },
     "rejected": {
       "subject": "Nein zu deiner Änderung für {site}",
-      "text": "Hallo,\n\ndeine Änderung für „{site}“ hat ein Nein bekommen:\n\n{what}\n\nGrund: „{reason}“\n\nKorrigieren: {path}\n"
+      "text": "deine Änderung für „{site}“ hat ein Nein bekommen:\n\n{what}\n\nGrund: „{reason}“",
+      "action": "Korrigieren"
     },
     "approved": {
       "subject": "Ja zu deiner Änderung für {site}",
-      "text": "Hallo,\n\n{who} hat Ja gesagt zu deiner Änderung für „{site}“:\n\n{what}\n\n{when, select, none {} other {{when}\n\n}}Ansehen: {path}\n",
+      "text": "{who} hat Ja gesagt zu deiner Änderung für „{site}“:\n\n{what}",
+      "action": "Ansehen",
       "now": "Das gilt ab jetzt auf der Website.",
       "at": "Das gilt ab {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm} Uhr}} auf der Website.",
       "day": "Das gilt ab {day, date, ::EEEEdMMMM} auf der Website."
     },
     "stoppedChange": {
       "subject": "Geplante Änderung an „{title}“ wurde nicht übernommen",
-      "text": "Hallo,\n\nfür deinen Eintrag war ab {day, date, ::EEEEdMMMM} eine Änderung geplant: {fields}. Sie wurde nicht übernommen, weil {because}\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte. Korrigiere die Änderung und gib ihr einen neuen Tag, oder streiche sie.\n\nEintrag öffnen: {path}\n",
-      "asked": "Hallo,\n\nfür „{title}“ war ab {day, date, ::EEEEdMMMM} eine Änderung geplant: {fields}. Sie wurde nicht übernommen, weil {because}\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte.{fix, select, yes { Plane die Änderung neu; sie braucht dann wieder ein Ja.\n\nEintrag öffnen: {path}} other {}}\n"
+      "text": "für deinen Eintrag war ab {day, date, ::EEEEdMMMM} eine Änderung geplant: {fields}. Sie wurde nicht übernommen, weil {because}\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte. Korrigiere die Änderung und gib ihr einen neuen Tag, oder streiche sie.",
+      "asked": "für „{title}“ war ab {day, date, ::EEEEdMMMM} eine Änderung geplant: {fields}. Sie wurde nicht übernommen, weil {because}\n\nDem Eintrag ist nichts passiert: Die Website zeigt die bisherigen Werte.{fix, select, yes { Plane die Änderung neu; sie braucht dann wieder ein Ja.} other {}}"
     }
   },
   "stopped": {

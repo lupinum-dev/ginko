@@ -132,7 +132,13 @@ async function remindSite(ctx: MutationCtx, site: Doc<'sites'>, schema: Schema, 
     await queueMail(ctx, 'reminder', {
       to,
       subject: t(locale, 'mail.weekly.subject', { site: site.name, count: items.length }),
-      text: t(locale, 'mail.weekly.text', { site: site.name, items: items.map((item) => item.line(locale)).join('\n'), link: `${siteOrigin()}/s/${site.slug}`, settings: `${siteOrigin()}/?all` }),
+      locale,
+      parts: [
+        { hello: t(locale, 'mail.hello') },
+        { text: t(locale, 'mail.weekly.text', { site: site.name, items: items.map((item) => item.line(locale)).join('\n') }) },
+        { button: t(locale, 'mail.weekly.action'), url: `${siteOrigin()}/s/${site.slug}` },
+        { note: t(locale, 'mail.weekly.note', { settings: `${siteOrigin()}/?all` }) },
+      ],
     })
     sent++
   }

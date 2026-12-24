@@ -575,6 +575,6 @@ export default defineSchema({
   reminders: defineTable({ site: v.id('sites'), brick: v.string(), week: v.string(), user: v.string(), at: v.number() })
     .index('by_site_brick_week_user', ['site', 'brick', 'week', 'user']),
 
-  /** Local and test mail sink (GINKO_MAIL=outbox). */
-  outbox: defineTable({ to: v.string(), subject: v.string(), text: v.string(), at: v.number() }).index('by_to', ['to']).index('by_at', ['at']),
+  /** Local and test mail sink (GINKO_MAIL=outbox). `html` is optional only for a mail stored before mail had an HTML part. */
+  outbox: defineTable({ to: v.string(), subject: v.string(), text: v.string(), html: v.optional(v.string()), at: v.number() }).index('by_to', ['to']).index('by_at', ['at']),
 })

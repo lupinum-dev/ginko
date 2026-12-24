@@ -508,7 +508,12 @@ async function mailRejected(ctx: MutationCtx, p: Doc<'proposals'>, reason: strin
   await queueMail(ctx, 'rejected', {
     to: member.email,
     subject: t(locale, 'mail.rejected.subject', { site: site.name }),
-    text: t(locale, 'mail.rejected.text', { site: site.name, what: p.msg ? historyText(p.msg as HistoryMsg, locale, site.schema as Schema) : p.sentence, reason, path: `${siteOrigin()}/s/${site.slug}${fix}` }),
+    locale,
+    parts: [
+      { hello: t(locale, 'mail.hello') },
+      { text: t(locale, 'mail.rejected.text', { site: site.name, what: p.msg ? historyText(p.msg as HistoryMsg, locale, site.schema as Schema) : p.sentence, reason }) },
+      { button: t(locale, 'mail.rejected.action'), url: `${siteOrigin()}/s/${site.slug}${fix}` },
+    ],
   })
 }
 
@@ -552,7 +557,12 @@ export const sendDigest = internalMutation({
       await queueMail(ctx, 'digest', {
         to: owner.email!,
         subject: t(locale, 'mail.digest.subject', { count: open.length, site: site.name }),
-        text: t(locale, 'mail.digest.text', { count: open.length, site: site.name, lines: lines.join('\n'), path: `${siteOrigin()}/s/${site.slug}/changes${open.length === 1 ? `?request=${open[0]!._id}` : ''}` }),
+        locale,
+        parts: [
+          { hello: t(locale, 'mail.hello') },
+          { text: t(locale, 'mail.digest.text', { count: open.length, site: site.name, lines: lines.join('\n') }) },
+          { button: t(locale, 'mail.digest.action'), url: `${siteOrigin()}/s/${site.slug}/changes${open.length === 1 ? `?request=${open[0]!._id}` : ''}` },
+        ],
       })
     }
     const now = Date.now()

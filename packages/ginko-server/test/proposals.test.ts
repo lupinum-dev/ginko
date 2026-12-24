@@ -569,12 +569,15 @@ describe('the author follows up on their own proposal', () => {
   it('a rejection mails the author at once with the reason and a link that reopens the proposal', async () => {
     const s = await approvalSetup()
     const { proposal } = await cookNote(s, 450)
-    await s.as.owner.mutation(api.proposals.reject, { proposal, reason: 'Bitte mit Preis.' })
+    await s.as.owner.mutation(api.proposals.reject, { proposal, reason: 'Bitte mit Preis <b>&</b>.' })
     const mails = (await s.rows('outbox')).filter((m) => m.to === 'koch@example.com')
     expect(mails).toHaveLength(1)
     expect(mails[0]!.subject).toContain('Nein zu deiner Änderung')
-    expect(mails[0]!.text).toContain('„Bitte mit Preis.“')
-    expect(mails[0]!.text).toContain(`https://ginko.test/s/restaurant?task=menu.price&reopen=${proposal}`)
+    expect(mails[0]!.text).toContain('„Bitte mit Preis <b>&</b>.“')
+    expect(mails[0]!.text).toContain(`Korrigieren: https://ginko.test/s/restaurant?task=menu.price&reopen=${proposal}`)
+    // Wrong behaviour caught: the HTML part lacks the button, or a reason the owner typed becomes markup in the mail.
+    expect(mails[0]!.html).toContain(`href="https://ginko.test/s/restaurant?task=menu.price&amp;reopen=${proposal}"`)
+    expect(mails[0]!.html).toContain('„Bitte mit Preis &lt;b&gt;&amp;&lt;/b&gt;.“')
   })
 
   // Wrong behaviour caught: the mail about an assistant's rejected proposal linked to a sheet that cannot reopen it

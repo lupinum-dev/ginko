@@ -393,9 +393,14 @@
     "notReleased": "La structure du site web n’a encore jamais été publiée. Le contenu n’est destiné au site web qu’après cette première publication."
   },
   "mail": {
+    "hello": "Bonjour,",
+    "openEntry": "Ouvrir l’entrée",
     "invite": {
       "subject": "Invitation à {site} de la part de {inviter}",
-      "text": "Bonjour,\n\n{inviter} vous invite à modifier le site web {site} ({url}). Cela se fait avec Ginko, le programme qui gère le contenu de ce site web.\n\n{rights}\n\nPour accepter l’invitation :\n1. Ouvrez ce lien : {link}\n2. Connectez-vous avec cette adresse e-mail. Nous vous envoyons un code ; vous n’avez pas besoin de mot de passe.\n\nLe lien est valable {days, plural, one {# jour} other {# jours}}. Si vous n’attendiez pas cette invitation, vous pouvez supprimer cet e-mail.\n",
+      "text": "{inviter} vous invite à modifier le site web {site} ({url}). Cela se fait avec Ginko, le programme qui gère le contenu de ce site web.\n\n{rights}",
+      "action": "Accepter l’invitation",
+      "signIn": "Connectez-vous ensuite avec cette adresse e-mail. Nous vous envoyons un code ; vous n’avez pas besoin de mot de passe.",
+      "note": "Le lien est valable {days, plural, one {# jour} other {# jours}}. Si vous n’attendiez pas cette invitation, vous pouvez supprimer cet e-mail.",
       "rightsOwner": "En tant que propriétaire, vous pouvez tout modifier et gérer l’équipe.",
       "yourRole": "Votre rôle : {role}.",
       "ownerRole": "Propriétaire",
@@ -404,43 +409,50 @@
       "nothingYet": "Ce rôle n’a encore aucune tâche dans le Studio. L’assistance du site s’occupe encore de ses domaines."
     },
     "code": {
-      "subject": "Votre code de connexion",
-      "text": "Votre code de connexion : {code}\n\nIl est valable 5 minutes.\n"
+      "subject": "Votre code de connexion : {code}",
+      "label": "Votre code de connexion",
+      "text": "Il est valable 5 minutes.",
+      "note": "Si vous n’avez pas demandé ce code, vous pouvez ignorer cet e-mail."
     },
     "weekly": {
       "subject": "« {site} » : {count, plural, one {# point} other {# points}} pour la semaine à venir",
-      "text": "Bonjour,\n\npour « {site} », il y a quelque chose à faire pour la semaine à venir :\n\n{items}\n\nOuvrez-le maintenant : {link}\n\nCe rappel arrive chaque semaine la veille au soir du début de la semaine, tant qu’il reste quelque chose à faire. Pour le désactiver, utilisez « Rappels par e-mail » sur {settings}\n",
+      "text": "pour « {site} », il y a quelque chose à faire pour la semaine à venir :\n\n{items}",
+      "action": "Ouvrir maintenant",
+      "note": "Ce rappel arrive chaque semaine la veille au soir du début de la semaine, tant qu’il reste quelque chose à faire. Pour le désactiver, utilisez « Rappels par e-mail » sur {settings}",
       "item": "– {brick} : {line}",
       "week": "pas encore rempli pour la semaine prochaine",
       "hoursUnknown": "aucun horaire d’ouverture saisi pour demain"
     },
     "digest": {
       "subject": "{count, plural, one {À relire : # demande pour {site}} other {À relire : # demandes pour {site}}}",
-      "text": "Bonjour,\n\npour « {site} », {count, plural, one {# demande attend} other {# demandes attendent}} votre oui :\n\n{lines}\n\nÀ relire : {path}\n",
+      "text": "pour « {site} », {count, plural, one {# demande attend} other {# demandes attendent}} votre oui :\n\n{lines}",
+      "action": "Relire",
       "someone": "Quelqu’un",
       "viaAi": "(via IA : {ai})",
       "viaAiUnnamed": "(via IA)"
     },
     "stopped": {
       "subject": "« {title} » n’est pas passé en ligne",
-      "text": "Bonjour,\n\nvotre entrée était prévue pour le {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. Elle n’est pas passée en ligne, car {because}\n\nL’entrée est en sécurité. Corrigez-la, puis publiez-la ou donnez-lui un nouveau jour.\n\nOuvrir l’entrée : {path}\n",
-      "asked": "Bonjour,\n\n« {title} » était prévue pour le {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}} à votre demande. L’entrée n’est pas passée en ligne, car {because}\n\nL’entrée est en sécurité.{fix, select, yes { Corrigez-la et envoyez-la de nouveau pour relecture.\n\nOuvrir l’entrée : {path}} other {}}\n"
+      "text": "votre entrée était prévue pour le {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}. Elle n’est pas passée en ligne, car {because}\n\nL’entrée est en sécurité. Corrigez-la, puis publiez-la ou donnez-lui un nouveau jour.",
+      "asked": "« {title} » était prévue pour le {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}} à votre demande. L’entrée n’est pas passée en ligne, car {because}\n\nL’entrée est en sécurité.{fix, select, yes { Corrigez-la et envoyez-la de nouveau pour relecture.} other {}}"
     },
     "rejected": {
       "subject": "Non à votre modification pour {site}",
-      "text": "Bonjour,\n\nvotre modification pour « {site} » a reçu un non :\n\n{what}\n\nMotif : « {reason} »\n\nCorrigez-la : {path}\n"
+      "text": "votre modification pour « {site} » a reçu un non :\n\n{what}\n\nMotif : « {reason} »",
+      "action": "La corriger"
     },
     "approved": {
       "subject": "Oui à votre modification pour {site}",
-      "text": "Bonjour,\n\n{who} a dit oui à votre modification pour « {site} » :\n\n{what}\n\n{when, select, none {} other {{when}\n\n}}Voir : {path}\n",
+      "text": "{who} a dit oui à votre modification pour « {site} » :\n\n{what}",
+      "action": "Voir",
       "now": "Elle s’applique sur le site dès maintenant.",
       "at": "Elle s’applique sur le site à partir du {at, date, ::EEEEdMMMM}, {twice, select, yes {{at, time, ::HHmmz}} other {{at, time, ::HHmm}}}.",
       "day": "Elle s’applique sur le site à partir du {day, date, ::EEEEdMMMM}."
     },
     "stoppedChange": {
       "subject": "Le changement prévu de « {title} » n’a pas été appliqué",
-      "text": "Bonjour,\n\nun changement de votre entrée était prévu à partir du {day, date, ::EEEEdMMMM} : {fields}. Il n’a pas été appliqué, car {because}\n\nL’entrée est en sécurité : le site affiche les valeurs qu’il avait. Corrigez le changement et donnez-lui un nouveau jour, ou annulez-le.\n\nOuvrir l’entrée : {path}\n",
-      "asked": "Bonjour,\n\nun changement de « {title} » était prévu à partir du {day, date, ::EEEEdMMMM} : {fields}. Il n’a pas été appliqué, car {because}\n\nL’entrée est en sécurité : le site affiche les valeurs d’avant.{fix, select, yes { Planifiez de nouveau le changement ; il aura alors de nouveau besoin d’un oui.\n\nOuvrir l’entrée : {path}} other {}}\n"
+      "text": "un changement de votre entrée était prévu à partir du {day, date, ::EEEEdMMMM} : {fields}. Il n’a pas été appliqué, car {because}\n\nL’entrée est en sécurité : le site affiche les valeurs qu’il avait. Corrigez le changement et donnez-lui un nouveau jour, ou annulez-le.",
+      "asked": "un changement de « {title} » était prévu à partir du {day, date, ::EEEEdMMMM} : {fields}. Il n’a pas été appliqué, car {because}\n\nL’entrée est en sécurité : le site affiche les valeurs d’avant.{fix, select, yes { Planifiez de nouveau le changement ; il aura alors de nouveau besoin d’un oui.} other {}}"
     }
   },
   "stopped": {

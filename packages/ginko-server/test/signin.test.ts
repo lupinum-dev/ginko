@@ -16,7 +16,7 @@ it('a code goes to an invited or known address, never to anyone else (break-it)'
     await s.t.mutation(internal.mail.queueCode, { to, otp: '123456' })
   }
   const codes = await s.t.run((ctx) => ctx.db.query('outbox').collect())
-  expect(codes.filter((m) => m.subject === 'Dein Anmeldecode').map((m) => m.to).sort()).toEqual(['gast@example.com', 'wirtin@example.com'])
+  expect(codes.filter((m) => m.subject === 'Dein Anmeldecode: 123456').map((m) => m.to).sort()).toEqual(['gast@example.com', 'wirtin@example.com'])
 })
 
 it("an invitee's first code comes in the inviter's language", async () => {
@@ -25,7 +25,7 @@ it("an invitee's first code comes in the inviter's language", async () => {
   await s.as.owner.mutation(api.invites.create, { site: 'restaurant', email: 'guest@example.com', role: 'kitchen' })
   await s.t.mutation(internal.mail.queueCode, { to: 'guest@example.com', otp: '123456' })
   const mails = await s.t.run((ctx) => ctx.db.query('outbox').collect())
-  expect(mails.map((m) => m.subject)).toEqual(['Invitation to Gasthaus zur Linde from wirtin@example.com', 'Your sign-in code'])
+  expect(mails.map((m) => m.subject)).toEqual(['Invitation to Gasthaus zur Linde from wirtin@example.com', 'Your sign-in code: 123456'])
 })
 
 // Astra phase 8: without a mail way, sign-in is off and every code request fails the same (no hint about the address).
@@ -62,9 +62,16 @@ it('with GINKO_MAIL=resend, a code is sent through Resend and not stored, except
   const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
   expect(url).toBe('https://api.resend.com/emails')
   expect((init.headers as Record<string, string>).authorization).toBe('Bearer re_test')
-  expect(JSON.parse(init.body as string)).toEqual({ from: 'Ginko <onboarding@resend.dev>', to: ['wirtin@example.com'], subject: 'Dein Anmeldecode', text: 'Dein Anmeldecode: 654321\n\nEr ist 5 Minuten gültig.\n' })
+  const { html, ...plain } = JSON.parse(init.body as string) as { html: string }
+  expect(plain).toEqual({
+    from: 'Ginko <onboarding@resend.dev>', to: ['wirtin@example.com'], subject: 'Dein Anmeldecode: 654321',
+    text: 'Dein Anmeldecode: 654321\n\nEr ist 5 Minuten gültig.\n\nHast du diesen Code nicht angefordert, kannst du diese E-Mail ignorieren.\n',
+  })
+  // Wrong behaviour caught: the HTML part, which most mail programs show, lacks the code or says less than the text part.
+  for (const words of ['<html lang="de"', '>654321<', 'Er ist 5 Minuten gültig.', 'Hast du diesen Code nicht angefordert']) expect(html).toContain(words)
   const kept = await s.t.run((ctx) => ctx.db.query('outbox').collect())
-  expect(kept.map((m) => [m.to, m.subject])).toEqual([['koechin@example.test', 'Einladung zu Gasthaus zur Linde von wirtin@example.com'], ['koechin@example.test', 'Dein Anmeldecode']])
+  expect(kept.map((m) => [m.to, m.subject])).toEqual([['koechin@example.test', 'Einladung zu Gasthaus zur Linde von wirtin@example.com'], ['koechin@example.test', 'Dein Anmeldecode: 222222']])
+  expect(kept[1]!.html).toContain('>222222<')
 })
 
 // Wrong behaviour caught: a short Resend outage (503) loses a sign-in code for good, or a refused request (400) goes out again,
@@ -123,7 +130,7 @@ it('an invited address cannot sign up or sign in with a password', async () => {
   // The same request shape still reaches the code sign-in, so the refusals above are not a broken request.
   expect((await authPost(s, 'email-otp/send-verification-otp', { email: 'gast@example.com', type: 'sign-in' })).ok).toBe(true)
   const codes = await s.t.run((ctx) => ctx.db.query('outbox').collect())
-  expect(codes.filter((m) => m.to === 'gast@example.com' && m.subject === 'Dein Anmeldecode')).toHaveLength(1)
+  expect(codes.filter((m) => m.to === 'gast@example.com' && m.subject.startsWith('Dein Anmeldecode: '))).toHaveLength(1)
 })
 
 // better-convex audit 15 Oct: a live sign-in code must not be readable from the auth tables (dashboard, data export).

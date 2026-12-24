@@ -9,16 +9,24 @@ import { components, internal } from './_generated/api'
 import { internalAction, internalMutation, query, type MutationCtx } from './_generated/server'
 import { fail } from './lib/fail'
 import { localeOfUser, t } from './lib/i18n'
+import { mailHtml, mailText, type MailContent } from './lib/mailParts'
 import { normalizeEmail } from './members'
 
-export interface Mail {
+/** A mail to queue: its parts become both the text and the HTML part (lib/mailParts). */
+export interface Mail extends MailContent {
+  to: string
+}
+
+/** A mail as it is stored in the outbox and sent: both parts written out. */
+interface Rendered {
   to: string
   subject: string
   text: string
+  html: string
 }
 
 /** What a mail is for: the logs name it with its key, never its subject (a subject can hold a title a client typed). */
-export type MailKind = 'code' | 'invite' | 'rejected' | 'approved' | 'digest' | 'reminder' | 'stopped' | 'auth'
+export type MailKind = 'code' | 'invite' | 'rejected' | 'approved' | 'digest' | 'reminder' | 'stopped'
 
 function mailWay(): 'outbox' | 'resend' | undefined {
   const way = process.env.GINKO_MAIL
@@ -62,9 +70,10 @@ const CODE_RETRY_MS = [5_000, 30_000, 2 * 60_000]
 const MAIL_RETRY_MS = [60_000, 10 * 60_000, 60 * 60_000]
 
 /** `until`: a sign-in code's end of life; its mail is retried only before that. */
-export async function queueMail(ctx: MutationCtx, kind: MailKind, mail: Mail, until?: number) {
+export async function queueMail(ctx: MutationCtx, kind: MailKind, { to, ...content }: Mail, until?: number) {
   const way = mailWay()
   if (!way) fail('INVALID', 'errors.signInNotSetUp')
+  const mail: Rendered = { to, subject: content.subject, text: mailText(content.parts), html: mailHtml(content) }
   if (way === 'outbox' || isTestAddress(mail.to)) {
     await ctx.db.insert('outbox', { ...mail, at: Date.now() })
     return
@@ -79,13 +88,13 @@ export async function queueMail(ctx: MutationCtx, kind: MailKind, mail: Mail, un
  * Resend may have taken the mail before such a failure: with the same `key` (Idempotency-Key, kept 24 h, longer than all
  * retries) it does not send it again.
  */
-async function deliver(mail: Mail, key: string | undefined): Promise<{ sent: true } | { sent: false; retry: boolean; reason: string }> {
+async function deliver(mail: Omit<Rendered, 'html'> & { html?: string }, key: string | undefined): Promise<{ sent: true } | { sent: false; retry: boolean; reason: string }> {
   let response: Response
   try {
     response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json', ...(key === undefined ? {} : { 'idempotency-key': key }) },
-      body: JSON.stringify({ from: process.env.GINKO_MAIL_FROM, to: [mail.to], subject: mail.subject, text: mail.text }),
+      body: JSON.stringify({ from: process.env.GINKO_MAIL_FROM, to: [mail.to], subject: mail.subject, text: mail.text, ...(mail.html === undefined ? {} : { html: mail.html }) }),
     })
   } catch (error) {
     return { sent: false, retry: true, reason: `network error: ${String(error).slice(0, 200)}` }
@@ -100,8 +109,8 @@ async function deliver(mail: Mail, key: string | undefined): Promise<{ sent: tru
  * code is retried only while it still works. A failure is logged without the mail text, which may hold a code.
  */
 export const send = internalAction({
-  // `key` and `kind` are optional only for a mail queued before they existed.
-  args: { to: v.string(), subject: v.string(), text: v.string(), kind: v.optional(v.string()), key: v.optional(v.string()), until: v.optional(v.number()), attempt: v.optional(v.number()) },
+  // `key`, `kind` and `html` are optional only for a mail queued before they existed.
+  args: { to: v.string(), subject: v.string(), text: v.string(), html: v.optional(v.string()), kind: v.optional(v.string()), key: v.optional(v.string()), until: v.optional(v.number()), attempt: v.optional(v.number()) },
   handler: async (ctx, { kind, key, until, attempt = 0, ...mail }) => {
     const outcome = await deliver(mail, key)
     if (outcome.sent) return
@@ -112,14 +121,6 @@ export const send = internalAction({
       return
     }
     throw new Error(`Resend refused the mail ${kind ?? 'mail'} ${key ?? '-'}: ${outcome.reason}`)
-  },
-})
-
-/** Called from the Better Auth `email` hook, which can only reach mutations through runMutation. */
-export const queue = internalMutation({
-  args: { to: v.string(), subject: v.string(), text: v.string() },
-  handler: async (ctx, mail) => {
-    await queueMail(ctx, 'auth', mail)
   },
 })
 
@@ -140,6 +141,12 @@ export const queueCode = internalMutation({
     // invite's language, else German.
     const invite = known ? null : await ctx.db.query('invites').withIndex('by_email', (q) => q.eq('email', email)).order('desc').first()
     const locale = invite?.locale ?? await localeOfUser(ctx, typeof known?.id === 'string' ? known.id : undefined)
-    await queueMail(ctx, 'code', { to: email, subject: t(locale, 'mail.code.subject'), text: t(locale, 'mail.code.text', { code: args.otp }) }, Date.now() + CODE_LIFETIME_MS)
+    // The code stands in the subject too, so a phone's notification shows it without opening the mail.
+    await queueMail(ctx, 'code', {
+      to: email,
+      subject: t(locale, 'mail.code.subject', { code: args.otp }),
+      locale,
+      parts: [{ code: args.otp, label: t(locale, 'mail.code.label') }, { text: t(locale, 'mail.code.text') }, { note: t(locale, 'mail.code.note') }],
+    }, Date.now() + CODE_LIFETIME_MS)
   },
 })
