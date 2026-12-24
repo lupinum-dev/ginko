@@ -76,14 +76,22 @@ const markdownPath = (url: string) => {
   return path === '' ? '/index.md' : `${path}.md`
 }
 
-/**
- * The llms.txt index (https://llmstxt.org): the site name, its description, and per collection brick a list of
- * its entries with a URL in the bundle's locale, linked to their Markdown. Entries without a URL are left out.
- */
 function brickLabel(label: Label | undefined, brick: string, bundle: Bundle): string {
   return label === undefined ? brick : labelOf(label, bundle.locale, bundle.mainLocale)
 }
 
+/** What follows an entry's link: a colon and its `description` field on one line; empty without one. */
+function linkNote(item: BundleItem, brick: Schema['bricks'][string] | undefined): string {
+  const type = brick?.fields.description?.type
+  const value = item.data.description
+  return (type === 'text' || type === 'longtext') && typeof value === 'string' && value.trim() ? `: ${markdownText(value.trim(), true)}` : ''
+}
+
+/**
+ * The llms.txt index (https://llmstxt.org): the site name, its description, and per collection brick a list of
+ * its entries with a URL in the bundle's locale, linked to their Markdown, each with its `description` field: an agent
+ * picks the page to read by it. Entries without a URL are left out.
+ */
 export function llmsTxt(bundle: Bundle, options: AgentOptions & { siteName: string; description?: string; origin: string }): string {
   const origin = withoutTrailingSlashes(options.origin)
   const lines = [`# ${options.siteName}`]
@@ -94,8 +102,8 @@ export function llmsTxt(bundle: Bundle, options: AgentOptions & { siteName: stri
     for (const item of entry.items) {
       const url = item.urls?.[bundle.locale]
       if (!url) continue
-      const title = entryTitle(item, options.schema.bricks[brick])
-      links.push(`- [${markdownText(title, true)}](${origin}${markdownPath(url)})`)
+      const def = options.schema.bricks[brick]
+      links.push(`- [${markdownText(entryTitle(item, def), true)}](${origin}${markdownPath(url)})${linkNote(item, def)}`)
     }
     if (links.length === 0) continue
     lines.push('', `## ${brickLabel(options.schema.bricks[brick]?.label, brick, bundle)}`, '', ...links)
