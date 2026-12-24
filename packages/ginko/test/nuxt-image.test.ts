@@ -15,7 +15,8 @@ const ALIAS = { '/__ginko/file': 'https://cms.test/file/linde' }
 beforeEach(() => { for (const name of ['VERCEL', 'NETLIFY', 'AWS_APP_ID', 'NUXT_IMAGE_PROVIDER', 'NUXT_PUBLIC_GINKO_PLATFORM']) vi.stubEnv(name, '') })
 afterEach(() => vi.unstubAllEnvs())
 
-type ImageOptions = { alias: Record<string, string>; domains: string[]; provider?: string }
+type Alias = Record<string, string>
+type ImageOptions = { alias: Alias; domains: string[]; provider?: string; ipx?: { alias: Alias }; ipxStatic?: { alias: Alias } }
 
 async function imageOptions(site: SiteInput, image: Partial<ImageOptions> | undefined, first: 'ginko' | 'image' = 'ginko') {
   let seen: ImageOptions | undefined
@@ -26,18 +27,28 @@ async function imageOptions(site: SiteInput, image: Partial<ImageOptions> | unde
     overrides: { buildDir: mkdtempSync(join(tmpdir(), 'ginko-image-')), modules: first === 'ginko' ? [ginko, nuxtImage] : [nuxtImage, ginko], ...(image ? { image } : {}) } as never,
   })
   await nuxt.close()
-  return { alias: seen!.alias, domains: seen!.domains }
+  const { alias, domains, ipx, ipxStatic } = seen!
+  return { alias, domains, ...(ipx && { ipx }), ...(ipxStatic && { ipxStatic }) }
 }
 
 // Wrong behaviour caught: in dev and on a Node server every resized Studio photo is a 404, because IPX looks in public/.
 test.each(['ginko', 'image'] as const)('IPX gets the files of the platform, with %s first in modules', async (first) => {
   expect(await imageOptions(studio, { alias: { '/cdn': 'https://cdn.test' }, domains: ['cdn.test'] }, first))
-    .toEqual({ alias: { '/cdn': 'https://cdn.test', ...ALIAS }, domains: ['cdn.test', 'cms.test'] })
+    .toEqual({ alias: { '/cdn': 'https://cdn.test' }, domains: ['cdn.test', 'cms.test'], ipx: { alias: ALIAS } })
+})
+
+test('a static build with IPX gets it too', async () => {
+  expect(await imageOptions(studio, { provider: 'ipxStatic' })).toEqual({ alias: {}, domains: ['cms.test'], ipxStatic: { alias: ALIAS } })
 })
 
 test('the alias of the site wins', async () => {
   const alias = { '/__ginko/file': 'https://own.test/files' }
-  expect((await imageOptions(studio, { alias })).alias).toEqual(alias)
+  expect(await imageOptions(studio, { alias })).toEqual({ alias, domains: ['cms.test'] })
+})
+
+// Wrong behaviour caught: the build stops with a bare "Invalid URL" before Ginko names the wrong `platform`.
+test('an invalid address of the platform is left to the check of the site', async () => {
+  expect(await imageOptions({ ...studio, platform: 'cms.test' }, undefined)).toEqual({ alias: {}, domains: [] })
 })
 
 // Wrong behaviour caught: the image service of a host gets the platform's address instead of the site's own.
