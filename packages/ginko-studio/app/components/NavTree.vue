@@ -483,16 +483,16 @@ async function finishRename(save: boolean) {
     <p v-if="query.error.value" class="mb-3 font-semibold text-destructive" role="alert">{{ opErrorOf(query.error.value, t('basics.loadFailed')).message }}</p>
     <p v-if="!query.data.value" class="rounded-xl border bg-card px-4 py-8 text-center text-muted-foreground" role="status">{{ t('site.tree.loading') }}</p>
     <div v-else class="rounded-xl border bg-card px-2 pt-2 pb-3" @dragover="onDragOverList" @dragleave="onDragLeaveList" @drop="onDrop">
-      <!-- Tabs, as on the website (only when there are two or more). -->
-      <div v-if="tabs.length > 1" class="mb-1 flex flex-wrap items-center gap-1 px-1 pt-1" role="tablist" :aria-label="t('site.tree.label')">
+      <!-- Tabs, as on the website (only when there are two or more). Buttons, not ARIA tabs: each is a stop of the Tab key, and the pencil sits among them. -->
+      <div v-if="tabs.length > 1" class="mb-1 flex flex-wrap items-center gap-1 px-1 pt-1" role="group" :aria-label="t('site.tree.label')">
         <template v-for="tab in tabs" :key="tab.title">
           <Input
             v-if="editing?.field === 'tab' && editing.holder === tabHolder(tab.title)" v-model="editing.text" data-heading-input class="h-8 w-40"
             :aria-label="t('site.tree.heading')" @keydown.enter.prevent="finishRename(true)" @keydown.esc.prevent="finishRename(false)" @blur="finishRename(true)"
           />
           <button
-            v-else type="button" role="tab" :aria-selected="tab === shownTab"
-            class="h-8 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted aria-selected:bg-muted aria-selected:font-medium aria-selected:text-foreground"
+            v-else type="button" :aria-pressed="tab === shownTab"
+            class="h-8 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted aria-pressed:bg-muted aria-pressed:font-medium aria-pressed:text-foreground"
             @click="activeTab = tab.title"
           >{{ labelOf('tab', tab.title) }}</button>
         </template>
@@ -534,7 +534,7 @@ async function finishRename(save: boolean) {
           <span v-else class="font-normal tracking-normal normal-case italic">{{ t('site.tree.beforeFirst') }}</span>
         </div>
 
-        <ul class="m-0 list-none p-0" role="tree">
+        <ul class="m-0 list-none p-0" :aria-label="sec.title ? labelOf('section', sec.title) : t('site.tree.label')" role="tree">
           <template v-for="{ node, depth } in rowsOf(sec.nodes)" :key="node.row.id">
           <!-- A heading the draft below holds: not on the website yet, so it is no heading of the tree, but it is seen. -->
           <li

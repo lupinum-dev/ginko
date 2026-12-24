@@ -71,7 +71,8 @@ export default defineNuxtConfig({
   shadcn: { prefix: '', componentDir: here('./app/components/ui') },
   // The editor is behind sign-in and reads live data; nothing here is cached or indexed.
   routeRules: {
-    '/**': { headers: { 'x-robots-tag': 'noindex' } },
+    // No other website may show the Studio in a frame: it could lead a signed-in person to click what they do not see.
+    '/**': { headers: { 'x-robots-tag': 'noindex', 'content-security-policy': "frame-ancestors 'self'", 'x-content-type-options': 'nosniff' } },
     // A site needs only the platform origin: the bundle endpoint is proxied to Convex (SPEC 6).
     '/bundle/**': { proxy: `${convexSiteUrl}/bundle/**` },
     // Stable file addresses of a site (/__ginko/file/…) end here; the platform answers with a redirect to the storage.
