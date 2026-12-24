@@ -60,6 +60,7 @@ const publicCalls: Call[] = [
   { fn: 'agent.revokeKey', kind: 'mutation', args: () => ({ ...SITE, key: 'x' }) },
   { fn: 'agent.setKeyReview', kind: 'mutation', args: () => ({ ...SITE, key: 'x', review: false }) },
   { fn: 'backup.download', kind: 'query', args: () => SITE },
+  { fn: 'backup.openRequests', kind: 'query', args: () => SITE },
   { fn: 'changes.list', kind: 'query', args: () => ({ ...SITE, paginationOpts: firstPage }) },
   { fn: 'changes.get', kind: 'query', args: () => ({ ...SITE, change: 'x' }) },
   { fn: 'changes.recent', kind: 'query', args: () => ({ ...SITE, since: 0, limit: 5 }) },
