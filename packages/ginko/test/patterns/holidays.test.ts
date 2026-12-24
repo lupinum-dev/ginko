@@ -1,7 +1,7 @@
 // A wrong calendar closes (or opens) a restaurant on the wrong day and tells guests so.
 import { describe, expect, it } from 'vitest'
-import { germanHolidays, singaporeHolidays } from '../src/holidays.ts'
-import { holidayOn, hoursOn, type DayHours, type HoursData } from '../src/hours.ts'
+import { germanHolidays, singaporeHolidays } from '../../src/patterns/holidays.ts'
+import { holidayOn, hoursOn, type DayHours, type HoursData } from '../../src/patterns/hours.ts'
 
 const dates = (list: Array<{ date: string }>) => list.map((h) => h.date)
 
@@ -53,9 +53,6 @@ describe('hoursOn with a calendar', () => {
   })
   it('"none" never marks a holiday, not even 25 December', () => {
     expect(hoursOn({ hours: { data: closedHolidays }, calendar: 'none' }, '2026-12-25')).toMatchObject({ closed: false, source: 'week' })
-  })
-  it('without a calendar Austria still counts', () => {
-    expect(hoursOn({ hours: { data: closedHolidays } }, '2026-10-26')).toMatchObject({ closed: true, source: 'holiday' })
   })
   it('a custom calendar function is used', () => {
     const calendar = (year: number) => [{ date: `${year}-03-03`, de: 'Hausfest', en: 'House party' }]

@@ -25,7 +25,7 @@ Documentation: [ginko.lupinum.com](https://ginko.lupinum.com). Requirements: Nod
 | [`@lupinum/ginko-content`](packages/ginko-content) | Markdown and data files as the content source |
 | [`@lupinum/ginko-components`](packages/ginko-components) | Markdown components (callouts, tabs, cards, …) and a shadcn-vue registry |
 | [`@lupinum/ginko-docs`](packages/ginko-docs) | A Nuxt layer for documentation sites |
-| [`@lupinum/ginko-preset-gastro`](packages/ginko-preset-gastro) | Ready-made content types for restaurants: hours, menus, lunch, events |
+| [`@lupinum/ginko-preset-gastro`](packages/ginko-preset-gastro) | Deprecated: the restaurant bricks are in `@lupinum/ginko/patterns` |
 | [`create-ginko`](packages/create-ginko) | `npm create ginko`: starts a new site |
 
 The platform lives here too: `packages/ginko-server` (Convex backend), `packages/ginko-studio` (the

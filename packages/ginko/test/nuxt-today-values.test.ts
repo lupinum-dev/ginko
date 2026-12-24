@@ -2,7 +2,7 @@
 // the price of a dish from `useGinko('menu')`. '#imports' and '#ginko/schema' are test shims.
 import { readFileSync } from 'node:fs'
 import { beforeEach, expect, test } from 'vitest'
-import { restaurantJsonLd } from '../../ginko-preset-gastro/src/jsonld.ts'
+import { restaurantJsonLd } from '../src/patterns/restaurant-jsonld.ts'
 import { BUNDLE_STATE, TODAY_STATE, useGinko } from '../src/nuxt/runtime/composables.ts'
 import { resetStates, useState } from './shims/imports.ts'
 

@@ -1,8 +1,7 @@
 // Synced from templates/_features/menu/app/composables/useMenu.ts by `pnpm templates sync`. Edit the source, not this copy.
-import { allergensEU, menuCategories } from '@lupinum/ginko-preset-gastro'
-import { hoursOn, weekdayOf } from '@lupinum/ginko/patterns'
+import { allergensEU, hoursOn, menuCategories, weekdayOf } from '@lupinum/ginko/patterns'
 
-/** The 14 EU allergen letters (`allergensEU` of the gastro preset): the menu texts name each of them. */
+/** The 14 EU allergen letters (`allergensEU` of `@lupinum/ginko/patterns`): the menu texts name each of them. */
 export type Allergen = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'L' | 'M' | 'N' | 'O' | 'P' | 'R'
 export const isAllergen = (code: string): code is Allergen => allergensEU.some((option) => option.value === code)
 /**
@@ -27,7 +26,7 @@ const daysAfter = (day: string, days: number) => new Date(Date.parse(`${day}T12:
 /**
  * The menu as guests see it today (`dishesOn`): a dish sold out today stays with `soldOut`, and a new price that starts
  * within 14 days is announced (`next`, from the dish's `upcoming`: the price task can plan a price for a day). The
- * categories and allergens come from the gastro preset, so the menu, the allergen key and the JSON-LD agree. Awaited.
+ * categories and allergens come from `@lupinum/ginko/patterns`, so the menu, the allergen key and the JSON-LD agree. Awaited.
  */
 export async function useMenu() {
   const today = useGinkoToday()

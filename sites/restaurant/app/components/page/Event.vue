@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatMoney, safeHref } from '@lupinum/ginko'
-import { eventJsonLd } from '@lupinum/ginko-preset-gastro'
+import { eventJsonLd } from '@lupinum/ginko/patterns'
 import { siteName } from '../../utils/site'
 
 

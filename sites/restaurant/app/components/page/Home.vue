@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { restaurantJsonLd } from '@lupinum/ginko-preset-gastro'
+import { restaurantJsonLd } from '@lupinum/ginko/patterns'
 import { siteName, telHref } from '../../utils/site'
 
 const path = useGinkoPath()

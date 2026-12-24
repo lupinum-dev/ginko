@@ -6,17 +6,12 @@ export * from './core/index.ts'
 export { bundleIcon, iconLookup, iconName, withIcons, type IconSetData } from './core/icons.ts'
 // The export folder's layout, shared by `ginko export` and the Studio's backup download.
 export { defaultDir, pathOf } from './cli/model.ts'
-// Builders of the patterns' stored bricks with a preset's own texts (the gastro preset pins its restaurant wording with
-// them), and the docs theme's posts, authors and changelog, which it stores with English labels.
-export { hoursBrick, type HoursTexts, type WeekDefault } from './patterns/hours-bricks.ts'
-export { noticesBrick, type NoticeTask } from './patterns/notices.ts'
-export { eventsBrick } from './patterns/events.ts'
+// Builders of the patterns' posts, authors and changelog, which the docs theme stores with English labels.
 export { posts as postsBrick, authors as authorsBrick, changelog as changelogBrick } from './patterns/posts.ts'
-// A stored brick turned into the written form, so a preset's bricks work with `extend` (the gastro preset).
+// A stored brick turned into the written form, so a preset's bricks work with `extend` (the docs theme).
 export { defOf } from './authoring/from-stored.ts'
 // A ref field's `to` that `defineSite` replaces with the brick's own key (the parent page of the docs layer's tree).
 export { OWN_BRICK } from './authoring/site.ts'
-export { offerPrice, postalAddress, type PostalAddressInput } from './patterns/offer.ts'
 // The line of the opening-hours status rule, as the Studio and the weekly mail render it.
 export type { HoursToday, TodayLine } from './patterns/rules.ts'
 // The one zone-offset reading: core writes event times with it, the Studio reads drafts' times with it.

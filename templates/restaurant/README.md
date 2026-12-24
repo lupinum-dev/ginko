@@ -239,7 +239,7 @@ Studio. Until then, everything here works without it.
 Move all Ginko packages to the same version in one step:
 
 ```bash
-npm install @lupinum/ginko@latest @lupinum/ginko-content@latest @lupinum/ginko-i18n@latest @lupinum/ginko-preset-gastro@latest
+npm install @lupinum/ginko@latest @lupinum/ginko-content@latest @lupinum/ginko-i18n@latest
 ```
 
 The release notes list "Template files changed": compare those files with yours if you want the changes.

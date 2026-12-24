@@ -1,7 +1,7 @@
 <!-- Synced from templates/_features/menu/app/components/menu/LunchDays.vue by `pnpm templates sync`. Edit the source, not this copy. -->
 <script setup lang="ts">
 import { formatMoney } from '@lupinum/ginko'
-import { isLunchPlaceholder } from '@lupinum/ginko-preset-gastro'
+import { isLunchPlaceholder } from '@lupinum/ginko/patterns'
 
 /** The lunch days of the week shown: weekday and date, the dish, its price and allergen letters. Days before today
  *  are left out on screen (a guest cannot order them) and stay on paper. Today is marked in words; a day the place

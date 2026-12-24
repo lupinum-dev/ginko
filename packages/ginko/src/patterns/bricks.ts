@@ -14,7 +14,8 @@
 import { extend, type CollectionDef, type FeedInput, type WithFeed } from '../authoring/bricks.ts'
 import { defOf } from '../authoring/from-stored.ts'
 import * as stored from './functions.ts'
-import { t } from './shared.ts'
+import { both } from './hours-bricks.ts'
+import { t, type TradeOptions } from './shared.ts'
 import type { Fields, Label } from '../core/types.ts'
 
 /** The brick with the fields its RSS items read; the site file's `feeds` gives the address. */
@@ -32,8 +33,8 @@ export const site = (o: PatternOptions = {}) => defOf(stored.site(o))
 /** Legal texts (imprint, privacy, terms), each with its date. Their pages: `entries: { legal: '/legal/[slug]' }`. */
 export const legal = (o: PatternOptions = {}) => defOf(stored.legal(o), { item: t('Rechtstext', 'a legal text', 'un texto legal', 'un texte juridique') })
 
-/** At most 5 short notices in the owner's order; a notice with a date leaves the site after that day and is then deleted. */
-export const notices = (o: PatternOptions = {}) => defOf(stored.notices(o), { item: t('Hinweis', 'a notice', 'un aviso', 'un avis') })
+/** At most 5 short notices in the owner's order; a notice with a date leaves the site after that day and is then deleted. `for: 'restaurant'` adds the quick task "Fully booked today". */
+export const notices = (o: TradeOptions = {}) => defOf(stored.notices(o), { item: o.for === 'restaurant' ? both('Hinweis', 'a notice') : t('Hinweis', 'a notice', 'un aviso', 'un avis') })
 
 const person = t('Person', 'a person', 'una persona', 'une personne')
 /**
@@ -63,8 +64,17 @@ export const changelog = (o: PatternOptions & { max?: number } = {}) => withFeed
 /** Job ads that leave the site after their last day. Today shows how many end soon. */
 export const jobs = (o: PatternOptions = {}) => extend(defOf(stored.jobs(o), { item: t('Stelle', 'a job', 'una oferta', 'une offre') }), { status: { show: 'ending' } })
 
-/** Events with date, place and booking; past events leave the site. Today shows the next one. */
-export const events = (o: PatternOptions = {}) => extend(defOf(stored.events(o), { item: t('Veranstaltung', 'an event', 'un evento', 'un événement') }), { status: { show: 'next', field: 'when' } })
+/**
+ * Events with date, place and booking; past events leave the site. Today shows the next one. `for: 'restaurant'`: events
+ * in the house, without end time, place, online address, last booking day and the line on Today.
+ */
+export function events(o?: PatternOptions & { for?: undefined }): ReturnType<typeof eventsAnywhere>
+export function events(o: PatternOptions & { for: 'restaurant' }): ReturnType<typeof eventsOfRestaurant>
+export function events(o: TradeOptions = {}) {
+  return o.for === 'restaurant' ? eventsOfRestaurant(o) : eventsAnywhere(o)
+}
+const eventsOfRestaurant = (o: PatternOptions) => defOf(stored.restaurantEvents({ label: o.label }), { item: both('Veranstaltung', 'an event') })
+const eventsAnywhere = (o: PatternOptions) => extend(defOf(stored.events(o), { item: t('Veranstaltung', 'an event', 'un evento', 'un événement') }), { status: { show: 'next', field: 'when' } })
 
 const session = t('Programmpunkt', 'a session', 'una sesión', 'une session')
 /**
@@ -91,6 +101,7 @@ export const gallery = (o: PatternOptions = {}) => defOf(stored.gallery(o))
 /**
  * Weekly opening hours, other hours on single days and the choice for public holidays. A single. Today shows today's
  * hours. A closure ("Heute geschlossen", a holiday) and a season are dated changes, each a task of the brick.
+ * `for: 'restaurant'`: a restaurant's wording, and a week that starts with a rest day on Monday and two periods a day.
  */
-export const hours = (o: PatternOptions = {}) => defOf(stored.hours(o))
+export const hours = (o: TradeOptions = {}) => defOf(stored.hours(o))
 

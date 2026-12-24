@@ -1,5 +1,5 @@
 // Names for visitors, per language. Option labels in the bricks are editor text; the bundle carries only codes.
-import type { Weekday } from './hours.ts'
+import type { Weekday } from './weekdays.ts'
 
 const allergensDe: Record<string, string> = {
   A: 'Gluten', B: 'Krebstiere', C: 'Ei', D: 'Fisch', E: 'Erdnuss', F: 'Soja', G: 'Milch',

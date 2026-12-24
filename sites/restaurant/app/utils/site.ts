@@ -1,13 +1,13 @@
 // The site's own routes and lookup tables. Fixed texts are ginko-i18n messages in i18n/<code>.json.
-// Content comes from the bundle. Opening-hours logic comes from the gastro preset.
+// Content comes from the bundle. Opening-hours logic comes from `@lupinum/ginko/patterns`.
 // Option labels in ginko.config.ts are editor text (SPEC 2), so visitor names live in code, per language:
-// allergens and weekdays from the preset, menu categories and veg labels here.
+// allergens and weekdays from there, menu categories and veg labels here.
 
-import { allergenNames, weekdayNames } from '@lupinum/ginko-preset-gastro'
+import { allergenNames, weekdayNames } from '@lupinum/ginko/patterns'
 
 // Re-exported for the components (Nuxt auto-imports what app/utils exports).
-export { hoursOn, noticesOn, spansOf, spansText, timesOf, todayState, upcomingClosures, upcomingHolidayClosures, upcomingWeeks, weekdayOf, type Closure, type DayHours, type Exception, type HolidayClosure, type HoursContext, type HoursData, type HoursItem, type TodayState, type Weekday, type WeekHours } from '@lupinum/ginko-preset-gastro'
-import type { DayHours, Weekday, WeekHours } from '@lupinum/ginko-preset-gastro'
+export { hoursOn, noticesOn, spansOf, spansText, timesOf, todayState, upcomingClosures, upcomingHolidayClosures, upcomingWeeks, weekdayOf, type Closure, type DayHours, type Exception, type HolidayClosure, type HoursContext, type HoursData, type HoursItem, type TodayState, type Weekday, type WeekHours } from '@lupinum/ginko/patterns'
+import type { DayHours, Weekday, WeekHours } from '@lupinum/ginko/patterns'
 
 /** The day keys, Monday first: the house's week starts on Monday. */
 export const weekdayKeys: Weekday[] = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su']
