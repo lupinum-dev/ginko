@@ -317,6 +317,40 @@ describe('admin bootstrap on sign-in (Phase 5 review)', () => {
   })
 })
 
+describe('an operator removes a platform admin', () => {
+  // Wrong behaviour caught: a former colleague keeps every site after their address left GINKO_ADMIN_EMAILS.
+  it('the open session is refused at the next call, and a new sign-in does not bring the right back', async () => {
+    const { t, as } = await setup()
+    const signIn = () => t.mutation(internal.auth.onCreate, { model: 'session', doc: { userId: people.admin } })
+    const { key } = await as.admin.mutation(api.agent.createKey, { site: 'restaurant', label: 'Assistant' })
+    const agentCall = () => t.mutation(internal.agent.admit, { hash: sha256(key) })
+    expect(await agentCall()).toMatchObject({ ok: true })
+    expect(await as.admin.query(api.sites.mine, {})).toHaveLength(2)
+
+    // While the address is listed, the next sign-in would undo the removal, so it is refused.
+    vi.stubEnv('GINKO_ADMIN_EMAILS', 'chef@example.com, Admin@Example.com')
+    expect(await t.query(internal.members.admins, {})).toEqual([{ user: people.admin, email: 'admin@example.com', listed: true }])
+    expect((await errorOf(t.mutation(internal.members.removeAdmin, { user: people.admin }))).code).toBe('INVALID')
+    expect(await as.admin.query(api.sites.mine, {})).toHaveLength(2)
+
+    vi.stubEnv('GINKO_ADMIN_EMAILS', 'chef@example.com')
+    expect(await t.query(internal.members.admins, {})).toEqual([{ user: people.admin, email: 'admin@example.com', listed: false }])
+    await t.mutation(internal.members.removeAdmin, { user: people.admin })
+
+    const refused = async () => [
+      (await errorOf(as.admin.query(api.sites.meta, { site: 'restaurant' }))).code,
+      await as.admin.query(api.sites.mine, {}),
+      await as.admin.query(api.sites.mayCreate, {}),
+      await agentCall(),
+    ]
+    const nothing = ['FORBIDDEN', [], false, { ok: false, code: 'UNAUTHORIZED' }]
+    expect(await refused()).toEqual(nothing)
+    await signIn()
+    expect(await refused()).toEqual(nothing)
+    expect(await t.query(internal.members.admins, {})).toEqual([])
+  })
+})
+
 describe('changes.list names who changed', () => {
   // Without names the Verlauf said "Jemand" for every change; the team needs to know who did what.
   it('a member is named by email, a platform admin as kind platform', async () => {
