@@ -702,7 +702,7 @@ test.describe('Anmelden und Einladung', () => {
     await page.getByRole('button', { name: 'Code senden' }).click()
     await page.getByLabel('Code').waitFor()
     const real = codeFor('wirtin@example.test')
-    await page.getByLabel('Code').fill(real === '000000' ? '111111' : '000000')
+    await page.getByLabel('Code').fill(real === '00000000' ? '11111111' : '00000000')
     await page.getByRole('button', { name: 'Anmelden' }).click()
     await expect(page.getByText('Der Code stimmt nicht oder ist abgelaufen.')).toBeVisible()
   })
