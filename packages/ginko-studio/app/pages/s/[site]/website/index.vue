@@ -241,7 +241,7 @@ const edit = computed(() => {
 })
 const panel = computed(() => ({
   area: area.value, title: title.value, state: panelState.value, badges: view.value?.badges ?? [], action: view.value?.action,
-  actionHref: actionHref.value, items: offered.value, lifting: lifting.value, main: s.main.value, waits: runner.waits, page: ownPage.value,
+  actionHref: actionHref.value, items: offered.value, lifting: lifting.value, main: s.main.value, waits: (task: Task) => runner.waits(brickKey.value!, task), page: ownPage.value,
   // The filled button and the text link go to the same place: only one of them shows.
   edit: edit.value, editor: edit.value ? undefined : editor.value,
 }))

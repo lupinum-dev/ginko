@@ -31,7 +31,7 @@ const label = (task: Task) => shownLabel(task.label, ctx.main)
 const area = computed(() => shownLabel(props.sec.brick.label, ctx.main))
 const main = computed(() => props.view.split.buttons[0])
 /** A task of this card waits for entries that failed to load: it stays disabled, so the card says why. */
-const failed = computed(() => ctx.contentFailed && [...props.view.split.buttons, ...props.view.split.more].some((task) => ctx.waits(task)))
+const failed = computed(() => ctx.contentFailed && [...props.view.split.buttons, ...props.view.split.more].some((task) => ctx.waits(props.sec.key, task)))
 const reload = () => reloadNuxtApp({ force: true })
 const others = computed(() => props.view.split.buttons.slice(1))
 const hasState = computed(() => {
@@ -121,9 +121,9 @@ function menuClosed(event: Event) {
   <!-- Phone: the card's main task full width, the others in two columns; with two card columns they wrap in one row. -->
   <div v-if="main || view.split.more.length" class="grid gap-2 @[680px]:flex @[680px]:flex-wrap @[680px]:items-center">
     <!-- Outline like every card button: the page's one filled button is the first row of "Wartet auf dich" (slice 5). -->
-    <Button v-if="main" type="button" variant="outline" class="w-full @[680px]:w-auto @max-[680px]:min-h-12" :class="GROW_DEFAULT" :disabled="ctx.waits(main)" @click="ctx.start(sec.key, main)">{{ label(main) }}</Button>
+    <Button v-if="main" type="button" variant="outline" class="w-full @[680px]:w-auto @max-[680px]:min-h-12" :class="GROW_DEFAULT" :disabled="ctx.waits(sec.key, main)" @click="ctx.start(sec.key, main)">{{ label(main) }}</Button>
     <div v-if="others.length || view.split.more.length" class="grid grid-cols-2 gap-2 @[680px]:contents [&>:last-child:nth-child(odd):not([aria-haspopup])]:col-span-2">
-      <Button v-for="task in others" :key="task.id" type="button" variant="outline" :class="GROW_DEFAULT" class="@max-[680px]:min-h-12 @max-[680px]:w-full" :disabled="ctx.waits(task)" @click="ctx.start(sec.key, task)">{{ label(task) }}</Button>
+      <Button v-for="task in others" :key="task.id" type="button" variant="outline" :class="GROW_DEFAULT" class="@max-[680px]:min-h-12 @max-[680px]:w-full" :disabled="ctx.waits(sec.key, task)" @click="ctx.start(sec.key, task)">{{ label(task) }}</Button>
       <DropdownMenu v-if="view.split.more.length">
         <DropdownMenuTrigger as-child>
           <Button :id="triggerId" type="button" variant="outline" size="icon" class="@max-[680px]:h-auto @max-[680px]:min-h-12 @max-[680px]:w-full" :aria-label="t('today.moreTasks', { area })" :title="t('today.moreTasks', { area })">
@@ -131,7 +131,7 @@ function menuClosed(event: Event) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" @close-auto-focus="menuClosed">
-          <DropdownMenuItem v-for="task in view.split.more" :key="task.id" class="min-h-9 pointer-coarse:min-h-12" :disabled="ctx.waits(task)" @select="startFromMenu(task)">{{ label(task) }}</DropdownMenuItem>
+          <DropdownMenuItem v-for="task in view.split.more" :key="task.id" class="min-h-9 pointer-coarse:min-h-12" :disabled="ctx.waits(sec.key, task)" @select="startFromMenu(task)">{{ label(task) }}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

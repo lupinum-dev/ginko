@@ -20,8 +20,8 @@ export interface TodayContext {
   isTimed: (brick: Brick) => boolean
   /** Starts a task; `launcher` gets the focus back when its sheet closes (else the focused element). */
   start: (key: string, task: Task, launcher?: HTMLElement) => void
-  /** The task's button waits for the entries (a week's task, a task with a day: rule 3 needs today's values). */
-  waits: (task: Task) => boolean
+  /** The task's button waits for the entries (a week's task, a task with a day: rule 3 needs today's values; an edit of a single). */
+  waits: (key: string, task: Task) => boolean
   /** Entries this person has an open request to publish (proposals.mine): the drafts list leaves them out (R1). */
   asked: ReadonlySet<string>
   /** The held tasks under the role's withYes (`brick.task`): they wait for a yes when this person does them. */
