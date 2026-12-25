@@ -164,6 +164,25 @@ describe('useEntryForm', () => {
     expect(after.conflict.value).toEqual({ fields: ['name'], data: live.value.data, rev: 6 })
     expect(toasts).toEqual(['Wiederhergestellt. Inzwischen hat jemand Name geändert, bitte unten entscheiden.'])
   })
+  // Wrong behaviour caught: while the offer stood open nothing typed was kept, so a second reload (or a crash) lost the
+  // new text and offered the old copy again.
+  test('text typed while a copy is offered is kept with it; "Nicht wiederherstellen" keeps only the new text', async () => {
+    const reload = () => { window.dispatchEvent(new Event('pagehide')); return mountForm() }
+    const first = mountForm()
+    first.setField('name', 'Erster Versuch')
+    await vue.nextTick()
+    const second = reload()
+    second.setField('description', 'Zweiter, viel längerer Text')
+    await vue.nextTick()
+    expect(second.localOffer.value?.fields).toEqual({ name: 'Erster Versuch' })
+
+    const third = reload()
+    expect(third.localOffer.value?.fields).toEqual({ name: 'Erster Versuch', description: 'Zweiter, viel längerer Text' })
+    third.setField('description', 'Dritter Text')
+    await vue.nextTick()
+    third.dropLocal()
+    expect(mountForm().localOffer.value?.fields).toEqual({ description: 'Dritter Text' })
+  })
   // Wrong behaviour caught: two people each add a row to the same list at once; the conflict only offers to keep
   // one person's list, so the other row is lost.
   test('both add a row to the same list: "Beides behalten" saves both rows onto the new state', async () => {
