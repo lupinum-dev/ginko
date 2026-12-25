@@ -741,6 +741,17 @@ async function doUnpublish() {
 
 
 const askDiscard = ref(false)
+// "Veröffentlichen …" and "Offline nehmen" give way to their question, and the question to them: without this the focus
+// falls to the top of the page each time. The question takes it; closed, it goes back to the button, or to the title
+// when the button is gone too. Only a lost focus moves: a refused publish has put it on the field that is wrong.
+const vTakeFocus = { mounted: (el: HTMLElement) => el.focus() }
+const asked = computed(() => (publishing.value ? 'publish' : askUnpublish.value ? 'unpublish' : ''))
+watch(asked, (now, before) => {
+  if (!now) nextTick(() => {
+    if (document.activeElement && document.activeElement !== document.body) return
+    ;(document.querySelector<HTMLElement>(`[data-asks="${before}"]`) ?? document.getElementById('entry-title'))?.focus()
+  })
+})
 const discardBusy = ref(false)
 const discardError = ref('')
 /** Verwerfen: unsaved input goes too, then the saved changes; the form shows the website's version again. */
@@ -905,12 +916,12 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
         <!-- Wide screens without the right column: publishing under the header (the top bar has no room for the panel). -->
         <template v-if="bar && !sideMode">
           <EntryPublishPanel
-            v-if="publishing" v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
+            v-if="publishing" v-take-focus v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
             :time-zone="timeZone" :scheduled="!!scheduledAt" :busy="publishBusy || busy" :error="publishError" :by-day="keepsChanges" :day-error="dayError" :review="publishReviewed" :ahead="ahead"
             @publish="doPublish" @clear-schedule="doUnpublish" @cancel="publishing = false"
           />
-          <div v-if="askUnpublish" class="grid gap-2.5 rounded-lg border bg-sidebar p-3.5">
-            <p>{{ t('entry.unpublish.warning', { title }) }}</p>
+          <div v-if="askUnpublish" v-take-focus tabindex="-1" role="group" aria-labelledby="unpublish-warning" class="grid gap-2.5 rounded-lg border bg-sidebar p-3.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/80">
+            <p id="unpublish-warning">{{ t('entry.unpublish.warning', { title }) }}</p>
             <div class="flex flex-wrap gap-2">
               <Button type="button" variant="destructive" :disabled="publishBusy" @click="doUnpublish">{{ t('entry.unpublish.button') }}</Button>
               <Button type="button" variant="outline" @click="askUnpublish = false">{{ t('entry.cancel') }}</Button>
@@ -985,7 +996,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
           <template v-if="!bar">
             <!-- aria-disabled, not disabled: a disabled button cannot keep the focus, so a keyboard save would drop it to the page top. -->
             <Button v-if="!readOnly" type="submit" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="shrunk.length ? 'entry-shrunk' : undefined" :aria-disabled="saveBlocked ? 'true' : undefined">{{ saveLabel }}</Button>
-            <Button v-if="publishable && !publishing && !removed" type="button" variant="ghost" :disabled="busy" @click="openPublish">{{ scheduledAt ? t('entry.publish.changeSchedule') : t('entry.publish.open') }}</Button>
+            <Button v-if="publishable && !publishing && !removed" type="button" variant="ghost" :disabled="busy" data-asks="publish" @click="openPublish">{{ scheduledAt ? t('entry.publish.changeSchedule') : t('entry.publish.open') }}</Button>
             <template v-if="!readOnly">
               <span v-if="!dirty && waiting" class="font-medium text-warning">{{ t('changes.waitsForYes') }}</span>
               <span v-else-if="!dirty && savedOnce" class="font-medium text-success">{{ savedText }}</span>
@@ -998,16 +1009,16 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
               <a :href="onWebsite.href" target="_blank" rel="noopener">{{ t('website.show') }}<span class="sr-only"> {{ t('nav.newTab') }}</span></a>
             </Button>
             <template v-if="offlineable && entry && state === 'live' && !removed">
-              <Button v-if="!askUnpublish" type="button" variant="ghost" @click="askUnpublish = true">{{ t('entry.unpublish.button') }}</Button>
-              <span v-else class="flex basis-full flex-wrap items-center gap-2">
-                {{ t('entry.unpublish.warning', { title }) }}
+              <Button v-if="!askUnpublish" type="button" variant="ghost" data-asks="unpublish" @click="askUnpublish = true">{{ t('entry.unpublish.button') }}</Button>
+              <span v-else v-take-focus tabindex="-1" role="group" aria-labelledby="unpublish-warning" class="flex basis-full flex-wrap items-center gap-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/80">
+                <span id="unpublish-warning">{{ t('entry.unpublish.warning', { title }) }}</span>
                 <Button type="button" variant="destructive" :disabled="publishBusy" @click="doUnpublish">{{ t('entry.unpublish.button') }}</Button>
                 <Button type="button" variant="outline" @click="askUnpublish = false">{{ t('entry.cancel') }}</Button>
               </span>
               <p v-if="publishError && askUnpublish" class="rounded-md bg-destructive/10 px-3 py-2.5 font-medium text-destructive" role="alert">{{ publishError }}</p>
             </template>
             <EntryPublishPanel
-              v-if="publishing" v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
+              v-if="publishing" v-take-focus v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
               :time-zone="timeZone" :scheduled="!!scheduledAt" :busy="publishBusy || busy" :error="publishError" :by-day="keepsChanges" :day-error="dayError" :review="publishReviewed" :ahead="ahead"
               @publish="doPublish" @clear-schedule="doUnpublish" @cancel="publishing = false"
             />
@@ -1036,16 +1047,16 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
             </PopoverContent>
           </Popover>
           <EntryPublishPanel
-            v-if="publishing" v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
+            v-if="publishing" v-take-focus v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
             :time-zone="timeZone" :scheduled="!!scheduledAt" :busy="publishBusy || busy" :error="publishError" :by-day="keepsChanges" :day-error="dayError" :review="publishReviewed" :ahead="ahead"
             @publish="doPublish" @clear-schedule="doUnpublish" @cancel="publishing = false"
           />
           <div v-else-if="!removed" class="flex flex-wrap gap-2">
-            <Button v-if="publishable" type="button" variant="outline" size="sm" :disabled="busy" @click="openPublish">{{ scheduledAt ? t('entry.publish.changeSchedule') : t('entry.publish.open') }}</Button>
-            <Button v-if="offlineable && entry && state === 'live' && !askUnpublish" type="button" variant="ghost" size="sm" class="text-muted-foreground" @click="askUnpublish = true">{{ t('entry.unpublish.button') }}</Button>
+            <Button v-if="publishable" type="button" variant="outline" size="sm" :disabled="busy" data-asks="publish" @click="openPublish">{{ scheduledAt ? t('entry.publish.changeSchedule') : t('entry.publish.open') }}</Button>
+            <Button v-if="offlineable && entry && state === 'live' && !askUnpublish" type="button" variant="ghost" size="sm" class="text-muted-foreground" data-asks="unpublish" @click="askUnpublish = true">{{ t('entry.unpublish.button') }}</Button>
           </div>
-          <div v-if="askUnpublish" class="grid gap-2.5 border-t pt-3">
-            <p class="text-sm">{{ t('entry.unpublish.warning', { title }) }}</p>
+          <div v-if="askUnpublish" v-take-focus tabindex="-1" role="group" aria-labelledby="unpublish-warning" class="grid gap-2.5 border-t pt-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/80">
+            <p id="unpublish-warning" class="text-sm">{{ t('entry.unpublish.warning', { title }) }}</p>
             <div class="flex flex-wrap gap-2">
               <Button type="button" variant="destructive" size="sm" :disabled="publishBusy" @click="doUnpublish">{{ t('entry.unpublish.button') }}</Button>
               <Button type="button" variant="outline" size="sm" @click="askUnpublish = false">{{ t('entry.cancel') }}</Button>
@@ -1075,8 +1086,8 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
         <component :is="showPreview ? EyeOffIcon : EyeIcon" aria-hidden="true" />{{ showPreview ? t('entry.preview.close') : t('entry.preview.label') }}
       </Button>
       <Button v-if="onWebsite?.to" as-child variant="ghost" class="h-9 px-3"><NuxtLink :to="onWebsite.to">{{ t('website.show') }}</NuxtLink></Button>
-      <Button v-if="publishable && !publishing && !removed && !sideMode" type="button" variant="outline" class="h-9" :disabled="busy" @click="openPublish">{{ scheduledAt ? t('entry.publish.changeSchedule') : t('entry.publish.open') }}</Button>
-      <Button v-if="offlineable && entry && state === 'live' && !removed && !sideMode && !askUnpublish" type="button" variant="ghost" class="h-9 text-muted-foreground" @click="askUnpublish = true">{{ t('entry.unpublish.button') }}</Button>
+      <Button v-if="publishable && !publishing && !removed && !sideMode" type="button" variant="outline" class="h-9" :disabled="busy" data-asks="publish" @click="openPublish">{{ scheduledAt ? t('entry.publish.changeSchedule') : t('entry.publish.open') }}</Button>
+      <Button v-if="offlineable && entry && state === 'live' && !removed && !sideMode && !askUnpublish" type="button" variant="ghost" class="h-9 text-muted-foreground" data-asks="unpublish" @click="askUnpublish = true">{{ t('entry.unpublish.button') }}</Button>
       <Button v-if="!readOnly" type="submit" :form="formId" class="h-9" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="shrunk.length ? 'entry-shrunk' : undefined" :aria-disabled="saveBlocked ? 'true' : undefined">{{ saveLabel }}</Button>
     </Teleport>
 
