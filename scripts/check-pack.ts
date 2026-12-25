@@ -75,6 +75,9 @@ run(`tar -xzf ${tarball['@lupinum/ginko']!.slice('file:'.length)} -C ${ginkoDist
 const messageExports = new Set([...readFileSync(join(root, 'packages/ginko/src/core/messages.ts'), 'utf8').matchAll(/^export (?:const|function) (\w+)/gm)].map((m) => m[1]))
 for (const file of readdirSync(join(ginkoDist, 'package/dist'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.mjs'))) {
   const source = readFileSync(join(ginkoDist, 'package/dist', file), 'utf8')
+  // The Markdown renderer uses `comark/utils` too: imported by a module of every page, its code goes to every page. Only
+  // the chunk of the inlined math plugin (`findBracketClose`) may import it, apart from Ginko's parser (`headingAnchors`).
+  if (/^import .*'comark\/utils'/m.test(source) && (!source.includes('findBracketClose') || source.includes('headingAnchors'))) failures.push(`@lupinum/ginko: dist/${file} imports comark/utils, so sites download the Markdown renderer on every page`)
   if (!source.includes('defineCatalog(')) continue
   const others = [...source.matchAll(/^export \{([^}]*)\}/gm)].flatMap((m) => m[1]!.split(',').map((spec) => spec.trim().split(/\s+as\s+/)[0]!)).filter((name) => !messageExports.has(name))
   if (others.length) failures.push(`@lupinum/ginko: dist/${file} holds the message catalogs together with other code (${others.slice(0, 5).join(', ')}…), so sites download them on every page`)

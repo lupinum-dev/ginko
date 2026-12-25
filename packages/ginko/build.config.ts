@@ -68,7 +68,14 @@ export default defineBuildConfig({
       // A site's bundler splits by module, and a dist chunk is one module to it. Inside a shared chunk the message
       // catalogs (~20 KB gzip) went wherever the markdown helpers of every page went, so each visitor downloaded them,
       // though only the preview page translates. In a chunk of their own they follow the code that calls them.
-      manualChunks: (id) => (/\/src\/core\/messages(\.compiled)?\.ts$|\/i18n\/[\w-]+\.json$/.test(id) ? 'messages' : undefined),
+      // The two inlined plugins too: they import `comark/utils`, which the Markdown renderer also uses. When a module that
+      // every page loads imports it, a site's bundler moves the renderer's code out of the chunk of the pages with Markdown.
+      manualChunks: (id) => {
+        if (/\/src\/core\/messages(\.compiled)?\.ts$|\/i18n\/[\w-]+\.json$/.test(id)) return 'messages'
+        if (/\/@comark\/plugin-/.test(id)) return 'markdown-plugins'
+      },
+      // For the same reason: rollup would repeat the imports of every chunk as bare imports in each entry file.
+      hoistTransitiveImports: false,
     },
   },
   externals: [
