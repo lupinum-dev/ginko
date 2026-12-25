@@ -61,11 +61,21 @@ export default defineBuildConfig({
   declaration: true,
   clean: true,
   rollup: {
+    // The parser needs only the syntax of these two. As dependencies they would install katex, beautiful-mermaid and elkjs
+    // (15 MB) in every site and put katex into its server; a site that draws math or diagrams installs them itself.
+    inlineDependencies: ['@comark/plugin-katex', '@comark/plugin-beautiful-mermaid'],
     output: {
       // A site's bundler splits by module, and a dist chunk is one module to it. Inside a shared chunk the message
       // catalogs (~20 KB gzip) went wherever the markdown helpers of every page went, so each visitor downloaded them,
       // though only the preview page translates. In a chunk of their own they follow the code that calls them.
-      manualChunks: (id) => (/\/src\/core\/messages(\.compiled)?\.ts$|\/i18n\/[\w-]+\.json$/.test(id) ? 'messages' : undefined),
+      // The two inlined plugins too: they import `comark/utils`, which the Markdown renderer also uses. When a module that
+      // every page loads imports it, a site's bundler moves the renderer's code out of the chunk of the pages with Markdown.
+      manualChunks: (id) => {
+        if (/\/src\/core\/messages(\.compiled)?\.ts$|\/i18n\/[\w-]+\.json$/.test(id)) return 'messages'
+        if (/\/@comark\/plugin-/.test(id)) return 'markdown-plugins'
+      },
+      // For the same reason: rollup would repeat the imports of every chunk as bare imports in each entry file.
+      hoistTransitiveImports: false,
     },
   },
   externals: [
@@ -75,12 +85,18 @@ export default defineBuildConfig({
     // Loaded with a dynamic import when a site has file bricks. Not a dependency or peer (ginko-content depends on ginko,
     // and a cycle stops the release), so it is only a devDependency here for types and tests.
     '@lupinum/ginko-content',
+    // Only the unused half of an inlined plugin names it (rollup.inlineDependencies); nothing in dist imports it.
+    'katex',
     'vue',
     'nitropack',
     'h3',
     /^#/,
   ],
   hooks: {
-    'build:done': rewriteTsSpecifiers,
+    'build:done': async () => {
+      await rewriteTsSpecifiers()
+      // The licence of the two parts that are copied into dist (rollup.inlineDependencies).
+      await copyFile(new URL('./node_modules/@comark/plugin-katex/LICENSE', import.meta.url), new URL('./dist/LICENSE-comark', import.meta.url))
+    },
   },
 })

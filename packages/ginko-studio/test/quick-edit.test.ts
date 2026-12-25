@@ -431,11 +431,14 @@ test('a drafts collection keeps its drafts out of the card; the drafts line list
 })
 
 // Wrong behaviour caught (P-8): a week's button worked before the entries had loaded, so the sheet opened as an empty
-// week: no copy of last week, and the week's own entry came back only as a conflict at the press.
+// week: no copy of last week, and the week's own entry came back only as a conflict at the press. An edit of the hours
+// opened as an empty sheet over the stored hours.
 test.each([
-  ['while the entries load', undefined, true],
-  ['once they are in', [], false],
-])('a period task\'s button waits for the entries (%s)', async (_name, entries, waits) => {
+  ['a week, while the entries load', 'lunch', 'Mittagsmenü dieser Woche', undefined, true],
+  ['a week, once they are in', 'lunch', 'Mittagsmenü dieser Woche', [], false],
+  ['a single, while the entries load', 'hours', 'Andere Zeiten an einzelnen Tagen', undefined, true],
+  ['a single, once they are in', 'hours', 'Andere Zeiten an einzelnen Tagen', [], false],
+] as const)('a task\'s button waits for the entries (%s)', async (_name, brick, label, entries, waits) => {
   schema = serializeSchema(restaurant)
   listed = entries as never
   try {
@@ -444,7 +447,7 @@ test.each([
       global: { stubs: { TaskSheet: sheet, PickSheet: true, I18nT: true, NuxtLink: true } },
     })
     await flushPromises()
-    const button = wrapper.findAll('section[aria-labelledby="b-lunch"] button').find((b) => b.text() === 'Mittagsmenü dieser Woche')!
+    const button = wrapper.findAll(`section[aria-labelledby="b-${brick}"] button`).find((b) => b.text() === label)!
     expect(button.attributes('disabled') !== undefined).toBe(waits)
     await button.trigger('click')
     await flushPromises()

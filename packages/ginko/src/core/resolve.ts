@@ -90,12 +90,20 @@ export function printOf(mainValue: unknown): string {
 
 /** Stored entry → bundle form for one locale (SPEC part 6). */
 export function resolveEntry(schema: Schema, brickKey: string, entry: StoredEntry, ctx: ResolveContext): ResolvedEntry {
+  return resolveWith(printOf, schema, brickKey, entry, ctx)
+}
+
+/** The model's defaults have no prints. Without `printOf` the browser, which fills them in, does not load SHA-256. */
+const resolveDefaults = (schema: Schema, brickKey: string, data: Record<string, Json>, ctx: ResolveContext) =>
+  resolveWith(undefined, schema, brickKey, { id: `default:${brickKey}`, data }, ctx)
+
+function resolveWith(print: State['print'], schema: Schema, brickKey: string, entry: StoredEntry, ctx: ResolveContext): ResolvedEntry {
   const brick = schema.bricks[brickKey]!
   const main = schema.locales[0]!
   const fallback: string[] = []
   const outdated: string[] = []
   const blocking: string[] = []
-  const state: State = { schema, brickKey, entry, ctx, main, fallback, outdated, blocking }
+  const state: State = { print, schema, brickKey, entry, ctx, main, fallback, outdated, blocking }
   const data = resolveFields(brick.fields, entry.data, '', state)
   // Retired fields of a model stored before migration files are projected after the live fields are resolved; a new
   // model has none (internals/migrations.md).
@@ -121,6 +129,8 @@ export function resolveEntry(schema: Schema, brickKey: string, entry: StoredEntr
 }
 
 interface State {
+  /** `printOf`; undefined for an entry that has no prints. */
+  print: ((mainValue: unknown) => string) | undefined
   schema: Schema
   brickKey: string
   entry: StoredEntry
@@ -234,7 +244,7 @@ function localized(value: Json, leaf: string, state: State, field: Field): unkno
     }
     return mainValue
   }
-  if (field.type === 'slug' || state.entry.prints?.[leaf]?.[locale] === printOf(mainValue)) return own
+  if (field.type === 'slug' || (state.print && state.entry.prints?.[leaf]?.[locale] === state.print(mainValue))) return own
   // The main language no longer has this text: its old translation goes too.
   if (isEmpty(mainValue)) return mainValue
   state.outdated.push(leaf)
@@ -664,7 +674,7 @@ export function applyDefaults(bundle: Bundle, schema: Schema): Bundle {
       if (!field.retired && field.default !== undefined && data[name] === undefined) missing[name] = field.default
     }
     if (!Object.keys(missing).length) return { data, fallback }
-    const r = resolveEntry(schema, key, { id: `default:${key}`, data: missing }, ctx)
+    const r = resolveDefaults(schema, key, missing, ctx)
     return { data: { ...r.data, ...data }, fallback: [...fallback, ...r.fallback] }
   }
   // A change of a field the entry did not store has `null` as its normal value; a field with a default gets the default
@@ -674,7 +684,7 @@ export function applyDefaults(bundle: Bundle, schema: Schema): Bundle {
     const filled = holding.map((h) => {
       const empty = Object.entries(h.normal).filter(([name, value]) => value === null && fields[name]?.default !== undefined && !fields[name]?.retired)
       if (!empty.length) return h
-      const r = resolveEntry(schema, key, { id: `default:${key}`, data: Object.fromEntries(empty.map(([name]) => [name, fields[name]!.default!])) }, ctx)
+      const r = resolveDefaults(schema, key, Object.fromEntries(empty.map(([name]) => [name, fields[name]!.default!])), ctx)
       return { ...h, normal: { ...h.normal, ...Object.fromEntries(empty.map(([name]) => [name, r.data[name] ?? null])) } }
     })
     return { holding: filled }

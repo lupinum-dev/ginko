@@ -4,8 +4,8 @@
   "rangeStrategy": "bump",
   "packageRules": [
     {
-      "description": "comark and @comark/vue must stay on the same version; update them by hand",
-      "matchPackageNames": ["comark", "@comark/vue"],
+      "description": "comark and the @comark packages must stay on the same version; update them by hand",
+      "matchPackageNames": ["comark", "@comark/**"],
       "groupName": "comark",
       "dependencyDashboardApproval": true
     }

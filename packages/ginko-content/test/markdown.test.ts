@@ -23,6 +23,15 @@ describe('parseFile', () => {
     expect(JSON.stringify(r.value.toc)).toContain('Details')
   })
 
+  // Wrong behaviour caught: the line after a highlighted line (an inline block) stands beside it.
+  it('puts the line break of code behind its line', async () => {
+    const r = await parseFile('```ts {1}\na\nb\n```\n')
+    const [, , code] = r.value.nodes[0] as unknown as [string, object, [string, object, ...unknown[]]]
+    expect(code.slice(2).map((line) => (Array.isArray(line) ? [line[1].class, line[1].style, text(line)] : line))).toEqual([
+      ['line highlight', 'display: inline-block', 'a'], '\n', ['line', 'display: inline', 'b'],
+    ])
+  })
+
   it('keeps umlauts in heading anchors as letters, and the toc points at the same ids', async () => {
     const r = await parseFile('## Für Empfänger\n\n### Größe & Maß\n\n## Eigene {#eigen}\n\n## Café Noël\n')
     const ids = r.value.nodes.filter((n) => Array.isArray(n)).map((n) => (n[1] as { id?: string }).id)

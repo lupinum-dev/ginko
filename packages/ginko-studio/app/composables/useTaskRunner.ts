@@ -17,7 +17,7 @@ export interface TaskRunnerInput {
   entriesOf: (key: string) => Entry[]
   /** The entry of a single brick, when it exists. */
   singleOf: (key: string) => Entry | undefined
-  /** Whether those entries have loaded: a task with a day or a period waits for them. */
+  /** Whether those entries have loaded: a task with a day or a period and an edit of a single wait for them. */
   loaded: () => boolean
   /** The person's remove task of a brick, if they hold one: the sheet offers it, and it lets them restore. */
   removeTaskOf: (key: string) => Task | undefined
@@ -78,12 +78,14 @@ export function useTaskRunner(s: SiteData, input: TaskRunnerInput) {
 
   /**
    * A task waits for the entries: a week's task would open as an empty week without last week's copy, and a task with a
-   * day could be pressed although it is entered already (rule 3 reads the values of today from them).
+   * day could be pressed although it is entered already (rule 3 reads the values of today from them). An edit of a
+   * single would open an empty sheet over its stored values.
    */
-  const waits = (task: Task) => (taskShape(task).time !== 'now') && !input.loaded()
+  const waits = (key: string, task: Task) =>
+    !input.loaded() && (taskShape(task).time !== 'now' || (task.kind === 'edit' && s.schema.value?.bricks[key]?.kind === 'single'))
 
   function start(key: string, task: Task, from?: HTMLElement) {
-    if (waits(task)) return
+    if (waits(key, task)) return
     launchedFrom(from)
     const brick = s.schema.value!.bricks[key]!
     const repeats = repeatsOf(brick)

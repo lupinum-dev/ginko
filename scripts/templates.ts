@@ -542,6 +542,9 @@ async function runGates(name: string, gates: number[], modes: Mode[], results: R
       copyTemplate(templateDir, pnpmDir)
       useTarballs(pnpmDir)
       const site = readJson<Pkg>(join(pnpmDir, 'package.json'))
+      // Our pnpm, not the newest of the day: corepack asks npm for that, which failed with HTTP 429.
+      const { packageManager } = readJson<{ packageManager: string }>(join(root, 'package.json'))
+      writeJson(join(pnpmDir, 'package.json'), { ...site, packageManager })
       const overrides = Object.entries(site.overrides ?? {}).map(([dep, spec]) => `  '${dep}': '${spec}'`).join('\n')
       writeFileSync(join(pnpmDir, 'pnpm-workspace.yaml'), `${readFileSync(join(pnpmDir, 'pnpm-workspace.yaml'), 'utf8')}\noverrides:\n${overrides}\n`)
       await run('pnpm', ['install'], pnpmDir)

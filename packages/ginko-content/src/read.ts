@@ -225,9 +225,12 @@ const isYamlError = (error: unknown): error is Error & { reason?: string; mark?:
  */
 function yamlError(error: unknown, text: string, file: string, lineShift: number): ContentError {
   const { reason, mark } = error as { reason?: string; mark?: { line?: number } }
-  const why = reason ?? (error instanceof Error ? error.message : String(error)).split('\n')[0]!
+  const said = reason ?? (error instanceof Error ? error.message : String(error)).split('\n')[0]!
+  // Front matter takes no aliases; js-yaml's own words for that name an option, not the slip.
+  const alias = said.startsWith('aliases exceeded')
+  const why = alias ? 'aliases (*name) are not possible here' : said
   const line = typeof mark?.line === 'number' ? mark.line + 1 + lineShift : undefined
-  let hint = ''
+  let hint = alias ? ' Write the value again, or put a text that starts with * in quotes.' : ''
   if (why.startsWith('bad indentation of a mapping entry')) {
     const slip = line === undefined ? null : /^\s*([^:\s][^:]*):\s+([^:]*:)\s/.exec(text.split('\n')[line - 1] ?? '')
     hint = slip ? ` Put text with a colon in quotes: ${slip[1]}: "${slip[2]} …"` : ' Put text with a colon in quotes.'

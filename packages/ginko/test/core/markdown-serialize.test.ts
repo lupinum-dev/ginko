@@ -153,6 +153,12 @@ describe('markdownBlocks', () => {
 })
 
 describe('serializeMarkdown', () => {
+  // Wrong behaviour caught: a field that holds only a no-break space becomes `&nbsp;` without an edit.
+  test('a text of white space only stays as it is', async () => {
+    const original = await markdownBlocks('\u00a0')
+    expect(await serializeMarkdown(original.nodes, { original })).toBe('\u00a0')
+  })
+
   test('inserting and deleting blocks keeps the others and the <!-- more --> line', async () => {
     const text = 'Eins\n\n<!-- more -->\n\nZwei\n\n*   Alt\n*   Stil\n\nDrei\n'
     const original = await markdownBlocks(text, { profile: 'basic' })
@@ -169,6 +175,11 @@ describe('serializeMarkdown', () => {
     const [one, list, three, four] = original.nodes
     expect(await serializeMarkdown([three!, one!, list!, four!], { original })).toBe('__Drei__\n\nEins  \n\n*   Alt\n*   Stil\n\nVier\n')
     expect(await serializeMarkdown([one!, three!, list!, four!], { original })).toBe('Eins  \n\n__Drei__\n\n*   Alt\n*   Stil\n\nVier\n')
+  })
+
+  // Wrong behaviour caught: an edit in one item puts a blank line before every nested block, and the whole list changes.
+  test.each(['- a\n  - b\n- c', '1. a\n   ```ts\n   x\n   ```\n2. b', '- a\n  > Zitat\n- b'])('a list with a nested block stays tight: %j', async (text) => {
+    expect(await serializeMarkdown((await parseMarkdown(text, { profile: 'rich' })).value.nodes)).toBe(text)
   })
 
   test('without original it is plain renderMarkdown with - bullets', async () => {

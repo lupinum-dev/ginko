@@ -91,6 +91,7 @@
     "oneParagraph": "Qui è consentito un solo paragrafo.",
     "tooComplex": "Il testo è troppo complesso (al massimo {max} elementi).",
     "componentNotClosed": "Il componente “{tag}” non è chiuso: dopo il suo contenuto manca una riga con “{close}”.",
+    "componentProps": "Le proprietà di questo componente non sono leggibili. Un testo con i due punti o che inizia con * o & va messo tra virgolette. I rimandi come *name non sono possibili: scrivi di nuovo il valore.",
     "bracketText": "“[{text}” non è né un link né un’immagine: manca una “]” o l’indirizzo tra parentesi tonde. Parentesi quadre come testo: \\[ e \\].",
     "inNote": "Nota {number}: {problem}",
     "factUnknown": "Il dato «{fact}» non esiste. Questo sito ha: {facts}. Sono definiti in facts in ginko.config.ts.",

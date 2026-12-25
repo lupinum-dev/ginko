@@ -153,6 +153,64 @@ describe('parseMarkdown profiles', () => {
   })
 })
 
+// What a stored text means stays the same with a new comark (markdown-shape.ts). Each row is a text comark 0.11 reads
+// another way on its own.
+describe('the reading of stored text', () => {
+  const nodesOf = async (text: string) => (await parseMarkdown(text, { profile: 'page' })).value.nodes
+
+  test.each<[string, string, unknown[]]>([
+    ['an item with a nested list keeps its paragraph', '- a\n  - b', [['ul', {}, ['li', {}, ['p', {}, 'a'], ['ul', {}, ['li', {}, 'b']]]]]],
+    ['the text beside a named slot keeps its paragraph', '::card\nText\n\n#footer\nFuß\n::', [['card', {}, ['p', {}, 'Text'], ['template', { name: 'footer' }, 'Fuß']]]],
+    ['a lone # is no empty heading', 'Eins\n\n#\n\nZwei', [['p', {}, 'Eins'], ['p', {}, 'Zwei']]],
+    ['a word after a bracket or a quotation mark is no component', 'Hinweis (:wichtig) und „:wichtig“ (:smile:)', [['p', {}, 'Hinweis (:wichtig) und „:wichtig“ (😄)']]],
+  ])('%s', async (_name, text, nodes) => {
+    expect(await nodesOf(text)).toEqual(nodes)
+  })
+
+  // Wrong behaviour caught: an image without a description gets `alt=""`, and the check for a missing one stays quiet.
+  test('an image without a description has no alt', async () => {
+    expect(JSON.stringify(await nodesOf('![](/a.png)'))).toContain('["img",{"src":"/a.png"}]')
+  })
+
+  // Wrong behaviour caught: the note ends the list, and the second item starts a new one.
+  test('a footnote between two items does not split the list', async () => {
+    const nodes = await nodesOf('1. a[^1]\n[^1]: Notiz\n2. b')
+    expect(nodes.map((node) => (Array.isArray(node) ? node[0] : node))).toEqual(['ol', 'section'])
+    expect(plainText({ nodes: [nodes[0]!] })).toBe('a[1]\nb')
+  })
+
+  // Wrong behaviour caught: a scan of the lines takes the end of the code in the list for the start of a code block, so
+  // the note below it leaves the page; and the text behind a line separator (pasted from Word) goes with the note.
+  test.each([
+    ['below code in a list', '- ```\n  c\n  ```\n\nText[^1]\n\n[^1]: Notiz', 'Text[1]'],
+    ['with a line separator', 'Text[^1]\n\n[^1]: Notiz\u2028Rest', 'Text[1]\n\u2028Rest'],
+  ])('a footnote %s stays, and so does the text around it', async (_name, text, before) => {
+    const nodes = await nodesOf(text)
+    expect(plainText({ nodes: nodes.slice(0, -1) })).toBe(before)
+    expect(JSON.stringify(nodes.at(-1))).toContain('"fn-1"},"Notiz"')
+  })
+
+  // Wrong behaviour caught: the parser throws, so the editor cannot open the text and every text parsed with it fails.
+  test.each(['a: &x 1\nb: *x', 'title: Hallo: Welt'])('component properties that cannot be read are a problem with a line: %j', async (yaml) => {
+    const { value, problemMessages, hidden } = await parseMarkdown(`Text\n\n::card\n---\n${yaml}\n---\nInhalt\n::`, { profile: 'page' })
+    expect(problemMessages.map((p) => [p.key, p.line])).toEqual([['markdown.componentProps', 4]])
+    expect(value.nodes).toEqual([['p', {}, 'Text'], ['card', {}, 'Inhalt']])
+    expect(hidden).toBe(true)
+  })
+
+  // Wrong behaviour caught: the file loses its title and all its fields, and only a warning says so.
+  test.each(['title: Hallo: Welt', '\ttitle: a', 'a: 1\na: 2'])('broken front matter is an error: %j', async (yaml) => {
+    await expect(parseMarkdown(`---\n${yaml}\n---\n\nText`, { frontmatter: true })).rejects.toThrow()
+  })
+
+  // Wrong behaviour caught: the reader and the writer (`splitFrontMatter` in ginko-content) split a file at another line.
+  test('front matter ends at the next line that starts with ---', async () => {
+    const file = await parseMarkdown('---\r\ntitle: a\r\n--- \r\n\r\nText', { frontmatter: true })
+    expect(file.frontmatter).toEqual({ title: 'a' })
+    expect((await parseMarkdown('---\ntitle: a\n----\nText', { frontmatter: true })).frontmatter).toEqual({ title: 'a' })
+  })
+})
+
 describe('fileRefsIn', () => {
   // Wrong behaviour caught: a `$file.<id>` in code counted as a picture: another site's ID in a code example blocked
   // the save, and an own file named only in inline code could not go to the trash.

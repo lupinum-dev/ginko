@@ -1,5 +1,7 @@
 import { parseMarkdown as parseCore, type Described, type ParsedMarkdown, type ParseOptions } from '@lupinum/ginko/internal'
-import shiki from 'comark/plugins/shiki'
+import shiki from '@comark/plugin-shiki'
+import { defineComarkPlugin, type Node as ComarkNode } from 'comark'
+import { visit } from 'comark/utils'
 import { bundledLanguages } from 'shiki/langs'
 import { bundledThemes } from 'shiki/themes'
 
@@ -21,8 +23,31 @@ async function createPlugins() {
       themes: { light: light.default, dark: dark.default },
       languages: languages.map((language) => language.default),
     }),
+    codeLines(),
   ]
 }
+
+/**
+ * The line break of a code line stands behind its `span`, not in it, and the line has its own `display`. comark's plugin
+ * puts the break inside: a highlighted line is an inline block (`code.css` in @lupinum/ginko-components), so the line
+ * after it would stand beside it. Sites style the lines of code by this markup.
+ */
+const codeLines = defineComarkPlugin(() => ({
+  name: 'ginko-code-lines',
+  post(state) {
+    visit(state.tree, (node) => Array.isArray(node) && node[0] === 'code', (node) => {
+      const [tag, props, ...children] = node as [string, Record<string, unknown>, ...ComarkNode[]]
+      return [tag, props, ...children.flatMap((line): ComarkNode[] => {
+        const classes = Array.isArray(line) && line[0] === 'span' ? String(line[1].class ?? '').split(' ') : []
+        if (!classes.includes('line')) return [line]
+        const [, own, ...tokens] = line as [string, Record<string, unknown>, ...ComarkNode[]]
+        const ends = tokens.at(-1) === '\n'
+        const style = `display: ${classes.includes('highlight') ? 'inline-block' : 'inline'}`
+        return [['span', { ...own, style }, ...(ends ? tokens.slice(0, -1) : tokens)], ...(ends ? ['\n'] : [])]
+      })]
+    })
+  },
+}))
 
 let plugins: ReturnType<typeof createPlugins> | undefined
 

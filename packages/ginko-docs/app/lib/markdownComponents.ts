@@ -6,10 +6,10 @@ import DocsTable from '../components/DocsTable.vue'
 
 export const markdownComponents = {
   math: defineAsyncComponent(async () => {
-    const [, { Math }] = await Promise.all([import('katex/dist/katex.min.css'), import('@comark/vue/plugins/math')])
+    const [, { Math }] = await Promise.all([import('katex/dist/katex.min.css'), import('@comark/plugin-katex/vue')])
     return Math
   }),
-  mermaid: defineAsyncComponent(() => import('@comark/vue/plugins/mermaid').then((m) => m.Mermaid)),
+  mermaid: defineAsyncComponent(() => import('@comark/plugin-beautiful-mermaid/vue').then((m) => m.Mermaid)),
   example: defineAsyncComponent(() => import('../components/DocsExample.vue')),
   table: DocsTable,
 }
