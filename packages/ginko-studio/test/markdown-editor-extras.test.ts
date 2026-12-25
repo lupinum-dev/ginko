@@ -56,7 +56,7 @@ const editorOf = (wrapper: Awaited<ReturnType<typeof mounted>>) => wrapper.findC
 function pasteInto(editor: Editor, clipboard: { text?: string; files?: File[] }) {
   const { view } = editor
   const event = { clipboardData: { getData: (type: string) => (type === 'text/plain' ? clipboard.text ?? '' : ''), files: clipboard.files ?? [] } } as unknown as ClipboardEvent
-  return Boolean(view.someProp('handlePaste', (f) => f(view, event, Slice.empty)))
+  return Boolean(view.someProp('handlePaste', (f) => f(view, event, Slice.empty, false)))
 }
 const png = (size = 10) => { const file = new File(['x'], 'foto.png', { type: 'image/png' }); Object.defineProperty(file, 'size', { value: size }); return file }
 

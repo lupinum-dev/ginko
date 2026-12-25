@@ -8,6 +8,11 @@
       "matchPackageNames": ["comark", "@comark/**"],
       "groupName": "comark",
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Peer ranges stay wide: a raised minimum breaks installs of sites that are one minor behind",
+      "matchDepTypes": ["peerDependencies"],
+      "rangeStrategy": "widen"
     }
   ]
 }

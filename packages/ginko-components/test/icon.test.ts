@@ -14,9 +14,8 @@ const render = (name: string | undefined) => {
 
 describe('GinkoIcon', () => {
   // Wrong behaviour caught: the icon is read out by screen readers, keeps a fixed colour, or `lucide:leaf` draws nothing.
-  // (Vue's server renderer writes `viewbox`; the HTML parser reads it as the SVG attribute `viewBox`.)
   test.each(['leaf', 'lucide:leaf'])('draws %s inline, in the text colour, hidden from screen readers', async (name) => {
-    expect(await render(name)).toBe('<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewbox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" class="ginko-icon"><path d="M2 22"/></svg>')
+    expect(await render(name)).toBe('<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" class="ginko-icon"><path d="M2 22"/></svg>')
   })
 
   // Wrong behaviour caught: an unknown or empty name renders an empty box or an error on the page, or an icon the site

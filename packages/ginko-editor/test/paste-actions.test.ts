@@ -20,7 +20,7 @@ async function open(text: string, profile: MarkdownProfile = 'page', extra: Part
 function paste(handle: GinkoRichEditor, clipboard: { text?: string; html?: string; files?: File[] }): boolean {
   const { view } = handle.editor
   const event = { clipboardData: { getData: (type: string) => (type === 'text/html' ? clipboard.html ?? '' : type === 'text/plain' ? clipboard.text ?? '' : ''), files: clipboard.files ?? [] } } as unknown as ClipboardEvent
-  return Boolean(view.someProp('handlePaste', (f) => f(view, event, Slice.empty)))
+  return Boolean(view.someProp('handlePaste', (f) => f(view, event, Slice.empty, false)))
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 20))

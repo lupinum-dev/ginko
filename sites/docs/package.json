@@ -9,7 +9,7 @@
     "@lupinum/ginko-i18n": "workspace:*",
     "nuxt": "4.7.1",
     "sharp": "^0.35.5",
-    "vue": "3.5.46"
+    "vue": "3.5.48"
   },
   "scripts": {
     "dev": "nuxt dev --port 3500",
@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@takumi-rs/core": "2.20.0",
-    "nuxt-og-image": "7.0.7",
+    "nuxt-og-image": "7.4.1",
     "typescript": "6.0.3",
     "vue-tsc": "3.3.14"
   }

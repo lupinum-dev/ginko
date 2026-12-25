@@ -34,3 +34,25 @@ config.global.components = {
 
 // Nuxt's `useRequestURL`: the platform's own host, which a test mounts on as the browser's (jsdom's localhost).
 vi.stubGlobal('useRequestURL', () => new URL(window.location.href))
+
+// happy-dom sends `selectionchange` in the middle of a selection change, also when the selection stays the same. A
+// browser sends it afterwards, as a task, and only for a real change. The editor (prosemirror-view 1.43 and later) reads
+// the selection in that event, so it replaced a selected picture with a text cursor. Remove when happy-dom does the same.
+if (typeof document !== 'undefined') {
+  const dispatch = document.dispatchEvent.bind(document)
+  const read = () => {
+    const selection = document.getSelection()
+    return [selection?.anchorNode, selection?.anchorOffset, selection?.focusNode, selection?.focusOffset]
+  }
+  let last = read()
+  document.dispatchEvent = (event) => {
+    if (event.type !== 'selectionchange') return dispatch(event)
+    setTimeout(() => {
+      const now = read()
+      if (now.every((value, index) => value === last[index])) return
+      last = now
+      dispatch(event)
+    })
+    return true
+  }
+}
