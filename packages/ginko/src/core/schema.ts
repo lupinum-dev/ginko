@@ -386,6 +386,8 @@ const SITE_KEYS = {
 export const RETIRED_GONE = 'retired is no longer part of the site file. Delete the field or brick there and name it under remove, or rename, in a file in migrations/. See "Change the model".'
 /** For a site file that still states `migrations`: each one is a file in migrations/ now. */
 export const MIGRATIONS_GONE = 'migrations is no longer part of the site file. Write each migration as a file in migrations/ beside ginko.config.ts, with defineMigration. See "Change the model".'
+/** The keys as `defineSite` takes them: `site`, `platform` and `roles` are written in `studio`, and three keys are not stored. */
+const WRITTEN_KEYS = [...Object.keys(SITE_KEYS).filter((key) => !['site', 'platform', 'roles'].includes(key)), 'entries', 'studio', 'texts']
 const GONE_KEYS: Record<string, string> = { retired: RETIRED_GONE, migrations: MIGRATIONS_GONE }
 
 /**
@@ -409,7 +411,7 @@ export function siteProblems(site: SiteInput, rules: StatusRules, given?: Schema
   const schema = given ?? serializeSchema(site)
   // A typo in a top-level key (`redirect`) would otherwise change nothing, silently.
   const problems = Object.keys(site).filter((key) => !Object.hasOwn(SITE_KEYS, key))
-    .map((key) => (Object.hasOwn(GONE_KEYS, key) ? mp('oldForm', GONE_KEYS[key]!) : mp('unknownKey', `Unknown key “${key}”. Known keys: ${Object.keys(SITE_KEYS).join(', ')}.`)))
+    .map((key) => (Object.hasOwn(GONE_KEYS, key) ? mp('oldForm', GONE_KEYS[key]!) : mp('unknownKey', `Unknown key “${key}”. Known keys: ${WRITTEN_KEYS.join(', ')}.`)))
   // The switch moved to each assistant key (D145): a site file that still sets it would expect a review nobody does.
   if ((site.agents as { review?: unknown } | undefined)?.review !== undefined) problems.push(mp('oldForm', AGENTS_REVIEW_GONE))
   if (site.country !== undefined && !/^[A-Z]{2}$/.test(String(site.country))) problems.push(mp('invalidValue', `country: invalid country “${String(site.country)}” (expected an ISO 3166-1 code such as “AT” or “DE”).`))
