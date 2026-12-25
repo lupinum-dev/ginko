@@ -1180,7 +1180,7 @@
     "saved": "Gespeichert.",
     "draftSaved": "Entwurf gespeichert.",
     "planWaitsAgain": "Gespeichert. Weil du den Entwurf geändert hast, wartet der Plan für {day} wieder auf ein Ja.",
-    "liveHint": "Auf der Website in etwa einer Minute.",
+    "liveHint": "Auf der Website in etwa einer Minute. Zeigt sie noch den alten Stand, lade sie einmal neu.",
     "liveFrom": "Auf der Website ab {date}.",
     "translation": {
       "hidden": "Auf {langs} erscheint die Seite erst, wenn alle nötigen Texte übersetzt sind.",

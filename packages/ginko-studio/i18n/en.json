@@ -1180,7 +1180,7 @@
     "saved": "Saved.",
     "draftSaved": "Draft saved.",
     "planWaitsAgain": "Saved. Because you changed the draft, the plan for {day} waits for a yes again.",
-    "liveHint": "On the website in about a minute.",
+    "liveHint": "On the website in about a minute. If it still shows the old version, reload it once.",
     "liveFrom": "On the website from {date}.",
     "translation": {
       "hidden": "In {langs}, the page appears only once all needed texts are translated.",
