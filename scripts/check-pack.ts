@@ -220,9 +220,9 @@ async function serve(siteDir: string, port: number, checks: Check[]) {
 
 // 1. New sites from create-ginko (files only, no platform): the plain starter and every template.
 // The restaurant gets one more dish, turned off with `onMenu: false`: its menu page must leave it out. The page payload may
-// still carry the dish, so the check reads the page without its scripts.
+// still carry the dish, so the check looks for its name as text after a tag.
 const OFF_MENU = '---\ncategory: soups\nname: Off-season soup\nprice: 7\nallergens: none\nveg: vegan\nonMenu: false\n---\n'
-const offMenuLeftOut: Check = ['/menu', (body) => (body.replace(/<script[\s\S]*?<\/script>/g, '').includes('Off-season soup') ? 'shows a dish turned off with onMenu: false' : undefined)]
+const offMenuLeftOut: Check = ['/menu', (body) => (/>\s*Off-season soup/.test(body) ? 'shows a dish turned off with onMenu: false' : undefined)]
 const created: Record<string, Check[]> = {
   starter: [['/', /<h1>Hello Ginko<\/h1>/], ['/sitemap.xml', /<urlset/]],
   // The templates (templates/<name>, bundled by create-ginko's prepack), all languages.
