@@ -1,5 +1,11 @@
 # create-ginko
 
+## 0.21.0
+
+### Patch Changes
+
+- [#198](https://github.com/lupinum-dev/ginko/pull/198) [`a89fe17`](https://github.com/lupinum-dev/ginko/commit/a89fe17595e40ad1923d1debce1b1fe1dacd5852) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change new sites to start with nuxt-og-image 7.4.1.
+
 ## 0.20.0
 
 ### Minor Changes
