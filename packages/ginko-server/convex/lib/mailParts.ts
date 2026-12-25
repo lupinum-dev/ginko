@@ -75,7 +75,7 @@ function partHtml(part: MailPart): { html: string; space: number } {
     return {
       html: paragraph(escape(part.label), 18, 24, LIGHT.ink, 'g-ink', 600)
         + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px"><tr>`
-        + `<td class="g-box" align="center" bgcolor="${LIGHT.box}" style="background-color:${LIGHT.box};border-radius:12px;padding:16px 8px 16px 18px;font-family:${FONT};font-size:36px;line-height:44px;font-weight:700;letter-spacing:10px;font-variant-numeric:tabular-nums;color:${LIGHT.ink};-webkit-user-select:all;user-select:all">`
+        + `<td class="g-box" align="center" bgcolor="${LIGHT.box}" style="background-color:${LIGHT.box};border-radius:12px;padding:16px 8px 16px 14px;font-family:${FONT};font-size:32px;line-height:40px;font-weight:700;letter-spacing:6px;font-variant-numeric:tabular-nums;color:${LIGHT.ink};-webkit-user-select:all;user-select:all">`
         + `<span class="g-ink" style="color:${LIGHT.ink}">${escape(part.code)}</span></td></tr></table>`,
       space: 16,
     }
