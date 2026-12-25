@@ -92,7 +92,7 @@
     "code": "Code",
     "submit": "Sign in",
     "submitting": "Signing in …",
-    "sixDigits": "The code has 6 digits.",
+    "codeLength": "The code has 8 digits.",
     "tooMany": "Too many attempts. Please wait a minute and try again.",
     "tooManyWrong": "Too many wrong entries. Please request a new code.",
     "wrongCode": "The code is wrong or has expired.",

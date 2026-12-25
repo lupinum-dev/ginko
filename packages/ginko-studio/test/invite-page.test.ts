@@ -121,7 +121,7 @@ test('without network the sign-in page says so at both steps', async () => {
   await login.get('form').trigger('submit')
   await flushPromises()
   expect(login.find('[role="alert"]').exists()).toBe(false)
-  await login.get('#code').setValue('123456')
+  await login.get('#code').setValue('12345678')
   await login.get('form').trigger('submit')
   await flushPromises()
   expect(login.get('[role="alert"]').text()).toBe('Keine Verbindung. Bitte versuche es noch einmal.')

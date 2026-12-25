@@ -92,7 +92,7 @@
     "code": "Código",
     "submit": "Iniciar sesión",
     "submitting": "Iniciando sesión…",
-    "sixDigits": "El código tiene 6 dígitos.",
+    "codeLength": "El código tiene 8 dígitos.",
     "tooMany": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
     "tooManyWrong": "Demasiados intentos erróneos. Pide un código nuevo.",
     "wrongCode": "El código es incorrecto o ha caducado.",

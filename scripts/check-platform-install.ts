@@ -166,7 +166,7 @@ await step('npm run dev loads the demo site', async () => {
 })
 
 // 4. The browser walk.
-const codeLine = new RegExp(`^Sign-in code for ${ADMIN.replaceAll('.', '\\.')}: (\\d{6})$`)
+const codeLine = new RegExp(`^Sign-in code for ${ADMIN.replaceAll('.', '\\.')}: (\\d{8})$`)
 const browser = await step('start Chromium', () => chromium.launch())
 const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 900 } })
 page.setDefaultTimeout(60_000)

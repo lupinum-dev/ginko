@@ -92,7 +92,7 @@
     "code": "Code",
     "submit": "Anmelden",
     "submitting": "Meldet an …",
-    "sixDigits": "Der Code hat 6 Ziffern.",
+    "codeLength": "Der Code hat 8 Ziffern.",
     "tooMany": "Zu viele Versuche. Bitte eine Minute warten und dann noch einmal.",
     "tooManyWrong": "Zu oft falsch eingegeben. Bitte einen neuen Code anfordern.",
     "wrongCode": "Der Code stimmt nicht oder ist abgelaufen.",

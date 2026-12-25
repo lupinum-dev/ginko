@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// SPEC 10, UI 6: email, then a 6-digit code. The answer to "send code" is the same for every
+// SPEC 10, UI 6: email, then an 8-digit code. The answer to "send code" is the same for every
 // address, so the page never tells whether someone has an account.
 import { api } from '#convex/api'
 import { Button } from '@studio/components/ui/button'
@@ -54,8 +54,8 @@ async function sendCode() {
 async function signIn() {
   error.value = ''
   const otp = code.value.replace(/\D/g, '')
-  if (otp.length !== 6) {
-    error.value = t('login.sixDigits')
+  if (otp.length !== 8) {
+    error.value = t('login.codeLength')
     return
   }
   busy.value = true
@@ -99,7 +99,7 @@ function otherEmail() {
     <form v-else class="grid gap-2.5" novalidate @submit.prevent="signIn">
       <p class="mb-2 text-muted-foreground"><I18nT k="login.sent" :params="{ email: cleanEmail }"><template #email="{ text }"><strong class="font-medium text-foreground">{{ text }}</strong></template></I18nT></p>
       <label for="code" class="text-sm font-medium">{{ t('login.code') }}</label>
-      <Input id="code" ref="codeInput" v-model="code" class="h-12 text-center text-2xl tracking-[0.3em] md:text-2xl" inputmode="numeric" autocomplete="one-time-code" maxlength="7" :aria-invalid="!!error" :aria-describedby="error ? 'login-error' : undefined" />
+      <Input id="code" ref="codeInput" v-model="code" class="h-12 text-center text-2xl tracking-[0.3em] md:text-2xl" inputmode="numeric" autocomplete="one-time-code" maxlength="9" :aria-invalid="!!error" :aria-describedby="error ? 'login-error' : undefined" />
       <p v-if="error" id="login-error" class="text-sm text-destructive" role="alert">{{ error }}</p>
       <Button class="mt-2 h-10 w-full" type="submit" :disabled="busy">{{ busy ? t('login.submitting') : t('login.submit') }}</Button>
       <div class="mt-1 flex flex-wrap justify-center gap-1">

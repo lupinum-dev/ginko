@@ -92,7 +92,7 @@
     "code": "Code",
     "submit": "Se connecter",
     "submitting": "Connexion…",
-    "sixDigits": "Le code comporte 6 chiffres.",
+    "codeLength": "Le code comporte 8 chiffres.",
     "tooMany": "Trop de tentatives. Patientez une minute et réessayez.",
     "tooManyWrong": "Trop de saisies erronées. Demandez un nouveau code.",
     "wrongCode": "Le code est incorrect ou a expiré.",
