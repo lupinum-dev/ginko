@@ -487,13 +487,14 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
             </div>
             <p v-if="inviteError" class="px-4 pt-3 font-semibold text-destructive" role="alert">{{ inviteError }}</p>
             <ul class="m-0 list-none divide-y p-0">
-              <li v-for="i in invites" :key="i.id" class="flex items-start gap-3 px-4 py-3">
+              <li v-for="i in invites" :key="i.id" class="flex items-start gap-3 px-4 py-3 max-sm:flex-wrap">
                 <span class="flex size-9 flex-none items-center justify-center rounded-full bg-muted text-muted-foreground" aria-hidden="true"><MailIcon class="size-4" /></span>
                 <div class="grid min-w-0 flex-1 gap-0.5">
                   <p class="font-medium [overflow-wrap:anywhere] min-[900px]:text-sm">{{ i.email }}</p>
                   <p class="text-[13px] text-muted-foreground">{{ roleName(i.role, i.roleKey) }}, {{ validUntil(i.expiresAt) }}</p>
                 </div>
-                <div class="flex flex-none flex-wrap justify-end gap-1">
+                <!-- Phones: under the address, which would otherwise break after every letter. -->
+                <div class="flex flex-none flex-wrap gap-1 max-sm:basis-full max-sm:pl-12 sm:justify-end">
                   <Button type="button" variant="outline" size="sm" :disabled="revokeInvite.pending.value" @click="revoke(i.id, i.email)">{{ t('site.team.revokeInvite') }}</Button>
                   <Button type="button" variant="ghost" size="sm" :disabled="createInvite.pending.value" @click="resend(i)">{{ t('site.team.resendInvite') }}</Button>
                 </div>

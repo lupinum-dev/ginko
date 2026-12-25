@@ -95,6 +95,7 @@
     "tooMany": "Too many attempts. Please wait a minute and try again.",
     "tooManyWrong": "Too many wrong entries. Please request a new code.",
     "wrongCode": "The code is wrong or has expired.",
+    "offline": "No connection. Please try again.",
     "newCode": "Send new code",
     "otherEmail": "Other email"
   },
