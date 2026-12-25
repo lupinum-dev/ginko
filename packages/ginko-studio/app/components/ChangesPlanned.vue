@@ -59,6 +59,8 @@ function sentence(r: Row): string {
   const many = (r.fields?.length ?? 0) > 1
   if (r.kind === 'online') return t('changes.planned.online', { title: r.title })
   if (r.kind === 'leaves') return t('changes.planned.leaves', { title: r.title })
+  // "Betriebsurlaub" tells more than the fields it sets ("Geschlossen").
+  if (r.name) return t(`changes.planned.${r.kind}Named`, { title: r.title, name: r.name })
   return t(`changes.planned.${r.kind}${many ? 'Many' : 'One'}`, { title: r.title, fields: fieldsOf(r) })
 }
 function meta(r: Row): string {
