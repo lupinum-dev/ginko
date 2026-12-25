@@ -4,7 +4,7 @@
 // reaches it; every function is refused on any deployment without GINKO_LOCAL, except the import steps, which a hosted
 // deployment also allows into one empty site that an operator opened with `importOpen` (see importAllowed).
 import type { Fields } from '@lupinum/ginko'
-import { carryPrints, changeIssues, dataOn, entryPeriod, isException, keptChanges, MAX_DATED, sizeDays, todayIn, type Change, defaultsFor, entryBytes, fitsBudget, isEntryName, namesOf, mapMarkdownTexts, remapEntryRefs, remapFileIds, rewriteEntryLinks, routeUrls, stableJson, urlClashes, validate, withoutUnknownRows, type Msg, type Schema } from '@lupinum/ginko/internal'
+import { carryPrints, changeIssues, dataOn, entryPeriod, isException, keptChanges, MAX_DATED, sizeDays, todayIn, type Change, defaultsFor, entryBytes, EXTENSIONS, fitsBudget, isEntryName, namesOf, mapMarkdownTexts, remapEntryRefs, remapFileIds, rewriteEntryLinks, routeUrls, stableJson, urlClashes, validate, withoutUnknownRows, type Msg, type Schema } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
 import type { Doc, Id, TableNames } from './_generated/dataModel'
 import { components, internal } from './_generated/api'
@@ -302,6 +302,8 @@ export const importExport = internalMutation({
     // Originals that go (or already went) through the upload pipeline: the CLI waits for these (importUploads).
     const originals: Id<'uploads'>[] = []
     for (const file of args.files) {
+      // Only the types an export writes.
+      if (!Object.hasOwn(EXTENSIONS, file.mime)) fail('INVALID', WRONG_TYPE.key, WRONG_TYPE.params)
       // A repeated batch names the same stored file: it is stored once.
       const have = await ctx.db.query('uploads').withIndex('by_storage', (q) => q.eq('storageId', file.storageId)).first()
       if (have) {
