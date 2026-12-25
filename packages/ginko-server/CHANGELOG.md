@@ -1,5 +1,24 @@
 # @lupinum/ginko-server
 
+## 0.20.0
+
+### Patch Changes
+
+- [#193](https://github.com/lupinum-dev/ginko/pull/193) [`7eac8ea`](https://github.com/lupinum-dev/ginko/commit/7eac8ea66a0c81b2c86467593013ee3c09f60101) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the import of an export: it now takes only the file types that an export writes (JPEG, PNG, WebP, AVIF and PDF). The command names another file before it changes anything.
+
+- [#193](https://github.com/lupinum-dev/ginko/pull/193) [`7eac8ea`](https://github.com/lupinum-dev/ginko/commit/7eac8ea66a0c81b2c86467593013ee3c09f60101) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the check of link fields: the import of an export and the save of a draft now refuse a value that is no address. The import names the entry before it changes anything.
+
+- [#186](https://github.com/lupinum-dev/ginko/pull/186) [`2497cfa`](https://github.com/lupinum-dev/ginko/commit/2497cfa7dacbbc79bae7b64d20a537830ac3d7cd) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change the answer of a platform to a website that is too old for it: it says which versions fit together, and the website's server log keeps that reason.
+
+- [#179](https://github.com/lupinum-dev/ginko/pull/179) [`b8425e9`](https://github.com/lupinum-dev/ginko/commit/b8425e9bf0d52da4b3a52eacd63a218a50c8a8d0) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Add two operator commands to take platform rights away from a former admin: `members:admins` lists the admins, `members:removeAdmin` removes one, and the next call of that person is refused. Before, an admin kept access to every site after the address left `GINKO_ADMIN_EMAILS`. The README lists what else to end, such as publishing keys.
+
+- [#192](https://github.com/lupinum-dev/ginko/pull/192) [`830b8e8`](https://github.com/lupinum-dev/ginko/commit/830b8e8b659176dab06f86a60f9e088c4b489071) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change six texts of the Studio that left a question open. A planned change is listed with its name, and a change for one day names one day. The signed-out page says that unsaved text comes back. A photo or file that is too large says what to do, the invitation form says what is missing, and "Why not on the website?" no longer speaks of a release.
+
+- [#179](https://github.com/lupinum-dev/ginko/pull/179) [`b8425e9`](https://github.com/lupinum-dev/ginko/commit/b8425e9bf0d52da4b3a52eacd63a218a50c8a8d0) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change how long a person stays signed in to the Studio: 30 days without use instead of 7. Each day of use starts the time again, and "Sign out on other devices" still ends the other sessions at once.
+- Updated dependencies [[`220f87c`](https://github.com/lupinum-dev/ginko/commit/220f87c24cd1bb47d037a1936e86b1ad4f351bb7), [`cff9600`](https://github.com/lupinum-dev/ginko/commit/cff9600e1bfa4d6c7e84f079037a926639bc0f73), [`fc18817`](https://github.com/lupinum-dev/ginko/commit/fc188170866260a09c91dc622cbb9effe5b72efa), [`220f87c`](https://github.com/lupinum-dev/ginko/commit/220f87c24cd1bb47d037a1936e86b1ad4f351bb7), [`e7917a3`](https://github.com/lupinum-dev/ginko/commit/e7917a3a4416400fc8ba278396aabee4ee99a784), [`7eac8ea`](https://github.com/lupinum-dev/ginko/commit/7eac8ea66a0c81b2c86467593013ee3c09f60101), [`cff9600`](https://github.com/lupinum-dev/ginko/commit/cff9600e1bfa4d6c7e84f079037a926639bc0f73), [`7eac8ea`](https://github.com/lupinum-dev/ginko/commit/7eac8ea66a0c81b2c86467593013ee3c09f60101), [`cff9600`](https://github.com/lupinum-dev/ginko/commit/cff9600e1bfa4d6c7e84f079037a926639bc0f73), [`2497cfa`](https://github.com/lupinum-dev/ginko/commit/2497cfa7dacbbc79bae7b64d20a537830ac3d7cd), [`482def9`](https://github.com/lupinum-dev/ginko/commit/482def914442cf6e5ff5e36fd4f73df09f6e20a8), [`220f87c`](https://github.com/lupinum-dev/ginko/commit/220f87c24cd1bb47d037a1936e86b1ad4f351bb7), [`583be33`](https://github.com/lupinum-dev/ginko/commit/583be3333f6518a411824e75a2b615d3c89d2055), [`220f87c`](https://github.com/lupinum-dev/ginko/commit/220f87c24cd1bb47d037a1936e86b1ad4f351bb7)]:
+  - @lupinum/ginko@0.20.0
+  - @lupinum/ginko-i18n@0.20.0
+
 ## 0.19.2
 
 ### Patch Changes

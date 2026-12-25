@@ -1,5 +1,55 @@
 # @lupinum/ginko
 
+## 0.20.0
+
+### Minor Changes
+
+- [#180](https://github.com/lupinum-dev/ginko/pull/180) [`cff9600`](https://github.com/lupinum-dev/ginko/commit/cff9600e1bfa4d6c7e84f079037a926639bc0f73) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Add a warning to `ginko check` when the Ginko packages of a site have different versions. It names each version and prints the one install command that fixes it.
+
+- [#189](https://github.com/lupinum-dev/ginko/pull/189) [`fc18817`](https://github.com/lupinum-dev/ginko/commit/fc188170866260a09c91dc622cbb9effe5b72efa) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change the Markdown parser to comark 0.11. A site that also uses `@lupinum/nuxt-pdf` needs a nuxt-pdf version for comark 0.11: update both together, because two comark versions in one site stop its build.
+  
+  - Pages look the same as before. A changed paragraph, list or table can be written in a slightly different form, for example `[Text](/page "Title")` for a link with a title. Unchanged blocks keep their text.
+  - Fix footnotes that stand side by side, such as `[^1][^2]`. Before, the first one stayed as plain text and its note was lost.
+  - Fix code blocks that show a footnote, such as `[^1]: Note`. Before, that line was missing on the page.
+  - Fix text after an opening `{` without a closing `}`. Before, it was missing on the page.
+  - Fix mermaid diagrams in a list, a quote or a component. Before, they were missing on the page.
+  - Fix component properties that are not valid YAML. The Studio and `ginko check` now name the line. Before, the Studio could not open the text.
+  - Remove YAML aliases (`*name`) from front matter and from the properties of a component. A small file could expand to a very large one. A site build stops with an error that names the line; the Studio shows a problem at the component. Write the value again in place of the alias. Data files (`.yml`) still read aliases.
+
+- [#180](https://github.com/lupinum-dev/ginko/pull/180) [`cff9600`](https://github.com/lupinum-dev/ginko/commit/cff9600e1bfa4d6c7e84f079037a926639bc0f73) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the security headers of a site: Ginko keeps your `Content-Security-Policy`, `Referrer-Policy` and `Permissions-Policy` from `routeRules`, and only sets `frame-ancestors` itself.
+  
+  Before, Ginko replaced the whole policy, so a policy that never counted counts now. Check that it allows the platform in `connect-src`, then look for blocked requests in the browser console. On Nuxt 5, a site's own `frame-ancestors` no longer decides who may show the preview. You can delete a server plugin that put your policy back.
+
+- [#180](https://github.com/lupinum-dev/ginko/pull/180) [`cff9600`](https://github.com/lupinum-dev/ginko/commit/cff9600e1bfa4d6c7e84f079037a926639bc0f73) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Add the `@nuxt/image` alias for photos from the platform: where IPX resizes images (dev, a Node server), Ginko tells it to load `/__ginko/file` from the platform and allows the host of the platform.
+  
+  You can delete your own alias. Keep the host of the platform's file storage in `image.domains`.
+
+- [#187](https://github.com/lupinum-dev/ginko/pull/187) [`583be33`](https://github.com/lupinum-dev/ginko/commit/583be3333f6518a411824e75a2b615d3c89d2055) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Add the restaurant bricks and rules of `@lupinum/ginko-preset-gastro` to `@lupinum/ginko/patterns`: `menu()`, `lunch()`, `restaurantJsonLd` and the option `for: 'restaurant'` of `hours()`, `notices()` and `events()`, which gives the same stored model as the old package. The hours rules now say once in the server's log when they get neither `calendar` nor `country` and so count no public holidays.
+
+### Patch Changes
+
+- [#190](https://github.com/lupinum-dev/ginko/pull/190) [`220f87c`](https://github.com/lupinum-dev/ginko/commit/220f87c24cd1bb47d037a1936e86b1ad4f351bb7) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the line of `ginko check` for a broken link: it names the file and the field, such as `content/news/1.opening.md (body)`. Before, it named the entry.
+
+- [#190](https://github.com/lupinum-dev/ginko/pull/190) [`220f87c`](https://github.com/lupinum-dev/ginko/commit/220f87c24cd1bb47d037a1936e86b1ad4f351bb7) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix content files that went missing without a clear message:
+  
+  - `ginko check` and the build warn about a file or folder in `content/` that no brick reads, for example after a brick got a new name.
+  - Front matter without its closing `---` is reported as that. Before, the message said that a field is missing.
+  - A file that starts with a byte order mark, as some Windows editors save it, is read like any other. Before, its front matter was not seen.
+
+- [#193](https://github.com/lupinum-dev/ginko/pull/193) [`7eac8ea`](https://github.com/lupinum-dev/ginko/commit/7eac8ea66a0c81b2c86467593013ee3c09f60101) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the import of an export: it now takes only the file types that an export writes (JPEG, PNG, WebP, AVIF and PDF). The command names another file before it changes anything.
+
+- [#193](https://github.com/lupinum-dev/ginko/pull/193) [`7eac8ea`](https://github.com/lupinum-dev/ginko/commit/7eac8ea66a0c81b2c86467593013ee3c09f60101) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the check of link fields: the import of an export and the save of a draft now refuse a value that is no address. The import names the entry before it changes anything.
+
+- [#186](https://github.com/lupinum-dev/ginko/pull/186) [`2497cfa`](https://github.com/lupinum-dev/ginko/commit/2497cfa7dacbbc79bae7b64d20a537830ac3d7cd) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change the answer of a platform to a website that is too old for it: it says which versions fit together, and the website's server log keeps that reason.
+
+- [#183](https://github.com/lupinum-dev/ginko/pull/183) [`482def9`](https://github.com/lupinum-dev/ginko/commit/482def914442cf6e5ff5e36fd4f73df09f6e20a8) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change how a page reads its content: all readers of a page (`useGinko`, facts, navigation) now share one pass over the content instead of one each. The server renders pages with many readers and much content with less work: 17.9 ms became 7.9 ms on a contact page with 17 readers.
+
+- [#190](https://github.com/lupinum-dev/ginko/pull/190) [`220f87c`](https://github.com/lupinum-dev/ginko/commit/220f87c24cd1bb47d037a1936e86b1ad4f351bb7) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the examples in the README of `@lupinum/ginko` and `@lupinum/ginko-content`: their collections now have the required `listing`, so the site starts. Before, the first start stopped with an error.
+
+- [#190](https://github.com/lupinum-dev/ginko/pull/190) [`220f87c`](https://github.com/lupinum-dev/ginko/commit/220f87c24cd1bb47d037a1936e86b1ad4f351bb7) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the message for an unknown key in `ginko.config.ts`: it lists the keys that the file takes, with `entries` and `studio`. Before, it named `site` and `platform`, which the file no longer takes.
+- Updated dependencies [[`e7917a3`](https://github.com/lupinum-dev/ginko/commit/e7917a3a4416400fc8ba278396aabee4ee99a784)]:
+  - @lupinum/ginko-i18n@0.20.0
+
 ## 0.19.2
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # create-ginko
 
+## 0.20.0
+
+### Minor Changes
+
+- [#187](https://github.com/lupinum-dev/ginko/pull/187) [`583be33`](https://github.com/lupinum-dev/ginko/commit/583be3333f6518a411824e75a2b615d3c89d2055) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Remove the deprecated option `--preset` and its starters. The command stops and names the template to use: `--template restaurant` for `gastro`, `--template docs` for `docs`.
+
+### Patch Changes
+
+- [#190](https://github.com/lupinum-dev/ginko/pull/190) [`220f87c`](https://github.com/lupinum-dev/ginko/commit/220f87c24cd1bb47d037a1936e86b1ad4f351bb7) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the README of the templates: a brick moves to the Studio when you name it in `studio.bricks`, and the blog gets free pages with `npx ginko add pages`. Before, both named keys that `ginko.config.ts` no longer has.
+
+- [#195](https://github.com/lupinum-dev/ginko/pull/195) [`2f5b52c`](https://github.com/lupinum-dev/ginko/commit/2f5b52cbe123429374f1c8a88ecefc547b9430f7) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix sample texts in English on German and Italian pages: the lunch dishes of the restaurant template, and the names of the planned closures in the restaurant and local-business templates.
+
 ## 0.19.2
 
 ### Patch Changes
