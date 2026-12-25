@@ -4,11 +4,11 @@ import type { HoursContext, HoursData, HoursItem } from '../utils/site'
 
 /** Awaited. */
 export async function useHours() {
+  // `country` of ginko.config.ts: its public holidays count, as in the Studio. Read before the first await: Nuxt loses the request after it.
+  const country = useRuntimeConfig().public.ginko.country
   const hours = await useGinko('hours')
   const data = computed(() => hours.value.data as unknown as HoursData & { holidayNoticeDays: number })
   const item = computed<HoursItem>(() => ({ data: data.value, upcoming: hours.value.upcoming, holding: hours.value.holding }))
-  // `country` of ginko.config.ts: its public holidays count, as in the Studio.
-  const country = useRuntimeConfig().public.ginko.country
   const ctx = computed<HoursContext>(() => ({ hours: item.value, country }))
   return { hours, data, item, ctx }
 }
