@@ -19,6 +19,16 @@ test('"edit this page" opens the file in the GitHub repository', async ({ page }
   await expect(page.locator('.docs-page-foot a').first()).toHaveAttribute('href', /^https:\/\/github\.com\/lupinum-dev\/ginko\//)
 })
 
+test('the side navigation shows the entry of the current page, also far down the list', async ({ page }) => {
+  test.skip(test.info().project.name === 'mobile', 'phones open the navigation as a menu')
+  await page.goto(`${origin}/docs/upgrade`)
+  const current = page.locator('.docs-sidebar [aria-current="page"]')
+  await expect(current).toHaveText('Upgrade Ginko')
+  await expect(current).toBeInViewport()
+  // Only the navigation moved: the page still starts at its title.
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
 test('search finds a page by a word in its headings and opens it', async ({ page }) => {
   await page.goto(`${origin}/docs/getting-started`)
   await page.getByRole('button', { name: /Search/ }).click()
