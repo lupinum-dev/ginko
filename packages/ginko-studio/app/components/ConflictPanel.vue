@@ -10,7 +10,7 @@ import { keyedRowDiffs, mergeKeyedRows, mergeRows, rowDiffs, rowKeysOf, type Sit
 import { GitCompareArrowsIcon } from '@lucide/vue'
 import { Alert, AlertDescription, AlertTitle } from '@studio/components/ui/alert'
 import { Button } from '@studio/components/ui/button'
-import { computed, inject, ref, type Ref } from 'vue'
+import { computed, inject, onMounted, ref, type Ref } from 'vue'
 import { displayValue, rowLabel, rowTitle, type Data } from '../utils/content'
 import { shownLabel, useStudioSite } from '../utils/labels'
 import { isYou, whoText, type Who } from '../utils/who'
@@ -33,6 +33,13 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ keepMine: []; takeTheirs: []; keepBoth: [] }>()
 const { t, format } = useI18n()
+// The panel stands above the form, and the save that opened it is often pressed far below, on a phone in the sticky bar:
+// without this the person sees only that nothing was saved.
+const panel = ref<HTMLElement | null>(null)
+onMounted(() => {
+  panel.value?.scrollIntoView({ block: 'nearest' })
+  panel.value?.focus({ preventScroll: true })
+})
 const { currency } = useStudioSite()
 // The site's week (layouts/site.vue): rows of days are named in its order. Before the schema loads, in stored order.
 const siteWeek = inject<Ref<SiteWeek | undefined>>('ginko:week', ref(undefined))
@@ -115,6 +122,7 @@ const items = computed(() => props.conflict.fields.map((key) => {
 </script>
 
 <template>
+  <div ref="panel" tabindex="-1" class="scroll-my-20 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/80">
   <Alert class="gap-y-2 rounded-lg border-0 bg-warning/10 p-4 [&>svg]:text-warning">
     <GitCompareArrowsIcon aria-hidden="true" />
     <AlertTitle class="line-clamp-none"><strong class="font-semibold">{{ heading }}</strong></AlertTitle>
@@ -137,4 +145,5 @@ const items = computed(() => props.conflict.fields.map((key) => {
       </div>
     </AlertDescription>
   </Alert>
+  </div>
 </template>

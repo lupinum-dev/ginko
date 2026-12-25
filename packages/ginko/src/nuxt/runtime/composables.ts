@@ -1,7 +1,7 @@
 /// <reference path="./schema.d.ts" />
 // What a site page uses (SPEC 8 "Composables"). Everything reads one state, `ginko:bundle`,
 // which the plugin fills per locale (or the preview fills by message), so nothing here fetches.
-import { computed, createError, toRef, toValue, useI18n, useHead, useRoute, useRuntimeConfig, useState, type ComputedRef, type MaybeRefOrGetter, type Ref } from '#imports'
+import { computed, createError, toRaw, toRef, toValue, useI18n, useHead, useRoute, useRuntimeConfig, useState, type ComputedRef, type MaybeRefOrGetter, type Ref } from '#imports'
 import schema from '#ginko/schema'
 import { defineOgImage, ogTemplate } from '#ginko/og'
 import { useSchemaOrg } from '#ginko/schema-org'
@@ -93,17 +93,6 @@ export function useGinkoFeedPath(): (brick: GinkoFeedKey, locale?: GinkoLocale) 
   return (brick, locale = current.value) => feeds[brick]?.[locale] ?? feeds[brick]?.[mainLocale]
 }
 
-function useGinkoBundle(): ComputedRef<Bundle> {
-  const bundles = useState<Partial<Record<Locale, Bundle>>>(BUNDLE_STATE, () => ({}))
-  const locale = useGinkoLocale()
-  return computed(() => {
-    const bundle = bundles.value[locale.value]
-    // The plugin loads the bundle before any page renders; a missing one is a platform failure.
-    if (!bundle) throw createError({ statusCode: 503, statusMessage: 'Content unavailable', fatal: true })
-    return applyDefaults(bundle, schema)
-  })
-}
-
 /** Set on the server; the client plugin (today.client.ts) moves it on when midnight passes in the site's zone. */
 export const TODAY_STATE = 'ginko:today'
 
@@ -190,9 +179,27 @@ function ginkoValue<K extends BrickKey>(brick: K): ComputedRef<GinkoValue<K>> {
  * that does not exist. The server routes apply the same rule (`loadServerBundles`).
  */
 function useVisibleBundle(): ComputedRef<Bundle> {
-  const bundle = useGinkoBundle()
+  const bundles = useState<Partial<Record<Locale, Bundle>>>(BUNDLE_STATE, () => ({}))
+  const locale = useGinkoLocale()
   const today = useGinkoToday()
-  return computed(() => shownBundle(bundle.value, schema, today.value))
+  return computed(() => {
+    const bundle = bundles.value[locale.value]
+    // The plugin loads the bundle before any page renders; a missing one is a platform failure.
+    if (!bundle) throw createError({ statusCode: 503, statusMessage: 'Content unavailable', fatal: true })
+    return visibleOn(toRaw(bundle), today.value)
+  })
+}
+
+const visible = new WeakMap<Bundle, { today: string; bundle: Bundle }>()
+
+/**
+ * The visible form of a bundle on one day, made once for all readers of a page: it goes over the whole content, and a
+ * page has many readers. The bundle in the state is replaced, never changed in place, so the object itself is the key.
+ */
+function visibleOn(bundle: Bundle, today: string): Bundle {
+  let made = visible.get(bundle)
+  if (made?.today !== today) visible.set(bundle, (made = { today, bundle: shownBundle(applyDefaults(bundle, schema), schema, today) }))
+  return made.bundle
 }
 
 /** The visible bundle and the page pass over it (`pageEntry`): references, `lang` with the main language's tag, `url`. */

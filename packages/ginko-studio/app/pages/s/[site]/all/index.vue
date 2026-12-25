@@ -90,7 +90,7 @@ const grid = 'grid grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_mi
                 <template v-if="byBrick.get(key)">
                   <span class="min-w-0 text-muted-foreground tabular-nums">
                     {{ brick.kind === 'single' ? t('site.all.single') : t('site.all.entries', { count: byBrick.get(key)!.count }) }}
-                    <span v-if="extras(byBrick.get(key)!)" class="text-[13px] text-muted-foreground/75"> · {{ extras(byBrick.get(key)!) }}</span>
+                    <span v-if="extras(byBrick.get(key)!)" class="text-[13px] text-muted-foreground"> · {{ extras(byBrick.get(key)!) }}</span>
                   </span>
                   <span class="text-muted-foreground tabular-nums">
                     <template v-if="byBrick.get(key)!.changedAt"><span class="sr-only">{{ t('site.all.colChanged') }}: </span>{{ changedText(byBrick.get(key)!.changedAt!, timeZone, { t, format }) }}</template>

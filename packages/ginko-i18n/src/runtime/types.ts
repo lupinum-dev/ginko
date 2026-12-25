@@ -24,13 +24,14 @@ type FullKey<NS extends string, K extends string> = NS extends '' ? K : `${NS}.$
  * Arguments after the key. A key without parameters takes an optional `Params` object; a key with
  * parameters takes its own names with their types (`number` for plural and number arguments). Global
  * parameters (`options.params`) are never required.
+ *
+ * `infer F` and `infer P` keep one key's lookup unresolved. Without them TypeScript works the parameters out for all
+ * keys at once: with the Studio's 1,650 keys that took minutes and gigabytes (test/types.test.ts).
  */
-export type ParamsFor<NS extends string, K extends string> = Known extends true
-  ? FullKey<NS, K> extends keyof GinkoI18nMessages
-    ? keyof GinkoI18nMessages[FullKey<NS, K>] extends never
-      ? [params?: Params, options?: TranslateOptions]
-      : [params: GinkoI18nMessages[FullKey<NS, K>] & Params, options?: TranslateOptions]
-    : [params?: Params, options?: TranslateOptions]
+export type ParamsFor<NS extends string, K extends string> = FullKey<NS, K> extends infer F extends keyof GinkoI18nMessages
+  ? GinkoI18nMessages[F] extends infer P
+    ? keyof P extends never ? [params?: Params, options?: TranslateOptions] : [params: P & Params, options?: TranslateOptions]
+    : never
   : [params?: Params, options?: TranslateOptions]
 /** A full message key (`<I18nT k>` takes full keys only: a namespace prop could not be checked together with `k`). */
 export type TKey = AllKeys

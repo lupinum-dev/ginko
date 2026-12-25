@@ -142,6 +142,6 @@ describe('siteHeaders', () => {
     [{ preview: true, platformOrigin: 'https://app.example', noindex: false }, { 'content-security-policy': 'frame-ancestors https://app.example', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'permissions-policy': 'camera=(), geolocation=(), microphone=()' }],
     [{ preview: true, platformOrigin: '', noindex: true }, { 'content-security-policy': "frame-ancestors 'self'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'permissions-policy': 'camera=(), geolocation=(), microphone=()', 'x-robots-tag': 'noindex' }],
   ])('%j', (input, expected) => {
-    expect(siteHeaders(input)).toEqual(expected)
+    expect(siteHeaders(input, new Headers())).toEqual(expected)
   })
 })

@@ -221,23 +221,17 @@ async function serve(siteDir: string, port: number, checks: Check[]) {
   return failures
 }
 
-// 1. New sites from create-ginko (files only, no platform): the plain starter and every preset it offers.
-// Every preset folder (`<preset>` or `<preset>-<lang>`) becomes a site, so a new preset cannot skip the gate.
-// The gastro starters get one more dish, turned off with `onMenu: false`: their menu page must leave it out (dishOn).
-// The page payload still carries every dish, so the check reads the rendered names (`<strong>`).
-const OFF_MENU = '---\ncategory: soups\nname: Off-season soup\nprice: 7\nveg: vegan\nonMenu: false\n---\n'
-const offMenuLeftOut: Check = ['/', (body) => (!body.includes('</strong>') ? 'renders no dish'
-  : body.includes('<strong>Off-season soup</strong>') ? 'shows a dish turned off with onMenu: false' : undefined)]
+// 1. New sites from create-ginko (files only, no platform): the plain starter and every template.
+// The restaurant gets one more dish, turned off with `onMenu: false`: its menu page must leave it out. The page payload may
+// still carry the dish, so the check looks for its name as text after a tag.
+const OFF_MENU = '---\ncategory: soups\nname: Off-season soup\nprice: 7\nallergens: none\nveg: vegan\nonMenu: false\n---\n'
+const offMenuLeftOut: Check = ['/menu', (body) => (/>\s*Off-season soup/.test(body) ? 'shows a dish turned off with onMenu: false' : undefined)]
 const created: Record<string, Check[]> = {
   starter: [['/', /<h1>Hello Ginko<\/h1>/], ['/sitemap.xml', /<urlset/]],
-  gastro: [['/', /<h1>Opening hours<\/h1>[\s\S]*Tomato soup/], offMenuLeftOut],
-  'gastro-de': [['/', /<h1>Öffnungszeiten<\/h1>[\s\S]*Tomatensuppe/], offMenuLeftOut],
-  docs: [['/docs/getting-started', /class="docs-sidebar/]],
-  'docs-de': [['/docs/einstieg', /lang="de"[\s\S]*class="docs-sidebar[\s\S]*Seiten schreiben/]],
   // The templates (templates/<name>, bundled by create-ginko's prepack), all languages.
   // The site feature's server plugin preloads the Latin web font file.
   'template-starter': [['/', /<h1[^>]*>Translations that read like the original<\/h1>/], ['/', /<link rel="preload" as="font" type="font\/woff2"/], ['/about', /<h1[^>]*>About<\/h1>/], ['/sitemap.xml', /<urlset/]],
-  'template-restaurant': [['/', /<h1[^>]*>\s*Viennese cooking in a family Gasthaus/], ['/menu', /Liptauer with dark bread/], ['/de/speisekarte', /<html[^>]*lang="de/], ['/sitemap.xml', /<urlset/]],
+  'template-restaurant': [['/', /<h1[^>]*>\s*Viennese cooking in a family Gasthaus/], ['/menu', /Liptauer with dark bread/], offMenuLeftOut, ['/de/speisekarte', /<html[^>]*lang="de/], ['/sitemap.xml', /<urlset/]],
   'template-portfolio': [['/', /<h1[^>]*>\s*Interiors and objects, designed in Hamburg/], ['/work/holm-chair', /A dining chair in solid oak/], ['/de/projekte', /<html[^>]*lang="de/], ['/sitemap.xml', /<urlset/]],
   'template-company': [['/', /<h1[^>]*>\s*Pumps and pumping stations/], ['/products', /HK centrifugal pumps/], ['/de/karriere', /<html[^>]*lang="de/], ['/sitemap.xml', /<urlset/]],
   'template-local-business': [['/', /<h1[^>]*>\s*Hofer Physio/], ['/treatments', /Manual lymphatic drainage/], ['/de/kontakt', /<html[^>]*lang="de/], ['/sitemap.xml', /<urlset/]],
@@ -247,18 +241,13 @@ const created: Record<string, Check[]> = {
   'template-events': [['/', /<h1[^>]*>\s*Open Data Days/], ['/programme', /Finding stories in public budgets/], ['/de/vortragende', /<html[^>]*lang="de/], ['/sitemap.xml', /<urlset/]],
   'template-saas': [['/', /<h1[^>]*>\s*Shift planning for care homes/], ['/pricing', /Standard[\s\S]*€219/], ['/de/neuerungen', /<html[^>]*lang="de/], ['/fr/tarifs', /<html[^>]*lang="fr/], ['/changelog/rss.xml', /<rss/], ['/sitemap.xml', /<urlset/]],
 }
-for (const name of ['starter', ...readdirSync(join(root, 'packages/create-ginko/presets'))]) {
-  if (!created[name]) failures.push(`check:pack has no URL check for the create-ginko preset folder ${name}`)
-  const [preset, lang] = name.split('-')
-  const args = name === 'starter' ? '' : `--preset ${preset}${lang ? ` --locales ${lang}` : ''}`
-  run(`node ${join(root, 'packages/create-ginko/index.mjs')} ${name} ${args}`, work)
-  if (preset === 'gastro') writeFileSync(join(work, name, 'content/menu/5.off-season.md'), OFF_MENU)
-  useTarballs(join(work, name))
-}
+run(`node ${join(root, 'packages/create-ginko/index.mjs')} starter`, work)
+useTarballs(join(work, 'starter'))
 // Every bundled template (pnpm pack ran create-ginko's build above) becomes a site, so a new template cannot skip the gate.
 for (const name of readdirSync(join(root, 'packages/create-ginko/templates')).filter((entry) => !entry.endsWith('.json'))) {
   if (!created[`template-${name}`]) failures.push(`check:pack has no URL check for the create-ginko template ${name}`)
   run(`node ${join(root, 'packages/create-ginko/index.mjs')} template-${name} --template ${name}`, work)
+  if (name === 'restaurant') writeFileSync(join(work, `template-${name}`, 'content/menu/99.off-season-soup.md'), OFF_MENU)
   useTarballs(join(work, `template-${name}`))
 }
 // 2. The docs site on the docs layer.
@@ -336,5 +325,5 @@ const results = await pool(4, [
   ], { ginkoCheck: false }),
 ])
 failures.push(...results.flat())
-console.log(failures.length ? `FAIL check:pack${nuxt5 ? ` (${nuxt5})` : ''}\n${failures.join('\n')}${process.env.GINKO_KEEP_WORK ? '' : '\nGINKO_KEEP_WORK=1 keeps the sites for a look.'}` : `OK check:pack${nuxt5 ? ` (${nuxt5})` : ''}: the create-ginko starters (plain, gastro, gastro --locales de, docs, docs --locales de), its templates (${Object.keys(created).filter((n) => n.startsWith('template-')).join(', ')}) and sites/docs (also with @nuxtjs/seo) build, serve, render share cards and type-check from the tarballs`)
+console.log(failures.length ? `FAIL check:pack${nuxt5 ? ` (${nuxt5})` : ''}\n${failures.join('\n')}${process.env.GINKO_KEEP_WORK ? '' : '\nGINKO_KEEP_WORK=1 keeps the sites for a look.'}` : `OK check:pack${nuxt5 ? ` (${nuxt5})` : ''}: the plain create-ginko starter, its templates (${Object.keys(created).filter((n) => n.startsWith('template-')).join(', ')}) and sites/docs (also with @nuxtjs/seo) build, serve, render share cards and type-check from the tarballs`)
 process.exit(failures.length ? 1 : 0)

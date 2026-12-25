@@ -4,8 +4,7 @@
 // --platform: a platform project from platform/ instead (the Studio and its backend, run by `ginko-platform`), no site.
 // --template: a complete site from templates/<name> (bundled by build.mjs from the repository's templates/). Its
 // languages are pruned to --locales (template-files.mjs), its sample dates move to this week, and its site id is set.
-// Without --template: the plain starter in template/ (German: template-de/ over it). --preset (deprecated) copies a
-// small folder from presets/ over the plain starter and adds the preset's packages; `<preset>-de` is its German one.
+// Without --template: the plain starter in template/ (German: template-de/ over it).
 import { randomBytes } from 'node:crypto'
 import { cpSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
@@ -13,12 +12,8 @@ import { agentsText } from './agents.mjs'
 import { supportsNode } from './node-version.mjs'
 import { pruneLocales, shiftDates, weeksShift } from './template-files.mjs'
 
-// preset name -> the packages it adds (its own package, then the Ginko peers of that package that the base template
-// lacks; test/create-ginko.test.ts checks this against the packages' metadata), and what the next steps say about it
-const presets = {
-  gastro: { packages: ['@lupinum/ginko-preset-gastro'], note: 'Hours and menu read from files. The preset\'s other bricks (notices, lunch, events, gallery) and the owner\'s quick tasks need the Ginko platform.' },
-  docs: { packages: ['@lupinum/ginko-docs'], note: 'Pages are Markdown files in content/docs. No platform needed.' },
-}
+/** The values of the removed option --preset, and the template that replaces each. */
+const presets = { gastro: 'restaurant', docs: 'docs' }
 const langs = { en: 'English', de: 'German' }
 // The templates bundled into this package (build.mjs); none in a repository checkout before `pnpm build`.
 const templatesDir = new URL('./templates/', import.meta.url)
@@ -36,7 +31,6 @@ Creates a Nuxt site with Ginko that reads its content from Markdown files.
                       (default: all of the template's; without --template: en or de)
   --platform          create a platform project instead of a site: the Studio and its backend,
                       to run on your computer (no other option)
-  --preset <name>     deprecated: the older starters gastro (restaurant) and docs (documentation)
   --locale <code>     deprecated: use --locales
   -h, --help          show this help
 
@@ -49,7 +43,7 @@ function fail(message) {
 }
 
 const args = process.argv.slice(2)
-const options = { '--template': undefined, '--locales': undefined, '--preset': undefined, '--locale': undefined }
+const options = { '--template': undefined, '--locales': undefined, '--locale': undefined }
 let platform = false
 let target
 for (let i = 0; i < args.length; i++) {
@@ -59,6 +53,10 @@ for (let i = 0; i < args.length; i++) {
   if (arg === '-h' || arg === '--help') { console.log(usage); process.exit(0) }
   if (arg === '--platform') { platform = true; continue }
   const [name, inline] = arg.startsWith('--') && arg.includes('=') ? [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)] : [arg, undefined]
+  if (name === '--preset') {
+    const value = inline ?? args[i + 1]
+    fail(`--preset is gone. Use a template instead:\n  ${command} ${target ?? '<folder>'} -- --template ${Object.hasOwn(presets, value) ? presets[value] : '<name>'}`)
+  }
   if (Object.hasOwn(options, name)) {
     const value = inline ?? args[++i]
     if (!value || value.startsWith('-')) fail(`${name} needs a value.`)
@@ -68,17 +66,15 @@ for (let i = 0; i < args.length; i++) {
   else if (target === undefined) target = arg
   // npm drops an option written without `--` and passes only its value, so a second name is almost always that.
   else if (templates.includes(arg)) fail(`Unexpected argument "${arg}". npm drops --template when it comes before --. Write:\n  ${command} ${target} -- --template ${arg}`)
-  else if (Object.hasOwn(presets, arg)) fail(`Unexpected argument "${arg}". npm drops --preset when it comes before --. Write:\n  ${command} ${target} -- --preset ${arg}`)
+  else if (Object.hasOwn(presets, arg)) fail(`Unexpected argument "${arg}". --preset is gone. Use a template instead:\n  ${command} ${target} -- --template ${presets[arg]}`)
   else if (Object.hasOwn(langs, arg)) fail(`Unexpected argument "${arg}". npm drops --locales when it comes before --. Write:\n  ${command} ${target} -- --locales ${arg}`)
   else fail(`Unexpected argument "${arg}". Give one folder name.`)
 }
-const { '--template': template, '--preset': preset } = options
-if (platform && Object.values(options).some((value) => value !== undefined)) fail('--platform creates a platform project, not a site, so it takes no --template, --preset or --locales.')
-// The old flags still work for one minor release; each says what replaces it.
-if (preset !== undefined) console.warn(`Note: --preset is deprecated and will be removed; use --template <name> (${templates.join(', ')}).`)
+const { '--template': template } = options
+if (platform && Object.values(options).some((value) => value !== undefined)) fail('--platform creates a platform project, not a site, so it takes no --template or --locales.')
+// The old flag still works and says what replaces it.
 if (options['--locale'] !== undefined) console.warn('Note: --locale is deprecated and will be removed; use --locales.')
 if (options['--locale'] !== undefined && options['--locales'] !== undefined) fail('Use --locales, not both --locales and --locale.')
-if (template !== undefined && preset !== undefined) fail('Use --template or --preset, not both.')
 const locales = (options['--locales'] ?? options['--locale'])?.split(',').map((code) => code.trim()).filter((code, i, all) => code && all.indexOf(code) === i)
 if (locales?.length === 0) fail('--locales needs at least one language code.')
 if (template !== undefined && !templates.includes(template)) {
@@ -89,17 +85,10 @@ if (manifest) {
   const unknown = (locales ?? []).filter((code) => !manifest.locales.includes(code))
   if (unknown.length) fail(`Unknown locale ${unknown.map((code) => `"${code}"`).join(', ')}. The ${template} template has: ${manifest.locales.join(', ')}.`)
 }
-if (preset !== undefined && !Object.hasOwn(presets, preset)) {
-  fail(`Unknown preset "${preset}". Choose one of: ${Object.keys(presets).join(', ')}.`)
-}
-// The plain starter and the presets have one language each.
+// The plain starter has one language.
 const lang = template ? undefined : locales?.[0] ?? 'en'
-if (!template && locales && locales.length > 1) fail(`The ${preset ? `${preset} preset` : 'plain starter'} has one language. Choose one of: ${Object.keys(langs).join(', ')}, or use a --template.`)
+if (!template && locales && locales.length > 1) fail(`The plain starter has one language. Choose one of: ${Object.keys(langs).join(', ')}, or use a --template.`)
 if (lang !== undefined && !Object.hasOwn(langs, lang)) fail(`Unknown language "${lang}". Choose one of: ${Object.keys(langs).join(', ')}.`)
-const presetDir = preset && (lang === 'en' ? preset : `${preset}-${lang}`)
-if (presetDir && !existsSync(new URL(`./presets/${presetDir}`, import.meta.url))) {
-  fail(`The ${preset} preset has no ${langs[lang]} version yet. Leave out --locales ${lang}.`)
-}
 if (!target) fail('Give the name of the folder to create.')
 const dir = resolve(target)
 if (existsSync(dir) && readdirSync(dir).length) {
@@ -178,23 +167,10 @@ else {
   cpSync(new URL('./template', import.meta.url), dir, { recursive: true })
   // npm drops .gitignore from published packages, so the template carries it as `gitignore`.
   renameSync(join(dir, 'gitignore'), join(dir, '.gitignore'))
-  if (presetDir) {
-    // The base page and sample text give way to the preset's own.
-    rmSync(join(dir, 'content/start.md'))
-    rmSync(join(dir, 'app/pages/index.vue'))
-    cpSync(new URL(`./presets/${presetDir}`, import.meta.url), dir, { recursive: true })
-  }
-  else if (lang !== 'en') cpSync(new URL(`./template-${lang}`, import.meta.url), dir, { recursive: true })
+  if (lang !== 'en') cpSync(new URL(`./template-${lang}`, import.meta.url), dir, { recursive: true })
   for (const file of ['package.json', 'ginko.config.ts']) {
     const path = join(dir, file)
     writeFileSync(path, readFileSync(path, 'utf8').replaceAll('{{SITE}}', site).replaceAll('{{VERSION}}', own.version))
-  }
-  if (preset) {
-    const path = join(dir, 'package.json')
-    const pkg = JSON.parse(readFileSync(path, 'utf8'))
-    for (const name of presets[preset].packages) pkg.dependencies[name] = `^${own.version}`
-    pkg.dependencies = Object.fromEntries(Object.entries(pkg.dependencies).sort(([a], [b]) => a.localeCompare(b)))
-    writeJson(path, pkg)
   }
 }
 
@@ -208,11 +184,10 @@ writeFileSync(join(dir, 'AGENTS.md'), agentsText({
 // The share cards (nuxt-og-image) sign their URLs with this secret; `nuxt dev` and `nuxt preview` read .env.
 writeFileSync(join(dir, '.env'), `# Signs the share card URLs. Set the same variable where the site runs.\nNUXT_APP_SECRET=${randomBytes(32).toString('hex')}\n`)
 
-const from = template ? `the ${template} template` : preset ? `the ${preset} preset` : 'the plain starter'
+const from = template ? `the ${template} template` : 'the plain starter'
 console.log(`Created ${target} from ${from} in ${chosen.map(languageName).join(' and ').replace(/ and (?=.* and )/g, ', ')}.`)
 if (site !== basename(dir)) console.log(`The site id is "${site}": the folder name in lower case, with other characters replaced by "-", at most 40 characters. Change \`studio.id\` in ginko.config.ts to use another one.`)
 if (moved) console.log(`The sample dates in ${moved} content file${moved === 1 ? '' : 's'} moved to this week.`)
-if (preset) console.log(presets[preset].note)
 // npm keeps options for itself unless they come after --; pnpm, yarn and bun pass them on.
 // The example names the starter, the neutral start, also when other templates sort before it.
 const sample = templates.includes('starter') ? 'starter' : templates[0] ?? 'starter'

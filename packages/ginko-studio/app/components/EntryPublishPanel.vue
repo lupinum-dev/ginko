@@ -32,7 +32,7 @@ const aheadNote = computed(() => (props.ahead && when.value === 'now' ? t('entry
 
 <template>
   <!-- The one green panel of the editor: the leaf corner and the tint say "this goes to the website". -->
-  <div class="grid basis-full gap-3.5 rounded-2xl rounded-bl-[4px] border border-ring bg-accent/50 p-4 min-[900px]:px-5 min-[900px]:py-[18px]" role="group" aria-labelledby="publish-title">
+  <div class="grid basis-full gap-3.5 rounded-2xl rounded-bl-[4px] border border-ring bg-accent/50 p-4 min-[900px]:px-5 min-[900px]:py-[18px] outline-none focus-visible:ring-3 focus-visible:ring-ring/80" tabindex="-1" role="group" aria-labelledby="publish-title">
     <p id="publish-title" class="text-base leading-[1.3] font-semibold">{{ question }}</p>
     <RadioGroup v-model="when" class="flex flex-wrap gap-2" aria-labelledby="publish-title">
       <Label for="publish-now" :class="RADIO_CARD"><RadioGroupItem id="publish-now" value="now" />{{ t('entry.publish.now') }}</Label>

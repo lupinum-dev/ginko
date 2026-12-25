@@ -1,0 +1,6 @@
+/* Loaded first, in a layer of its own, so any rule of the site wins. The production build of Vite turns light-dark()
+   into var(--lightningcss-light, …)var(--lightningcss-dark, …) for older browsers and sets the two variables only where
+   the CSS has a `color-scheme`. Without one, both halves applied and no colour was valid: this gives the light half. */
+@layer ginko-scheme {
+  :where(:root) { --lightningcss-light: initial; --lightningcss-dark: ; }
+}

@@ -28,7 +28,10 @@ export default defineNuxtModule<ModuleOptions>({
     addComponent({ name: 'GinkoIcon', filePath: resolve('./runtime/components/GinkoIcon.vue') })
     for (const file of STYLES) {
       const css = resolve(`./runtime/${file}`)
-      if (!nuxt.options.css.includes(css)) nuxt.options.css.push(css)
+      if (nuxt.options.css.includes(css)) continue
+      // First of all styles, so its layer is the lowest: a site's own `color-scheme` wins, also from a layer.
+      if (file === 'scheme.css') nuxt.options.css.unshift(css)
+      else nuxt.options.css.push(css)
     }
     // Default UI texts (de, en, fr, it, ar); the host app overrides single keys under `components.*` in its own i18n folder.
     nuxt.hook('ginko-i18n:sources', (sources) => { sources.push({ namespace: 'components', dir: resolve('../i18n') }) })

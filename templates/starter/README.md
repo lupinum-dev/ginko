@@ -180,8 +180,8 @@ from the contact page (Markdown link), or embed its form in a Vue page. Name the
 
 Ginko Studio is the editor of the Ginko platform: owners change texts and notices on their phone, without Git. You
 host the platform yourself: see [Host the platform](https://ginko.lupinum.com/docs/host-the-platform). The site stays
-the same code: each brick in `ginko.config.ts` loses its `source: 'files'`, and its content then comes from the
-Studio. Until then, everything here works without it.
+the same code: name a brick in `studio.bricks` of `ginko.config.ts`, and its content comes from the Studio. Until
+then, everything here works without it.
 
 ## Updating
 

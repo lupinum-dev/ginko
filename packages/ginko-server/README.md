@@ -85,6 +85,45 @@ Later releases need no manual step, except the one-time runs listed in
 up production; after it, run the step in the production checkout (order in `internals/migrations.md`). Keep each
 Convex change compatible with the previous Studio: open tabs call the new functions until they reload.
 
+## How long a sign-in lasts
+
+A person stays signed in until they have not used the Studio for 30 days; each day of use starts the 30 days again. After
+that they need a new code. "Sign out on other devices" in the account menu ends the person's other sessions at once. On a
+shared computer, sign out when done: closing the browser does not end the session. When a member or an admin is removed,
+the next call of their open session is refused. Agent keys and publishing keys use no session, so they do not end with one.
+
+## Remove an admin
+
+An admin can open every site of the platform. Taking the address out of `GINKO_ADMIN_EMAILS` only stops a sign-in from
+making that person an admin; it does not take the right from someone who has it. When an operator leaves:
+
+1. Take the address out of `GINKO_ADMIN_EMAILS` in the Convex deployment.
+2. Find the user id, then remove the admin:
+
+   ```bash
+   pnpm exec better-convex-nuxt convex run members:admins '{}'                       # user id, address, still in the variable?
+   pnpm exec better-convex-nuxt convex run members:removeAdmin '{"user":"<user id>"}'
+   ```
+
+   The next call of that person is refused, also in an open Studio, and a new sign-in does not bring the right back. The
+   command refuses an address that is still in the variable. If you removed the wrong person, put the address back into
+   the variable; the next sign-in makes them an admin again.
+3. End what the removal leaves in place:
+   - **Memberships.** A site that also has this person on its team still lets them in. Remove them on its Team page.
+   - **Open invitations to an address of theirs.** An invitation works for 7 days, and an owner invitation gives every right on
+     that site. Revoke it on the Team page.
+   - **Publishing keys they made**, on the Team page or with `npx ginko connect`. These keys can no longer push content,
+     but they still release, check, pull and export, because a site's CI may use them. For each site, run
+     `release:pushKeys '{"site":"linde"}'` and look for the user id in `createdBy`. Put a new key into the CI first, then
+     run `release:revokePushKeyAsOperator '{"key":"<id>"}'`.
+   - **Keys made with `release:bootstrapKey`** show `bootstrap`, not a person. Replace the ones they may have copied.
+   - **Agent keys they made** stop with the admin right. Where the person is still a member, the keys work with the
+     rights of that membership until you remove it.
+   - **What they planned** still happens: an entry that goes online on a day, or the deletion of a site. Owners and admins can
+     cancel it in the Studio.
+   - **Accounts and secrets outside Ginko:** the Convex and Vercel teams, Resend, the repository, `CONVEX_DEPLOY_KEY`, and
+     the values in the table below. Whoever can run Convex commands on the deployment can make an admin again.
+
 ## Uploads stuck or failed
 
 Every upload is `processing` until its run finishes, then `ready` or `failed`:
@@ -151,7 +190,7 @@ Set them in the Convex deployment (not in `.env.local`).
 | `SITE_URL` | Public origin of the platform UI, the same value as the UI's `SITE_URL`. Used for sign-in, mail links and the upload CORS check. |
 | `BETTER_AUTH_SECRETS` | Required. Signing secrets for sessions, as `<version>:<secret>`, for example `1:` followed by `openssl rand -base64 32`; rotate as `2:new,1:old`. Only Convex needs it, not Vercel. |
 | `BCN_AUTH_PROXY_IP_SECRET` | Required. The same secret as in the UI: it proves that the UI set the client IP header. |
-| `GINKO_ADMIN_EMAILS` | Comma-separated addresses. The first sign-in with one of them makes an admin. |
+| `GINKO_ADMIN_EMAILS` | Comma-separated addresses. A sign-in with one of them makes an admin. Removing an address does not take the right away: see [Remove an admin](#remove-an-admin). |
 | `GINKO_MAIL` | How mail is sent: `resend` (hosted) or `outbox` (local and test sink). |
 | `GINKO_MAIL_FROM` | Sender address for mail sent through Resend. |
 | `RESEND_API_KEY` | API key for Resend when `GINKO_MAIL=resend`. |

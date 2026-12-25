@@ -34,7 +34,6 @@ npm create ginko@latest my-site -- --locales de
 |---|---|---|
 | `--template <name>` (or `--template=<name>`) | a bundled template: `starter`, `restaurant`, `local-business`, `company`, `saas`, `nonprofit`, `events`, `portfolio`, `blog` or `docs` (see [Templates](https://ginko.lupinum.com/docs/templates)) | the plain starter |
 | `--locales <codes>` (or `--locales=<codes>`) | the languages to keep, comma-separated; the first is the main language. A template offers its own languages (`--help` and the end of each run list them); the plain starter has `en` or `de`, one at a time. | all of the template's languages; `en` for the plain starter |
-| `--preset <name>` | deprecated, use `--template`: `gastro`, `docs` | |
 | `--locale <code>` | deprecated, use `--locales`: `en`, `de` | |
 | `-h`, `--help` | | |
 
@@ -43,7 +42,7 @@ message files, addresses, the texts per language in `app/app.config.ts` and the 
 a line that names the languages of the copy), moves the dates of upcoming sample entries (such as events and notices) by
 whole weeks to this week, sets the site id and writes a `.env` with `NUXT_APP_SECRET`.
 
-The command always says which starter and languages it used. An unknown option, template, preset or locale stops
+The command always says which starter and languages it used. An unknown option, template or locale stops
 with exit code 2 (a usage error, as in the `ginko` CLI) and creates nothing. A folder that exists and is not
 empty stops with exit code 1.
 
@@ -69,17 +68,7 @@ yarn and bun are not. `--platform` takes no other option. `npx ginko-platform se
 (Convex, Vercel and Resend accounts needed; the project's README explains it). `npx ginko push`, in a website's
 folder, moves the content of its files into one of its sites.
 
-## Presets (deprecated)
-
-`--preset` still works for now and prints a note; use `--template` instead.
-
-| Preset | Package | What the starter shows | Platform needed? |
-|---|---|---|---|
-| `gastro` | `@lupinum/ginko-preset-gastro` | Opening hours and a menu, both read from files | Only for the preset's other bricks (notices, lunch, events, gallery) and the owner's quick tasks. The starter itself runs without it. |
-| `docs` | `@lupinum/ginko-docs` | The docs layer (navigation, search) with two pages in `content/docs/` | No |
-
-Each preset is a small folder in `presets/` that is copied over `template/`; `presets/<name>-de` is its German
-version. `template-de/` holds the German sample text of the plain starter.
+`template-de/` holds the German sample text of the plain starter.
 
 ## License
 

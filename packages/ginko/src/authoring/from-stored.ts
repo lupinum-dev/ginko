@@ -1,5 +1,5 @@
-// A stored-form brick as a brick of the written form. The ready-made bricks ('@lupinum/ginko/patterns', the gastro
-// preset) are made with it from the brick functions of 0.18, so each has exactly the stored names, limits and tasks
+// A stored-form brick as a brick of the written form. The ready-made bricks ('@lupinum/ginko/patterns')
+// are made with it from the brick functions of 0.18, so each has exactly the stored names, limits and tasks
 // its function has: a site that takes the pattern in place of the function call keeps its model. `defineSite` turns
 // the result back into the same stored brick (test/patterns.test.ts proves it for every pattern).
 //

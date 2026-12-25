@@ -27,6 +27,14 @@ function starter(featuresDir = featuresSource) {
   return { root, input, log, config: () => readFileSync(input.configPath, 'utf8') }
 }
 
+/** No feature brings a package of its own today; the menu gets one here. */
+const pkgOfMenu = '@lupinum/ginko-components'
+function starterWithPackage() {
+  const site = starter()
+  site.input.features.set('menu', { ...site.input.features.get('menu')!, dependencies: [pkgOfMenu] })
+  return site
+}
+
 /** Every file of a folder with its bytes, for "nothing else changed". */
 function tree(root: string): Record<string, string> {
   return Object.fromEntries(readdirSync(root, { recursive: true }).map(String).filter((path) => statSync(join(root, path)).isFile()).sort().map((path) => [path, readFileSync(join(root, path), 'utf8')]))
@@ -48,12 +56,12 @@ describe('ginko add', () => {
   })
 
   // Wrong behaviour caught: a feature that needs another one is added without it, or its package is not in package.json.
-  it('adds menu with the hours it needs, and the preset package', () => {
-    const { root, input, log } = starter()
+  it('adds menu with the hours it needs, and the package of its manifest', () => {
+    const { root, input, log } = starterWithPackage()
     const result = addFeatures({ ...input, names: ['menu'], dryRun: false })
     expect(result.features).toEqual(['hours', 'menu'])
     expect(log).toContain('hours 0.18.0 (menu needs it)')
-    expect(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies['@lupinum/ginko-preset-gastro']).toBe('^0.18.0')
+    expect(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies[pkgOfMenu]).toBe('^0.18.0')
   })
 
   // Wrong behaviour caught: add sessions writes `people: people(),` with speaker pages in `entries`, so check and the
@@ -249,28 +257,27 @@ describe('ginko remove', () => {
     expect(() => removeFeature({ ...input, name: 'faq', dryRun: false })).toThrow(/^faq was not removed:\n {2}app\/components\/block\/Faq\.vue, which you changed, so it stays, uses <Accordion> \(app\/components\/ui\/accordion\/Accordion\.vue\)\.\n/)
   })
 
-  const gastro = '@lupinum/ginko-preset-gastro'
   const pkgOf = (root: string) => JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
 
-  // Wrong behaviour caught: remove takes out the preset while the owner keeps a changed menu file that imports it (ruling D).
+  // Wrong behaviour caught: remove takes out the package while the owner keeps a changed menu file that imports it (ruling D).
   it('keeps the package add wrote while a changed file of the feature stays, with a Left line', () => {
-    const { root, input, log } = starter()
+    const { root, input, log } = starterWithPackage()
     addFeatures({ ...input, names: ['menu'], dryRun: false })
     writeFileSync(join(root, 'app/components/menu/Diet.vue'), '<template>mine</template>\n')
     expect(removeFeature({ ...input, name: 'menu', dryRun: false }).ok).toBeUndefined()
-    expect(pkgOf(root).dependencies[gastro]).toBe('^0.18.0')
-    expect(log).toContain(`  - menu: kept ${gastro} in package.json, because app/components/menu/Diet.vue stayed and may use it. Remove it when nothing does.`)
+    expect(pkgOf(root).dependencies[pkgOfMenu]).toBe('^0.18.0')
+    expect(log).toContain(`  - menu: kept ${pkgOfMenu} in package.json, because app/components/menu/Diet.vue stayed and may use it. Remove it when nothing does.`)
   })
 
   // Wrong behaviour caught: remove takes out a package the site had before add (ruling D).
   it('keeps a package that add did not write', () => {
-    const { root, input } = starter()
+    const { root, input } = starterWithPackage()
     const pkg = pkgOf(root)
-    writeFileSync(join(root, 'package.json'), `${JSON.stringify({ ...pkg, dependencies: { ...pkg.dependencies, [gastro]: '^0.17.0' } }, null, 2)}\n`)
+    writeFileSync(join(root, 'package.json'), `${JSON.stringify({ ...pkg, dependencies: { ...pkg.dependencies, [pkgOfMenu]: '^0.17.0' } }, null, 2)}\n`)
     addFeatures({ ...input, names: ['menu'], dryRun: false })
     expect(readNote(root).menu!.dependencies).toBeUndefined()
     removeFeature({ ...input, name: 'menu', dryRun: false })
-    expect(pkgOf(root).dependencies[gastro]).toBe('^0.17.0')
+    expect(pkgOf(root).dependencies[pkgOfMenu]).toBe('^0.17.0')
   })
 })
 

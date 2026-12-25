@@ -231,15 +231,15 @@ The menu and the opening hours are the core of this template; the home page and 
 Ginko Studio is the editor of the Ginko platform: the owner marks "closed today", "fully booked tonight" or a dish as
 sold out from the phone at the pass, the cook enters the lunch week and the owner approves it, all without Git. You
 host the platform yourself: see [Host the platform](https://ginko.lupinum.com/docs/host-the-platform). The site stays
-the same code: each brick in `ginko.config.ts` loses its `source: 'files'`, and its content then comes from the
-Studio. Until then, everything here works without it.
+the same code: name a brick in `studio.bricks` of `ginko.config.ts`, and its content comes from the Studio. Until
+then, everything here works without it.
 
 ## Updating
 
 Move all Ginko packages to the same version in one step:
 
 ```bash
-npm install @lupinum/ginko@latest @lupinum/ginko-content@latest @lupinum/ginko-i18n@latest @lupinum/ginko-preset-gastro@latest
+npm install @lupinum/ginko@latest @lupinum/ginko-content@latest @lupinum/ginko-i18n@latest
 ```
 
 The release notes list "Template files changed": compare those files with yours if you want the changes.

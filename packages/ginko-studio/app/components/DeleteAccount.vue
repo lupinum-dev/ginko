@@ -6,6 +6,7 @@ import { Button } from '@studio/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@studio/components/ui/dialog'
 import { opErrorOf } from '../composables/useOps'
 import { forgetLocalDrafts } from '../composables/useLocalDraft'
+import { forgetRecent } from '../composables/useRecentEntries'
 
 const { t } = useI18n()
 const { client, user } = useConvexAuth()
@@ -28,6 +29,7 @@ async function confirm() {
   // The session is gone on the server already; signing out only clears this browser.
   const id = user.value?.id
   if (id) forgetLocalDrafts(id)
+  forgetRecent()
   try {
     await client.signOut()
   } catch {

@@ -25,7 +25,7 @@ export function calendarOfCountry(country: string): HolidayCalendarName | undefi
 
 /**
  * The stored calendar of a site: an explicit `calendar` wins (a function is `custom`), else the calendar of `country`
- * (`none` for a country without one), else `undefined` (unset: each caller keeps its own default, Austria in the gastro preset).
+ * (`none` for a country without one), else `undefined` (unset: each caller keeps its own default, Austria in `@lupinum/ginko-preset-gastro`).
  */
 export function holidaysOf(site: { country?: string; calendar?: HolidaysOption }): StoredHolidays | undefined {
   if (site.calendar !== undefined) return typeof site.calendar === 'function' ? 'custom' : site.calendar

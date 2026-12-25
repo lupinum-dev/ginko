@@ -5,7 +5,7 @@
 // so instead of a dish. A placeholder day (a fresh site) adds nothing to the allergen key. A template may bring
 // app/components/menu/LunchTop.vue (no props): it shows between the header and the week (for example a photo).
 import type { Component } from 'vue'
-import { isLunchPlaceholder } from '@lupinum/ginko-preset-gastro'
+import { isLunchPlaceholder } from '@lupinum/ginko/patterns'
 
 const LunchTop = Object.values(import.meta.glob<Component>('../components/menu/LunchTop.vue', { eager: true, import: 'default' }))[0]
 const { week, days, served } = await useLunch()

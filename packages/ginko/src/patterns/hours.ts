@@ -94,7 +94,7 @@ export interface HoursContext {
   calendar?: HolidaysOption
   /**
    * The site's country (`useRuntimeConfig().public.ginko.country`): its calendar counts when `calendar` is not given.
-   * Neither given (or a country without a calendar): no public holidays.
+   * Neither given: no public holidays, and a warning in the server's log. A country without a calendar: none either.
    */
   country?: string
 }
@@ -102,6 +102,17 @@ export interface HoursContext {
 /** The calendar of a context: `calendar`, else the one of `country`, else none. */
 export function calendarIn(ctx: Pick<HoursContext, 'calendar' | 'country'>): HolidaysOption {
   return ctx.calendar ?? (ctx.country ? calendarOfCountry(ctx.country) : undefined) ?? 'none'
+}
+
+let warned = false
+/**
+ * The owner chose what happens on public holidays, and the page names no calendar, so the site says "open" on Christmas
+ * Day. Once per process and on the server only (the dev terminal, the build, the function's log), never in a visitor's console.
+ */
+function warnNoCalendar(ctx: HoursContext) {
+  if (warned || ctx.calendar !== undefined || ctx.country || 'window' in globalThis) return
+  warned = true
+  console.warn("[ginko] The opening hours count no public holidays: the context of `hoursOn`, `todayState` and the other hours rules has no `calendar` and no `country`. Pass `calendar: 'AT'` or `country` (set it in ginko.config.ts, read it from useRuntimeConfig().public.ginko.country), or `calendar: 'none'` to keep it so.")
 }
 
 /** @internal The week that applies on `day` (a season's or the normal one), for the JSON-LD. */
@@ -130,6 +141,7 @@ export function hoursOn(ctx: HoursContext, date: string): DayRule {
   const { week } = data
   const holiday = holidayOn(date, calendarIn(ctx))
   const setting = data.holidays ?? 'sunday'
+  if (setting !== 'normal') warnNoCalendar(ctx)
   if (holiday && setting !== 'normal') {
     const base = setting === 'closed' ? undefined : week.su
     return { ...ruleOfDay(base, 'holiday'), holiday: { de: holiday.de, en: holiday.en } }
@@ -249,7 +261,7 @@ export interface HoursLineContext {
   now?: Date
   /**
    * `schema.holidays`. Absent: a schema released before `country` existed. Its site may close on Austrian holidays
-   * (the gastro preset's 0.4 default) or on none (the neutral pattern), and the schema cannot tell which; on a day where
+   * (a site of `@lupinum/ginko-preset-gastro`) or on none (the neutral pattern), and the schema cannot tell which; on a day where
    * the two differ the line is unknown rather than wrong.
    */
   holidays?: StoredHolidays

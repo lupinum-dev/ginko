@@ -9,3 +9,11 @@ export interface BasicsOptions {
   label?: Label
 }
 
+/** Options of a pattern that also has a restaurant's form. */
+export interface TradeOptions extends BasicsOptions {
+  /**
+   * `'restaurant'`: a restaurant's wording, times, fields and quick tasks. It is a different stored model from the
+   * general one: a site on a platform keeps the one it has released. Goes with `menu()` and `lunch()`.
+   */
+  for?: 'restaurant'
+}

@@ -68,7 +68,7 @@ beforeEach(() => {
       plan({ key: 'a', kind: 'online', day: '2026-10-10', at: day('2026-10-10', 13), by: { self: true }, lifeRev: 1, move: {}, cancel: {} }),
       plan({ key: 'b', kind: 'starts', day: '2026-10-12', title: 'Frittaten', fields: ['price', 'name'], by: { email: 'anna@restaurant.test', name: 'Anna' } }),
       plan({ key: 'c', kind: 'leaves', day: '2026-10-12', brick: 'notices', title: 'Ruhetag', open: false }),
-      plan({ key: 'd', kind: 'ends', day: '2026-10-20', title: 'Saibling', fields: ['price'] }),
+      plan({ key: 'd', kind: 'ends', day: '2026-10-20', title: 'Saibling', fields: ['price'], name: 'Fischwoche' }),
       plan({ key: 'e', kind: 'starts', day: '2026-12-01', title: 'Schnitzel', fields: ['price'], yearly: true }),
       plan({ key: 'f', kind: 'ends', day: '2027-02-28', title: 'Schnitzel', fields: ['price'], yearly: true }),
     ],
@@ -108,7 +108,7 @@ test('the owner sees the three groups; the planned rows read day first, then wha
     'Sa., 10. Okt. · 13:00 | „Kürbissuppe“ geht online | Speisekarte · geplant von dir | Tag ändern | Plan aufheben | Eintrag öffnen',
     'Mo., 12. Okt. | „Frittaten“: Preis und Name ändern sich | Speisekarte · geplant von Anna | Eintrag öffnen',
     'Mo., 12. Okt. | „Ruhetag“ verlässt die Website nach diesem Tag | Hinweise',
-    'Di., 20. Okt. | „Saibling“: Preis gilt nach diesem Tag wieder wie vorher | Speisekarte | Eintrag öffnen',
+    'Di., 20. Okt. | „Saibling“: „Fischwoche“ endet nach diesem Tag | Speisekarte | Eintrag öffnen',
     'Di., 1. Dez. | „Schnitzel“: Preis ändert sich | Speisekarte · jedes Jahr | Eintrag öffnen',
   ])
   expect(wrapper.text()).toContain('Es werden nur die nächsten 100 gezeigt.')

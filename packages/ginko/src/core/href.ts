@@ -9,6 +9,9 @@ export function isSafeHref(href: string): boolean {
   return /^(https?:\/\/[^\s]+|mailto:[^\s]+|tel:\+?[0-9 ()/-]+)$/i.test(href)
 }
 
+/** Whether the text starts with a scheme that is no address (`javascript:`, `data:`), read without spaces and control characters. */
+export const isNoAddress = (href: string) => /^(javascript|vbscript|data):/i.test(href.replace(/[\u0000-\u0020]/g, ''))
+
 /** The `tel:` link for a phone number written for people ("+49 30 1234"): only digits and "+" are kept. */
 export const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`
 

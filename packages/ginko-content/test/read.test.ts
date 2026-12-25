@@ -70,6 +70,37 @@ describe('readContent', () => {
     expect((r.entries.docs![0]!.data.body as { de: { nodes: unknown[] } }).de.nodes.length).toBeGreaterThan(0)
   })
 
+  // Wrong behaviour caught: a file saved with a byte order mark (some Windows editors) loses its front matter, and a
+  // closing `---` that was forgotten is reported as "title is missing" although the file has a title.
+  it('reads a file with a byte order mark, and names front matter without an end', async () => {
+    const r = await read({
+      'content/docs/1.einstieg.md': `\uFEFF${md('title: Einstieg')}`,
+      'content/docs/2.offen.md': '---\ntitle: Offen\n\nText.\n',
+      'content/legal.md': '---\ntitle: Linie\n---\n\nOben.\n\n---\n\nUnten.\n',
+    })
+    expect(r.errors.map(errorLine)).toEqual(['content/docs/2.offen.md:1: The front matter has no end. Write a line with --- below its last field.'])
+    expect(r.entries.docs!.map((e) => e.data.title)).toEqual([{ de: 'Einstieg' }])
+  })
+
+  // Wrong behaviour caught: a brick or its folder is renamed, every entry leaves the site, and nothing says a word.
+  it('warns about content that no brick reads', async () => {
+    const r = await read({
+      'content/doc/1.einstieg.md': md('title: Einstieg'),
+      'content/legals.md': md('title: Impressum'),
+      'content/docs.md': md('title: Doku'),
+      'content/README.md': 'How we write.',
+      'content/images/plan.svg': '<svg/>',
+      // A brick on the platform: its folder may hold what `ginko pull` wrote.
+      'content/notices/1.a.md': md('text: A', ''),
+    })
+    expect(r.errors).toEqual([])
+    expect(r.warnings.map(errorLine)).toEqual([
+      'content/docs.md: ginko.config.ts has no single “docs”, so this file is not read. Rename or delete it.',
+      'content/legals.md: ginko.config.ts has no single “legals”, so this file is not read. Rename or delete it.',
+      'content/doc: ginko.config.ts has no collection “doc”, so the files of this folder are not read. Rename or delete the folder.',
+    ])
+  })
+
   // Wrong (design V2 guess 8): the address field is found by its name `slug`, so a collection whose address field has
   // another name gets no address from its file names and no URL.
   it('takes the address from the file name into the slug field, whatever it is called', async () => {

@@ -44,3 +44,12 @@ export function rememberSite(slug: string) {
     // Not remembering is fine.
   }
 }
+
+/** Sign-out forgets both lists: titles and site names must not stay behind on a shared computer. */
+export function forgetRecent() {
+  try {
+    for (const key of Object.keys(localStorage)) if (key === SITES_KEY || key.startsWith(keyOf(''))) localStorage.removeItem(key)
+  } catch {
+    // Storage is blocked, so nothing was kept.
+  }
+}

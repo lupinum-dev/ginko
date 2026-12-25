@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatMoney } from '@lupinum/ginko'
-import { isLunchPlaceholder, restaurantJsonLd } from '@lupinum/ginko-preset-gastro'
+import { isLunchPlaceholder, restaurantJsonLd } from '@lupinum/ginko/patterns'
 import { ArrowRight, Mail, MapPin, Phone } from '@lucide/vue'
 
 // The home page answers the first questions on the first screen: open now, the menu, how to reserve (phone and email,
