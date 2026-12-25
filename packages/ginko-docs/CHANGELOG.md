@@ -1,5 +1,15 @@
 # @lupinum/ginko-docs
 
+## 0.21.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @lupinum/ginko@0.21.0
+  - @lupinum/ginko-components@0.21.0
+  - @lupinum/ginko-content@0.21.0
+  - @lupinum/ginko-i18n@0.21.0
+
 ## 0.20.0
 
 ### Minor Changes

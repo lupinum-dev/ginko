@@ -1,5 +1,21 @@
 # @lupinum/ginko-studio
 
+## 0.21.0
+
+### Minor Changes
+
+- [#196](https://github.com/lupinum-dev/ginko/pull/196) [`26274a8`](https://github.com/lupinum-dev/ginko/commit/26274a80e2249f748ccfb869cbb86619922b3a7d) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change the sign-in code to 8 digits. The code in the email is slightly smaller, so it fits on a small phone. Reload a Studio sign-in page that was open during the update.
+
+### Patch Changes
+
+- [#198](https://github.com/lupinum-dev/ginko/pull/198) [`a89fe17`](https://github.com/lupinum-dev/ginko/commit/a89fe17595e40ad1923d1debce1b1fe1dacd5852) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change Better Auth to 1.7.32 and better-convex to 1.5.0. The auth tables stay the same, so a platform project needs no change.
+- Updated dependencies [[`a89fe17`](https://github.com/lupinum-dev/ginko/commit/a89fe17595e40ad1923d1debce1b1fe1dacd5852), [`26274a8`](https://github.com/lupinum-dev/ginko/commit/26274a80e2249f748ccfb869cbb86619922b3a7d)]:
+  - @lupinum/ginko-server@0.21.0
+  - @lupinum/ginko@0.21.0
+  - @lupinum/ginko-components@0.21.0
+  - @lupinum/ginko-editor@0.21.0
+  - @lupinum/ginko-i18n@0.21.0
+
 ## 0.20.0
 
 ### Patch Changes
