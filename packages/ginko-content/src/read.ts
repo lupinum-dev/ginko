@@ -480,7 +480,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
   // `$publishAt` is compared with the site's wall clock, so a time in Vienna means Vienna whatever the build machine.
   const now = wallClockIn(schema.timeZone, options.now)
   const errors: ContentError[] = []
-  const warnings: ContentError[] = []
+  const warnings: ContentError[] = await unreadContent(contentDir, schema.bricks)
   const notes: ContentError[] = []
   const entries: Record<string, FileEntry[]> = {}
   const entryFiles: Record<string, Partial<Record<Locale, string>>> = {}
@@ -551,7 +551,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       const path = join(contentDir, rel)
       if (extOf(name) === 'csv') {
         if (!folder) { errors.push({ code: 'content.csvNotCollection', file: rel, message: 'CSV files work for collections only.' }); continue }
-        const csv = parseCsv(await readFile(path, 'utf8'))
+        const csv = parseCsv(await readText(path))
         if ('error' in csv) { errors.push({ code: 'content.csvQuoteOpen', file: rel, ...csv.error }); continue }
         const [header, ...rows] = csv.rows
         if (header === undefined) continue
@@ -861,8 +861,13 @@ export async function readContent(contentDir: string, publicDir: string, schema:
           else data[column] = result.value
         })
       } else {
-        const text = await readFile(src.path, 'utf8')
+        const text = await readText(src.path)
         if (ext === 'md') {
+          // Without its closing line the front matter is text of the body, and every field in it would count as missing.
+          if (/^---\r?\n[ \t]*[$\w]+:/.test(text) && !/\n---[ \t]*(?:\r?\n|$)/.test(text)) {
+            errors.push({ code: 'content.frontMatterOpen', file: rel, line: 1, message: 'The front matter has no end. Write a line with --- below its last field.' })
+            return undefined
+          }
           // Parsed once, with the file's frontmatter; the profile problems are reported by validate() on the body text.
           const field = markdownKey === undefined ? undefined : brick.fields[markdownKey]
           try {
@@ -1064,7 +1069,7 @@ async function entryNames(dir: string): Promise<string[]> {
       if (parsed.locale === undefined) names.push(parsed.name)
       continue
     }
-    const csv = parseCsv(await readFile(join(dir, file), 'utf8'))
+    const csv = parseCsv(await readText(join(dir, file)))
     if ('error' in csv || csv.rows.length === 0) continue
     const columns = csv.rows[0]!.cells.map((c) => c.trim())
     const slug = columns.indexOf('slug')
@@ -1075,6 +1080,29 @@ async function entryNames(dir: string): Promise<string[]> {
     }
   }
   return names
+}
+
+/** A content file's text without the byte order mark some Windows editors write: it would hide the `---` of the front matter. */
+const readText = async (path: string) => (await readFile(path, 'utf8')).replace(/^\uFEFF/, '')
+
+/**
+ * Files and folders of `content/` that no brick reads, such as `content/page/` after the brick became `pages`: without a
+ * word, their entries are missing from the site. A folder without content files (images) and a README are no slip.
+ */
+async function unreadContent(contentDir: string, bricks: Schema['bricks']): Promise<ContentError[]> {
+  const isKind = (key: string, kind: Brick['kind']) => Object.hasOwn(bricks, key) && bricks[key]!.kind === kind
+  const out: ContentError[] = []
+  for (const file of await dataNames(contentDir)) {
+    const { name } = parseFileName(file)
+    if (isKind(name, 'single') || /^readme$/i.test(name)) continue
+    out.push({ code: 'content.notRead', file, message: `ginko.config.ts has no single “${name}”, so this file is not read. Rename or delete it.` })
+  }
+  const folders = (await readdir(contentDir, { withFileTypes: true }).catch(() => [])).filter((d) => d.isDirectory() && !/^[._]/.test(d.name)).map((d) => d.name).sort()
+  for (const folder of folders) {
+    if (isKind(folder, 'collection') || (await dataNames(join(contentDir, folder))).length === 0) continue
+    out.push({ code: 'content.notRead', file: folder, message: `ginko.config.ts has no collection “${folder}”, so the files of this folder are not read. Rename or delete the folder.` })
+  }
+  return out
 }
 
 /** Content files (`.md`, `.yml`, `.yaml`, `.json`, `.csv`) directly in `dir`, by name; a missing folder has none. */

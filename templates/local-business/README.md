@@ -235,9 +235,9 @@ Links in the content name pages by their key (`[how to find us]($page.contact)`)
 Ginko Studio is the editor of the Ginko platform: from a phone, you close today ("Closed today" with a reason), add
 your holidays, post a notice until a date or change a price, and the Today page starts with today's hours, the
 notices, the treatments and the team. You host the platform yourself: see [Host the
-platform](https://ginko.lupinum.com/docs/host-the-platform). The site stays the same code: each brick in
-`ginko.config.ts` loses its `source: 'files'`, and its content then comes from the Studio. Until then, everything here
-works without it.
+platform](https://ginko.lupinum.com/docs/host-the-platform). The site stays the same code: name a brick in
+`studio.bricks` of `ginko.config.ts`, and its content comes from the Studio. Until then, everything here works without
+it.
 
 ## Updating
 

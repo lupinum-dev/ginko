@@ -5,7 +5,7 @@ export * from './core/index.ts'
 // The icon names of `format: 'icon'` texts, and the bundle's map of their drawings (platform, file bundles, components).
 export { bundleIcon, iconLookup, iconName, withIcons, type IconSetData } from './core/icons.ts'
 // The export folder's layout, shared by `ginko export` and the Studio's backup download.
-export { defaultDir, pathOf } from './cli/model.ts'
+export { defaultDir, EXTENSIONS, pathOf } from './cli/model.ts'
 // Builders of the patterns' posts, authors and changelog, which the docs theme stores with English labels.
 export { posts as postsBrick, authors as authorsBrick, changelog as changelogBrick } from './patterns/posts.ts'
 // A stored brick turned into the written form, so a preset's bricks work with `extend` (the docs theme).

@@ -7,10 +7,10 @@ import { coreCatalogs, MODEL_CLASSES } from '../core/index.ts'
 const CONTENT_CODES = [
   'bodyInFrontMatter', 'bodyWithoutField', 'changeDayCome', 'changeEnded', 'changeToCome', 'changesInCsv',
   'csvColumnNotWritable', 'csvNotBoolean', 'csvNotCollection', 'csvNotNumber', 'csvQuoteOpen', 'csvSlugColumnMissing',
-  'csvSlugEmpty', 'draftNotTrue', 'draftWithPublishAt', 'emptyValue', 'entryInTwoFiles', 'fileMissing', 'focusDiffers', 'focusInTranslation', 'focusShape', 'iconsUnchecked',
+  'csvSlugEmpty', 'draftNotTrue', 'draftWithPublishAt', 'emptyValue', 'entryInTwoFiles', 'fileMissing', 'focusDiffers', 'focusInTranslation', 'focusShape', 'frontMatterOpen', 'iconsUnchecked',
   'imageFormatUnknown', 'imageMissing', 'imageOutsideContent', 'imagePathInvalid', 'imageShape', 'imageSrcInTranslation',
   'invalidEntryName', 'invalidJson', 'invalidYaml', 'mainLocaleSuffix', 'mainOnlyField', 'mainOnlyKey', 'markdownInChange',
-  'markdownInDataFile', 'notAnObject', 'outdatedInMain', 'outdatedShape', 'outdatedUnknownText', 'periodMissing',
+  'markdownInDataFile', 'notAnObject', 'notRead', 'outdatedInMain', 'outdatedShape', 'outdatedUnknownText', 'periodMissing',
   'periodTaken', 'publishAtInvalid', 'publishAtToCome', 'publishedOnBeforePublishAt', 'publishedOnInFuture',
   'redirectFromInvalid', 'relativeImage', 'renamedKey', 'rowCountDiffers', 'rowNotInMain', 'rowSetShape', 'rowsShape',
   'slugTaken', 'translationInTwoFiles', 'translationWithoutMain', 'unknownDollarKey', 'unknownField', 'unknownLocale',
@@ -21,7 +21,7 @@ const CONTENT_CODES = [
 const CANDIDATE_CODES = ['entryLimit', 'entryTooLarge', 'migrationFailed', 'singleTooLarge', 'siteStorageFull'] as const
 
 /** The checks of `ginko check` itself (cli/check.ts, cli/index.ts, cli/content-links.ts). */
-const CHECK_OWN_CODES = ['comparisonFailed', 'comparisonSkipped', 'contentPackageMissing', 'entrySize', 'featureNotInConfig', 'noCalendar', 'noMarks', 'seoImageMissing', 'versionDiffers'] as const
+const CHECK_OWN_CODES = ['comparisonFailed', 'comparisonSkipped', 'contentPackageMissing', 'entrySize', 'featureNotInConfig', 'noCalendar', 'noMarks', 'packageVersions', 'seoImageMissing', 'versionDiffers'] as const
 
 /** The keys of a catalog tree, dotted (`links.pathUnknown`). */
 function keysOf(tree: object, prefix: string): string[] {

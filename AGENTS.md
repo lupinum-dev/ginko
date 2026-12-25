@@ -20,6 +20,7 @@ workspace. Ten packages in `packages/` are published to npm and always release w
 pnpm install
 pnpm typecheck && pnpm test && pnpm check:contracts   # core checks; keep vitest at --maxWorkers=2 on a shared machine
 pnpm check:pack      # packs the released packages, installs a new site from the tarballs, builds and serves it
+pnpm check:older-site  # a website on the previous published minor (npm) against this checkout's platform (D202)
 pnpm build           # builds the published packages
 pnpm lint            # changeset style
 pnpm verify          # what CI runs: lint, typecheck, test, contracts, pack, dependency audit
@@ -28,7 +29,7 @@ pnpm e2e:platform    # platform e2e on a fresh local backend: sets the local Con
                      # everything, exit code = Playwright's; extra args go to Playwright (e.g. e2e/f6.spec.ts)
 ```
 
-Heavy runs (`pnpm templates test`, `pnpm e2e:platform`) take a machine-wide lock (one at a time; a waiting run names
+Heavy runs (`pnpm templates test`, `pnpm e2e:platform`, `pnpm check:older-site`) take a machine-wide lock (one at a time; a waiting run names
 the holder) and wait up to 15 minutes for the 1-minute load average to drop below the CPU count. `GINKO_NO_LOAD_WAIT=1`
 skips that wait (CI). A setup error (install, build, server start, global setup) is a failed gate, never a skipped one.
 

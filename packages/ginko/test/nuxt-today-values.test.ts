@@ -24,3 +24,27 @@ test('the JSON-LD price of a dish is the price that holds today, from a bundle b
   }
   expect([await priceOn('2026-10-08'), await priceOn('2026-10-09')]).toEqual(['13.50', '15.00'])
 })
+
+// Wrong behaviour caught: every reader on a page (each useGinko, each fact, the navigation) goes over the whole content
+// again, so the work to render a page grows with content times readers. A replaced bundle (the Studio's
+// preview) and a new day must still be read.
+test('the readers of a page share one pass over the content, until the bundle is replaced or the day changes', async () => {
+  let passes = 0
+  const bundleWith = (name: string) => {
+    const [first] = contract.bricks.menu.items
+    const dish = { ...first, data: { ...first.data, name } }
+    return { ...contract, bricks: { ...contract.bricks, menu: { kind: 'collection', get items() { passes++; return [dish] } } } }
+  }
+  const nameOf = async () => ((await useGinko('menu')).value as unknown as Menu).items[0]!.data.name
+  useState(TODAY_STATE).value = '2026-10-08'
+  useState(BUNDLE_STATE).value = { de: bundleWith('Suppe') }
+  expect(await nameOf()).toBe('Suppe')
+  const once = passes
+  expect([await nameOf(), await nameOf(), passes]).toEqual(['Suppe', 'Suppe', once])
+  useState(BUNDLE_STATE).value = { de: bundleWith('Strudel') }
+  expect(await nameOf()).toBe('Strudel')
+  const before = passes
+  useState(TODAY_STATE).value = '2026-10-09'
+  expect(await nameOf()).toBe('Strudel')
+  expect(passes).toBeGreaterThan(before)
+})

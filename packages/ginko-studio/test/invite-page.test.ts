@@ -13,7 +13,9 @@ Object.entries({ computed, nextTick, onMounted, ref, useI18n, useState }).forEac
 vi.stubGlobal('definePageMeta', () => {})
 vi.stubGlobal('useHead', () => {})
 vi.stubGlobal('useRoute', () => ({ params: { token: 'tok' }, fullPath: '/invite/tok' }))
-vi.stubGlobal('useConvexAuth', () => ({ status: ref('anonymous'), user: ref(null), client: {} }))
+/** The auth client; without network it throws, as better-convex-nuxt does. */
+const auth: Record<string, unknown> = {}
+vi.stubGlobal('useConvexAuth', () => ({ status: ref('anonymous'), user: ref(null), client: auth }))
 vi.stubGlobal('useConvexAuthReturnTo', () => ref('/invite/tok'))
 vi.stubGlobal('useConvexMutation', () => ({ mutate: async () => ({}), pending: ref(false) }))
 const navigateTo = vi.fn(async () => {})
@@ -101,4 +103,26 @@ test.each([
   } finally {
     vi.stubGlobal('useConvexQuery', (fn: unknown) => ({ data: ref(String(fn) === 'invites.peek' ? offer : true), pending: ref(false) }))
   }
+})
+
+// Wrong behaviour caught: without network "Code senden" and "Anmelden" did nothing and said nothing.
+test('without network the sign-in page says so at both steps', async () => {
+  const down = async () => { throw new Error('Authentication is temporarily unavailable') }
+  const emailOtp = { sendVerificationOtp: down as () => Promise<object> }
+  Object.assign(auth, { emailOtp, signIn: { emailOtp: down } })
+  const login = mount(inSuspense(LoginPage), { global: { stubs: { I18nT: true } } })
+  await flushPromises()
+  await login.get('#email').setValue('neu@example.com')
+  await login.get('form').trigger('submit')
+  await flushPromises()
+  expect(login.get('[role="alert"]').text()).toBe('Keine Verbindung. Bitte versuche es noch einmal.')
+
+  emailOtp.sendVerificationOtp = async () => ({})
+  await login.get('form').trigger('submit')
+  await flushPromises()
+  expect(login.find('[role="alert"]').exists()).toBe(false)
+  await login.get('#code').setValue('123456')
+  await login.get('form').trigger('submit')
+  await flushPromises()
+  expect(login.get('[role="alert"]').text()).toBe('Keine Verbindung. Bitte versuche es noch einmal.')
 })

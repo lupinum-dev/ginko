@@ -207,8 +207,8 @@ Links in the content name pages by their key (`[annual report]($page.downloads)`
 Ginko Studio is the editor of the Ginko platform: volunteers write news on their phone and a board member checks it
 before it goes online, campaigns end by themselves, and the Today page shows how old the newest post is and the next
 event. You host the platform yourself: see [Host the platform](https://ginko.lupinum.com/docs/host-the-platform). The
-site stays the same code: each brick in `ginko.config.ts` loses its `source: 'files'`, and its content then comes from
-the Studio. Until then, everything here works without it.
+site stays the same code: name a brick in `studio.bricks` of `ginko.config.ts`, and its content comes from the Studio.
+Until then, everything here works without it.
 
 ## Updating
 

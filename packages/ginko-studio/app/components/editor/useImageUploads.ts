@@ -7,13 +7,18 @@ import { useI18n } from '#imports'
 import { formatMb, limitOf, UPLOAD_TYPES } from '@lupinum/ginko/internal'
 import { cancelUpload, finishUpload, GINKO_ASSETS, startUpload, useUpload } from '@lupinum/ginko-editor'
 import type { Editor } from '@tiptap/core'
+import { isHeicPhoto } from '../../composables/useUpload'
 
 const READY_TIMEOUT_MS = 90_000
 
 const imageTypes = Object.entries(UPLOAD_TYPES).filter(([, type]) => type.kind === 'image')
 
-/** Why `file` is not uploaded, before anything is sent; undefined when it may go. `t` is the Studio translator. */
-export function refuseImage(file: { type: string; size: number }, t: (key: 'editor.upload.badType' | 'editor.upload.tooBig', params: { types: string } | { max: string | number }) => string): string | undefined {
+/**
+ * Why `file` is not uploaded, before anything is sent; undefined when it may go. `t` is the Studio translator.
+ * An iPhone photo in HEIC goes on: the upload refuses it, also before it is sent, and says how to get a JPEG.
+ */
+export function refuseImage(file: { name: string; type: string; size: number }, t: (key: 'editor.upload.badType' | 'editor.upload.tooBig', params: { types: string } | { max: string | number }) => string): string | undefined {
+  if (isHeicPhoto(file)) return undefined
   if (!imageTypes.some(([mime]) => mime === file.type)) return t('editor.upload.badType', { types: imageTypes.map(([, type]) => type.label).join(', ') })
   if (file.size > limitOf('image')) return t('editor.upload.tooBig', { max: formatMb(limitOf('image')) })
   return undefined

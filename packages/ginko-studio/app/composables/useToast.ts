@@ -1,6 +1,6 @@
 // One message at a time at the bottom of the screen, optionally with one action (Rückgängig).
 // A new message replaces the old one. It stays 8 s, one with an action 20 s (time to read the text again and notice a
-// mistake), and while it has focus or the pointer (sonner pauses on both).
+// mistake) and so does a long one (8 s is too short to read it), and while it has focus or the pointer (sonner pauses on both).
 // <AppToast /> (in app.vue) renders it; this composable is the only call site API for the rest of the app.
 import { toast } from 'vue-sonner'
 
@@ -9,7 +9,8 @@ export interface Toast { text: string; tone: 'ok' | 'err'; action?: ToastAction 
 
 const TOAST_ID = 'ginko-toast'
 const DURATION = 8000
-const DURATION_WITH_ACTION = 20_000
+const DURATION_LONG = 20_000
+const LONG_TEXT = 100
 
 export function useToast() {
   const show = (text: string, options: { tone?: Toast['tone']; action?: ToastAction } = {}) => {
@@ -20,7 +21,7 @@ export function useToast() {
     const send = options.tone === 'err' ? toast.error : toast.success
     send(text, {
       id: TOAST_ID,
-      duration: action ? DURATION_WITH_ACTION : DURATION,
+      duration: action || text.length > LONG_TEXT ? DURATION_LONG : DURATION,
       action: action && {
         label: action.label,
         onClick: async (event: MouseEvent) => {

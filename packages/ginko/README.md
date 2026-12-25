@@ -32,6 +32,7 @@ export default defineSite({
   bricks: {
     events: collection({
       label: 'Events',
+      listing: { title: 'title' }, // the field that names an entry in lists
       fields: { title: f.text('Title'), date: f.date('Date') },
       max: 50,
       order: { field: 'date', dir: 'asc' },

@@ -1,6 +1,6 @@
 import { ALT_INVISIBLE, ALT_MAX, effectiveAlt, effectiveMax, effectiveProfile, isShown, isTranslatable, MAX_CENTS, rowKeysOf } from './fields.ts'
 import { fileRefUses } from './file-refs.ts'
-import { isSafeHref } from './href.ts'
+import { isSafeHref, isNoAddress } from './href.ts'
 import { iconName, isIconValue } from './icons.ts'
 import { parseMarkdown } from './markdown.ts'
 import { labelOf } from './labels.ts'
@@ -12,10 +12,11 @@ import type { SiteWeek } from './time.ts'
 import type { Brick, Field, FileField, Fields, Issue, Json, Locale, MarkdownField, Schema } from './types.ts'
 
 /**
- * Codes of values the Studio and the site cannot read at all (wrong shape, unknown names). A `restore` refuses only
- * these: a backup brings back what the platform once stored, even where a rule became stricter since.
+ * Codes of values the Studio and the site cannot read at all (wrong shape, unknown names), and of a link
+ * that is no address at all. A `restore` refuses only these: a backup brings back what the platform once stored, even where a rule
+ * became stricter since.
  */
-export const SHAPE_CODES: ReadonlySet<string> = new Set(['TYPE', 'NOT_OBJECT', 'NOT_LOCALIZED', 'UNKNOWN_FIELD', 'UNKNOWN_LOCALE', 'UNKNOWN_BRICK'])
+export const SHAPE_CODES: ReadonlySet<string> = new Set(['TYPE', 'NOT_OBJECT', 'NOT_LOCALIZED', 'UNKNOWN_FIELD', 'UNKNOWN_LOCALE', 'UNKNOWN_BRICK', 'UNSAFE_LINK'])
 
 /**
  * Codes a `draft` check only warns about (D115): a value must be well formed to be stored; it need not be complete or
@@ -249,6 +250,8 @@ function checkScalar(field: Field, value: unknown, path: string, locale: Locale 
       const max = effectiveMax(field)
       if (!field.optional && isMain && value.trim() === '') return fail('REQUIRED', 'fieldEmpty')
       if (value.length > max) return fail('TOO_LONG', 'tooLong', { max })
+      // Refused in every mode, so before the control characters, which only warn in a draft.
+      if (field.type === 'text' && (field.format === 'link' || field.format === 'url') && isNoAddress(value)) return fail('UNSAFE_LINK', field.format === 'link' ? 'badLink' : 'badFormat')
       if (CONTROL.test(value)) return fail('FORMAT', 'controlChars')
       if (field.type === 'markdown') ctx?.texts?.push({ field, text: value, path, locale: locale ?? ctx!.main })
       if (field.type === 'text' && field.format && value !== '') {

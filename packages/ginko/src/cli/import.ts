@@ -13,7 +13,7 @@ import { readFile } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 import { byteSize, changeIssues, dataOn, entryBytes, MAX_DATED, sizeDays, todayIn, keptChanges, entryLinkRefs, ENTRY_NAME_RULE, isEntryName, markdownTrees, routeUrls, SITE_BUDGET, urlClashes, validate, type Msg, type Schema, type SchemaChange } from '../core/index.ts'
 import type { Runner } from './local.ts'
-import { CliError, isObject, parseExport, requestsLine, stoppedLine, type ExportEntry, type ExportUnpublished, type SiteExport } from './model.ts'
+import { CliError, EXTENSIONS, isObject, parseExport, requestsLine, stoppedLine, type ExportEntry, type ExportUnpublished, type SiteExport } from './model.ts'
 import { english, explainRejected, kib } from './report.ts'
 
 /**
@@ -283,6 +283,9 @@ export async function importSite(input: ImportInput): Promise<{ entries: number;
   const site = input.site ?? data.site
   // Before the schema push, the hosted site's opening and the clear: a refused import changes nothing.
   const problems = await checkImport(data.schema, data.entries)
+  for (const file of data.files) {
+    if (!Object.hasOwn(EXTENSIONS, file.mime)) problems.push(`The file “${file.name}” has the type ${file.mime || '(none)'}. An export holds only ${Object.keys(EXTENSIONS).join(', ')}.`)
+  }
   if (problems.length > 0) {
     throw new CliError(['The platform would refuse this export:', ...problems.map((p) => `  ✗ ${p}`), 'Nothing was imported. Fix these entries in export.json, then run the command again.'].join('\n'))
   }

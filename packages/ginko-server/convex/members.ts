@@ -1,8 +1,9 @@
 // Memberships of a site (SPEC 3, 2.7, 10). Owners and admins manage them; staff have no access here.
 import { msg, type Schema, type SchemaChange } from '@lupinum/ginko/internal'
-import { v } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
+import { components } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
-import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
+import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { actorFor, fail, kindOf, type Actor } from './lib/access'
 import { labeler, namer, type Who } from './lib/names'
 import { effectiveReview } from './lib/policy'
@@ -147,5 +148,46 @@ export const bootstrapAdmin = internalMutation({
     if (!adminEmails().includes(normalizeEmail(args.email))) return
     const existing = await ctx.db.query('admins').withIndex('by_user', (q) => q.eq('user', args.user)).unique()
     if (!existing) await ctx.db.insert('admins', { user: args.user })
+  },
+})
+
+/** An admin's address as their account has it now; null when the account is gone. */
+async function adminEmail(ctx: QueryCtx, user: string): Promise<string | null> {
+  const row = await ctx.runQuery(components.betterAuth.adapter.findOne, { model: 'user', where: [{ field: 'id', value: user }] })
+  return typeof row?.email === 'string' ? normalizeEmail(row.email) : null
+}
+
+/**
+ * The platform admins, for operators (`npx convex run members:admins`). `listed`: the address is in GINKO_ADMIN_EMAILS,
+ * so a sign-in makes this person an admin again.
+ */
+export const admins = internalQuery({
+  args: {},
+  handler: async (ctx): Promise<{ user: string; email: string | null; listed: boolean }[]> => {
+    const listed = adminEmails()
+    const rows = await ctx.db.query('admins').collect()
+    return await Promise.all(rows.map(async ({ user }) => {
+      const email = await adminEmail(ctx, user)
+      return { user, email, listed: email !== null && listed.includes(email) }
+    }))
+  },
+})
+
+/**
+ * Takes the platform rights of an admin away, for operators (`npx convex run members:removeAdmin '{"user":"<id>"}'`):
+ * their next call is refused, also with an open session. Refused while the address is in GINKO_ADMIN_EMAILS, because
+ * the next sign-in would bring the right back. Memberships and keys stay (README, "Remove an admin").
+ */
+export const removeAdmin = internalMutation({
+  args: { user: v.string() },
+  handler: async (ctx, args): Promise<{ user: string; email: string | null }> => {
+    const row = await ctx.db.query('admins').withIndex('by_user', (q) => q.eq('user', args.user)).unique()
+    if (!row) throw new ConvexError({ code: 'NOT_FOUND', message: 'No admin has this user id. `members:admins` lists them.' })
+    const email = await adminEmail(ctx, args.user)
+    if (email !== null && adminEmails().includes(email)) {
+      throw new ConvexError({ code: 'INVALID', message: `${email} is still in GINKO_ADMIN_EMAILS, so the next sign-in would make this person an admin again. Take it out there first.` })
+    }
+    await ctx.db.delete(row._id)
+    return { user: args.user, email }
   },
 })
