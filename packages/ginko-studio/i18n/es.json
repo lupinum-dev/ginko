@@ -95,6 +95,7 @@
     "tooMany": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
     "tooManyWrong": "Demasiados intentos erróneos. Pide un código nuevo.",
     "wrongCode": "El código es incorrecto o ha caducado.",
+    "offline": "Sin conexión. Inténtalo de nuevo.",
     "newCode": "Enviar código nuevo",
     "otherEmail": "Otro correo"
   },

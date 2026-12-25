@@ -95,6 +95,7 @@
     "tooMany": "Zu viele Versuche. Bitte eine Minute warten und dann noch einmal.",
     "tooManyWrong": "Zu oft falsch eingegeben. Bitte einen neuen Code anfordern.",
     "wrongCode": "Der Code stimmt nicht oder ist abgelaufen.",
+    "offline": "Keine Verbindung. Bitte versuche es noch einmal.",
     "newCode": "Neuen Code senden",
     "otherEmail": "Andere E-Mail"
   },
