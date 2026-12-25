@@ -394,6 +394,8 @@ const status = computed(() => {
   return st.now === 'draft' ? badges[0] : badges.find((b) => b.key !== 'now' && !b.key.startsWith('ends')) ?? badges[0]
 })
 const statusText = computed(() => status.value?.text ?? '')
+/** A named exception makes a long state ("Betriebsurlaub Winter: von … bis …"): it wraps instead of widening the page. */
+const LONG_STATE = 'max-w-full shrink justify-start rounded-xl whitespace-normal'
 /**
  * "Auf der Website zeigen" (slice 6): where an online entry shows, its own page, else the page its brick names
  * (previewPageOf, the start page without one). From 768 px it opens the website view there with the entry selected (a
@@ -854,7 +856,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
             <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <!-- tabindex: the focus lands here when the last notice of a planned change goes (DatedNotices). -->
               <h1 id="entry-title" class="text-2xl outline-none min-[900px]:text-[1.875rem]" tabindex="-1">{{ title }}</h1>
-              <Badge v-if="bar && !sideMode && statusText" :variant="statusVariant">{{ statusText }}</Badge>
+              <Badge v-if="bar && !sideMode && statusText" :variant="statusVariant" :class="LONG_STATE">{{ statusText }}</Badge>
             </div>
             <DropdownMenu v-if="entry && !removed">
               <DropdownMenuTrigger as-child>
@@ -872,7 +874,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
           </div>
           <!-- Phones and the one-column desktop form: the status under the title. The right column has its own card. -->
           <div v-if="statusText && !sideMode && !(bar && state === 'live')" class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Badge v-if="!bar" :variant="statusVariant" class="text-sm">{{ statusText }}</Badge>
+            <Badge v-if="!bar" :variant="statusVariant" :class="[LONG_STATE, 'text-sm']">{{ statusText }}</Badge>
             <Popover v-if="entry && state !== 'live'" v-model:open="whyOpen">
               <PopoverTrigger as-child>
                 <Button type="button" variant="link" class="h-9 px-0 pointer-coarse:h-11">{{ t('basics.why.link') }}</Button>
@@ -1017,9 +1019,9 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
            search fields. Inside the form, so Enter and the shortcuts work there too. -->
       <aside v-if="sideMode" class="side-col grid content-start gap-4" :aria-label="t('entry.side.label')">
         <section v-if="statusCard" class="grid gap-3 rounded-[14px] border bg-card p-4">
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-semibold">{{ t('entry.side.status') }}</h2>
-            <Badge v-if="statusText" :variant="statusVariant">{{ statusText }}</Badge>
+            <Badge v-if="statusText" :variant="statusVariant" :class="LONG_STATE">{{ statusText }}</Badge>
           </div>
           <p v-if="statusNote" class="text-[13px] text-muted-foreground">{{ statusNote }}</p>
           <Popover v-if="entry && state !== 'live'" v-model:open="whyOpen">
