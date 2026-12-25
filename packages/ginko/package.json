@@ -87,8 +87,6 @@
     "vue": "^3.5.0"
   },
   "dependencies": {
-    "@comark/plugin-beautiful-mermaid": "0.11.0",
-    "@comark/plugin-katex": "0.11.0",
     "@comark/vue": "0.11.0",
     "@lupinum/ginko-i18n": "workspace:^",
     "@nuxt/kit": "^4.6.3",
@@ -97,6 +95,8 @@
     "minisearch": "7.2.0"
   },
   "devDependencies": {
+    "@comark/plugin-beautiful-mermaid": "0.11.0",
+    "@comark/plugin-katex": "0.11.0",
     "@lupinum/ginko-content": "workspace:^",
     "@vue/test-utils": "2.6.0",
     "happy-dom": "21.0.4",
