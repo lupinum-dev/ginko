@@ -464,19 +464,30 @@ test.describe('Übersetzen in Listen (Astra 11)', () => {
   // Wrong behaviour caught (WD-4, F6): a quick task stored German only, so the English site showed the German reason;
   // the English view could also remove or add rows, which belong to the main language.
   test('18. an English reason typed in the "Andere Zeiten an einzelnen Tagen" sheet is saved next to the German one', async ({ page }) => {
-    await openQuick(page)
-    await page.getByRole('button', { name: 'Andere Zeiten an einzelnen Tagen', exact: true }).click()
+    // Its own row on a day to come: the sheet hides past days, so a fixed date in the demo data would end this test.
+    const german = 'Winterferien'
+    const open = page.getByRole('button', { name: 'Andere Zeiten an einzelnen Tagen', exact: true })
     const sheet = page.locator('dialog[open]')
-    const first = sheet.locator('[data-row]').first()
-    const german = await first.getByLabel('Grund').inputValue()
+    const added = sheet.locator('[data-row]').last()
+    await openQuick(page)
+    await open.click()
+    await sheet.getByRole('button', { name: 'Andere Zeiten hinzufügen' }).click()
+    await added.getByLabel('von', { exact: true }).fill(addDays(today(), 20))
+    await added.getByLabel('Grund').fill(german)
+    await sheet.getByRole('button', { name: 'Veröffentlichen', exact: true }).click()
+    await expect(toast(page)).toContainText('Veröffentlicht')
+
+    await openQuick(page)
+    await open.click()
+    await expect(added.getByLabel('Grund')).toHaveValue(german)
     await sheet.getByRole('button', { name: 'Englisch' }).click()
-    await expect(first.getByRole('button', { name: /entfernen$/ })).toHaveCount(0)
-    await first.getByLabel('Grund').fill('Winter holidays')
+    await expect(added.getByRole('button', { name: /entfernen$/ })).toHaveCount(0)
+    await added.getByLabel('Grund').fill('Winter holidays')
     await sheet.getByRole('button', { name: 'Veröffentlichen', exact: true }).click()
     await expect(toast(page)).toContainText('Veröffentlicht')
 
     await page.goto('/s/restaurant/all/hours', { waitUntil: 'networkidle' })
-    const row = page.getByRole('group', { name: 'Andere Zeiten an einzelnen Tagen' }).locator('[data-row]').first()
+    const row = page.getByRole('group', { name: 'Andere Zeiten an einzelnen Tagen' }).locator('[data-row]').last()
     await expect(row.getByLabel('Grund')).toHaveValue(german)
     await page.getByRole('button', { name: 'Englisch' }).click()
     await expect(row.getByLabel('Grund')).toHaveValue('Winter holidays')
