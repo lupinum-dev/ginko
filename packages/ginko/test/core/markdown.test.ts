@@ -190,6 +190,14 @@ describe('the reading of stored text', () => {
     expect(JSON.stringify(nodes.at(-1))).toContain('"fn-1"},"Notiz"')
   })
 
+  // Wrong behaviour caught: the parser throws, so the editor cannot open the text and every text parsed with it fails.
+  test.each(['a: &x 1\nb: *x', 'title: Hallo: Welt'])('component properties that cannot be read are a problem with a line: %j', async (yaml) => {
+    const { value, problemMessages, hidden } = await parseMarkdown(`Text\n\n::card\n---\n${yaml}\n---\nInhalt\n::`, { profile: 'page' })
+    expect(problemMessages.map((p) => [p.key, p.line])).toEqual([['markdown.componentProps', 4]])
+    expect(value.nodes).toEqual([['p', {}, 'Text'], ['card', {}, 'Inhalt']])
+    expect(hidden).toBe(true)
+  })
+
   // Wrong behaviour caught: the file loses its title and all its fields, and only a warning says so.
   test.each(['title: Hallo: Welt', '\ttitle: a', 'a: 1\na: 2'])('broken front matter is an error: %j', async (yaml) => {
     await expect(parseMarkdown(`---\n${yaml}\n---\n\nText`, { frontmatter: true })).rejects.toThrow()

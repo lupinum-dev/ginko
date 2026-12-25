@@ -61,6 +61,41 @@ export function footnoteDefinitions(): ComarkPlugin {
   })()
 }
 
+/** The lines around a component's YAML properties, as comark's `components` plugin reads them. */
+const PROPS_BLOCK: Readonly<Record<string, string>> = {
+  '---': '---', '```yaml [props]': '```', '```yml [props]': '```', '~~~yaml [props]': '~~~', '~~~yml [props]': '~~~',
+}
+
+/**
+ * Component properties that are no valid YAML, or that use an alias (`*name`, refused since comark 0.10), are a problem of
+ * the text (`onProblem` gets the line, from 0). comark throws, so the editor could not open the text and one stored text
+ * would stop everything that is parsed with it. The component stays, without these properties.
+ */
+export function readableProps(onProblem: (line: number) => void): ComarkPlugin {
+  return defineComarkPlugin(() => ({
+    name: 'ginko-props',
+    markdownItPlugins: [((md) => {
+      md.block.ruler.before('comark_block_yaml', 'ginko-props', (state, startLine, endLine, silent) => {
+        const open = (state.env.comarkBlockTokens as { map?: [number, number] }[] | undefined)?.[0]
+        const lineAt = (line: number) => state.src.slice(state.bMarks[line]! + state.tShift[startLine]!, state.eMarks[line])
+        const close = PROPS_BLOCK[lineAt(startLine)]
+        if (silent || !open || !close || (close === '---' && startLine !== (open.map?.[0] ?? -1) + 1)) return false
+        let end = startLine + 1
+        while (end < endLine && lineAt(end) !== close) end++
+        if (end === endLine) return false
+        try {
+          parseYaml(state.getLines(startLine + 1, end, state.blkIndent, false))
+          return false
+        } catch {
+          onProblem(startLine)
+          state.line = end + 1
+          return true
+        }
+      })
+    }) satisfies MarkdownExitPlugin],
+  }))()
+}
+
 /**
  * An inline component starts a text or follows a space or one of these characters. comark also starts one after `(` and
  * quotation marks, so the word in `(:wichtig)` or `„:wichtig“` would vanish from the page as an empty component.

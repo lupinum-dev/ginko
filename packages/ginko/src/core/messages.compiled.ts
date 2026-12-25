@@ -693,6 +693,7 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "“."
    ],
+   "componentProps": "Die Eigenschaften dieser Komponente sind nicht lesbar. Ein Text mit Doppelpunkt oder mit * oder & am Anfang gehört in Anführungszeichen. Verweise wie *name gibt es nicht: Bitte den Wert noch einmal schreiben.",
    "bracketText": [
     "„[",
     [
@@ -2826,6 +2827,7 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” is missing after its content."
    ],
+   "componentProps": "The properties of this component cannot be read. Put a text that has a colon, or that starts with * or &, in quotes. References such as *name are not possible: write the value again.",
    "bracketText": [
     "“[",
     [
@@ -4959,6 +4961,7 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "” después de su contenido."
    ],
+   "componentProps": "No se pueden leer las propiedades de este componente. Un texto con dos puntos o que empieza por * o & va entre comillas. Las referencias como *name no son posibles: escribe el valor de nuevo.",
    "bracketText": [
     "“[",
     [
@@ -7094,6 +7097,7 @@ export const compiled: Record<string, MessageTree> = {
     ],
     " » après son contenu."
    ],
+   "componentProps": "Les propriétés de ce composant sont illisibles. Un texte qui contient un deux-points ou qui commence par * ou & doit être entre guillemets. Les renvois comme *name ne sont pas possibles : écrivez la valeur à nouveau.",
    "bracketText": [
     "« [",
     [
@@ -9228,6 +9232,7 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "”."
    ],
+   "componentProps": "Le proprietà di questo componente non sono leggibili. Un testo con i due punti o che inizia con * o & va messo tra virgolette. I rimandi come *name non sono possibili: scrivi di nuovo il valore.",
    "bracketText": [
     "“[",
     [
@@ -11465,6 +11470,7 @@ export const compiled: Record<string, MessageTree> = {
     ],
     "»."
    ],
+   "componentProps": "لا يمكن قراءة خصائص هذا المكوّن. ضع النص الذي يحتوي على نقطتين رأسيتين، أو يبدأ بـ * أو &، بين علامتي اقتباس. الإحالات مثل *name غير ممكنة: اكتب القيمة مرة أخرى.",
    "bracketText": [
     "«[",
     [

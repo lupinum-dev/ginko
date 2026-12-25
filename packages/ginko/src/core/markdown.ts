@@ -18,7 +18,7 @@ import { checkComponentTree, componentSlotNodes, isBlockedTag, isOpenRegistry, t
 import { isSafeHref } from './href.ts'
 import { FACT_TAG } from './facts.ts'
 import { withoutCode } from './file-refs.ts'
-import { fileFrontmatter, footnoteDefinitions, inlineComponentStart, paragraphs } from './markdown-shape.ts'
+import { fileFrontmatter, footnoteDefinitions, inlineComponentStart, paragraphs, readableProps } from './markdown-shape.ts'
 import type { Json } from './types.ts'
 import { aspectRatio, FRAME_FILLS } from './frames.ts'
 
@@ -232,7 +232,8 @@ export interface ParsedMarkdown {
   problemMessages: MarkdownProblem[]
   /**
    * True when the text has parts the tree does not show: link reference definitions (`[g]: https://…`, resolved into
-   * their links and images) and HTML comments (`<!-- … -->`). A text written from the tree would lose them.
+   * their links and images), HTML comments (`<!-- … -->`) and component properties that cannot be read. A text written
+   * from the tree would lose them.
    */
   hidden?: true
 }
@@ -250,18 +251,19 @@ export async function parseMarkdown(text: string, options: ParseOptions = {}): P
   let body = text
   let summary: Node[] | undefined
   let hidden = false
+  const badProps = new Set<number>()
   const plugins = [
     ...(options.frontmatter ? [fileFrontmatter((text) => { body = text })] : []),
     paragraphs(),
     // comark 0.8 linked bare URLs and domains on its own; since 0.9 that is a plugin. These options keep the old links.
     linkify({ fuzzyLink: true, urlAuth: true }),
-    alert(), taskList(), components(), inlineComponentStart(), attributes(), referenceDefinitions(() => { hidden = true }),
+    alert(), taskList(), components(), readableProps((line) => { badProps.add(line); hidden = true }), inlineComponentStart(), attributes(), referenceDefinitions(() => { hidden = true }),
     // Every profile parses these; profileCheck refuses the tags a profile does not allow, so `$a$` in a
     // `basic` field is reported, not silently kept. Footnotes must run before the check (`[^1]` is a `span` until then).
     emoji(), footnotes(), footnoteDefinitions(), math(), mermaid(),
     htmlComments(() => { hidden = true }),
     moreMarker((nodes) => { summary = nodes }),
-    closedComponents(text, problems),
+    closedComponents(text, problems, badProps),
     profileCheck(options.profile ?? 'page', problems, options.components),
     ...(options.plugins ?? []),
     headingAnchors(),
@@ -448,15 +450,17 @@ const isBlockOpen = (token: unknown): token is BlockOpen =>
  * comark ends an unclosed `::name` block at the end of its parent (the text, or the enclosing `:::gallery`), so the
  * text after it becomes the component's content and the site drops it. comark keeps no flag for this, but the open
  * token's `map[1]` is the line it stopped at: the closing marker, or the parent's end. `>` covers a block in a quote.
+ * `badProps` are the lines (from 0) of properties that cannot be read (readableProps).
  * Depends on comark 0.7's token shape (`mdc_block_open`, `map`, `markup`); validate.test.ts fails if that changes.
  */
-function closedComponents(text: string, problems: MarkdownProblem[]) {
+function closedComponents(text: string, problems: MarkdownProblem[], badProps: ReadonlySet<number>) {
   return defineComarkPlugin(() => ({
     name: 'ginko-closed',
     post(state) {
       const lines = state.markdown.split('\n')
       // Token lines count in state.markdown, which is the text after a frontmatter block.
       const frontmatterLines = text.split('\n').length - lines.length
+      for (const line of badProps) problems.push({ ...msg('markdown.componentProps'), line: frontmatterLines + line + 1 })
       for (const token of state.tokens) {
         if (!isBlockOpen(token) || lines[token.map[1]]?.replace(/^[\s>]*/, '').trim() === token.markup) continue
         problems.push({ ...msg('markdown.componentNotClosed', { tag: token.info, close: token.markup }), line: frontmatterLines + token.map[0] + 1 })
