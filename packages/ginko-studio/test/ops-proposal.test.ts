@@ -159,7 +159,7 @@ describe('when it shows on the website', () => {
     // D131: a change for a later day says its day and offers no Rückgängig (it is cancelled in the editor's notice).
     ['a save for a later day', 'entries.save', { entry: 'e', rev: 2, change: 'c1', dated: 'd1', from: '2026-10-17' }, () => ops.saveEntry({ entry: 'e', baseRev: 1, fields: {}, op: 'o', from: '2026-10-17' }), 'Saved. On the website from Saturday 17 October.'],
     ['changes published for a later day', 'entries.publish', { entry: 'e', state: 'live', from: '2026-10-17' }, () => ops.publishChanges('e', 1, 2, { from: '2026-10-17', main: 'de' }), 'Changes from Saturday 17 October.'],
-    ['a save that shows now', 'entries.save', { entry: 'e', rev: 2, change: 'c1' }, () => ops.saveEntry({ entry: 'e', baseRev: 1, fields: {}, op: 'o' }), 'Saved. On the website in about a minute.'],
+    ['a save that shows now', 'entries.save', { entry: 'e', rev: 2, change: 'c1' }, () => ops.saveEntry({ entry: 'e', baseRev: 1, fields: {}, op: 'o' }), 'Saved. On the website in about a minute. If it still shows the old version, reload it once.'],
   ])('%s', async (_name, mutation, result, run, text) => {
     mocks.toasts.length = 0
     mocks.results.set(mutation, result)
@@ -230,15 +230,15 @@ test('a save, a create and a publish add what the other languages show; a draft 
   await ops.publishEntry('e', 1, { timeZone: 'Europe/Vienna', main: 'de' })
   const note = 'The English website shows the new texts in German until they are translated.'
   expect(mocks.toasts.map((t) => t.text)).toEqual([
-    `Saved. On the website in about a minute. ${note}`, `Created. On the website in about a minute. ${note}`, 'Draft saved.',
-    'Published. On the website in about a minute. In English, the page appears only once all needed texts are translated.',
+    `Saved. On the website in about a minute. If it still shows the old version, reload it once. ${note}`, `Created. On the website in about a minute. If it still shows the old version, reload it once. ${note}`, 'Draft saved.',
+    'Published. On the website in about a minute. If it still shows the old version, reload it once. In English, the page appears only once all needed texts are translated.',
   ])
 })
 
 // Wrong behaviour caught: a new entry saved as a draft, planned or published says the same thing ("Created."), so the
 // person cannot tell whether it is on the website; a planned one shows a time in the wrong zone.
 test.each([
-  ['published', { publish: {} }, { entry: 'e', state: 'live' }, 'Published. On the website in about a minute.'],
+  ['published', { publish: {} }, { entry: 'e', state: 'live' }, 'Published. On the website in about a minute. If it still shows the old version, reload it once.'],
   ['a draft', {}, { entry: 'e', state: 'draft' }, 'Saved as a draft.'],
   ['planned', { publish: { at: Date.parse('2026-10-16T07:00:00Z') } }, { entry: 'e', state: 'draft', publishAt: Date.parse('2026-10-16T07:00:00Z') }, 'Scheduled. Goes live 16 Oct, 09:00.'],
 ])('creating an entry with drafts, %s, says so', async (_name, options, result, text) => {

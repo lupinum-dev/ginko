@@ -72,6 +72,16 @@ test('a session ended on the server shows the signed-out page with a sign-in lin
   expect(wrapper.get('[role="alert"] a').attributes('href')).toBe('/login?redirect=%2Fs%2Frestaurant%2Fall%2Fdishes%2Fe1')
 })
 
+// Wrong behaviour caught: signed out while typing, the person read nothing about her text and typed it again.
+test('signed out with a kept copy, the page says that the text comes back', async () => {
+  const wrapper = mountLayout()
+  localStorage.setItem(localDraftKey('restaurant', 'u1', 'e1'), JSON.stringify({ v: 1, savedAt: Date.now(), baseRev: 1, locale: 'de', fields: { name: 'Suppe' } }))
+  user.value = undefined
+  meta.error.value = normalizeConvexError(new ConvexError({ code: 'FORBIDDEN', key: 'errors.signInRequired', message: 'Bitte melde dich an.' }), { functionName: 'sites:meta' })
+  await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toContain('Nach dem Anmelden bekommst du es in diesem Browser zurück.')
+})
+
 // Wrong behaviour caught: (a) one timed-out load of the site data (a reconnect burst, a deploy) tore down the open
 // form and told an owner to ask to be invited again; (b) a first load that failed was a dead end; (c) a member removed
 // from the team kept a working page.

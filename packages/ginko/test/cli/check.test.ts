@@ -161,6 +161,9 @@ describe('ginko check and links in content files', () => {
   it('reports an unknown key of the site config and exits 1', async () => {
     const { code, lines } = await runCheck(siteWith('Text.', { ...config, redirect: [] }))
     expect(lines.slice(0, 2)).toEqual(['ginko.config.ts is invalid:', expect.stringContaining('Unknown key “redirect”')])
+    // The keys as the site file writes them, not the stored ones (`site`, `platform`), which defineSite refuses.
+    expect(lines[1]).toContain('Known keys: name, url, timeZone,')
+    expect(lines[1]).toContain('entries, studio')
     expect(code).toBe(1)
   })
 
@@ -295,6 +298,12 @@ describe('ginko check notes a site without marks', () => {
     const { code, lines } = await runCheck(path, ['--offline'])
     expect([code, lines.includes(NO_MARKS)]).toEqual([0, noted])
   })
+})
+
+// Wrong behaviour caught: the line for people names the entry (`content/docs/einstieg`), which is no file they can open.
+it('names the file and the field of a broken link', async () => {
+  const { lines } = await runCheck(siteWith('Siehe [Nichts](/nirgends).'))
+  expect(lines).toContain('content/docs/einstieg.md (body): Path /nirgends matches no entry, no page and no file in public/.')
 })
 
 // Wrong behaviour caught: a tool that reads the JSON line gets a problem without its kind or place (the id

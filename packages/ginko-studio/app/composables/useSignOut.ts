@@ -2,6 +2,7 @@
 // person's other devices (the account menu).
 import { useI18n } from '#imports'
 import { forgetLocalDrafts, localDraftKeys } from './useLocalDraft'
+import { forgetRecent } from './useRecentEntries'
 
 export function useSignOut() {
   const { client, user } = useConvexAuth()
@@ -24,6 +25,7 @@ export function useSignOut() {
       const result = await client.signOut()
       if (result.error) throw result.error
       if (id) forgetLocalDrafts(id)
+      forgetRecent()
       await navigateTo('/login')
     } catch (error) {
       console.error(error)

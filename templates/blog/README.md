@@ -209,9 +209,7 @@ under `pages` with its path per language (`now: { en: '/now', de: '/jetzt' }`, w
 `useGinkoPath()('now')` links to it and the sitemap lists it. Put it in the menu with
 `{ page: 'now', label: { en: 'Now', de: 'Jetzt' } }` in `nav`.
 
-For pages written in Markdown, take the `pages` brick from Ginko's starter template (`app/bricks/pages.ts` and
-`app/pages/[...slug].vue`, with `pages: pages({ route: '/[slug]', source: 'files' })` in `bricks`); then
-`content/pages/<n>.<name>.md` becomes a page.
+For pages written in Markdown, run `npx ginko add pages`; then `content/pages/<n>.<name>.md` becomes a page.
 
 ## Add or remove a language
 
@@ -232,7 +230,7 @@ prefix.
 |---|---|
 | Topic pages | `app/pages/news/tags/`, and the tag links in `app/pages/news/[slug].vue` (the tag chips and `useTagPath()`), `app/pages/news/index.vue` (the tag nav and `useBlogTags()`) and `app/pages/index.vue` (the "Topics" section and `useBlogTags()`); keep `tags` in the posts as keywords for search engines |
 | Authors (a blog without names) | the `authors` line in every post and the files in `content/people/`; posts, lists, the feed and the home page then show no names. To remove the pages too, also follow the Author pages and About page rows |
-| Author pages | `route` of the `people` brick in `ginko.config.ts` and `app/pages/about/[slug].vue`; names are then plain text |
+| Author pages | the `people` line in `entries` and `pages: true` of the `people` brick in `ginko.config.ts`, and `app/pages/about/[slug].vue`; names are then plain text |
 | The About page | `pages.team`, its `nav` item, `app/pages/team.vue`, `app/components/people/`, `i18n/people/`, `"people"` in `package.json` → `ginko.features`; keep the `people` brick while posts name authors |
 | Feed | the `feeds.posts` line in `ginko.config.ts`, the feed link in `app/pages/news/index.vue` (the visible link, the `rel="alternate"` link in `useHead()`, `useGinkoFeedPath()` and the `Rss` import) and in `app/components/site/FooterStatus.vue` (the feed item, `useGinkoFeedPath()` and `Rss` in its import), the sentence about the feed in `content/posts/why-we-keep-field-notes*.md` ("Follow along") and the feed bullet in `content/legal/1.privacy*.md` |
 | Notices | `content/notices/`, the `notices` brick (with its comment) and its import in `ginko.config.ts`, `<SiteNotice />` in `app/layouts/default.vue`, `app/components/site/Notice.vue` |
@@ -256,9 +254,9 @@ prefix.
 
 Ginko Studio is the editor of the Ginko platform: authors write, save drafts and set a time for a post to go live on
 their phone, without Git; Today lists the drafts and the scheduled posts. You host the platform yourself: see [Host
-the platform](https://ginko.lupinum.com/docs/host-the-platform). The site stays the same code: each brick in
-`ginko.config.ts` loses its `source: 'files'`, and its content then comes from the Studio. Until then, everything here
-works without it.
+the platform](https://ginko.lupinum.com/docs/host-the-platform). The site stays the same code: name a brick in
+`studio.bricks` of `ginko.config.ts`, and its content comes from the Studio. Until then, everything here works without
+it.
 
 ## Updating
 

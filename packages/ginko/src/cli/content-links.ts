@@ -65,12 +65,12 @@ export async function checkFileLinks(input: { config: SiteInput; root: string; l
   const issues = await fileLinkIssues({ bundles, schema, site: input.config, publicDir, root: input.root, log: input.log, fetch: input.fetch, external: true })
   for (const i of issues) {
     const message = english(i)
-    input.log(`content/${i.id}: ${message}`)
     // The file that holds the value: the language's own file, or the main file when the field fell back to it (the
     // item's `fallback` leaves) or the language has no file.
     const files = result.entryFiles[i.id]
     const own = fellBack(bundles.find((b) => b.locale === i.locale), i.brick, i.id, i.field) ? undefined : files?.[i.locale]
     const file = own ?? files?.[main]
+    input.log(`content/${file ?? i.id} (${i.field}): ${message}`)
     input.problems.push({
       code: i.key,
       severity: i.severity === 'error' ? 'error' : 'warning',

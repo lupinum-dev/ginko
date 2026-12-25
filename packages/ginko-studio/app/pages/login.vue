@@ -43,6 +43,9 @@ async function sendCode() {
     step.value = 'code'
     await nextTick()
     codeInput.value?.$el.focus()
+  } catch {
+    // No answer at all (no network, or the platform is down): the auth client throws.
+    error.value = t('login.offline')
   } finally {
     busy.value = false
   }
@@ -67,6 +70,8 @@ async function signIn() {
       return
     }
     await navigateTo(returnTo.value ?? '/')
+  } catch {
+    error.value = t('login.offline')
   } finally {
     busy.value = false
   }

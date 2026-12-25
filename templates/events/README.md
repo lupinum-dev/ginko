@@ -227,8 +227,8 @@ Ginko Studio is the editor of the Ginko platform: during the event, someone on t
 room or marks it sold out or cancelled from their phone in a few taps, and it is right on every page at once; notices
 end by themselves, and the Today page shows the next event and how many speakers have no bio yet. You host the
 platform yourself: see [Host the platform](https://ginko.lupinum.com/docs/host-the-platform). The site stays the same
-code: each brick in `ginko.config.ts` loses its `source: 'files'`, and its content then comes from the Studio. Until
-then, everything here works without it.
+code: name a brick in `studio.bricks` of `ginko.config.ts`, and its content comes from the Studio. Until then,
+everything here works without it.
 
 ## Updating
 

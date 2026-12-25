@@ -1,4 +1,5 @@
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, normalize } from 'node:path'
 import { afterAll, describe, expect, test } from 'vitest'
@@ -73,6 +74,17 @@ describe('shadcn-vue registry', () => {
     expect(importing).toEqual([])
     expect(byName.get('inline-toc')!.files[0]!.content).toContain('const GINKO_TOC_KEY = "ginko:toc"')
     for (const [name, value] of Object.entries(INTERNAL_VALUES)) expect(internal[name as keyof typeof internal], name).toBe(value)
+  })
+
+  test('a production build keeps the default colours of a site without a color-scheme', async () => {
+    // The Vite of vitest, the same major as Nuxt's.
+    const { build } = await import(createRequire(import.meta.resolve('vitest')).resolve('vite')) as { build: (config: object) => Promise<unknown> }
+    const entry = join(import.meta.dirname, '../src/runtime/styles.css')
+    const out = await build({ configFile: false, logLevel: 'silent', build: { write: false, rollupOptions: { input: entry } } })
+    const css = String((out as { output: { fileName: string; source?: string | Uint8Array }[] }).output.find((f) => f.fileName.endsWith('.css'))?.source)
+    // Vite writes each default as both halves; without a value for the two variables, no half is valid.
+    expect(css).toContain('var(--lightningcss-light,')
+    expect(css).toMatch(/:where\(:root\)\{--lightningcss-light:initial;--lightningcss-dark: ?\}/)
   })
 
   test('styles.css imports exactly the stylesheets of STYLES, in order', () => {

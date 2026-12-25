@@ -738,6 +738,27 @@ describe('the footer of a live entry with unpublished changes', () => {
     }
   })
 
+  // Wrong behaviour caught: opening "Veröffentlichen …" or "Offline nehmen" removed the pressed button, and so did
+  // "Abbrechen", so the focus fell to the top of the page and a screen reader never read the question.
+  test('the publish and offline questions take the focus, and "Abbrechen" gives it back to their button', async () => {
+    const entry = entryOf({ pending: { since: at, at, fields: ['title'] } })
+    const wrapper = mount(EntryEditor, { props: { site, schema, brickKey: 'blog', brick: schema.bricks.blog!, entry, canRemove: false }, global: { stubs }, attachTo: document.body })
+    await flushPromises()
+    const press = async (text: string) => {
+      const button = wrapper.findAll('button').find((b) => b.text() === text)!
+      ;(button.element as HTMLElement).focus()
+      await button.trigger('click')
+      await flushPromises()
+    }
+    for (const [open, question] of [['Veröffentlichen …', 'publish-title'], ['Offline nehmen', 'unpublish-warning']] as const) {
+      await press(open)
+      expect(document.activeElement?.getAttribute('aria-labelledby')).toBe(question)
+      await press('Abbrechen')
+      expect(document.activeElement?.textContent).toBe(open)
+    }
+    wrapper.unmount()
+  })
+
   // Wrong behaviour caught: Veröffentlichen takes the page offline (the draft path) or puts live a version the person
   // never saw; Verwerfen throws the changes away without asking.
   test('publish sends the saved changes with the rev the form saw; discard asks first', async () => {

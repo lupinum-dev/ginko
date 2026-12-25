@@ -19,6 +19,9 @@ export const auth: BetterConvexAuth<DataModel> = createBetterConvexAuth<DataMode
   // The session token carries the email for Convex identity; access checks read the live user row instead
   // (lib/access.ts currentUser), so a changed or unproven address never grants anything.
   defineSessionClaims: ({ user }) => ({ email: user.email }),
+  // 30 days without use, the longest better-convex allows; use renews it once a day. A code by mail is the only way in,
+  // so a shorter time costs an owner who edits a few times a month a code each visit.
+  session: { expiresIn: 30 * 24 * 60 * 60 },
   emailOTP: { otpLength: 6, expiresIn: 5 * 60, allowedAttempts: 3 },
   // Codes are the only way in: a code proves the mailbox, which the sign-up gate below relies on. The library turns
   // email and password on unless it is switched off, and a password sign-up proves nothing about the address.

@@ -213,15 +213,15 @@ test.each([
 // Wrong behaviour caught (slice 3, ruling 5): the select started on the first role, so one click on "Einladung
 // senden" gave rights nobody chose; a role with no task in the Studio was offered, so the person could only look.
 test.each([
-  ['two roles with tasks', allRoles, ['Rolle wählen', 'FAQ-Pflege', 'FAQ mit Ja'], '', true],
-  ['one role with tasks', { faqDesk: allRoles.faqDesk, readers: allRoles.readers }, ['FAQ-Pflege'], 'faqDesk', false],
-])('the invitation select with %s', async (_, kept, options, value, off) => {
+  ['two roles with tasks', allRoles, ['Rolle wählen', 'FAQ-Pflege', 'FAQ mit Ja'], '', false],
+  ['one role with tasks', { faqDesk: allRoles.faqDesk, readers: allRoles.readers }, ['FAQ-Pflege'], 'faqDesk', true],
+])('the invitation select with %s', async (_, kept, options, value, valid) => {
   roles = kept
   const wrapper = mountPage()
   await flushPromises()
   await wrapper.findAll('button').find((b) => b.text() === 'Einladen')!.trigger('click')
   const send = wrapper.findAll('button').find((b) => b.text() === 'Einladung senden')!
-  expect([wrapper.findAll('#invite-role option').map((o) => o.text()), wrapper.get<HTMLSelectElement>('#invite-role').element.value, send.attributes('disabled') !== undefined]).toEqual([options, value, off])
+  expect([wrapper.findAll('#invite-role option').map((o) => o.text()), wrapper.get<HTMLSelectElement>('#invite-role').element.value, wrapper.get<HTMLSelectElement>('#invite-role').element.checkValidity(), send.attributes('disabled')]).toEqual([options, value, valid, undefined])
   wrapper.unmount()
 })
 

@@ -614,10 +614,13 @@ export function useEntryForm(o: EntryFormOptions) {
 
   function keepLocal() {
     const key = localKey.value
-    // While a copy is offered, it stays as it is until the person decides.
-    if (!key || localOffer.value) return
-    const fields: Data = isCreate.value ? copy(draft.value) : Object.fromEntries(changed.value.map((k) => [k, copy(draft.value[k] ?? null)]))
-    if (!dirty.value || (!Object.keys(fields).length && !extrasTyped.value)) return clearLocalDraft(key)
+    if (!key) return
+    // While a copy is offered, new input goes into it field by field (the newest wins), so neither the old nor the new
+    // text is lost before the person decides. A copy of another language stays as it is: its texts cannot be mixed.
+    const offered = localOffer.value
+    if (offered && offered.locale !== o.locale()) return
+    const fields: Data = isCreate.value && !offered ? copy(draft.value) : Object.fromEntries(changed.value.map((k) => [k, copy(draft.value[k] ?? null)]))
+    if (!dirty.value || (!Object.keys(fields).length && !extrasTyped.value)) return offered ? writeLocalDraft(key, offered) : clearLocalDraft(key)
     const base = isCreate.value ? undefined : Object.fromEntries(Object.keys(fields).map((k) => [k, copy(baseline.value[k] ?? null)]))
     // Area and title name the input on Heute; a single is named by its area.
     const brick = o.brick()
@@ -627,7 +630,8 @@ export function useEntryForm(o: EntryFormOptions) {
     const name = o.name?.value
     const names = typedNames()
     writeLocalDraft(key, {
-      v: 1, savedAt: Date.now(), baseRev: baseRev.value, locale: o.locale(), fields, brick: o.brickKey(), ...(title ? { title } : {}), ...(base ? { base } : {}),
+      ...offered,
+      v: 1, savedAt: Date.now(), baseRev: Math.min(baseRev.value, offered?.baseRev ?? baseRev.value), locale: o.locale(), fields: { ...offered?.fields, ...fields }, brick: o.brickKey(), ...(title ? { title } : {}), ...(base ? { base: { ...offered?.base, ...base } } : {}),
       ...(from ? { from } : {}), ...(until ? { until } : {}), ...(o.yearly?.value ? { yearly: true as const } : {}), ...(name ? { name } : {}), ...(Object.keys(names).length ? { names } : {}),
       ...(o.draft ? { online: !o.draft() } : {}),
     })
@@ -684,11 +688,12 @@ export function useEntryForm(o: EntryFormOptions) {
     reconcile()
   }
 
-  /** "Nicht wiederherstellen" on the offer: the copy goes for good, the form stays as it is. */
+  /** "Nicht wiederherstellen" on the offer: the copy goes for good, the form stays as it is and is kept again. */
   function dropLocal() {
     const key = localKey.value
     if (key) clearLocalDraft(key)
     localOffer.value = null
+    keepLocal()
   }
 
   return { draft, baseline, initial, baseRev, ready, issues, notes, fieldIssues, showFieldErrors, problem, conflict, busy, offline, waiting, unchangedDay, confirm, blockers, isCreate, changed, dirty, created, localOffer, load, setField, flush, save, saveAgain, saveAsNew, restoreAndSave, discard, restoreLocal, dropLocal, keepMine, takeTheirs, listMerge, mergeLists, periodGone, periodTaken, periodTurned, turnedTo, periodOffline, newEntry }

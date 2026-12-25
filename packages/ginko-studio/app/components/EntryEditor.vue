@@ -394,6 +394,8 @@ const status = computed(() => {
   return st.now === 'draft' ? badges[0] : badges.find((b) => b.key !== 'now' && !b.key.startsWith('ends')) ?? badges[0]
 })
 const statusText = computed(() => status.value?.text ?? '')
+/** A named exception makes a long state ("Betriebsurlaub Winter: von … bis …"): it wraps instead of widening the page. */
+const LONG_STATE = 'max-w-full shrink justify-start rounded-xl whitespace-normal'
 /**
  * "Auf der Website zeigen" (slice 6): where an online entry shows, its own page, else the page its brick names
  * (previewPageOf, the start page without one). From 768 px it opens the website view there with the entry selected (a
@@ -420,8 +422,19 @@ useCrumbs(() => [
   { label: t('nav.all'), to: base.value },
   ...(props.brick.kind === 'collection' ? [{ label: shown(props.brick.label), to: `${base.value}/${props.brickKey}` }, { label: title.value }] : [{ label: title.value }]),
 ])
-// After a refused save, the first field with an error gets the focus (its message is read with it).
-watch(issues, (list) => { if (list.length) nextTick(() => formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()) })
+// After a refused save, the first field with an error gets the focus (its message is read with it), in the middle of
+// the window: on a phone the browser alone would leave it under the sticky save bar or the open publish panel.
+watch(issues, (list) => {
+  if (list.length) nextTick(() => {
+    const control = formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')
+    control?.scrollIntoView({ block: 'center' })
+    control?.focus({ preventScroll: true })
+  })
+})
+
+// A refusal that names no field stands above the form, out of sight from the sticky save bar.
+const problemLine = ref<HTMLElement | null>(null)
+watch(problem, (text) => { if (text) nextTick(() => { if (!issues.value.length) problemLine.value?.scrollIntoView({ block: 'nearest' }) }) })
 
 // Field groups (display only). Phones always show headings; tabs need room.
 // The start of a repeating collection is not shown: the title or the choice of a free period stands for it.
@@ -728,6 +741,17 @@ async function doUnpublish() {
 
 
 const askDiscard = ref(false)
+// "Veröffentlichen …" and "Offline nehmen" give way to their question, and the question to them: without this the focus
+// falls to the top of the page each time. The question takes it; closed, it goes back to the button, or to the title
+// when the button is gone too. Only a lost focus moves: a refused publish has put it on the field that is wrong.
+const vTakeFocus = { mounted: (el: HTMLElement) => el.focus() }
+const asked = computed(() => (publishing.value ? 'publish' : askUnpublish.value ? 'unpublish' : ''))
+watch(asked, (now, before) => {
+  if (!now) nextTick(() => {
+    if (document.activeElement && document.activeElement !== document.body) return
+    ;(document.querySelector<HTMLElement>(`[data-asks="${before}"]`) ?? document.getElementById('entry-title'))?.focus()
+  })
+})
 const discardBusy = ref(false)
 const discardError = ref('')
 /** Verwerfen: unsaved input goes too, then the saved changes; the form shows the website's version again. */
@@ -843,7 +867,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
             <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <!-- tabindex: the focus lands here when the last notice of a planned change goes (DatedNotices). -->
               <h1 id="entry-title" class="text-2xl outline-none min-[900px]:text-[1.875rem]" tabindex="-1">{{ title }}</h1>
-              <Badge v-if="bar && !sideMode && statusText" :variant="statusVariant">{{ statusText }}</Badge>
+              <Badge v-if="bar && !sideMode && statusText" :variant="statusVariant" :class="LONG_STATE">{{ statusText }}</Badge>
             </div>
             <DropdownMenu v-if="entry && !removed">
               <DropdownMenuTrigger as-child>
@@ -861,7 +885,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
           </div>
           <!-- Phones and the one-column desktop form: the status under the title. The right column has its own card. -->
           <div v-if="statusText && !sideMode && !(bar && state === 'live')" class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Badge v-if="!bar" :variant="statusVariant" class="text-sm">{{ statusText }}</Badge>
+            <Badge v-if="!bar" :variant="statusVariant" :class="[LONG_STATE, 'text-sm']">{{ statusText }}</Badge>
             <Popover v-if="entry && state !== 'live'" v-model:open="whyOpen">
               <PopoverTrigger as-child>
                 <Button type="button" variant="link" class="h-9 px-0 pointer-coarse:h-11">{{ t('basics.why.link') }}</Button>
@@ -892,12 +916,12 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
         <!-- Wide screens without the right column: publishing under the header (the top bar has no room for the panel). -->
         <template v-if="bar && !sideMode">
           <EntryPublishPanel
-            v-if="publishing" v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
+            v-if="publishing" v-take-focus v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
             :time-zone="timeZone" :scheduled="!!scheduledAt" :busy="publishBusy || busy" :error="publishError" :by-day="keepsChanges" :day-error="dayError" :review="publishReviewed" :ahead="ahead"
             @publish="doPublish" @clear-schedule="doUnpublish" @cancel="publishing = false"
           />
-          <div v-if="askUnpublish" class="grid gap-2.5 rounded-lg border bg-sidebar p-3.5">
-            <p>{{ t('entry.unpublish.warning', { title }) }}</p>
+          <div v-if="askUnpublish" v-take-focus tabindex="-1" role="group" aria-labelledby="unpublish-warning" class="grid gap-2.5 rounded-lg border bg-sidebar p-3.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/80">
+            <p id="unpublish-warning">{{ t('entry.unpublish.warning', { title }) }}</p>
             <div class="flex flex-wrap gap-2">
               <Button type="button" variant="destructive" :disabled="publishBusy" @click="doUnpublish">{{ t('entry.unpublish.button') }}</Button>
               <Button type="button" variant="outline" @click="askUnpublish = false">{{ t('entry.cancel') }}</Button>
@@ -924,7 +948,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
           :can-keep-both="!!form.listMerge.value"
           @keep-mine="keepMine" @take-theirs="form.takeTheirs()" @keep-both="keepBoth"
         />
-        <p v-if="problem" class="rounded-md bg-destructive/10 px-3 py-2.5 font-medium text-destructive" role="alert">{{ problem }}</p>
+        <p v-if="problem" ref="problemLine" class="scroll-my-20 rounded-md bg-destructive/10 px-3 py-2.5 font-medium text-destructive" role="alert">{{ problem }}</p>
         <p v-if="readOnly" class="rounded-md bg-muted px-3 py-2.5 text-muted-foreground" role="status">{{ readOnlyNote }}</p>
 
         <NavPlace v-if="navTree" :slug="site.slug" :brick-key="brickKey" :entry="entry?._id" :place="place" :language="locale" :new-draft="brick.kind === 'collection'" />
@@ -972,7 +996,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
           <template v-if="!bar">
             <!-- aria-disabled, not disabled: a disabled button cannot keep the focus, so a keyboard save would drop it to the page top. -->
             <Button v-if="!readOnly" type="submit" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="shrunk.length ? 'entry-shrunk' : undefined" :aria-disabled="saveBlocked ? 'true' : undefined">{{ saveLabel }}</Button>
-            <Button v-if="publishable && !publishing && !removed" type="button" variant="ghost" :disabled="busy" @click="openPublish">{{ scheduledAt ? t('entry.publish.changeSchedule') : t('entry.publish.open') }}</Button>
+            <Button v-if="publishable && !publishing && !removed" type="button" variant="ghost" :disabled="busy" data-asks="publish" @click="openPublish">{{ scheduledAt ? t('entry.publish.changeSchedule') : t('entry.publish.open') }}</Button>
             <template v-if="!readOnly">
               <span v-if="!dirty && waiting" class="font-medium text-warning">{{ t('changes.waitsForYes') }}</span>
               <span v-else-if="!dirty && savedOnce" class="font-medium text-success">{{ savedText }}</span>
@@ -985,16 +1009,16 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
               <a :href="onWebsite.href" target="_blank" rel="noopener">{{ t('website.show') }}<span class="sr-only"> {{ t('nav.newTab') }}</span></a>
             </Button>
             <template v-if="offlineable && entry && state === 'live' && !removed">
-              <Button v-if="!askUnpublish" type="button" variant="ghost" @click="askUnpublish = true">{{ t('entry.unpublish.button') }}</Button>
-              <span v-else class="flex basis-full flex-wrap items-center gap-2">
-                {{ t('entry.unpublish.warning', { title }) }}
+              <Button v-if="!askUnpublish" type="button" variant="ghost" data-asks="unpublish" @click="askUnpublish = true">{{ t('entry.unpublish.button') }}</Button>
+              <span v-else v-take-focus tabindex="-1" role="group" aria-labelledby="unpublish-warning" class="flex basis-full flex-wrap items-center gap-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/80">
+                <span id="unpublish-warning">{{ t('entry.unpublish.warning', { title }) }}</span>
                 <Button type="button" variant="destructive" :disabled="publishBusy" @click="doUnpublish">{{ t('entry.unpublish.button') }}</Button>
                 <Button type="button" variant="outline" @click="askUnpublish = false">{{ t('entry.cancel') }}</Button>
               </span>
               <p v-if="publishError && askUnpublish" class="rounded-md bg-destructive/10 px-3 py-2.5 font-medium text-destructive" role="alert">{{ publishError }}</p>
             </template>
             <EntryPublishPanel
-              v-if="publishing" v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
+              v-if="publishing" v-take-focus v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
               :time-zone="timeZone" :scheduled="!!scheduledAt" :busy="publishBusy || busy" :error="publishError" :by-day="keepsChanges" :day-error="dayError" :review="publishReviewed" :ahead="ahead"
               @publish="doPublish" @clear-schedule="doUnpublish" @cancel="publishing = false"
             />
@@ -1006,9 +1030,9 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
            search fields. Inside the form, so Enter and the shortcuts work there too. -->
       <aside v-if="sideMode" class="side-col grid content-start gap-4" :aria-label="t('entry.side.label')">
         <section v-if="statusCard" class="grid gap-3 rounded-[14px] border bg-card p-4">
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-semibold">{{ t('entry.side.status') }}</h2>
-            <Badge v-if="statusText" :variant="statusVariant">{{ statusText }}</Badge>
+            <Badge v-if="statusText" :variant="statusVariant" :class="LONG_STATE">{{ statusText }}</Badge>
           </div>
           <p v-if="statusNote" class="text-[13px] text-muted-foreground">{{ statusNote }}</p>
           <Popover v-if="entry && state !== 'live'" v-model:open="whyOpen">
@@ -1023,16 +1047,16 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
             </PopoverContent>
           </Popover>
           <EntryPublishPanel
-            v-if="publishing" v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
+            v-if="publishing" v-take-focus v-model:when="when" v-model:at="at" v-model:picked="picked" v-model:day="day" :question="publishQuestionText"
             :time-zone="timeZone" :scheduled="!!scheduledAt" :busy="publishBusy || busy" :error="publishError" :by-day="keepsChanges" :day-error="dayError" :review="publishReviewed" :ahead="ahead"
             @publish="doPublish" @clear-schedule="doUnpublish" @cancel="publishing = false"
           />
           <div v-else-if="!removed" class="flex flex-wrap gap-2">
-            <Button v-if="publishable" type="button" variant="outline" size="sm" :disabled="busy" @click="openPublish">{{ scheduledAt ? t('entry.publish.changeSchedule') : t('entry.publish.open') }}</Button>
-            <Button v-if="offlineable && entry && state === 'live' && !askUnpublish" type="button" variant="ghost" size="sm" class="text-muted-foreground" @click="askUnpublish = true">{{ t('entry.unpublish.button') }}</Button>
+            <Button v-if="publishable" type="button" variant="outline" size="sm" :disabled="busy" data-asks="publish" @click="openPublish">{{ scheduledAt ? t('entry.publish.changeSchedule') : t('entry.publish.open') }}</Button>
+            <Button v-if="offlineable && entry && state === 'live' && !askUnpublish" type="button" variant="ghost" size="sm" class="text-muted-foreground" data-asks="unpublish" @click="askUnpublish = true">{{ t('entry.unpublish.button') }}</Button>
           </div>
-          <div v-if="askUnpublish" class="grid gap-2.5 border-t pt-3">
-            <p class="text-sm">{{ t('entry.unpublish.warning', { title }) }}</p>
+          <div v-if="askUnpublish" v-take-focus tabindex="-1" role="group" aria-labelledby="unpublish-warning" class="grid gap-2.5 border-t pt-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/80">
+            <p id="unpublish-warning" class="text-sm">{{ t('entry.unpublish.warning', { title }) }}</p>
             <div class="flex flex-wrap gap-2">
               <Button type="button" variant="destructive" size="sm" :disabled="publishBusy" @click="doUnpublish">{{ t('entry.unpublish.button') }}</Button>
               <Button type="button" variant="outline" size="sm" @click="askUnpublish = false">{{ t('entry.cancel') }}</Button>
@@ -1062,8 +1086,8 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
         <component :is="showPreview ? EyeOffIcon : EyeIcon" aria-hidden="true" />{{ showPreview ? t('entry.preview.close') : t('entry.preview.label') }}
       </Button>
       <Button v-if="onWebsite?.to" as-child variant="ghost" class="h-9 px-3"><NuxtLink :to="onWebsite.to">{{ t('website.show') }}</NuxtLink></Button>
-      <Button v-if="publishable && !publishing && !removed && !sideMode" type="button" variant="outline" class="h-9" :disabled="busy" @click="openPublish">{{ scheduledAt ? t('entry.publish.changeSchedule') : t('entry.publish.open') }}</Button>
-      <Button v-if="offlineable && entry && state === 'live' && !removed && !sideMode && !askUnpublish" type="button" variant="ghost" class="h-9 text-muted-foreground" @click="askUnpublish = true">{{ t('entry.unpublish.button') }}</Button>
+      <Button v-if="publishable && !publishing && !removed && !sideMode" type="button" variant="outline" class="h-9" :disabled="busy" data-asks="publish" @click="openPublish">{{ scheduledAt ? t('entry.publish.changeSchedule') : t('entry.publish.open') }}</Button>
+      <Button v-if="offlineable && entry && state === 'live' && !removed && !sideMode && !askUnpublish" type="button" variant="ghost" class="h-9 text-muted-foreground" data-asks="unpublish" @click="askUnpublish = true">{{ t('entry.unpublish.button') }}</Button>
       <Button v-if="!readOnly" type="submit" :form="formId" class="h-9" aria-keyshortcuts="Meta+S Control+S" :aria-describedby="shrunk.length ? 'entry-shrunk' : undefined" :aria-disabled="saveBlocked ? 'true' : undefined">{{ saveLabel }}</Button>
     </Teleport>
 
