@@ -67,6 +67,94 @@ const site = (withPeople: boolean) => defineSite({
 })
 const pairs = (issues: Issue[]) => issues.map((i) => [i.path, i.code])
 
+describe('eventJsonLd: the whole output', () => {
+  const place = { '@type': 'Place', name: 'Gasthaus zur Linde', address: { '@type': 'PostalAddress', streetAddress: 'Dorfstraße 12', postalCode: '5020', addressLocality: 'Salzburg', addressCountry: 'AT' } }
+  it.each<[string, Partial<EventJsonLdInput>, Record<string, unknown>]>([
+    ['a full event: plain text description, price and booking', {
+      title: 'Weinabend', url: 'https://linde.example/veranstaltungen/weinabend', when: { from: '2026-11-06', to: '2026-11-07' },
+      location: { name: 'Gasthaus zur Linde', address: { street: 'Dorfstraße 12', postalCode: '5020', city: 'Salzburg', country: 'AT' } },
+      description: { nodes: [['p', {}, 'Ein Abend mit ', ['strong', {}, 'Wein'], '.']] },
+      image: 'https://linde.example/img/weinabend.jpg', price: { amount: 2500 }, currency: 'EUR', booking: 'https://linde.example/reservierung',
+    }, {
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: 'Weinabend',
+      startDate: '2026-11-06',
+      endDate: '2026-11-07',
+      eventStatus: 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: place,
+      url: 'https://linde.example/veranstaltungen/weinabend',
+      image: 'https://linde.example/img/weinabend.jpg',
+      description: 'Ein Abend mit Wein.',
+      offers: { '@type': 'Offer', price: '25.00', priceCurrency: 'EUR', url: 'https://linde.example/reservierung' },
+    }],
+    // Wrong behaviour caught: every price was divided by 100, so a JPY price came out 100 times too small.
+    ['a price in a currency without minor units (JPY)', {
+      title: 'Sake', url: 'https://linde.example/veranstaltungen/sake', when: { from: '2026-11-06', to: '2026-11-06' },
+      location: { name: 'Gasthaus zur Linde' }, price: { amount: 3500, currency: 'JPY' },
+    }, {
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: 'Sake',
+      startDate: '2026-11-06',
+      endDate: '2026-11-06',
+      eventStatus: 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: { '@type': 'Place', name: 'Gasthaus zur Linde' },
+      url: 'https://linde.example/veranstaltungen/sake',
+      offers: { '@type': 'Offer', price: '3500', priceCurrency: 'JPY' },
+    }],
+    // Wrong behaviour caught: a fully booked event still offered its booking link to search engines.
+    ['fully booked: the offer says SoldOut and drops the booking link', {
+      title: 'Weinabend', url: 'https://linde.example/veranstaltungen/weinabend', when: { from: '2026-11-06', to: '2026-11-06' },
+      location: { name: 'Gasthaus zur Linde' }, price: { amount: 2500 }, currency: 'EUR', booking: 'https://linde.example/reservierung', soldOut: true,
+    }, {
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: 'Weinabend',
+      startDate: '2026-11-06',
+      endDate: '2026-11-06',
+      eventStatus: 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: { '@type': 'Place', name: 'Gasthaus zur Linde' },
+      url: 'https://linde.example/veranstaltungen/weinabend',
+      offers: { '@type': 'Offer', price: '25.00', priceCurrency: 'EUR', availability: 'https://schema.org/SoldOut' },
+    }],
+    ['fully booked without a price: an offer with only the availability', {
+      title: 'Frühschoppen', url: 'https://linde.example/veranstaltungen/fruehschoppen', when: { from: '2026-11-08', to: '2026-11-08' },
+      location: { name: 'Gasthaus zur Linde' }, soldOut: true,
+    }, {
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: 'Frühschoppen',
+      startDate: '2026-11-08',
+      endDate: '2026-11-08',
+      eventStatus: 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: { '@type': 'Place', name: 'Gasthaus zur Linde' },
+      url: 'https://linde.example/veranstaltungen/fruehschoppen',
+      offers: { '@type': 'Offer', availability: 'https://schema.org/SoldOut' },
+    }],
+    ['a minimal event: no image, description, offers or address', {
+      title: 'Frühschoppen', url: 'https://linde.example/veranstaltungen/fruehschoppen', when: { from: '2026-11-08', to: '2026-11-08' },
+      location: { name: 'Gasthaus zur Linde' },
+    }, {
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: 'Frühschoppen',
+      startDate: '2026-11-08',
+      endDate: '2026-11-08',
+      eventStatus: 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: { '@type': 'Place', name: 'Gasthaus zur Linde' },
+      url: 'https://linde.example/veranstaltungen/fruehschoppen',
+    }],
+  ])('writes the event for %s', (_name, input, expected) => {
+    expect(eventJsonLd(event(input))).toEqual(expected)
+  })
+})
+
 describe('sessions', () => {
   it.each([['with a people collection', true], ['with speakers as text', false]])('passes the schema check %s', (_, withPeople) => {
     const schema = serializeSchema(site(withPeople))

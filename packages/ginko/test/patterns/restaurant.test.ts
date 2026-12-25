@@ -3,14 +3,14 @@ import { defineSite, extend } from '@lupinum/ginko'
 import { checkSchema, serializeSchema } from '@lupinum/ginko/internal'
 import { describe, expect, it } from 'vitest'
 import { statusRules } from '@lupinum/ginko/patterns'
-import { allergensEU, events, isLunchPlaceholder, gallery, hours, lunch, menu, notices } from '../src/index.ts'
+import { allergensEU, events, isLunchPlaceholder, gallery, hours, lunch, menu, notices } from '../../src/patterns/index.ts'
 
 const siteWith = (bricks: Record<string, any>) =>
   defineSite({ studio: { id: 'cafe', bricks: 'all' }, name: 'Café', url: 'https://cafe.example', timeZone: 'Asia/Singapore', locales: ['en'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: { home: '/' }, bricks })
 
 describe('labels', () => {
   it('brick, field, task and option labels come in German and English, whatever the site locales are', () => {
-    const schema = JSON.stringify(serializeSchema(siteWith({ hours: hours(), lunch: lunch(), menu: menu() })))
+    const schema = JSON.stringify(serializeSchema(siteWith({ hours: hours({ for: 'restaurant' }), lunch: lunch(), menu: menu() })))
     expect(schema).toContain('{"de":"Öffnungszeiten","en":"Opening hours"}')
     expect(schema).toContain('{"de":"Heute geschlossen","en":"Closed today"}')
     expect(schema).toContain('{"de":"Mittagsmenü","en":"Lunch menu"}')
@@ -22,23 +22,23 @@ describe('labels', () => {
   })
   // Wrong behaviour caught: an English site stores the German placeholder, or a German one the English text.
   it('prefilled texts keep the site locales only', () => {
-    const english = JSON.stringify(serializeSchema(siteWith({ lunch: lunch(), notices: notices() })))
+    const english = JSON.stringify(serializeSchema(siteWith({ lunch: lunch(), notices: notices({ for: 'restaurant' }) })))
     expect(english).toContain('{"en":"To be announced"}')
     expect(english).toContain('{"en":"We are fully booked today."}')
     expect(english).not.toContain('Wird noch bekannt gegeben')
-    const german = JSON.stringify(serializeSchema({ ...siteWith({ lunch: lunch(), notices: notices() }), locales: ['de'] }))
+    const german = JSON.stringify(serializeSchema({ ...siteWith({ lunch: lunch(), notices: notices({ for: 'restaurant' }) }), locales: ['de'] }))
     expect(german).toContain('{"de":"Heute sind wir ausgebucht."}')
     expect(german).not.toContain('To be announced')
-    // A main locale the preset has no text for: the prefilled texts are left out, not stored without the main language,
-    // even when the site has both of the preset's languages as well.
-    const swiss = serializeSchema({ ...siteWith({ lunch: lunch(), notices: notices() }), locales: ['fr', 'de', 'en'], timeZone: 'Europe/Zurich' })
+    // A main locale the bricks have no text for: the prefilled texts are left out, not stored without the main language,
+    // even when the site has both of the bricks' languages as well.
+    const swiss = serializeSchema({ ...siteWith({ lunch: lunch(), notices: notices({ for: 'restaurant' }) }), locales: ['fr', 'de', 'en'], timeZone: 'Europe/Zurich' })
     expect(swiss.bricks.lunch!.fields.days!.default).toBeUndefined()
     expect(checkSchema(swiss, statusRules)).toEqual([])
   })
-  it('a Spanish site built from the preset passes checkSchema (labels fall back to English)', () => {
+  it('a Spanish site built from the restaurant bricks passes checkSchema (labels fall back to English)', () => {
     const site = defineSite({
       studio: { id: 'cafe', bricks: 'all' }, name: 'Café', url: 'https://cafe.example', timeZone: 'Europe/Madrid', locales: ['es'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: { home: '/' },
-      bricks: { hours: hours(), notices: notices(), lunch: lunch(), menu: menu(), events: events(), gallery: gallery() },
+      bricks: { hours: hours({ for: 'restaurant' }), notices: notices({ for: 'restaurant' }), lunch: lunch(), menu: menu(), events: events({ for: 'restaurant' }), gallery: gallery() },
       entries: { events: '/eventos/[slug]' },
     })
     expect(checkSchema(serializeSchema(site), statusRules)).toEqual([])
@@ -54,7 +54,7 @@ it('lunch({ needsApproval }) stops and says to write the yes in a role', () => {
 describe('allergens', () => {
   const fieldsOf = (bricks: Record<string, any>) => JSON.stringify(serializeSchema(siteWith(bricks)))
   it('"none" leaves the field out of menu and lunch, and the schema is valid', () => {
-    const site = siteWith({ menu: menu({ allergens: 'none' }), lunch: lunch({ allergens: 'none' }), notices: notices() })
+    const site = siteWith({ menu: menu({ allergens: 'none' }), lunch: lunch({ allergens: 'none' }), notices: notices({ for: 'restaurant' }) })
     expect(JSON.stringify(serializeSchema(site))).not.toMatch(/llergen/)
     expect(checkSchema(serializeSchema(site), statusRules)).toEqual([])
   })
@@ -65,7 +65,7 @@ describe('allergens', () => {
   })
   // Wrong behaviour caught: an edited dish keeps its old allergens without anyone being asked.
   it('lunch and menu allergens are asked again when the dish changes', () => {
-    const schema = serializeSchema(siteWith({ menu: menu(), lunch: lunch(), notices: notices() }))
+    const schema = serializeSchema(siteWith({ menu: menu(), lunch: lunch(), notices: notices({ for: 'restaurant' }) }))
     expect((schema.bricks.lunch!.fields.days as any).of.allergens.askAgainWhen).toBe('dish')
     expect((schema.bricks.menu!.fields.allergens as any).askAgainWhen).toBe('name')
   })
@@ -77,14 +77,14 @@ describe('allergens', () => {
 })
 
 describe('patterns', () => {
-  // Wrong behaviour caught: a gastro brick is a stored brick again, so `extend` refuses it and a site cannot add a preview.
-  it('extend changes a gastro brick, and the rest of the brick stays as it was', () => {
+  // Wrong behaviour caught: a restaurant brick is a stored brick again, so `extend` refuses it and a site cannot add a preview.
+  it('extend changes a restaurant brick, and the rest of the brick stays as it was', () => {
     const plain = serializeSchema(siteWith({ menu: menu() })).bricks.menu!
     const extended = serializeSchema(siteWith({ menu: extend(menu(), { preview: 'menu' }) })).bricks.menu!
     expect(extended).toEqual({ ...plain, preview: 'menu' })
   })
   // Wrong behaviour caught: a brick the site keeps in files is stored as a platform brick (or the other way round).
-  it('studio.bricks says where a gastro brick lives', () => {
+  it('studio.bricks says where a restaurant brick lives', () => {
     const site = defineSite({ studio: { id: 'cafe', bricks: ['menu'] }, name: 'Café', url: 'https://cafe.example', timeZone: 'Asia/Singapore', locales: ['en'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, bricks: { menu: menu(), gallery: gallery() } })
     expect([site.bricks.menu.source, site.bricks.gallery.source]).toEqual([undefined, 'files'])
   })
@@ -94,7 +94,7 @@ describe('patterns', () => {
 // list or a date field for closing, a season needs the plans brick, a closure cannot carry its reason, or the dish keeps a
 // date that must be cleared by hand.
 describe('the hours brick (slice 6)', () => {
-  const stored = () => serializeSchema(siteWith({ hours: hours() })).bricks.hours!
+  const stored = () => serializeSchema(siteWith({ hours: hours({ for: 'restaurant' }) })).bricks.hours!
   const tasks = () => (stored().tasks ?? []).map((t) => ({ id: t.id, label: (t as { label?: { de?: string } }).label?.de, fields: (t as { fields?: string[] }).fields, set: (t as { set?: object }).set, when: (t as { when?: object }).when }))
 
   it('closed is a switch that may be missing and is off by default; week and closed are public in the timeline', () => {
@@ -123,7 +123,7 @@ describe('the hours brick (slice 6)', () => {
   })
 
   it('passes checkSchema', () => {
-    expect(checkSchema(serializeSchema(siteWith({ hours: hours() })), statusRules)).toEqual([])
+    expect(checkSchema(serializeSchema(siteWith({ hours: hours({ for: 'restaurant' }) })), statusRules)).toEqual([])
   })
 })
 
@@ -139,16 +139,16 @@ describe('the menu brick (slice 6)', () => {
     expect(brick.timeline).toEqual({ public: ['price', 'soldOut'] })
   })
 
-  it('"Gericht heute aus" sets soldOut for today only; the seasonal dish is part of the preset', () => {
+  it('"Gericht heute aus" sets soldOut for today only; the seasonal dish is part of the brick', () => {
     expect(task('soldOut')).toMatchObject({ kind: 'edit', pick: true, fields: [], set: { soldOut: true }, when: { from: '@today', until: '@today' }, label: { de: 'Gericht heute aus' } })
     expect(task('soldOut')).not.toHaveProperty('prefill')
     expect(task('season')).toMatchObject({ kind: 'edit', pick: true, fields: [], set: { onMenu: true }, when: { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' }, label: { de: 'Saisongericht' } })
     expect(checkSchema(serializeSchema(siteWith({ menu: menu() })), statusRules)).toEqual([])
   })
 
-  // Wrong behaviour caught: a site that adds a task beside the preset's own needs a cast (the demo had one), so a wrong
+  // Wrong behaviour caught: a site that adds a task beside the brick's own needs a cast (the demo had one), so a wrong
   // field name in the added task is not caught. The added task's fields are typed; this test fails to compile without it.
-  it('extend takes the preset\'s tasks and an added one without a cast', () => {
+  it('extend takes the brick\'s tasks and an added one without a cast', () => {
     const dishes = menu()
     const extended = extend(dishes, {
       tasks: [...(dishes.tasks ?? []), { id: 'offer', label: { de: 'Aktionspreis', en: 'Special price' }, fields: ['price'], when: { from: 'ask', until: 'ask' } }],

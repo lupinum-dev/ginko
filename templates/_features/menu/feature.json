@@ -22,7 +22,7 @@
     "i18n/menu/it.json"
   ],
   "imports": {
-    "@lupinum/ginko-preset-gastro": [
+    "@lupinum/ginko/patterns": [
       "lunch",
       "menu"
     ]
@@ -53,9 +53,7 @@
   "keys": [
     "currency"
   ],
-  "dependencies": [
-    "@lupinum/ginko-preset-gastro"
-  ],
+  "dependencies": [],
   "leftForYou": [
     "add `'menuPrint'` to `seo.noindex` in ginko.config.ts, so that search engines skip the print page."
   ]

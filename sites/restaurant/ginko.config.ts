@@ -1,9 +1,9 @@
 // Gasthaus zur Linde: the v1 acceptance target (SPEC 13, DEMOS.md demo 3).
-// Hours, notices, lunch, menu, events and gallery come from the gastro preset; the rest is this house's own.
+// Hours, notices, lunch, menu, events and gallery come from `@lupinum/ginko/patterns`; the rest is this house's own.
 import { defineSite, extend, f, single } from '@lupinum/ginko'
-import { events, gallery, hours, lunch, menu, notices } from '@lupinum/ginko-preset-gastro'
+import { events, gallery, hours, lunch, menu, notices } from '@lupinum/ginko/patterns'
 
-/** The preset's menu with its own tasks; this house adds a task with an end (below). */
+/** The pattern's menu with its own tasks; this house adds a task with an end (below). */
 const dishes = menu()
 
 export default defineSite({
@@ -44,8 +44,8 @@ export default defineSite({
   },
   bricks: {
     // Schnell ändern lists bricks in this order, so each plan sits right after the brick it plans.
-    hours: hours(),
-    notices: notices(),
+    hours: hours({ for: 'restaurant' }),
+    notices: notices({ for: 'restaurant' }),
     // One lunch menu per week: the kitchen enters this week or the next; it goes live after the owner's yes (`roles` above).
     lunch: extend(lunch(), { preview: 'lunch' }),
     // The menu's fields named: the new tasks' `fields` and `set` would otherwise take part in guessing them.
@@ -57,7 +57,7 @@ export default defineSite({
         { id: 'offer', label: { de: 'Aktionspreis', en: 'Special price' }, fields: ['price'], when: { from: 'ask', until: 'ask' } },
       ],
     }),
-    events: events(),
+    events: events({ for: 'restaurant' }),
     gallery: extend(gallery(), { preview: 'gallery' }),
     // A rare job (moving, new number): no quick task, found under this label in Alles bearbeiten.
     contact: single({

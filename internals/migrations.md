@@ -454,3 +454,18 @@ Rules for a new migration:
 - **Remove when:** Nuxt 5 is stable. Then the starters and templates name what Nuxt 5 needs, the layer ships a config
   that Nuxt loads without `jiti`, and the lines in `useTarballs` go.
 - **Tracking issue:** none yet.
+
+## `@lupinum/ginko-preset-gastro` as a re-export
+
+- **Why:** the restaurant bricks moved into `@lupinum/ginko/patterns`. A site on the old import keeps its stored model,
+  the Austrian public holidays as the default of the rules and the event start without an offset until it is changed.
+- **Introduced:** 24 December 2026, for 0.20.0.
+- **Compatibility code:** `packages/ginko-preset-gastro` (one source file that states the options) and its
+  places in `package.json` (`build`), `pnpm-workspace.yaml`, `.changeset/config.json`,
+  `.github/workflows/preview.yml` and `sites/docs/scripts/changelog.ts`.
+- **Dependents:** sites that import `@lupinum/ginko-preset-gastro`. None in this repository.
+- **Remove when:** 0.20.0 is on npm. Run `npm deprecate` for the package on that day, so that an install names
+  `@lupinum/ginko/patterns`, and delete the folder and the places above in the release of 0.21.0.
+  Ten packages become nine: also change AGENTS.md, README.md, RELEASING.md, SECURITY.md and the docs pages "The packages"
+  and "Versions and changelog".
+- **Tracking issue:** none yet.

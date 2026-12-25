@@ -5,19 +5,16 @@
 import { f } from '../core/fields.ts'
 import { single } from '../core/site.ts'
 import type { Label } from '../core/types.ts'
-import type { BasicsOptions } from './shared.ts'
+import type { BasicsOptions, TradeOptions } from './shared.ts'
 import { weekdayKeys, type Weekday } from './weekdays.ts'
 
-export type { BasicsOptions }
-
-/** Options of `hours()`. */
-export type HoursOptions = BasicsOptions
+export type { BasicsOptions, TradeOptions }
 
 /** A schema label in both languages. */
 export const both = (de: string, en: string) => ({ de, en })
 
 /** The default week: one row per day key, as the rows field `week` stores it. */
-export type WeekDefault = Record<Weekday, { closed: boolean; from1?: string; to1?: string; from2?: string; to2?: string }>
+type WeekDefault = Record<Weekday, { closed: boolean; from1?: string; to1?: string; from2?: string; to2?: string }>
 
 /** Monday to Friday 09:00–17:00, closed at the weekend. */
 const officeWeek = Object.fromEntries(weekdayKeys.map((day) => {
@@ -25,8 +22,11 @@ const officeWeek = Object.fromEntries(weekdayKeys.map((day) => {
   return [day, { closed, ...(closed ? {} : { from1: '09:00', to1: '17:00' }) }]
 })) as WeekDefault
 
-/** Every text of the hours brick. A preset pins its own (the gastro preset keeps its restaurant wording). */
-export interface HoursTexts {
+/** A restaurant's week: closed on Monday; 11:30–14:00 and 17:30–22:00 on the other days. */
+const restaurantWeek = Object.fromEntries(weekdayKeys.map((day) => [day, day === 'mo' ? { closed: true } : { closed: false, from1: '11:30', to1: '14:00', from2: '17:30', to2: '22:00' }])) as WeekDefault
+
+/** Every text of the hours brick. */
+interface HoursTexts {
   hours: Label
   week: Label; closed: Label
   opens: Label; closes: Label; opensAgain: Label; opensAgainHint: Label; closesAgain: Label
@@ -61,6 +61,17 @@ const neutral: HoursTexts = {
   holidaySetting: both('Öffnungszeiten an Feiertagen', 'Opening hours on public holidays'),
 }
 
+// Labels and hints are part of every site's stored schema: a changed word here is a changed model there.
+const restaurant: HoursTexts = {
+  ...neutral,
+  closed: both('Ruhetag', 'Closed all day'),
+  reasonHint: both('Kurz, z. B. „Heiligabend“ oder „Silvester“. Steht so auf der Website.', 'Keep it short, e.g. “Christmas Eve” or “New Year’s Eve”. Shown like this on the website.'),
+  holidaysHint: both(
+    'Gilt für alle gesetzlichen Feiertage. „Wie am Sonntag“ nimmt die Sonntagszeiten, die an dem Tag gelten. Für andere Zeiten an einem einzelnen Feiertag, z. B. am 26.12., trag sie unter „Andere Zeiten an einzelnen Tagen“ ein.',
+    'Applies to every public holiday. “Same as Sunday” uses the Sunday hours that apply on that day. For other hours on a single holiday, such as 26 December, add them under “Other hours on single days”.',
+  ),
+}
+
 /** Times of a weekday only when it is not closed (a closed day keeps its stored times). */
 const open = { showWhen: { field: 'closed', not: true } } as const
 
@@ -90,8 +101,13 @@ function weekField(t: HoursTexts, week: WeekDefault) {
   })
 }
 
-/** @internal The hours single with a preset's texts and default week; sites use `hours()`. */
-export function hoursBrick(t: HoursTexts, week: WeekDefault, opts: HoursOptions) {
+/**
+ * Weekly hours (two periods a day), other hours on single days, closures and seasons as dated changes, and the owner's
+ * choice for public holidays. Which holidays count is the site's `country` or `calendar`; pass it to the rules
+ * (`hoursOn`, `todayState`) as `ctx.country` or `ctx.calendar`.
+ */
+export function hours(opts: TradeOptions = {}) {
+  const [t, week] = opts.for === 'restaurant' ? [restaurant, restaurantWeek] : [neutral, officeWeek]
   // A closure (from, until, every year, a reason as its name) and a season (its week, its days) are dated changes; the
   // page reads them ahead (`timeline`) and `hoursOn` decides each day.
   const days = { from: 'ask', until: 'ask', yearly: 'ask', name: 'ask' } as const
@@ -134,13 +150,4 @@ export function hoursBrick(t: HoursTexts, week: WeekDefault, opts: HoursOptions)
       { id: 'holidaySetting', label: t.holidaySetting, kind: 'edit', fields: ['holidays'] },
     ],
   })
-}
-
-/**
- * Weekly hours (two periods a day), other hours on single days, closures and seasons as dated changes, and the owner's
- * choice for public holidays. Which holidays count is the site's `country` or `calendar`; pass it to the rules
- * (`hoursOn`, `todayState`) as `ctx.country` or `ctx.calendar`.
- */
-export function hours(opts: HoursOptions = {}) {
-  return hoursBrick(neutral, officeWeek, opts)
 }

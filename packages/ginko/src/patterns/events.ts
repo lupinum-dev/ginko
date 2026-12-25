@@ -8,14 +8,8 @@ import type { Field, Fields, Label, Task } from '../core/types.ts'
 import { both, type BasicsOptions } from './hours-bricks.ts'
 import { offerPrice, postalAddress, type Money, type PostalAddressInput } from './offer.ts'
 
-/** Options of `events()`. The page of an event is a line in the site's `entries`. */
-export type EventsOptions = BasicsOptions
-
-/**
- * @internal The events collection with a preset's booking label and the fields it adds after `start`; sites use
- * `events()`. The gastro preset adds none, so its stored schema stays as it was.
- */
-export function eventsBrick<const E extends Fields, const B extends Fields = Record<never, never>>(opts: EventsOptions, booking: Label, extra: E, afterBooking?: B) {
+/** The events collection with its booking label, the fields it adds after `start` and those after `booking`. */
+function eventsBrick<const E extends Fields, const B extends Fields = Record<never, never>>(opts: BasicsOptions, booking: Label, extra: E, afterBooking?: B) {
   const fields = {
     title: f.text(both('Titel', 'Title'), { max: 120 }),
     slug: f.slug(both('Adresse', 'Web address'), { from: 'title' }),
@@ -55,7 +49,7 @@ export function eventsBrick<const E extends Fields, const B extends Fields = Rec
  * Events with a detail page: dates, start and end time (site time zone), a place and/or an online address, price,
  * booking link and "fully booked". An event leaves the site after its last day.
  */
-export function events(opts: EventsOptions = {}) {
+export function events(opts: BasicsOptions = {}) {
   return eventsBrick(opts, both('Buchungs-Link', 'Booking link'), {
     // The clock time of the last day.
     end: f.time(both('Ende', 'Ends at'), { optional: true }),
@@ -69,6 +63,9 @@ export function events(opts: EventsOptions = {}) {
     }),
   })
 }
+
+/** Events in the house of a restaurant: no end time, place, online address or last booking day, and a reservation link. */
+export const restaurantEvents = (opts: BasicsOptions = {}) => eventsBrick(opts, both('Reservierungs-Link', 'Booking link'), {})
 
 /** A session's state: it takes place, it is fully booked, or it is cancelled. */
 export type SessionStatus = 'open' | 'soldOut' | 'cancelled'

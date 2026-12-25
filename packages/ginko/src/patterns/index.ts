@@ -11,6 +11,11 @@ export { faqJsonLd } from './faq.ts'
 export { rssXml, type RssFeed, type RssItem } from './rss.ts'
 export { offerJsonLd } from './offer.ts'
 
+// The restaurant: the menu, the lunch week and their names.
+export { allergensEU, isLunchPlaceholder, lunch, menu, menuCategories, type MenuCategory } from './restaurant.ts'
+export { allergenNames, weekdayNames } from './restaurant-names.ts'
+export { restaurantJsonLd, type JsonLdMenuSection, type RestaurantJsonLdInput } from './restaurant-jsonld.ts'
+
 // Hours and public holidays.
 export {
   calendarIn, holidayOn, hoursLine, hoursOn, noticesOn, spansOf, spansText, timesOf, todayState, upcomingClosures,

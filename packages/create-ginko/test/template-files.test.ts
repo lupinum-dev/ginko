@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { defineSite } from '../../ginko/src/index.ts'
-import { lunch } from '../../ginko-preset-gastro/src/index.ts'
+import { lunch } from '../../ginko/src/patterns/index.ts'
 import { manifestOf, pruneLocales, sampleDates, shiftDates } from '../template-files.mjs'
 
 const work = mkdtempSync(join(tmpdir(), 'create-ginko-files-'))

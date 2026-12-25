@@ -1,21 +1,19 @@
-// Restaurant bricks with the owner's quick tasks, as patterns: each function returns a brick of the written form, so a
-// site changes it with `extend` of '@lupinum/ginko' (`extend(menu(), { preview: 'menu' })`). Where a brick lives and
-// the address of an event are in the site file (`studio`, `entries`). Each brick is made from a private builder of the
-// stored form and turned into the written form by `defOf`, so its stored model is exactly what it was.
+// The restaurant bricks: the menu and the lunch week, with the owner's quick tasks. The opening hours, notices and events
+// of a restaurant are the general patterns with `for: 'restaurant'` (bricks.ts). Each brick is made from a private
+// builder of the stored form and turned into the written form by `defOf`.
 // Labels and prefilled texts come in German and English. The site keeps the texts of its own locales when its main
 // locale is `de` or `en` (exactly: `de-CH` does not count); otherwise it starts without the prefilled texts.
-import { collection, defOf, f, single, type ChoiceOption, type Task } from '@lupinum/ginko/internal'
-import { gallery } from '@lupinum/ginko/patterns'
-import { DAY_KEYS, eventsBrick, hoursBrick, noticesBrick, type BooleanField, type ChoicesField, type HoursTexts, type RowsField, type WeekDefault } from '@lupinum/ginko/internal'
-import { allergenNames } from './names.ts'
+import { defOf } from '../authoring/from-stored.ts'
+import { f } from '../core/fields.ts'
+import { collection } from '../core/site.ts'
+import type { BooleanField, ChoiceOption, ChoicesField, RowsField, Task } from '../core/types.ts'
+import { both } from './hours-bricks.ts'
+import { allergenNames } from './restaurant-names.ts'
 
 /** Allergen codes on dishes: the EU list of 14, none at all (the field is left out), or your own list. */
 export type AllergenSet = 'EU' | 'none' | readonly ChoiceOption[]
 
-/** A schema label in both languages. The editor sees the one for their language, and a site in another language falls back to English. */
-const both = (de: string, en: string) => ({ de, en })
-
-// The 14 EU allergens (LMIV) with the letter codes used in Austria.
+/** The 14 EU allergens (LMIV) with the letter codes used in Austria, as options. */
 export const allergensEU: readonly ChoiceOption[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'L', 'M', 'N', 'O', 'P', 'R'].map((code) => ({
   value: code,
   label: both(`${code} ${allergenNames.de[code]}`, `${code} ${allergenNames.en[code]}`),
@@ -39,63 +37,12 @@ function allergenChoices(set: AllergenSet | undefined): readonly ChoiceOption[] 
   return set
 }
 
-/** Closed on Monday; 11:30–14:00 and 17:30–22:00 on the other days. */
-const weekDefault = Object.fromEntries(DAY_KEYS.map((day) => [day, day === 'mo' ? { closed: true } : { closed: false, from1: '11:30', to1: '14:00', from2: '17:30', to2: '22:00' }])) as WeekDefault
-
 const lunchPlaceholder = { de: 'Wird noch bekannt gegeben', en: 'To be announced' } as const
 
 /** True for the dish text a fresh site's lunch week starts with, in any language: such a day has no real dish, so no allergens to show. */
 export function isLunchPlaceholder(dish: unknown): boolean {
   const placeholders: string[] = Object.values(lunchPlaceholder)
   return typeof dish === 'string' && placeholders.includes(dish)
-}
-
-const soldOutText = { de: 'Heute sind wir ausgebucht.', en: 'We are fully booked today.' }
-
-// The restaurant wording of the hours bricks (the patterns are neutral): pinned here, because labels and hints are part
-// of every gastro site's stored schema.
-const hoursTexts: HoursTexts = {
-  hours: both('Öffnungszeiten', 'Opening hours'),
-  week: both('Wochenplan', 'Weekly hours'), closed: both('Ruhetag', 'Closed all day'),
-  opens: both('Öffnet um', 'Opens at'), closes: both('Schließt um', 'Closes at'), opensAgain: both('Öffnet wieder um', 'Opens again at'),
-  opensAgainHint: both('Nur wenn du untertags eine Pause machst.', 'Only if you close for a break during the day.'),
-  closesAgain: both('Schließt wieder um', 'Closes again at'),
-  closedNow: both('Geschlossen', 'Closed'),
-  otherHours: both('Andere Zeiten an einzelnen Tagen', 'Other hours on single days'), otherHoursItem: both('Andere Zeiten', 'Other hours'), dates: both('Zeitraum', 'Dates'),
-  reason: both('Grund', 'Reason'),
-  reasonHint: both('Kurz, z. B. „Heiligabend“ oder „Silvester“. Steht so auf der Website.', 'Keep it short, e.g. “Christmas Eve” or “New Year’s Eve”. Shown like this on the website.'),
-  noticeDays: both('Schließungen ankündigen (Tage vorher)', 'Announce closures (days ahead)'),
-  noticeDaysHint: both('So viele Tage vorher kündigt die Website eine Schließung oder einen geschlossenen Feiertag an.', 'How many days ahead the website announces a closure or a public holiday when you are closed.'),
-  holidays: both('An Feiertagen', 'On public holidays'),
-  holidaySunday: both('wie am Sonntag', 'same as Sunday'), holidayClosed: both('geschlossen', 'closed'), holidayNormal: both('normale Zeiten des Wochentags', 'the weekday’s usual hours'),
-  holidaysHint: both(
-    'Gilt für alle gesetzlichen Feiertage. „Wie am Sonntag“ nimmt die Sonntagszeiten, die an dem Tag gelten. Für andere Zeiten an einem einzelnen Feiertag, z. B. am 26.12., trag sie unter „Andere Zeiten an einzelnen Tagen“ ein.',
-    'Applies to every public holiday. “Same as Sunday” uses the Sunday hours that apply on that day. For other hours on a single holiday, such as 26 December, add them under “Other hours on single days”.',
-  ),
-  closedToday: both('Heute geschlossen', 'Closed today'), closure: both('Urlaub oder Ruhetag eintragen', 'Enter closed days'),
-  season: both('Saisonzeiten eintragen', 'Enter seasonal hours'), newHours: both('Neue Öffnungszeiten ab …', 'New opening hours from …'),
-  holidaySetting: both('Öffnungszeiten an Feiertagen', 'Opening hours on public holidays'),
-}
-
-/**
- * Weekly hours, other hours on single days, closures and seasons (dated changes) and the owner's choice for public
- * holidays (the `hours` pattern with restaurant wording and times). Which holidays count is `calendar` or `country` in
- * the context of the hours rules (`hoursOn`, `todayState`); neither means Austria.
- */
-export function hours() {
-  return defOf(hoursBrick(hoursTexts, weekDefault, {}))
-}
-
-/** The `notices` pattern with "Fully booked today" as the first quick task. */
-export function notices() {
-  return defOf(storedNotices(), { item: both('Hinweis', 'a notice') })
-}
-
-function storedNotices() {
-  return noticesBrick({}, [
-    // The weekly job first: it becomes the main quick task.
-    { id: 'soldOut', label: both('Heute ausgebucht', 'Fully booked today'), kind: 'create', prefill: { text: soldOutText, until: '@today' } },
-  ])
 }
 
 /** The list of lunch days; `allergens` left out when the set is `'none'`. */
@@ -215,14 +162,3 @@ function storedMenu<const A extends AllergenSet>(opts: { allergens?: A }) {
     ],
   })
 }
-
-/**
- * The events pattern as in 0.4: no end time, place or online address, and a reservation link. The page of an event is
- * a line in the site's `entries`: `events: '/events/[slug]'`.
- */
-export function events() {
-  return defOf(eventsBrick({}, both('Reservierungs-Link', 'Booking link'), {}), { item: both('Veranstaltung', 'an event') })
-}
-
-/** The `gallery` pattern. */
-export { gallery }

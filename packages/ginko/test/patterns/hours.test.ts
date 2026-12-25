@@ -4,12 +4,12 @@
 import { readFileSync } from 'node:fs'
 import { defineSite } from '@lupinum/ginko'
 import { buildBundle, serializeSchema, type Change, type Holding, type Json, type Upcoming } from '@lupinum/ginko/internal'
-import { describe, expect, it } from 'vitest'
-import { hours as hoursBrick } from '../src/index.ts'
+import { describe, expect, it, vi } from 'vitest'
+import { hours as hoursBrick } from '../../src/patterns/index.ts'
 import {
   austrianHolidays, holidayOn, hoursOn, noticesOn, todayState, upcomingClosures, upcomingWeeks, weekOf,
   type DayHours, type Exception, type HoursContext, type HoursData, type HoursItem, type WeekHours,
-} from '../src/hours.ts'
+} from '../../src/patterns/hours.ts'
 
 /** Thursday. The item of each test is made for this day unless it says otherwise. */
 const TODAY = '2026-10-08'
@@ -30,10 +30,26 @@ const season = (from: string, until: string | undefined, week: WeekHours, extra:
   ({ from, ...(until ? { until } : {}), ...extra, data: { week } })
 /** A closure that holds today: today's values hold it, `holding` names it with the normal value. */
 const closedToday = (name?: string, from = TODAY, until = TODAY) => item({ closed: true }, { holding: [{ from, until, ...(name ? { name } : {}), data: { closed: true }, normal: { closed: false } }] })
-const ctx = (hours: HoursItem, over: Partial<HoursContext> = {}): HoursContext => ({ hours, ...over })
+const ctx = (hours: HoursItem, over: Partial<HoursContext> = {}): HoursContext => ({ hours, calendar: 'AT', ...over })
 
 const early: Exception = { _id: 'e1', when: { from: '2026-12-24', to: '2026-12-24' }, reason: 'Heiligabend', from1: '11:00', to1: '14:00' }
 const winter = season('2026-11-01', '2027-03-31', winterWeek, { name: 'Winterzeiten', yearly: true })
+
+// Wrong behaviour caught: a restaurant that moves from the old package and changes only the import shows normal hours on
+// Christmas Day, and nothing says why. Runs before the other tests: the warning comes once per process.
+it('says once in the log that no calendar is given, when the owner has a rule for public holidays', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  hoursOn({ hours: item({ holidays: 'normal' }) }, TODAY)
+  hoursOn({ hours: item(), calendar: 'none' }, TODAY)
+  hoursOn({ hours: item(), country: 'FR' }, TODAY)
+  expect(warn).not.toHaveBeenCalled()
+  // `country` of a site that has none in ginko.config.ts is ''.
+  todayState({ hours: item({ holidays: 'closed' }), country: '' }, TODAY)
+  todayState({ hours: item() }, TODAY)
+  expect(warn).toHaveBeenCalledTimes(1)
+  expect(warn.mock.calls[0]![0]).toContain("Pass `calendar: 'AT'` or `country`")
+  warn.mockRestore()
+})
 
 describe('hoursOn: the order of one day', () => {
   it.each<[string, HoursItem, string, object]>([
@@ -201,7 +217,7 @@ describe('austrianHolidays', () => {
     expect(austrianHolidays(year).map((h) => h.date)).toEqual(dates)
   })
   it('has German and English names', () => {
-    expect(holidayOn('2026-04-06')).toEqual({ date: '2026-04-06', de: 'Ostermontag', en: 'Easter Monday' })
+    expect(holidayOn('2026-04-06', 'AT')).toEqual({ date: '2026-04-06', de: 'Ostermontag', en: 'Easter Monday' })
   })
 })
 
@@ -229,7 +245,7 @@ describe('number 2: the demo\'s hours, 2026 to 2028', () => {
   it('the new hoursOn on the converted content gives the same table', () => {
     const site = defineSite({
       name: 'Linde', url: 'https://linde.example', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', country: 'AT',
-      week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: { home: '/' }, bricks: { hours: hoursBrick() },
+      week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] }, pages: { home: '/' }, bricks: { hours: hoursBrick({ for: 'restaurant' }) },
     })
     const today = '2026-01-01'
     const bundle = buildBundle({ schema: serializeSchema(site), requestedLocale: 'de', files: () => undefined, schemaRev: 1, contentRev: 1, generatedAt: `${today}T10:00:00Z`, today, entries: { hours: [{ id: 'hours', data: stored, changes }] } })
@@ -238,7 +254,7 @@ describe('number 2: the demo\'s hours, 2026 to 2028', () => {
     let checked = 0
     for (const run of runs) {
       for (let day = run.from; day <= run.until; day = new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)) {
-        const rule = hoursOn({ hours }, day)
+        const rule = hoursOn({ hours, calendar: 'AT' }, day)
         const got = { closed: rule.closed, times: rule.times.map((s) => `${s.from}-${s.to}`).join(','), ...(rule.reason ? { reason: rule.reason } : {}) }
         const want = { closed: run.closed, times: run.times, ...(run.reason ? { reason: run.reason } : {}) }
         if (JSON.stringify(got) !== JSON.stringify(want)) differences.push(`${day} ${JSON.stringify(got)} ≠ ${JSON.stringify(want)}`)

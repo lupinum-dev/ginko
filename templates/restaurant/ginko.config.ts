@@ -3,8 +3,7 @@
 // Every brick reads Markdown from content/, so the site runs without an account.
 // To let the owner change a brick in Ginko Studio instead, name it in `studio.bricks` (README, "Move to the Studio").
 import { defineSite, extend, f, single, siteUrl } from '@lupinum/ginko'
-import { events, legal, site } from '@lupinum/ginko/patterns'
-import { gallery, hours, lunch, menu, notices } from '@lupinum/ginko-preset-gastro'
+import { events, gallery, hours, legal, lunch, menu, notices, site } from '@lupinum/ginko/patterns'
 import { pages } from './app/bricks/pages.ts'
 
 export default defineSite({
@@ -75,9 +74,9 @@ export default defineSite({
     // Privacy policy, terms and imprint: one file per text in content/legal/.
     legal: legal(),
     // Short lines at the top of every page ("Fully booked tonight"), each until a date.
-    notices: notices(),
+    notices: notices({ for: 'restaurant' }),
     // The usual week (two periods a day), closures such as the summer holiday, and what happens on public holidays.
-    hours: hours(),
+    hours: hours({ for: 'restaurant' }),
     // The menu: one file per dish with category, price, allergens (EU letters A–R) and vegetarian or vegan.
     menu: extend(menu(), { preview: 'menu' }),
     // The lunch menu, one file per week in content/lunch/ (`weekOf` is the week's Monday), Monday to Friday. The page
