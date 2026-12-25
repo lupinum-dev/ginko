@@ -8,11 +8,25 @@ const { t } = useI18n()
 const standalone = useDocsStandalone()
 const search = !standalone && useAppConfig().docs?.search !== false
 const nav = ref(false)
+
+// A long navigation scrolls in its own box: show the entry of the current page (move the box only, not the page).
+const sidebar = useTemplateRef<HTMLElement>('sidebar')
+function showCurrent() {
+  const box = sidebar.value
+  const link = box?.querySelector('.docs-nav-item [aria-current="page"]')
+  if (!box || !link) return
+  const top = link.getBoundingClientRect().top - box.getBoundingClientRect().top
+  if (top < 0 || top > box.clientHeight - 48) box.scrollTop += top - box.clientHeight / 3
+}
+const route = useRoute()
+onMounted(showCurrent)
+// For a page that stays while the address changes (a site's own page in <DocsShell>).
+watch(() => route.path, showCurrent, { flush: 'post' })
 </script>
 
 <template>
   <div class="docs-shell">
-    <nav class="docs-sidebar" :aria-label="t('docs.nav')">
+    <nav ref="sidebar" class="docs-sidebar" :aria-label="t('docs.nav')">
       <div v-if="search" class="docs-sidebar-search">
         <DocsSearch />
       </div>
