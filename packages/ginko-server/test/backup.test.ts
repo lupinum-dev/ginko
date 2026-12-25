@@ -356,6 +356,30 @@ describe('import of local:files-export originals', () => {
   })
 })
 
+describe('import of an export that somebody changed', () => {
+  async function schemaWithLink(s: Setup) {
+    return s.t.run(async (ctx) => {
+      const schema = structuredClone((await ctx.db.get(s.site))!.schema) as SiteExport['schema']
+      schema.bricks.events!.fields.ticket = { type: 'text', label: 'Tickets', format: 'link', optional: true }
+      await ctx.db.patch(s.site, { schema })
+      return schema
+    })
+  }
+  const event = (ticket: string) => ({ id: 'e1', brick: 'events', kind: 'item' as const, order: 1, prints: {}, rev: 1, data: { title: { de: 'Fest' }, when: { from: '2026-11-01', to: '2026-11-02' }, description: { de: 'hi' }, ticket } })
+
+  // Wrong behaviour caught: the import stores a link that no save would take. A link that is only not well written still
+  // comes back (a backup restores what the platform once stored).
+  it.each([['javascript:alert(1)', false], ['example.org/tickets', true]])('an entry with the link %s: stored %s', async (ticket, stored) => {
+    vi.stubEnv('GINKO_LOCAL', '1')
+    const s = await setup()
+    const schema = await schemaWithLink(s)
+    expect((await checkImport(schema, [event(ticket)])).length === 0).toBe(stored)
+    const call = s.t.mutation(internal.seed.importExport, { site: 'restaurant', files: [], entries: [event(ticket)] })
+    if (stored) expect(await call).toMatchObject({ entries: 1, warnings: 1 })
+    else expect(await errorOf(call)).toMatchObject({ code: 'INVALID', key: 'errors.importEntryInvalid', params: { path: 'ticket' } })
+  })
+})
+
 describe('import of a text with a library picture', () => {
   // Wrong behaviour caught: the import gives the picture a new file ID inside the German text, so every English text
   // with a picture showed "German changed since the translation" right after the import (v7 case studies).

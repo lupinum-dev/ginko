@@ -188,7 +188,7 @@ describe('numbers and money (SPEC 2.2, 2.3)', () => {
 describe('text formats (SPEC 2.2, 2.3)', () => {
   // Wrong behaviour caught: a javascript: or schemeless link, a malformed email or a short phone number is saved.
   it.each([
-    ['website', 'javascript:alert(1)', [['website', 'FORMAT']]],
+    ['website', 'javascript:alert(1)', [['website', 'UNSAFE_LINK']]],
     ['website', 'lupinum.com', [['website', 'FORMAT']]],
     ['website', 'https://lupinum.com/reservierung', []],
     ['email', 'hallo@linde', [['email', 'FORMAT']]],
@@ -200,7 +200,7 @@ describe('text formats (SPEC 2.2, 2.3)', () => {
     ['phone', '0662/123456', []],
     // A link target (`format: 'link'`): a relative address leaves the page it is on, so it is refused.
     ['button', 'dokumentation/ueber-uns', [['button', 'FORMAT']]],
-    ['button', 'javascript:alert(1)', [['button', 'FORMAT']]],
+    ['button', 'javascript:alert(1)', [['button', 'UNSAFE_LINK']]],
     ['button', '//example.org', [['button', 'FORMAT']]],
     ['button', '/', []],
     ['button', '/#termin', []],
@@ -541,6 +541,8 @@ describe('the draft check (D115): well formed to be stored, not complete', () =>
           name: f.text('Name', { max: 20 }),
           slug: f.slug('Adresse', { from: 'name' }),
           day: f.date('Tag', { optional: true }),
+          to: f.text('Ziel', { format: 'link', optional: true }),
+          site: f.text('Website', { format: 'url', optional: true }),
           at: f.time('Uhrzeit', { optional: true }),
           until: f.time('Bis', { optional: true, after: 'at' }),
           span: f.daterange('Zeitraum', { optional: true }),
@@ -582,6 +584,9 @@ describe('the draft check (D115): well formed to be stored, not complete', () =>
     ['ROW_ID: two rows with one id', 'refuses', 'kit', { ...base, rows: [row('aaaaaaaaaa', 'A'), row('aaaaaaaaaa', 'B')] }, ['rows.aaaaaaaaaa', 'ROW_ID']],
     ['SLUG: an address that is no address', 'refuses', 'kit', { ...base, slug: { de: 'Kiste mit Leerzeichen', en: 'box' } }, ['slug.de', 'SLUG']],
     ['FILE_REF_NOT_IMAGE: a PDF as a picture', 'refuses', 'kit', { ...base, body: { de: '![Karte]($file.pdf1)' } }, ['body.de', 'FILE_REF_NOT_IMAGE']],
+    ['UNSAFE_LINK: a target that is no address', 'refuses', 'kit', { ...base, to: 'javascript:alert(1)' }, ['to', 'UNSAFE_LINK']],
+    ['UNSAFE_LINK: the same with a space and a line break', 'refuses', 'kit', { ...base, site: ' java\nscript:alert(1)' }, ['site', 'UNSAFE_LINK']],
+    ['FORMAT: a half-typed address', 'warns', 'kit', { ...base, to: 'javascript-kurs', site: 'example.org' }, ['to', 'FORMAT']],
     ['DUPLICATE: one option twice', 'refuses', 'kit', { ...base, tags: ['a', 'a'] }, ['tags', 'DUPLICATE']],
     ['DUPLICATE: one entry twice', 'refuses', 'kit', { ...base, friends: ['there', 'there'] }, ['friends', 'DUPLICATE']],
     ['REQUIRED', 'warns', 'kit', { slug: base.slug }, ['name', 'REQUIRED']],
