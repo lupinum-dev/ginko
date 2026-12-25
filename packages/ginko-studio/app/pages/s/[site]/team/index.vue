@@ -359,7 +359,7 @@ const ownerCount = computed(() => (members.value ?? []).filter((m) => m.role ===
 
             <p v-if="formError" class="font-semibold text-destructive" role="alert">{{ formError }}</p>
             <div class="flex flex-wrap gap-2">
-              <Button type="submit" :disabled="createInvite.pending.value || !form.role">{{ t('site.team.sendInvite') }}</Button>
+              <Button type="submit" :disabled="createInvite.pending.value || !inviteRoles.length">{{ t('site.team.sendInvite') }}</Button>
               <Button type="button" variant="ghost" :disabled="createInvite.pending.value" @click="inviting = false">{{ t('site.common.cancel') }}</Button>
             </div>
           </form>
