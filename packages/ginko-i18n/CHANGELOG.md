@@ -1,5 +1,11 @@
 # @lupinum/ginko-i18n
 
+## 0.20.0
+
+### Patch Changes
+
+- [#185](https://github.com/lupinum-dev/ginko/pull/185) [`e7917a3`](https://github.com/lupinum-dev/ginko/commit/e7917a3a4416400fc8ba278396aabee4ee99a784) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix slow type checks on sites with many messages. TypeScript worked out the parameters of `t` for all keys at once, in time that grew with the square of their number: a check with 1,200 keys took 5.8 seconds and now takes 0.3. The rules of `t` stay the same.
+
 ## 0.19.2
 
 ### Patch Changes

@@ -1,5 +1,39 @@
 # @lupinum/ginko-studio
 
+## 0.20.0
+
+### Patch Changes
+
+- [#181](https://github.com/lupinum-dev/ginko/pull/181) [`0a60471`](https://github.com/lupinum-dev/ginko/commit/0a60471ad7cebd1707d6199338cfb780b729fd39) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change the message after saving and publishing: it now says to reload the website once if it still shows the old version, because the first visit after a change can get the stored page. A long message without a button now stays 20 seconds instead of 8.
+
+- [#181](https://github.com/lupinum-dev/ginko/pull/181) [`0a60471`](https://github.com/lupinum-dev/ginko/commit/0a60471ad7cebd1707d6199338cfb780b729fd39) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix signing out on a shared computer: the names of the entries and sites opened last no longer stay in the browser.
+
+- [#191](https://github.com/lupinum-dev/ginko/pull/191) [`8cb02f2`](https://github.com/lupinum-dev/ginko/commit/8cb02f2f6d72eb1e07184a73a79b16a3a61d0257) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the contrast of the numbers of drafts, unpublished changes and ended entries in the list of all areas.
+
+- [#191](https://github.com/lupinum-dev/ginko/pull/191) [`8cb02f2`](https://github.com/lupinum-dev/ginko/commit/8cb02f2f6d72eb1e07184a73a79b16a3a61d0257) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the message for an iPhone photo in HEIC in photo fields and texts: it now says how to save the photo as JPEG, as the Files page already did.
+
+- [#191](https://github.com/lupinum-dev/ginko/pull/191) [`8cb02f2`](https://github.com/lupinum-dev/ginko/commit/8cb02f2f6d72eb1e07184a73a79b16a3a61d0257) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the status of an entry with a named exception, such as "Winter holidays: 27 Dec to 6 Jan": the long text now wraps instead of breaking the status card on wide screens and widening the page on small phones.
+
+- [#191](https://github.com/lupinum-dev/ginko/pull/191) [`8cb02f2`](https://github.com/lupinum-dev/ginko/commit/8cb02f2f6d72eb1e07184a73a79b16a3a61d0257) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix messages out of sight on a phone: after a refused save or publish the Studio now scrolls to the reason. This covers a conflict with another person, a problem named above the form, and a field that was hidden behind the publish panel.
+
+- [#191](https://github.com/lupinum-dev/ginko/pull/191) [`8cb02f2`](https://github.com/lupinum-dev/ginko/commit/8cb02f2f6d72eb1e07184a73a79b16a3a61d0257) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the open invitations on a phone: the email address no longer breaks after every letter, and "Send again" is no longer cut off.
+
+- [#191](https://github.com/lupinum-dev/ginko/pull/191) [`8cb02f2`](https://github.com/lupinum-dev/ginko/commit/8cb02f2f6d72eb1e07184a73a79b16a3a61d0257) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the keyboard focus in the entry editor: the questions of "Publish …" and "Take offline" get the focus when they open, and their button gets it back.
+
+- [#191](https://github.com/lupinum-dev/ginko/pull/191) [`8cb02f2`](https://github.com/lupinum-dev/ginko/commit/8cb02f2f6d72eb1e07184a73a79b16a3a61d0257) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the sign-in page without a connection: it now says that there is no connection. Before, nothing happened.
+
+- [#191](https://github.com/lupinum-dev/ginko/pull/191) [`8cb02f2`](https://github.com/lupinum-dev/ginko/commit/8cb02f2f6d72eb1e07184a73a79b16a3a61d0257) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix lost text after two reloads: text typed while the Studio still offers to restore an older copy is now kept in the browser too.
+
+- [#189](https://github.com/lupinum-dev/ginko/pull/189) [`fc18817`](https://github.com/lupinum-dev/ginko/commit/fc188170866260a09c91dc622cbb9effe5b72efa) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix a task sheet that opened empty over stored content: on "Today" and in the website view, a task of a single entry such as the opening hours now waits until the entry has loaded.
+
+- [#192](https://github.com/lupinum-dev/ginko/pull/192) [`830b8e8`](https://github.com/lupinum-dev/ginko/commit/830b8e8b659176dab06f86a60f9e088c4b489071) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change six texts of the Studio that left a question open. A planned change is listed with its name, and a change for one day names one day. The signed-out page says that unsaved text comes back. A photo or file that is too large says what to do, the invitation form says what is missing, and "Why not on the website?" no longer speaks of a release.
+- Updated dependencies [[`220f87c`](https://github.com/lupinum-dev/ginko/commit/220f87c24cd1bb47d037a1936e86b1ad4f351bb7), [`cff9600`](https://github.com/lupinum-dev/ginko/commit/cff9600e1bfa4d6c7e84f079037a926639bc0f73), [`fc18817`](https://github.com/lupinum-dev/ginko/commit/fc188170866260a09c91dc622cbb9effe5b72efa), [`220f87c`](https://github.com/lupinum-dev/ginko/commit/220f87c24cd1bb47d037a1936e86b1ad4f351bb7), [`220f87c`](https://github.com/lupinum-dev/ginko/commit/220f87c24cd1bb47d037a1936e86b1ad4f351bb7), [`e7917a3`](https://github.com/lupinum-dev/ginko/commit/e7917a3a4416400fc8ba278396aabee4ee99a784), [`7eac8ea`](https://github.com/lupinum-dev/ginko/commit/7eac8ea66a0c81b2c86467593013ee3c09f60101), [`cff9600`](https://github.com/lupinum-dev/ginko/commit/cff9600e1bfa4d6c7e84f079037a926639bc0f73), [`7eac8ea`](https://github.com/lupinum-dev/ginko/commit/7eac8ea66a0c81b2c86467593013ee3c09f60101), [`cff9600`](https://github.com/lupinum-dev/ginko/commit/cff9600e1bfa4d6c7e84f079037a926639bc0f73), [`2497cfa`](https://github.com/lupinum-dev/ginko/commit/2497cfa7dacbbc79bae7b64d20a537830ac3d7cd), [`482def9`](https://github.com/lupinum-dev/ginko/commit/482def914442cf6e5ff5e36fd4f73df09f6e20a8), [`220f87c`](https://github.com/lupinum-dev/ginko/commit/220f87c24cd1bb47d037a1936e86b1ad4f351bb7), [`b8425e9`](https://github.com/lupinum-dev/ginko/commit/b8425e9bf0d52da4b3a52eacd63a218a50c8a8d0), [`583be33`](https://github.com/lupinum-dev/ginko/commit/583be3333f6518a411824e75a2b615d3c89d2055), [`830b8e8`](https://github.com/lupinum-dev/ginko/commit/830b8e8b659176dab06f86a60f9e088c4b489071), [`b8425e9`](https://github.com/lupinum-dev/ginko/commit/b8425e9bf0d52da4b3a52eacd63a218a50c8a8d0), [`220f87c`](https://github.com/lupinum-dev/ginko/commit/220f87c24cd1bb47d037a1936e86b1ad4f351bb7)]:
+  - @lupinum/ginko@0.20.0
+  - @lupinum/ginko-components@0.20.0
+  - @lupinum/ginko-i18n@0.20.0
+  - @lupinum/ginko-server@0.20.0
+  - @lupinum/ginko-editor@0.20.0
+
 ## 0.19.2
 
 ### Patch Changes
