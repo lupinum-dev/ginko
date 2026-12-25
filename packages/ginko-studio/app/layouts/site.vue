@@ -67,11 +67,14 @@ const noAccess = computed(() => !signedOut.value && isNoAccess(error.value))
 // check waits a tick; storage exists only in the browser, so a page that opens without access checks once mounted,
 // and again when the person is known (she may still be loading then).
 const unsavedHere = ref(false)
+// Signed out, the person is no longer known, but her copies are still hers. Signing out herself deletes them.
+let lastUser: string | undefined
 const checkUnsaved = () => {
-  const id = user.value?.id
-  unsavedHere.value = noAccess.value && !!id && localDraftKeys(id, slug.value).length > 0
+  const id = user.value?.id ?? lastUser
+  if (user.value) lastUser = user.value.id
+  unsavedHere.value = (noAccess.value || signedOut.value) && !!id && localDraftKeys(id, slug.value).length > 0
 }
-watch([noAccess, () => user.value?.id, switching], () => nextTick(checkUnsaved))
+watch([noAccess, signedOut, () => user.value?.id, switching], () => nextTick(checkUnsaved))
 onMounted(() => { switching.value = false; checkUnsaved() })
 /** A failure with no last answer: nothing is open yet, so a reload loses nothing. */
 const notLoaded = computed(() => !!error.value && !data.value && !signedOut.value && !noAccess.value)
@@ -200,6 +203,7 @@ const BLOCKED = 'grid w-full max-w-[1200px] justify-items-start gap-3 px-4 pt-4 
       <main id="studio-main" tabindex="-1" :class="['outline-none min-[900px]:flex min-[900px]:flex-1 min-[900px]:flex-col min-[900px]:pb-0', showTabs ? 'pb-30' : 'pb-6']">
       <div v-if="refusal === 'signedOut'" :class="BLOCKED" role="alert">
         <p class="text-xl font-bold">{{ t('errors.signedOut') }}</p>
+        <p v-if="unsavedHere">{{ t('nav.signedOutUnsaved') }}</p>
         <!-- A full page load: the server checks the session, where the client may still think it is signed in. -->
         <Button as-child><NuxtLink :to="`/login?redirect=${encodeURIComponent(route.fullPath)}`" external>{{ t('nav.signIn') }}</NuxtLink></Button>
       </div>

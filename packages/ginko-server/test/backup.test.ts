@@ -356,6 +356,48 @@ describe('import of local:files-export originals', () => {
   })
 })
 
+describe('import of an export that somebody changed', () => {
+  const file = (over: object) => ({ id: 'f1', name: 'bild.webp', mime: 'image/webp', size: 4, path: 'files/f1.webp', ...over })
+  async function schemaWithLink(s: Setup) {
+    return s.t.run(async (ctx) => {
+      const schema = structuredClone((await ctx.db.get(s.site))!.schema) as SiteExport['schema']
+      schema.bricks.events!.fields.ticket = { type: 'text', label: 'Tickets', format: 'link', optional: true }
+      await ctx.db.patch(s.site, { schema })
+      return schema
+    })
+  }
+  const event = (ticket: string) => ({ id: 'e1', brick: 'events', kind: 'item' as const, order: 1, prints: {}, rev: 1, data: { title: { de: 'Fest' }, when: { from: '2026-11-01', to: '2026-11-02' }, description: { de: 'hi' }, ticket } })
+
+  // Wrong behaviour caught: the import stores a link that no save would take. A link that is only not well written still
+  // comes back (a backup restores what the platform once stored).
+  it.each([['javascript:alert(1)', false], ['example.org/tickets', true]])('an entry with the link %s: stored %s', async (ticket, stored) => {
+    vi.stubEnv('GINKO_LOCAL', '1')
+    const s = await setup()
+    const schema = await schemaWithLink(s)
+    expect((await checkImport(schema, [event(ticket)])).length === 0).toBe(stored)
+    const call = s.t.mutation(internal.seed.importExport, { site: 'restaurant', files: [], entries: [event(ticket)] })
+    if (stored) expect(await call).toMatchObject({ entries: 1, warnings: 1 })
+    else expect(await errorOf(call)).toMatchObject({ code: 'INVALID', key: 'errors.importEntryInvalid', params: { path: 'ticket' } })
+  })
+
+  // Wrong behaviour caught: the import stores a file of a type that no upload may have.
+  it('a file of a type no upload may have is refused, by the CLI before it changes anything', async () => {
+    vi.stubEnv('GINKO_LOCAL', '1')
+    const s = await setup()
+    const storageId = await s.t.run((ctx) => ctx.storage.store(new Blob(['<svg/>'], { type: 'image/svg+xml' })))
+    expect(await errorOf(s.t.mutation(internal.seed.importExport, { site: 'restaurant', entries: [], files: [{ id: 'f1', storageId, name: 'bild.svg', mime: 'image/svg+xml', size: 6 }] })))
+      .toMatchObject({ code: 'INVALID', key: 'errors.uploadWrongType' })
+    const dir = await tempDir()
+    const schema = await s.t.run(async (ctx) => (await ctx.db.get(s.site))!.schema)
+    await writeFile(join(dir, 'export.json'), JSON.stringify({
+      format: 1, site: 'restaurant', name: 'Linde', exportedAt: '2026-11-01T00:00:00Z', schema, schemaRev: 1, contentRev: 1, entries: [], files: [file({ name: 'bild.svg', mime: 'image/svg+xml' })],
+    }))
+    const run = vi.fn()
+    await expect(importSite({ dir, run, upload: vi.fn(), log: () => undefined })).rejects.toThrow('bild.svg')
+    expect(run).not.toHaveBeenCalled()
+  })
+})
+
 describe('import of a text with a library picture', () => {
   // Wrong behaviour caught: the import gives the picture a new file ID inside the German text, so every English text
   // with a picture showed "German changed since the translation" right after the import (v7 case studies).

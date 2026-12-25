@@ -17,9 +17,9 @@ function mounted(upload: Upload) {
   })
 }
 
-async function choosePhoto(wrapper: ReturnType<typeof mounted>) {
+async function choosePhoto(wrapper: ReturnType<typeof mounted>, file = new File(['x'], 'a.jpg', { type: 'image/jpeg' })) {
   const input = wrapper.get('input[type="file"]').element as HTMLInputElement
-  Object.defineProperty(input, 'files', { value: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })], configurable: true })
+  Object.defineProperty(input, 'files', { value: [file], configurable: true })
   await wrapper.get('input[type="file"]').trigger('change')
 }
 
@@ -49,6 +49,15 @@ describe('upload flow of image and file fields', () => {
     await retry.trigger('click')
     await flushPromises()
     expect(wrapper.emitted('update:modelValue')).toEqual([[{ file: 'id-2', alt: { de: '' } }]])
+  })
+
+  // Wrong behaviour caught: an iPhone photo in HEIC was refused here as "Dieses Bildformat geht nicht", so the upload's
+  // own message, which says how to get a JPEG from the iPhone, never showed.
+  test('an iPhone photo in HEIC shows the reason of the upload', async () => {
+    const wrapper = mounted(async () => { throw new Error('So speicherst du es als JPEG.') })
+    await choosePhoto(wrapper, new File(['x'], 'IMG_0001.HEIC', { type: 'image/heic' }))
+    await flushPromises()
+    expect(wrapper.get('.error').text()).toContain('So speicherst du es als JPEG.')
   })
 })
 

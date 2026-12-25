@@ -64,6 +64,45 @@ describe('ginko check and links in content files', () => {
     expect(code).toBe(1)
   })
 
+  // Wrong behaviour caught: an update raised only some Ginko packages, and the site runs two copies of ginko-i18n unnoticed.
+  it('warns about Ginko packages of different versions and names the command', async () => {
+    const path = siteWith('Siehe [Start]($page.home).')
+    const root = dirname(path)
+    const install = (versions: Record<string, string>) => {
+      for (const [name, version] of Object.entries(versions)) {
+        mkdirSync(join(root, 'node_modules', name), { recursive: true })
+        writeFileSync(join(root, 'node_modules', name, 'package.json'), JSON.stringify({ name, version }))
+      }
+    }
+    writeFileSync(join(root, 'pnpm-lock.yaml'), '')
+    writeFileSync(join(root, 'package.json'), JSON.stringify({
+      dependencies: { '@lupinum/ginko': '^0.16.9', '@lupinum/ginko-i18n': '^0.16.1', '@lupinum/nuxt-photo': '^1.0.0' },
+      devDependencies: { '@lupinum/ginko-content': '^0.16.9' },
+    }))
+    install({ '@lupinum/ginko': '0.16.10', '@lupinum/ginko-i18n': '0.16.9', '@lupinum/ginko-content': '0.16.10', '@lupinum/nuxt-photo': '1.0.0' })
+    const mixed = await runCheck(path)
+    expect(mixed.lines[0]).toBe('Warning: The Ginko packages of this site have different versions: @lupinum/ginko 0.16.10, @lupinum/ginko-i18n 0.16.9, @lupinum/ginko-content 0.16.10. Run pnpm add @lupinum/ginko-i18n@0.16.10')
+    expect(mixed).toMatchObject({ code: 0, result: { problems: [{ code: 'check.packageVersions', severity: 'warning' }] } })
+    install({ '@lupinum/ginko-i18n': '0.16.10' })
+    expect((await runCheck(path)).lines).toEqual(['OK: schema and links are fine.'])
+  })
+
+  // Wrong behaviour caught: the command goes back from a release to its beta, or names npm inside a pnpm monorepo.
+  it('names the release over its beta, and the package manager of the monorepo', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'ginko-mono-'))
+    const site = join(root, 'apps/site')
+    mkdirSync(join(site, 'content/docs'), { recursive: true })
+    writeFileSync(join(root, 'pnpm-lock.yaml'), '')
+    writeFileSync(join(site, 'ginko.config.ts'), `export default ${JSON.stringify(config)}\n`)
+    writeFileSync(join(site, 'package.json'), JSON.stringify({ dependencies: { '@lupinum/ginko': 'catalog:', '@lupinum/ginko-i18n': 'workspace:*' } }))
+    // One package is hoisted to the root, one lies in the site.
+    for (const [dir, name, version] of [[root, '@lupinum/ginko', '0.20.0'], [site, '@lupinum/ginko-i18n', '0.20.0-beta.1']] as const) {
+      mkdirSync(join(dir, 'node_modules', name), { recursive: true })
+      writeFileSync(join(dir, 'node_modules', name, 'package.json'), JSON.stringify({ name, version }))
+    }
+    expect((await runCheck(join(site, 'ginko.config.ts'))).lines[0]).toContain('Run pnpm add @lupinum/ginko-i18n@0.20.0')
+  })
+
   // Wrong behaviour caught: `ginko check` says OK while every page's og:image is a 404.
   it('reports a seo.image that is missing from public/ and exits 1', async () => {
     const site = { ...config, seo: { image: '/og.png' } }
@@ -122,6 +161,9 @@ describe('ginko check and links in content files', () => {
   it('reports an unknown key of the site config and exits 1', async () => {
     const { code, lines } = await runCheck(siteWith('Text.', { ...config, redirect: [] }))
     expect(lines.slice(0, 2)).toEqual(['ginko.config.ts is invalid:', expect.stringContaining('Unknown key “redirect”')])
+    // The keys as the site file writes them, not the stored ones (`site`, `platform`), which defineSite refuses.
+    expect(lines[1]).toContain('Known keys: name, url, timeZone,')
+    expect(lines[1]).toContain('entries, studio')
     expect(code).toBe(1)
   })
 
@@ -256,6 +298,12 @@ describe('ginko check notes a site without marks', () => {
     const { code, lines } = await runCheck(path, ['--offline'])
     expect([code, lines.includes(NO_MARKS)]).toEqual([0, noted])
   })
+})
+
+// Wrong behaviour caught: the line for people names the entry (`content/docs/einstieg`), which is no file they can open.
+it('names the file and the field of a broken link', async () => {
+  const { lines } = await runCheck(siteWith('Siehe [Nichts](/nirgends).'))
+  expect(lines).toContain('content/docs/einstieg.md (body): Path /nirgends matches no entry, no page and no file in public/.')
 })
 
 // Wrong behaviour caught: a tool that reads the JSON line gets a problem without its kind or place (the id

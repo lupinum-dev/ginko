@@ -390,7 +390,7 @@
     "translationHidden": "Pour {locale}, des traductions exigées par « {brick} » sont manquantes. L’entrée n’y apparaît pas.",
     "translationFallback": "Pour {locale}, des traductions {what, select, both {sont manquantes ou périmées} missing {sont manquantes} other {sont périmées}}. {what, select, missing {Le site web y affiche à la place le texte dans la langue principale ({main}).} both {Là où une traduction manque, le site web affiche la langue principale ({main}) ; ailleurs, il affiche encore l’ancienne traduction.} other {Le site web y affiche encore l’ancienne traduction.}}",
     "translationFallbackMainPage": "Des traductions pour {locale} sont manquantes. L’entrée apparaît dans les listes de cette langue en langue principale ({main}) et renvoie vers sa page en langue principale. Elle aura sa propre page en {locale} une fois ses champs obligatoires traduits.",
-    "notReleased": "La structure du site web n’a encore jamais été publiée. Le contenu n’est destiné au site web qu’après cette première publication."
+    "notReleased": "Le site web n’est pas encore entièrement configuré. La personne qui l’a créé s’en charge. Ensuite, ce contenu pourra être mis en ligne."
   },
   "mail": {
     "hello": "Bonjour,",

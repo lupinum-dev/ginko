@@ -147,12 +147,13 @@ function refuseLineEnds(configText: string, log: (line: string) => void): void {
   throw new CliError(`ginko.config.ts was not changed, because ${problem}.`, 'INVALID')
 }
 
-/** The command a site installs with, from its lockfile. */
+/** The command a site installs with, from its lockfile; in a monorepo that file lies in a folder above. */
 export function installCommand(root: string): string {
   if (existsSync(join(root, 'pnpm-lock.yaml'))) return 'pnpm install'
   if (existsSync(join(root, 'yarn.lock'))) return 'yarn install'
   if (existsSync(join(root, 'bun.lock')) || existsSync(join(root, 'bun.lockb'))) return 'bun install'
-  return 'npm install'
+  const parent = dirname(root)
+  return parent === root || existsSync(join(root, 'package-lock.json')) ? 'npm install' : installCommand(parent)
 }
 
 const BLOCK_NAMES: Block[] = ['pages', 'entries', 'feeds', 'bricks']

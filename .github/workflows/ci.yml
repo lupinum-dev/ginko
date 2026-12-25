@@ -191,10 +191,16 @@ jobs:
   # Platform e2e (apps/platform/e2e, UI.md 9): the Studio against a fresh local Convex backend, with real sign-in
   # through the local outbox and the restaurant site for the preview. It runs on every pull request, beside the
   # other jobs, so no machine of ours has to run it. Traces of failed tests and the backend log are kept.
+  # One job per Playwright project, each with its own backend: every test resets the content first, so no project needs
+  # another one's result. In one job the tests took 24 to 32 minutes, and every pull request waited for them.
   platform-e2e:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [mobile, desktop, model-change]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -207,7 +213,8 @@ jobs:
       - run: corepack enable pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e:platform
+      # `--no-deps`: model-change runs last only because it changes the backend's schema for good; here it has its own.
+      - run: pnpm e2e:platform --project ${{ matrix.project }} --no-deps
         env:
           GINKO_NO_LOAD_WAIT: '1'
           GINKO_E2E_LOGS: ${{ runner.temp }}/e2e-logs
@@ -215,7 +222,7 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         continue-on-error: true
         with:
-          name: platform-e2e-evidence
+          name: platform-e2e-evidence-${{ matrix.project }}
           path: |
             apps/platform/test-results
             ${{ runner.temp }}/e2e-logs

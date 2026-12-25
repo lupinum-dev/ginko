@@ -205,6 +205,7 @@ export function useTaskDays(o: TaskDaysOptions) {
     if (isYearly.value) return t(from === until ? `dated.${verb}YearlyOn` : `dated.${verb}Yearly`, { day: yearlyDay(from), until: yearlyDay(until) })
     if (until === today.value) return t(from < today.value ? `dated.${verb}UntilToday` : `dated.${verb}Today`)
     if (from <= today.value) return t(`dated.${verb}Until`, { until: dayMonth(until) })
+    if (from === until) return t(`dated.${verb}On`, { day: dayMonth(from) })
     return t(`dated.${verb}FromUntil`, { day: dayMonth(from), until: dayMonth(until) })
   }
   /**

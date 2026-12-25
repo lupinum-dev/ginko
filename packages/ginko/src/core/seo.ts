@@ -203,17 +203,30 @@ export function faqLd(pairs: { question: string; answer: string }[]): Record<str
 }
 
 /**
+ * A site's `content-security-policy` with `frameAncestors` as its only `frame-ancestors`; without one, that directive
+ * alone. A browser enforces every policy of a comma-separated list, so the site's own `frame-ancestors` leaves each of
+ * them: one that says `'self'` would keep the platform from framing the preview.
+ */
+function withFrameAncestors(policy: string | null, frameAncestors: string): string {
+  const [first, ...others] = (policy ?? '').split(',')
+    .map((p) => p.split(';').map((d) => d.trim()).filter((d) => d && !/^frame-ancestors(\s|$)/i.test(d)).join('; '))
+    .filter(Boolean)
+  return [first ? `${first}; ${frameAncestors}` : frameAncestors, ...others].join(', ')
+}
+
+/**
  * Headers every response of a Ginko site carries. Only the platform may frame `/__ginko` (the preview); nothing
  * else is framed. `nosniff` stops a browser from reading user text (`.md`, `llms.txt`, JSON) as HTML, and the
- * referrer policy keeps full URLs from leaving the site.
+ * referrer policy keeps full URLs from leaving the site. `own` are the headers the site set for this response
+ * (`routeRules`): its referrer and permissions policy win, and its security policy keeps everything but `frame-ancestors`.
  */
-export function siteHeaders(input: { preview: boolean; platformOrigin: string; noindex: boolean }): Record<string, string> {
+export function siteHeaders(input: { preview: boolean; platformOrigin: string; noindex: boolean }, own: Pick<Headers, 'get'>): Record<string, string> {
   return {
-    'content-security-policy': input.preview && input.platformOrigin ? `frame-ancestors ${input.platformOrigin}` : `frame-ancestors 'self'`,
+    'content-security-policy': withFrameAncestors(own.get('content-security-policy'), input.preview && input.platformOrigin ? `frame-ancestors ${input.platformOrigin}` : `frame-ancestors 'self'`),
     'x-content-type-options': 'nosniff',
-    'referrer-policy': 'strict-origin-when-cross-origin',
+    'referrer-policy': own.get('referrer-policy') ?? 'strict-origin-when-cross-origin',
     // No site template uses camera, location or microphone; a page that needs one sets its own header.
-    'permissions-policy': 'camera=(), geolocation=(), microphone=()',
+    'permissions-policy': own.get('permissions-policy') ?? 'camera=(), geolocation=(), microphone=()',
     ...(input.noindex ? { 'x-robots-tag': 'noindex' } : {}),
   }
 }
