@@ -1,7 +1,7 @@
 ---
-"@lupinum/ginko": patch
-"@lupinum/ginko-content": patch
-"@lupinum/ginko-docs": patch
+"@lupinum/ginko": minor
+"@lupinum/ginko-content": minor
+"@lupinum/ginko-docs": minor
 ---
 
 Change the Markdown parser to comark 0.11. A site that also uses `@lupinum/nuxt-pdf` needs a nuxt-pdf version for comark 0.11: update both together, because two comark versions in one site stop its build.
