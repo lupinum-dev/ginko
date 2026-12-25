@@ -456,6 +456,7 @@ describe('check messages for file owners', () => {
     ['a row converted before validation', { 'content/events/1.a.md': fm('title: A\nphotos:\n  - {}\n  - image: 5') }, ['content/events/1.a.md (photos, row 2, image): “image” needs src and alt.']],
     ['a main-language key in a translation', { 'content/events/1.a.md': fm('title: A'), 'content/events/1.a.en.md': fm('title: A\nuntil: 2026-12-01') }, ['content/events/1.a.en.md (until): “until” is set in the main-language file only.']],
     ['a colon in frontmatter', { 'content/events/1.a.md': fm('text: We are moving: from 1 December') }, ['content/events/1.a.md:2: Invalid YAML: bad indentation of a mapping entry. Put text with a colon in quotes: text: "We are moving: …"']],
+    ['text that starts with *', { 'content/events/1.a.md': fm('title: A\ntext: *new*') }, ['content/events/1.a.md:3: Invalid YAML: aliases (*name) are not possible here. Write the value again, or put a text that starts with * in quotes.']],
   ])('%s', async (_, files, lines) => {
     const s = site(files)
     const r = await readContent(s.content, s.public, owners)
