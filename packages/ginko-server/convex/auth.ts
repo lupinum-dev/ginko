@@ -22,7 +22,8 @@ export const auth: BetterConvexAuth<DataModel> = createBetterConvexAuth<DataMode
   // 30 days without use, the longest better-convex allows; use renews it once a day. A code by mail is the only way in,
   // so a shorter time costs an owner who edits a few times a month a code each visit.
   session: { expiresIn: 30 * 24 * 60 * 60 },
-  emailOTP: { otpLength: 6, expiresIn: 5 * 60, allowedAttempts: 3 },
+  // The Studio sign-in page checks the same length. No limit per address and day: anyone could use it up and lock the person out.
+  emailOTP: { otpLength: 8, expiresIn: 5 * 60, allowedAttempts: 3 },
   // Codes are the only way in: a code proves the mailbox, which the sign-up gate below relies on. The library turns
   // email and password on unless it is switched off, and a password sign-up proves nothing about the address.
   emailAndPassword: false,

@@ -1533,13 +1533,13 @@ describe('8. sign-in: who gets an account and a code', () => {
     expect((await rows2(s)).length).toBe(before)
   })
 
-  it('the code settings: 6 digits, 5 minutes, 3 wrong codes (allowedAttempts), sign-up only through the invite/admin gate', async () => {
+  it('the code settings: 8 digits, 5 minutes, 3 wrong codes (allowedAttempts), sign-up only through the invite/admin gate', async () => {
     // The Better Auth HTTP routes need request metadata that convex-test does not provide, so the settings are pinned from source.
     // Better Auth 1.7.6 (email-otp/routes.mjs atomicVerifyOTP): usedAttempts >= allowedAttempts -> TOO_MANY_ATTEMPTS, i.e. 3 wrong
     // guesses are answered "invalid"; from the 4th try on the code is locked, also for the right code.
     const { readFileSync } = await import('node:fs')
     const source = readFileSync(new URL('../convex/auth.ts', import.meta.url), 'utf8')
-    expect(source).toMatch(/emailOTP:\s*\{\s*otpLength:\s*6,\s*expiresIn:\s*5\s*\*\s*60,\s*allowedAttempts:\s*3\s*\}/)
+    expect(source).toMatch(/emailOTP:\s*\{\s*otpLength:\s*8,\s*expiresIn:\s*5\s*\*\s*60,\s*allowedAttempts:\s*3\s*\}/)
     expect(source).toMatch(/beforeUserCreate[\s\S]*internal\.invites\.mayJoin[\s\S]*allowed:\s*false/)
     const mail = readFileSync(new URL('../convex/mail.ts', import.meta.url), 'utf8')
     expect(mail).toMatch(/known\s*&&\s*!\(await ctx\.runQuery\(internal\.invites\.mayJoin/)

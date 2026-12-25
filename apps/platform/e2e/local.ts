@@ -125,7 +125,7 @@ export async function agentCall(token: string, tool: string, args: Record<string
 /** The newest sign-in code mailed to `email` (local outbox, GINKO_MAIL=outbox). */
 export function codeFor(email: string): string {
   assertLocal()
-  const code = newestMail(email, isCodeSubject)?.text.match(/(\d{6})/)?.[1]
+  const code = newestMail(email, isCodeSubject)?.text.match(/(\d{8})/)?.[1]
   if (!code) throw new Error(`No sign-in code for ${email} in the outbox`)
   return code
 }

@@ -138,7 +138,7 @@ it('a sign-in code is stored only as a hash', async () => {
   const s = await setup()
   expect((await authPost(s, 'email-otp/send-verification-otp', { email: 'wirtin@example.com', type: 'sign-in' })).ok).toBe(true)
   const [mail] = await s.t.run((ctx) => ctx.db.query('outbox').withIndex('by_to', (q) => q.eq('to', 'wirtin@example.com')).collect())
-  const code = /Dein Anmeldecode: (\d{6})/.exec(mail!.text)![1]!
+  const code = /Dein Anmeldecode: (\d{8})/.exec(mail!.text)![1]!
   const rows = await s.t.query(components.betterAuth.adapter.findMany, { model: 'verification', paginationOpts: { cursor: null, numItems: 10 } })
   const values = rows.page.map((row) => String(row.value))
   // Better Auth keeps `<stored code>:<failed attempts>`; hashed, the stored code is a SHA-256 in base64url.
