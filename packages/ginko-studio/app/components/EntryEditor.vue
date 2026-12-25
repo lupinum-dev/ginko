@@ -420,8 +420,19 @@ useCrumbs(() => [
   { label: t('nav.all'), to: base.value },
   ...(props.brick.kind === 'collection' ? [{ label: shown(props.brick.label), to: `${base.value}/${props.brickKey}` }, { label: title.value }] : [{ label: title.value }]),
 ])
-// After a refused save, the first field with an error gets the focus (its message is read with it).
-watch(issues, (list) => { if (list.length) nextTick(() => formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()) })
+// After a refused save, the first field with an error gets the focus (its message is read with it), in the middle of
+// the window: on a phone the browser alone would leave it under the sticky save bar or the open publish panel.
+watch(issues, (list) => {
+  if (list.length) nextTick(() => {
+    const control = formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')
+    control?.scrollIntoView({ block: 'center' })
+    control?.focus({ preventScroll: true })
+  })
+})
+
+// A refusal that names no field stands above the form, out of sight from the sticky save bar.
+const problemLine = ref<HTMLElement | null>(null)
+watch(problem, (text) => { if (text) nextTick(() => { if (!issues.value.length) problemLine.value?.scrollIntoView({ block: 'nearest' }) }) })
 
 // Field groups (display only). Phones always show headings; tabs need room.
 // The start of a repeating collection is not shown: the title or the choice of a free period stands for it.
@@ -924,7 +935,7 @@ onBeforeUnmount(() => { bottomBar.value = 0 })
           :can-keep-both="!!form.listMerge.value"
           @keep-mine="keepMine" @take-theirs="form.takeTheirs()" @keep-both="keepBoth"
         />
-        <p v-if="problem" class="rounded-md bg-destructive/10 px-3 py-2.5 font-medium text-destructive" role="alert">{{ problem }}</p>
+        <p v-if="problem" ref="problemLine" class="scroll-my-20 rounded-md bg-destructive/10 px-3 py-2.5 font-medium text-destructive" role="alert">{{ problem }}</p>
         <p v-if="readOnly" class="rounded-md bg-muted px-3 py-2.5 text-muted-foreground" role="status">{{ readOnlyNote }}</p>
 
         <NavPlace v-if="navTree" :slug="site.slug" :brick-key="brickKey" :entry="entry?._id" :place="place" :language="locale" :new-draft="brick.kind === 'collection'" />

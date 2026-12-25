@@ -417,6 +417,19 @@ describe('ConflictPanel', () => {
     expect(panel.find('strong').text()).toBe('koch@example.com hat inzwischen Name geändert.')
   })
 
+  // Wrong behaviour caught: "Speichern" pressed at the bottom of a long form on a phone opened the panel far above, out
+  // of sight; the person saw only "Nicht gespeichert".
+  test('the panel comes into view and takes the focus when it opens', () => {
+    const shown = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const panel = mount(ConflictPanel, {
+      props: { conflict: { fields: ['name'], data: stored.data }, draft: stored.data, baseline: stored.data, fields: (brick as { fields: never }).fields, locale: 'de', main: 'de', canKeepBoth: false },
+      attachTo: document.body,
+    })
+    expect([document.activeElement, shown.mock.contexts[0]]).toEqual([panel.element, panel.element])
+    panel.unmount()
+    shown.mockRestore()
+  })
+
   // Wrong behaviour caught (R10): her own save from a second tab read "anna@lupinum.test hat inzwischen Beschreibung
   // geändert.", as if someone else had changed it; a colleague with a name was named by address.
   test.each([
