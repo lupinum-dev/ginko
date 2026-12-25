@@ -179,6 +179,17 @@ describe('the reading of stored text', () => {
     expect(plainText({ nodes: [nodes[0]!] })).toBe('a[1]\nb')
   })
 
+  // Wrong behaviour caught: a scan of the lines takes the end of the code in the list for the start of a code block, so
+  // the note below it leaves the page; and the text behind a line separator (pasted from Word) goes with the note.
+  test.each([
+    ['below code in a list', '- ```\n  c\n  ```\n\nText[^1]\n\n[^1]: Notiz', 'Text[1]'],
+    ['with a line separator', 'Text[^1]\n\n[^1]: Notiz\u2028Rest', 'Text[1]\n\u2028Rest'],
+  ])('a footnote %s stays, and so does the text around it', async (_name, text, before) => {
+    const nodes = await nodesOf(text)
+    expect(plainText({ nodes: nodes.slice(0, -1) })).toBe(before)
+    expect(JSON.stringify(nodes.at(-1))).toContain('"fn-1"},"Notiz"')
+  })
+
   // Wrong behaviour caught: the file loses its title and all its fields, and only a warning says so.
   test.each(['title: Hallo: Welt', '\ttitle: a', 'a: 1\na: 2'])('broken front matter is an error: %j', async (yaml) => {
     await expect(parseMarkdown(`---\n${yaml}\n---\n\nText`, { frontmatter: true })).rejects.toThrow()

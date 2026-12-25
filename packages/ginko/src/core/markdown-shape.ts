@@ -4,7 +4,6 @@
 import type { ComarkPlugin, MarkdownExitPlugin, Node } from 'comark'
 import { defineComarkPlugin } from 'comark'
 import { parseYaml } from 'comark/utils/yaml'
-import { withoutCode } from './file-refs.ts'
 
 /**
  * The YAML front matter of a file, split as `splitFrontMatter` in @lupinum/ginko-content (the writer) splits it: from a
@@ -32,28 +31,30 @@ const DEFINITION = /^\[\^([^\s\]]+)\]:[ \t]?(.*)$/gm
 
 /**
  * Footnote definitions are taken out before the text is parsed. comark reads a definition as a block of its own, which
- * ends a list: `1. a[^1]`, its note, `2. b` would become two lists. Code keeps its lines. Runs after `footnotes()`,
- * whose definitions it sets.
+ * ends a list: `1. a[^1]`, its note, `2. b` would become two lists. Code keeps its lines: a first pass over the blocks
+ * says where code is. Runs after `footnotes()`, whose definitions it sets.
  */
 export function footnoteDefinitions(): ComarkPlugin {
   return defineComarkPlugin(() => {
     const definitions = new Map<string, string>()
+    let md: Parameters<MarkdownExitPlugin>[0]
     return {
       name: 'ginko-footnote-definitions',
+      markdownItPlugins: [((parser) => { md = parser }) satisfies MarkdownExitPlugin],
       pre(state) {
         const text = state.markdown
-        let out = ''
-        let last = 0
-        for (const { index } of withoutCode(text).matchAll(DEFINITION)) {
-          // The scan blanks inline code, so the note is read from the text itself.
-          const lineEnd = text.indexOf('\n', index)
-          const line = text.slice(index, lineEnd === -1 ? undefined : lineEnd)
-          const [, label, note] = [...line.matchAll(DEFINITION)][0]!
-          definitions.set(label!, note!.trim())
-          out += text.slice(last, index)
-          last = index + line.length
-        }
-        state.markdown = out + text.slice(last)
+        if (text.search(DEFINITION) === -1) return
+        const blocks: Parameters<typeof md.block.parse>[3] = []
+        md.block.parse(text.replace(/\r\n/g, '\n'), md, {}, blocks)
+        const code = blocks.filter((token) => (token.type === 'fence' || token.type === 'code_block') && token.map)
+        let line = 0
+        let counted = 0
+        state.markdown = text.replace(DEFINITION, (definition: string, label: string, note: string, at: number) => {
+          for (; counted < at; counted++) if (text[counted] === '\n') line++
+          if (code.some(({ map }) => map![0] <= line && line < map![1])) return definition
+          definitions.set(label, note.trim())
+          return ''
+        })
       },
       markdownItPost(state) { state.footnote = definitions },
     }
@@ -96,14 +97,15 @@ export function paragraphs(): ComarkPlugin {
 function shaped(nodes: readonly Node[]): Node[] {
   return nodes.filter((node) => typeof node === 'string' || node.length > 2 || !/^h[1-6]$/.test(node[0] ?? '')).map((node) => {
     if (typeof node === 'string' || node[0] === null) return node
-    const [tag, props, ...children] = node
+    const [tag, props, ...inner] = node
     if (tag === 'img' && props.alt === '') {
       const { alt: _alt, ...rest } = props
       return [tag, rest]
     }
+    const children = shaped(inner)
     const content = children.filter((child) => typeof child !== 'string' || /[^ \t\n\f\r]/.test(child))
     const only = content.length === 1 ? content[0]! : ''
-    if (tag !== 'p' && typeof only !== 'string' && only[0] === 'p') return [tag, { ...only[1], ...props }, ...shaped(only.slice(2) as Node[])]
-    return [tag, props, ...shaped(children)]
+    if (tag !== 'p' && typeof only !== 'string' && only[0] === 'p') return [tag, { ...only[1], ...props }, ...(only.slice(2) as Node[])]
+    return [tag, props, ...children]
   })
 }

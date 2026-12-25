@@ -89,7 +89,8 @@ export async function markdownBlocks(text: string, options: ParseOptions = {}): 
   const nodes = full.value.nodes
   const body = full.body
   const whole = (): MarkdownBlocks => ({ nodes, blocks: [{ nodes, source: body.trim() ? body.trimEnd() : '', gap: '' }], tail: body.slice(body.trimEnd().length) })
-  if (!body.trim()) return { nodes, blocks: [], tail: body }
+  // A text of no-break spaces only is white space for `trim` and a paragraph for comark.
+  if (!body.trim()) return nodes.length ? { nodes, blocks: [{ nodes, source: body, gap: '' }], tail: '' } : { nodes, blocks: [], tail: body }
   const section = footnotesSection(nodes)
   if (!section) return (await cutBlocks(body, nodes, options, '')) ?? whole()
 

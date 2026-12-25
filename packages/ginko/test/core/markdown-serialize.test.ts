@@ -153,6 +153,12 @@ describe('markdownBlocks', () => {
 })
 
 describe('serializeMarkdown', () => {
+  // Wrong behaviour caught: a field that holds only a no-break space becomes `&nbsp;` without an edit.
+  test('a text of white space only stays as it is', async () => {
+    const original = await markdownBlocks('\u00a0')
+    expect(await serializeMarkdown(original.nodes, { original })).toBe('\u00a0')
+  })
+
   test('inserting and deleting blocks keeps the others and the <!-- more --> line', async () => {
     const text = 'Eins\n\n<!-- more -->\n\nZwei\n\n*   Alt\n*   Stil\n\nDrei\n'
     const original = await markdownBlocks(text, { profile: 'basic' })
