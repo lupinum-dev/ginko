@@ -10,6 +10,7 @@ import { dropDated, syncDatedRefs } from './dated'
 import { historyText, msg } from './history'
 import { purgeEntry, type Counters } from './lifecycle'
 import { dropPending, syncPendingRefs } from './pending'
+import { closeProposal, syncProposalRefs } from './policy'
 import { countWaiting, waitingBytes } from './waiting'
 
 const isRecord = (value: unknown): value is Record<string, Json> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -45,7 +46,12 @@ export async function stepRows(ctx: MutationCtx, site: Id<'sites'>, next: Schema
     await syncDatedRefs(ctx, next, { ...d, fields })
   }
   for (const p of await ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', site).eq('status', 'open').eq('brick', brick)).collect()) {
-    await ctx.db.patch(p._id, stepProposal(p, steps, by))
+    const patch = stepProposal(p, steps, by)
+    if (patch.status === 'stale') await closeProposal(ctx, p, { ...patch, status: 'stale' })
+    else {
+      await ctx.db.patch(p._id, patch)
+      await syncProposalRefs(ctx, next, { ...p, ...patch })
+    }
   }
   for (const view of await ctx.db.query('views').withIndex('by_site_user_brick', (q) => q.eq('site', site)).collect()) {
     if (view.brick !== brick) continue
@@ -101,7 +107,7 @@ export async function purgeBrick(ctx: MutationCtx, site: Doc<'sites'>, brick: st
     await purgeEntry(ctx, scratch, entry)
   }
   for (const p of await ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', site._id).eq('status', 'open').eq('brick', brick)).collect()) {
-    await ctx.db.patch(p._id, staleOf(by))
+    await closeProposal(ctx, p, staleOf(by))
   }
   for (const view of await ctx.db.query('views').withIndex('by_site_user_brick', (q) => q.eq('site', site._id)).collect()) {
     if (view.brick === brick) await ctx.db.delete(view._id)

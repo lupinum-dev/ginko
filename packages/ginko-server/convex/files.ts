@@ -14,6 +14,7 @@ import { actorFor, fail, type Actor } from './lib/access'
 import { fieldLabelAt, usesOf, valueAt, type Data } from './lib/content'
 import { cleanName } from './lib/files'
 import { entryUses, same, uploadIdsOf } from './lib/write'
+import { proposalFiles, syncProposalRefs } from './lib/policy'
 
 const PAGE = 50
 /** Rows read per step and steps per call: a view that filters a lot returns early with a cursor instead of reading the whole table. */
@@ -62,9 +63,9 @@ const kindOfUpload = (row: Doc<'uploads'>) => (row.mime.startsWith('image/') ? '
 // ---- Uses ----
 
 /**
- * Entries (deleted ones too) whose content, unpublished changes or dated changes name this file, one reference per
- * entry: the entry's own when it has one (it carries the uses), else that of its unpublished changes, else that of a
- * dated change (whose holder is the change, so it is read for its entry).
+ * Entries (deleted ones too) whose content, unpublished changes, dated changes or open requests name this file, one
+ * reference per entry: the entry's own when it has one (it carries the uses), else one of the others. A dated change
+ * and a request are the holders of their own rows, so they are read for their entry.
  */
 async function entryRefsOf(ctx: QueryCtx, file: Id<'uploads'>) {
   const refs = await ctx.db.query('fileRefs').withIndex('by_file', (q) => q.eq('file', file)).collect()
@@ -75,6 +76,10 @@ async function entryRefsOf(ctx: QueryCtx, file: Id<'uploads'>) {
     let entry: string | undefined = ref.holder === 'pending' ? ref.holderId : undefined
     if (ref.holder === 'dated') {
       const id = ctx.db.normalizeId('datedChanges', ref.holderId)
+      entry = id ? (await ctx.db.get(id))?.entry : undefined
+    }
+    if (ref.holder === 'proposal') {
+      const id = ctx.db.normalizeId('proposals', ref.holderId)
       entry = id ? (await ctx.db.get(id))?.entry : undefined
     }
     if (entry === undefined || shown.has(entry)) continue
@@ -584,7 +589,7 @@ export const replace = mutation({
 type Expected = Map<string, { entry: Id<'entries'>; file: string; uses: { path: string; missingAlt: boolean }[] }>
 
 /**
- * Recomputes the file references of every entry of the site from the entries and compares them
+ * Recomputes the file references of every entry and open request of the site and compares them
  * with the stored rows (the index behind "used in" and the views). Returns the differences:
  * `missing` (an entry uses a file, no row), `extra` (a row without a use), `stale` (uses or
  * missingAlt differ). With `fix: true` it also corrects them. Entries of a brick the schema no
@@ -627,7 +632,7 @@ export const rebuildRefs = internalMutation({
         if (args.fix) await ctx.db.patch(row._id, { uses: want.uses, missingAlt })
       }
     }
-    const missing: { entry: string; file: string }[] = []
+    const missing: ({ entry: string; file: string } | { proposal: string; file: string })[] = []
     for (const [key, want] of expected) {
       if (found.has(key)) continue
       // An id that is no upload of this site (a leftover in the data) cannot have a row; that is a data problem, not an index one.
@@ -638,7 +643,23 @@ export const rebuildRefs = internalMutation({
         await ctx.db.insert('fileRefs', { site: args.site, file: upload, holder: 'entry', holderId: want.entry, uses: want.uses, missingAlt: want.uses.some((u) => u.missingAlt) })
       }
     }
-    return { missing, extra, stale, fixed: args.fix === true }
+    // Open requests (holder `proposal`): the same comparison, by the files each one names.
+    const held = async () => await ctx.db.query('fileRefs').withIndex('by_site_holder', (q) => q.eq('site', args.site).eq('holder', 'proposal')).collect()
+    const before = await held()
+    const open = await ctx.db.query('proposals').withIndex('by_site_status', (q) => q.eq('site', args.site).eq('status', 'open')).collect()
+    if (args.fix) {
+      for (const p of open) await syncProposalRefs(ctx, schema, p)
+      const ids = new Set<string>(open.map((p) => p._id))
+      for (const row of before) if (!ids.has(row.holderId)) await ctx.db.delete(row._id)
+    }
+    const names = (rows: typeof before) => new Set(rows.map((r) => `${r.holderId}\n${r.file}`))
+    const wanted = new Set<string>()
+    for (const p of open) for (const file of await proposalFiles(ctx, schema, p)) wanted.add(`${p._id}\n${file}`)
+    const pair = (key: string) => ({ proposal: key.split('\n')[0]!, file: key.split('\n')[1]! })
+    const had = names(before)
+    const gone = [...had].filter((key) => !wanted.has(key)).map(pair)
+    missing.push(...[...wanted].filter((key) => !had.has(key)).map(pair))
+    return { missing, extra: [...extra, ...gone], stale, fixed: args.fix === true }
   },
 })
 

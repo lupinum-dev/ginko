@@ -43,6 +43,9 @@ export const MIGRATIONS: readonly Migration[] = [
   // What waits beside the entries gets its own counter (S3 f): each site's `waitingBytes` from its dated and
   // unpublished changes.
   { name: '2026-12-01-recount-waiting', step: internal.sites.recountWaiting },
+  // The files of open requests count as used, so the daily sweep keeps them until a request is decided. After
+  // `2026-11-29-no-groups`, which opens requests again.
+  { name: '2026-12-26-proposal-file-refs', step: internal.proposals.migrateFileRefs },
 ]
 
 const known = new Set(MIGRATIONS.map((m) => m.name))

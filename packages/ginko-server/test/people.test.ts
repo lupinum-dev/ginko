@@ -251,6 +251,17 @@ describe('members.remove and setRole', () => {
     ])
   })
 
+  // Wrong behaviour caught: a new invitation brings the old agent keys of a removed person back to work.
+  it("removing a member revokes their agent keys of that site, and no one else's", async () => {
+    const { t, as } = await setup()
+    await as.cook.mutation(api.agent.createKey, { site: 'restaurant', label: 'Claude' })
+    await as.owner.mutation(api.agent.createKey, { site: 'restaurant', label: 'Cursor' })
+    const member = (await t.run((ctx) => ctx.db.query('memberships').collect())).find((m) => m.user === people.cook)!
+    await as.owner.mutation(api.members.remove, { site: 'restaurant', member: member._id })
+    const keys = await t.run((ctx) => ctx.db.query('agentKeys').collect())
+    expect(keys.map((k) => [k.label, k.revokedAt !== undefined])).toEqual([['Claude', true], ['Cursor', false]])
+  })
+
   it('the last owner cannot be removed', async () => {
     const { t, as } = await setup()
     const owner = await t.run((ctx) => ctx.db.query('memberships').withIndex('by_user_site', (q) => q.eq('user', people.owner)).unique())

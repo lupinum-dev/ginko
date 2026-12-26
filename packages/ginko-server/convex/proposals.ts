@@ -22,7 +22,7 @@ import { localeOfUser, t, type MessageKey } from './lib/i18n'
 import { queueMail, mailAvailable, siteOrigin } from './mail'
 import { labeler, namer, type Labeler } from './lib/names'
 import { pendingOf } from './lib/pending'
-import { answerPublishRequests, isApprover, isOwnProposal, markApplied, taskOf } from './lib/policy'
+import { answerPublishRequests, closeProposal, isApprover, isOwnProposal, markApplied, syncProposalRefs, taskOf } from './lib/policy'
 import type { Shows } from './lib/approved'
 import { dayStart, mainName } from './lib/dated'
 import { advance, stepArgs } from './lib/migrations'
@@ -209,7 +209,7 @@ async function staleReason(ctx: QueryCtx, p: Doc<'proposals'>): Promise<Stale | 
 }
 
 async function markStale(ctx: MutationCtx, p: Doc<'proposals'>, why: Stale, by: string) {
-  await ctx.db.patch(p._id, { status: 'stale', reason: why.reason, reasonMsg: why.msg, decidedBy: by, decidedAt: Date.now() })
+  await closeProposal(ctx, p, { status: 'stale', reason: why.reason, reasonMsg: why.msg, decidedBy: by, decidedAt: Date.now() })
 }
 
 // ---- Deciding one proposal ----
@@ -253,7 +253,7 @@ export const reject = mutation({
     const reason = args.reason.trim()
     if (reason.length < 1 || reason.length > REASON_MAX) fail('INVALID', 'errors.reasonOneSentence', { reasonMax: REASON_MAX })
     if (p.status !== 'open') fail('CHANGED_SINCE', 'errors.proposalNoLongerOpen', undefined, { status: p.status })
-    await ctx.db.patch(p._id, { status: 'rejected', reason, decidedBy: actor.user.id, decidedAt: Date.now() })
+    await closeProposal(ctx, p, { status: 'rejected', reason, decidedBy: actor.user.id, decidedAt: Date.now() })
     // A rejection needs the author to act, often the same day; an approval needs nothing (decisions: email on rejection only).
     if (p.author !== actor.user.id) await mailRejected(ctx, p, reason)
     return { proposal: p._id, status: 'rejected' }
@@ -273,7 +273,7 @@ export const withdraw = mutation({
 
 /** Withdraws an open proposal of `actor`: the platform's button and the assistant's ginko_undo take this one path. */
 export async function withdrawAs(ctx: MutationCtx, actor: Actor, p: Doc<'proposals'>): Promise<Json> {
-  await ctx.db.patch(p._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
+  await closeProposal(ctx, p, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
   return { proposal: p._id, status: 'withdrawn' }
 }
 
@@ -600,6 +600,25 @@ export const migrateNoGroups = internalMutation({
         })
       }
       await ctx.db.delete(group._id)
+    }
+    return advance(ctx, args.run, page.isDone ? null : page.continueCursor)
+  },
+})
+
+// ---- Migration: files of open requests count as used ----
+
+/**
+ * `2026-12-26-proposal-file-refs`: requests opened before `fileRefs` had the holder `proposal` get their references, so
+ * the daily sweep keeps their files. A file that is already gone gets none. Safe to run again; ten requests per page.
+ */
+export const migrateFileRefs = internalMutation({
+  args: stepArgs,
+  handler: async (ctx, args): Promise<null> => {
+    const page = await ctx.db.query('proposals').paginate({ cursor: args.cursor, numItems: 10 })
+    for (const p of page.page) {
+      if (p.status !== 'open') continue
+      const site = await ctx.db.get(p.site)
+      if (site) await syncProposalRefs(ctx, site.schema as Schema, p)
     }
     return advance(ctx, args.run, page.isDone ? null : page.continueCursor)
   },

@@ -368,6 +368,31 @@ describe('the runs over the years (state table: end run, start run)', () => {
     expect((await s.item(s.saibling))?.upcoming).toEqual([{ from: '2028-10-08', until: '2028-10-31', name: 'Herbst', yearly: true, data: { price: { amount: 990, currency: 'EUR' } } }])
   })
 
+  // Wrong behaviour caught: the start run of a later year checks its links for the first year, so a season that links to
+  // a page published at that same minute stops with `link` when its job runs first (D106).
+  it('the start run of a later year checks links for that year: a draft due at the same minute is online', async () => {
+    const s = await yearlySetup()
+    await s.t.run(async (ctx) => {
+      const schema = (await ctx.db.get(s.site))!.schema as Schema
+      const menu = schema.bricks.menu!
+      menu.fields.more = { type: 'text', label: 'Mehr', format: 'link', optional: true }
+      ;(menu.tasks!.find((task) => task.id === 'season') as { fields: string[] }).fields.push('more')
+      await ctx.db.patch(s.site, { schema })
+    })
+    const { entry: target } = await s.as.owner.mutation(api.entries.create, {
+      site: 'restaurant', opId: opId(), brick: 'events', data: { title: { de: 'Fest' }, when: { from: '2028-11-20', to: '2028-11-20' }, description: { de: 'Text' } },
+    }) as { entry: Id<'entries'> }
+    const slug = (await s.row(target))!.data.slug as Record<string, string>
+    await s.as.owner.mutation(api.entries.publish, { site: 'restaurant', opId: opId(), entry: target, lifeRev: 1, at: at('2028-10-01') })
+    // Its days are over this year: it starts for the first time a year from now.
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: s.saibling, baseRev: 1, fields: { more: `$events.${slug.de}` }, from: '2027-10-01', until: '2027-10-05', yearly: true })
+    const [row] = await s.dated(s.saibling)
+    vi.setSystemTime(at('2028-10-01') + 1000)
+    await s.t.mutation(internal.datedChanges.applyDue, { change: row!._id, from: '2028-10-01' })
+    const [after] = await s.dated(s.saibling)
+    expect([after!.holds, after!.stopped]).toEqual([expect.any(Number), undefined])
+  })
+
   // Wrong behaviour caught: the start run of the next year does not come, comes without a check, or writes no history.
   it('the start run a year later lets it hold again, with a history line', async () => {
     const s = await yearlySetup()

@@ -1083,6 +1083,15 @@ describe('unpublished changes of a live entry (save without publishing)', () => 
     expect(await pendingRows(s)).toEqual([])
   })
 
+  // Wrong behaviour caught: at the site's limit for formatted text the save succeeds and only the later publish fails.
+  it('a save that would pass the limit for formatted text is refused at the save', async () => {
+    const s = await draftSetup()
+    const entry = await liveEvent(s)
+    await s.t.run((ctx) => ctx.db.patch(s.site, { treeBytes: 8 * 1024 * 1024 }))
+    expect(await errorOf(save(s, entry, 1, { description: { de: '**Viel** mehr [Text](https://example.com)' } }))).toMatchObject({ code: 'TOO_LARGE', key: 'errors.entryTooComplex' })
+    expect(await pendingRows(s)).toEqual([])
+  })
+
   // Wrong behaviour caught: an image only in unpublished changes had no file reference, so the daily sweep purged it
   // after 7 days and the "unused" view offered it for the trash; publishing then showed a missing picture.
   it('an image only in unpublished changes counts as used until it is published', async () => {

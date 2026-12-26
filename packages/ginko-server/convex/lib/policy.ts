@@ -7,9 +7,10 @@ import { internal } from '../_generated/api'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import { fail, type Actor } from './access'
-import { rootOf } from './content'
+import { fileIdsOf, rootOf, type Data } from './content'
 import { mailApproved, type Shows } from './approved'
 import type { Recorded } from './history'
+import { syncFileRefs, uploadIdsOf } from './write'
 
 export type ProposalOp = Doc<'proposals'>['op']
 
@@ -136,8 +137,37 @@ export async function propose(ctx: MutationCtx, actor: Actor, p: NewProposal): P
     sentence: p.sentence, msg: p.msg, author: actor.user.id, via: actor.agentKey ? 'agent' : 'ui', ...(actor.agentKey ? { agentKey: actor.agentKey } : {}),
     status: 'open', createdAt: Date.now(),
   })
+  await syncProposalRefs(ctx, actor.site.schema as Schema, (await ctx.db.get(proposal))!)
   await scheduleDigest(ctx, actor.site._id)
   return { proposal, status: 'open' }
+}
+
+/**
+ * The files an open request would put into the content count as used (holder `proposal`), so the daily sweep, the Files
+ * trash and "used in" keep them until it is decided. Replaces the references of one request with what it holds now.
+ */
+export async function syncProposalRefs(ctx: MutationCtx, schema: Schema, p: Pick<Doc<'proposals'>, '_id' | 'site' | 'brick' | 'args' | 'after'>) {
+  await syncFileRefs(ctx, p.site, 'proposal', p._id, await proposalFiles(ctx, schema, p))
+}
+
+/** The files of this site that a request's values name. */
+export async function proposalFiles(ctx: QueryCtx, schema: Schema, p: Pick<Doc<'proposals'>, 'site' | 'brick' | 'args' | 'after'>): Promise<Set<string>> {
+  const fields = Object.hasOwn(schema.bricks, p.brick) ? schema.bricks[p.brick]!.fields : {}
+  const args = (p.args ?? {}) as { fields?: Data; data?: Data }
+  const ids = new Set<string>()
+  for (const values of [p.after as Data | undefined, args.fields, args.data]) {
+    for (const id of fileIdsOf(fields, values ?? {}, { isUploadId: uploadIdsOf(ctx) })) {
+      const key = ctx.db.normalizeId('uploads', id)
+      if (key && (await ctx.db.get(key))?.site === p.site) ids.add(id)
+    }
+  }
+  return ids
+}
+
+/** The one way a request leaves `open`: it takes the new status, and its files are no longer held for it. */
+export async function closeProposal(ctx: MutationCtx, p: Pick<Doc<'proposals'>, '_id' | 'site'>, patch: Partial<Doc<'proposals'>> & { status: Exclude<Doc<'proposals'>['status'], 'open'> }) {
+  await ctx.db.patch(p._id, patch)
+  await syncFileRefs(ctx, p.site, 'proposal', p._id, new Set())
 }
 
 /** The task a proposal was made with (`args.task`), if any. */
@@ -170,7 +200,7 @@ async function withdrawReplaced(ctx: MutationCtx, actor: Actor, entry: Id<'entri
     if (old.op !== 'save' || old.entry !== entry || old.via !== via) continue
     const was = scopeOf(schema, old.args)
     if (was.task !== now.task || was.locale !== now.locale || [...was.roots].some((r) => !now.roots.has(r))) continue
-    await ctx.db.patch(old._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
+    await closeProposal(ctx, old, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
   }
 }
 
@@ -185,7 +215,7 @@ export const isOwnProposal = (actor: Actor, p: Doc<'proposals'>) => p.author ===
  * (F2). The asker is told (B4), with `shows`: from when the website shows it.
  */
 export async function markApplied(ctx: MutationCtx, p: Doc<'proposals'>, by: string, change: Id<'changes'> | undefined, shows: Shows) {
-  await ctx.db.patch(p._id, { status: 'applied', decidedBy: by, decidedAt: Date.now(), ...(change ? { change } : {}) })
+  await closeProposal(ctx, p, { status: 'applied', decidedBy: by, decidedAt: Date.now(), ...(change ? { change } : {}) })
   await mailApproved(ctx, p, by, shows)
 }
 
@@ -219,7 +249,7 @@ export async function withdrawOlderPublish(ctx: MutationCtx, actor: Actor, entry
   const via = actor.agentKey ? 'agent' : 'ui'
   const open = await ctx.db.query('proposals').withIndex('by_site_author_status_decided', (q) => q.eq('site', actor.site._id).eq('author', actor.user.id).eq('status', 'open')).take(OPEN_MAX)
   for (const old of open) {
-    if (old.op === 'publish' && old.entry === entry && old.via === via) await ctx.db.patch(old._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
+    if (old.op === 'publish' && old.entry === entry && old.via === via) await closeProposal(ctx, old, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
   }
 }
 

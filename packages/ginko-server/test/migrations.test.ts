@@ -44,7 +44,7 @@ describe('migrations.runPending', () => {
       await ctx.db.patch(entry, { trees: '{}', bytes: 99_999, treeBytes: undefined, contentAt: undefined })
       await ctx.db.patch(s.site, { bytes: 1, trashBytes: undefined, treeBytes: undefined, orderRevs: { menu: 3 } })
     })
-    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe(`Migrations: started ${MIGRATIONS[0]!.name} (9 pending). Progress: npx convex run ops:status`)
+    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe(`Migrations: started ${MIGRATIONS[0]!.name} (10 pending). Progress: npx convex run ops:status`)
     await s.t.finishAllScheduledFunctions(vi.runAllTimers)
 
     expect((await runs(s.t)).map((r) => [r.name, r.state])).toEqual(MIGRATIONS.map((m) => [m.name, 'done']))
@@ -54,7 +54,7 @@ describe('migrations.runPending', () => {
     // The recount ran after the entry migration: the counters are the sums over the migrated entries.
     const status = await s.t.query(internal.entries.storageStatus, { cursor: null })
     expect(status.sites).toMatchObject([{ site: 'restaurant', legacyRows: 0, countersMatch: true }])
-    expect((await s.t.query(internal.ops.status, {}))!.migrations).toEqual({ done: 9, pending: [], running: null, stopped: null, skipped: [] })
+    expect((await s.t.query(internal.ops.status, {}))!.migrations).toEqual({ done: 10, pending: [], running: null, stopped: null, skipped: [] })
   })
 
   // Wrong behaviour caught: every deploy runs the finished migrations again.
@@ -64,7 +64,7 @@ describe('migrations.runPending', () => {
     await s.t.mutation(internal.migrations.runPending, {})
     await s.t.finishAllScheduledFunctions(vi.runAllTimers)
     const before = (await jobs(s.t)).length
-    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe('Migrations: all 9 done.')
+    expect(await s.t.mutation(internal.migrations.runPending, {})).toBe('Migrations: all 10 done.')
     expect(await jobs(s.t)).toHaveLength(before)
   })
 
@@ -81,7 +81,7 @@ describe('migrations.runPending', () => {
   // Wrong behaviour caught: a fresh install starts the chain over empty tables or reports work that does not exist.
   it('records every migration as done on a fresh deployment without running any', async () => {
     const t = convexTest(schema, modules)
-    expect(await t.mutation(internal.migrations.runPending, {})).toBe('Migrations: fresh deployment, 9 recorded as done.')
+    expect(await t.mutation(internal.migrations.runPending, {})).toBe('Migrations: fresh deployment, 10 recorded as done.')
     expect((await runs(t)).map((r) => [r.name, r.state, r.baseline])).toEqual(MIGRATIONS.map((m) => [m.name, 'done', true]))
     expect(await jobs(t)).toEqual([])
   })
@@ -107,7 +107,7 @@ describe('migrations.runPending', () => {
     expect(row!.cursor).not.toBeNull()
     expect((await runs(s.t))[0]).toMatchObject({ attempts: 2 })
     await s.t.finishAllScheduledFunctions(vi.runAllTimers)
-    expect((await s.t.query(internal.ops.status, {}))!.migrations).toMatchObject({ done: 9, stopped: null })
+    expect((await s.t.query(internal.ops.status, {}))!.migrations).toMatchObject({ done: 10, stopped: null })
   })
 })
 
@@ -620,6 +620,38 @@ describe('2026-11-29-no-groups (D155)', () => {
     expect(after.lines.map((c) => c.sentence)).toEqual(['Anfrage zu „Frittatensuppe“ wieder offen: Sie hatte ein Ja für 20. Okt., 10:00. Wer Ja sagen darf, antwortet neu.'])
     // Open again means an owner decides it anew.
     expect(await s.as.owner.mutation(api.proposals.approve, { proposal: planned })).toMatchObject({ status: 'applied' })
+    vi.useRealTimers()
+  })
+})
+
+describe('2026-12-26-proposal-file-refs', () => {
+  // Wrong behaviour caught: a request that was already open at the deploy holds no file reference, so the daily sweep
+  // still purges its picture; or a decided request gets one and keeps its file for ever.
+  it('gives the open requests their file references, once', async () => {
+    vi.useFakeTimers()
+    const s = await setup()
+    const entry = s.entries['menu-saibling']!
+    const insert = (status: 'open' | 'rejected', file: Id<'uploads'>) => s.t.run((ctx) => ctx.db.insert('proposals', {
+      site: s.site, op: 'save', brick: 'events', entry, args: { fields: { image: { file } } }, base: {}, after: { image: { file } },
+      sentence: 'x', author: people.cook, via: 'ui', status, createdAt: 0,
+    }))
+    const file = () => s.t.run(async (ctx) => ctx.db.insert('uploads', {
+      site: s.site, storageId: await ctx.storage.store(new Blob(['x'])), name: 'a.jpg', mime: 'image/jpeg', size: 1, status: 'ready', attempts: 0, uploader: people.cook,
+    }))
+    const [waiting, refused] = [await file(), await file()]
+    const open = await insert('open', waiting)
+    await insert('rejected', refused)
+    await s.t.run(async (ctx) => {
+      for (const m of MIGRATIONS) if (m.name !== '2026-12-26-proposal-file-refs') await ctx.db.insert('serverMigrations', { name: m.name, state: 'done', cursor: null, pages: 0, attempts: 0, startedAt: 0, finishedAt: 0 })
+    })
+    const refs = () => s.t.run(async (ctx) => (await ctx.db.query('fileRefs').collect()).map((r) => [r.holder, r.holderId, r.file]))
+    expect(await s.t.mutation(internal.migrations.runPending, {})).toMatch('started 2026-12-26-proposal-file-refs')
+    await s.t.finishAllScheduledFunctions(vi.runAllTimers)
+    expect((await runs(s.t)).every((r) => r.state === 'done')).toBe(true)
+    expect(await refs()).toEqual([['proposal', open, waiting]])
+    const run = (await runs(s.t)).find((r) => r.name === '2026-12-26-proposal-file-refs')!
+    await s.t.mutation(internal.proposals.migrateFileRefs, { run: run._id, cursor: null })
+    expect(await refs()).toEqual([['proposal', open, waiting]])
     vi.useRealTimers()
   })
 })

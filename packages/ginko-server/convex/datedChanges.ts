@@ -117,7 +117,9 @@ async function moveException(ctx: MutationCtx, actor: Actor, schema: Schema, ent
   // writeDated moves the row's days and its run; a waiting row moved to today holds at once (planDated checked it like
   // a start run).
   const written = await writeDated(ctx, actor, entry, plan, row.revs, [{ kind: 'dated', history }], opId)
-  if (written.dated && (row.shared || row.by !== actor.user.id)) await ctx.db.patch(written.dated, { shared: true })
+  // A move keeps the planner, as for a change without an end; joined into another row, that row holds both (I2).
+  if (written.dated && !into) await ctx.db.patch(written.dated, { by: row.by, shared: row.shared })
+  else if (written.dated && (row.shared || row.by !== actor.user.id)) await ctx.db.patch(written.dated, { shared: true })
   return { change: written.dated ?? null, from, until, contentRev: written.contentRev }
 }
 
@@ -230,7 +232,7 @@ export const applyDue = internalMutation({
     let reason: StopReason | undefined
     let writing = false
     try {
-      reason = await dueRefusal(ctx, site, entry, row)
+      reason = await dueRefusal(ctx, site, entry, row, row.from)
       writing = true
       if (!reason) await ctx.runMutation(internal.datedChanges.writeDue, { change: row._id })
     } catch (error) {
@@ -264,7 +266,7 @@ async function startException(ctx: MutationCtx, site: Doc<'sites'>, entry: Doc<'
   let reason: StopReason | undefined = entry.state === 'draft' ? { code: 'invalid', fields: Object.keys(row.fields), cause: { key: 'errors.exceptionNotOnline' } } : undefined
   if (!reason) try {
     const shown = { ...entry, data: dataOn(entry.data as Data, asChanges(others), today) }
-    reason = await dueRefusal(ctx, site, shown, row)
+    reason = await dueRefusal(ctx, site, shown, row, time.from)
     // What its days newly break across the entry (a release since the save may have added a rule its values break, such
     // as a required field they show), as the save checked it (`newIssues`, round L5).
     if (!reason) {
@@ -353,9 +355,10 @@ async function endException(ctx: MutationCtx, site: Doc<'sites'>, entry: Doc<'en
 
 /**
  * Why a due change cannot be written (D127), or nothing: a field gone or one a change may no longer set, a value that
- * no longer fits, a new link that leads nowhere. Reads only.
+ * no longer fits, a new link that leads nowhere. `from`: the first day of the time that starts, of this year for a yearly
+ * row. Reads only.
  */
-async function dueRefusal(ctx: QueryCtx, site: Doc<'sites'>, entry: Doc<'entries'>, row: Dated): Promise<StopReason | undefined> {
+async function dueRefusal(ctx: QueryCtx, site: Doc<'sites'>, entry: Doc<'entries'>, row: Dated, from: string): Promise<StopReason | undefined> {
   const schema = site.schema as Schema
   const roots = Object.keys(row.fields)
   const brick = Object.hasOwn(schema.bricks, entry.brick) ? schema.bricks[entry.brick] : undefined
@@ -364,7 +367,7 @@ async function dueRefusal(ctx: QueryCtx, site: Doc<'sites'>, entry: Doc<'entries
   const { data } = overlay(entry, row)
   const { errors } = await validate(schema, entry.brick, data, { mode: 'patch', changed: new Set(roots), ...(await lookupsFor(ctx, site._id, brick.fields, data)) })
   if (errors.length) return { code: 'invalid', fields: [...new Set(errors.map((e) => e.path))] }
-  const broken = await brokenNewLinks(ctx, site, [{ entry, fields: brick.fields, before: entry.data as Data, after: data }], dayStart(row.from, schema.timeZone))
+  const broken = await brokenNewLinks(ctx, site, [{ entry, fields: brick.fields, before: entry.data as Data, after: data }], dayStart(from, schema.timeZone))
   if (broken) return { code: 'link', href: broken.href }
   return undefined
 }
