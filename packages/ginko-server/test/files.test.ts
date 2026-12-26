@@ -748,6 +748,23 @@ describe('backup', () => {
   })
 })
 
+describe('the import and the Files library descriptions', () => {
+  // Wrong behaviour caught: after a restore or a move, "Missing image description" lists pictures that the library describes.
+  it('counts an imported picture with a library description as described', async () => {
+    vi.stubEnv('GINKO_LOCAL', '1')
+    const s = await setup()
+    const storageId = await s.t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0])])))
+    await s.t.mutation(internal.seed.importExport, {
+      site,
+      files: [{ id: 'f1', storageId, name: 'a.jpg', mime: 'image/jpeg', size: 6, alt: { de: 'Hund', en: 'Dog' } }],
+      entries: [{ id: 'events/wein', brick: 'events', kind: 'item', order: 1, rev: 1, prints: {}, data: { title: { de: 'Wein', en: 'Wine' }, when: { from: '2026-11-01', to: '2026-11-02' }, description: { de: 'hi', en: 'hi' }, image: { file: 'f1', alt: {} } } }],
+    })
+    vi.unstubAllEnvs()
+    expect((await s.as.owner.query(api.files.counts, { site })).missingAlt).toBe(0)
+    expect(await s.t.mutation(internal.files.rebuildRefs, { site: s.site })).toMatchObject({ missing: [], extra: [], stale: [] })
+  })
+})
+
 describe('files.rebuildRefs', () => {
   it('finds a removed file reference row, and writes it back only with fix', async () => {
     const s = await setup()

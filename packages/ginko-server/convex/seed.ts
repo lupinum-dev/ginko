@@ -15,7 +15,7 @@ import { DEFAULT_LOCALE, t, type MessageKey } from './lib/i18n'
 import { badKey, changeName } from './lib/input'
 import { normalizeEmail } from './members'
 import { insertSingle, newSingle } from './release'
-import { treesOf, usesOf, type Data, type Prints } from './lib/content'
+import { treesOf, type Data, type Prints } from './lib/content'
 import { insertCorpus, invitePeople, type Corpus } from './lib/corpus'
 import { cleanName, kindOf, WRONG_TYPE } from './lib/files'
 import { deleteStorage } from './lib/library'
@@ -23,7 +23,7 @@ import { dropTrees, putTrees } from './lib/trees'
 import { datedOf, insertWaiting } from './lib/dated'
 import { insertUnpublished, overlay, pendingOf, type Unpublished } from './lib/pending'
 import { periodParams } from './lib/periods'
-import { BUDGET, same, sizeText, syncEntryRefs, uploadIdsOf } from './lib/write'
+import { BUDGET, entryUses, same, sizeText, syncEntryRefs } from './lib/write'
 import { countWaiting, waitingBytes } from './lib/waiting'
 import { stopReason } from './schema'
 
@@ -562,7 +562,7 @@ export const importExport = internalMutation({
           await ctx.db.insert('slugs', { site: site._id, brick: row.brick, locale, slug, entry: id })
         }
       }
-      await syncEntryRefs(ctx, site._id, id, new Map([...usesOf(fields, data, schema.locales, uploadIdsOf(ctx))].filter(([file]) => known.has(file))))
+      await syncEntryRefs(ctx, site._id, id, new Map([...await entryUses(ctx, fields, data, schema.locales)].filter(([file]) => known.has(file))))
     }
     // The old slugs last: an address that an entry has now is never forwarded away from it.
     for (const [index, [, entry]] of ids.entries()) {
