@@ -388,6 +388,12 @@ function localized(path: string, values: Partial<Record<Locale, unknown>>, cx: M
   return values
 }
 
+/**
+ * What a list a file leaves out reads as. An optional list stays missing, so its default applies on the page and `min`
+ * does not refuse it. A required list gets its default, else `[]`: missing would be a problem of the file.
+ */
+export const leftOutList = (field: Field): unknown => (field.optional ? undefined : structuredClone(field.default ?? []))
+
 /** The views of all locales → one stored data object (translatable leaves per locale, lists merged by index). */
 function merge(fields: Fields, views: Partial<Record<Locale, View>>, cx: MergeCx): View {
   const out: View = {}
@@ -412,6 +418,11 @@ function merge(fields: Fields, views: Partial<Record<Locale, View>>, cx: MergeCx
           const display = displayOf(cx.where, cx.prefix, path)
           cx.errors.push({ code: 'content.rowCountDiffers', file: cx.rels[locale] ?? '', path, ...(display !== path ? { display } : {}), message: `“${key}” has ${count} rows here and ${mainRows.length} in content/${cx.rels[cx.main] ?? ''}. Each row translates the row at the same place in the main file; write - {} for a row with nothing to translate.` })
         }
+      }
+      if (mainView[key] === undefined) {
+        const value = leftOutList(field)
+        if (value !== undefined) out[key] = value
+        continue
       }
       out[key] = mainRows.map((_, i) => {
         const id = rowId(cx.entryId, i)

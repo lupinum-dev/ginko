@@ -6,6 +6,7 @@ import type { Brick, Field, Fields, Json, Locale } from '@lupinum/ginko'
 import { fromMinor, isTranslatable, printOf, rowKeysOf, serializeMarkdown, slugKeyOf, type Change, type Schema, type StoredEntry } from '@lupinum/ginko/internal'
 import { dump, JSON_SCHEMA, load, loadAll } from 'js-yaml'
 import { renameInText } from './images.ts'
+import { leftOutList } from './read.ts'
 
 /** A read entry with the state its main file states: `$draft: true`, or the `$publishAt` time (`YYYY-MM-DDTHH:MM`). */
 export interface FileEntry extends StoredEntry {
@@ -48,7 +49,7 @@ const extOf = (file: string) => file.slice(file.lastIndexOf('.') + 1)
 
 /** What the writer needs to know about the place of a value: its field, or the keys of the map it is. */
 /** How a value is written: by its field, and for an image's `focus` (`point`) in flow form `{ x: 0.5, y: 0.4 }`. */
-interface Shape { field?: Field; keys?: (key: string) => Shape; point?: true }
+interface Shape { field?: Field; keys?: (key: string) => Shape; point?: true; inChange?: true }
 const shapeOf = (field: Field | undefined): Shape => {
   if (field?.type === 'list') return { field, keys: (k) => shapeOf(field.of[k]) }
   if (field?.type === 'rows') return { field, keys: () => ({ keys: (k) => shapeOf(field.of[k]) }) }
@@ -195,6 +196,11 @@ async function withTexts(brick: Brick, data: Record<string, Json>): Promise<Reco
   return out
 }
 
+const leftOutIsEmpty = (field: Field) => {
+  const value = leftOutList(field)
+  return Array.isArray(value) && value.length === 0
+}
+
 const pathOf = (value: unknown, cx: ViewCx) => (typeof value === 'string' ? (cx.filePaths[value] ?? value) : value)
 
 /**
@@ -222,8 +228,9 @@ function valueOf(field: Field, value: unknown, cx: ViewCx, isSlug = false): unkn
   }
   switch (field.type) {
     case 'list': {
-      // The reader gives a list the file leaves out as `[]`: an empty list is left out.
-      if (!Array.isArray(value) || value.length === 0) return undefined
+      if (!Array.isArray(value)) return undefined
+      // An empty list is left out where the reader gives a left-out list back as `[]`, and written where it does not.
+      if (value.length === 0) return cx.isMain && !leftOutIsEmpty(field) ? [] : undefined
       const rows = value.map((row) => (isRecord(row) ? viewOf(field.of, row, cx) : {}))
       if (!cx.isMain && rows.every((row) => Object.keys(row).length === 0)) return undefined
       // `tags: [a, b]` for a list of one subfield, when every value is a single-line word (the reader's shorthand).
@@ -285,7 +292,9 @@ function changeView(fields: Fields, change: Change, cx: ViewCx): View {
   const set: View = {}
   for (const [key, field] of Object.entries(fields)) {
     if (!(key in change.set)) continue
-    set[key] = change.set[key] === null ? null : valueOf(field, change.set[key], cx)
+    const value = change.set[key]
+    // A change that empties a list says so: a key left out of `set` changes nothing.
+    set[key] = value === null ? null : field.type === 'list' && Array.isArray(value) && value.length === 0 ? [] : valueOf(field, value, cx)
   }
   for (const key of Object.keys(change.set)) if (!(key in set)) set[key] = change.set[key]
   // The main file holds the main language's name; the other languages' go into their translation files (`metaOf`).
@@ -295,7 +304,7 @@ function changeView(fields: Fields, change: Change, cx: ViewCx): View {
 }
 
 /** A list of changes: each item's `set` holds fields. */
-const changesShape = (fields: Fields): Shape => ({ keys: (k) => (k === 'set' ? { keys: (f) => shapeOf(fields[f]) } : {}) })
+const changesShape = (fields: Fields): Shape => ({ keys: (k) => (k === 'set' ? { keys: (f) => ({ ...shapeOf(fields[f]), inChange: true }) } : {}) })
 
 /**
  * The leaves of a translation whose print is not the main value's (the Studio shows them as outdated; a file's
@@ -549,7 +558,7 @@ function norm(value: unknown, shape: Shape, cx: ViewCx): unknown {
     const only = keys.length === 1 ? keys[0]! : undefined
     const rows = value.map((row) => (isRecord(row) ? row : only !== undefined ? { [only]: row } : row))
     const normed = rows.map((row) => (isRecord(row) ? normMap(row, shape.keys!, cx) : row))
-    if (normed.length === 0) return undefined
+    if (normed.length === 0) return cx.isMain && (shape.inChange || !leftOutIsEmpty(field)) ? [] : undefined
     if (!cx.isMain && normed.every((row) => isRecord(row) && Object.keys(row).length === 0)) return undefined
     return normed
   }

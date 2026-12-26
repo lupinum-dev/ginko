@@ -188,6 +188,36 @@ describe('```md preview fences', () => {
   })
 })
 
+describe('a list a file leaves out', () => {
+  const lists = (options: Record<string, unknown>) => serializeSchema(defineSite({
+    site: 'team', name: 'Team', url: 'https://team.example', timeZone: 'Europe/Vienna',
+    locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo'] }, pages: { home: { de: '/' } },
+    bricks: {
+      team: single({ label: 'Team', source: 'files', fields: { title: f.text('Titel'), people: f.list('Leute', { itemLabel: 'Person', fields: { name: f.text('Name') }, max: 5, ...options }) } }),
+    },
+  }))
+
+  // Wrong behaviour caught: the list is stored as `[]`, so its default is never used and `min` refuses an optional list.
+  it.each<[string, Record<string, unknown>, unknown]>([
+    ['optional with a default', { optional: true, default: [{ _id: 'r000000001', name: { de: 'Anna' } }] }, undefined],
+    ['required with a default', { default: [{ _id: 'r000000001', name: { de: 'Anna' } }] }, [{ _id: 'r000000001', name: { de: 'Anna' } }]],
+    ['optional with min', { optional: true, min: 1 }, undefined],
+    ['required without a default: it stays the empty list', {}, []],
+  ])('%s', async (_, options, stored) => {
+    const s = site({ 'content/team.yml': 'title: Team\n' })
+    const r = await readContent(s.content, s.public, lists(options))
+    expect(r.errors).toEqual([])
+    expect(r.entries.team![0]!.data.people).toEqual(stored)
+  })
+
+  it('gives the page its default', async () => {
+    const s = site({ 'content/team.yml': 'title: Team\n' })
+    const { bundles } = await buildFileBundles({ contentDir: s.content, publicDir: s.public, schema: lists({ default: [{ _id: 'r000000001', name: { de: 'Anna' } }] }) })
+    const team = bundles.de!.bricks.team!
+    expect(team.kind === 'single' && team.data.people).toEqual([{ _id: 'r000000001', name: 'Anna' }])
+  })
+})
+
 describe('buildFileBundles', () => {
   it('builds one bundle per locale with URLs, and falls back to the main language without a page there', async () => {
     const s = site({ 'content/docs/1.einstieg.md': md('title: Einstieg'), 'content/docs/2.nur-de.md': md('title: Nur Deutsch'), 'content/docs/1.einstieg.en.md': md('title: Getting started\nslug: getting-started', 'English text.') })

@@ -160,6 +160,32 @@ describe('the one form of a new file', () => {
     }
   })
 
+  // Wrong behaviour caught: an empty list is left out, and the next read gives the default (or no list) instead of it.
+  it.each<[string, Record<string, unknown>, string]>([
+    ['optional with a default', { default: [{ _id: 'r000000001', label: { de: 'Eins' } }] }, 'steps: []\n'],
+    ['required with a default', { optional: undefined, default: [{ _id: 'r000000001', label: { de: 'Eins' } }] }, 'steps: []\n'],
+    ['required with an empty default: left out', { optional: undefined, default: [] }, ''],
+    ['optional', {}, 'steps: []\n'],
+    ['required without a default: left out', { optional: undefined }, ''],
+  ])('an empty list %s reads back as it was', async (_, options, line) => {
+    const own = structuredClone(schema)
+    Object.assign(own.bricks.items!.fields.steps!, options)
+    // A change takes no text per language, so the columns are one text.
+    const columns = (own.bricks.items!.fields.steps as { of: Record<string, { translate?: false }> }).of
+    for (const column of Object.values(columns)) column.translate = false
+    const file = `---\ntitle: Ding\ndiet: [vegan]\n${line}---\n`
+    const changes = [{ from: '2099-01-01', set: { steps: [] } }]
+    const input = { schema: own, brick: 'items', entry: entry({ steps: [] }), locale: 'de', file: 'items/1.ding.md' }
+    expect(await writeEntryFile(input)).toBe(file)
+    expect(await writeEntryFile({ ...input, existing: file })).toBe(file)
+    const s = site({ 'content/items/1.ding.md': (await writeEntryFile({ ...input, entry: entry({ steps: [] }, { changes }) }))! })
+    const result = await readContent(s.content, s.public, own, { markdown: 'text' })
+    expect(result.errors).toEqual([])
+    const back = result.entries.items![0]!
+    expect(back.data.steps).toEqual([])
+    expect(back.changes![0]!.set).toEqual({ steps: [] })
+  })
+
   it('proposes the path of a new file from the folder', () => {
     const e = { id: 'items/neu', order: 4 }
     expect(newEntryFile(schema, 'items', e, 'de', ['1.ding.md'])).toBe('items/4.neu.md')
