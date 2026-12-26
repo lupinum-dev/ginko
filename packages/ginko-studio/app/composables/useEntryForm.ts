@@ -476,7 +476,7 @@ export function useEntryForm(o: EntryFormOptions) {
   watch(busy, (now) => { if (!now) reconcile() })
 
   /** Answers the conflict: the form stands on the stored entry (`theirs`), and `mine` is what counts as unsaved input. */
-  function rebase(theirs: Data, mine: Data) {
+  function rebase(theirs: Data, mine: Record<string, Json | undefined>) {
     const c = conflict.value!
     baseline.value = copy(theirs)
     initial.value = copy(theirs)
