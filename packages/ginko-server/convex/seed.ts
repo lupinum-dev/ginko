@@ -1,8 +1,9 @@
-// Local demo content (GINKO_LOCAL=1 only): resets one site to a corpus and invites its people.
-// `scripts/seed-local.ts` passes contracts/<site>/data.json. The same file holds the import of a
-// `ginko export` (SPEC 9, 12). Internal, so only `npx convex run` with the deployment's admin key
-// reaches it; every function is refused on any deployment without GINKO_LOCAL, except the import steps, which a hosted
-// deployment also allows into one empty site that an operator opened with `importOpen` (see importAllowed).
+// Writing a whole site at once: the import of a `ginko export` (SPEC 9, 12), which a restore and a move to a hosted
+// platform depend on, and the local demo content (`reset`: clears one site, inserts a corpus and invites its people;
+// `scripts/seed-local.ts` passes contracts/<site>/data.json). Internal, so only `npx convex run` with the deployment's
+// admin key reaches it. Every function is refused on a deployment without GINKO_LOCAL, except the import steps, which a
+// hosted deployment also allows into one empty site that an operator opened with `importOpen` (see importAllowed), and
+// `importClear`, which also runs on a demo platform (GINKO_DEMO=1).
 import type { Fields } from '@lupinum/ginko'
 import { carryPrints, changeIssues, dataOn, entryPeriod, isException, keptChanges, MAX_DATED, sizeDays, todayIn, type Change, defaultsFor, entryBytes, EXTENSIONS, fitsBudget, isEntryName, namesOf, mapMarkdownTexts, remapEntryRefs, remapFileIds, rewriteEntryLinks, routeUrls, stableJson, urlClashes, validate, withoutUnknownRows, type Msg, type Schema } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
