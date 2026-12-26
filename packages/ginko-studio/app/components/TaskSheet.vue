@@ -12,7 +12,7 @@ import { api } from '#convex/api'
 import type { Brick, Json, Label as LabelText, Locale } from '@lupinum/ginko'
 import { defaultsFor, isShown, leavesOf, stableJson, type Schema } from '@lupinum/ginko/internal'
 import { textIn, TRANSLATION, useToday } from '@lupinum/ginko-editor'
-import GinkoField from './fields/GinkoField.vue'
+import EntryFields from './EntryFields.vue'
 import LanguageSwitch from './LanguageSwitch.vue'
 import EntryGoneBanner from './EntryGoneBanner.vue'
 import LocalDraftOffer from './LocalDraftOffer.vue'
@@ -22,8 +22,7 @@ import StartsOnField from './StartsOnField.vue'
 import ProposalWithdraw from './ProposalWithdraw.vue'
 import { provideSiteIcons } from '../composables/useSiteIcons'
 import { provideSiteRefs } from '../composables/useSiteRefs'
-import { useFactUses } from '../composables/useFacts'
-import FactUses from './FactUses.vue'
+import { provideFactUses } from '../composables/useFacts'
 import { Button } from '@studio/components/ui/button'
 import { XIcon } from '@lucide/vue'
 import { ConfigProvider, injectConfigProviderContext } from 'reka-ui'
@@ -41,7 +40,7 @@ import { refDebounced } from '@vueuse/core'
 import { msToZoned, scheduleProblem, whenFull, whenWeekday } from '../utils/when'
 import { whoText } from '../utils/who'
 import { repeatsOf } from '../utils/periods'
-import { coveredId } from '../utils/datedLines'
+import { COVERED } from '../utils/datedLines'
 import FieldFrame from './fields/FieldFrame.vue'
 import { Input } from '@studio/components/ui/input'
 import { Switch } from '@studio/components/ui/switch'
@@ -84,8 +83,7 @@ const shown = (label: LabelText) => shownLabel(label, props.main)
 provideSiteRefs(() => props.site, () => props.schema, () => props.main)
 provideSiteIcons(() => props.site)
 // A fact field ("Preis ändern") says which texts quote it, so the change is made knowing where it shows.
-const factUses = useFactUses(() => props.site, () => props.schema, () => props.brickKey)
-const factQuotes = (key: string) => factUses.quotes()?.[key]
+provideFactUses(() => props.site, () => props.schema, () => props.brickKey)
 const fields = computed(() => taskFields(props.brick, props.task))
 /** The fields the task's dated notices are about: those it shows and those it sets. */
 const touched = computed(() => taskTouches(props.brick, props.task))
@@ -388,10 +386,8 @@ watch(issues, (list) => {
 const { show } = useToast()
 let leftWhileSaving = false
 async function finish(ok: boolean) {
-  if (leftWhileSaving) {
-    if (!ok) show(problem.value ? t('entry.notSaved', { reason: problem.value }) : t('entry.notSavedReopen'), { tone: 'err' })
-    return
-  }
+  // The sheet is gone: the form engine reports a refusal.
+  if (leftWhileSaving) return
   // A proposal keeps the sheet open with the person's input and the waiting line; the toast already said where it went.
   if (ok && !dirty.value && !waiting.value) emit('close')
 }
@@ -440,6 +436,8 @@ const {
   props, fields, touched, isCreate, removedHere, publishStep, foreign, today, form, words: { t, format }, switchLanguage, beforeSend, finish,
   inputs: { startsOn, startsOnBad, untilOn, untilBad, yearly, changeName, otherNames },
 })
+// A field an exception covers today says what the website shows instead (EntryFields).
+provide(COVERED, coveredHint)
 /** The primary button says what it sends: for a sheet with days, the days (useTaskDays). */
 const primaryLabel = computed(() => {
   if (busy.value) return offline.value ? t('entry.save.waiting') : t('entry.save.saving')
@@ -666,23 +664,12 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             </template>
             <p v-if="foreign" class="text-sm text-muted-foreground">{{ t('entry.foreignHint') }}</p>
             <div class="contents" :inert="datedSaving" :aria-busy="datedSaving || undefined" data-test="sheet-fields">
-              <template v-for="(field, key) in shownFields" :key="`${lang}:${key}`">
-                <GinkoField
-                  v-show="isShown(field, draft)"
-                  :field="field"
-                  :model-value="draft[key]"
-                  :baseline="isCreate || form.isCreate.value ? initial[key] : baseline[key]"
-                  :path="String(key)"
-                  :locale="lang"
-                  :locales="locales"
-                  :issues="shownIssues"
-                  :hint-id="coveredHint(String(key)) ? coveredId(String(key)) : undefined"
-                  @update:model-value="form.setField(String(key), $event)"
-                />
-                <!-- The form edits the normal value; an exception that holds today covers it on the website. -->
-                <p v-if="coveredHint(String(key))" v-show="isShown(field, draft)" :id="coveredId(String(key))" class="-mt-2 text-sm font-medium text-muted-foreground" data-test="covered-hint">{{ coveredHint(String(key)) }}</p>
-                <FactUses v-if="factQuotes(String(key))?.length" v-show="isShown(field, draft)" :slug="site" :quotes="factQuotes(String(key))!" class="-mt-2" />
-              </template>
+              <EntryFields
+                :key="lang" stacked
+                :entries="Object.entries(shownFields)" :all="fields" :draft="draft" :baseline="isCreate || form.isCreate.value ? initial : baseline"
+                :locale="lang" :locales="locales" :issues="shownIssues"
+                @update="(key, value) => form.setField(key, value)"
+              />
               <div v-if="showsDays && holdingEdit" class="grid gap-1" role="group" aria-labelledby="sheet-fixed-from" data-slot="field" data-test="fixed-from">
                 <p id="sheet-fixed-from" class="text-sm font-medium">{{ t('dated.startsOn') }}</p>
                 <p class="font-semibold">{{ shortDay(holdingEdit.from) }}</p>

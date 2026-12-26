@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { collection, defineSite, f, single } from '@lupinum/ginko/internal'
-import { serializeSchema } from '@lupinum/ginko/internal'
+import { fileMarkdownRef, serializeSchema, withMarkdownRefs } from '@lupinum/ginko/internal'
 import { buildFileBundles, publicBundle } from '../src/index.ts'
 import { errorLine, readContent } from '../src/read.ts'
 
@@ -188,6 +188,36 @@ describe('```md preview fences', () => {
   })
 })
 
+describe('a list a file leaves out', () => {
+  const lists = (options: Record<string, unknown>) => serializeSchema(defineSite({
+    site: 'team', name: 'Team', url: 'https://team.example', timeZone: 'Europe/Vienna',
+    locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo'] }, pages: { home: { de: '/' } },
+    bricks: {
+      team: single({ label: 'Team', source: 'files', fields: { title: f.text('Titel'), people: f.list('Leute', { itemLabel: 'Person', fields: { name: f.text('Name') }, max: 5, ...options }) } }),
+    },
+  }))
+
+  // Wrong behaviour caught: the list is stored as `[]`, so its default is never used and `min` refuses an optional list.
+  it.each<[string, Record<string, unknown>, unknown]>([
+    ['optional with a default', { optional: true, default: [{ _id: 'r000000001', name: { de: 'Anna' } }] }, undefined],
+    ['required with a default', { default: [{ _id: 'r000000001', name: { de: 'Anna' } }] }, [{ _id: 'r000000001', name: { de: 'Anna' } }]],
+    ['optional with min', { optional: true, min: 1 }, undefined],
+    ['required without a default: it stays the empty list', {}, []],
+  ])('%s', async (_, options, stored) => {
+    const s = site({ 'content/team.yml': 'title: Team\n' })
+    const r = await readContent(s.content, s.public, lists(options))
+    expect(r.errors).toEqual([])
+    expect(r.entries.team![0]!.data.people).toEqual(stored)
+  })
+
+  it('gives the page its default', async () => {
+    const s = site({ 'content/team.yml': 'title: Team\n' })
+    const { bundles } = await buildFileBundles({ contentDir: s.content, publicDir: s.public, schema: lists({ default: [{ _id: 'r000000001', name: { de: 'Anna' } }] }) })
+    const team = bundles.de!.bricks.team!
+    expect(team.kind === 'single' && team.data.people).toEqual([{ _id: 'r000000001', name: 'Anna' }])
+  })
+})
+
 describe('buildFileBundles', () => {
   it('builds one bundle per locale with URLs, and falls back to the main language without a page there', async () => {
     const s = site({ 'content/docs/1.einstieg.md': md('title: Einstieg'), 'content/docs/2.nur-de.md': md('title: Nur Deutsch'), 'content/docs/1.einstieg.en.md': md('title: Getting started\nslug: getting-started', 'English text.') })
@@ -200,6 +230,34 @@ describe('buildFileBundles', () => {
       ['Nur Deutsch', { de: '/doku/nur-de' }, true, true],
     ])
     expect(Object.keys(bundles.de!.bricks)).toEqual(['docs', 'pages', 'legal'])
+  })
+
+  // Wrong behaviour caught: a Markdown field beside `body`, or a body that is not translated, stays a text in the
+  // bundle, and the Nuxt build stops in withMarkdownRefs.
+  it('carries a tree for every Markdown field: beside the body and in a body that is not translated', async () => {
+    const own = serializeSchema(defineSite({
+      site: 'menu', name: 'Menu', url: 'https://menu.example', timeZone: 'Europe/Vienna',
+      locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo'] }, pages: { home: { de: '/' } },
+      bricks: {
+        dishes: collection({
+          body: 'body', listing: { title: 'title' }, label: 'Gerichte', source: 'files', max: 5, order: 'manual',
+          fields: {
+            title: f.text('Titel'),
+            teaser: f.markdown('Kurz', { optional: true }),
+            body: f.markdown('Text', { translate: false }),
+          },
+        }),
+      },
+    }))
+    const s = site({ 'content/dishes/soup.md': md('title: Soup\nteaser: Hot **soup**.') })
+    const { bundles, errors } = await buildFileBundles({ contentDir: s.content, publicDir: s.public, schema: own })
+    expect(errors).toEqual([])
+    const dishes = bundles.de!.bricks.dishes!
+    const data = dishes.kind === 'collection' ? dishes.items[0]!.data as Record<string, any> : {}
+    expect([data.teaser, data.body].map((value) => value.nodes[0][0])).toEqual(['p', 'p'])
+    const trees = new Map()
+    withMarkdownRefs(bundles.de!, own, trees, (brick, id, field) => fileMarkdownRef('de', brick, id, field))
+    expect([...trees.keys()].map((ref) => ref.split('/').pop())).toEqual(['teaser.json', 'body.json'])
   })
 
   // Wrong behaviour caught: items without the file they come from or without the time of their newest file (translations included).

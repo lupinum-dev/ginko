@@ -47,10 +47,13 @@ const ops = useOps(s.slug)
 const place = computed(() => (typeof route.query.place === 'string' ? placeOf(route.query.place) : undefined))
 // "New section" and "New tab" with a new page (NavTree) send the heading along: the page starts it once it exists.
 const heading = computed(() => (typeof route.query.heading === 'string' ? headingOf(route.query.heading) : undefined))
+let left = false
+onBeforeUnmount(() => { left = true })
+/** Runs also when the person left while the save was on its way; then it only finishes the page and moves nobody. */
 async function created(entryId: string) {
   if (place.value) await ops.placeEntry(entryId, 1, place.value)
   if (heading.value) await ops.setHeading(entryId, 1, heading.value.field, heading.value.locale, heading.value.text)
-  navigateTo(`/s/${s.slug.value}/all/${key.value}/${entryId}`, { replace: true })
+  if (!left) navigateTo(`/s/${s.slug.value}/all/${key.value}/${entryId}`, { replace: true })
 }
 function headingOf(json: string): { field: 'section' | 'tab'; text: string; locale: string } | undefined {
   try {

@@ -1,11 +1,12 @@
 // One form engine for Schnell ändern and Alles bearbeiten (UI.md 3.2, 4): a draft of root fields,
 // the stored baseline, save or create with one opId per input, field errors, conflicts that keep
-// the person's input, "Noch richtig?" blockers from list rows, and a copy of unsaved input in this browser.
+// the person's input, "Noch richtig?" blockers, and a copy of unsaved input in this browser.
 import type { Brick, Fields, Json, Locale } from '@lupinum/ginko'
 import type { ChangeName } from '@lupinum/ginko/internal'
 import { useI18n } from '#imports'
 import type { Entry } from './useSiteData'
 import type { OpError } from './useOps'
+import { provideAskedFields } from './useStillRight'
 import { changedRoots, changedTextLanguages, ownChangesOver, typedTitle, type Data } from '../utils/content'
 import { shownLabel } from '../utils/labels'
 import { clearLocalDraft, localDraftKey, readLocalDraft, useLocalDraftWriter, writeLocalDraft, type LocalDraft } from './useLocalDraft'
@@ -100,6 +101,9 @@ export function useEntryForm(o: EntryFormOptions) {
   /** Fields someone saved after the person's base: their values, the entry's rev, and who did it when the server says. */
   const conflict = ref<{ fields: string[]; data: Data; rev: number; by?: Record<string, Who>; entry?: string; who?: Who } | null>(null)
   const busy = ref(false)
+  /** The form was left; a save on its way goes on. */
+  let gone = false
+  onBeforeUnmount(() => { gone = true })
   /** A period sheet's entry went to the trash meanwhile (the press found it removed): who removed it, if the server says. */
   const periodGone = ref<{ who?: Who } | null>(null)
   /**
@@ -135,6 +139,10 @@ export function useEntryForm(o: EntryFormOptions) {
   const confirm = ref<string[]>([])
   const blockers = reactive(new Map<string, string>())
   provide(BLOCKERS, blockers)
+  provideAskedFields(blockers, {
+    fields: () => o.fields(), draft: () => draft.value, baseline: () => baseline.value, main: () => o.main(),
+    text: (field) => t('fields.confirmBlocker', { label: shownLabel(field.label, o.main()) }),
+  })
   const flushers = new Set<() => Promise<void>>()
   provide(FLUSHERS, flushers)
 
@@ -429,6 +437,8 @@ export function useEntryForm(o: EntryFormOptions) {
       return true
     } catch (e) {
       showError(e as OpError)
+      // The person left while the save was on its way: nothing shows the refusal any more, so a toast does.
+      if (gone) useToast().show(problem.value ? t('entry.notSaved', { reason: problem.value }) : t('entry.notSavedReopen'), { tone: 'err' })
       return false
     } finally {
       busy.value = false
@@ -465,6 +475,17 @@ export function useEntryForm(o: EntryFormOptions) {
   watch(() => o.entry()?.rev, reconcile)
   watch(busy, (now) => { if (!now) reconcile() })
 
+  /** Answers the conflict: the form stands on the stored entry (`theirs`), and `mine` is what counts as unsaved input. */
+  function rebase(theirs: Data, mine: Record<string, Json | undefined>) {
+    const c = conflict.value!
+    baseline.value = copy(theirs)
+    initial.value = copy(theirs)
+    draft.value = copy({ ...theirs, ...mine } as Data)
+    baseRev.value = c.rev
+    if (c.entry) loadedId.value = c.entry
+    conflict.value = null
+  }
+
   /**
    * The person's own changes over the current server state; untouched fields take the server's values. A changed text
    * keeps the languages someone else changed meanwhile (a whole-value save would send the old ones back). It merges and
@@ -475,11 +496,7 @@ export function useEntryForm(o: EntryFormOptions) {
     if (!c) return false
     const theirs = storedOf(c.data)
     const mine = Object.fromEntries(changed.value.map((k) => [k, ownChangesOver(o.fields()[k]!, baseline.value[k], draft.value[k], theirs[k])]))
-    baseline.value = copy(theirs)
-    draft.value = copy({ ...theirs, ...mine } as Data)
-    baseRev.value = c.rev
-    if (c.entry) loadedId.value = c.entry
-    conflict.value = null
+    rebase(theirs, mine)
     return true
   }
   /**
@@ -512,11 +529,7 @@ export function useEntryForm(o: EntryFormOptions) {
     if (!c || !merged) return false
     const mine = Object.fromEntries(changed.value.map((k) => [k, draft.value[k]]))
     const theirs = storedOf(c.data)
-    baseline.value = copy(theirs)
-    draft.value = copy({ ...theirs, ...mine, ...merged } as Data)
-    baseRev.value = c.rev
-    if (c.entry) loadedId.value = c.entry
-    conflict.value = null
+    rebase(theirs, { ...mine, ...merged })
     return true
   }
 
@@ -526,12 +539,7 @@ export function useEntryForm(o: EntryFormOptions) {
     if (!c) return
     const theirs = storedOf(c.data)
     const mine = Object.fromEntries(changed.value.filter((k) => !c.fields.includes(k)).map((k) => [k, draft.value[k]]))
-    draft.value = copy({ ...theirs, ...mine } as Data)
-    baseline.value = copy(theirs)
-    initial.value = copy(theirs)
-    baseRev.value = c.rev
-    if (c.entry) loadedId.value = c.entry
-    conflict.value = null
+    rebase(theirs, mine)
   }
 
   /**

@@ -83,6 +83,7 @@ export async function snapshotOf(ctx: QueryCtx, siteId: Id<'sites'>, { online = 
   }
   // One read per table or collection, never one per entry or file: a query may make 4,096 reads, and a site may hold
   // 2,000 entries.
+  // Open requests do not travel (counted as `openCount`), so the files only they hold stay behind with them.
   const filesOf = async (holder: 'entry' | 'pending' | 'dated') => {
     const files = new Map<string, Id<'uploads'>[]>()
     for (const ref of await ctx.db.query('fileRefs').withIndex('by_site_holder', (q) => q.eq('site', siteId).eq('holder', holder)).collect()) {

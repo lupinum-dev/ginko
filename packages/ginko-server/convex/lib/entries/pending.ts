@@ -6,7 +6,7 @@ import { v, type ObjectType } from 'convex/values'
 import type { Doc } from '../../_generated/dataModel'
 import type { MutationCtx } from '../../_generated/server'
 import { authorize, byOf, checkRev, entryOf, fail, idempotent, type Actor } from '../access'
-import type { Data, Prints } from '../content'
+import { treesOf, type Data, type Prints } from '../content'
 import { msg, recorded, type Recorded } from '../history'
 import { dropPending, overlay, pendingOf, syncPendingRefs, underRoot, type Pending } from '../pending'
 import { needsProposal, propose } from '../policy'
@@ -37,6 +37,9 @@ export async function savePending(ctx: MutationCtx, actor: Actor, w: { entry: Do
   if (!fitsBudget(bytes, entry.bytes, BUDGET.entryBytes)) fail('TOO_LARGE', 'errors.entryTooLarge', overBudget(bytes, BUDGET.entryBytes))
   const siteBytes = site.bytes - entry.bytes + bytes
   if (!fitsBudget(siteBytes, site.bytes, BUDGET.siteBytes)) fail('TOO_LARGE', 'errors.siteStorageLimitReached', overBudget(siteBytes, BUDGET.siteBytes))
+  const trees = await treesOf(brickOf(site.schema as Schema, entry).fields, w.data)
+  const treeBytes = (site.treeBytes ?? 0) - (entry.treeBytes ?? 0) + trees.bytes
+  if (!fitsBudget(treeBytes, site.treeBytes ?? 0, BUDGET.treeBytes)) fail('TOO_LARGE', 'errors.entryTooComplex')
 
   const rev = entry.rev + 1
   const fields: Record<string, Json> = { ...held?.fields }

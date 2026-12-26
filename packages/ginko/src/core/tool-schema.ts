@@ -5,7 +5,7 @@
 import { effectiveMax, effectiveProfile, isTranslatable, rowKeysOf } from './fields.ts'
 import { ICON_FORM } from './icons.ts'
 import { describeProfile } from './markdown.ts'
-import { minorDigits } from './money.ts'
+import { fromMinor, toMinor } from './money.ts'
 import { labelOf } from './labels.ts'
 import { createAsks } from './tasks.ts'
 import type { SiteWeek } from './time.ts'
@@ -107,8 +107,8 @@ function fieldSchema(field: Field, ctx: ToolSchemaContext): JsonSchema | undefin
     case 'money': return {
       type: 'number',
       description: `${description} in ${field.currency ?? ctx.currency}`,
-      minimum: (field.min ?? 0) / unitsOf(field, ctx),
-      ...(field.max !== undefined ? { maximum: field.max / unitsOf(field, ctx) } : {}),
+      minimum: fromMinor(field.min ?? 0, currencyOf(field, ctx)),
+      ...(field.max !== undefined ? { maximum: fromMinor(field.max, currencyOf(field, ctx)) } : {}),
     }
     case 'boolean': return { type: 'boolean', description }
     case 'date': return { type: 'string', description: `${description} (YYYY-MM-DD)`, pattern: DATE }
@@ -159,10 +159,9 @@ function fieldSchema(field: Field, ctx: ToolSchemaContext): JsonSchema | undefin
   }
 }
 
-/** Minor units in one major unit of the field currency (100 for EUR, 1 for JPY). */
-function unitsOf(field: Field, ctx: { currency?: Currency }): number {
-  const currency = (field.type === "money" ? field.currency : undefined) ?? ctx.currency
-  return currency === undefined ? 100 : 10 ** minorDigits(currency)
+/** The currency of a money field: its own, else the site's. */
+function currencyOf(field: Field, ctx: { currency?: Currency }): Currency | undefined {
+  return (field.type === 'money' ? field.currency : undefined) ?? ctx.currency
 }
 
 function withOptions(description: string, options: readonly { value: string; label: Label }[], main: string): string {
@@ -172,7 +171,7 @@ function withOptions(description: string, options: readonly { value: string; lab
 /** A prefilled storage value as the tool takes it, or undefined when it has no simple form. */
 function typedValue(field: Field, value: Json, ctx: ToolSchemaContext): Json | undefined {
   if (isTranslatable(field) && value && typeof value === 'object' && !Array.isArray(value)) return value[ctx.mainLocale]
-  if (field.type === 'money' && value && typeof value === 'object' && !Array.isArray(value) && typeof value.amount === 'number') return value.amount / unitsOf(field, ctx)
+  if (field.type === 'money' && value && typeof value === 'object' && !Array.isArray(value) && typeof value.amount === 'number') return fromMinor(value.amount, currencyOf(field, ctx))
   if (field.type === 'list' || field.type === 'rows' || field.type === 'image' || field.type === 'file') return undefined
   return value
 }
@@ -207,7 +206,7 @@ function stored(field: Field, value: Json, before: Json | undefined, ctx: ToolIn
   if (isTranslatable(field)) {
     return typeof value === 'string' ? { [ctx.mainLocale]: value } : value
   }
-  if (field.type === 'money') return typeof value === 'number' ? { amount: Math.round(value * unitsOf(field, ctx)) } : value
+  if (field.type === 'money') return typeof value === 'number' ? { amount: toMinor(value, currencyOf(field, ctx)) } : value
   if (field.type === 'image' && isObject(value)) {
     return { file: value.file ?? null, alt: { [ctx.mainLocale]: typeof value.alt === 'string' ? value.alt : '' } }
   }

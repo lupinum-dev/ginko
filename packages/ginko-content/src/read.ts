@@ -5,7 +5,7 @@ import type {
   Brick, Field, Fields, Json, Locale, MarkdownTree,
 } from '@lupinum/ginko'
 import {
-  changeIssues, coreMessage, dataOn, effectiveProfile, entryPeriod, runningPeriod, ENTRY_NAME_RULE, isException, keptChanges, type Change, imageInfo, imageSizeProps, isEntryName, isTranslatable, printOf, sha256, slugKeyOf, routeUrls, wallClockIn, urlClashes, validate, isDate, type FileInfo, type Schema, entryId,
+  changeIssues, coreMessage, dataOn, effectiveProfile, entryPeriod, runningPeriod, ENTRY_NAME_RULE, isException, keptChanges, type Change, imageInfo, imageSizeProps, isEntryName, isTranslatable, printOf, sha256, slugKeyOf, routeUrls, wallClockIn, urlClashes, validate, isDate, type FileInfo, type Schema, entryId, toMinor,
 } from '@lupinum/ginko/internal'
 import { load as loadYaml } from 'js-yaml'
 import { cellValue, parseCsv, type CsvRow } from './csv.ts'
@@ -100,6 +100,8 @@ interface FileCx {
   line?: number
   /** Where a list row sits in the file, for the owner: `['steps', 'row 2']`. */
   where: string[]
+  /** The site currency, for a money field without its own. */
+  currency: string
   /** The markdown field the text of the file fills (`brick.body`): it is no front-matter key. */
   bodyKey?: string
 }
@@ -315,8 +317,8 @@ function convertFields(fields: Fields, data: Record<string, unknown>, cx: FileCx
     }
     switch (field.type) {
       case 'money':
-        // 12.5 → 1250 cents; anything else is left for validate() to reject.
-        out[key] = typeof value === 'number' ? { amount: Math.round(value * 100) } : value
+        // 12.5 → 1250 cents (JPY: 1250 → 1250 yen); anything else is left for validate() to reject.
+        out[key] = typeof value === 'number' ? { amount: toMinor(value, field.currency ?? cx.currency) } : value
         break
       case 'file':
         if (typeof value === 'string') { checkPublicFile(cx, path, value); out[key] = { file: value } } else out[key] = value
@@ -386,6 +388,12 @@ function localized(path: string, values: Partial<Record<Locale, unknown>>, cx: M
   return values
 }
 
+/**
+ * What a list a file leaves out reads as. An optional list stays missing, so its default applies on the page and `min`
+ * does not refuse it. A required list gets its default, else `[]`: missing would be a problem of the file.
+ */
+export const leftOutList = (field: Field): unknown => (field.optional ? undefined : structuredClone(field.default ?? []))
+
 /** The views of all locales → one stored data object (translatable leaves per locale, lists merged by index). */
 function merge(fields: Fields, views: Partial<Record<Locale, View>>, cx: MergeCx): View {
   const out: View = {}
@@ -410,6 +418,11 @@ function merge(fields: Fields, views: Partial<Record<Locale, View>>, cx: MergeCx
           const display = displayOf(cx.where, cx.prefix, path)
           cx.errors.push({ code: 'content.rowCountDiffers', file: cx.rels[locale] ?? '', path, ...(display !== path ? { display } : {}), message: `“${key}” has ${count} rows here and ${mainRows.length} in content/${cx.rels[cx.main] ?? ''}. Each row translates the row at the same place in the main file; write - {} for a row with nothing to translate.` })
         }
+      }
+      if (mainView[key] === undefined) {
+        const value = leftOutList(field)
+        if (value !== undefined) out[key] = value
+        continue
       }
       out[key] = mainRows.map((_, i) => {
         const id = rowId(cx.entryId, i)
@@ -670,7 +683,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       let changes: Change[] | undefined
       if (mainView.changes !== undefined || Object.keys(changeNamesOf).length) {
         const changeErrors: ContentError[] = []
-        const cx: FileCx = { file: mainRel, isMain: true, prefix: '', publicDir, files, errors: changeErrors, line: group.main.csv?.row.line, where: [] }
+        const cx: FileCx = { file: mainRel, isMain: true, prefix: '', currency: schema.currency, publicDir, files, errors: changeErrors, line: group.main.csv?.row.line, where: [] }
         const named = withNames(mainView.changes, changeNamesOf, rels, changeErrors)
         const stored = changeErrors.length || named === undefined ? undefined : storedChanges(named, cx, id)
         // An empty `$changes: []` in a translation of an entry without changes says nothing.
@@ -687,7 +700,9 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       // wants the text the platform stores.
       const markdownKey = markdownKeyOf(brick)
       const texts = markdownKey === undefined ? undefined : data[markdownKey]
-      if (options.markdown !== 'text' && markdownKey !== undefined && isRecord(texts)) {
+      // A body that is not translated is one text, not one per language.
+      if (options.markdown !== 'text' && markdownKey !== undefined && typeof texts === 'string') data[markdownKey] = trees[main] ?? texts
+      else if (options.markdown !== 'text' && markdownKey !== undefined && isRecord(texts)) {
         data[markdownKey] = Object.fromEntries(Object.entries(texts).map(([locale, text]) => [locale, trees[locale as Locale] ?? text]))
         // Prints are of the stored main value, which is now the tree; a print of the text would mark every translation stale.
         for (const locale of Object.keys(prints[markdownKey] ?? {})) prints[markdownKey]![locale as Locale] = printOf((data[markdownKey] as Record<string, unknown>)[main])
@@ -847,7 +862,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       const ext = extOf(rel)
       const markdownKey = markdownKeyOf(brick)
       const fileErrors: ContentError[] = []
-      const cx: FileCx = { file: rel, isMain, prefix: '', publicDir, files, errors: fileErrors, line: src.csv?.row.line, where: [], bodyKey: markdownKey }
+      const cx: FileCx = { file: rel, isMain, prefix: '', currency: schema.currency, publicDir, files, errors: fileErrors, line: src.csv?.row.line, where: [], bodyKey: markdownKey }
       let data: Record<string, unknown>
       let parsed: Awaited<ReturnType<typeof parseFile>> | undefined
       let bodyLine: number | undefined

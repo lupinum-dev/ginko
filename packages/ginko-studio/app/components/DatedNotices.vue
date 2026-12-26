@@ -18,7 +18,7 @@ import { messageOf } from '../utils/messageOf'
 import type { OpError } from '../composables/useOps'
 import StartsOnField from './StartsOnField.vue'
 import { datedLine, exceptionText, type DatedRow } from '../utils/datedLines'
-import { earliestStart, exceptionProblem, latestYearlyUntil } from '../utils/datedDays'
+import { daysProblemText, earliestStart, exceptionProblem, latestYearlyUntil, startsProblem } from '../utils/datedDays'
 
 /**
  * `lastFocus`: the id of the element (the entry's title) that takes the focus when a cancel leaves no notice. `only`: one
@@ -123,9 +123,7 @@ function moveDays(n: Notice) {
   if (!from) return refuse(`dated-day-${n.id}`, t('dated.dayRequired'))
   if (!until.value) return refuse(`dated-until-${n.id}`, t('dated.dayRequired'))
   const problem = exceptionProblem({ from, until: until.value, today: todayIn(props.timeZone), yearly: n.yearly, holding: n.holds })
-  const text = problem === 'startsTooFarBack' ? t('dated.startsTooFarBack') : problem === 'untilBeforeFrom' ? t('dated.untilBeforeFrom')
-    : problem === 'yearlyTooLong' ? t('dated.yearlyTooLong') : problem === 'yearlyLeapDay' ? t('dated.yearlyLeapDay') : problem ? messageOf({ key: 'errors.dayBeforeToday' }) : ''
-  if (problem) return refuse(problem === 'startsTooFarBack' || problem === 'startsPast' ? `dated-day-${n.id}` : `dated-until-${n.id}`, text)
+  if (problem) return refuse(startsProblem(problem) ? `dated-day-${n.id}` : `dated-until-${n.id}`, daysProblemText(problem, t))
   return run(() => ops.moveChange(n.id, from, props.task, until.value, n.yearly))
 }
 </script>

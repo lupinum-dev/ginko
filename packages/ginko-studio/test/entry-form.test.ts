@@ -253,6 +253,18 @@ describe('notes of a draft (D116)', () => {
   })
 })
 
+// Wrong behaviour caught: after "Meine Eingaben" the form still compared with the value from before the conflict, so a
+// person who then typed that value again could not save it: the form showed 10, the website 12, and nothing was unsaved.
+test('after "Meine Eingaben" the first value typed again is still input', () => {
+  const form = mountForm()
+  const first = form.draft.value.name
+  form.setField('name', 'Meins')
+  form.conflict.value = { fields: ['name'], data: { ...stored.data, name: 'Ihres' }, rev: 9 }
+  expect(form.keepMine()).toBe(true)
+  form.setField('name', first)
+  expect([form.dirty.value, form.baseline.value.name]).toEqual([true, 'Ihres'])
+})
+
 describe('a rows field in a conflict', () => {
   const hoursBrick = {
     kind: 'collection', label: 'Gerichte', listing: { title: 'name' },
@@ -517,6 +529,8 @@ describe('TaskSheet', () => {
     // The same for a proposal the sheet has just sent.
     const sent = await dishSheet()
     await sent.get('#f-name').setValue('Wiener Schnitzel mit Salat')
+    // A renamed dish may need other allergens.
+    await sent.get('.check button').trigger('click')
     proposeNext = true
     await sent.get('form').trigger('submit')
     await flushPromises()

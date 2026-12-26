@@ -161,7 +161,7 @@
     "saveContinues": "Enregistrement en cours. Si vous êtes hors ligne, il est enregistré dès que la connexion revient.",
     "notSaved": "Non enregistré : {reason}",
     "fieldOutside": "« {field} » doit d’abord être corrigé. Vous pouvez le faire sous « {all} ».",
-    "notSavedReopen": "Non enregistré. Rouvrez la tâche.",
+    "notSavedReopen": "Non enregistré. Rouvrez-le, votre saisie est toujours là.",
     "readOnly": "Vous ne pouvez pas modifier cette entrée. Vos droits dans « {area} » : {tasks}. Si quelque chose doit être modifié ici, demandez à la personne qui vous a invité.",
     "readOnlyOthers": "Vous ne pouvez pas modifier cette entrée : ici, vous ne modifiez que les entrées que vous avez ajoutées vous-même. Si quelque chose doit être modifié ici, demandez à la personne qui vous a invité.",
     "status": {

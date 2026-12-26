@@ -204,6 +204,7 @@ export type CollectionStatus<D extends string = string, K extends string = strin
  */
 export type SingleStatus = { rule: string }
 
+/** The status line of a brick of either kind. */
 export type BrickStatus = CollectionStatus | SingleStatus
 
 /** Where a brick's content comes from: the platform (default) or Markdown files in the site's repo (CONTENT.md). */

@@ -50,6 +50,7 @@ type Site<B, L extends string, E, P, FD = {}> = Omit<SiteInput, 'bricks' | 'loca
 /** The site keys that are written in another way than they are stored. */
 type Replaced = 'site' | 'platform' | 'pages' | 'bricks' | 'locales' | 'roles' | 'feeds'
 
+/** The `studio` block of `defineSite`: the Studio's address, who may do what, and which bricks live on the platform. */
 export interface StudioInput<K extends string = string> {
   /** The site's id on the platform: letters, digits and `-`. */
   id: string

@@ -9,7 +9,7 @@ import { periodFields, periodOfTask, periodParams, periodStartOf, periodTaskOf, 
 import type { Data } from '../content'
 import { labeler, type Who } from '../names'
 import { msg, recorded } from '../history'
-import { needsProposal, propose } from '../policy'
+import { closeProposal, needsProposal, propose } from '../policy'
 import { lookupsFor } from '../write'
 import { entryLabel as labelOf } from '../list'
 import { current, rowsOf, stateOf } from './checks'
@@ -145,7 +145,7 @@ async function askForPeriod(ctx: MutationCtx, actor: Actor, p: { args: PeriodReq
   const own = await ctx.db.query('proposals').withIndex('by_site_author_status_decided', (q) => q.eq('site', actor.site._id).eq('author', actor.user.id).eq('status', 'open')).take(100)
   const mine = own.filter((old) => isPeriodRequest(old.args) && old.args.task === p.args.task && old.args.period === p.period.start)
   const waiting = draftWeek ? mine.find((old) => old.op === 'publish' && old.entry === p.entry!._id) : undefined
-  for (const old of mine) if (old !== waiting) await ctx.db.patch(old._id, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
+  for (const old of mine) if (old !== waiting) await closeProposal(ctx, old, { status: 'withdrawn', decidedBy: actor.user.id, decidedAt: Date.now() })
   const roots = Object.keys(p.args.fields)
   const pick = (d: Data) => Object.fromEntries(roots.filter((r) => d[r] !== undefined).map((r) => [r, d[r]!]))
   const request: PeriodRequest = { ...p.args, ...(p.args.seen ? { baseRev: p.args.seen.rev } : {}) }

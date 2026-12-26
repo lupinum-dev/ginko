@@ -77,10 +77,11 @@ const props = defineProps<{
    * mutation returns, and an unmounted component's emits go nowhere.
    */
   onRemoved?: () => void
+  /** Called with the entry this form made. A prop for the same reason: the person may leave while the save is on its way. */
+  onCreated?: (entry: string) => void
   /** Where a new page of a navigation tree goes ("New page here" in NavTree); none: at the end. */
   place?: Place
 }>()
-const emit = defineEmits<{ created: [entry: string] }>()
 const { t, format, locale: uiLocale } = useI18n()
 
 const main = computed(() => props.schema.locales[0]!)
@@ -536,7 +537,7 @@ async function save() {
   if (!weekChosen()) return
   if (await form.save()) {
     if (!waiting.value) savedOnce.value = true
-    if (form.created.value) emit('created', form.created.value)
+    if (form.created.value) props.onCreated?.(form.created.value)
   }
 }
 /** Cmd/Ctrl+S anywhere in the form saves like the button (its guards included), never the browser's "Save page as". */
@@ -595,7 +596,7 @@ async function restoreRemoved(lifeRev: number) {
   if (await form.restoreAndSave(lifeRev, props.tasks?.remove) && typed && !waiting.value) savedOnce.value = true
 }
 async function saveAsNew() {
-  if (await form.saveAsNew(props.tasks?.create) && form.created.value) emit('created', form.created.value)
+  if (await form.saveAsNew(props.tasks?.create) && form.created.value) props.onCreated?.(form.created.value)
 }
 function discardRemoved() {
   form.discard()
@@ -698,12 +699,22 @@ async function doPublish() {
       if (await form.save(undefined, ms === undefined ? {} : { at: ms })) {
         publishing.value = false
         if (!waiting.value) savedOnce.value = true
-        if (form.created.value) emit('created', form.created.value)
+        if (form.created.value) props.onCreated?.(form.created.value)
       }
       return
     }
-    // Unsaved input goes into the draft first; saving does not change lifeRev.
-    if (dirty.value && !(await form.save())) return
+    if (dirty.value) {
+      // Online now is one save that publishes, so a save that needs a yes asks for all of it. Waiting changes of fields
+      // this language does not show are not in that save, and a later day needs the stored changes: both take two steps.
+      const atOnce = keepsChanges.value && !from && (props.entry.pending?.fields ?? []).every((key) => key in fields.value)
+      // Unsaved input goes into the draft first; saving does not change lifeRev.
+      if (!(await form.save(undefined, atOnce ? true : undefined))) return
+      // A save that became a request wrote nothing, so there is nothing to publish yet; the form says that it waits.
+      if (atOnce || waiting.value) {
+        publishing.value = false
+        return
+      }
+    }
     if (keepsChanges.value) {
       // The rev the form last saved or read: a newer save of someone else refuses the publish.
       await ops.publishChanges(props.entry._id, props.entry.lifeRev, form.baseRev.value, { from, task: publishTask.value, main: main.value })

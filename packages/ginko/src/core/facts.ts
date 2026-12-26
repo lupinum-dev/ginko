@@ -57,6 +57,7 @@ export function factComponent(facts: readonly string[], bricks: Readonly<Record<
   }
 }
 
+/** What `factText` reads to turn a `:fact{}` name into its text. */
 export interface FactContext {
   /** The site's bricks (field types, labels, plans). */
   bricks: Readonly<Record<string, Pick<Brick, 'kind' | 'fields'>>>

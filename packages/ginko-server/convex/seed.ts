@@ -1,8 +1,9 @@
-// Local demo content (GINKO_LOCAL=1 only): resets one site to a corpus and invites its people.
-// `scripts/seed-local.ts` passes contracts/<site>/data.json. The same file holds the import of a
-// `ginko export` (SPEC 9, 12). Internal, so only `npx convex run` with the deployment's admin key
-// reaches it; every function is refused on any deployment without GINKO_LOCAL, except the import steps, which a hosted
-// deployment also allows into one empty site that an operator opened with `importOpen` (see importAllowed).
+// Writing a whole site at once: the import of a `ginko export` (SPEC 9, 12), which a restore and a move to a hosted
+// platform depend on, and the local demo content (`reset`: clears one site, inserts a corpus and invites its people;
+// `scripts/seed-local.ts` passes contracts/<site>/data.json). Internal, so only `npx convex run` with the deployment's
+// admin key reaches it. Every function is refused on a deployment without GINKO_LOCAL, except the import steps, which a
+// hosted deployment also allows into one empty site that an operator opened with `importOpen` (see importAllowed), and
+// `importClear`, which also runs on a demo platform (GINKO_DEMO=1).
 import type { Fields } from '@lupinum/ginko'
 import { carryPrints, changeIssues, dataOn, entryPeriod, isException, keptChanges, MAX_DATED, sizeDays, todayIn, type Change, defaultsFor, entryBytes, EXTENSIONS, fitsBudget, isEntryName, namesOf, mapMarkdownTexts, remapEntryRefs, remapFileIds, rewriteEntryLinks, routeUrls, stableJson, urlClashes, validate, withoutUnknownRows, type Msg, type Schema } from '@lupinum/ginko/internal'
 import { v } from 'convex/values'
@@ -15,7 +16,7 @@ import { DEFAULT_LOCALE, t, type MessageKey } from './lib/i18n'
 import { badKey, changeName } from './lib/input'
 import { normalizeEmail } from './members'
 import { insertSingle, newSingle } from './release'
-import { treesOf, usesOf, type Data, type Prints } from './lib/content'
+import { treesOf, type Data, type Prints } from './lib/content'
 import { insertCorpus, invitePeople, type Corpus } from './lib/corpus'
 import { cleanName, kindOf, WRONG_TYPE } from './lib/files'
 import { deleteStorage } from './lib/library'
@@ -23,7 +24,7 @@ import { dropTrees, putTrees } from './lib/trees'
 import { datedOf, insertWaiting } from './lib/dated'
 import { insertUnpublished, overlay, pendingOf, type Unpublished } from './lib/pending'
 import { periodParams } from './lib/periods'
-import { BUDGET, same, sizeText, syncEntryRefs, uploadIdsOf } from './lib/write'
+import { BUDGET, entryUses, same, sizeText, syncEntryRefs } from './lib/write'
 import { countWaiting, waitingBytes } from './lib/waiting'
 import { stopReason } from './schema'
 
@@ -188,6 +189,11 @@ export const importClear = internalMutation({
       await dropRefs('dated', row._id)
       await countWaiting(ctx, site._id, -waitingBytes(row))
       await drop(row)
+    }
+    // Requests stay, like the people; what their files were held for is gone with the content.
+    for await (const ref of ctx.db.query('fileRefs').withIndex('by_site_holder', (q) => q.eq('site', site._id).eq('holder', 'proposal'))) {
+      if (full()) return { done: false }
+      await drop(ref)
     }
     for await (const entry of ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id))) {
       if (full()) return { done: false }
@@ -557,7 +563,7 @@ export const importExport = internalMutation({
           await ctx.db.insert('slugs', { site: site._id, brick: row.brick, locale, slug, entry: id })
         }
       }
-      await syncEntryRefs(ctx, site._id, id, new Map([...usesOf(fields, data, schema.locales, uploadIdsOf(ctx))].filter(([file]) => known.has(file))))
+      await syncEntryRefs(ctx, site._id, id, new Map([...await entryUses(ctx, fields, data, schema.locales)].filter(([file]) => known.has(file))))
     }
     // The old slugs last: an address that an entry has now is never forwarded away from it.
     for (const [index, [, entry]] of ids.entries()) {

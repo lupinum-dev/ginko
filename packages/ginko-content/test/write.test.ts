@@ -87,6 +87,28 @@ describe('the one form of a new file', () => {
     expect(lines.slice(at, at + expected.split('\n').length).join('\n')).toBe(expected)
   })
 
+  // Wrong behaviour caught: the reader or the writer takes two decimals for every currency, so ¥1,250 is stored as
+  // ¥125,000 and written back as 12.5.
+  it.each<[string, string | undefined, string, number]>([
+    ['EUR, the site currency', undefined, '12.5', 1250],
+    ['JPY, the field currency', 'JPY', '1250', 1250],
+    ['KWD, three decimals', 'KWD', '12.345', 12345],
+  ])('money in %s goes from a file to the stored value and back unchanged', async (_, currency, written, amount) => {
+    const own = structuredClone(schema)
+    const brick = own.bricks.items!
+    if (currency) (brick.fields.price as { currency?: string }).currency = currency
+    const file = `---\ntitle: Ding\nprice: ${written}\ndiet: [vegan]\n$changes:\n  - from: 2099-01-01\n    set:\n      price: ${written}\n---\n`
+    const s = site({ 'content/items/1.ding.md': file })
+    const result = await readContent(s.content, s.public, own)
+    expect(result.errors).toEqual([])
+    const read1 = result.entries.items![0]!
+    expect(read1.data.price).toEqual({ amount })
+    expect(read1.changes![0]!.set.price).toEqual({ amount })
+    const input = { schema: own, brick: 'items', entry: read1 as FileEntry, locale: 'de', file: 'items/1.ding.md' }
+    expect(await writeEntryFile(input)).toBe(file)
+    expect(await writeEntryFile({ ...input, existing: file })).toBe(file)
+  })
+
   it.each<[string, Partial<FileEntry>, string]>([
     ['$draft', { draft: true }, '$draft: true'],
     ['$publishAt with minutes', { publishAt: '2026-12-01T09:00' }, '$publishAt: 2026-12-01T09:00'],
@@ -120,6 +142,48 @@ describe('the one form of a new file', () => {
     expect(await write(entry({ body: { de: 'Hallo.\n' } }))).toBe('---\ntitle: Ding\ndiet: [vegan]\n---\n\nHallo.\n')
     expect(await write(entry({ body: { de: 'Hallo.\n', en: 'Hello.\n' } }), 'en')).toBe('Hello.\n')
     expect(await write(entry({}), 'en')).toBeUndefined()
+  })
+
+  // Wrong behaviour caught: a body with `translate: false` is one text, and the writer leaves it out of the file.
+  it('writes a body that is not translated into the main file, as a text and as a tree', async () => {
+    const own = structuredClone(schema)
+    ;(own.bricks.items!.fields.body as { translate?: false }).translate = false
+    const file = '---\ntitle: Ding\ndiet: [vegan]\n---\n\nHallo.\n'
+    const s = site({ 'content/items/1.ding.md': file })
+    for (const markdown of ['text', undefined] as const) {
+      const read1 = (await readContent(s.content, s.public, own, markdown ? { markdown } : {})).entries.items![0]!
+      const input = { schema: own, brick: 'items', entry: read1 as FileEntry, locale: 'de', file: 'items/1.ding.md' }
+      // The serializer ends a tree's text without the last line break.
+      expect((await writeEntryFile(input))!.trimEnd()).toBe(file.trimEnd())
+      // A patch keeps the body (`ginko pull` reads the text).
+      if (markdown) expect(await writeEntryFile({ ...input, existing: file })).toBe(file)
+    }
+  })
+
+  // Wrong behaviour caught: an empty list is left out, and the next read gives the default (or no list) instead of it.
+  it.each<[string, Record<string, unknown>, string]>([
+    ['optional with a default', { default: [{ _id: 'r000000001', label: { de: 'Eins' } }] }, 'steps: []\n'],
+    ['required with a default', { optional: undefined, default: [{ _id: 'r000000001', label: { de: 'Eins' } }] }, 'steps: []\n'],
+    ['required with an empty default: left out', { optional: undefined, default: [] }, ''],
+    ['optional', {}, 'steps: []\n'],
+    ['required without a default: left out', { optional: undefined }, ''],
+  ])('an empty list %s reads back as it was', async (_, options, line) => {
+    const own = structuredClone(schema)
+    Object.assign(own.bricks.items!.fields.steps!, options)
+    // A change takes no text per language, so the columns are one text.
+    const columns = (own.bricks.items!.fields.steps as { of: Record<string, { translate?: false }> }).of
+    for (const column of Object.values(columns)) column.translate = false
+    const file = `---\ntitle: Ding\ndiet: [vegan]\n${line}---\n`
+    const changes = [{ from: '2099-01-01', set: { steps: [] } }]
+    const input = { schema: own, brick: 'items', entry: entry({ steps: [] }), locale: 'de', file: 'items/1.ding.md' }
+    expect(await writeEntryFile(input)).toBe(file)
+    expect(await writeEntryFile({ ...input, existing: file })).toBe(file)
+    const s = site({ 'content/items/1.ding.md': (await writeEntryFile({ ...input, entry: entry({ steps: [] }, { changes }) }))! })
+    const result = await readContent(s.content, s.public, own, { markdown: 'text' })
+    expect(result.errors).toEqual([])
+    const back = result.entries.items![0]!
+    expect(back.data.steps).toEqual([])
+    expect(back.changes![0]!.set).toEqual({ steps: [] })
   })
 
   it('proposes the path of a new file from the folder', () => {
