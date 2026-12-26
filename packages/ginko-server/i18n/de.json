@@ -136,7 +136,7 @@
     "keyNeedsScope": "Ein Schlüssel braucht mindestens einen Bereich.",
     "siteMissing": "Die Seite gibt es nicht.",
     "schemaChangedMeanwhileRetry": "Das Schema hat sich inzwischen geändert. Bitte neu versuchen.",
-    "releaseTooLarge": "Dieser Release ist zu groß.",
+    "releaseTooLarge": "Dieser Release ändert mehr Inhalt, als ein Release ändern kann. Leere den Papierkorb im Studio oder teile die Änderung auf mehrere Releases auf.",
     "releaseRemovesTooMany": "„{brick}“ zu entfernen löscht {count} Einträge, mehr als ein Release löschen kann. Leere den Baustein zuerst im Studio und starte den Release dann noch einmal.",
     "releaseEntryTooLarge": "Nach dem Release wäre „{title}“ zu groß ({used} von höchstens {limit}).",
     "schemaInvalid": "Das Schema ist nicht gültig.",

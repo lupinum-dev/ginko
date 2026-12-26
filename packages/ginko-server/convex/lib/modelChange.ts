@@ -8,7 +8,7 @@ import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 import { dropDated, syncDatedRefs } from './dated'
 import { historyText, msg } from './history'
-import { purgeEntry, type Counters } from './lifecycle'
+import { purgeEntry, type Counters, type OwnRows } from './lifecycle'
 import { dropPending, syncPendingRefs } from './pending'
 import { closeProposal, syncProposalRefs } from './policy'
 import { countWaiting, waitingBytes } from './waiting'
@@ -102,9 +102,15 @@ function stepProposal(p: Doc<'proposals'>, steps: readonly MigrationStep[], by: 
  */
 export async function purgeBrick(ctx: MutationCtx, site: Doc<'sites'>, brick: string, entries: readonly Doc<'entries'>[], by: string) {
   const scratch: Counters = { contentRev: 0, entryCount: 0, bytes: 0, trashBytes: 0, treeBytes: 0 }
+  // Read at once: a lookup per entry and table passes Convex's 4,096 lookups before RELEASE_LIMITS.purged entries.
+  const own = new Map<string, OwnRows>(entries.map((entry) => [entry._id, { pending: [], dated: [], slugs: [], refs: [] }]))
+  for (const p of await ctx.db.query('pendingChanges').withIndex('by_site', (q) => q.eq('site', site._id)).collect()) own.get(p.entry)?.pending.push(p)
+  for (const d of await ctx.db.query('datedChanges').withIndex('by_site_brick', (q) => q.eq('site', site._id).eq('brick', brick)).collect()) own.get(d.entry)?.dated.push(d)
+  for (const slug of await ctx.db.query('slugs').withIndex('by_key', (q) => q.eq('site', site._id).eq('brick', brick)).collect()) own.get(slug.entry)?.slugs.push(slug)
+  for (const ref of await ctx.db.query('fileRefs').withIndex('by_site_holder', (q) => q.eq('site', site._id).eq('holder', 'entry')).collect()) own.get(ref.holderId)?.refs.push(ref)
   for (const entry of entries) {
     if (entry.publishJob) await ctx.scheduler.cancel(entry.publishJob)
-    await purgeEntry(ctx, scratch, entry)
+    await purgeEntry(ctx, scratch, entry, own.get(entry._id))
   }
   for (const p of await ctx.db.query('proposals').withIndex('by_site_status_brick', (q) => q.eq('site', site._id).eq('status', 'open').eq('brick', brick)).collect()) {
     await closeProposal(ctx, p, staleOf(by))
