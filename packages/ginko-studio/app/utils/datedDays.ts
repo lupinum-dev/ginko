@@ -39,8 +39,9 @@ export function exceptionProblem(o: { from: string; until: string; today: string
 /** Whether the problem is about the first day of an exception (its field shows it), else about the last. */
 export const startsProblem = (problem: DaysProblem) => problem.startsWith('starts')
 
+type OwnText = Exclude<DaysProblem, 'startsPast' | 'untilPast' | 'startsTooFarAhead' | 'untilTooFarAhead'>
 /** What the field of the wrong day says. */
-export function daysProblemText(problem: DaysProblem, t: (key: string) => string): string {
+export function daysProblemText(problem: DaysProblem, t: (key: `dated.${OwnText}`) => string): string {
   if (problem === 'startsPast' || problem === 'untilPast') return messageOf({ key: 'errors.dayBeforeToday' })
   if (problem === 'startsTooFarAhead' || problem === 'untilTooFarAhead') return messageOf({ key: 'errors.dayTooFarAhead' })
   return t(`dated.${problem}`)
