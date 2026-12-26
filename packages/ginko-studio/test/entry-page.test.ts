@@ -13,8 +13,8 @@ import { localDraftKey, writeLocalDraft } from '../app/composables/useLocalDraft
 import { allAccess } from '../app/composables/useAll'
 import EntryPage from '../app/pages/s/[site]/all/[brick]/[entry].vue'
 
-const { computed, defineComponent, h, onMounted, ref, shallowRef, Suspense, watch } = vue
-Object.entries({ computed, onMounted, ref, shallowRef, watch, useI18n, useKeptEntry, shownLabel }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
+const { computed, defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, Suspense, watch } = vue
+Object.entries({ computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, useI18n, useKeptEntry, shownLabel }).forEach(([name, fn]) => vi.stubGlobal(name, fn))
 
 const schema = serializeSchema(defineSite({
   site: 'restaurant', name: 'Restaurant', url: 'https://restaurant.test', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo', 'tu', 'we', 'th', 'fr'] },
