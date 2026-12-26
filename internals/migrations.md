@@ -376,6 +376,15 @@ Rules for a new migration:
 - **Removal condition:** the next major version, with step 2.
 - **Tracking issue:** none yet.
 
+## Files of open requests (`2026-12-26-proposal-file-refs`)
+
+- **Why:** `fileRefs` got the holder `proposal`, so the daily sweep keeps the files of a request that waits for a yes.
+  Requests opened before have no references until this step writes them. A file the sweep already removed stays gone;
+  such a request goes stale at its yes.
+- **Since:** 2026-12-26.
+- **Depends on it:** every platform with open requests.
+- **Remove:** `proposals.migrateFileRefs` and its list entry with the next major version (rule 6 above).
+
 ## Open add requests from before A2b (request kind `create`, D157)
 
 - **Why:** an add that waits for a yes is now a draft plus a publish request. Requests of the kind `create` (no entry;

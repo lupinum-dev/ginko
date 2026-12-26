@@ -5,7 +5,7 @@ import { api, internal } from '../convex/_generated/api'
 import { printOf, remapFileIds, type Schema } from '@lupinum/ginko/internal'
 import type { Id } from '../convex/_generated/dataModel'
 import { CORPUS_NOW } from './clock'
-import { bundleId, errorOf, kitchen, opId, postUpload, setRoles, setup, upload } from './setup'
+import { bundleId, errorOf, kitchen, opId, postUpload, renewSession, setRoles, setup, upload } from './setup'
 
 type Setup = Awaited<ReturnType<typeof setup>>
 
@@ -423,6 +423,53 @@ describe('uploads.sweep with the library', () => {
     for (const phase of ['storage', 'processing', 'failed', 'ready'] as const) await s.t.mutation(internal.uploads.sweep, { phase })
     const left = await s.t.run((ctx) => ctx.db.query('uploads').collect())
     expect(left.map((r) => r._id).sort()).toEqual([kept, foldered, trashed].sort())
+  })
+
+  // Wrong behaviour caught: a picture that only a request names had no file reference, so the sweep purged it while the
+  // request waited for its yes (and Files offered it for the trash); or a decided request kept its file for ever.
+  it('keeps the file of a request that waits for a yes, and frees it once the request is no longer open', async () => {
+    vi.setSystemTime(new Date('2026-10-01T00:00:00Z'))
+    const s = await setup()
+    await s.t.run(async (ctx) => {
+      const schema = (await ctx.db.get(s.site))!.schema as Schema
+      ;(schema.bricks.events!.tasks as unknown[]).push({ id: 'photo', label: 'Foto', kind: 'edit', pick: true, fields: ['image'] })
+      await ctx.db.patch(s.site, { schema })
+    })
+    await setRoles(s, { kitchen: { alone: kitchen.alone, withYes: [...kitchen.withYes, 'events.photo'] } })
+    const events = async () => [await useImage(s, await readyImage(s, 'a.jpg'), { de: 'A' }), await useImage(s, await readyImage(s, 'b.jpg'), { de: 'B' }), await useImage(s, await readyImage(s, 'c.jpg'), { de: 'C' })] as const
+    const [approved, rejected, withdrawn] = await events()
+    const ask = async (entry: Id<'entries'>, name: string) => {
+      const file = await readyImage(s, name)
+      const made = await s.as.cook.mutation(api.entries.save, { publish: true, site, opId: opId(), task: 'events.photo', entry, baseRev: 1, fields: { image: { file, alt: { de: 'Neu' } } } }) as { proposal: Id<'proposals'> }
+      return { file, proposal: made.proposal }
+    }
+    const yes = await ask(approved, 'yes.jpg')
+    const no = await ask(rejected, 'no.jpg')
+    const back = await ask(withdrawn, 'back.jpg')
+    // Asked again: the newer request takes the older one's place.
+    const older = back
+    const newer = await ask(withdrawn, 'newer.jpg')
+
+    expect(await allRefsOf(s, yes.file)).toMatchObject([{ holder: 'proposal', holderId: yes.proposal }])
+    expect((await s.as.owner.query(api.files.list, { site, view: 'unused' })).files.map((f) => f.id)).not.toContain(yes.file)
+    expect((await s.as.owner.query(api.files.info, { site, file: yes.file })).usedIn.map((u) => u.entry)).toEqual([approved])
+    expect(await s.t.mutation(internal.files.rebuildRefs, { site: s.site })).toMatchObject({ missing: [], extra: [], stale: [] })
+    expect(await allRefsOf(s, older.file)).toEqual([])
+
+    vi.setSystemTime(new Date('2026-10-09T01:00:00Z'))
+    await s.t.mutation(internal.uploads.sweep, { phase: 'ready' })
+    const exists = async (file: Id<'uploads'>) => (await s.t.run((ctx) => ctx.db.get(file))) !== null
+    expect([await exists(yes.file), await exists(no.file), await exists(newer.file), await exists(older.file)]).toEqual([true, true, true, false])
+
+    await renewSession(s.t, 'owner')
+    await renewSession(s.t, 'cook')
+    await s.as.owner.mutation(api.proposals.approve, { proposal: yes.proposal })
+    await s.as.owner.mutation(api.proposals.reject, { proposal: no.proposal, reason: 'Nein, danke.' })
+    await s.as.cook.mutation(api.proposals.withdraw, { proposal: newer.proposal })
+    expect((await allRefsOf(s, yes.file)).map((r) => r.holder).sort()).toEqual(['change', 'entry'])
+    expect([await allRefsOf(s, no.file), await allRefsOf(s, newer.file)]).toEqual([[], []])
+    await s.t.mutation(internal.uploads.sweep, { phase: 'ready' })
+    expect([await exists(yes.file), await exists(no.file), await exists(newer.file)]).toEqual([true, false, false])
   })
 
   // Wrong behaviour caught: a picture placed in a Markdown text had no file reference, so the sweep purged it after

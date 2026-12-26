@@ -189,6 +189,11 @@ export const importClear = internalMutation({
       await countWaiting(ctx, site._id, -waitingBytes(row))
       await drop(row)
     }
+    // Requests stay, like the people; what their files were held for is gone with the content.
+    for await (const ref of ctx.db.query('fileRefs').withIndex('by_site_holder', (q) => q.eq('site', site._id).eq('holder', 'proposal'))) {
+      if (full()) return { done: false }
+      await drop(ref)
+    }
     for await (const entry of ctx.db.query('entries').withIndex('by_site_brick_order', (q) => q.eq('site', site._id))) {
       if (full()) return { done: false }
       await dropRefs('entry', entry._id)
