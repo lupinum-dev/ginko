@@ -1,5 +1,28 @@
 # @lupinum/ginko-server
 
+## 0.21.1
+
+### Patch Changes
+
+- [#202](https://github.com/lupinum-dev/ginko/pull/202) [`8085782`](https://github.com/lupinum-dev/ginko/commit/8085782815d8f0beee07d59701151ed323c18e1b) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix a release that removes a collection with many entries: it stopped with a server error from about 800 entries on. A release that changes more text than one call can read now says so and names the way out.
+
+- [#200](https://github.com/lupinum-dev/ginko/pull/200) [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix imported pictures with a Files library description being listed under "Missing image description".
+
+- [#200](https://github.com/lupinum-dev/ginko/pull/200) [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix a file that only a waiting request names being removed by the daily clean-up after 7 days. It now counts as used until the request is approved, rejected or withdrawn, also in Files; requests that are already open get this with the deploy.
+
+- [#200](https://github.com/lupinum-dev/ginko/pull/200) [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change moving a planned change with a last day so that it keeps who planned it, as moving one without a last day does.
+
+- [#200](https://github.com/lupinum-dev/ginko/pull/200) [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change removing a member so that it also revokes their AI assistant keys for that site.
+
+- [#200](https://github.com/lupinum-dev/ginko/pull/200) [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix saving unpublished changes past the site's limit for formatted text, which only the later publish refused.
+
+- [#202](https://github.com/lupinum-dev/ginko/pull/202) [`8085782`](https://github.com/lupinum-dev/ginko/commit/8085782815d8f0beee07d59701151ed323c18e1b) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the website data of a page below an unpublished page: the link to the unpublished page keeps its stored id.
+
+- [#200](https://github.com/lupinum-dev/ginko/pull/200) [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix a yearly change checking its links for its first year when it starts in a later year.
+- Updated dependencies [[`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723), [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723), [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723)]:
+  - @lupinum/ginko@0.21.1
+  - @lupinum/ginko-i18n@0.21.1
+
 ## 0.21.0
 
 ### Minor Changes
