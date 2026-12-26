@@ -1,11 +1,13 @@
 // The reads that load every entry of a site stay under Convex's 16 MiB read limit when the site is full to its budget
 // (SITE_BUDGET): live entries and the trash together. convex-test enforces the limit only when asked
 // (`setup({ transactionLimits: true })`).
-import { SITE_BUDGET } from '@lupinum/ginko/internal'
+import { entryBytes, SITE_BUDGET, type MigrationDescriptor, type Schema } from '@lupinum/ginko/internal'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, internal } from '../convex/_generated/api'
+import { treesOf } from '../convex/lib/content'
 import { OPEN_BYTES } from '../convex/lib/policy'
-import { setup } from './setup'
+import { putTrees } from '../convex/lib/trees'
+import { errorOf, setup } from './setup'
 
 const NOW = Date.parse('2026-10-08T10:00:00Z')
 
@@ -74,5 +76,64 @@ describe('a site full to its budget', () => {
       const { entries, files: exported } = await s.t.query(read, { site: s.site })
       expect([entries.length >= SITE_BUDGET.entries, exported.length]).toEqual([true, files])
     }
+  }, 30_000)
+})
+
+describe('a release that changes the model of a big site', () => {
+  /** The restaurant with `count` more events (490 online, the rest in the trash), each with an address and `text`. */
+  async function withEvents(count: number, text: string) {
+    const s = await setup({ transactionLimits: true })
+    await s.t.run(async (ctx) => {
+      // The corpus names pictures that no upload has.
+      for (const row of await ctx.db.query('entries').collect()) await ctx.db.patch(row._id, { data: JSON.parse(JSON.stringify(row.data, (key, x: unknown) => (/^images?$/.test(key) ? undefined : x))) })
+      const { schema } = (await ctx.db.get(s.site))!
+      schema.bricks.events.max = 500
+      await ctx.db.patch(s.site, { schema })
+    })
+    const fields = await s.t.run(async (ctx) => (await ctx.db.get(s.site))!.schema.bricks.events.fields)
+    for (let done = 0; done < count; done += 100) {
+      await s.t.run(async (ctx) => {
+        for (let i = done; i < Math.min(done + 100, count); i++) {
+          const data = { title: { de: `Fest ${i}` }, slug: { de: `fest-${i}` }, when: { from: '2027-01-01', to: '2027-01-02' }, description: { de: text, en: text } }
+          const trees = i < 490 ? await treesOf(fields, data) : { json: '', bytes: 0 }
+          const entry = await ctx.db.insert('entries', { site: s.site, brick: 'events', kind: 'item', order: 100 + i, rev: 1, fieldRevs: {}, lifeRev: 1, prints: {}, data, bytes: entryBytes(data), treeBytes: trees.bytes, ...(i < 490 ? {} : { deletedAt: NOW }) })
+          await ctx.db.insert('slugs', { site: s.site, brick: 'events', locale: 'de', slug: `fest-${i}`, entry })
+          await putTrees(ctx, s.site, entry, trees.json)
+        }
+      })
+    }
+    return s
+  }
+  async function release(s: Awaited<ReturnType<typeof setup>>, change: (schema: Schema) => Partial<MigrationDescriptor>) {
+    const site = await s.t.run(async (ctx) => (await ctx.db.get(s.site))!)
+    const schema = structuredClone(site.schema) as Schema
+    schema.migrations.push({ id: '2026-12-01-events', rename: [], remove: [], fill: [], keepOld: 30, ...change(schema) })
+    return s.t.mutation(internal.release.release, { site: s.site, actor: 'pushkey:test', commit: 'a'.repeat(40), expectedSchemaRev: site.schemaRev, expectedContentRev: site.contentRev, schema, writes: [] })
+  }
+
+  // Wrong behaviour caught: the purge asked the database five times for each entry, so a release that removes a brick
+  // with 990 entries passed Convex's 4,096 lookups and failed for good, although it may delete 1,000.
+  it('deletes a removed brick with as many entries as a release may delete', async () => {
+    const s = await withEvents(990, 'kurz')
+    await release(s, (schema) => {
+      delete schema.bricks.events
+      return { remove: ['events'] }
+    })
+    const left = await s.t.run(async (ctx) => [await ctx.db.query('entries').collect(), await ctx.db.query('slugs').collect()].map((rows) => rows.filter((row) => row.brick === 'events').length))
+    expect(left).toEqual([0, 0])
+  }, 30_000)
+
+  // Wrong behaviour caught: more text than one call may read ended in "Server Error", which names no way out.
+  it('refuses a rename in more text than one release can change, with the way out', async () => {
+    const s = await withEvents(490, 'x '.repeat(2100))
+    const rename = release(s, (schema) => {
+      const brick = schema.bricks.events as Schema['bricks'][string] & { body?: string }
+      brick.fields.info = brick.fields.description!
+      delete brick.fields.description
+      brick.body = 'info'
+      brick.tasks = JSON.parse(JSON.stringify(brick.tasks).replaceAll('"description"', '"info"')) as typeof brick.tasks
+      return { rename: [{ from: 'events.description', to: 'info' }] }
+    })
+    expect(await errorOf(rename)).toMatchObject({ code: 'RELEASE_TOO_LARGE', key: 'errors.releaseTooLarge' })
   }, 30_000)
 })

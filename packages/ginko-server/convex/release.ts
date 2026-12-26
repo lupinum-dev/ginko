@@ -25,9 +25,11 @@ import { statusRules } from '@lupinum/ginko/patterns'
 
 const scope = v.union(v.literal('release'), v.literal('pull'), v.literal('check'), v.literal('export'), v.literal('push'))
 
-/** SPEC 5.2 step 9. */
-/** `purged`: the entries a release may delete for good with a removed brick; each also deletes its slugs, trees, file references and waiting rows. */
-export const RELEASE_LIMITS = { documents: 4000, writes: 4000, argBytes: 8 * 1024 * 1024, purged: 1000 } as const
+/**
+ * SPEC 5.2 step 9. `purged`: the entries a release may delete for good with a removed brick; each also deletes its slugs,
+ * trees, file references and waiting rows. `entries` and `readBytes`: what fits in one call beside the rest.
+ */
+export const RELEASE_LIMITS = { documents: 4000, writes: 4000, argBytes: 8 * 1024 * 1024, purged: 1000, entries: 1900, readBytes: 14 * 1024 * 1024 } as const
 
 // 32 symbols: 256 is a multiple of 32, so a random byte maps to each symbol equally often.
 const KEY_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789'
@@ -364,7 +366,11 @@ export const release = internalMutation({
       .map((u) => ({ entry: u.entry, fields: next.bricks[u.entry.brick]!.fields, before: u.moved as Data, after: u.data })))
 
     // Budget (SPEC 3, 5.2 step 9). Documents are the entries written plus the singles created.
-    if (updates.length + created.length > RELEASE_LIMITS.documents) fail('RELEASE_TOO_LARGE', 'errors.releaseTooLarge')
+    // Convex stops a call at 4,096 lookups or 16 MiB of reads, with an error that names no way out. Writing or deleting an
+    // entry looks up its trees and file references, reads the entry once more, and its trees twice; so does what waits.
+    const readBytes = all.reduce((sum, e) => sum + e.bytes, 0) + (fresh.length ? 2 * (site.waitingBytes ?? 0) : 0)
+      + [...updates.map((u) => u.entry), ...purged].reduce((sum, e) => sum + e.bytes + 2 * (e.treeBytes ?? 0), 0)
+    if (updates.length + created.length > RELEASE_LIMITS.entries || readBytes > RELEASE_LIMITS.readBytes) fail('RELEASE_TOO_LARGE', 'errors.releaseTooLarge')
     if (upgrade) {
       const count = updates.length + created.length + upgradeDocuments(upgrade, new Set(updates.map((u) => u.entry._id as string)))
       if (count > RELEASE_LIMITS.documents) fail('RELEASE_TOO_LARGE', 'errors.upgradeTooLarge', { count, limit: RELEASE_LIMITS.documents })

@@ -3,8 +3,7 @@
 // Export, import and pull (SPEC 9, 12): GET /export, `ginko export` against it, and the import into a
 // second backend. Two convex-test backends stand for production and the local platform.
 import { createHash } from 'node:crypto'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { makeFunctionReference } from 'convex/server'
 import sharp from 'sharp'
@@ -12,37 +11,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { checkImport, importSite } from '../../../packages/ginko/src/cli/import.ts'
 import { main } from '../../../packages/ginko/src/cli/index.ts'
 import { main as local } from '../../../packages/ginko/src/cli/monorepo.ts'
-import { exportSite } from '../../../packages/ginko/src/cli/export.ts'
-import type { Runner } from '../../../packages/ginko/src/cli/local.ts'
-import { createPlatform } from '../../../packages/ginko/src/cli/platform.ts'
 import type { SiteExport } from '../../../packages/ginko/src/cli/model.ts'
 import { api, internal } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
 import { printOf } from '@lupinum/ginko/internal'
 import { waitingSum } from '../convex/lib/waiting'
+import { exportOf, fetchOf, localOf, PLATFORM, pushKey, removeTempDirs, STORAGE, tempDir, type Setup } from './round-trip'
 import { errorOf, opId, setup } from './setup'
-
-type Setup = Awaited<ReturnType<typeof setup>>
-
-const PLATFORM = 'https://platform.test'
-const STORAGE = 'https://some-deployment.convex.cloud/api/storage/'
-
-const dirs: string[] = []
-async function tempDir() {
-  const dir = await mkdtemp(join(tmpdir(), 'ginko-backup-test-'))
-  dirs.push(dir)
-  return dir
-}
 
 afterEach(async () => {
   vi.unstubAllEnvs()
-  for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true })
+  await removeTempDirs()
 })
-
-async function pushKey(s: Setup, scopes: ('release' | 'pull' | 'check' | 'export')[], who: 'owner' | 'stranger' = 'owner') {
-  const site = who === 'owner' ? 'restaurant' : 'andere'
-  return (await s.as[who].mutation(api.release.createPushKey, { site, label: 'Sicherung', scopes })).key
-}
 
 function getExport(s: Setup, key: string | undefined, site = 'restaurant') {
   return s.t.fetch(`/export?site=${site}`, { headers: key ? { authorization: `Bearer ${key}` } : {} })
@@ -92,41 +72,6 @@ async function production() {
   await setFiles(s, s.entries.sommerfest!, { image: { file: pending, alt: { de: 'Noch nicht fertig' } } }, [pending])
   await s.t.run((ctx) => ctx.db.patch(s.entries['menu-saibling']!, { deletedAt: Date.parse('2026-10-07T12:00:00Z'), lifeRev: 2 }))
   return { s, kitchen, dining }
-}
-
-/** The fetch of the CLI: the platform's routes and the signed storage URLs of a backend. */
-function fetchOf(s: Setup) {
-  return async (input: string, init?: RequestInit) => {
-    if (input.startsWith(STORAGE)) {
-      // convex-test puts the file's SHA-256 into the URL where the real backend puts a signature.
-      const sha = input.slice(STORAGE.length)
-      const bytes = await s.t.run(async (ctx) => {
-        const row = (await ctx.db.system.query('_storage').collect()).find((f) => f.sha256 === sha)
-        return row ? (await ctx.storage.get(row._id))?.arrayBuffer() ?? null : null
-      })
-      return bytes ? new Response(bytes) : new Response(null, { status: 404 })
-    }
-    const { pathname, search } = new URL(input)
-    return s.t.fetch(pathname + search, init)
-  }
-}
-
-/** The local platform as the CLI sees it: functions by their `convex run` names, storage by upload. */
-function localOf(s: Setup) {
-  const calls: string[] = []
-  const run: Runner = async (fn, args) => {
-    calls.push(fn)
-    // `convex run` runs both kinds; convex-test needs to know which one.
-    return fn === 'seed:importBatch' ? s.t.action(makeFunctionReference<'action'>(fn), args) : s.t.mutation(makeFunctionReference<'mutation'>(fn), args)
-  }
-  const upload = (_url: string, bytes: Uint8Array, mime: string) => s.t.run((ctx) => ctx.storage.store(new Blob([bytes], { type: mime })))
-  return { run, upload, calls }
-}
-
-async function exportOf(s: Setup, dir: string) {
-  const key = await pushKey(s, ['export'])
-  const platform = createPlatform({ url: PLATFORM, key, fetch: fetchOf(s) })
-  return exportSite({ platform, site: 'restaurant', dir, fetch: (url) => fetchOf(s)(url), log: () => undefined })
 }
 
 describe('GET /export', () => {
@@ -567,6 +512,26 @@ describe('backup of old addresses', () => {
     const restored = await bundleOf(local, 'de')
     expect(restored).toEqual(await bundleOf(prod, 'de'))
     expect(JSON.stringify(restored)).toContain('"oldUrls":{"de":["/veranstaltungen/')
+  })
+})
+
+describe('backup of a dated change', () => {
+  // Wrong behaviour caught: a file that only a later day uses is not in the backup, so that day fails after a restore.
+  it('takes the file that only this change uses', async () => {
+    const { s } = await production()
+    const from = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)
+    const file = await readyUpload(s, { name: 'winter.pdf', mime: 'application/pdf', original: 'winter' })
+    const contact = (await s.t.run(async (ctx) => {
+      const { schema } = (await ctx.db.get(s.site))!
+      schema.bricks.contact.fields.map = { type: 'file', label: 'Plan', accept: ['pdf'], maxBytes: 1024 * 1024, optional: true }
+      await ctx.db.patch(s.site, { schema })
+      return (await ctx.db.query('entries').collect()).find((e) => e.brick === 'contact')
+    }))!
+    await s.as.owner.mutation(api.entries.save, { site: 'restaurant', opId: opId(), entry: contact._id, baseRev: contact.rev, fields: { map: { file } }, from })
+
+    const backup = await s.t.query(internal.backup.snapshot, { site: s.site })
+    expect(backup.entries.find((e) => e.id === contact._id)!.changes).toEqual([{ from, set: { map: { file } } }])
+    expect(backup.files.map((f) => f.name)).toContain('winter.pdf')
   })
 })
 

@@ -4,6 +4,7 @@ import { outline, serializeSchema, type CollectionBrick, type Json, type Schema 
 import { describe, expect, it } from 'vitest'
 import { api } from '../convex/_generated/api'
 import type { Id } from '../convex/_generated/dataModel'
+import { bundleOf } from '../convex/bundle'
 import { errorOf, opId, setup } from './setup'
 
 const docsBrick = serializeSchema(defineSite({
@@ -259,6 +260,23 @@ describe('tree: the brick states its navigation tree (design V2 guess 6)', () =>
       await ctx.db.patch(s.site, { schema })
     })
     expect((await errorOf(s.as.owner.query(api.navigation.tree, { site: 'restaurant', brick: 'docs' }))).code).toBe('INVALID')
+  })
+})
+
+describe('the website data of a tree', () => {
+  it('names an unpublished parent page by its stored id only', async () => {
+    const { t, as, site } = await docsSite([])
+    const create = (title: string, parent?: string, publish?: object) =>
+      as.owner.mutation(api.entries.create, { site: 'restaurant', opId: opId(), brick: 'docs', data: { title: { de: title }, ...(parent ? { parent } : {}) }, ...(publish ? { publish } : {}) }) as Promise<{ entry: Id<'entries'>; lifeRev: number }>
+    // Online first, so that the page below it may go online; then taken off the website again.
+    const parent = await create('Geheim', undefined, {})
+    await create('Kind', parent.entry, {})
+    const { lifeRev } = (await t.run((ctx) => ctx.db.get(parent.entry)))!
+    await as.owner.mutation(api.entries.unpublish, { site: 'restaurant', opId: opId(), entry: parent.entry, lifeRev })
+    const bundle = JSON.stringify(await t.run(async (ctx) => bundleOf(ctx, (await ctx.db.get(site))!, 'de')))
+    expect(bundle).toContain('Kind')
+    expect(bundle).toContain(parent.entry)
+    expect(bundle.toLowerCase()).not.toContain('geheim')
   })
 })
 

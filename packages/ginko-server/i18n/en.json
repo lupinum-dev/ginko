@@ -134,7 +134,7 @@
     "keyNeedsScope": "A key needs at least one scope.",
     "siteMissing": "This site does not exist.",
     "schemaChangedMeanwhileRetry": "The schema has changed in the meantime. Please try again.",
-    "releaseTooLarge": "This release is too large.",
+    "releaseTooLarge": "This release changes more content than one release can. Empty the trash in the Studio, or split the change into several releases.",
     "releaseRemovesTooMany": "Removing “{brick}” deletes {count} entries, more than one release can delete. Empty the brick in the Studio first, then release again.",
     "releaseEntryTooLarge": "After the release, “{title}” would be too large ({used} of at most {limit}).",
     "schemaInvalid": "The schema is not valid.",

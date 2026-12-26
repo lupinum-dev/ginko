@@ -134,7 +134,7 @@
     "keyNeedsScope": "Una clave necesita al menos un alcance.",
     "siteMissing": "Este sitio no existe.",
     "schemaChangedMeanwhileRetry": "El esquema ha cambiado mientras tanto. Inténtalo de nuevo.",
-    "releaseTooLarge": "Esta actualización es demasiado grande.",
+    "releaseTooLarge": "Este release cambia más contenido del que puede cambiar un release. Vacía la papelera en el Studio o reparte el cambio en varios releases.",
     "releaseRemovesTooMany": "Eliminar “{brick}” borra {count} entradas, más de las que puede borrar un release. Vacía primero el bloque en el Studio y vuelve a hacer el release.",
     "releaseEntryTooLarge": "Después de la actualización, “{title}” sería demasiado grande ({used} de un máximo de {limit}).",
     "schemaInvalid": "El esquema no es válido.",

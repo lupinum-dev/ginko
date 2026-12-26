@@ -111,13 +111,33 @@ export async function overflowingTrash(ctx: QueryCtx, site: Id<'sites'>, trashBy
   return out
 }
 
-/** Deletes a removed entry for good: its slugs, file references, trees and the row. Its changes stay for a year (SPEC 12). */
-export async function purgeEntry(ctx: MutationCtx, c: Counters, row: Doc<'entries'>) {
-  for (const p of await ctx.db.query('pendingChanges').withIndex('by_entry', (q) => q.eq('entry', row._id)).collect()) await dropPending(ctx, p)
+/** The rows that belong to an entry and go with it, besides its trees. */
+export interface OwnRows {
+  pending: Doc<'pendingChanges'>[]
+  dated: Doc<'datedChanges'>[]
+  slugs: Doc<'slugs'>[]
+  refs: Doc<'fileRefs'>[]
+}
+
+async function ownRowsOf(ctx: MutationCtx, entry: Id<'entries'>): Promise<OwnRows> {
+  return {
+    pending: await ctx.db.query('pendingChanges').withIndex('by_entry', (q) => q.eq('entry', entry)).collect(),
+    dated: await ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', entry)).collect(),
+    slugs: await ctx.db.query('slugs').withIndex('by_entry', (q) => q.eq('entry', entry)).collect(),
+    refs: await ctx.db.query('fileRefs').withIndex('by_holder', (q) => q.eq('holder', 'entry').eq('holderId', entry)).collect(),
+  }
+}
+
+/**
+ * Deletes a removed entry for good: its slugs, file references, trees and the row. Its changes stay for a year (SPEC 12).
+ * `own`: its rows, when the caller has read those of many entries at once.
+ */
+export async function purgeEntry(ctx: MutationCtx, c: Counters, row: Doc<'entries'>, own?: OwnRows) {
+  const { pending, dated, slugs, refs } = own ?? await ownRowsOf(ctx, row._id)
+  for (const p of pending) await dropPending(ctx, p)
   // A removed entry has none (softRemove cancels them); a row left from before that rule goes with it.
-  for (const d of await ctx.db.query('datedChanges').withIndex('by_entry', (q) => q.eq('entry', row._id)).collect()) await dropDated(ctx, d)
-  for (const slug of await ctx.db.query('slugs').withIndex('by_entry', (q) => q.eq('entry', row._id)).collect()) await ctx.db.delete(slug._id)
-  const refs = await ctx.db.query('fileRefs').withIndex('by_holder', (q) => q.eq('holder', 'entry').eq('holderId', row._id)).collect()
+  for (const d of dated) await dropDated(ctx, d)
+  for (const slug of slugs) await ctx.db.delete(slug._id)
   for (const ref of refs) await ctx.db.delete(ref._id)
   await dropTrees(ctx, row._id)
   await ctx.db.delete(row._id)

@@ -136,7 +136,7 @@
     "keyNeedsScope": "Une clé exige au moins une portée.",
     "siteMissing": "Ce site n’existe pas.",
     "schemaChangedMeanwhileRetry": "Le schéma a changé entre-temps. Réessayez.",
-    "releaseTooLarge": "Cette mise à jour est trop volumineuse.",
+    "releaseTooLarge": "Ce release modifie plus de contenu qu’un release ne peut en modifier. Videz la corbeille dans le Studio ou répartissez la modification sur plusieurs releases.",
     "releaseRemovesTooMany": "Supprimer « {brick} » efface {count} entrées, plus qu’un release ne peut en effacer. Videz d’abord le bloc dans le Studio, puis refaites le release.",
     "releaseEntryTooLarge": "Après la mise à jour, « {title} » serait trop volumineux ({used} sur {limit} au maximum).",
     "schemaInvalid": "Le schéma n’est pas valide.",
