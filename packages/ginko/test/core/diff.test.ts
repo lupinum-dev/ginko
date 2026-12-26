@@ -567,3 +567,32 @@ describe('checkSchema: limits and structure (SPEC 2.1)', () => {
     expect(checkSchema(s, statusRules)).toEqual(['The schema is too large (at most 256 KiB).'])
   })
 })
+
+// Wrong behaviour caught: a changed option without a rule of its own passes in silence, and `ginko check` says
+// "No schema changes" for a real change.
+describe('an option of a field or brick without a line of its own', () => {
+  const column = (s: Schema, name: string) => node(s, `bricks.hours.fields.exceptions.of.${name}`)
+  const text = (s: Schema, extra: Record<string, unknown>) => Object.assign(fieldsOf(s, 'menu'), { story: { type: 'markdown', label: 'Geschichte', optional: true, ...extra } })
+  // `events.title` is required, `events.booking` optional.
+  const when = (s: Schema, is: string, at = 'events.title') => { field(s, at).showWhen = { field: 'start', is } }
+
+  it.each<[string, (s: Schema) => void, (s: Schema) => void, [string, string][], [string, string][]]>([
+    ['a wider profile', (s) => { text(s, { profile: 'basic' }) }, (s) => { text(s, { profile: 'page' }) }, [['menu.story', 'profile']], []],
+    ['a stricter profile', (s) => { text(s, {}) }, (s) => { text(s, { profile: 'inline' }) }, [], [['menu.story', 'profileChanged']]],
+    ['the default profile written out', (s) => { text(s, {}) }, (s) => { text(s, { profile: 'rich' }) }, [], []],
+    ['showWhen on an optional field', () => {}, (s) => { when(s, 'a', 'events.booking') }, [['events.booking', 'showWhen']], []],
+    ['showWhen added to a required field', () => {}, (s) => { when(s, 'a') }, [['events.title', 'showWhen']], []],
+    ['showWhen changed on a required field', (s) => { when(s, 'a') }, (s) => { when(s, 'b') }, [], [['events.title', 'showWhenChanged']]],
+    ['showWhen removed from a required field', (s) => { when(s, 'a') }, (s) => { delete field(s, 'events.title').showWhen }, [], [['events.title', 'showWhenChanged']]],
+    ['askAgainWhen', () => {}, (s) => { column(s, 'reason').askAgainWhen = 'other' }, [['hours.exceptions.reason', 'askAgainWhen']], []],
+    ['the body of a brick', () => {}, (s) => { node(s, 'bricks.menu').body = 'name' }, [['menu.body', 'body']], []],
+  ])('%s', (_, prod, mutate, changes, rejected) => {
+    const before = base()
+    prod(before)
+    const next = structuredClone(before)
+    mutate(next)
+    const diff = diffSchema(before, next)
+    expect(diff.changes.map((c) => [c.path, c.kind])).toEqual(changes)
+    expect(diff.rejected.map((c) => [c.path, c.kind])).toEqual(rejected)
+  })
+})

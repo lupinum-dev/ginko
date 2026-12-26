@@ -1,5 +1,6 @@
-import { effectiveMax, effectiveMin, isTranslatable, rowDefaults, rowKeysOf } from './fields.ts'
-import { BRICK_KEYS, FIELD_KEYS, SCHEMA_KEYS } from './schema.ts'
+import { effectiveMax, effectiveMin, effectiveProfile, isTranslatable, rowDefaults, rowKeysOf } from './fields.ts'
+import { BRICK_KEYS, BRICK_OPTIONS, FIELD_KEYS, FIELD_OPTIONS, SCHEMA_KEYS, type OptionDiff } from './schema.ts'
+import { profileCovers } from './markdown.ts'
 import { sameLabel } from './labels.ts'
 import { bare, msg, type CoreKey, type Described, type Msg } from './messages.ts'
 import { matchRedirect, type Redirect } from './redirects.ts'
@@ -231,6 +232,15 @@ function unknownChanges(at: string, a: object, b: object, known: Set<string>, no
   }
 }
 
+/** One line per changed option that is `allowed` in `options`: a change no other rule reports. */
+function allowedChanges(at: string, a: object, b: object, options: Record<string, OptionDiff>, ok: Report, path: (option: string) => string) {
+  const x = a as Record<string, unknown>
+  const y = b as Record<string, unknown>
+  for (const [option, treatment] of Object.entries(options)) {
+    if (treatment === 'allowed' && stableJson((x[option] ?? null) as Json) !== stableJson((y[option] ?? null) as Json)) ok(path(option), option, msg('diff.valueChanged', { name: option }))
+  }
+}
+
 /** A field's data contract without its texts: what old code relies on. Nested `retired` flags stay part of it. */
 function contract(field: Field, top = true): string {
   const copy = JSON.parse(JSON.stringify(field)) as Record<string, unknown>
@@ -244,6 +254,7 @@ function contract(field: Field, top = true): string {
 function diffBrick(key: string, before: Brick, after: Brick, newLocales: Set<string>, currency: Currency, sides: Sides, ok: Report, no: Report) {
   if (before.kind !== after.kind) return no(key, 'kindChanged', msg('diff.kindChanged', { key }))
   unknownChanges(key, before, after, BRICK_KEYS, no)
+  allowedChanges(key, before, after, BRICK_OPTIONS, ok, (option) => `${key}.${option}`)
   if (before.retired && !after.retired) no(key, 'unretired', msg('diff.unretired', { path: key }), fx('removeBrick'))
   if (!sameLabel(before.label, after.label)) ok(`${key}.label`, 'text', msg('diff.textChanged'))
   if (!sameLabel(before.describe ?? '', after.describe ?? '')) ok(`${key}.describe`, 'text', msg('diff.textChanged'))
@@ -393,8 +404,14 @@ function diffField(at: string, old: Field, next: Field, ok: Report, no: Report, 
   if (!sameLabel(old.hint ?? '', next.hint ?? '')) ok(at, 'text', msg('diff.textChanged'))
   if (!sameLabel(old.group ?? '', next.group ?? '')) ok(at, 'text', msg('diff.textChanged'))
   if (o.unit !== n.unit) ok(at, 'text', msg('diff.textChanged'))
-  // A frame only changes how the site crops the photo; the stored value stays.
-  if (stableJson((o.aspect ?? null) as Json) !== stableJson((n.aspect ?? null) as Json)) ok(at, 'aspect', msg('diff.valueChanged', { name: 'aspect' }))
+  allowedChanges(at, old, next, FIELD_OPTIONS, ok, () => at)
+  diffShowWhen(at, old, next, ok, no, sides.model)
+  if (old.type === 'markdown' && next.type === 'markdown') {
+    const [was, now] = [effectiveProfile(old), effectiveProfile(next)]
+    // A wider profile holds every stored text; a stricter one is refused like a lowered `max`.
+    if (was !== now && profileCovers(now, was)) ok(at, 'profile', msg('diff.valueChanged', { name: 'profile' }))
+    else if (was !== now) no(at, 'profileChanged', msg('diff.propChanged', { at, prop: 'profile' }))
+  }
   // Effective limits: removing `max: 500` from a text field means 200 again, which is a lowering.
   const [maxA, maxB] = [effectiveMax(old), effectiveMax(next)]
   if (maxB < maxA) no(at, 'maxLowered', msg('diff.maxLowered', { at }), fx('keepMax'))
@@ -454,6 +471,18 @@ function diffField(at: string, old: Field, next: Field, ok: Report, no: Report, 
     if (stableJson(old.rows as Json) !== stableJson(next.rows as Json) && before.every((row) => after.includes(row)) && after.every((row) => before.includes(row))) ok(at, 'text', msg('diff.textChanged'))
     diffFields(at, old.of, next.of, ok, no, sides)
   }
+}
+
+/**
+ * `showWhen` also says when a required field is asked for. Every stored entry stays valid unless a required field that
+ * was hidden somewhere now has another condition or none.
+ */
+function diffShowWhen(at: string, old: Field, next: Field, ok: Report, no: Report, model: Model) {
+  const [before, after] = [old.showWhen, next.showWhen]
+  const followed = before && after && followsRename(at, before.field, after.field, model) ? { ...before, field: after.field } : before
+  if (stableJson(followed ?? null) === stableJson(after ?? null)) return
+  if (before && !old.optional && !next.optional) no(at, 'showWhenChanged', msg('diff.propChanged', { at, prop: 'showWhen' }))
+  else ok(at, 'showWhen', msg('diff.valueChanged', { name: 'showWhen' }))
 }
 
 /** `before` names a root field that a new migration renames to `after`; `at` is a root field of the same brick. */

@@ -28,10 +28,23 @@ export const SCHEMA_KEYS = new Set(['format', 'site', 'name', 'url', 'timeZone',
 export const COMPONENT_KEYS = new Set(['kind', 'label', 'describe', 'props', 'slots', 'children', 'parents', 'editor', 'open'])
 // `drafts` is no option since 0.13 (every collection keeps changes until they are published), but schemas released
 // before carry it: it stays known, so they still pass checkSchema and diffSchema, and nothing reads it.
-export const BRICK_KEYS = new Set(['pos', 'kind', 'source', 'label', 'describe', 'fields', 'body', 'preview', 'layout', 'tasks', 'max', 'order', 'listing', 'tree', 'route', 'showUntil', 'untranslated', 'publishedOn', 'repeats', 'timeline', 'drafts', 'status', 'retired'])
+/** How diffSchema treats a changed option: `rule` by its own lines, `allowed` one line (no stored value changes), `silent` none. */
+export type OptionDiff = 'rule' | 'allowed' | 'silent'
+type KeyOf<T> = T extends unknown ? keyof T : never
+/** Every option of a brick. A new option does not compile without an entry here, which says how the diff treats it. */
+export const BRICK_OPTIONS: Record<KeyOf<Brick> | 'drafts', OptionDiff> = {
+  pos: 'silent', drafts: 'silent', source: 'allowed', body: 'allowed',
+  kind: 'rule', label: 'rule', describe: 'rule', fields: 'rule', preview: 'rule', layout: 'rule', tasks: 'rule', max: 'rule', order: 'rule', listing: 'rule', tree: 'rule', route: 'rule', showUntil: 'rule', untranslated: 'rule', publishedOn: 'rule', repeats: 'rule', timeline: 'rule', status: 'rule', retired: 'rule',
+}
+export const BRICK_KEYS = new Set(Object.keys(BRICK_OPTIONS))
 /** `planned` was a brick key before dated changes (D129): checkSchema tells a schema that still has it how to move. */
 const BRICK_KEYS_AND_PLANNED = new Set([...BRICK_KEYS, 'planned', 'plans'])
-export const FIELD_KEYS = new Set(['pos', 'type', 'label', 'hint', 'unit', 'optional', 'default', 'translate', 'retired', 'max', 'min', 'step', 'format', 'currency', 'from', 'accept', 'maxBytes', 'options', 'of', 'itemLabel', 'unique', 'rows', 'profile', 'to', 'multiple', 'showWhen', 'askAgainWhen', 'group', 'after', 'aspect'])
+/** Every option of a field, like `BRICK_OPTIONS`. */
+export const FIELD_OPTIONS: Record<KeyOf<Field>, OptionDiff> = {
+  pos: 'silent', askAgainWhen: 'allowed', aspect: 'allowed',
+  type: 'rule', label: 'rule', hint: 'rule', unit: 'rule', optional: 'rule', default: 'rule', translate: 'rule', retired: 'rule', max: 'rule', min: 'rule', step: 'rule', format: 'rule', currency: 'rule', from: 'rule', accept: 'rule', maxBytes: 'rule', options: 'rule', of: 'rule', itemLabel: 'rule', unique: 'rule', rows: 'rule', profile: 'rule', to: 'rule', multiple: 'rule', showWhen: 'rule', group: 'rule', after: 'rule',
+}
+export const FIELD_KEYS = new Set(Object.keys(FIELD_OPTIONS))
 
 export const SCHEMA_LIMITS = { bytes: 256 * 1024, bricks: 30, fieldsPerBrick: 60 } as const
 
