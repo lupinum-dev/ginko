@@ -33,7 +33,7 @@ export { entryPeriod, isPeriodStart, nextPeriod, periodEntries, periodOf, runnin
 export { sha256, stableJson } from './sha256.ts'
 export { calendarOfCountry, holidaysOf, CALENDAR_NAMES, STORED_HOLIDAYS, type Holiday, type HolidayCalendar, type HolidayCalendarName, type HolidaysOption, type StoredHolidays } from './holidays.ts'
 export { leavesOf, carryPrints, type Prints } from './prints.ts'
-export { formatMoney, minorDigits } from './money.ts'
+export { formatMoney, minorDigits, toMinor, fromMinor } from './money.ts'
 export { bundleFactResolver, factComponent, factCopies, factCopiesInMarkdown, factNames, factNamesIn, factProblem, factResolver, factText, factValues, FACT_TAG, type FactContext, type FactCopy, type FactValue } from './facts.ts'
 export { labelOf, labelsIn, studioLabel, isLocale, isCurrency, MAX_LOCALES } from './labels.ts'
 export { textIn, searchable, entryTitle, listHaystack, listSort } from './list.ts'

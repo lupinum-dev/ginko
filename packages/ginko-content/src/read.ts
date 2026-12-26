@@ -5,7 +5,7 @@ import type {
   Brick, Field, Fields, Json, Locale, MarkdownTree,
 } from '@lupinum/ginko'
 import {
-  changeIssues, coreMessage, dataOn, effectiveProfile, entryPeriod, runningPeriod, ENTRY_NAME_RULE, isException, keptChanges, type Change, imageInfo, imageSizeProps, isEntryName, isTranslatable, printOf, sha256, slugKeyOf, routeUrls, wallClockIn, urlClashes, validate, isDate, type FileInfo, type Schema, entryId,
+  changeIssues, coreMessage, dataOn, effectiveProfile, entryPeriod, runningPeriod, ENTRY_NAME_RULE, isException, keptChanges, type Change, imageInfo, imageSizeProps, isEntryName, isTranslatable, printOf, sha256, slugKeyOf, routeUrls, wallClockIn, urlClashes, validate, isDate, type FileInfo, type Schema, entryId, toMinor,
 } from '@lupinum/ginko/internal'
 import { load as loadYaml } from 'js-yaml'
 import { cellValue, parseCsv, type CsvRow } from './csv.ts'
@@ -100,6 +100,8 @@ interface FileCx {
   line?: number
   /** Where a list row sits in the file, for the owner: `['steps', 'row 2']`. */
   where: string[]
+  /** The site currency, for a money field without its own. */
+  currency: string
   /** The markdown field the text of the file fills (`brick.body`): it is no front-matter key. */
   bodyKey?: string
 }
@@ -315,8 +317,8 @@ function convertFields(fields: Fields, data: Record<string, unknown>, cx: FileCx
     }
     switch (field.type) {
       case 'money':
-        // 12.5 → 1250 cents; anything else is left for validate() to reject.
-        out[key] = typeof value === 'number' ? { amount: Math.round(value * 100) } : value
+        // 12.5 → 1250 cents (JPY: 1250 → 1250 yen); anything else is left for validate() to reject.
+        out[key] = typeof value === 'number' ? { amount: toMinor(value, field.currency ?? cx.currency) } : value
         break
       case 'file':
         if (typeof value === 'string') { checkPublicFile(cx, path, value); out[key] = { file: value } } else out[key] = value
@@ -670,7 +672,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       let changes: Change[] | undefined
       if (mainView.changes !== undefined || Object.keys(changeNamesOf).length) {
         const changeErrors: ContentError[] = []
-        const cx: FileCx = { file: mainRel, isMain: true, prefix: '', publicDir, files, errors: changeErrors, line: group.main.csv?.row.line, where: [] }
+        const cx: FileCx = { file: mainRel, isMain: true, prefix: '', currency: schema.currency, publicDir, files, errors: changeErrors, line: group.main.csv?.row.line, where: [] }
         const named = withNames(mainView.changes, changeNamesOf, rels, changeErrors)
         const stored = changeErrors.length || named === undefined ? undefined : storedChanges(named, cx, id)
         // An empty `$changes: []` in a translation of an entry without changes says nothing.
@@ -847,7 +849,7 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       const ext = extOf(rel)
       const markdownKey = markdownKeyOf(brick)
       const fileErrors: ContentError[] = []
-      const cx: FileCx = { file: rel, isMain, prefix: '', publicDir, files, errors: fileErrors, line: src.csv?.row.line, where: [], bodyKey: markdownKey }
+      const cx: FileCx = { file: rel, isMain, prefix: '', currency: schema.currency, publicDir, files, errors: fileErrors, line: src.csv?.row.line, where: [], bodyKey: markdownKey }
       let data: Record<string, unknown>
       let parsed: Awaited<ReturnType<typeof parseFile>> | undefined
       let bodyLine: number | undefined

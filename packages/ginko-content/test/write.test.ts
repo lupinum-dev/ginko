@@ -87,6 +87,28 @@ describe('the one form of a new file', () => {
     expect(lines.slice(at, at + expected.split('\n').length).join('\n')).toBe(expected)
   })
 
+  // Wrong behaviour caught: the reader or the writer takes two decimals for every currency, so ¥1,250 is stored as
+  // ¥125,000 and written back as 12.5.
+  it.each<[string, string | undefined, string, number]>([
+    ['EUR, the site currency', undefined, '12.5', 1250],
+    ['JPY, the field currency', 'JPY', '1250', 1250],
+    ['KWD, three decimals', 'KWD', '12.345', 12345],
+  ])('money in %s goes from a file to the stored value and back unchanged', async (_, currency, written, amount) => {
+    const own = structuredClone(schema)
+    const brick = own.bricks.items!
+    if (currency) (brick.fields.price as { currency?: string }).currency = currency
+    const file = `---\ntitle: Ding\nprice: ${written}\ndiet: [vegan]\n$changes:\n  - from: 2099-01-01\n    set:\n      price: ${written}\n---\n`
+    const s = site({ 'content/items/1.ding.md': file })
+    const result = await readContent(s.content, s.public, own)
+    expect(result.errors).toEqual([])
+    const read1 = result.entries.items![0]!
+    expect(read1.data.price).toEqual({ amount })
+    expect(read1.changes![0]!.set.price).toEqual({ amount })
+    const input = { schema: own, brick: 'items', entry: read1 as FileEntry, locale: 'de', file: 'items/1.ding.md' }
+    expect(await writeEntryFile(input)).toBe(file)
+    expect(await writeEntryFile({ ...input, existing: file })).toBe(file)
+  })
+
   it.each<[string, Partial<FileEntry>, string]>([
     ['$draft', { draft: true }, '$draft: true'],
     ['$publishAt with minutes', { publishAt: '2026-12-01T09:00' }, '$publishAt: 2026-12-01T09:00'],

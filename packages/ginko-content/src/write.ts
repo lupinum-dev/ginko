@@ -3,7 +3,7 @@
 // the one form (D172). Both read back to the same entry.
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import type { Brick, Field, Fields, Json, Locale } from '@lupinum/ginko'
-import { isTranslatable, printOf, rowKeysOf, serializeMarkdown, slugKeyOf, type Change, type Schema, type StoredEntry } from '@lupinum/ginko/internal'
+import { fromMinor, isTranslatable, printOf, rowKeysOf, serializeMarkdown, slugKeyOf, type Change, type Schema, type StoredEntry } from '@lupinum/ginko/internal'
 import { dump, JSON_SCHEMA, load, loadAll } from 'js-yaml'
 import { renameInText } from './images.ts'
 
@@ -251,7 +251,7 @@ function valueOf(field: Field, value: unknown, cx: ViewCx, isSlug = false): unkn
     default:
       // Everything else is stated once, in the main-language file.
       if (!cx.isMain) return undefined
-      if (field.type === 'money') return isRecord(value) && typeof value.amount === 'number' ? value.amount / 100 : value
+      if (field.type === 'money') return isRecord(value) && typeof value.amount === 'number' ? fromMinor(value.amount, field.currency ?? cx.schema.currency) : value
       if (field.type === 'file') return isRecord(value) ? pathOf(value.file, cx) : value
       // An empty choice on a required field is "none" said on purpose; `[]` there is refused by the reader.
       if (field.type === 'choices' && Array.isArray(value) && value.length === 0 && !field.optional) return 'none'
@@ -563,7 +563,7 @@ function norm(value: unknown, shape: Shape, cx: ViewCx): unknown {
     if (isRecord(value.focus)) out.focus = { x: value.focus.x, y: value.focus.y }
     return Object.keys(out).length ? out : undefined
   }
-  if (field?.type === 'money' && isRecord(value) && typeof value.amount === 'number') return value.amount / 100
+  if (field?.type === 'money' && isRecord(value) && typeof value.amount === 'number') return fromMinor(value.amount, field.currency ?? cx.schema.currency)
   if (field?.type === 'choices' && value === 'none') return field.options.some((o) => o.value === 'none') ? ['none'] : []
   if (field && isTranslatable(field) && value === '' && !cx.isMain) return undefined
   if (Array.isArray(value)) return value.map((v) => (isRecord(v) && shape.keys ? normMap(v, shape.keys, cx) : v))
