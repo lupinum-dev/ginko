@@ -117,7 +117,9 @@ async function moveException(ctx: MutationCtx, actor: Actor, schema: Schema, ent
   // writeDated moves the row's days and its run; a waiting row moved to today holds at once (planDated checked it like
   // a start run).
   const written = await writeDated(ctx, actor, entry, plan, row.revs, [{ kind: 'dated', history }], opId)
-  if (written.dated && (row.shared || row.by !== actor.user.id)) await ctx.db.patch(written.dated, { shared: true })
+  // A move keeps the planner, as for a change without an end; joined into another row, that row holds both (I2).
+  if (written.dated && !into) await ctx.db.patch(written.dated, { by: row.by, shared: row.shared })
+  else if (written.dated && (row.shared || row.by !== actor.user.id)) await ctx.db.patch(written.dated, { shared: true })
   return { change: written.dated ?? null, from, until, contentRev: written.contentRev }
 }
 

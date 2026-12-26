@@ -397,6 +397,25 @@ describe('moving and ending (state table: Tage ändern, Änderung aufheben, Jetz
     expect((await s.dated(s.saibling)).map((r) => r._id)).toEqual([today!._id])
   })
 
+  // Wrong behaviour caught: moving an exception makes the mover its planner, so the person who planned it can no longer
+  // cancel it and the mail about a stopped change goes to someone else; a change without an end keeps its planner.
+  it.each([
+    ['a change without an end', 'menu.price', undefined],
+    ['an exception', 'menu.offer', '2026-10-31'],
+  ])('a move keeps the planner of %s', async (_kind, task, until) => {
+    const s = await untilSetup()
+    const days = until ? { until } : {}
+    await s.as.cook.mutation(api.entries.save, { site: 'restaurant', opId: opId(), task, entry: s.saibling, baseRev: 1, fields: { price: { amount: 990 } }, from: '2026-10-20', ...days })
+    const [row] = await s.dated(s.saibling)
+    await s.as.owner.mutation(api.datedChanges.setDay, { site: 'restaurant', opId: opId(), change: row!._id, from: '2026-10-25', ...days })
+    const [moved] = await s.dated(s.saibling)
+    expect([moved!.from, moved!.by, moved!.shared]).toEqual(['2026-10-25', people.cook, undefined])
+    // The planner may still cancel it once their task waits for a yes.
+    await setRoles(s, { kitchen: { alone: kitchen.alone.filter((item) => item !== task), withYes: [...kitchen.withYes, task] } })
+    const listed = await s.as.cook.query(api.datedChanges.list, { site: 'restaurant', entry: s.saibling, task })
+    expect(listed.find((r) => r.id === moved!._id)).toMatchObject({ mayCancel: true })
+  })
+
   // Row "Bearbeiten then other days", holds. Wrong behaviour caught: editing a holding offer with a longer end makes a
   // second offer of the same start (refused as a clash), or lets the start move.
   it('a save that edits a holding row changes its end and values in the same row; its start stays', async () => {
