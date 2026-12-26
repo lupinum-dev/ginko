@@ -137,6 +137,10 @@ export const remove = mutation({
       fail('INVALID', 'errors.lastOwnerCannotBeRemoved')
     }
     await ctx.db.delete(member._id)
+    // Their agent keys of this site end with the membership: a new invitation does not bring them back.
+    for (const key of await ctx.db.query('agentKeys').withIndex('by_site_user', (q) => q.eq('site', actor.site._id).eq('user', member.user)).collect()) {
+      if (!key.revokedAt) await ctx.db.patch(key._id, { revokedAt: Date.now() })
+    }
     return { member: member._id }
   },
 })
