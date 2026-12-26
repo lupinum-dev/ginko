@@ -719,6 +719,69 @@ describe('the footer of a live entry with unpublished changes', () => {
     expect(buttons(wrapper).includes('Offline nehmen')).toBe(unpublish)
   })
 
+  // Wrong behaviour caught: "Jetzt veröffentlichen" with new input saved first and published in a second call. For staff
+  // who need a yes the save became a request, and the second call failed or asked for something else.
+  test.each([
+    { name: 'publishes in the save', result: { rev: 4 }, fields: ['title'], publishes: 0 },
+    { name: 'stops at a save that needs a yes', result: { proposal: 'p1' }, fields: ['title'], publishes: 0 },
+    // A field this form does not show waits too: the second step takes it along.
+    { name: 'publishes changes of a field the form does not show in a second step', result: { rev: 4 }, fields: ['title', 'gone'], publishes: 1 },
+    { name: 'takes no second step after a request', result: { proposal: 'p1' }, fields: ['title', 'gone'], publishes: 0 },
+  ])('"Jetzt veröffentlichen" with typed input $name', async ({ result, fields, publishes }) => {
+    const saveEntry = vi.fn(async (_sent: Record<string, unknown>) => result)
+    const publishChanges = vi.fn(async () => ({}))
+    vi.stubGlobal('useOps', () => ({ opId: () => 'op', saveEntry, publishChanges }))
+    try {
+      const entry = entryOf({ pending: { since: at, at, fields } })
+      const wrapper = mount(EntryEditor, { props: { site, schema, brickKey: 'blog', brick: schema.bricks.blog!, entry, canRemove: false }, global: { stubs } })
+      await flushPromises()
+      wrapper.findComponent({ name: 'EntryFields' }).vm.$emit('update', 'title', { de: 'Winterfest' })
+      const click = async (text: string) => { await wrapper.findAll('button').find((b) => b.text() === text)!.trigger('click'); await flushPromises() }
+      await click('Veröffentlichen …')
+      await click('Jetzt veröffentlichen')
+      expect(saveEntry).toHaveBeenCalledTimes(1)
+      expect(saveEntry.mock.calls[0]![0].publish).toBe(fields.length === 1 ? true : undefined)
+      expect(publishChanges).toHaveBeenCalledTimes(publishes)
+      expect(wrapper.find('#publish-title').exists()).toBe(false)
+      wrapper.unmount()
+    } finally {
+      vi.stubGlobal('useOps', () => ({}))
+    }
+  })
+
+  // Wrong behaviour caught: the person left the editor while the save waited for the connection; a refusal then went
+  // nowhere, and the page made by a create never got its place.
+  test('a save on its way after the person left reports its refusal, and a create still hands over its entry', async () => {
+    const shown: string[] = []
+    let settle!: { resolve: (value: unknown) => void; reject: (error: unknown) => void }
+    const pending = () => new Promise((resolve, reject) => { settle = { resolve, reject } })
+    vi.stubGlobal('useToast', () => ({ show: (text: string) => shown.push(text) }))
+    vi.stubGlobal('useOps', () => ({ opId: () => 'op', saveEntry: pending, createEntry: pending }))
+    const onCreated = vi.fn()
+    const leave = async (entry?: ReturnType<typeof entryOf>) => {
+      const wrapper = mount(EntryEditor, { props: { site, schema, brickKey: 'blog', brick: schema.bricks.blog!, entry, canRemove: false, onCreated }, global: { stubs } })
+      await flushPromises()
+      wrapper.findComponent({ name: 'EntryFields' }).vm.$emit('update', 'title', { de: 'Winterfest' })
+      await flushPromises()
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+      wrapper.unmount()
+    }
+    try {
+      await leave(entryOf())
+      settle.reject({ code: 'FORBIDDEN', message: 'Das darfst du nicht.' })
+      await flushPromises()
+      expect(shown).toEqual(['Nicht gespeichert: Das darfst du nicht.'])
+      await leave()
+      settle.resolve({ entry: 'new1' })
+      await flushPromises()
+      expect(onCreated).toHaveBeenCalledExactlyOnceWith('new1')
+    } finally {
+      vi.stubGlobal('useOps', () => ({}))
+      vi.stubGlobal('useToast', () => ({ show: () => {} }))
+    }
+  })
+
   // Wrong behaviour caught (D116): a publish of a draft refused for an empty required field says so only in the panel,
   // and the field itself stays without its error (or keeps it as a note).
   test('a publish refused for the fields marks them as errors', async () => {

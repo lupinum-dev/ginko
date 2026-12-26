@@ -10,7 +10,7 @@ import type { Entry } from './useSiteData'
 import type { DatedExtra, useEntryForm } from './useEntryForm'
 import { changesText, valuesText, type Data, type Task, type taskFields, type taskTouches } from '../utils/content'
 import { messageOf } from '../utils/messageOf'
-import { earliestStart, exceptionProblem } from '../utils/datedDays'
+import { daysProblemText, earliestStart, exceptionProblem, startsProblem } from '../utils/datedDays'
 import { dayMonth as dayMonthIn, dayWords, shortDay as shortDayIn, yearlyDay as yearlyDayIn, type Words } from '../utils/when'
 import { coveredHint as coveredText, datedLine, exceptionText, sameValues } from '../utils/datedLines'
 
@@ -300,14 +300,15 @@ export function useTaskDays(o: TaskDaysOptions) {
   /** Shows why the days of an exception cannot be sent at their field, with the focus there; undefined when they can. */
   function refuseDays() {
     const problem = daysProblem.value
-    if (problem === 'startsPast') startsOnError.value = messageOf({ key: 'errors.dayBeforeToday' })
-    if (problem === 'startsTooFarBack') startsOnError.value = t('dated.startsTooFarBack')
-    if (problem === 'startsBad' || problem === 'startsPast' || problem === 'startsTooFarBack') return focusDay('sheet-starts-on')
     if (!problem) return undefined
-    if (problem !== 'untilBad') {
-      untilError.value = problem === 'untilEmpty' ? t('dated.dayRequired') : problem === 'untilBeforeFrom' ? t('dated.untilBeforeFrom')
-        : problem === 'yearlyTooLong' ? t('dated.yearlyTooLong') : problem === 'yearlyLeapDay' ? t('dated.yearlyLeapDay') : messageOf({ key: 'errors.dayBeforeToday' })
+    // Half typed: the field says so itself.
+    if (problem === 'startsBad') return focusDay('sheet-starts-on')
+    if (problem === 'untilBad') return focusDay('sheet-until')
+    if (problem !== 'untilEmpty' && startsProblem(problem)) {
+      startsOnError.value = daysProblemText(problem, t)
+      return focusDay('sheet-starts-on')
     }
+    untilError.value = problem === 'untilEmpty' ? t('dated.dayRequired') : daysProblemText(problem, t)
     return focusDay('sheet-until')
   }
   /** An exception: "Gilt ab" empty is today, never before; "Gilt bis" is required, not before it nor today. */

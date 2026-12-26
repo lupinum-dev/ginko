@@ -187,21 +187,44 @@ describe('the notices of a change with an end', () => {
   // Row "Tage ändern". Wrong behaviour caught: a move of a waiting offer loses its end; a holding offer's start can be
   // moved (decision 4).
   test('"Tage ändern" moves both days of a waiting offer and only the end of a holding one', async () => {
-    rows.value = [offer('d1', '2099-12-06', '2099-12-31'), offer('d2', '2026-11-01', '2099-12-31', { holds: true })]
+    const today = todayIn('Europe/Vienna')
+    const [from, until, later, latest] = [addDays(today, 20), addDays(today, 40), addDays(today, 45), addDays(today, 50)]
+    const started = addDays(today, -10)
+    rows.value = [offer('d1', from, until), offer('d2', started, until, { holds: true })]
     const wrapper = mountNotices()
     await wrapper.get('#dated-day-d1-open').trigger('click')
     await flushPromises()
-    expect([(wrapper.get('#dated-day-d1').element as HTMLInputElement).value, (wrapper.get('#dated-until-d1').element as HTMLInputElement).value]).toEqual(['2099-12-06', '2099-12-31'])
-    await wrapper.get('#dated-until-d1').setValue('2100-01-06')
+    expect([(wrapper.get('#dated-day-d1').element as HTMLInputElement).value, (wrapper.get('#dated-until-d1').element as HTMLInputElement).value]).toEqual([from, until])
+    await wrapper.get('#dated-until-d1').setValue(later)
     await press(wrapper, 'Tage speichern')
-    expect(ops.moveChange).toHaveBeenLastCalledWith('d1', '2099-12-06', 'items.price', '2100-01-06', false)
+    expect(ops.moveChange).toHaveBeenLastCalledWith('d1', from, 'items.price', later, false)
 
     await wrapper.get('#dated-day-d2-open').trigger('click')
     await flushPromises()
-    expect([wrapper.find('#dated-day-d2').exists(), (wrapper.get('#dated-until-d2').element as HTMLInputElement).value]).toEqual([false, '2099-12-31'])
-    await wrapper.get('#dated-until-d2').setValue('2100-01-10')
+    expect([wrapper.find('#dated-day-d2').exists(), (wrapper.get('#dated-until-d2').element as HTMLInputElement).value]).toEqual([false, until])
+    await wrapper.get('#dated-until-d2').setValue(latest)
     await press(wrapper, 'Tage speichern')
-    expect(ops.moveChange).toHaveBeenLastCalledWith('d2', '2026-11-01', 'items.price', '2100-01-10', false)
+    expect(ops.moveChange).toHaveBeenLastCalledWith('d2', started, 'items.price', latest, false)
+    wrapper.unmount()
+  })
+
+  // Wrong behaviour caught: a day typed more than a year ahead passed the form (its limit is only the date picker's) and
+  // came back as a general refusal instead of a sentence at its field.
+  test.each([
+    { name: 'the start', from: 370, until: 380, at: 'dated-day-d1' },
+    { name: 'the end', from: 10, until: 380, at: 'dated-until-d1' },
+  ])('$name typed more than a year ahead is refused at its field', async ({ from, until, at }) => {
+    const today = todayIn('Europe/Vienna')
+    rows.value = [offer('d1', addDays(today, 5), addDays(today, 40))]
+    const wrapper = mountNotices()
+    await wrapper.get('#dated-day-d1-open').trigger('click')
+    await flushPromises()
+    await wrapper.get('#dated-day-d1').setValue(addDays(today, from))
+    await wrapper.get('#dated-until-d1').setValue(addDays(today, until))
+    ops.moveChange.mockClear()
+    await press(wrapper, 'Tage speichern')
+    expect([ops.moveChange.mock.calls.length, document.activeElement?.id]).toEqual([0, at])
+    expect(wrapper.text()).toContain('Der Tag darf höchstens ein Jahr voraus liegen.')
     wrapper.unmount()
   })
 
