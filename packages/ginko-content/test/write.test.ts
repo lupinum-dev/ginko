@@ -144,6 +144,22 @@ describe('the one form of a new file', () => {
     expect(await write(entry({}), 'en')).toBeUndefined()
   })
 
+  // Wrong behaviour caught: a body with `translate: false` is one text, and the writer leaves it out of the file.
+  it('writes a body that is not translated into the main file, as a text and as a tree', async () => {
+    const own = structuredClone(schema)
+    ;(own.bricks.items!.fields.body as { translate?: false }).translate = false
+    const file = '---\ntitle: Ding\ndiet: [vegan]\n---\n\nHallo.\n'
+    const s = site({ 'content/items/1.ding.md': file })
+    for (const markdown of ['text', undefined] as const) {
+      const read1 = (await readContent(s.content, s.public, own, markdown ? { markdown } : {})).entries.items![0]!
+      const input = { schema: own, brick: 'items', entry: read1 as FileEntry, locale: 'de', file: 'items/1.ding.md' }
+      // The serializer ends a tree's text without the last line break.
+      expect((await writeEntryFile(input))!.trimEnd()).toBe(file.trimEnd())
+      // A patch keeps the body (`ginko pull` reads the text).
+      if (markdown) expect(await writeEntryFile({ ...input, existing: file })).toBe(file)
+    }
+  })
+
   it('proposes the path of a new file from the folder', () => {
     const e = { id: 'items/neu', order: 4 }
     expect(newEntryFile(schema, 'items', e, 'de', ['1.ding.md'])).toBe('items/4.neu.md')

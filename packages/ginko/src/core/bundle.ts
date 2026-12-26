@@ -159,7 +159,7 @@ export async function markdownTrees(fields: Fields, data: Record<string, Json>):
 
 /**
  * The bundle with every Markdown string replaced by its parsed tree, so sites render without a parser
- * (V1.md rule 1). Part of `servedBundle`; file bundles carry trees already.
+ * (V1.md rule 1). Part of `servedBundle` and of the file bundles (ginko-content).
  * Values are validated on save, so the profile is not checked again; trees (file bricks, the platform's
  * stored trees: `markdownTrees`) stay as they are.
  */

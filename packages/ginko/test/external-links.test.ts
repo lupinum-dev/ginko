@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { checkFileLinks } from '../src/cli/content-links.ts'
 import { collection, defineSite, externalLinks, f, type Bundle } from '../src/core/index.ts'
+import type { Problem } from '../src/cli/problems.ts'
 import { checkExternalLinks, externalCacheFile, type Fetch } from '../src/nuxt/external-links.ts'
 
 const link = (href: string) => ['p', {}, ['a', { href }, 'x']]
@@ -118,5 +119,22 @@ describe('without linkCheck.external', () => {
     const lines: string[] = []
     expect(await checkFileLinks({ ...site({ external: 'error' }), log: (l) => lines.push(l), fetch: fn, problems: [] })).toBe(false)
     expect(lines).toEqual(['[ginko] external links: 1 checked, 0 from cache, 1 broken', 'content/docs/a.md (body): External link https://dead.example/ is broken (404).'])
+  })
+})
+
+describe('`ginko check` and Markdown beside the body', () => {
+  // Wrong behaviour caught: a wrong link in a Markdown field that is not the text of the file passes the check.
+  it('reports a wrong link there with its file and field', async () => {
+    const config = defineSite({
+      site: 'linde', name: 'Linde', url: 'https://linde.example', timeZone: 'Europe/Vienna', locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo'] }, pages: { home: '/' },
+      bricks: { docs: collection({ body: 'body', listing: { title: 'title' }, label: 'Doku', source: 'files', max: 5, order: 'manual', route: { de: '/doku/[slug]' }, fields: { title: f.text('Titel'), slug: f.slug('Adresse', { from: 'title' }), teaser: f.markdown('Kurz'), body: f.markdown('Text') } }) },
+    })
+    const root = tmp()
+    mkdirSync(join(root, 'content/docs'), { recursive: true })
+    writeFileSync(join(root, 'content/docs/a.md'), '---\ntitle: A\nteaser: "[x](/nope)"\n---\n\nText.\n')
+    const lines: string[] = []
+    const problems: Problem[] = []
+    expect(await checkFileLinks({ root, config, log: (l) => lines.push(l), fetch: fake({}).fn, problems })).toBe(false)
+    expect(problems.map((p) => [p.file, p.path])).toEqual([['content/docs/a.md', 'teaser']])
   })
 })

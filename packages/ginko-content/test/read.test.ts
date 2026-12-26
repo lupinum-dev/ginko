@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 import { collection, defineSite, f, single } from '@lupinum/ginko/internal'
-import { serializeSchema } from '@lupinum/ginko/internal'
+import { fileMarkdownRef, serializeSchema, withMarkdownRefs } from '@lupinum/ginko/internal'
 import { buildFileBundles, publicBundle } from '../src/index.ts'
 import { errorLine, readContent } from '../src/read.ts'
 
@@ -200,6 +200,34 @@ describe('buildFileBundles', () => {
       ['Nur Deutsch', { de: '/doku/nur-de' }, true, true],
     ])
     expect(Object.keys(bundles.de!.bricks)).toEqual(['docs', 'pages', 'legal'])
+  })
+
+  // Wrong behaviour caught: a Markdown field beside `body`, or a body that is not translated, stays a text in the
+  // bundle, and the Nuxt build stops in withMarkdownRefs.
+  it('carries a tree for every Markdown field: beside the body and in a body that is not translated', async () => {
+    const own = serializeSchema(defineSite({
+      site: 'menu', name: 'Menu', url: 'https://menu.example', timeZone: 'Europe/Vienna',
+      locales: ['de'], currency: 'EUR', week: { firstDay: 'mo', workdays: ['mo'] }, pages: { home: { de: '/' } },
+      bricks: {
+        dishes: collection({
+          body: 'body', listing: { title: 'title' }, label: 'Gerichte', source: 'files', max: 5, order: 'manual',
+          fields: {
+            title: f.text('Titel'),
+            teaser: f.markdown('Kurz', { optional: true }),
+            body: f.markdown('Text', { translate: false }),
+          },
+        }),
+      },
+    }))
+    const s = site({ 'content/dishes/soup.md': md('title: Soup\nteaser: Hot **soup**.') })
+    const { bundles, errors } = await buildFileBundles({ contentDir: s.content, publicDir: s.public, schema: own })
+    expect(errors).toEqual([])
+    const dishes = bundles.de!.bricks.dishes!
+    const data = dishes.kind === 'collection' ? dishes.items[0]!.data as Record<string, any> : {}
+    expect([data.teaser, data.body].map((value) => value.nodes[0][0])).toEqual(['p', 'p'])
+    const trees = new Map()
+    withMarkdownRefs(bundles.de!, own, trees, (brick, id, field) => fileMarkdownRef('de', brick, id, field))
+    expect([...trees.keys()].map((ref) => ref.split('/').pop())).toEqual(['teaser.json', 'body.json'])
   })
 
   // Wrong behaviour caught: items without the file they come from or without the time of their newest file (translations included).

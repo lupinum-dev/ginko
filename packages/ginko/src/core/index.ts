@@ -14,7 +14,7 @@ export { diffSchema, routeMoveProblems, routeMoves, type RouteMove, type SchemaC
 export { rowDiffs, keyedRowDiffs, mergeRows, mergeKeyedRows, type RowDiff } from './rows.ts'
 export { releaseData, recheckAll, withPublishedOn, planDay } from './release.ts'
 export { resolveEntry, upcomingOf, holdingOf, withHolding, buildBundle, servedBundle, applyDefaults, defaultsFor, shownOn, shownUntil, shownBundle, deletesEnded, sortEntries, untranslatedMode, routeUrls, urlsFor, urlClashes, blockedSlugs, type UrlClash, printOf, type StoredEntry, type FileInfo, type ResolveContext, type BuildBundleInput } from './resolve.ts'
-export { BUNDLE_FORMAT, isBundle, bundleFits, knownBricks, withFileBricks, markdownTrees, type MarkdownTrees, type Bundle, type BundleBrick, type BundleItem, type Upcoming, type Holding } from './bundle.ts'
+export { BUNDLE_FORMAT, isBundle, bundleFits, knownBricks, withFileBricks, markdownTrees, withMarkdownTrees, type MarkdownTrees, type Bundle, type BundleBrick, type BundleItem, type Upcoming, type Holding } from './bundle.ts'
 export type { IconDrawing } from './icons.ts'
 export { readPreviewMessage, previewMessageOf, isSitePath, type PreviewFrameMessage, type PreviewFocus, type ReadyMessage, type PreviewMessage, type FocusMessage, type NavigateMessage, type MarksMessage, type MarkMessage, type AtMessage } from './preview-messages.ts'
 export { valuesOn, type ChangeTime, type DatedItem } from './changes.ts'

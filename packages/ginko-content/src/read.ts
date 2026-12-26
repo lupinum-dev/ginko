@@ -689,7 +689,9 @@ export async function readContent(contentDir: string, publicDir: string, schema:
       // wants the text the platform stores.
       const markdownKey = markdownKeyOf(brick)
       const texts = markdownKey === undefined ? undefined : data[markdownKey]
-      if (options.markdown !== 'text' && markdownKey !== undefined && isRecord(texts)) {
+      // A body that is not translated is one text, not one per language.
+      if (options.markdown !== 'text' && markdownKey !== undefined && typeof texts === 'string') data[markdownKey] = trees[main] ?? texts
+      else if (options.markdown !== 'text' && markdownKey !== undefined && isRecord(texts)) {
         data[markdownKey] = Object.fromEntries(Object.entries(texts).map(([locale, text]) => [locale, trees[locale as Locale] ?? text]))
         // Prints are of the stored main value, which is now the tree; a print of the text would mark every translation stale.
         for (const locale of Object.keys(prints[markdownKey] ?? {})) prints[markdownKey]![locale as Locale] = printOf((data[markdownKey] as Record<string, unknown>)[main])

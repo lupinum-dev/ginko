@@ -74,7 +74,9 @@ export async function writeEntryFile(input: WriteFileInput): Promise<string | un
   // Prints are of the stored values (a tree, when the read kept trees), so outdated leaves are found on those.
   Object.assign(view, metaOf(brick, entry, entry.data, cx))
   const bodyKey = brick.body
-  const rawBody = bodyKey === undefined ? undefined : (data[bodyKey] as Record<string, unknown> | undefined)?.[locale]
+  const bodyField = bodyKey === undefined ? undefined : brick.fields[bodyKey]
+  // A body that is not translated is the text of the main file only.
+  const rawBody = !bodyField ? undefined : isTranslatable(bodyField) ? (data[bodyKey!] as Record<string, unknown> | undefined)?.[locale] : isMain ? data[bodyKey!] : undefined
   const body = typeof rawBody === 'string' ? bodyPaths(rawBody, input) : undefined
   if (body !== undefined && ext !== 'md') throw new Error(`“${bodyKey}” is the text of the file, and a .${ext} file has no text: write ${input.file.replace(/\.ya?ml$/, '.md')}.`)
   const order = keyOrder(brick, Object.keys(view))
@@ -182,12 +184,12 @@ interface ViewCx {
 /** Markdown values held as trees (a read without `markdown: 'text'`) become text; a stored text stays as it is (W12). */
 async function withTexts(brick: Brick, data: Record<string, Json>): Promise<Record<string, Json>> {
   const out = { ...data }
+  const textOf = async (value: Json) => (isRecord(value) && Array.isArray(value.nodes) ? await serializeMarkdown(value.nodes as Json[]) : value)
   for (const [key, field] of Object.entries(brick.fields)) {
     if (field.type !== 'markdown' || !isRecord(out[key])) continue
+    if (!isTranslatable(field)) { out[key] = await textOf(out[key]!); continue }
     const texts: Record<string, Json> = {}
-    for (const [locale, value] of Object.entries(out[key] as Record<string, Json>)) {
-      texts[locale] = isRecord(value) && Array.isArray(value.nodes) ? await serializeMarkdown(value.nodes as Json[]) : value
-    }
+    for (const [locale, value] of Object.entries(out[key] as Record<string, Json>)) texts[locale] = await textOf(value)
     out[key] = texts
   }
   return out

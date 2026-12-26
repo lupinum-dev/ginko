@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import type { Locale } from '@lupinum/ginko'
-import { buildBundle, imageInfo, resolveRouteLinks, todayIn, withIcons, type Bundle, type Field, type FileInfo, type Schema } from '@lupinum/ginko/internal'
+import { buildBundle, imageInfo, resolveRouteLinks, todayIn, withIcons, withMarkdownTrees, type Bundle, type Field, type FileInfo, type Schema } from '@lupinum/ginko/internal'
 import { hashOf, head } from './images.ts'
 import { installedIcons } from './icons.ts'
 import { makeVariants } from './variants.ts'
@@ -47,11 +47,13 @@ export async function buildFileBundles(options: BuildOptions): Promise<BuildResu
     schemaRev: 0, contentRev: 0, generatedAt: now.toISOString(), today: todayIn(schema.timeZone, now),
     ...(options.keepEnded ? { keepEnded: true } : {}),
   })
+  // A Markdown field beside the body is still a text: a bundle carries the tree of every one (not for `markdown: 'text'`).
+  const trees = async (bundle: Bundle) => (options.markdown === 'text' ? bundle : withMarkdownTrees(bundle, files))
   // Links to an entry left out of a language (not translated) go to its main-language page.
-  const main = build(schema.locales[0]!)
+  const main = await trees(build(schema.locales[0]!))
   const bundles: Partial<Record<Locale, Bundle>> = {}
   for (const locale of schema.locales) {
-    const bundle = resolveRouteLinks(locale === main.locale ? main : build(locale), files, main)
+    const bundle = resolveRouteLinks(locale === main.locale ? main : await trees(build(locale)), files, main)
     bundles[locale] = drawingOf ? withIcons(bundle, files, drawingOf) : bundle
   }
   return { bundles, images, imageFiles, errors, warnings, notes, entryFiles }
