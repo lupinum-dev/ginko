@@ -15,6 +15,7 @@ import GinkoFieldRows from '../app/components/fields/GinkoFieldRows.vue'
 import GinkoFieldRef from '../app/components/fields/GinkoFieldRef.vue'
 import { REFS, type RefOptions } from '../app/components/fields/refs'
 import { FACT_USES } from '../app/utils/facts'
+import { provideAskedFields } from '../app/composables/useStillRight'
 
 // Only the toast (a third-party popup) is replaced; it records what the list asks it to show.
 const shown: { text: string; action?: { label: string; run: () => void } }[] = []
@@ -255,9 +256,13 @@ describe('"Noch richtig?" in an entry form', () => {
     const blockers = reactive(new Map<string, string>())
     const draft = shallowRef<Record<string, Json | undefined>>(baseline)
     const Host = defineComponent({
-      setup: () => () => h(EntryFields, { entries, all: Object.fromEntries(entries), draft: draft.value, baseline, locale, locales: ['de', 'en'], issues: [], onUpdate: (k: string, v: Json | undefined) => { draft.value = { ...draft.value, [k]: v } } }),
+      setup() {
+        // As the form engine does (useEntryForm).
+        provideAskedFields(blockers, { fields: () => Object.fromEntries(entries), draft: () => draft.value, baseline: () => baseline, main: () => 'de', text: (field) => `Bitte bestätige: Sind die ${String(field.label)} noch richtig?` })
+        return () => h(EntryFields, { entries, all: Object.fromEntries(entries), draft: draft.value, baseline, locale, locales: ['de', 'en'], issues: [], onUpdate: (k: string, v: Json | undefined) => { draft.value = { ...draft.value, [k]: v } } })
+      },
     })
-    const wrapper = mount(Host, { global: { provide: { [BLOCKERS as symbol]: blockers } } })
+    const wrapper = mount(Host)
     const state = () => [wrapper.find('.check').exists(), [...blockers.values()]] as const
     return { wrapper, draft, state }
   }

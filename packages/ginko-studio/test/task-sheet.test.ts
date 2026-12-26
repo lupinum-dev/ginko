@@ -210,11 +210,12 @@ test('a save on its way when the browser closes the sheet still reports its fail
   await flushPromises()
 
   wrapper.get('dialog').element.dispatchEvent(new Event('close'))
+  expect(wrapper.emitted('close')).toHaveLength(1)
+  // The page takes the closed sheet away.
+  wrapper.unmount()
   fail({ code: 'FORBIDDEN', message: 'Das darfst du nicht.' })
   await flushPromises()
-  expect(wrapper.emitted('close')).toHaveLength(1)
   expect(toasts).toEqual(['Speichern läuft weiter. Ohne Verbindung wird es übernommen, sobald sie wieder da ist.', 'Nicht gespeichert: Das darfst du nicht.'])
-  wrapper.unmount()
 })
 
 describe('own proposal', () => {
@@ -315,6 +316,11 @@ describe('languages', () => {
         fields: { exceptions: f.list('Ausnahmen', { itemLabel: 'Ausnahme', max: 10, fields: { reason: f.text('Grund'), from: f.date('Ab', { optional: true }), closed: f.boolean('Geschlossen') } }) },
         tasks: [{ id: 'holiday', label: 'Betriebsurlaub', kind: 'edit', fields: ['exceptions'] }],
       }),
+      soups: collection({
+        label: 'Suppen', max: 50, order: 'manual', listing: { title: 'name' },
+        fields: { name: f.text('Name'), allergens: f.choices('Allergene', { options: [{ value: 'a', label: 'Gluten' }, { value: 'g', label: 'Milch' }], askAgainWhen: 'name' }) },
+        tasks: [{ id: 'edit', label: 'Suppe bearbeiten', kind: 'edit', fields: ['name', 'allergens'] }],
+      }),
       lunch: single({
         label: 'Mittagsmenü',
         fields: { days: f.list('Tage', { itemLabel: 'Tag', max: 5, fields: { dish: f.text('Gericht'), allergens: f.choices('Allergene', { options: [{ value: 'a', label: 'Gluten' }, { value: 'g', label: 'Milch' }], askAgainWhen: 'dish' }) } }) },
@@ -322,7 +328,7 @@ describe('languages', () => {
       }),
     },
   }))
-  const sheet = (brickKey: 'dishes' | 'hours' | 'lunch', entry?: unknown) => {
+  const sheet = (brickKey: 'dishes' | 'hours' | 'lunch' | 'soups', entry?: unknown) => {
     const brick = bilingual.bricks[brickKey]!
     return mount(TaskSheet, {
       props: { site: 'restaurant', brickKey, brick, task: brick.tasks![0]!, entry: entry as never, main: 'de', locales: ['de', 'en'], schema: bilingual },
@@ -404,6 +410,27 @@ describe('languages', () => {
     await flushPromises()
     const [sent] = ops.saveEntry.mock.calls[0] as unknown as [{ fields: { days: { dish: unknown }[] } }]
     expect(sent.fields.days[0]!.dish).toEqual({ de: 'Kürbiscremesuppe', en: 'Pumpkin cream soup' })
+    wrapper.unmount()
+  })
+
+  // Wrong behaviour caught: only the full editor asked about a field of the entry itself, so "Gericht bearbeiten"
+  // put a renamed dish online with its old allergens and no question.
+  test('"Noch richtig?" about a renamed dish blocks the quick task until it is confirmed, also from the English view', async () => {
+    const stored = { name: { de: 'Kürbissuppe' }, allergens: ['g'] }
+    const wrapper = sheet('soups', { _id: 's1', brick: 'soups', kind: 'item', order: 0, rev: 1, lifeRev: 1, fieldRevs: {}, prints: {}, data: stored })
+    answer({ data: stored })
+    await flushPromises()
+    await wrapper.get('#f-name').setValue('Kürbiscremesuppe')
+    await language(wrapper, 'Englisch').trigger('click')
+    await flushPromises()
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect([ops.saveEntry.mock.calls.length, value(wrapper, 'f-name'), document.activeElement?.textContent]).toEqual([0, 'Kürbiscremesuppe', 'Ja, stimmt'])
+
+    await wrapper.get('.check button').trigger('click')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(ops.saveEntry).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 
