@@ -1,5 +1,17 @@
 # @lupinum/ginko
 
+## 0.21.1
+
+### Patch Changes
+
+- [#200](https://github.com/lupinum-dev/ginko/pull/200) [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Change the schema check so that a changed `profile`, `showWhen`, `askAgainWhen` or `body` gets a line in `ginko check`. A stricter Markdown `profile`, and a changed or removed `showWhen` on a field that stays required, are now refused like other stricter rules.
+
+- [#200](https://github.com/lupinum-dev/ginko/pull/200) [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix a Markdown field beside `body` in a content file: it is built into a tree like the text of the file, so the Nuxt build no longer stops and `ginko check` checks its links. The same holds for a `body` with `translate: false`, which `ginko` now also writes back into the file.
+
+- [#200](https://github.com/lupinum-dev/ginko/pull/200) [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix money in content files for currencies that do not have two decimals: `1250` in a JPY field is ¥1,250, and `12.345` in a KWD field keeps its three decimals. Currencies with two decimals do not change. If a site in another currency wrote adjusted numbers in its files to work around this, write the real amounts again.
+- Updated dependencies []:
+  - @lupinum/ginko-i18n@0.21.1
+
 ## 0.21.0
 
 ### Patch Changes

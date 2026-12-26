@@ -1,5 +1,21 @@
 # @lupinum/ginko-studio
 
+## 0.21.1
+
+### Patch Changes
+
+- [#200](https://github.com/lupinum-dev/ginko/pull/200) [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix "Keep mine" after a conflict: typing the value from before the conflict again now counts as a change and can be saved. A day typed more than a year ahead now shows its error at the field.
+
+- [#200](https://github.com/lupinum-dev/ginko/pull/200) [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix saving in the full editor. "Publish now" with new input is one save, so a person whose changes need a yes gets one request and no error after it. A save that fails after you left the page says so, and a new entry that lands after you left still gets its place.
+
+- [#200](https://github.com/lupinum-dev/ginko/pull/200) [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723) Thanks [@Mat4m0](https://github.com/Mat4m0)! - Fix the question "still right?" (`askAgainWhen`) in quick tasks: a task that changes a dish's name now asks about its allergens, as the full editor already did.
+- Updated dependencies [[`8085782`](https://github.com/lupinum-dev/ginko/commit/8085782815d8f0beee07d59701151ed323c18e1b), [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723), [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723), [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723), [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723), [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723), [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723), [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723), [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723), [`8085782`](https://github.com/lupinum-dev/ginko/commit/8085782815d8f0beee07d59701151ed323c18e1b), [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723)]:
+  - @lupinum/ginko-server@0.21.1
+  - @lupinum/ginko@0.21.1
+  - @lupinum/ginko-components@0.21.1
+  - @lupinum/ginko-editor@0.21.1
+  - @lupinum/ginko-i18n@0.21.1
+
 ## 0.21.0
 
 ### Minor Changes

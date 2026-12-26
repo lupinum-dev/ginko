@@ -1,6 +1,6 @@
 {
   "name": "@lupinum/ginko-preset-gastro",
-  "version": "0.21.0",
+  "version": "0.21.1",
   "type": "module",
   "description": "Deprecated: the restaurant bricks of Ginko are in @lupinum/ginko/patterns.",
   "license": "MIT",

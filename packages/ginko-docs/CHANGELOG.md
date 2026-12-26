@@ -1,5 +1,15 @@
 # @lupinum/ginko-docs
 
+## 0.21.1
+
+### Patch Changes
+
+- Updated dependencies [[`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723), [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723), [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723), [`77f4128`](https://github.com/lupinum-dev/ginko/commit/77f4128407dff78b0e2b1bac6beab0814883a723)]:
+  - @lupinum/ginko@0.21.1
+  - @lupinum/ginko-content@0.21.1
+  - @lupinum/ginko-components@0.21.1
+  - @lupinum/ginko-i18n@0.21.1
+
 ## 0.21.0
 
 ### Patch Changes
