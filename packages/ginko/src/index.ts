@@ -3,7 +3,7 @@
 // the same functions; there is no second copy.
 //
 // This entry is the public API for site developers: each name here is documented on the docs site
-// ("Reading content", API reference). Ginko's own packages import the rest from '@lupinum/ginko/internal',
+// ("Reading content", API reference) or in its doc comment. Ginko's own packages import the rest from '@lupinum/ginko/internal',
 // which has no stability promise. Adding a name here later breaks nobody; removing one breaks sites. Keep it small.
 //
 // `defineSite`, `single`, `collection`, `extend` and `f` are the form a site is written in (src/authoring). They

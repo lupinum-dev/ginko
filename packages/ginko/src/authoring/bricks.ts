@@ -177,7 +177,9 @@ declare const KEPT: unique symbol
  */
 export type KeptTask = TaskInput & { readonly [KEPT]: true }
 interface Def<F extends Fields> { [DEF]: true; label: Label; describe?: Label; item?: Label; fields: F; body?: string; preview?: string; layout?: 'sections' | 'tabs'; tasks?: readonly KeptTask[]; timeline?: BrickTimeline }
+/** What `single` returns: a brick with one entry, as `defineSite` and `extend` take it. */
 export interface SingleDef<F extends Fields = Fields> extends Def<F> { kind: 'single'; status?: SingleStatusInput }
+/** What `collection` returns: a brick with a list of entries, as `defineSite` and `extend` take it. */
 export interface CollectionDef<F extends Fields = Fields> extends Def<F> {
   kind: 'collection'
   listing: CollectionListing
@@ -191,6 +193,7 @@ export interface CollectionDef<F extends Fields = Fields> extends Def<F> {
   status?: CollectionStatusInput
   feed?: FeedFields
 }
+/** Any brick of `ginko.config.ts`. */
 export type BrickDef = SingleDef | CollectionDef
 
 /** A brick with one entry, such as the home page or the contact details. */
