@@ -14,6 +14,8 @@ import { storageSums } from '../convex/lib/lifecycle'
 import { putTrees, readTreesJson } from '../convex/lib/trees'
 import { waitingSum } from '../convex/lib/waiting'
 import { lookupsFor } from '../convex/lib/write'
+import { importSite } from '../../../packages/ginko/src/cli/import.ts'
+import { exportOf, localOf, removeTempDirs, tempDir, type Setup } from './round-trip'
 import { people, renewSession, setRoles, setup } from './setup'
 
 const HOUR = 3_600_000
@@ -35,12 +37,12 @@ const docs = serializeSchema(defineSite({
         parent: f.ref('Übergeordnete Seite', { to: 'docs', optional: true }),
         tab: f.text('Reiter', { optional: true, max: 30 }),
         image: f.image('Bild', { optional: true }),
-        paper: f.file('Dokument', { optional: true, accept: ['pdf'], translate: false }),
+        paper: f.file('Dokument', { optional: true, accept: ['pdf'], maxBytes: 5_000_000, translate: false }),
         version: f.text('Version', { optional: true, translate: false }),
         body: f.markdown('Text', { profile: 'page', optional: true }),
         slug: f.slug('Adresse', { from: 'title' }),
       },
-      timeline: { public: ['section'] },
+      timeline: { public: ['version'] },
       tasks: [
         { id: 'edit', kind: 'edit', label: 'Ändern', fields: ['title', 'body', 'image'] },
         { id: 'add', kind: 'create', label: 'Neu', fields: ['title', 'body', 'image'] },
@@ -249,7 +251,10 @@ async function play(seed: number, steps: number, tally: Record<string, number>):
   const today = (plus: number) => todayIn('Europe/Vienna', new Date(Date.now() + plus * DAY))
   let old: Doc<'entries'>[] = []
 
+  /** Pages a text may link to: those that are there at this step. */
+  let linkable: string[] = []
   const markdown = () => r.pick([
+    () => (linkable.length ? `${text()}\n\nSiehe [diese Seite]($docs.${r.pick(linkable)}).` : text()),
     () => `${text()}\n\n![Bild]($file.${r.pick(s.files)})`,
     () => `## ${text()}\n\nText mit [Datei]($file.${r.pick(s.files)})`,
     () => text(),
@@ -315,6 +320,7 @@ async function play(seed: number, steps: number, tally: Record<string, number>):
     const waitsFor = [...held, ...alive.filter((x) => x.publishAt !== undefined)]
     const leaving = () => (waitsFor.length && r.chance(0.5) ? r.pick(waitsFor) : e)
     const pagesNow = alive.filter((x) => x.brick === 'docs')
+    linkable = pagesNow.filter((x) => x.state !== 'draft' || r.chance(0.1)).map((x) => x._id)
     const near = (list: Doc<'entries'>[]) => (list.length && r.chance(0.8) ? r.pick(list) : e)
     const as = s.who[who]
     const op = () => ({ site: SITE, opId: crypto.randomUUID() })
@@ -411,8 +417,9 @@ async function play(seed: number, steps: number, tally: Record<string, number>):
           const fresh = await s.t.run(async (ctx) => {
             const old = (await ctx.db.get(file))!
             const { _id, _creationTime, trashedAt: _t, kept: _k, ...rest } = old
-            const storageId = await ctx.storage.store(new Blob([`version ${marks}`]))
-            return ctx.db.insert('uploads', { ...rest, storageId, ...(rest.processedId ? { processedId: storageId } : {}), sha256: `v${marks++}${Date.now()}` })
+            const bytes = `version ${marks}`
+            const storageId = await ctx.storage.store(new Blob([bytes]))
+            return ctx.db.insert('uploads', { ...rest, storageId, size: bytes.length, ...(rest.processedId ? { processedId: storageId } : {}), sha256: `v${marks++}${Date.now()}` })
           })
           return m('file:replace', api.files.replace, { site: SITE, file, upload: fresh })
         }
@@ -504,7 +511,98 @@ async function play(seed: number, steps: number, tally: Record<string, number>):
     }
     if (problems.length) return { log, problems }
   }
-  return { log, problems: [] }
+  if (seed % 2) {
+    const problems = await remodelled(s)
+    if (problems.length) return { log, problems }
+  }
+  return { log, problems: await restored(s) }
+}
+
+/**
+ * A release changes the model while all kinds of changes wait: two fields of `docs` get a new name, one goes, the
+ * description of `menu` goes, and the brick `notices` goes. Every value has to follow, in every place that holds one.
+ */
+async function remodelled(s: Site): Promise<string[]> {
+  const read = () => s.t.run(async (ctx) => ({
+    site: (await ctx.db.get(s.site))!,
+    entries: await ctx.db.query('entries').collect(),
+    pending: await ctx.db.query('pendingChanges').collect(),
+    dated: await ctx.db.query('datedChanges').collect(),
+  }))
+  const before = await read()
+  const schema = JSON.parse(JSON.stringify(before.site.schema)) as Schema
+  const page = schema.bricks.docs!
+  const { image, version, paper: _paper, ...rest } = page.fields
+  page.fields = { ...rest, picture: image!, edition: version! }
+  ;(page as { timeline?: unknown }).timeline = { public: ['edition'] }
+  page.tasks = JSON.parse(JSON.stringify(page.tasks).replaceAll('"image"', '"picture"')) as typeof page.tasks
+  delete schema.bricks.menu!.fields.description
+  schema.bricks.menu!.tasks = JSON.parse(JSON.stringify(schema.bricks.menu!.tasks).replaceAll('"description",', '').replaceAll(',"description"', '')) as typeof page.tasks
+  delete schema.bricks.notices
+  schema.roles = JSON.parse(JSON.stringify(schema.roles, (_key, x: unknown) => (Array.isArray(x) ? x.filter((task) => !String(task).startsWith('notices.')) : x))) as typeof schema.roles
+  schema.migrations.push({ id: '2026-12-01-new-model', rename: [{ from: 'docs.image', to: 'picture' }, { from: 'docs.version', to: 'edition' }], remove: ['docs.paper', 'menu.description', 'notices'], fill: [], keepOld: 5 })
+  await s.t.mutation(internal.release.release, { site: s.site, actor: 'pushkey:test', commit: crypto.randomUUID().replaceAll('-', ''), expectedSchemaRev: before.site.schemaRev, expectedContentRev: before.site.contentRev, schema, writes: [] })
+  const after = await read()
+
+  const problems: string[] = []
+  const follow = (brick: string, values: object) => Object.fromEntries(Object.entries(values)
+    .filter(([key]) => !(brick === 'docs' && key === 'paper') && !(brick === 'menu' && key === 'description'))
+    .map(([key, value]) => [brick === 'docs' ? { image: 'picture', version: 'edition' }[key] ?? key : key, value as Json]))
+  const compare = (what: string, was: [string, object][], now: [string, object][]) => {
+    const [a, b] = [was, now].map((list) => stableJson(Object.fromEntries(list.filter(([, values]) => Object.keys(values).length)) as Json))
+    if (a !== b) problems.push(`after the new model ${what} differ\n${firstDifference(a!, b!)}`)
+  }
+  const stays = <T extends { brick: string }>(rows: T[]) => rows.filter((row) => row.brick !== 'notices')
+  compare('entries', stays(before.entries).map((x) => [x._id, follow(x.brick, x.data as object)]), after.entries.map((x) => [x._id, x.data as object]))
+  compare('unpublished changes', stays(before.pending).map((x) => [x.entry, follow(x.brick, x.fields as object)]), after.pending.map((x) => [x.entry, x.fields as object]))
+  compare('dated changes', stays(before.dated).map((x) => [x._id, follow(x.brick, x.fields as object)]), after.dated.map((x) => [x._id, x.fields as object]))
+  const rules = () => s.t.run((ctx: MutationCtx) => broken(ctx as unknown as QueryCtx, s.site))
+  problems.push(...(await rules()).map((x) => `after the new model: ${x}`))
+  // The planned days still come, now under the new names.
+  for (let hours = 0; hours < 8 * 24; hours += 6) { vi.advanceTimersByTime(6 * HOUR); await s.t.finishInProgressScheduledFunctions() }
+  for (const person of ['admin', 'owner', 'cook'] as const) await renewSession(s.t, person)
+  problems.push(...(await rules()).map((x) => `days after the new model: ${x}`))
+  return problems
+}
+
+/**
+ * The site after its random life goes through `ginko export` and `ginko import` into a second platform. There it must be the
+ * same website, give the same backup again and keep every rule. A restored entry and file has a new id.
+ */
+async function restored(s: Setup): Promise<string[]> {
+  vi.stubEnv('GINKO_LOCAL', '1')
+  const second = await setup()
+  const dir = await tempDir()
+  await exportOf(s, dir)
+  await importSite({ dir, ...localOf(second), log: () => undefined, batchBytes: 20_000 })
+  const backup = (of: Setup) => of.t.query(internal.backup.snapshot, { site: of.site })
+  const [was, now] = [await backup(s), await backup(second)]
+  const problems: string[] = []
+  const inside = new Set(was.files.map((file) => file.id as string))
+  for (const { _id, name } of await s.t.run((ctx) => ctx.db.query('uploads').collect())) {
+    if (!inside.has(_id) && JSON.stringify(was.entries).includes(_id)) problems.push(`the backup names ${name} and does not hold it`)
+  }
+  // Both lists come in the same order, so the new id of each row is at its place.
+  const ids = new Map<string, string>()
+  for (const list of ['entries', 'files', 'folders'] as const) {
+    if (was[list].length !== now[list].length) return [`the backup holds ${was[list].length} ${list}, the restored site ${now[list].length}`]
+    for (const [i, row] of was[list].entries()) ids.set(now[list][i]!.id, row.id)
+  }
+  const asBefore = (json: string) => json.replace(/[a-z0-9;]{20,}/g, (id) => ids.get(id) ?? id)
+  // The stored copy of a file and the schema's revision are new, too.
+  const sameForm = (json: string) => json.replace(/\/[a-z0-9;]+_storage/g, '').replace(/"schemaRev":\d+/g, '')
+  for (const list of ['entries', 'files', 'folders'] as const) {
+    for (const [i, row] of was[list].entries()) {
+      const plain = (value: object) => stableJson(JSON.parse(JSON.stringify(value, (key, x: unknown) => (['url', 'rev', 'contentAt'].includes(key) || (key === 'state' && x === 'live') ? undefined : x))) as Json)
+      const [a, b] = [plain(row), asBefore(plain(now[list][i]!))]
+      if (a !== b) problems.push(`restored ${list} ${i} differ\n${firstDifference(a, b)}`)
+    }
+  }
+  const [web, webNow] = await Promise.all([s, second].map((of) => of.t.run((ctx: MutationCtx) => website(ctx as unknown as QueryCtx, of.site))))
+  const [page, pageNow] = [sameForm(web!), asBefore(sameForm(webNow!))]
+  if (page !== pageNow) problems.push(`the restored website differs\n${firstDifference(page, pageNow)}`)
+  problems.push(...(await second.t.run((ctx: MutationCtx) => broken(ctx as unknown as QueryCtx, second.site))).map((x) => `restored: ${x}`))
+  return problems
 }
 
 async function renewNeu(s: Site) {
@@ -523,6 +621,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllEnvs()
+  return removeTempDirs()
 })
 
 it.each(Array.from({ length: count }, (_, i) => first + i))('random use, seed %i', async (seed) => {
