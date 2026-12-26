@@ -138,16 +138,17 @@ export async function bundleOf(ctx: QueryCtx, site: Doc<'sites'>, locale: string
   const requestedLocale = locale === '' ? schema.locales[0]! : locale
   const today = todayIn(schema.timeZone)
   const entries: Record<string, StoredEntry[]> = {}
-  // Entries, refs and links are stored by Convex id; the bundle names every entry by `bundleIdOf` (D1). Drafts are in
-  // the map too, so a ref to one has the same form as any other (it finds no item either way).
+  // Entries, refs and links are stored by Convex id; the bundle names every entry by `bundleIdOf` (D1). A draft
+  // is not in the map: its id is made from its working title, which is not public and changes with every save. A ref to
+  // it keeps the stored id, like a ref to a removed entry, and finds no item.
   const storedIds = new Map<string, string>()
   for (const key of Object.keys(schema.bricks)) {
     // Live rows only, through the index: the trash is never read (servedBundle sorts the items itself).
     const rows = await ctx.db.query('entries').withIndex('by_site_brick_deleted', (q) => q.eq('site', site._id).eq('brick', key).eq('deletedAt', undefined)).collect()
-    for (const row of rows) storedIds.set(row._id, bundleIdOf(row))
     // Drafts never leave the platform (SPEC 15); their slugs stay reserved in the slugs table.
     // An override (a save that is about to happen) replaces the stored data and also lets a draft through: the link check reads the state after the write.
     const live = rows.filter((row) => row.state !== 'draft' || overrides?.has(row._id) || (plannedBy !== undefined && row.publishAt !== undefined && row.publishAt <= plannedBy))
+    for (const row of live) storedIds.set(row._id, bundleIdOf(row))
     // The dated changes (D128, slice 3) as `shownChanges` picks them: core lays the exceptions that hold over the values
     // of today (in every brick) and reads only the fields of `timeline.public` from the rest (`upcoming`, `holding`). The
     // rows hold the normal values of today; a change without an end is written into them by its run on its day. A brick
