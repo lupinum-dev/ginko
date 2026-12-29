@@ -24,8 +24,15 @@ const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.par
 // The corpus is written for the week of its own today (scripts/contracts.ts). Its dated changes move by whole weeks
 // into this week, so a planned price stays as far ahead of today as the corpus has it, whatever the calendar says.
 const shift = days(startOfWeek('2026-10-08', weekInfo(schema.week)), startOfWeek(today, weekInfo(schema.week)))
+// The hours move too: with its own days, the winter closure would close the site for real from 27 December to 6 January.
 // A yearly change keeps its days: it comes back on its next time whatever year the corpus names.
-for (const dish of corpus.menu as { changes?: { from: string; yearly?: true }[] }[]) for (const change of dish.changes ?? []) if (!change.yearly) change.from = addDays(change.from, shift)
+for (const entry of [...corpus.menu, ...corpus.hours] as { changes?: { from: string; until?: string; yearly?: true }[] }[]) {
+  for (const change of entry.changes ?? []) {
+    if (change.yearly) continue
+    change.from = addDays(change.from, shift)
+    if (change.until) change.until = addDays(change.until, shift)
+  }
+}
 // A brick with `repeats` (the lunch): its weeks move by their start field so the newest one is the week before the
 // running week. The running and the coming week stay empty: the cook enters this week from last week's copy, the
 // owner the next one ahead, and Today shows the brick as due.

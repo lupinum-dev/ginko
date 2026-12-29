@@ -4,6 +4,12 @@
   "rangeStrategy": "bump",
   "packageRules": [
     {
+      "description": "A user's install already takes the newest version a range allows; a raised minimum only costs a release",
+      "matchFileNames": ["packages/**"],
+      "matchDepTypes": ["dependencies"],
+      "rangeStrategy": "replace"
+    },
+    {
       "description": "comark and the @comark packages must stay on the same version; update them by hand",
       "matchPackageNames": ["comark", "@comark/**"],
       "groupName": "comark",
