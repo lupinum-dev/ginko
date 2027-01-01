@@ -570,8 +570,8 @@ importers:
         specifier: 2.9.0
         version: 2.9.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)(magicast@0.5.5)
       tailwind-merge:
-        specifier: 3.7.0
-        version: 3.7.0
+        specifier: 3.7.3
+        version: 3.7.3
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
@@ -758,8 +758,8 @@ importers:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@24.19.5)
       tailwind-merge:
-        specifier: ^3.7.0
-        version: 3.7.0
+        specifier: ^3.7.3
+        version: 3.7.3
       vue:
         specifier: ^3.5.45
         version: 3.5.48(typescript@6.0.3)
@@ -840,8 +840,8 @@ importers:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@24.19.5)
       tailwind-merge:
-        specifier: ^3.7.0
-        version: 3.7.0
+        specifier: ^3.7.3
+        version: 3.7.3
       vue:
         specifier: ^3.5.45
         version: 3.5.48(typescript@6.0.3)
@@ -968,8 +968,8 @@ importers:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@24.19.5)
       tailwind-merge:
-        specifier: ^3.7.0
-        version: 3.7.0
+        specifier: ^3.7.3
+        version: 3.7.3
       vue:
         specifier: ^3.5.45
         version: 3.5.48(typescript@6.0.3)
@@ -1050,8 +1050,8 @@ importers:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@24.19.5)
       tailwind-merge:
-        specifier: ^3.7.0
-        version: 3.7.0
+        specifier: ^3.7.3
+        version: 3.7.3
       vue:
         specifier: ^3.5.45
         version: 3.5.48(typescript@6.0.3)
@@ -1132,8 +1132,8 @@ importers:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@24.19.5)
       tailwind-merge:
-        specifier: ^3.7.0
-        version: 3.7.0
+        specifier: ^3.7.3
+        version: 3.7.3
       vue:
         specifier: ^3.5.45
         version: 3.5.48(typescript@6.0.3)
@@ -1214,8 +1214,8 @@ importers:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@24.19.5)
       tailwind-merge:
-        specifier: ^3.7.0
-        version: 3.7.0
+        specifier: ^3.7.3
+        version: 3.7.3
       vue:
         specifier: ^3.5.45
         version: 3.5.48(typescript@6.0.3)
@@ -1296,8 +1296,8 @@ importers:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@24.19.5)
       tailwind-merge:
-        specifier: ^3.7.0
-        version: 3.7.0
+        specifier: ^3.7.3
+        version: 3.7.3
       vue:
         specifier: ^3.5.45
         version: 3.5.48(typescript@6.0.3)
@@ -1381,8 +1381,8 @@ importers:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@24.19.5)
       tailwind-merge:
-        specifier: ^3.7.0
-        version: 3.7.0
+        specifier: ^3.7.3
+        version: 3.7.3
       vue:
         specifier: ^3.5.45
         version: 3.5.48(typescript@6.0.3)
@@ -1463,8 +1463,8 @@ importers:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@24.19.5)
       tailwind-merge:
-        specifier: ^3.7.0
-        version: 3.7.0
+        specifier: ^3.7.3
+        version: 3.7.3
       vue:
         specifier: ^3.5.45
         version: 3.5.48(typescript@6.0.3)
@@ -8022,8 +8022,8 @@ packages:
       '@eslint/css':
         optional: true
 
-  tailwind-merge@3.7.0:
-    resolution: {integrity: sha512-XPPUyAc+cvspz3lHTcR/QgPfW2A0lv/xQNIjX3HGhLR+Nq2lHaLq5MtTesHn8GUr3W3DguT2KT5x3NVgRtYwmA==}
+  tailwind-merge@3.7.3:
+    resolution: {integrity: sha512-mso1nJGehpi+6B8vjy21KqSBRiH07O2gTohSaf7TjbNTYRtT8CHqKJ+6IykDEhfE8e1UpKX7Cx5WjL3QI7jbrQ==}
 
   tailwindcss@4.3.5:
     resolution: {integrity: sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ==}
@@ -18581,7 +18581,7 @@ snapshots:
 
   tailwind-csstree@0.3.3: {}
 
-  tailwind-merge@3.7.0: {}
+  tailwind-merge@3.7.3: {}
 
   tailwindcss@4.3.5: {}
 
