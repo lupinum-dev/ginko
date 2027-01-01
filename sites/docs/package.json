@@ -8,7 +8,7 @@
     "@lupinum/ginko-docs": "workspace:*",
     "@lupinum/ginko-i18n": "workspace:*",
     "nuxt": "4.7.1",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "vue": "3.5.48"
   },
   "scripts": {
