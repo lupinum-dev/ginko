@@ -39,7 +39,7 @@
     "@types/node": "^24.19.2",
     "better-auth": "catalog:",
     "convex": "catalog:",
-    "sharp": "0.35.5"
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@edge-runtime/vm": "5.0.0",
