@@ -18,7 +18,7 @@ allowBuilds:
 # uses the local code of the released packages (spec TEMPLATES.md T3).
 overrides:
   # Security floor: @vercel/nft (through nitropack) still pins tar 7. Remove when it requires tar >=8.0.2.
-  tar: 8.2.3
+  tar: 8.2.4
   '@lupinum/ginko': 'workspace:*'
   '@lupinum/ginko-i18n': 'workspace:*'
   '@lupinum/ginko-content': 'workspace:*'
